@@ -4,6 +4,7 @@
 //! qui avance chaque nuit à trois heures. Mêmes ordres aux mêmes tics, même monde.
 
 pub mod combat;
+pub mod partie;
 pub mod plan;
 pub mod visites;
 

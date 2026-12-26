@@ -40,10 +40,11 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
+| `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; le compagnon ; laisser passer le temps |
 | `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |
 | `src/bulle/plan.rs` | le plan d'un village et la recherche de chemin |
-| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol) |
+| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol), `sauvegarde.rs` (menu et sauvegarde auto) |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
 | `src/export.rs` | les pages markdown, la recherche des récits |
 | `src/vivant.rs` | le mode vivant : tenir le dossier à jour, reprendre |
@@ -59,4 +60,4 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 - Supprimer ce qui ne sert plus. Demander à l'utilisateur avant d'ajouter une dépendance.
 - Ne pas lancer `cargo fmt` : le code a un style compact, qu'il réécrirait en grande partie.
 
-**Changer l'histoire est permis, jamais par accident.** Si le test des empreintes échoue après un changement voulu : recopier les nouvelles empreintes, augmenter la version dans `Cargo.toml` et prévenir l'utilisateur. Augmenter aussi la version si le nom ou le dossier des pages change, car les mondes vivants en cours en dépendent.
+**Changer l'histoire est permis, jamais par accident.** Si le test des empreintes échoue après un changement voulu : recopier les nouvelles empreintes, augmenter la version dans `Cargo.toml` et prévenir l'utilisateur. Augmenter aussi la version si le nom ou le dossier des pages change, car les mondes vivants en cours en dépendent. Pour la bulle, c'est `REGLES`, dans `src/bulle/partie.rs` : un test le rappelle, et les parties sauvegardées en dépendent.

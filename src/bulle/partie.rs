@@ -1,0 +1,219 @@
+//! Sauvegarder une partie : ce que le joueur a demandé, et quand. Le reste se rejoue à l'identique.
+//!
+//! Le fichier ne fait que s'allonger. Chaque sauvegarde ajoute les ordres nouveaux, puis un repère :
+//! le tic atteint et un résumé du monde, qui prouve à la reprise que l'histoire est bien la même.
+
+use super::*;
+use crate::vivant::empreinte;
+use std::fmt::Write as _;
+use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io::{Read, Seek, SeekFrom, Write as _};
+use std::path::{Path, PathBuf};
+
+/// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
+pub const REGLES: u32 = 1;
+const ENTETE: &str = "chronique partie";
+pub const EXTENSION: &str = "partie";
+
+/// Où et quand commence une partie.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Depart { pub graine: u64, pub annees: i32, pub lieu: Lid }
+
+impl Depart {
+    pub fn monde(graine: u64, annees: i32) -> Monde {
+        let mut w = crate::sim::creer(Config { graine, annees: 200, population: 500 });
+        w.avancer(annees * 12);
+        w
+    }
+    fn bulle(&self) -> Result<Bulle, String> {
+        let w = Depart::monde(self.graine, self.annees);
+        if self.lieu >= w.lieux.len() { return Err("Cette partie commence dans un lieu qui n'existe pas.".into()); }
+        Ok(Bulle::new(w, self.lieu))
+    }
+}
+
+/// Un fichier de partie ouvert, tenu à jour. Un seul jeu à la fois peut l'écrire.
+pub struct Partie { pub chemin: PathBuf, pub depart: Depart, fichier: File, ordres: usize, tic: u64 }
+
+impl Ordre {
+    fn ecrire(self) -> String {
+        match self {
+            Ordre::Aller(x, y) => format!("aller {x} {y}"),
+            Ordre::Parler(q) => format!("parler {q}"), Ordre::Attaquer(q) => format!("attaquer {q}"), Ordre::Panser(q) => format!("panser {q}"),
+            Ordre::Fouiller(q) => format!("fouiller {q}"), Ordre::Engager(q) => format!("engager {q}"), Ordre::Mener(q) => format!("mener {q}"),
+            Ordre::Garde(g) => format!("garde {}", g as u8),
+            Ordre::Arreter => "arreter".into(), Ordre::Payer => "payer".into(), Ordre::Attendre => "attendre".into(), Ordre::Renaitre => "renaitre".into(),
+        }
+    }
+    fn lire(m: &[&str]) -> Option<Ordre> {
+        let pid = |t: &str| t.parse::<Pid>().ok();
+        Some(match m {
+            ["aller", x, y] => Ordre::Aller(x.parse().ok()?, y.parse().ok()?),
+            ["parler", q] => Ordre::Parler(pid(q)?), ["attaquer", q] => Ordre::Attaquer(pid(q)?), ["panser", q] => Ordre::Panser(pid(q)?),
+            ["fouiller", q] => Ordre::Fouiller(pid(q)?), ["engager", q] => Ordre::Engager(pid(q)?), ["mener", q] => Ordre::Mener(pid(q)?),
+            ["garde", g] => Ordre::Garde(*g == "1"),
+            ["arreter"] => Ordre::Arreter, ["payer"] => Ordre::Payer, ["attendre"] => Ordre::Attendre, ["renaitre"] => Ordre::Renaitre,
+            _ => return None,
+        })
+    }
+}
+
+impl Bulle {
+    /// Un résumé du monde et de la scène.
+    pub fn empreinte(&self) -> u64 {
+        let mut h = empreinte(&self.w);
+        let mut mele = |n: u64| h = (h ^ n).wrapping_mul(0x100_0000_01b3).rotate_left(23);
+        mele(self.tic);
+        for c in &self.corps {
+            for n in [c.qui as i64, c.x as i64, c.y as i64, c.sante.sang as i64, c.sante.sonne as i64] { mele(n as u64); }
+            for m in MEMBRES { mele(c.sante.vie(m) as u64); }
+        }
+        h
+    }
+}
+
+enum Ligne { Ordre(u64, Ordre), Repere(u64, u64) }
+
+/// Lit l'en-tête, et vérifie que ce programme sait rejouer cette partie.
+fn entete(t: &str) -> Result<(Depart, usize), String> {
+    let mut l = t.split_inclusive('\n');
+    let mut suite = |cle: &str| -> Result<(String, usize), String> {
+        let x = l.next().filter(|x| x.ends_with('\n')).ok_or("Ce fichier est incomplet.")?;
+        let v = x.trim_end().strip_prefix(cle).ok_or("Ce fichier n'est pas une partie de Chronique.")?;
+        Ok((v.trim().to_string(), x.len()))
+    };
+    let mut n = suite(ENTETE)?.1;
+    let mut champ = |cle: &str| -> Result<String, String> { let (v, k) = suite(cle)?; n += k; Ok(v) };
+    let version = champ("version")?;
+    if version != self::version() { return Err(format!("Cette partie vient d'une autre version des règles ({version}, ici {}). Elle ne se rejouerait pas pareil. Le fichier n'a pas été touché.", self::version())); }
+    let illisible = |_| "L'en-tête de cette partie est illisible.".to_string();
+    let graine = champ("graine")?.parse().map_err(illisible)?;
+    let annees: i32 = champ("annees")?.parse().map_err(illisible)?;
+    let lieu = champ("lieu")?.parse().map_err(illisible)?;
+    if !(0..=1000).contains(&annees) { return Err("L'en-tête de cette partie est illisible.".into()); }
+    Ok((Depart { graine, annees, lieu }, n))
+}
+
+fn version() -> String { format!("{} {REGLES}", env!("CARGO_PKG_VERSION")) }
+
+fn lire_ligne(t: &str) -> Option<Ligne> {
+    let m: Vec<&str> = t.split_whitespace().collect();
+    match m.as_slice() {
+        ["ordre", t, reste @ ..] => Some(Ligne::Ordre(t.parse().ok()?, Ordre::lire(reste)?)),
+        ["repere", t, h] => Some(Ligne::Repere(t.parse().ok()?, u64::from_str_radix(h, 16).ok()?)),
+        _ => None,
+    }
+}
+
+/// Rejoue tout le texte. Rend la bulle, et ce qu'il faut garder du fichier : une dernière ligne coupée ne compte pas.
+fn rejouer(t: &str, avance: &mut dyn FnMut(u64)) -> Result<(Depart, Bulle, usize), String> {
+    let (depart, n) = entete(t)?;
+    let fin = t.rfind('\n').map_or(0, |i| i + 1);
+    let mut lignes = vec![];
+    for (i, l) in t[n..fin].lines().enumerate() { lignes.push(lire_ligne(l).ok_or(format!("La ligne {} de cette partie est abîmée.", i + 6))?); }
+    let mut b = depart.bulle()?;
+    let depuis = b.tic;
+    for l in lignes {
+        let (Ligne::Ordre(tic, _) | Ligne::Repere(tic, _)) = l;
+        while b.tic < tic { b.tic(); if b.tic.is_multiple_of(JOUR) { avance((b.tic - depuis) / JOUR); } }
+        let juste = b.tic == tic && match l { Ligne::Ordre(_, o) => { b.ordonner(o); true } Ligne::Repere(_, h) => b.empreinte() == h };
+        if !juste { return Err("Cette partie ne se rejoue pas à l'identique : les règles ont changé, ou le fichier a été modifié. Il n'a pas été touché.".into()); }
+    }
+    Ok((depart, b, fin))
+}
+
+fn lire(chemin: &Path) -> Result<String, String> { fs::read_to_string(chemin).map_err(|e| format!("Impossible de lire {} : {e}", chemin.display())) }
+fn souci(chemin: &Path, e: std::io::Error) -> String { format!("Impossible d'écrire {} : {e}", chemin.display()) }
+
+fn verrouiller(f: &File, chemin: &Path) -> Result<(), String> {
+    match f.try_lock() {
+        Ok(()) => Ok(()),
+        Err(TryLockError::WouldBlock) => Err(format!("{} est déjà ouverte dans un autre jeu.", chemin.display())),
+        Err(TryLockError::Error(e)) => Err(souci(chemin, e)),
+    }
+}
+
+impl Partie {
+    /// Commence une partie, dans un fichier neuf. N'écrase jamais rien.
+    pub fn commencer(dossier: &Path, depart: Depart) -> Result<(Partie, Bulle), String> {
+        let b = depart.bulle()?;
+        let nom = format!("{}-{}", b.w.lieux[depart.lieu].nom.to_lowercase().replace([' ', '\''], "-"), depart.graine);
+        let (chemin, mut fichier) = creer(dossier, &nom)?;
+        verrouiller(&fichier, &chemin)?;
+        let t = format!("{ENTETE}\nversion {}\ngraine {}\nannees {}\nlieu {}\n", version(), depart.graine, depart.annees, depart.lieu);
+        fichier.write_all(t.as_bytes()).and_then(|()| fichier.sync_all()).map_err(|e| souci(&chemin, e))?;
+        let tic = b.tic;
+        Ok((Partie { chemin, depart, fichier, ordres: 0, tic }, b))
+    }
+
+    /// Reprend là où l'on s'était arrêté. `avance` reçoit le nombre de journées rejouées.
+    pub fn reprendre(chemin: &Path, avance: &mut dyn FnMut(u64)) -> Result<(Partie, Bulle), String> {
+        let mut fichier = OpenOptions::new().read(true).write(true).open(chemin).map_err(|e| format!("Impossible d'ouvrir {} : {e}", chemin.display()))?;
+        verrouiller(&fichier, chemin)?;
+        let mut t = String::new();
+        fichier.read_to_string(&mut t).map_err(|e| format!("Impossible de lire {} : {e}", chemin.display()))?;
+        let (depart, b, fin) = rejouer(&t, avance)?;
+        // Une coupure a pu laisser une ligne à moitié écrite : on reprend juste avant.
+        fichier.set_len(fin as u64).and_then(|()| fichier.seek(SeekFrom::End(0))).map_err(|e| souci(chemin, e))?;
+        let (ordres, tic) = (b.ordres.len(), b.tic);
+        Ok((Partie { chemin: chemin.into(), depart, fichier, ordres, tic }, b))
+    }
+
+    /// Ajoute ce qui s'est passé depuis la dernière fois. Rend faux s'il n'y avait rien de neuf.
+    pub fn sauver(&mut self, b: &Bulle) -> Result<bool, String> {
+        if !self.en_retard(b) { return Ok(false); }
+        let mut t = String::new();
+        for (tic, o) in &b.ordres[self.ordres..] { let _ = writeln!(t, "ordre {tic} {}", o.ecrire()); }
+        let _ = writeln!(t, "repere {} {:016x}", b.tic, b.empreinte());
+        let avant = self.fichier.seek(SeekFrom::End(0)).map_err(|e| souci(&self.chemin, e))?;
+        if let Err(e) = self.fichier.write_all(t.as_bytes()).and_then(|()| self.fichier.sync_data()) {
+            // Disque plein, par exemple : on ne laisse pas une moitié de sauvegarde derrière nous.
+            let _ = self.fichier.set_len(avant);
+            return Err(souci(&self.chemin, e));
+        }
+        (self.ordres, self.tic) = (b.ordres.len(), b.tic);
+        Ok(true)
+    }
+    pub fn en_retard(&self, b: &Bulle) -> bool { self.ordres < b.ordres.len() || self.tic < b.tic }
+}
+
+/// Un fichier neuf dans ce dossier, numéroté si le nom est pris.
+fn creer(dossier: &Path, nom: &str) -> Result<(PathBuf, File), String> {
+    fs::create_dir_all(dossier).map_err(|e| souci(dossier, e))?;
+    for i in 1.. {
+        let chemin = dossier.join(if i == 1 { format!("{nom}.{EXTENSION}") } else { format!("{nom}-{i}.{EXTENSION}") });
+        match OpenOptions::new().read(true).write(true).create_new(true).open(&chemin) {
+            Ok(f) => return Ok((chemin, f)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(souci(&chemin, e)),
+        }
+    }
+    unreachable!()
+}
+
+/// Les parties du dossier que ce programme sait reprendre, la dernière jouée d'abord.
+pub fn parties(dossier: &Path) -> Vec<(PathBuf, Depart)> {
+    let Ok(d) = fs::read_dir(dossier) else { return vec![] };
+    let mut v: Vec<_> = d.flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == EXTENSION))
+        .filter_map(|f| { let (depart, _) = entete(&fs::read_to_string(&f).ok()?).ok()?; Some((fs::metadata(&f).ok()?.modified().ok()?, f, depart)) }).collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    v.into_iter().map(|(_, f, d)| (f, d)).collect()
+}
+
+/// Copie une partie ailleurs. Refuse d'écraser.
+pub fn exporter(partie: &Path, vers: &Path) -> Result<(), String> {
+    let t = lire(partie)?;
+    entete(&t)?;
+    let mut f = OpenOptions::new().write(true).create_new(true).open(vers).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { format!("{} existe déjà, je ne l'écrase pas.", vers.display()) } else { souci(vers, e) })?;
+    f.write_all(t.as_bytes()).and_then(|()| f.sync_all()).map_err(|e| souci(vers, e))
+}
+
+/// Ajoute au dossier une partie venue d'ailleurs, après l'avoir rejouée en entier pour s'assurer qu'elle marche.
+pub fn importer(depuis: &Path, dossier: &Path, avance: &mut dyn FnMut(u64)) -> Result<PathBuf, String> {
+    let t = lire(depuis)?;
+    rejouer(&t, avance)?;
+    let nom = depuis.file_stem().map_or("partie".into(), |n| n.to_string_lossy().into_owned());
+    let (chemin, mut f) = creer(dossier, &nom)?;
+    f.write_all(t.as_bytes()).and_then(|()| f.sync_all()).map_err(|e| souci(&chemin, e))?;
+    Ok(chemin)
+}

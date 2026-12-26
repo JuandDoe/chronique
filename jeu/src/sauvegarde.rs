@@ -1,0 +1,170 @@
+//! Les parties, vues du jeu : laquelle ouvrir, quand sauver, et le menu. Le format est dans `chronique::bulle::partie`.
+
+use crate::{Options, Partie as Jeu};
+use bevy::prelude::*;
+use chronique::{bulle::{partie::*, Bulle}, modele::Monde};
+use std::{path::{Path, PathBuf}, sync::Mutex};
+
+/// Secondes entre deux sauvegardes automatiques.
+const RYTHME: f32 = 10.0;
+/// La partie à ouvrir une fois la fenêtre fermée.
+static SUITE: Mutex<Option<Vec<String>>> = Mutex::new(None);
+
+#[derive(Resource)]
+pub struct Coffre {
+    dossier: PathBuf,
+    partie: Option<Partie>,
+    auto: bool,
+    attente: f32,
+    /// Un mot à l'écran, et le temps qu'il lui reste.
+    avis: Option<(String, f32)>,
+    pub menu: Option<String>,
+    choix: Vec<PathBuf>,
+    /// La touche qui ferme le menu ne doit rien faire d'autre.
+    pub vient_de_fermer: bool,
+}
+
+/// Le dossier habituel des données, selon le système.
+fn dossier_habituel() -> PathBuf {
+    let v = |k: &str| std::env::var_os(k).filter(|x| !x.is_empty()).map(PathBuf::from);
+    v("XDG_DATA_HOME").or_else(|| v("APPDATA")).or_else(|| v("HOME").map(|h| h.join(".local/share"))).unwrap_or_default().join("chronique").join("parties")
+}
+
+fn lieu_de(w: &Monde, nom: &Option<String>) -> Result<usize, String> {
+    match nom {
+        Some(n) => (0..w.lieux.len()).find(|&l| w.lieux[l].nom.to_lowercase() == n.to_lowercase())
+            .ok_or_else(|| format!("Aucun lieu ne s'appelle « {n} ». Il y a : {}.", w.lieux.iter().map(|l| l.nom.as_str()).collect::<Vec<_>>().join(", "))),
+        None => Ok((0..w.lieux.len()).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap()),
+    }
+}
+
+fn progres(jours: u64) { if jours.is_multiple_of(50) { eprintln!("  {jours} journées rejouées…"); } }
+
+pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
+    let dossier = o.parties.clone().unwrap_or_else(dossier_habituel);
+    let auto = !o.sans_auto && !dossier.join("sans-auto").exists();
+    let coffre = |partie| Coffre { dossier: dossier.clone(), partie, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vient_de_fermer: false };
+    // Sans précision, le monde 1 après cinquante ans.
+    let depart = || -> Result<Depart, String> {
+        let (graine, annees) = (o.graine.unwrap_or(1), o.annees.unwrap_or(50));
+        Ok(Depart { graine, annees, lieu: lieu_de(&Depart::monde(graine, annees), &o.lieu)? })
+    };
+    let patienter = |b: &mut Bulle| if let Some(h) = o.heure { while b.heure().0 != h { b.tic(); } };
+    // Une image de démonstration ne laisse pas de partie derrière elle.
+    if o.photo.is_some() && o.reprendre.is_none() {
+        let d = depart()?;
+        let mut b = Bulle::new(Depart::monde(d.graine, d.annees), d.lieu);
+        patienter(&mut b);
+        return Ok((b, coffre(None)));
+    }
+    let connue = if let Some(f) = &o.importer {
+        eprintln!("Import de {}…", f.display());
+        Some(importer(f, &dossier, &mut progres)?)
+    } else if o.reprendre.is_some() { o.reprendre.clone() } else if o.nouvelle { None } else {
+        let v = parties(&dossier);
+        let la = std::fs::read_dir(&dossier).map_or(0, |d| d.flatten().filter(|f| f.path().extension().is_some_and(|e| e == EXTENSION)).count());
+        if la > v.len() { eprintln!("{} partie(s) d'une autre version, ou illisibles, laissées de côté dans {}.", la - v.len(), dossier.display()); }
+        // On ne compare que ce qui a été demandé.
+        let lieu = if o.lieu.is_some() { Some(depart()?.lieu) } else { None };
+        v.into_iter().find(|(_, d)| o.graine.is_none_or(|g| g == d.graine) && o.annees.is_none_or(|a| a == d.annees) && lieu.is_none_or(|l| l == d.lieu)).map(|x| x.0)
+    };
+    if let Some(vers) = &o.exporter {
+        let de = connue.ok_or("Il n'y a pas encore de partie à exporter.")?;
+        exporter(&de, vers)?;
+        println!("{} copiée dans {}.", de.display(), vers.display());
+        std::process::exit(0);
+    }
+    let (partie, b) = match connue {
+        Some(f) => {
+            eprintln!("Reprise de {}…", f.display());
+            Partie::reprendre(&f, &mut progres).map_err(|e| format!("{e}\n--nouvelle recommence, sans toucher à cette partie."))?
+        }
+        None => { let (p, mut b) = Partie::commencer(&dossier, depart()?)?; patienter(&mut b); (p, b) }
+    };
+    eprintln!("Partie : {}", partie.chemin.display());
+    Ok((b, coffre(Some(partie))))
+}
+
+impl Coffre {
+    fn dire(&mut self, t: String) { self.avis = Some((t, 5.0)); }
+
+    fn sauver(&mut self, b: &Bulle) -> bool {
+        let Some(p) = &mut self.partie else { return true };
+        match p.sauver(b) { Ok(_) => true, Err(e) => { self.dire(e); false } }
+    }
+
+    /// Ce que le coin de l'écran dit de la sauvegarde.
+    pub fn etat(&self, b: &Bulle) -> String {
+        if let Some((t, _)) = &self.avis { return format!("\n{t}"); }
+        match &self.partie { Some(p) if !self.auto => format!("\nSauvegarde auto coupée{}", if p.en_retard(b) { " — F5 : sauver" } else { "" }), _ => String::new() }
+    }
+
+    fn ecrire_menu(&mut self) {
+        let v = parties(&self.dossier);
+        let ici = self.partie.as_ref().map(|p| p.chemin.clone());
+        let nom = |f: &Path| f.file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+        let mut t = String::from("PARTIES\n\n");
+        self.choix = v.into_iter().map(|x| x.0).take(9).collect();
+        for (i, f) in self.choix.iter().enumerate() { t += &format!("{} : {}{}\n", i + 1, nom(f), if Some(f) == ici.as_ref() { "   (en cours)" } else { "" }); }
+        t += &format!("\nN : nouvelle partie, dans le même monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
+        t += &format!("Pour importer une partie, dépose son fichier .{EXTENSION} dans\n{}", self.dossier.display());
+        if let Some((a, _)) = &self.avis { t += &format!("\n\n{a}"); }
+        self.menu = Some(t);
+    }
+}
+
+/// Les touches de sauvegarde, et le menu quand il est ouvert.
+pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, t: Res<ButtonInput<KeyCode>>, mut fin: MessageWriter<AppExit>) {
+    c.vient_de_fermer = false;
+    if c.partie.is_none() { return; }
+    let mut change = false;
+    if t.just_pressed(KeyCode::F5) && c.sauver(&p.b) { c.dire("Partie sauvegardée.".into()); change = true; }
+    if t.just_pressed(KeyCode::F6) && c.sauver(&p.b) {
+        let de = c.partie.as_ref().unwrap().chemin.clone();
+        let dossier = c.dossier.join("exports");
+        let vers = dossier.join(format!("{}-{}.{EXTENSION}", de.file_stem().unwrap_or_default().to_string_lossy(), p.b.tic));
+        let r = std::fs::create_dir_all(&dossier).map_err(|e| e.to_string()).and_then(|()| exporter(&de, &vers));
+        c.dire(match r { Ok(()) => format!("Exportée dans\n{}", vers.display()), Err(e) => e });
+        change = true;
+    }
+    if t.just_pressed(KeyCode::F8) {
+        c.auto = !c.auto;
+        // Le choix vaut aussi pour les prochaines fois.
+        let f = c.dossier.join("sans-auto");
+        let r = if c.auto { if f.exists() { std::fs::remove_file(&f) } else { Ok(()) } } else { std::fs::write(&f, "") };
+        let mot = if c.auto { "Sauvegarde automatique active." } else { "Sauvegarde automatique coupée." };
+        c.dire(r.map_or_else(|e| format!("Réglage non retenu : {e}"), |()| mot.into()));
+        change = true;
+    }
+    if c.menu.is_none() { if t.just_pressed(KeyCode::F9) { c.ecrire_menu(); } return; }
+    if t.just_pressed(KeyCode::F9) || t.just_pressed(KeyCode::Escape) { c.menu = None; c.vient_de_fermer = true; return; }
+    let touches = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
+    let ici = c.partie.as_ref().unwrap();
+    let autre = touches.into_iter().position(|k| t.just_pressed(k)).and_then(|i| c.choix.get(i)).filter(|f| **f != ici.chemin).map(|f| vec!["--reprendre".to_string(), f.to_string_lossy().into_owned()]);
+    let neuve = t.just_pressed(KeyCode::KeyN).then(|| vec!["--nouvelle".to_string(), "--graine".into(), ici.depart.graine.to_string(), "--annees".into(), ici.depart.annees.to_string(), "--lieu".into(), p.b.w.lieux[ici.depart.lieu].nom.clone()]);
+    if let Some(mut args) = autre.or(neuve) {
+        if !c.auto && ici.en_retard(&p.b) { c.dire("Cette partie n'est pas sauvegardée : F5 d'abord.".into()); c.ecrire_menu(); return; }
+        args.extend(["--parties".into(), c.dossier.to_string_lossy().into_owned()]);
+        *SUITE.lock().unwrap() = Some(args);
+        fin.write(AppExit::Success);
+        return;
+    }
+    if change { c.ecrire_menu(); }
+}
+
+/// Toutes les dix secondes, et en quittant.
+pub fn tenir_a_jour(mut c: ResMut<Coffre>, p: Res<Jeu>, temps: Res<Time>, mut fin: MessageReader<AppExit>) {
+    if let Some(a) = &mut c.avis { a.1 -= temps.delta_secs(); if a.1 <= 0.0 { c.avis = None; } }
+    let quitte = fin.read().next().is_some();
+    c.attente -= temps.delta_secs();
+    if c.auto && (quitte || c.attente <= 0.0) { c.attente = RYTHME; c.sauver(&p.b); }
+    // Le verrou se lève avec le fichier : la partie suivante peut être la même.
+    if quitte { if let Some((a, _)) = &c.avis { eprintln!("{a}"); } c.partie = None; }
+}
+
+/// Ouvre la partie choisie dans le menu, dans une fenêtre neuve.
+pub fn relancer() {
+    let Some(args) = SUITE.lock().unwrap().take() else { return };
+    let r = std::env::current_exe().and_then(|e| std::process::Command::new(e).args(args).status());
+    if let Err(e) = r { eprintln!("Impossible d'ouvrir l'autre partie : {e}"); }
+}

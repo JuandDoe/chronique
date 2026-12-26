@@ -1,6 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
 
-use chronique::{bulle::{combat::*, plan::*, *}, modele::*, sim, vivant::empreinte};
+use chronique::{bulle::{combat::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 
 fn monde(graine: u64, annees: i32) -> Monde {
     let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
@@ -235,4 +235,77 @@ fn le_passe_revient_en_personne() {
     let vus = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 5], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("brigands, vengeurs, reconnaissants, compagnons, justice : {vus:?}");
     assert!(vus.iter().all(|&n| n > 0), "{vus:?}");
+}
+
+fn dossier(nom: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("chronique-{nom}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    d
+}
+
+fn jouer(b: &mut Bulle, tics: u64) { let mut cible = None; for t in 0..tics { if t % 100 == 0 { querelleur(b, &mut cible); } if t == tics / 2 { b.ordonner(Ordre::Attendre); } b.tic(); } }
+
+#[test]
+fn une_partie_se_sauve_et_se_reprend() {
+    let d = dossier("parties");
+    let depart = Depart { graine: 5, annees: 20, lieu: 2 };
+    let (mut p, mut b) = Partie::commencer(&d, depart.clone()).unwrap();
+    // Personne d'autre ne peut écrire en même temps.
+    assert!(Partie::reprendre(&p.chemin, &mut |_| ()).is_err_and(|e| e.contains("déjà ouverte")));
+    jouer(&mut b, 8000);
+    assert!(p.sauver(&b).unwrap() && !p.sauver(&b).unwrap());
+    let avant = std::fs::read_to_string(&p.chemin).unwrap();
+    jouer(&mut b, 3000);
+    p.sauver(&b).unwrap();
+    // Une sauvegarde ne fait qu'ajouter.
+    let t = std::fs::read_to_string(&p.chemin).unwrap();
+    assert!(t.starts_with(&avant) && t.len() > avant.len());
+    let (chemin, juste) = (p.chemin.clone(), (b.empreinte(), b.journal.clone()));
+    drop(p);
+
+    // Coupure de courant au milieu d'une ligne : on reprend juste avant, et l'on continue.
+    std::fs::write(&chemin, format!("{t}ordre 99")).unwrap();
+    let (mut p, mut c) = Partie::reprendre(&chemin, &mut |_| ()).unwrap();
+    assert_eq!((c.empreinte(), c.journal.clone()), juste);
+    assert_eq!(std::fs::read_to_string(&chemin).unwrap(), t);
+    jouer(&mut b, 2000);
+    jouer(&mut c, 2000);
+    assert_eq!(b.empreinte(), c.empreinte());
+    p.sauver(&c).unwrap();
+    drop(p);
+
+    // Exporter puis importer redonne la même partie, sans rien écraser.
+    let ailleurs = d.join("copie.txt");
+    exporter(&chemin, &ailleurs).unwrap();
+    assert!(exporter(&chemin, &ailleurs).is_err_and(|e| e.contains("existe déjà")));
+    let copie = importer(&ailleurs, &d, &mut |_| ()).unwrap();
+    assert!(copie != importer(&ailleurs, &d, &mut |_| ()).unwrap());
+    assert_eq!(Partie::reprendre(&copie, &mut |_| ()).unwrap().1.empreinte(), c.empreinte());
+    let v = parties(&d);
+    assert!(v.len() == 3 && v.iter().all(|x| x.1 == depart));
+    // La même graine recommence à côté.
+    assert!(Partie::commencer(&d, depart).unwrap().0.chemin != chemin);
+
+    // Un fichier étranger, trafiqué ou d'une autre version est refusé, et laissé tel quel.
+    let t = std::fs::read_to_string(&chemin).unwrap();
+    let essais = [("coucou\n".into(), "pas une partie"), (t.replacen("version ", "version 9", 1), "autre version"), (t.replacen("graine 5", "graine 6", 1), "à l'identique"), (t.replacen("lieu 2", "lieu 999", 1), "n'existe pas"), (t.replacen("ordre ", "ordre x", 1), "abîmée")];
+    for (faux, raison) in essais {
+        let f = d.join("faux.partie");
+        std::fs::write(&f, &faux).unwrap();
+        for e in [Partie::reprendre(&f, &mut |_| ()).err(), importer(&f, &d, &mut |_| ()).err()] { let e = e.unwrap(); assert!(e.contains(raison), "attendu « {raison} », reçu « {e} »"); }
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), faux);
+    }
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Si ce test échoue, les règles de la bulle ont changé : les parties sauvegardées ne se rejoueraient plus.
+/// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
+#[test]
+fn les_parties_en_cours_se_rejouent_encore() {
+    const TEMOIN: (u32, u64) = (1, 3743526273570666757);
+    let w = monde(7, 30);
+    let l = peuple(&w);
+    let mut b = Bulle::new(w, l);
+    jouer(&mut b, JOUR * 3);
+    assert_eq!((REGLES, b.empreinte()), TEMOIN);
 }

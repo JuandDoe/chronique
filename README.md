@@ -75,7 +75,19 @@ Un village vu de dessus, où tu es un inconnu parmi ses vrais habitants. La prem
 
 **Un compagnon.** Il te suit par dette ou contre de l'or, se bat avec toi et te panse. Il a sa propre vie, et peut te quitter.
 
-Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village. On ne peut pas encore quitter le village, et rien n'est sauvegardé.
+Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village. On ne peut pas encore quitter le village.
+
+**Sauvegardes.** La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. `cargo run` reprend la dernière partie ; `F9` ouvre la liste.
+
+| Pour | Touche | Ou au lancement |
+|---|---|---|
+| recommencer, sans perdre l'ancienne partie | `F9` puis `N` | `--nouvelle` |
+| sauver tout de suite | `F5` | |
+| couper ou remettre la sauvegarde automatique | `F8` | `--sans-auto`, pour une fois |
+| exporter | `F6`, dans le sous-dossier `exports` | `--exporter ma-vie.partie` |
+| importer | déposer le fichier dans le dossier que montre `F9` | `--importer ma-vie.partie` |
+
+Le fichier ne contient que tes ordres : le jeu rejoue tout à la reprise, soit une dizaine de secondes pour cent journées. Une partie ne se reprend donc qu'avec les règles qui l'ont vue naître ; sinon, le jeu la refuse sans y toucher.
 
 ## Voir la carte
 

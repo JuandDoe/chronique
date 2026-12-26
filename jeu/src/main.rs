@@ -1,10 +1,12 @@
 //! Vivre dans un monde de Chronique. Ici, rien que l'image et les commandes : toutes les règles sont dans `chronique::bulle`.
 
 mod peinture;
+mod sauvegarde;
 
 use bevy::{camera::ScalingMode, input::mouse::AccumulatedMouseScroll, prelude::*, render::view::screenshot::{save_to_disk, Screenshot}, sprite::Anchor, window::PrimaryWindow};
-use chronique::{bulle::{combat::*, plan::{Usage, COTE}, *}, export::couleurs, modele::*, sim};
-use std::collections::{HashMap, VecDeque};
+use chronique::{bulle::{combat::*, plan::{Usage, COTE}, *}, export::couleurs, modele::*};
+use sauvegarde::*;
+use std::{collections::{HashMap, VecDeque}, path::PathBuf};
 
 /// Un peu plus grands que nature : on doit les reconnaître de loin.
 const CARRURE: f32 = 1.5;
@@ -13,23 +15,38 @@ const METRE: f32 = 16.0;
 const VITESSES: [u32; 3] = [1, 4, 16];
 
 const AIDE: &str = "Usage : cargo run -- [options]
-  --graine N   même graine, même monde (défaut : 1)
+Sans option, reprend la dernière partie jouée, ou en commence une.
+
+  --graine N   même graine, même monde ; reprend la partie de ce monde s'il y en a une
+  --nouvelle   recommence, sans toucher à l'ancienne partie
   --annees N   ce que le monde a vécu avant ton arrivée (défaut : 50)
   --lieu NOM   où tu arrives (défaut : le lieu le plus peuplé)
+  --reprendre F  reprend cette partie-là
+  --exporter F   copie la partie dans ce fichier, puis quitte
+  --importer F   ajoute cette partie aux tiennes, et la reprend
+  --sans-auto    pas de sauvegarde automatique cette fois-ci
+  --parties D    le dossier des parties
   --photo F    prend une image après trois secondes (ou --apres N), puis quitte
   --heure N    laisse passer les heures avant de commencer";
 
-struct Options { graine: u64, annees: i32, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64> }
+#[derive(Default)]
+struct Options { graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64> }
 
 fn options() -> Result<Options, String> {
-    let mut o = Options { graine: 1, annees: 50, lieu: None, photo: None, apres: 3, heure: None };
+    let mut o = Options { apres: 3, ..default() };
     let mut a = std::env::args().skip(1);
     while let Some(k) = a.next() {
         let mut suite = || a.next().ok_or(format!("Il manque une valeur après {k}."));
         let nombre = |v: String| v.parse::<u64>().map_err(|_| format!("« {v} » n'est pas un nombre."));
         match k.as_str() {
-            "--graine" => o.graine = nombre(suite()?)?,
-            "--annees" => o.annees = nombre(suite()?)?.min(1000) as i32,
+            "--graine" => o.graine = Some(nombre(suite()?)?),
+            "--annees" => o.annees = Some(nombre(suite()?)?.min(1000) as i32),
+            "--nouvelle" => o.nouvelle = true,
+            "--sans-auto" => o.sans_auto = true,
+            "--reprendre" => o.reprendre = Some(suite()?.into()),
+            "--exporter" => o.exporter = Some(suite()?.into()),
+            "--importer" => o.importer = Some(suite()?.into()),
+            "--parties" => o.parties = Some(suite()?.into()),
             "--heure" => o.heure = Some(nombre(suite()?)? % 24),
             "--lieu" => o.lieu = Some(suite()?),
             "--apres" => o.apres = nombre(suite()?)?,
@@ -70,36 +87,29 @@ struct Nuit;
 #[derive(Component)]
 struct Lueur;
 #[derive(Component, PartialEq, Clone, Copy)]
-enum Ecrit { Temps, Fiche, Journal, Parole }
+enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
 
 fn ecran(x: i32, y: i32) -> Vec2 { let m = COTE * CASE / 2; Vec2::new((x - m) as f32, (m - y) as f32) * METRE / CASE as f32 }
 fn terrain(v: Vec2) -> (i32, i32) { let m = COTE * CASE / 2; let k = CASE as f32 / METRE; ((v.x * k) as i32 + m, m - (v.y * k) as i32) }
 
 fn main() {
     let o = options().unwrap_or_else(|e| { eprintln!("{e}\n\n{AIDE}"); std::process::exit(2) });
-    let mut w = sim::creer(Config { graine: o.graine, annees: 200, population: 500 });
-    w.avancer(o.annees * 12);
-    let lieu = match &o.lieu {
-        Some(n) => (0..w.lieux.len()).find(|&l| w.lieux[l].nom.to_lowercase() == n.to_lowercase()).unwrap_or_else(|| {
-            eprintln!("Aucun lieu ne s'appelle « {n} ». Il y a : {}.", w.lieux.iter().map(|l| l.nom.as_str()).collect::<Vec<_>>().join(", "));
-            std::process::exit(2)
-        }),
-        None => (0..w.lieux.len()).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap(),
-    };
-    let mut b = Bulle::new(w, lieu);
-    if let Some(h) = o.heure { while b.heure().0 != h { b.tic(); } }
-    let titre = format!("Chronique — {}", b.w.lieux[lieu].nom);
+    let (b, coffre) = ouvrir(&o).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
+    let titre = format!("Chronique — {}", b.w.lieux[b.lieu].nom);
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: titre, resolution: (1440, 900).into(), ..default() }), ..default() }))
         .insert_resource(ClearColor(Color::srgb(0.10, 0.12, 0.09)))
         .insert_resource(Time::<Fixed>::from_hz(TICS_PAR_SECONDE as f64))
         .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, photo: o.photo.map(|f| (f, o.apres as f32)) })
+        .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
         .add_systems(Startup, preparer)
         .add_systems(FixedUpdate, avancer)
-        .add_systems(Update, (souris, clavier, peupler, dessiner, frapper, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, peupler, dessiner, frapper, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Last, tenir_a_jour)
         .run();
+    relancer();
 }
 
 fn preparer(mut c: Commands, partie: Res<Partie>, mut images: ResMut<Assets<Image>>, mut mailles: ResMut<Assets<Mesh>>, mut teintes: ResMut<Assets<ColorMaterial>>, mut polices: ResMut<Assets<Font>>) {
@@ -139,6 +149,9 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut images: ResMut<Assets<Imag
     c.spawn((Node { position_type: PositionType::Absolute, bottom: px(90), width: percent(100), justify_content: JustifyContent::Center, ..default() },
         children![(Node { max_width: px(620), padding: UiRect::axes(px(18), px(12)), border_radius: BorderRadius::all(px(6)), ..default() }, fond, children![(Ecrit::Parole, Text::new(""), lettre(19.0), encre)])]));
 
+    c.spawn((GlobalZIndex(5), Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+        children![(Node { max_width: px(760), padding: UiRect::axes(px(26), px(20)), border_radius: BorderRadius::all(px(8)), ..default() }, BackgroundColor(Color::srgba(0.07, 0.08, 0.10, 0.96)), children![(Ecrit::Menu, Text::new(""), lettre(18.0), encre)])]));
+
     let peaux = [(0.93, 0.76, 0.62), (0.85, 0.65, 0.50), (0.72, 0.52, 0.38), (0.55, 0.38, 0.27)].map(|(r, v, b)| teintes.add(Color::srgb(r, v, b))).to_vec();
     c.insert_resource(Formes {
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
@@ -148,8 +161,8 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut images: ResMut<Assets<Imag
     });
 }
 
-fn avancer(mut p: ResMut<Partie>, mut gens: Query<&mut Silhouette>) {
-    if p.pause { for mut s in &mut gens { s.avant = s.apres; } return; }
+fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut gens: Query<&mut Silhouette>) {
+    if p.pause || coffre.menu.is_some() { for mut s in &mut gens { s.avant = s.apres; } return; }
     for _ in 0..VITESSES[p.vitesse] {
         p.b.tic();
         // Un coup reçu ou une visite ramène à la vitesse normale : on ne meurt pas en accéléré.
@@ -290,8 +303,9 @@ fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundC
 #[derive(Resource, Default)]
 struct Survol(Option<Pid>);
 
-fn souris(mut p: ResMut<Partie>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>) {
+fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>) {
     survol.0 = None;
+    if coffre.menu.is_some() { return; }
     let Some(v) = fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok()) else { return };
     survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none())).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
@@ -303,7 +317,8 @@ fn souris(mut p: ResMut<Partie>, mut survol: ResMut<Survol>, boutons: Res<Button
     }
 }
 
-fn clavier(mut p: ResMut<Partie>, survol: Res<Survol>, t: Res<ButtonInput<KeyCode>>) {
+fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: Res<ButtonInput<KeyCode>>) {
+    if coffre.menu.is_some() || coffre.vient_de_fermer { return; }
     if t.just_pressed(KeyCode::Space) { p.pause = !p.pause; }
     for (i, k) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].into_iter().enumerate() { if t.just_pressed(k) { p.vitesse = i; p.pause = false; } }
     if t.just_pressed(KeyCode::KeyC) { p.suivre = true; }
@@ -354,7 +369,7 @@ fn eclairer(p: Res<Partie>, mut nuit: Single<&mut Sprite, With<Nuit>>, mut lueur
     for mut v in &mut lueurs { *v = if noir > 0.5 { Visibility::Inherited } else { Visibility::Hidden }; }
 }
 
-fn ecrire(p: Res<Partie>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Local<Option<Option<Pid>>>, mut textes: Query<(&Ecrit, &mut Text, &ChildOf)>, mut cadres: Query<&mut Visibility>) {
+fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Local<Option<Option<Pid>>>, mut textes: Query<(&Ecrit, &mut Text, &ChildOf)>, mut cadres: Query<&mut Visibility>) {
     // La fiche se relit quatre fois par seconde, ou dès qu'on choisit quelqu'un d'autre.
     *attente -= temps.delta_secs();
     let relire = *attente <= 0.0 || *vu != Some(p.choisi);
@@ -365,8 +380,9 @@ fn ecrire(p: Res<Partie>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Loc
             Ecrit::Temps => {
                 let (h, m) = b.heure();
                 let allure = if p.pause { "En pause" } else { ["Vitesse 1", "Vitesse 2", "Vitesse 3"][p.vitesse] };
-                format!("{}\n{h} h {m:02}   {}\n{allure}", b.w.lieux[b.lieu].nom, date_txt(b.w.date + 1))
+                format!("{}\n{h} h {m:02}   {}\n{allure}{}", b.w.lieux[b.lieu].nom, date_txt(b.w.date + 1), coffre.etat(b))
             }
+            Ecrit::Menu => coffre.menu.clone().unwrap_or_default(),
             Ecrit::Fiche if relire => {
                 let q = p.choisi.unwrap_or(b.mene);
                 let mut v = b.fiche(q);
@@ -380,7 +396,7 @@ fn ecrire(p: Res<Partie>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Loc
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nT : laisser passer une année. Tab : toi ou ton compagnon.\nEspace : pause. 1 2 3 : vitesse.", v.join("\n"))
+                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nT : laisser passer une année. Tab : toi ou ton compagnon.\nEspace : pause. 1 2 3 : vitesse. F9 : parties.", v.join("\n"))
             }
             Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.compagnon.filter(|&q| b.w.vivant(q)) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => "un autre inconnu arrive".into() }),
             Ecrit::Parole if b.exigence().is_some() => {
