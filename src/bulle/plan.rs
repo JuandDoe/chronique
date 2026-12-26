@@ -2,6 +2,7 @@
 
 use crate::alea::Alea;
 use crate::modele::*;
+use super::pieces::Piece;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -15,10 +16,10 @@ const ENCLOS: i32 = 44;
 pub type Case = (i32, i32);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits, Chantier, Pieux }
+pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits, Chantier, Pieux, Plancher, Porte, Meuble, Grille }
 
 impl Sol {
-    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits | Sol::Pieux) }
+    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits | Sol::Pieux | Sol::Meuble | Sol::Grille) }
     /// On suit les chemins, et on évite de piétiner les semis.
     fn peine(self) -> i32 { match self { Sol::Chemin | Sol::Place => 10, Sol::Champ => 20, _ => 15 } }
 }
@@ -33,7 +34,7 @@ pub struct Zone { pub x: i32, pub y: i32, pub l: i32, pub h: i32 }
 
 impl Zone {
     fn de(b: &Bati) -> Zone { let (x, y, l, h) = b.zone; Zone { x, y, l, h } }
-    fn cases(self) -> impl Iterator<Item = Case> { (self.y..self.y + self.h).flat_map(move |y| (self.x..self.x + self.l).map(move |x| (x, y))) }
+    pub(super) fn cases(self) -> impl Iterator<Item = Case> { (self.y..self.y + self.h).flat_map(move |y| (self.x..self.x + self.l).map(move |x| (x, y))) }
     fn large(self, n: i32) -> Zone { Zone { x: self.x - n, y: self.y - n, l: self.l + 2 * n, h: self.h + 2 * n } }
     pub fn contient(self, (x, y): Case) -> bool { (self.x..self.x + self.l).contains(&x) && (self.y..self.y + self.h).contains(&y) }
 }
@@ -44,10 +45,13 @@ pub struct Batiment {
     pub zone: Zone,
     /// La case devant la porte.
     pub porte: Case,
+    pub piece: Option<Piece>,
 }
 
 pub struct Plan {
     sols: Vec<Sol>,
+    /// Dans quel bâtiment est chaque case, à partir de un.
+    dans: Vec<u8>,
     pub batiments: Vec<Batiment>,
     pub champs: Vec<Zone>,
     /// Ce qu'on bâtit, dans l'ordre du hameau.
@@ -92,7 +96,7 @@ impl Plan {
         p
     }
 
-    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![] } }
+    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![] } }
 
     /// Les grands chemins, du milieu jusqu'aux bords.
     fn mener_aux_voisins(&mut self, w: &Monde, l: Lid) {
@@ -218,7 +222,10 @@ impl Plan {
 
     pub fn dedans(&self, (x, y): Case) -> bool { (0..COTE).contains(&x) && (0..COTE).contains(&y) }
     pub fn sol(&self, c: Case) -> Sol { if self.dedans(c) { self.sols[(c.1 * COTE + c.0) as usize] } else { Sol::Mur } }
-    fn poser(&mut self, c: Case, s: Sol) { if self.dedans(c) { self.sols[(c.1 * COTE + c.0) as usize] = s; } }
+    /// Le bâtiment auquel appartient cette case, murs compris.
+    pub fn dans(&self, c: Case) -> Option<usize> { if self.dedans(c) { (self.dans[(c.1 * COTE + c.0) as usize] as usize).checked_sub(1) } else { None } }
+    pub(super) fn marquer(&mut self, c: Case, k: usize) { if self.dedans(c) { self.dans[(c.1 * COTE + c.0) as usize] = k as u8 + 1; } }
+    pub(super) fn poser(&mut self, c: Case, s: Sol) { if self.dedans(c) { self.sols[(c.1 * COTE + c.0) as usize] = s; } }
 
     /// Une place libre, de plus en plus loin du centre.
     fn chercher(&self, a: &mut Alea, l: i32, h: i32, pres: i32, marge: i32) -> Option<Zone> {
@@ -235,7 +242,8 @@ impl Plan {
         let (mx, my) = (z.x + z.l / 2, z.y + z.h / 2);
         let porte = [(mx, z.y - 1), (mx, z.y + z.h), (z.x - 1, my), (z.x + z.l, my)].into_iter().min_by_key(|&c| eloignement(c, CENTRE)).unwrap();
         self.poser(porte, Sol::Chemin);
-        self.batiments.push(Batiment { usage, zone: z, porte });
+        self.batiments.push(Batiment { usage, zone: z, porte, piece: None });
+        self.amenager(self.batiments.len() - 1);
     }
 
     fn tracer(&mut self, de: Case) {
@@ -245,10 +253,11 @@ impl Plan {
 
     pub fn premier(&self, u: Usage) -> Option<usize> { self.batiments.iter().position(|b| b.usage == u) }
 
-    /// La case praticable la plus proche, si l'on vise un mur.
+    /// La case praticable la plus proche, si l'on vise un mur. On reste du même côté : qui vise un mur vise le dehors.
     pub fn praticable(&self, c: Case) -> Option<Case> {
         let c = (c.0.clamp(0, COTE - 1), c.1.clamp(0, COTE - 1));
-        (0..12).find_map(|r| point(c).large(r).cases().filter(|&k| self.sol(k).passe()).min_by_key(|&k| (carre(k, c), k)))
+        let b = if self.sol(c) == Sol::Mur { None } else { self.dans(c) };
+        (0..12).find_map(|r| point(c).large(r).cases().filter(|&k| self.sol(k).passe() && self.dans(k) == b).min_by_key(|&k| (carre(k, c), k)))
     }
 
     /// Le plus court chemin, case par case, sans la case de départ. À égalité, toujours le même.

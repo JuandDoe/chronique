@@ -74,6 +74,8 @@ impl Bulle {
         self.coups.clear();
         (self.groupe, self.interlocuteur) = (None, None);
         self.tiennent.clear();
+        self.pieces.clear();
+        self.coffre = None;
         (self.seuil, self.comptoir, self.labeur) = (None, None, None);
     }
 

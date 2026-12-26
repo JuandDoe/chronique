@@ -56,6 +56,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; laisser passer le temps |
 | `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |
 | `src/bulle/route.rs` | changer d'endroit : prendre la route, y faire des rencontres, arriver |
+| `src/bulle/pieces.rs` | l'intérieur des bâtiments : murs, meubles, coffres, lits, cage |
+| `src/bulle/interieur.rs` | qui est dedans et ce qu'on en voit, les portes fermées, les coffres, les dormeurs, l'évasion |
 | `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
 | `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |

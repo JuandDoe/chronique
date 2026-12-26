@@ -94,17 +94,22 @@ struct Nom;
 #[derive(Component)]
 struct Nuit;
 #[derive(Component)]
-struct Lueur;
+struct Lueur(usize);
 /// Ce qui tient à l'endroit où l'on est, et disparaît quand on en change.
 #[derive(Component)]
 struct Decor;
+/// Ce qui couvre un bâtiment, et ce qui l'éclaire dedans.
+#[derive(Component)]
+struct Toit(usize);
+#[derive(Component)]
+struct Foyer(usize);
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
 #[derive(Clone, Copy)]
 enum Page { Aide, Vie(usize) }
 
 const TOUCHES: &str = "LES TOUCHES
 
-Clic droit : aller, parler, entrer. Un bout de route mène ailleurs.
+Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs.
 Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
 F : attaquer.   G : garde.   B : panser.   E : fouiller, ou équiper un des tiens.
 K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
@@ -135,7 +140,7 @@ fn main() {
         .init_resource::<Survol>()
         .add_systems(Startup, preparer)
         .add_systems(FixedUpdate, avancer)
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
@@ -200,17 +205,22 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
     (p.choisi, p.suivre) = (None, true);
     let b = &p.b;
     let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
-    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), [m.red, m.green, m.blue])), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
+    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
     // Les lampes, devant les portes.
     let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
-    for t in b.plan.batiments.iter().filter(|t| !matches!(t.usage, Usage::Atelier | Usage::Grenier)) {
-        c.spawn((Decor, Lueur, Sprite { image: f.halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
+    for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !matches!(t.usage, Usage::Atelier | Usage::Grenier)) {
+        c.spawn((Decor, Lueur(n), Sprite { image: f.halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
     for (n, t) in b.plan.batiments.iter().enumerate() {
+        let (image, ou, taille) = peinture::couvrir(t, [m.red, m.green, m.blue]);
+        let ou = ecran((ou.x * CASE as f32) as i32, (ou.y * CASE as f32) as i32);
+        c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0))));
+        // Le feu qui éclaire la pièce, une fois le toit levé.
+        if t.piece.is_some() { c.spawn((Decor, Foyer(n), Sprite { image: f.halo.clone(), color: Color::srgba(1.0, 1.0, 1.0, 0.3), custom_size: Some(Vec2::splat(t.zone.l.max(t.zone.h) as f32 * 1.9 * METRE)), ..default() }, Transform::from_translation(ou.extend(51.0)), Visibility::Hidden)); }
         let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Grenier => "Grenier", Usage::Camp => "Ton camp", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
         let z = t.zone;
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
-        c.spawn((Decor, Text2d::new(nom), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.85)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.42))));
+        c.spawn((Decor, Toit(n), Text2d::new(nom), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.85)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.42))));
     }
     for (quoi, z) in &b.plan.chantiers {
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
@@ -287,8 +297,9 @@ fn dessiner(
     let mut la = false;
     for (s, mut t, mut v, enfants) in &mut gens {
         let corps = p.b.corps_de(s.qui);
-        let (cap, dedans) = match corps { Some(c) => (c.cap, c.dedans.is_some()), None => (p.b.depouilles.iter().find(|d| d.qui == s.qui).map_or((0, 0), |d| d.cap), false) };
-        let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2) || p.b.a_terre(s.qui);
+        let (cap, ou, dedans) = match corps { Some(c) => (c.cap, (c.x, c.y), c.dedans.is_some()), None => p.b.depouilles.iter().find(|d| d.qui == s.qui).map_or(((0, 0), (0, 0), false), |d| (d.cap, (d.x, d.y), false)) };
+        let dedans = dedans || p.b.cache(ou);
+        let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2 || c.fait == Fait::Dort && c.elan().is_none() && s.avant == s.apres && p.b.plan.dans((c.x / CASE, c.y / CASE)).is_some()) || p.b.a_terre(s.qui);
         let ici = s.avant.lerp(s.apres, temps.overstep_fraction());
         t.translation = ici.extend(if couche { 9.0 } else { 10.0 });
         if cap != (0, 0) { t.rotation = t.rotation.slerp(Quat::from_rotation_z((-cap.1 as f32).atan2(cap.0 as f32) - std::f32::consts::FRAC_PI_2), 0.2); }
@@ -330,6 +341,13 @@ fn dessiner(
         if s.qui == p.choisi.unwrap_or(p.b.mene) && !dedans { anneau.0.translation = ici.extend(5.0); la = true; }
     }
     *anneau.1 = if la { Visibility::Inherited } else { Visibility::Hidden };
+}
+
+/// Le toit se lève sur les pièces où se tient l'un des nôtres.
+fn decouvrir(p: Res<Partie>, mut toits: Query<(&Toit, &mut Visibility), Without<Foyer>>, mut foyers: Query<(&Foyer, &mut Visibility), Without<Toit>>) {
+    let nuit = !(7..19).contains(&p.b.heure().0);
+    for (t, mut v) in &mut toits { let n = if p.b.pieces.contains(&t.0) { Visibility::Hidden } else { Visibility::Inherited }; if *v != n { *v = n; } }
+    for (t, mut v) in &mut foyers { let n = if nuit && p.b.pieces.contains(&t.0) { Visibility::Inherited } else { Visibility::Hidden }; if *v != n { *v = n; } }
 }
 
 /// La mule regarde vers nous, et n'arrive jamais tout à fait.
@@ -410,15 +428,22 @@ fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>
     survol.0 = None;
     if coffre.menu.is_some() || p.page.is_some() { return; }
     let Some(v) = fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok()) else { return };
-    survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none())).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
+    survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none() && !p.b.cache((c.x, c.y)))).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
     if boutons.just_pressed(MouseButton::Right) {
         match survol.0.filter(|&q| q != p.b.mene) {
             Some(q) if p.b.mene == p.b.moi || !p.b.w.vivant(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
             _ => {
                 let (x, y) = terrain(v);
-                let toit = p.b.plan.batiments.iter().position(|b| b.zone.contient((x.div_euclid(CASE), y.div_euclid(CASE))));
-                p.b.ordonner(match toit { Some(b) => Ordre::Entrer(b), None => Ordre::Aller(x, y) });
+                let c = (x.div_euclid(CASE), y.div_euclid(CASE));
+                // Dehors, on clique sur un toit ; dedans, sur le sol, le coffre ou le comptoir.
+                let ordre = match p.b.plan.dans(c) {
+                    Some(b) if !p.b.pieces.contains(&b) => Ordre::Entrer(b),
+                    Some(b) if p.b.plan.batiments[b].piece.as_ref().is_some_and(|k| k.coffre == Some(c)) => Ordre::Ouvrir(b),
+                    Some(b) if p.b.plan.sol(c) == chronique::bulle::plan::Sol::Meuble => Ordre::Entrer(b),
+                    _ => match p.b.plan.batiments.iter().position(|b| b.piece.is_none() && b.zone.contient(c)) { Some(b) => Ordre::Entrer(b), None => Ordre::Aller(x, y) },
+                };
+                p.b.ordonner(ordre);
             }
         }
     }
@@ -489,16 +514,17 @@ fn camera(mut p: ResMut<Partie>, t: Res<ButtonInput<KeyCode>>, molette: Res<Accu
     (c.translation.x, c.translation.y) = (v.x, v.y);
 }
 
-fn eclairer(p: Res<Partie>, mut nuit: Single<&mut Sprite, With<Nuit>>, mut lueurs: Query<&mut Visibility, With<Lueur>>) {
+fn eclairer(p: Res<Partie>, mut nuit: Single<&mut Sprite, With<Nuit>>, mut lueurs: Query<(&Lueur, &mut Visibility)>) {
     let (h, m) = p.b.heure();
     let h = h as f32 + m as f32 / 60.0;
     let noir = if h < 12.0 { (7.5 - h) / 2.5 } else { (h - 18.5) / 2.5 }.clamp(0.0, 1.0);
+    // Sous un toit, il y a du feu : on y voit mieux, et la lampe de la porte ne cache plus la pièce.
     // Un peu d'or au lever et au coucher.
     let or = (1.0 - (noir - 0.35).abs() / 0.35).clamp(0.0, 1.0);
-    nuit.color = Color::srgba(0.03 + 0.45 * or, 0.05 + 0.18 * or, 0.16, noir * 0.78 + or * 0.04);
+    nuit.color = Color::srgba(0.03 + 0.45 * or, 0.05 + 0.18 * or, 0.16, noir * if p.b.pieces.is_empty() { 0.78 } else { 0.42 } + or * 0.04);
     // Sans connaissance, on ne voit presque plus rien.
     if p.b.a_terre(p.b.moi) || !p.b.w.vivant(p.b.moi) { nuit.color = Color::srgba(0.07, 0.01, 0.02, 0.72); }
-    for mut v in &mut lueurs { *v = if noir > 0.5 { Visibility::Inherited } else { Visibility::Hidden }; }
+    for (l, mut v) in &mut lueurs { *v = if noir > 0.5 && !p.b.pieces.contains(&l.0) { Visibility::Inherited } else { Visibility::Hidden }; }
 }
 
 fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Local<Option<Option<Pid>>>, mut lue: Local<Option<usize>>, mut textes: Query<(&Ecrit, &mut Text, &ChildOf)>, mut cadres: Query<&mut Visibility>) {

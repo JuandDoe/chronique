@@ -23,7 +23,7 @@ pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre,
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule,
-    Forcer(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
+    Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
     Etudier(Pid, Savoir), Fabriquer(usize),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
@@ -98,10 +98,13 @@ impl Bulle {
 
     pub(super) fn aller_au_comptoir(&mut self, i: usize, b: usize) {
         let Some(t) = self.plan.batiments.get(b) else { return };
-        let porte = t.porte;
+        let porte = self.devant(b).filter(|_| self.acces(b)).unwrap_or(t.porte);
         self.seuil = Some(b);
         self.diriger(i, porte);
     }
+
+    /// Là où l'on parle affaires, à l'intérieur.
+    fn devant(&self, b: usize) -> Option<Case> { self.plan.batiments[b].piece.as_ref().map(|p| p.service) }
 
     /// Arrivé devant la porte, on voit ce qui s'y propose. Dès qu'on s'éloigne, c'est fini.
     pub(super) fn tenir_comptoir(&mut self) {
@@ -111,17 +114,17 @@ impl Bulle {
         if self.comptoir.as_ref().is_some_and(|c| !c.don) && (!self.tranquille(i) || self.menace().is_some()) { self.comptoir = None; }
         let Some(b) = self.seuil.filter(|_| c.chemin.is_empty()) else { return };
         self.seuil = None;
-        if carre(self.case(i), self.plan.batiments[b].porte) <= 2 { self.ouvrir_comptoir(b); }
+        let ici = self.case(i);
+        if carre(ici, self.plan.batiments[b].porte) <= 2 || self.devant(b).is_some_and(|c| carre(ici, c) <= 2) { self.ouvrir_comptoir(b); }
     }
 
     fn ouvrir_comptoir(&mut self, b: usize) {
-        let (usage, h) = (self.plan.batiments[b].usage, self.heure().0);
+        let usage = self.plan.batiments[b].usage;
         if usage == Usage::Logis { if let Some((mots, v)) = self.choix_du_logis(b) { return self.proposer("Une maison".into(), mots, v); } }
         // Celui qui est à l'intérieur tient la boutique.
-        let hote = self.corps.iter().filter(|c| c.dedans == Some(b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).map(|c| c.qui).max_by_key(|&q| (matches!(self.w.personnes[q].metier, Metier::Artisan | Metier::Marchand | Metier::Pretre), q));
+        let hote = self.corps.iter().filter(|c| self.est_dans(c, b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).map(|c| c.qui).max_by_key(|&q| (matches!(self.w.personnes[q].metier, Metier::Artisan | Metier::Marchand | Metier::Pretre), q));
         let titre = match usage { Usage::Taverne => "La taverne", Usage::Forge => "La forge", Usage::Atelier => "L'atelier", Usage::Chapelle => "La chapelle", Usage::Manoir => "Le manoir", Usage::Grenier => "Le grenier", Usage::Logis => "Une maison", Usage::Camp => "Le camp" };
-        let ouvert = match usage { Usage::Chapelle | Usage::Grenier | Usage::Camp => true, Usage::Taverne => h >= 6, Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false };
-        if !ouvert { return self.porte_close(b, match usage { Usage::Logis => "Tu frappes. Personne n'ouvre à un inconnu.".into(), Usage::Atelier | Usage::Manoir => format!("{titre} est fermé à cette heure."), _ => format!("{titre} est fermée à cette heure.") }); }
+        if !self.acces(b) { return self.porte_fermee(b); }
         // Au manoir, c'est le maître qui reçoit, où qu'il soit.
         let hote = if usage == Usage::Manoir { self.w.decideur(self.w.lieux[self.lieu].proprietaire).filter(|&q| self.w.personnes[q].lieu == self.lieu) } else { hote };
         if let Some(q) = hote.filter(|&q| usage != Usage::Chapelle && self.w.opinion(q, self.moi) <= -40) {
@@ -204,7 +207,7 @@ impl Bulle {
             Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
             Offre::Foudroyer(_) | Offre::Refermer(_) | Offre::Rendre(..) | Offre::Maudire => self.user_du_don(k.offre),
             Offre::Marche(_) | Offre::Charger(_) | Offre::Ceder(_) | Offre::Mule => self.commercer(k.offre, k.prix),
-            Offre::Forcer(_) | Offre::Camper | Offre::Enterrer | Offre::Deterrer | Offre::Chasser | Offre::Terrer | Offre::Rallier(_) | Offre::Laver => self.vivre_en_marge(k.offre, k.prix),
+            Offre::Forcer(_) | Offre::Coffre(_) | Offre::Camper | Offre::Enterrer | Offre::Deterrer | Offre::Chasser | Offre::Terrer | Offre::Rallier(_) | Offre::Laver => self.vivre_en_marge(k.offre, k.prix),
             Offre::Etudier(..) | Offre::Fabriquer(_) => self.exercer(k.offre, k.prix),
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
@@ -245,7 +248,7 @@ impl Bulle {
 
     /// Une nuit derrière une porte. Le monde continue, tic après tic, mais personne ne vient nous y chercher.
     pub(super) fn dormir(&mut self, i: usize) {
-        let b = self.plan.batiments.iter().position(|b| carre(b.porte, self.case(i)) <= 2);
+        let b = self.plan.batiments.iter().position(|b| carre(b.porte, self.case(i)) <= 2).or(self.plan.dans(self.case(i)));
         let gens = self.les_miens();
         for &p in &gens { if let Some(k) = self.indice(p) { self.cesser(k); self.corps[k].dedans = b; } }
         for _ in 0..JOUR {
@@ -265,10 +268,10 @@ impl Bulle {
         if self.corps[i].sante.bras_perdus() == 2 { return self.noter("Avec quels bras ?".into()); }
         if forge {
             let b = self.plan.premier(Usage::Forge);
-            let patron = b.and_then(|b| self.corps.iter().find(|c| c.dedans == Some(b) && self.w.personnes[c.qui].metier == Metier::Artisan).map(|c| c.qui));
+            let patron = b.and_then(|b| self.corps.iter().find(|c| self.est_dans(c, b) && self.w.personnes[c.qui].metier == Metier::Artisan).map(|c| c.qui));
             if let Some(q) = patron.filter(|&q| self.w.opinion(q, self.moi) < 0) { self.parole = Some((q, "« Je ne te connais pas assez pour te laisser près du feu. »".into(), self.tic)); return; }
             self.labeur = Some(Labeur { poste: Poste::Forge, fait: 0 });
-            self.corps[i].dedans = b;
+            if let Some(c) = b.and_then(|b| self.devant(b)) { self.diriger(i, c); }
             return self.noter("Tu actionnes le soufflet.".into());
         }
         let ici = self.case(i);

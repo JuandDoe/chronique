@@ -11,7 +11,9 @@ pub enum Geole { Cachot, Brigands }
 
 /// Le joueur n'est plus libre. Chaque nuit enlève un mois à sa peine.
 #[derive(Clone, Copy, Debug)]
-pub struct Captivite { pub geole: Geole, pub par: Pid, pub mois: i32, pub somme: i64, evt: Eid }
+pub struct Captivite { pub geole: Geole, pub par: Pid, pub mois: i32, pub somme: i64, pub(super) evt: Eid,
+    /// La grille est ouverte, mais on n'est pas dehors.
+    pub en_fuite: bool }
 
 impl Bulle {
     /// Retient qui nous a mis à terre, au moment où l'on tombe.
@@ -26,6 +28,11 @@ impl Bulle {
     pub(super) fn se_reveiller(&mut self) {
         if !std::mem::take(&mut self.reveil) { return; }
         let (Some(i), d) = (self.indice(self.moi), self.defaite.take()) else { return };
+        if let Some(k) = self.captif.as_mut().filter(|k| k.en_fuite) {
+            (k.en_fuite, k.mois) = (false, k.mois + 2);
+            if let Some(i) = self.indice(self.moi) { self.corps[i].sante.saigne = 0; self.corps[i].sante.guerir(15); }
+            return self.noter("La paille, encore. La grille a un cadenas neuf. Deux mois de plus.".into());
+        }
         if self.etre_pris() { return; }
         let cause = d.as_ref().map(|d| d.evt).filter(|&e| e > 0);
         let seul = !self.corps.iter().enumerate().any(|(k, c)| c.qui != self.moi && self.guide(c.qui) && !self.sonne(k));
@@ -78,7 +85,7 @@ impl Bulle {
         let (mois, somme) = if sang { (18, 40) } else { (4, 12) };
         let (mois, somme) = (mois.max((tete / 4).min(24) as i32), somme.max(tete));
         let evt = self.w.emprisonner(moi, m, siege, cause);
-        self.captif = Some(Captivite { geole: Geole::Cachot, par: self.w.decideur(m).or(d.map(|d| d.par)).unwrap_or(moi), mois, somme, evt });
+        self.captif = Some(Captivite { geole: Geole::Cachot, par: self.w.decideur(m).or(d.map(|d| d.par)).unwrap_or(moi), mois, somme, evt, en_fuite: false });
         self.garder_captif();
         let t = Plume::new(&self.w).texte(&format!("Tu te réveilles sur de la paille humide. Une grille, un rai de lumière : le cachot {}. {mois} mois, dit le geôlier.", crate::sim::dl(siege)), false);
         self.noter(t);
@@ -94,7 +101,7 @@ impl Bulle {
             self.etre_emmene_sur_la_route(vers);
         }
         let evt = self.w.enlever(d.par, self.moi, self.lieu, Some(d.evt).filter(|&e| e > 0));
-        self.captif = Some(Captivite { geole: Geole::Brigands, par: d.par, mois: 6, somme: 0, evt });
+        self.captif = Some(Captivite { geole: Geole::Brigands, par: d.par, mois: 6, somme: 0, evt, en_fuite: false });
         let Some(i) = self.indice(self.moi) else { return };
         let ici = self.case(i);
         for (k, &p) in d.bande.iter().filter(|&&p| self.w.vivant(p)).collect::<Vec<_>>().into_iter().enumerate() {
@@ -113,12 +120,13 @@ impl Bulle {
     /// Tant qu'on est captif : les gardes restent, on est nourri, et les choix sont sous nos yeux.
     pub(super) fn garder_captif(&mut self) {
         let Some(k) = self.captif else { return };
+        if k.en_fuite { return self.courir_dehors(); }
         let Some(i) = self.indice(self.moi) else { self.captif = None; return };
         self.rassasier();
         self.corps[i].sante.saigne = 0;
         self.corps[i].chemin.clear();
         match k.geole {
-            Geole::Cachot => self.corps[i].dedans = self.plan.premier(Usage::Manoir),
+            Geole::Cachot => if !self.mettre_en_cage() { self.corps[i].dedans = self.plan.premier(Usage::Manoir); },
             Geole::Brigands => for j in 0..self.corps.len() { if self.corps[j].fait == Fait::Garde && !self.habite_ici(self.corps[j].qui) { self.corps[j].pause = self.tic + 40; } },
         }
         if self.comptoir.is_some() || self.sonne(i) { return; }
@@ -160,6 +168,7 @@ impl Bulle {
                     self.passer_les_heures(12);
                     return self.noter("Une main te rattrape par le col. Des coups, et deux mois de plus.".into());
                 }
+                if k.geole == Geole::Cachot && self.sortir_de_la_cage() { return; }
                 self.w.s_evader(moi, k.par, self.lieu, k.evt);
                 if k.geole == Geole::Cachot { self.w.mettre_a_prix(moi, k.evt, 10); }
                 self.liberer();
@@ -215,7 +224,7 @@ impl Bulle {
         (self.captif, self.comptoir) = (None, None);
         for c in &mut self.corps { if c.fait == Fait::Garde { c.pause = 0; } }
         if let Some(i) = self.indice(self.moi) {
-            let porte = self.corps[i].dedans.map(|b| self.plan.batiments[b].porte);
+            let porte = self.corps[i].dedans.or(self.plan.dans(self.case(i))).map(|b| self.plan.batiments[b].porte);
             self.corps[i].dedans = None;
             if let Some(c) = porte { (self.corps[i].x, self.corps[i].y) = Self::repere(self.moi, c); }
         }

@@ -12,7 +12,7 @@ pub struct Camp { pub entre: (Lid, Lid) }
 pub(super) enum Approche { Parler, Engager, Detrousser }
 
 impl Bulle {
-    fn commettre(&mut self, e: Eid, n: i64) {
+    pub(super) fn commettre(&mut self, e: Eid, n: i64) {
         let moi = self.moi;
         self.w.mettre_a_prix(moi, e, n);
         self.noter(match self.w.prix_de_sa_tete(moi) { n if n < AFFICHE => "On commence à parler de toi.".into(), n => format!("Ta tête vaut {}.", pieces(n)) });
@@ -75,6 +75,8 @@ impl Bulle {
         self.proposer("Une porte close".into(), "Pas une lumière. Un chien, loin.".into(), vec![("forcer la porte, sans bruit".into(), 0, Offre::Forcer(b))]);
     }
 
+    pub(super) fn chez(&self, b: usize) -> &'static str { match self.plan.batiments[b].usage { Usage::Manoir => "au manoir", Usage::Taverne => "à la taverne", Usage::Forge => "à la forge", Usage::Atelier => "à l'atelier", _ => "dans une maison" } }
+
     fn forcer(&mut self, b: usize) {
         let (moi, l) = (self.moi, self.lieu);
         let Some(t) = self.plan.batiments.get(b).cloned() else { return };
@@ -82,36 +84,52 @@ impl Bulle {
         if self.forces.contains(&nuit) { return self.noter("Pas deux fois la même nuit.".into()); }
         self.forces.retain(|x| x.2 == nuit.2);
         self.forces.push(nuit);
-        let dedans: Vec<Pid> = self.corps.iter().filter(|c| c.dedans == Some(b) && self.w.adulte(c.qui) && !self.guide(c.qui)).map(|c| c.qui).collect();
-        let chance = 40 + self.w.personnes[moi].traits.ruse / 4 + self.w.savoir(moi, Savoir::Discretion) / 2 - 5 * dedans.len().min(5) as i32 - 6 * self.bande.len() as i32 - if t.usage == Usage::Manoir { 20 } else { 0 };
-        let chez = match t.usage { Usage::Manoir => "au manoir", Usage::Taverne => "à la taverne", Usage::Forge => "à la forge", Usage::Atelier => "à l'atelier", _ => "dans une maison" };
+        let dedans: Vec<Pid> = self.corps.iter().filter(|c| self.est_dans(c, b) && self.w.adulte(c.qui) && !self.guide(c.qui)).map(|c| c.qui).collect();
+        let chance = 58 + self.w.personnes[moi].traits.ruse / 4 + self.w.savoir(moi, Savoir::Discretion) / 2 - 3 * dedans.len().min(5) as i32 - 6 * self.bande.len() as i32 - if t.usage == Usage::Manoir { 20 } else { 0 };
         self.pratiquer(moi, Savoir::Discretion, 160);
-        if !self.alea.pct(chance.clamp(10, 92)) {
-            let e = self.w.voler(moi, l, chez, &dedans, true);
+        if !self.alea.pct(chance.clamp(10, 95)) {
+            let e = self.w.voler(moi, l, self.chez(b), &dedans, true);
             self.noter("Une planche craque. Une chandelle s'allume. « Au voleur ! »".into());
             self.commettre(e, 8);
             return self.donner_l_alarme(e);
         }
+        self.entree = Some((self.scene, b));
+        self.noter("La porte cède. Dedans, ça sent la cendre froide et le sommeil.".into());
+        self.aller_au_coffre(b);
+    }
+
+    fn vider_le_coffre(&mut self, b: usize) {
+        let (moi, l) = (self.moi, self.lieu);
+        let usage = self.plan.batiments[b].usage;
+        let jour = (l, b + 1000, (self.tic - 6 * HEURE) / JOUR);
+        if self.forces.contains(&jour) { return self.noter("Il n'y a plus rien.".into()); }
+        self.forces.push(jour);
+        let (dedans, vu): (Vec<Pid>, bool) = {
+            let v: Vec<&Corps> = self.corps.iter().filter(|c| self.est_dans(c, b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).collect();
+            (v.iter().map(|c| c.qui).collect(), v.iter().any(|c| c.fait != Fait::Dort))
+        };
         let mut butin: Vec<String> = vec![];
-        let bourse = match t.usage { Usage::Manoir => Some((Bourse::Maison(self.w.lieux[l].proprietaire), self.alea.entre(12, 30))), Usage::Taverne => Some((Bourse::Lieu(l), self.alea.entre(4, 10))), _ => None };
+        let bourse = match usage { Usage::Manoir => Some((Bourse::Maison(self.w.lieux[l].proprietaire), self.alea.entre(12, 30))), Usage::Taverne => Some((Bourse::Lieu(l), self.alea.entre(4, 10))), _ => None };
         if let Some((x, n)) = bourse { let n = self.w.payer(x, Bourse::Personne(moi), n); if n > 0 { butin.push(pieces(n)); } }
-        match t.usage {
+        match usage {
             Usage::Logis => {
                 let mut n = 0;
-                for &q in &dedans { let k = self.w.personnes[q].or; n += self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), k); }
+                for q in self.corps.iter().filter(|c| self.logis(c.qui) == b && self.habite_ici(c.qui) && !self.guide(c.qui)).map(|c| c.qui).collect::<Vec<_>>() { let k = self.w.personnes[q].or; n += self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), k); }
                 if n > 0 { butin.push(pieces(n)); }
             }
             Usage::Forge | Usage::Atelier => {
-                let o = if t.usage == Usage::Atelier { Objet::Armure(Armure::Cuir) } else { Objet::Arme(match self.alea.i32(0, 9) { 0 | 1 => Arme::Epee, 2..=5 => Arme::Marteau, _ => Arme::Couteau }) };
+                let o = if usage == Usage::Atelier { Objet::Armure(Armure::Cuir) } else { Objet::Arme(match self.alea.i32(0, 9) { 0 | 1 => Arme::Epee, 2..=5 => Arme::Marteau, _ => Arme::Couteau }) };
                 if self.ranger(o) { butin.push(o.nom().into()); }
             }
             _ => {}
         }
-        let vu = !butin.is_empty() && self.alea.pct(20 - self.w.savoir(moi, Savoir::Discretion) / 6);
-        if butin.is_empty() { return self.noter("Une marmite, des sabots, une odeur de soupe. Rien à prendre.".into()); }
-        let e = self.w.voler(moi, l, chez, &dedans, vu);
-        self.noter(format!("Tu ressors comme une ombre, avec : {}.", butin.join(", ")));
-        if vu { self.noter("Derrière un volet, quelqu'un t'a vu.".into()); self.commettre(e, 8); }
+        if butin.is_empty() { self.noter("Des sabots, une marmite, une odeur de soupe. Rien à prendre.".into()); } else { self.noter(format!("Tu prends : {}.", butin.join(", "))); }
+        if butin.is_empty() && !vu { return; }
+        let e = self.w.voler(moi, l, self.chez(b), &dedans, vu);
+        if !vu { return; }
+        self.noter("« Repose ça ! »".into());
+        self.commettre(e, 8);
+        self.donner_l_alarme(e);
     }
 
     // ---------- Le camp ----------
@@ -149,6 +167,7 @@ impl Bulle {
         let (moi, l) = (self.moi, self.lieu);
         match o {
             Offre::Forcer(b) => self.forcer(b),
+            Offre::Coffre(b) => self.vider_le_coffre(b),
             Offre::Camper => {
                 let Some((a, b)) = self.route else { return };
                 if self.w.cache > 0 { return self.noter("Ton or est encore enterré à l'ancien camp.".into()); }

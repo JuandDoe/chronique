@@ -231,7 +231,9 @@ impl Bulle {
         self.corps[i].fait = Fait::Fuit;
         if !self.habite_ici(self.corps[i].qui) { self.partir(i); self.corps[i].fait = Fait::Fuit; self.corps[i].combat.fuit = self.tic + MINUTE; return; }
         self.corps[i].combat.fuit = self.tic + 45 * TICS_PAR_SECONDE;
-        let b = self.logis(self.corps[i].qui);
+        let mut b = self.logis(self.corps[i].qui);
+        // Chez soi, si ce n'est pas là qu'est le danger.
+        if self.pieces.contains(&b) { if let Some(k) = (0..self.plan.batiments.len()).find(|k| !self.pieces.contains(k) && self.plan.batiments[*k].usage != Usage::Camp) { b = k; } }
         self.viser(i, Cible::Batiment(b));
     }
 

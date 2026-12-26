@@ -110,7 +110,8 @@ impl Bulle {
         // Un toit a brûlé : ses murs ne portent plus le même numéro. Tout le monde est dehors.
         let avant = std::mem::replace(&mut self.plan, plan);
         if self.plan.batiments.len() < avant.batiments.len() {
-            for i in 0..self.corps.len() { if let Some(b) = self.corps[i].dedans.take() { (self.corps[i].x, self.corps[i].y) = Self::repere(self.corps[i].qui, avant.batiments[b].porte); } }
+            for i in 0..self.corps.len() { if let Some(b) = self.corps[i].dedans.take().or(avant.dans(self.case(i))) { (self.corps[i].x, self.corps[i].y) = Self::repere(self.corps[i].qui, avant.batiments[b].porte); } }
+            self.pieces.clear();
         }
         self.scene += 1;
         (self.seuil, self.comptoir, self.labeur) = (None, None, None);
