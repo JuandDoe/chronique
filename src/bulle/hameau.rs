@@ -100,7 +100,12 @@ impl Bulle {
 
     /// Le hameau a changé pendant qu'on y est. Ceux qui se tenaient là s'écartent.
     pub(super) fn remodeler(&mut self) {
-        self.plan = Plan::new(&self.w, self.lieu);
+        let plan = Plan::new(&self.w, self.lieu);
+        // Un toit a brûlé : ses murs ne portent plus le même numéro. Tout le monde est dehors.
+        let avant = std::mem::replace(&mut self.plan, plan);
+        if self.plan.batiments.len() < avant.batiments.len() {
+            for i in 0..self.corps.len() { if let Some(b) = self.corps[i].dedans.take() { (self.corps[i].x, self.corps[i].y) = Self::repere(self.corps[i].qui, avant.batiments[b].porte); } }
+        }
         self.scene += 1;
         (self.seuil, self.comptoir, self.labeur) = (None, None, None);
         for i in 0..self.corps.len() {

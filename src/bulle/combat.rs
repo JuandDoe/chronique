@@ -414,7 +414,7 @@ impl Bulle {
             let w = &self.w;
             let t = w.personnes[q].traits;
             // Les siens et les gardes s'en mêlent, sauf contre leur propre sang.
-            let devoir = w.proche(q, b) >= 2 || w.lien_avec(q, b).is_some_and(|k| k.ami) || w.personnes[q].metier == Metier::Chevalier && w.opinion(q, b) > -40;
+            let devoir = w.proche(q, b) >= 2 || w.lien_avec(q, b).is_some_and(|k| k.ami) || (w.personnes[q].metier == Metier::Chevalier || w.est_garde(q)) && w.opinion(q, b) > -40;
             if self.querelles[n].secours < 2 && w.adulte(q) && devoir && w.proche(q, a) < 2 && t.courage + t.armes > 90 && !self.corps[k].sante.mal_en_point() {
                 self.querelles[n].b.push(q);
                 self.querelles[n].secours += 1;
@@ -617,7 +617,7 @@ impl Bulle {
 
     /// Une fois par seconde : panser quelqu'un qui saigne, ou régler un vieux compte.
     fn s_emouvoir(&mut self, i: usize) {
-        if !self.debout(i) || !self.tranquille(i) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { return; }
+        if !self.debout(i) || !self.tranquille(i) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) && self.corps[i].fait != Fait::Garde { return; }
         let p = self.corps[i].qui;
         if !self.w.adulte(p) { return; }
         let t = self.w.personnes[p].traits;

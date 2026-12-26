@@ -103,6 +103,8 @@ impl Monde {
                 self.or_frappe += 14;
             }
             let m = self.lieux[l].proprietaire;
+            // Celui qui ne paie plus n'a plus à se plaindre des impôts.
+            if self.lieux[l].hameau.as_ref().is_some_and(|h| h.insoumis.is_some()) { self.lieux[l].colere = (self.lieux[l].colere - 10).max(0); continue; }
             let Some(d) = self.decideur(m) else { continue };
             // Un domaine trop vaste se gouverne mal.
             let eloignement = (self.terres(m).len() as i32 - 7).max(0) * 4;

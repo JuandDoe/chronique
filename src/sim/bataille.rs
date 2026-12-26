@@ -7,7 +7,8 @@ const LIGNE: usize = 18;
 
 #[derive(Clone, Debug)]
 pub struct Champ {
-    pub(crate) guerre: usize,
+    /// Aucune, quand un seigneur vient seulement punir un hameau.
+    pub(crate) guerre: Option<usize>,
     pub evt: Eid,
     pub lieu: Lid,
     /// Les maisons qui mènent, l'attaque d'abord.
@@ -29,7 +30,7 @@ impl Monde {
     }
 
     /// Les nobles et les chevaliers, puis autant de paysans qu'il en faut pour faire une ligne.
-    fn lever(&mut self, camp: &[Mid], hommes: usize, sauf: &[Pid]) -> Vec<Pid> {
+    pub(super) fn lever(&mut self, camp: &[Mid], hommes: usize, sauf: &[Pid]) -> Vec<Pid> {
         let mut v = self.combattants(camp);
         v.retain(|p| !sauf.contains(p));
         v.sort_by_key(|&p| (-self.rang(p), -self.personnes[p].traits.armes, p));
@@ -70,23 +71,24 @@ impl Monde {
         let e = self.evt(Genre::Bataille, l, 52, format!("Bataille {}", dl(l)), format!("{t} *({nom})*"), &[(Role::Acteur, x), (Role::Acteur, y), (Role::Acteur, p)], &causes);
         for &m in att.iter().chain(&def) { self.lier_maison(e, m); }
         self.guerres[g].batailles.push(e);
-        Some(Champ { guerre: g, evt: e, lieu: l, maisons: [att[0], def[0]], camps, mien: def.contains(&m) as usize })
+        Some(Champ { guerre: Some(g), evt: e, lieu: l, maisons: [att[0], def[0]], camps, mien: def.contains(&m) as usize })
     }
 
     /// v tombe, de la main de k.
     pub(crate) fn mourir_au_combat(&mut self, v: Pid, k: Pid, c: &Champ) {
         let adverse = if c.camps[0].contains(&v) || c.mien == 0 && !c.camps[1].contains(&v) { 1 } else { 0 };
-        let ennemi = self.decideur(c.maisons[adverse]).unwrap_or(k);
+        let ennemi = self.decideur(c.maisons[adverse]).filter(|_| c.guerre.is_some() || adverse == 0).unwrap_or(k);
         self.tomber_a_la_bataille(v, k, ennemi, c.lieu, c.evt);
         self.regler_successions();
     }
 
     /// Le camp `vainqueur` tient le terrain. `p` : le joueur, s'il y était encore à la fin.
     pub(crate) fn finir_bataille(&mut self, c: &Champ, vainqueur: usize, ecart: i32, p: Option<Pid>) {
+        let Some(g) = c.guerre else { return self.finir_l_assaut(c, vainqueur) };
         let issue = self.dire(if ecart > 170 { "massacre" } else if ecart > 125 { "nette" } else { "serree" }, Scene::default());
         let champ = self.dire("champ", Scene { mots: &[("m", tm(c.maisons[vainqueur]))], ..Default::default() });
         self.evts[c.evt].texte.push_str(&format!(" {issue} {champ}"));
-        let g = &mut self.guerres[c.guerre];
+        let g = &mut self.guerres[g];
         let (gc, pc) = if vainqueur == 0 { (g.attaque.clone(), g.defense.clone()) } else { (g.defense.clone(), g.attaque.clone()) };
         if !g.finie { g.score += if vainqueur == 0 { 1 } else { -1 } * if ecart > 170 { 2 } else { 1 }; }
         self.ravager(c.lieu, c.evt, &gc, &pc);

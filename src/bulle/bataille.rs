@@ -65,6 +65,12 @@ impl Bulle {
         self.bataille = Some(Bataille { champ: Champ { camps, ..champ }, debut: self.tic, au_depart: n, debout: n, fini: None });
     }
 
+    /// Un assaut commence : même ordre, mais chez nous.
+    pub(super) fn ranger_les_lignes(&mut self, champ: Champ) {
+        let n = [champ.camps[0].len(), champ.camps[1].len()];
+        self.bataille = Some(Bataille { champ, debut: self.tic, au_depart: n, debout: n, fini: None });
+    }
+
     /// Dans quel camp est p, si la bataille n'est pas finie ?
     pub(super) fn en_ligne(&self, p: Pid) -> Option<usize> {
         let b = self.bataille.as_ref().filter(|b| b.fini.is_none())?;
@@ -78,6 +84,7 @@ impl Bulle {
 
     /// Une fois par seconde : chacun cherche quelqu'un en face, jusqu'à ce qu'une ligne casse.
     pub(super) fn mener_bataille(&mut self) {
+        self.lever_le_siege();
         let Some(b) = self.bataille.as_ref().filter(|b| b.fini.is_none()) else { return };
         let (debut, depart) = (b.debut, b.au_depart);
         let tient = |s: &Bulle, i: usize| !s.sonne(i) && s.corps[i].fait != Fait::Fuit;
@@ -91,6 +98,7 @@ impl Bulle {
         if let Some(k) = casse { return self.conclure_bataille(1 - k); }
         if self.tic < debut + SILENCE { return; }
         if self.tic < debut + SILENCE + TICS_PAR_SECONDE { self.noter("Quelqu'un crie. Tout le monde court.".into()); }
+        if self.assiege() && (self.tic / TICS_PAR_SECONDE).is_multiple_of(8) { if self.mettre_le_feu(&lignes[0]) { return; } }
         for k in 0..2 {
             for &i in &lignes[k] {
                 let p = self.corps[i].qui;
@@ -123,6 +131,7 @@ impl Bulle {
         }
         let gagne = vainqueur == champ.mien;
         self.noter(if gagne { "Ils lâchent. D'abord un, puis tous. Le champ est à vous.".into() } else { "La ligne casse. Chacun pour soi.".into() });
+        if champ.guerre.is_none() { self.remodeler(); return; }
         if !la { return; }
         let solde = self.w.payer(Bourse::Maison(champ.maisons[champ.mien]), Bourse::Personne(moi), if gagne { 14 } else { 5 });
         if solde > 0 { self.noter(format!("On te compte {} pour cette journée.", pieces(solde))); }
@@ -136,6 +145,7 @@ impl Bulle {
         let v = if part[0] == part[1] { 1 - b.champ.mien } else { (part[1] > part[0]) as usize };
         self.w.finir_bataille(&b.champ, v, 110, None);
         if !self.w.vivant(self.moi) { return; }
+        if b.champ.guerre.is_none() { return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()); }
         self.w.deserter(self.moi, &b.champ);
         self.serment = None;
         self.noter("Tu tournes le dos à la ligne. On crie ton nom, et ce n'est pas pour t'appeler.".into());

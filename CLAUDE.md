@@ -48,6 +48,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/don.rs` | le don vu de près : feu, soins, malédiction, leçons, folie |
 | `src/bulle/foyer.rs` | la maison, les champs, le mariage, les héritiers, le récit des vies jouées |
 | `src/bulle/hameau.rs`, `src/sim/hameau.rs` | fonder et bâtir un hameau ; ses habitants, ses récoltes, ses ennuis. Il coupe une route en deux (`etape()`) sans figurer parmi les `voisins` des villages |
+| `src/bulle/siege.rs`, `src/sim/siege.rs` | refuser l'impôt, les gardes, l'assaut : une bataille sans guerre (`Champ.guerre` vide) |
 | `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; laisser passer le temps |
 | `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |

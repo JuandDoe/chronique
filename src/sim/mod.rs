@@ -13,6 +13,7 @@ pub(crate) mod projets;
 mod renom;
 mod affaires;
 mod rixe;
+mod siege;
 mod vie;
 
 pub use bataille::Champ;

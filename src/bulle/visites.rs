@@ -127,7 +127,7 @@ impl Bulle {
     fn libre(&self, p: Pid) -> bool { self.indice(p).is_none_or(|i| self.tranquille(i) && !self.corps[i].sante.mal_en_point() && self.corps[i].fait != Fait::Part) }
 
     /// La route par où l'on arrive de ce lieu.
-    fn sortie_vers(&self, l: Lid) -> usize {
+    pub(super) fn sortie_vers(&self, l: Lid) -> usize {
         let vers = &self.w.lieux[l];
         (0..self.plan.sorties.len()).min_by_key(|&s| { let v = &self.w.lieux[self.plan.sorties[s].0]; ((v.x - vers.x).pow(2) + (v.y - vers.y).pow(2), s) }).unwrap()
     }
@@ -274,7 +274,7 @@ impl Bulle {
         if !calme { return self.noter("Ce n'est pas le moment.".into()); }
         self.escorte = None;
         let (moi, mut mois, mut or) = (self.moi, 0, 0);
-        while mois < 12 && self.w.vivant(moi) && (self.w.visites.is_empty() || mois == 0) {
+        while mois < 12 && self.w.vivant(moi) && (self.w.visites.is_empty() || mois == 0) && (self.menace_du_seigneur().is_none() || mois == 0) {
             self.tic += JOUR;
             self.mois();
             mois += 1;

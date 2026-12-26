@@ -49,7 +49,7 @@ impl Monde {
 
     /// Ceux qui ont des bras pour les champs et les chantiers.
     fn bras(&self, l: Lid) -> usize {
-        self.par_lieu[l].iter().filter(|&&p| (18..65).contains(&self.age(p)) && matches!(self.personnes[p].metier, Metier::Paysan | Metier::Artisan | Metier::Marchand)).count()
+        self.par_lieu[l].iter().filter(|&&p| (18..65).contains(&self.age(p)) && matches!(self.personnes[p].metier, Metier::Paysan | Metier::Artisan | Metier::Marchand) && !self.est_garde(p)).count()
     }
 
     // ---------- Fonder, bâtir, peupler ----------
@@ -75,7 +75,7 @@ impl Monde {
         self.lier_maison(fondation, proprietaire);
         // La première cabane, au bord de la place.
         let toit = Bati { quoi: Edifice::Maison, zone: (50, 50, 7, 6), reste: 0 };
-        self.lieux[l].hameau = Some(Hameau { entre, maitre: p, fondation, batis: vec![toit], chantiers: vec![] });
+        self.lieux[l].hameau = Some(Hameau { entre, maitre: p, fondation, batis: vec![toit], chantiers: vec![], gardes: vec![], insoumis: None, menace: None, repousses: 0 });
         l
     }
 
@@ -124,11 +124,13 @@ impl Monde {
         let Some(h) = &x.hameau else { return };
         let (a, b) = h.entre;
         let (garde, taverne) = (x.peuple * if h.compte(Edifice::Grenier) > 0 { 3 } else { 2 }, h.compte(Edifice::Taverne) as i64);
+        let gardes = h.gardes.clone();
         let ateliers = if self.par_lieu[l].iter().any(|&p| self.personnes[p].metier == Metier::Artisan) { h.compte(Edifice::Forge) + h.compte(Edifice::Atelier) } else { 0 } as i64;
         let riche = if self.lieux[a].or >= self.lieux[b].or { a } else { b };
         let n = self.payer(Bourse::Lieu(riche), Bourse::Lieu(l), self.lieux[l].grenier - garde);
         self.lieux[l].grenier -= n;
         self.lieux[riche].grenier += n;
+        for p in gardes { self.payer(Bourse::Lieu(l), Bourse::Personne(p), 3); }
         for v in [a, b] { self.payer(Bourse::Lieu(v), Bourse::Lieu(l), taverne * 5 + ateliers * 3); }
     }
 
@@ -136,6 +138,7 @@ impl Monde {
     pub(super) fn vie_des_hameaux(&mut self) {
         for l in 0..self.lieux.len() {
             if self.lieux[l].hameau.is_none() { continue; }
+            self.tenir_tete(l);
             let mut heures = self.bras(l) as i32 * CORVEE;
             while let Some(r) = self.lieux[l].hameau.as_ref().and_then(|h| h.chantiers.first()).map(|c| c.reste) {
                 if heures <= 0 { break; }
@@ -181,7 +184,7 @@ impl Monde {
     fn piller_le_hameau(&mut self, l: Lid) {
         let x = &self.lieux[l];
         let h = x.hameau.as_ref().unwrap();
-        if h.compte(Edifice::Palissade) > 0 || x.or < 20 || self.par_lieu[l].is_empty() { return; }
+        if h.compte(Edifice::Palissade) > 0 || h.gardes.len() >= 2 || x.or < 20 || self.par_lieu[l].is_empty() { return; }
         let ((a, b), e, or) = (h.entre, h.fondation, x.or / 3);
         let mut v: Vec<Pid> = self.par_lieu[a].iter().chain(&self.par_lieu[b]).copied().filter(|&p| self.adulte(p) && self.age(p) < 50 && self.personnes[p].maison.is_none() && !self.joue(p) && self.personnes[p].metier != Metier::Pretre && self.personnes[p].traits.honneur < 48).collect();
         v.sort_by_key(|&p| (self.personnes[p].traits.honneur, p));

@@ -314,6 +314,12 @@ pub struct Hameau {
     /// Dans l'ordre où ils ont été finis.
     pub batis: Vec<Bati>,
     pub chantiers: Vec<Bati>,
+    pub gardes: Vec<Pid>,
+    /// Depuis quand on ne paie plus l'impôt.
+    pub insoumis: Option<(Date, Eid)>,
+    /// Le mois où le seigneur viendra.
+    pub menace: Option<(Date, Eid)>,
+    pub repousses: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

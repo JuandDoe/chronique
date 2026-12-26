@@ -96,6 +96,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **Un hameau.** Au bord d'une route entre deux villages, soixante pièces suffisent pour planter un piquet. Tu poses chaque bâtiment où tu veux, tu y travailles avec `V`, et tes habitants avancent sans toi. Offre un toit à ceux que tu croises, ils viendront avec les leurs. Un champ demande deux paires de bras ; le grain en trop, la taverne et les ateliers remplissent la caisse, dont une part te revient à la moisson. Le hameau est un vrai lieu de la chronique : le seigneur voisin y prend l'impôt, la famine et les guerres y passent, on s'y marie, et sans palissade on le pille. Il reste à ton héritier.
 
+**Tenir tête.** Chez toi, tu peux cesser de payer l'impôt. Le seigneur prévient, puis envoie des hommes avec des torches. Confie la garde de la route à tes habitants : la forge les arme, l'atelier les protège. Si l'assaut passe, on te pille, des toits brûlent et tu plies. Repousse-le deux fois, et le hameau ne doit plus rien à personne.
+
 Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village.
 
 **Sauvegardes.** La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. `cargo run` reprend la dernière partie ; `F9` ouvre la liste.

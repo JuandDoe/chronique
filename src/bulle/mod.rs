@@ -15,6 +15,7 @@ pub mod hameau;
 pub mod partie;
 pub mod plan;
 mod route;
+pub mod siege;
 pub mod visites;
 
 use crate::alea::Alea;
@@ -281,6 +282,7 @@ impl Bulle {
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1 && !self.guide(self.corps[i].qui))).map(|i| self.corps[i].qui).collect();
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
         self.voyager();
+        self.subir_l_assaut();
         self.se_reveiller();
         if self.captif.is_some() { self.garder_captif(); }
     }
@@ -338,6 +340,7 @@ impl Bulle {
             Some((_, s, ..)) => (s.refaite(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
             _ => (Sante::neuve(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
         };
+        let (arme, armure) = self.armer_un_garde(p).unwrap_or((arme, armure));
         self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, armure, degaine: false, garde: false, touche: 0, combat: Combat::paix() });
     }
 
@@ -366,6 +369,10 @@ impl Bulle {
         let chez = |u: Usage| self.plan.premier(u).map_or(Cible::Place, Cible::Batiment);
         let age = self.w.age(p);
         if self.corps_de(p).is_some_and(|c| c.sante.mal_en_point()) { return (logis, Fait::SeRemet); }
+        // Les cris, la fumée : ceux qui ne se battent pas s'enferment.
+        if self.assiege() { return (logis, Fait::Fuit); }
+        // Un garde veille de jour, l'œil sur la route.
+        if (7 * 60..20 * 60).contains(&m) && self.w.est_garde(p) { return (Cible::Sortie(p % self.plan.sorties.len()), Fait::Garde); }
         if age < 5 || !(6 * 60..22 * 60).contains(&m) { return (logis, Fait::Dort); }
         if age < 13 { return if m < 18 * 60 { (Cible::Place, Fait::Joue) } else { (logis, Fait::Mange) }; }
         match m {
@@ -407,6 +414,8 @@ impl Bulle {
         self.corps[i].cible = Some(cible);
         let c = match cible {
             Cible::Batiment(b) => self.plan.batiments[b].porte,
+            // Celui qui garde la route s'arrête à la barrière.
+            Cible::Sortie(s) if self.corps[i].fait == Fait::Garde => { let b = self.plan.sorties[s].1; let c = (CENTRE.0 + (b.0 - CENTRE.0) * 2 / 3, CENTRE.1 + (b.1 - CENTRE.1) * 2 / 3); self.plan.praticable((c.0 + self.alea.i32(-2, 2), c.1 + self.alea.i32(-2, 2))).unwrap_or(CENTRE) }
             Cible::Sortie(s) => self.plan.sorties[s].1,
             Cible::Place => self.au_hasard(self.plan.place),
             Cible::Champ(k) => self.au_hasard(self.plan.champs[k]),
@@ -487,7 +496,7 @@ impl Bulle {
                 let n = self.corps[j].mots - 1;
                 let t = self.tenir_parole(q).unwrap_or_else(|| self.dire(q, n));
                 let mut demande = self.demander(q, n);
-                for v in [self.courtiser(q), self.parler_du_don(q), self.inviter(q)].into_iter().flatten() { demande.get_or_insert_default().1.extend(v); }
+                for v in [self.courtiser(q), self.parler_du_don(q), self.inviter(q), self.poster(q)].into_iter().flatten() { demande.get_or_insert_default().1.extend(v); }
                 if let Some((mots, choix)) = demande { return self.proposer(self.w.nom(q), format!("{t}\n{mots}"), choix); }
                 t
             }

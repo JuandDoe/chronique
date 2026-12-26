@@ -231,6 +231,7 @@ fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
     let q = &w.personnes[p];
     let base = if p == moi { Color::srgb(0.88, 0.84, 0.74) } else if let Some(m) = q.maison { maisons.get(m).copied().unwrap_or(Color::WHITE) } else {
         match q.metier {
+            _ if w.est_garde(p) => Color::srgb(0.42, 0.50, 0.58),
             Metier::Chevalier => Color::srgb(0.55, 0.58, 0.64), Metier::Pretre => Color::srgb(0.86, 0.83, 0.76), Metier::Marchand => Color::srgb(0.48, 0.27, 0.42),
             Metier::Artisan => Color::srgb(0.38, 0.33, 0.44), _ => Color::srgb(0.47, 0.36, 0.23),
         }

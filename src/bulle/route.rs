@@ -9,7 +9,7 @@ impl Bulle {
 
     /// Le nom de l'endroit, pour l'afficher.
     pub fn endroit(&self) -> String {
-        if let Some(b) = &self.bataille { return Plume::new(&self.w).texte(&format!("Bataille {}", crate::sim::dl(b.champ.lieu)), false); }
+        if let Some(b) = &self.bataille { return Plume::new(&self.w).texte(&if b.champ.guerre.is_some() { format!("Bataille {}", crate::sim::dl(b.champ.lieu)) } else { format!("Assaut contre {}", crate::sim::tl(b.champ.lieu)) }, false); }
         match self.route { None => self.w.lieux[self.lieu].nom.clone(), Some((_, vers)) => Plume::new(&self.w).texte(&format!("Route {}", crate::sim::dl(vers)), false) }
     }
     pub fn terrain(&self) -> Terrain {

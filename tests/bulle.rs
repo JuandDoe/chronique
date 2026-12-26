@@ -314,7 +314,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (9, 15457104293373604347);
+    const TEMOIN: (u32, u64) = (10, 15457104293373604347);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -977,4 +977,61 @@ fn on_batit_un_hameau() {
     let r: Vec<_> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     for (i, x) in r.iter().enumerate() { eprintln!("graine {} : {} (bâtis, âmes, lits) {:?}, dix ans après {:?}, {} formes, legs {}{}", i + 1, x.0, x.1, x.2, x.3, x.4, if i < 2 { format!("\n    {}", x.5.join("\n    ")) } else { String::new() }); }
     assert!(r.iter().filter(|x| x.1.0 >= 4).count() >= 6 && r.iter().filter(|x| x.1.1 >= 4).count() >= 5);
+}
+
+/// Refuser l'impôt amène des hommes et des torches. On les repousse deux fois et l'on est libre, ou l'on plie.
+#[test]
+fn on_tient_tete_au_seigneur() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let jouer = || {
+            let w = monde(g, 40);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            doter(&mut b);
+            for t in 0..JOUR * 14 { if t % 100 == 0 { batisseur(&mut b, t); } b.tic(); }
+            let mut n = [0u32; 8];
+            let Some(h) = b.mon_hameau() else { return (n, 0) };
+            let debut = b.w.evts.len();
+            let mut siege = false;
+            for t in 0..JOUR * 40 {
+                let moi = b.moi;
+                if t % 60 == 0 && b.w.vivant(moi) && b.mon_hameau() == Some(h) && !captif(&mut b) && !b.a_terre(moi) {
+                    let c = b.corps_de(moi).unwrap().clone();
+                    if b.assiege() {
+                        if !c.en_combat() { if let Some(q) = b.corps.iter().filter(|k| b.camp_adverse(k.qui) == Some(true) && k.sante.sonne == 0).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); } }
+                    } else if c.en_combat() || c.occupe() {} else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
+                    else if b.route.is_some() || b.lieu != h { let s = b.plan.sorties.iter().find(|s| s.0 == h || b.w.etape(b.lieu, s.0) == h).unwrap_or(&b.plan.sorties[0]).1; b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                    else if let Some(c) = b.comptoir.clone() {
+                        let k = ["ne plus payer", "confier la garde", "manger", "cuisiner"].iter().filter(|m| **m != "manger" || b.faim(moi) > 0).find_map(|m| c.choix.iter().position(|k| k.prix <= b.w.personnes[moi].or && k.mots.contains(m)));
+                        b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                    }
+                    else if t % 1200 == 0 { b.ordonner(Ordre::Entrer(0)); }
+                    else if t % 1200 == 600 { let q = b.corps.iter().filter(|c| c.dedans.is_none() && !b.w.est_garde(c.qui) && c.qui != moi && b.w.adulte(c.qui) && b.w.personnes[c.qui].lieu == h).map(|c| c.qui).next(); if let Some(q) = q { b.ordonner(Ordre::Parler(q)); } }
+                }
+                b.tic();
+                if b.assiege() != siege { siege = !siege; n[0] += siege as u32; }
+                if t % 40 == 0 { for c in &b.corps { assert!(b.plan.sol((c.x.div_euclid(CASE), c.y.div_euclid(CASE))).passe(), "graine {g} : {} est dans un mur", b.w.nom(c.qui)); assert!(c.dedans.is_none_or(|d| d < b.plan.batiments.len())); } }
+            }
+            // Le reste se règle sans nous.
+            b.w.avancer(60);
+            let w = &b.w;
+            assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+            for (i, e) in w.evts.iter().enumerate().skip(debut) {
+                assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte);
+                let a = |x: &str| e.titre.contains(x) as u32;
+                n[1] += a("Assaut contre"); n[2] += e.texte.matches("a brûlé").count() as u32; n[3] += a("ne doit plus rien");
+                n[4] += a("ne paie plus"); n[5] += (e.genre == Genre::Mort && e.causes.iter().any(|&c| w.evts[c].titre.contains("Assaut"))) as u32;
+            }
+            n[6] = w.lieux[h].hameau.as_ref().unwrap().gardes.len() as u32;
+            n[7] = w.vivant(b.moi) as u32;
+            (n, b.empreinte())
+        };
+        let a = jouer();
+        if g < 3 { assert_eq!(a, jouer(), "mêmes ordres, même siège"); }
+        a.0
+    })).collect();
+    let mut s = [0; 8];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..8 { s[i] += n[i]; } }
+    eprintln!("assauts vécus, assauts en tout, brûlés, libres, refus, morts, gardes, joueur vivant : {s:?}");
+    assert!(s[0] >= 3 && s[1] > s[0] && s[2] > 0 && s[3] > 0 && s[4] > 0 && s[5] > 0 && s[6] > 0);
 }
