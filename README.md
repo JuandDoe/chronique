@@ -62,19 +62,19 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | clic gauche | regarder quelqu'un |
 | `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
 | `F` | attaquer la personne visée, ou l'achever si elle est à terre |
-| `R` | proposer à quelqu'un de te suivre ; `Tab` passe de toi à lui |
+| `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour, `H` leur dit d'attendre ou de suivre |
 | `P` | payer ce qu'on exige de toi |
 | clic droit sur un bâtiment | voir ce qui s'y propose ; les chiffres choisissent |
 | `V` | louer tes bras au champ le plus proche |
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
-| `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre |
+| `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
 | `G`, `X` | se mettre en garde, tout arrêter |
 | `M` | la carte du royaume |
 | Espace, `1` `2` `3` | pause, vitesse |
 
 **Survivre.** Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Les champs paient selon la saison : de quoi vivre, pas de quoi s'équiper. Pour cela, il y a les primes de la taverne contre les brigands des routes.
 
-**Se battre.** Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Un membre frappé une fois de trop est perdu pour de bon, à moins de t'en faire tailler un de bois ou de fer. Après ta mort, `R` te fait reprendre la vie de ton compagnon, ou celle d'un autre inconnu dans le même monde.
+**Se battre.** Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Un membre frappé une fois de trop est perdu pour de bon, à moins de t'en faire tailler un de bois ou de fer. Après ta mort, `R` te fait reprendre la vie d'un compagnon, ou celle d'un autre inconnu dans le même monde.
 
 **Perdre.** Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.
 
@@ -82,7 +82,7 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **La route.** Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
 
-**Un compagnon.** Il te suit par dette ou contre de l'or, se bat avec toi et te panse. Il a sa propre vie, et peut te quitter.
+**Une bande.** Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. À plusieurs, on peut escorter un marchand.
 
 Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village.
 

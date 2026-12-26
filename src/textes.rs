@@ -134,6 +134,10 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "defier" => &["« Toi et moi, et si je gagne je m'en vais. » <a> a parlé assez fort pour que tous entendent. <b> ne peut plus refuser.", "<a> n'a plus rien à perdre, et <b> le voit dans ses yeux."],
         "delivrer" => &["<a> n'a pas dormi de trois nuits, mais <b> est libre.", "Une corde, un couteau, un peu de chance : <a> ramène <b>."],
         "evasion" => &["Au matin, on ne trouve que la paille. <a> est loin, et <b> compte ses clés.", "<a> attendait que <b> tourne la tête. <b> a tourné la tête."],
+        "fraternite" => &["Les mêmes routes, le même feu, la même soupe : <a> et <b> ne s'appellent plus que par leur prénom.", "<a> a gardé la moitié de son pain pour <b>. Depuis, <ils> marchent côte à côte."],
+        "arbitrage_bande" => &["<a> et <b> en viennent aux mains pour une couverture. On donne raison à <a>.", "Un mot de trop autour du feu. <b> a tort, tranche-t-on, et <b> s'en souviendra."],
+        "dos_a_dos" => &["<a> et <b> se disputent jusqu'à la nuit. On les renvoie chacun à sa couverture.", "Personne n'a raison, ce soir, ni <a> ni <b>."],
+        "escorte" => &["<b> arrive <al> avec toute sa marchandise. <a> marchait devant.", "La route était mauvaise, mais <a> l'a ouverte, et <b> n'a rien perdu."],
         "secours" => &[
             "<b> se vidait de son sang, <al>. <a> déchire sa chemise et serre les plaies.",
             "<a> s'agenouille près <db> et arrête le sang.",

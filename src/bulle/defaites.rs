@@ -58,10 +58,9 @@ impl Bulle {
 
     // ---------- Être pris ----------
 
-    /// Le compagnon tombé avec nous est emmené aussi ; il sera libre avant nous.
+    /// Les compagnons tombés avec nous sont emmenés aussi ; ils seront libres avant nous.
     fn relever_les_siens(&mut self) {
-        if let Some(k) = self.compagnon.and_then(|q| self.indice(q)) { let s = &mut self.corps[k].sante; (s.sonne, s.saigne) = (0, 0); s.guerir(10); }
-        if let Some(i) = self.indice(self.moi) { let s = &mut self.corps[i].sante; (s.sonne, s.saigne) = (0, 0); s.guerir(10); }
+        for q in self.les_miens() { if let Some(k) = self.indice(q) { let s = &mut self.corps[k].sante; (s.sonne, s.saigne) = (0, 0); s.guerir(10); } }
     }
 
     fn etre_jete_au_cachot(&mut self, d: Defaite) {
@@ -115,7 +114,7 @@ impl Bulle {
             Geole::Brigands => for j in 0..self.corps.len() { if self.corps[j].fait == Fait::Garde && !self.habite_ici(self.corps[j].qui) { self.corps[j].pause = self.tic + 40; } },
         }
         if self.comptoir.is_some() || self.sonne(i) { return; }
-        let ami = self.compagnon.map(|q| self.w.nom(q));
+        let ami = self.plus_devoue().map(|q| self.w.nom(q));
         let (titre, mut v) = match k.geole {
             Geole::Cachot => (format!("Au cachot, encore {} mois", k.mois), vec![
                 ("payer l'amende".to_string(), k.somme, Offre::Racheter), (format!("purger ta peine : {} mois", k.mois), 0, Offre::Purger), ("tenter de t'évader".into(), 0, Offre::Evader)]),
@@ -173,11 +172,11 @@ impl Bulle {
                 self.noter(format!("On coupe tes liens. {nom} crache dans ses mains. Les autres font cercle."));
             }
             Offre::Esperer => {
-                let Some(q) = self.compagnon else { return };
+                let Some(q) = self.plus_devoue() else { return };
                 let t = self.w.personnes[q].traits;
                 let ami = self.w.nom(q);
                 self.passer_les_heures(24);
-                if self.captif.is_none() || self.compagnon != Some(q) { return; }
+                if self.captif.is_none() || !self.bande.contains(&q) { return; }
                 if !self.alea.pct(20 + (t.courage + t.ruse.max(t.armes)) / 3) { return self.noter(format!("Une nuit d'attente. {ami} n'a pas trouvé comment faire.")); }
                 self.w.delivrer(q, moi, self.lieu, k.evt);
                 self.liberer();
@@ -211,11 +210,14 @@ impl Bulle {
         }
     }
 
+    /// Celui qui viendrait nous chercher : il nous aime, et n'a pas froid aux yeux.
+    fn plus_devoue(&self) -> Option<Pid> { self.bande.iter().copied().max_by_key(|&q| (self.w.opinion(q, self.moi) + self.w.personnes[q].traits.courage, q)) }
+
     /// À bonne distance, mais pas encore tiré d'affaire.
     fn eloigner(&mut self) {
         let Some(i) = self.indice(self.moi) else { return };
         let (x, y) = self.case(i);
         let c = self.plan.praticable((x + self.alea.i32(12, 18) * if x > CENTRE.0 { -1 } else { 1 }, y + self.alea.i32(12, 18) * if y > CENTRE.1 { -1 } else { 1 })).unwrap_or(CENTRE);
-        for p in self.compagnon.into_iter().chain([self.moi]) { if let Some(k) = self.indice(p) { (self.corps[k].x, self.corps[k].y) = Self::repere(p, c); self.corps[k].dedans = None; self.corps[k].chemin.clear(); } }
+        for p in self.les_miens() { if let Some(k) = self.indice(p) { (self.corps[k].x, self.corps[k].y) = Self::repere(p, c); self.corps[k].dedans = None; self.corps[k].chemin.clear(); } }
     }
 }

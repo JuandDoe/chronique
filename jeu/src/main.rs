@@ -263,7 +263,7 @@ fn dessiner(
                     Piece::Poing | Piece::Arme => corps.is_some_and(|c| {
                         // De droite à gauche, le temps d'un élan.
                         let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32);
-                        let arme = if c.degaine || s.qui == p.b.moi || p.b.compagnon == Some(s.qui) { c.arme } else { Arme::Poings };
+                        let arme = if c.degaine || s.qui == p.b.moi || p.b.bande.contains(&s.qui) { c.arme } else { Arme::Poings };
                         let (l, h) = match arme { Arme::Poings => (0.0, 0.0), Arme::Gourdin => (0.13, 0.65), Arme::Couteau => (0.08, 0.38), Arme::Marteau => (0.20, 0.55), Arme::Fourche => (0.09, 1.25), Arme::Epee => (0.10, 0.95) };
                         let angle = fin.map_or(-0.5, |f| -1.3 + 2.4 * f * f);
                         let bras = 0.30 + if fin.is_some() { 0.18 } else { 0.0 };
@@ -283,9 +283,9 @@ fn dessiner(
             n.rotation = droit;
             n.scale = Vec3::splat(zoom * 0.5 / t.scale.x);
             n.translation = (droit * Vec3::new(0.0, 11.0 / t.scale.x, 0.0)).with_z(60.0);
-            let teinte = if p.b.hostile(s.qui) { Color::srgb(1.0, 0.45, 0.36) } else if p.b.compagnon == Some(s.qui) { Color::srgb(0.62, 0.90, 0.58) } else { Color::WHITE };
+            let teinte = if p.b.hostile(s.qui) { Color::srgb(1.0, 0.45, 0.36) } else if p.b.bande.contains(&s.qui) { Color::srgb(0.62, 0.90, 0.58) } else { Color::WHITE };
             if encre.0 != teinte { encre.0 = teinte; }
-            *nv = if s.qui == p.b.moi || p.b.hostile(s.qui) || p.b.compagnon == Some(s.qui) || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden };
+            *nv = if s.qui == p.b.moi || p.b.hostile(s.qui) || p.b.bande.contains(&s.qui) || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden };
         }
         if s.qui == p.choisi.unwrap_or(p.b.mene) && !dedans { anneau.0.translation = ici.extend(5.0); la = true; }
     }
@@ -364,7 +364,11 @@ fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: R
     // Sur la personne sous le curseur, sinon sur celle qu'on regarde. Panser sans personne, c'est se panser.
     let moi = p.b.mene;
     let vise = survol.0.or(p.choisi).filter(|&q| q != moi);
-    if t.just_pressed(KeyCode::Tab) && let Some(q) = p.b.compagnon { let autre = if moi == q { p.b.moi } else { q }; p.b.ordonner(Ordre::Mener(autre)); (p.choisi, p.suivre) = (None, true); }
+    if t.just_pressed(KeyCode::Tab) && !p.b.bande.is_empty() {
+        // Toi, puis chacun des tiens, puis toi.
+        let autre = match p.b.bande.iter().position(|&q| q == moi) { Some(i) => p.b.bande.get(i + 1).copied().unwrap_or(p.b.moi), None => p.b.bande[0] };
+        p.b.ordonner(Ordre::Mener(autre)); (p.choisi, p.suivre) = (None, true); }
+    if t.just_pressed(KeyCode::KeyH) { let tenir = p.b.tiennent.is_empty(); p.b.ordonner(Ordre::Tenir(tenir)); }
     if t.just_pressed(KeyCode::KeyV) { p.b.ordonner(Ordre::Travailler); }
     if t.just_pressed(KeyCode::KeyP) { p.b.ordonner(Ordre::Payer); }
     if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }
@@ -373,7 +377,7 @@ fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: R
     // Sans viser personne, on frappe celui qui nous menace ou nous attaque.
     if vise.is_none() && t.just_pressed(KeyCode::KeyF) && let Some(q) = p.b.menace() { p.b.ordonner(Ordre::Attaquer(q)); }
     if let Some(q) = vise {
-        for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, Ordre::Fouiller(q)), (KeyCode::KeyR, Ordre::Engager(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
+        for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, if p.b.bande.contains(&q) && !p.b.a_terre(q) { Ordre::Equiper(q) } else { Ordre::Fouiller(q) }), (KeyCode::KeyR, Ordre::Engager(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
     }
 }
 
@@ -417,7 +421,12 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             Ecrit::Temps => {
                 let (h, m) = b.heure();
                 let allure = if p.pause { "En pause" } else { ["Vitesse 1", "Vitesse 2", "Vitesse 3"][p.vitesse] };
-                format!("{}\n{h} h {m:02}   {}\n{allure}{}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
+                // Les tiens, et comment ils vont.
+                let siens: String = b.bande.iter().filter_map(|&q| b.corps_de(q).map(|c| (q, c))).map(|(q, c)| {
+                    let etat = if b.a_terre(q) { "à terre" } else if c.sante.saigne > 0 { "saigne" } else if c.sante.mal_en_point() { "mal en point" } else if c.en_combat() { "se bat" } else if b.faim(q) > 0 { "a faim" } else if b.tiennent.contains(&q) { "attend" } else { "te suit" };
+                    format!("\n{}{} : {etat}", if b.mene == q { "> " } else { "" }, b.w.personnes[q].prenom)
+                }).collect();
+                format!("{}\n{h} h {m:02}   {}\n{allure}{}{siens}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
             }
             Ecrit::Menu => coffre.menu.clone().unwrap_or_default(),
             Ecrit::Fiche if relire => {
@@ -425,7 +434,7 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
                 let mut v = b.fiche(q);
                 if q != b.mene && b.w.vivant(b.moi) {
                     v.push(if !b.w.vivant(q) { "\nE : fouiller" } else if b.a_terre(q) { "\nB : panser   E : fouiller   F : achever" } else if b.w.adulte(q) { "\nF : attaquer   B : panser" } else { "\nB : panser" }.into());
-                    if b.w.vivant(q) && b.w.adulte(q) && !b.a_terre(q) && q != b.moi { v.push(if b.compagnon == Some(q) { "Tab : le diriger   R : le laisser partir" } else { "R : proposer de te suivre" }.replace("le ", if b.w.femme(q) { "la " } else { "le " })); }
+                    if b.w.vivant(q) && b.w.adulte(q) && !b.a_terre(q) && q != b.moi { v.push(if b.bande.contains(&q) { "Tab : le diriger   E : l'équiper   R : le laisser partir" } else { "R : proposer de te suivre" }.replace("le ", if b.w.femme(q) { "la " } else { "le " })); }
                 } else if b.corps_de(q).is_some_and(|c| c.garde) { v.push("En garde".into()); }
                 v.join("\n")
             }
@@ -433,9 +442,9 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\nClic droit : aller, parler, entrer. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nV : travailler. T : laisser passer une année. Tab : toi ou ton compagnon.\nM : carte du royaume. Un bout de route mène ailleurs.\nEspace : pause. 1 2 3 : vitesse. F9 : parties.", v.join("\n"))
+                format!("{}\n\nClic droit : aller, parler, entrer. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nV : travailler. T : laisser passer une année. Tab : toi, puis chacun des tiens. H : qu'ils attendent ou te suivent.\nM : carte du royaume. Un bout de route mène ailleurs.\nEspace : pause. 1 2 3 : vitesse. F9 : parties.", v.join("\n"))
             }
-            Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.compagnon.filter(|&q| b.w.vivant(q)) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => "un autre inconnu arrive".into() }),
+            Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => "un autre inconnu arrive".into() }),
             Ecrit::Parole if b.exigence().is_some() => {
                 let x = b.exigence().unwrap();
                 format!("{}\n{}\nP : donner {} pièce{} d'or.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, x.somme, if x.somme > 1 { "s" } else { "" }, x.secondes)

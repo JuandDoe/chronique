@@ -38,11 +38,12 @@ impl Bulle {
             let c = &self.corps[k];
             !self.guide(c.qui) && !self.sonne(k) && c.sante.jambes_perdues() == 0 && self.ecart(k, ici) < 15 * CASE && (c.combat.contre.is_some_and(|q| self.guide(q)) || self.hostile(c.qui))
         }).map(|k| self.corps[k].qui).collect();
-        if let Some(q) = self.compagnon.filter(|&q| self.indice(q).is_none_or(|k| self.sonne(k))) {
+        for q in self.bande.clone().into_iter().chain(self.escorte.map(|x| x.qui)) {
+            if self.indice(q).is_some_and(|k| !self.sonne(k)) { continue; }
             self.w.abandonner(self.moi, q, self.lieu);
             let t = format!("Tu laisses {} derrière toi.", self.w.nom(q));
             self.noter(t);
-            (self.compagnon, self.mene) = (None, self.moi);
+            if self.bande.contains(&q) { self.quitter_la_bande(q); } else { self.escorte = None; }
         }
         // Ceux qu'on laisse se vider de leur sang ne nous attendront pas.
         let perdus: Vec<Pid> = self.corps.iter().filter(|c| !self.guide(c.qui) && c.sante.sonne != 0 && c.sante.mourra()).map(|c| c.qui).collect();
@@ -69,7 +70,8 @@ impl Bulle {
         self.querelles.clear();
         self.depouilles.clear();
         self.coups.clear();
-        (self.groupe, self.interlocuteur, self.tient) = (None, None, false);
+        (self.groupe, self.interlocuteur) = (None, None);
+        self.tiennent.clear();
         (self.seuil, self.comptoir, self.labeur) = (None, None, None);
     }
 
@@ -117,7 +119,7 @@ impl Bulle {
         self.scene += 1;
         self.poser(avec, vers);
         let c = self.plan.chemin(self.plan.sorties[0].1, self.plan.sorties[1].1).and_then(|t| t.get(t.len() / 2).copied()).unwrap_or(CENTRE);
-        for p in self.compagnon.into_iter().chain([self.moi]) { if let Some(i) = self.indice(p) { (self.corps[i].x, self.corps[i].y) = Self::repere(p, c); } }
+        for p in self.les_miens() { if let Some(i) = self.indice(p) { (self.corps[i].x, self.corps[i].y) = Self::repere(p, c); } }
     }
 
     fn prendre_la_route(&mut self, vers: Lid) {
@@ -152,6 +154,8 @@ impl Bulle {
         self.poser(avec, if demi_tour { b } else { a });
         let t = Plume::new(&self.w).texte(&if demi_tour { format!("Tu rebrousses chemin. Te revoilà {}.", crate::sim::al(l)) } else { format!("Tu arrives {}.", crate::sim::al(l)) }, false);
         self.noter(t);
+        self.conclure_l_escorte();
+        self.reconnaitre();
     }
 
     /// Dresse le village où l'on est, avec tous ses habitants à leur affaire. Ceux qu'on dirige sont posés à part.
@@ -180,7 +184,7 @@ impl Bulle {
         }
         let milieu = trajet[trajet.len() / 2];
         let piste = self.sur_la_piste();
-        match if piste.is_some() { 0 } else { self.alea.entre(0, 99) } {
+        match if piste.is_some() { 0 } else { self.alea.entre(0, if self.escorte.is_some() { 60 } else { 99 }) } {
             0..35 => {
                 let l = piste.unwrap_or(if self.alea.pct(50) { de } else { vers });
                 // À couvert, à quelques pas de la route.

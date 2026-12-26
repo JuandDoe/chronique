@@ -39,11 +39,12 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/haut_siege.rs` | charges, arbitrages, tournois, otages |
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/bulle/bande.rs` | ceux qui nous suivent : recruter, équiper, disputes, vieux comptes, escortes |
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
 | `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
-| `src/bulle/visites.rs` | brigands, vengeurs, justice ; le compagnon ; laisser passer le temps |
+| `src/bulle/visites.rs` | brigands, vengeurs, justice ; laisser passer le temps |
 | `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |
 | `src/bulle/route.rs` | changer d'endroit : prendre la route, y faire des rencontres, arriver |
 | `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |

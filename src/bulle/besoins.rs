@@ -21,7 +21,7 @@ impl Objet {
 
 /// Ce qu'on peut choisir à un comptoir.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer }
+pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte) }
 
 #[derive(Clone, Debug)]
 pub struct Choix { pub mots: String, pub prix: i64, pub(super) offre: Offre }
@@ -60,13 +60,13 @@ impl Bulle {
             self.s_evanouir(i, "Le ventre vide depuis des jours, tu t'écroules.");
             return;
         }
-        if let Some(q) = self.compagnon.filter(|&q| self.faim(q) == 3 && self.indice(q).is_some_and(|i| self.tranquille(i))) {
+        for q in self.bande.clone() {
+            if self.faim(q) < 3 || !self.indice(q).is_some_and(|i| self.tranquille(i)) { continue; }
             let t = format!("{} ne se bat pas le ventre vide, et s'en va.", self.w.nom(q));
             self.noter(t);
-            self.repas.remove(&q);
-            (self.compagnon, self.mene) = (None, moi);
+            self.quitter_la_bande(q);
         }
-        for q in self.compagnon.into_iter().chain([moi]) {
+        for q in self.les_miens() {
             let t = self.tic - self.repas.get(&q).copied().unwrap_or(self.tic);
             if t / HEURE == 22 { self.noter(if q == moi { "Tu as faim.".into() } else { format!("{} a faim.", self.w.nom(q)) }); }
             if t / HEURE == 46 { self.noter(if q == moi { "La faim te coupe les jambes. Il faut manger.".into() } else { format!("{} tient à peine debout, faute de manger.", self.w.nom(q)) }); }
@@ -75,7 +75,7 @@ impl Bulle {
 
     pub(super) fn rassasier(&mut self) {
         let tic = self.tic;
-        for q in self.compagnon.into_iter().chain([self.moi]) { self.repas.insert(q, tic); }
+        for q in self.les_miens() { self.repas.insert(q, tic); }
     }
 
     /// Le pain vaut ce que valent les greniers.
@@ -116,7 +116,7 @@ impl Bulle {
             return;
         }
         let or = self.w.personnes[self.moi].or;
-        let bouches = 1 + self.compagnon.is_some() as i64;
+        let bouches = 1 + self.bande.len() as i64;
         let mut v: Vec<(String, i64, Offre)> = vec![];
         let mut mots = String::new();
         match usage {
@@ -125,6 +125,7 @@ impl Bulle {
                 if pain > 1 { mots = "Le pain est cher : les greniers sont bas.".into(); }
                 v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
                 v.push(("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir));
+                if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
                 match self.prime {
                     Some(p) if p.faite.is_some() && p.de == self.lieu => v.push((format!("toucher ta prime : {}", pieces(p.somme)), 0, Offre::Toucher)),
                     Some(p) => { let t = Plume::new(&self.w).texte(&format!("Tu as promis de chasser les brigands de la route {}.", crate::sim::dl(p.vers)), false); mots = format!("{mots} {t}").trim().into(); }
@@ -180,6 +181,8 @@ impl Bulle {
             Offre::Aumone => { self.repas.insert(moi, self.tic - 8 * HEURE); self.noter("On te tend un pain de la veille, sans rien demander.".into()); }
             Offre::Soigner => { let s = &mut self.corps[i].sante; s.saigne = 0; s.guerir(35); self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into()); }
             Offre::Greffer(m) => { self.corps[i].sante.greffer(m); self.noter(format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" }).replace("une bras", "un bras")); }
+            Offre::Escorter(x) => self.promettre_d_escorter(x),
+            Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
             Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}
             Offre::Acheter(o) => {
                 let c = &mut self.corps[i];
@@ -215,7 +218,7 @@ impl Bulle {
     /// Une nuit derrière une porte. Le monde continue, tic après tic, mais personne ne vient nous y chercher.
     pub(super) fn dormir(&mut self, i: usize) {
         let b = self.plan.batiments.iter().position(|b| carre(b.porte, self.case(i)) <= 2);
-        let gens: Vec<Pid> = self.compagnon.into_iter().chain([self.moi]).collect();
+        let gens = self.les_miens();
         for &p in &gens { if let Some(k) = self.indice(p) { self.cesser(k); self.corps[k].dedans = b; } }
         for _ in 0..JOUR {
             self.tic();

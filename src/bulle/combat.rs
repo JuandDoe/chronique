@@ -425,7 +425,7 @@ impl Bulle {
         if c.combat.fuit > self.tic { return; }
         let t = self.w.personnes[c.qui].traits;
         let mal = c.sante.mal_en_point() || c.sante.bras_perdus() == 2;
-        let coeur = t.courage + t.armes / 3 + self.alea.i32(-15, 15) - if mal { 25 } else { 0 } + if self.compagnon == Some(c.qui) { 20 } else { 0 };
+        let coeur = t.courage + t.armes / 3 + self.alea.i32(-15, 15) - if mal { 25 } else { 0 } + if self.bande.contains(&c.qui) { 20 } else { 0 };
         if c.sante.bras_perdus() == 2 || coeur < 28 { if a == self.moi { let t = format!("{} s'enfuit.", self.w.nom(self.corps[j].qui)); self.noter(t); } self.fuir(j); }
         else if c.combat.contre.is_none() { self.engager(j, a, false); }
     }
@@ -439,6 +439,7 @@ impl Bulle {
         if b == self.moi { self.retenir_la_defaite(par); }
         let Some(a) = par else { return };
         if let Some(q) = self.querelle(a, b) { let e = self.querelles[q].evt; self.w.completer_rixe(e, "rixe_chute", a, b); }
+        if self.guide(a) && !self.guide(b) { self.regler_les_comptes(b); }
         let t = if b == self.moi { format!("{} te met à terre. Tout devient noir.", self.w.nom(a)) } else { format!("{} s'effondre.", self.w.nom(b)) };
         self.noter(t);
     }

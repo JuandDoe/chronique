@@ -99,7 +99,7 @@ fn querelleur(b: &mut Bulle, cible: &mut Option<Pid>) {
     if b.a_terre(moi) || c.en_combat() || c.occupe() { return; }
     if c.sante.saigne > 0 { return b.ordonner(Ordre::Panser(moi)); }
     if b.exigence().is_some() && b.tic % 200 < 100 { return b.ordonner(Ordre::Payer); }
-    if b.compagnon.is_some() && b.tic % 700 < 100 { let q = if b.mene == moi { b.compagnon.unwrap() } else { moi }; return b.ordonner(Ordre::Mener(q)); }
+    if !b.bande.is_empty() && b.tic % 700 < 100 { let q = if b.mene == moi { b.bande[0] } else { moi }; return b.ordonner(Ordre::Mener(q)); }
     if let Some(q) = cible.take().filter(|&q| b.a_terre(q)) { return b.ordonner(if q % 2 == 0 { Ordre::Fouiller(q) } else { Ordre::Attaquer(q) }); }
     *cible = b.corps.iter().filter(|k| k.qui != moi && k.dedans.is_none() && b.w.adulte(k.qui)).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui);
     if let Some(q) = *cible { b.ordonner(Ordre::Attaquer(q)); }
@@ -212,15 +212,15 @@ fn le_passe_revient_en_personne() {
         for t in 0..JOUR * 14 {
             let moi = b.moi;
             if t % 60 == 0 && !captif(&mut b) {
-                if !b.w.vivant(moi) { let suite = b.compagnon.filter(|&q| b.w.vivant(q)); b.ordonner(Ordre::Renaitre); assert!(suite.is_none_or(|q| b.moi == q)); tueur = None; continue; }
+                if !b.w.vivant(moi) { let suite = b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()); b.ordonner(Ordre::Renaitre); assert!(suite.is_none_or(|q| b.moi == q)); tueur = None; continue; }
                 b.w.personnes[moi].traits.armes = 95;
                 let c = b.corps_de(moi).unwrap().clone();
-                let voisin = b.corps.iter().find(|k| k.qui != moi && Some(k.qui) != b.compagnon && k.dedans.is_none() && b.w.adulte(k.qui)).map(|k| k.qui);
+                let voisin = b.corps.iter().find(|k| k.qui != moi && !b.bande.contains(&k.qui) && k.dedans.is_none() && b.w.adulte(k.qui)).map(|k| k.qui);
                 if b.a_terre(moi) || c.en_combat() || c.occupe() {}
                 else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
                 else if let Some(x) = b.exigence() { b.ordonner(Ordre::Attaquer(x.qui)); }
                 else if let Some(q) = b.corps.iter().find(|k| b.hostile(k.qui) && k.en_combat()).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); }
-                else if t % 1200 == 0 && b.compagnon.is_none() { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui) && b.w.personnes[k.qui].conjoint.is_none()).map(|k| k.qui).nth((t / 1200 % 5) as usize) { b.ordonner(Ordre::Engager(q)); } }
+                else if t % 1200 == 0 && b.bande.len() < 3 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui) && b.w.personnes[k.qui].conjoint.is_none()).map(|k| k.qui).nth((t / 1200 % 5) as usize) { b.ordonner(Ordre::Engager(q)); } }
                 else if tueur.is_none() { if let Some(q) = voisin { b.ordonner(Ordre::Attaquer(b.corps.iter().find(|k| b.a_terre(k.qui) && k.qui != moi).map_or(q, |k| k.qui))); } }
                 else if t % 2400 == 0 { b.ordonner(Ordre::Attendre); }
             }
@@ -312,7 +312,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (4, 15457104293373604347);
+    const TEMOIN: (u32, u64) = (5, 15457104293373604347);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -538,4 +538,62 @@ fn perdre_n_est_pas_la_fin() {
     let v = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 9], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("cachots, enlèvements, libérations, recueillis, évasions, duels, mutilés, dont le joueur : {:?}", &v[..8]);
     assert!(v[..7].iter().all(|&n| n > 0), "{v:?}");
+}
+
+/// Une bande marche, mange, se bat et se défait ; un marchand escorté paie à l'arrivée.
+#[test]
+fn une_bande_a_sa_vie() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (debut, mut vus) = (b.w.evts.len(), [0; 7]);
+        for t in 0..JOUR * 14 {
+            let moi = b.moi;
+            if t % 100 == 0 {
+                if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); }
+                else if captif(&mut b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() {}
+                else {
+                    b.w.personnes[moi].traits.armes = 80;
+                    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+                    if b.w.personnes[moi].or < 30 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60); }
+                    let h = b.heure().0;
+                    if let Some(c) = b.comptoir.clone() {
+                        if c.titre.contains("aux mains") { vus[3] += 1; }
+                        if c.titre.contains("s'arrête net") { vus[4] += 1; }
+                        let k = ["escorter", "manger", "raison", "ensemble"].iter().find_map(|m| c.choix.iter().position(|k| k.mots.contains(m)));
+                        match k { Some(k) if !c.choix[k].mots.contains("manger") || b.faim(moi) > 0 => b.ordonner(Ordre::Choisir(k)), _ => b.ordonner(Ordre::Arreter) }
+                        if b.escorte.is_some() { vus[1] += c.choix.iter().any(|k| k.mots.contains("escorter")) as u32; }
+                    }
+                    else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
+                    else if b.route.is_some() || b.escorte.is_some() || (b.tic / JOUR) % 3 == 2 {
+                        let s = match (b.route, b.escorte) { (Some((_, v)), _) => v, (_, Some(e)) if b.plan.sorties.iter().any(|s| s.0 == e.vers) => e.vers, _ => b.plan.sorties[g as usize % b.plan.sorties.len()].0 };
+                        let c = b.plan.sorties.iter().find(|x| x.0 == s).unwrap().1;
+                        b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
+                    }
+                    else if t % 1500 == 0 && (7..22).contains(&h) { let v = batiment(&b, Usage::Taverne); b.ordonner(Ordre::Entrer(v)); }
+                    else if t % 700 == 0 && b.bande.len() < 4 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && !b.bande.contains(&k.qui) && b.w.adulte(k.qui)).map(|k| k.qui).nth((t / 700 % 9) as usize) { b.ordonner(Ordre::Engager(q)); } }
+                }
+            }
+            let paie = b.escorte.is_some();
+            b.tic();
+            if paie && b.escorte.is_none() && b.journal.iter().rev().take(6).any(|j| j.1.starts_with("On te paie l'escorte")) { vus[2] += 1; }
+            vus[0] = vus[0].max(b.bande.len() as u32);
+            assert!(b.bande.len() <= 4 && !b.bande.contains(&b.moi) && (b.mene == b.moi || b.bande.contains(&b.mene)));
+            for &q in &b.bande { if b.w.vivant(q) { assert!(b.corps_de(q).is_some(), "graine {g} : {} a disparu", b.w.nom(q)); } }
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe);
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i));
+            for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
+        }
+        vus[5] = b.journal.iter().filter(|j| j.1.contains("à tes côtés")).count() as u32;
+        vus[6] = b.journal.iter().filter(|j| j.1.contains("ne se quittent plus")).count() as u32;
+        vus
+    })).collect();
+    let v: Vec<[u32; 7]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [u32; 7] = v.iter().fold([0; 7], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("bandes (la plus grande), escortes, payées, disputes, vieux comptes, morts, amitiés : {:?} {s:?}", v.iter().map(|v| v[0]).collect::<Vec<_>>());
+    assert!(v.iter().any(|v| v[0] >= 3) && s.iter().all(|&n| n > 0));
 }

@@ -1,4 +1,4 @@
-//! Ceux qui viennent trouver quelqu'un — brigands, vengeurs, justice, vieux débiteurs — et celui qui nous suit.
+//! Ceux qui viennent trouver quelqu'un — brigands, vengeurs, justice, vieux débiteurs.
 
 use super::*;
 
@@ -41,10 +41,10 @@ impl Bulle {
         self.noter("On crie derrière toi. Les gardes arrivent !".into());
         self.ouvrir(Groupe { gens, affaire: Affaire::Justice, cible: self.moi, evt, somme: 30, etat: Etat::Vient, fin: self.tic + 90 * TICS_PAR_SECONDE, aide: false });
     }
-    pub(super) fn guide(&self, p: Pid) -> bool { p == self.moi || self.compagnon == Some(p) }
+    pub(super) fn guide(&self, p: Pid) -> bool { p == self.moi || self.bande.contains(&p) || self.escorte.is_some_and(|x| x.qui == p) }
     /// p et ceux qui se battent à ses côtés.
     pub(super) fn camp(&self, p: Pid) -> Vec<Pid> {
-        if self.guide(p) { return self.compagnon.into_iter().chain([self.moi]).collect(); }
+        if self.guide(p) { return self.les_miens().into_iter().chain(self.escorte.map(|x| x.qui)).collect(); }
         match &self.groupe { Some(g) if g.gens.contains(&p) => g.gens.clone(), _ => vec![p] }
     }
     pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice) && g.cible == b && g.gens.contains(&a)) }
@@ -263,88 +263,6 @@ impl Bulle {
         self.groupe = self.clore(g);
     }
 
-    // ---------- Le compagnon ----------
-
-    /// Ce que q répond quand on lui propose de nous suivre.
-    pub(super) fn negocier(&mut self, q: Pid) -> String {
-        let (w, moi) = (&self.w, self.moi);
-        let (x, op) = (&w.personnes[q], w.opinion(q, moi));
-        if self.compagnon.is_some() { return "« Tu as déjà quelqu'un avec toi. »".into(); }
-        if !w.adulte(q) { return "« Ma mère ne voudrait pas. »".into(); }
-        if x.maison.is_some() { return "« Me mettre à ton service ? Tu as de l'esprit. »".into(); }
-        if w.age(q) > 60 { return "« À mon âge ? Mes jambes ne suivraient pas. »".into(); }
-        let prix = if w.dette(q, moi).is_some() && op > 0 { 0 } else {
-            if op < -10 { return "« Avec toi ? Plutôt crever. »".into(); }
-            if x.enfants.iter().any(|&e| w.vivant(e) && w.age(e) < 14) { return "« J'ai des petits à nourrir. Trouve quelqu'un d'autre. »".into(); }
-            if x.traits.courage < 35 { return "« Moi ? Non. Je tiens à ma peau. »".into(); }
-            // Quitter un foyer se paie plus cher.
-            (6 + x.traits.armes as i64 / 6) * if x.conjoint.is_some() { 2 } else { 1 }
-        };
-        if w.personnes[moi].or < prix { return format!("« Pour {prix} pièces d'or, je te suis. Reviens quand tu les auras. »"); }
-        self.w.payer(Bourse::Personne(moi), Bourse::Personne(q), prix);
-        self.w.accompagner(q, moi, self.lieu);
-        self.compagnon = Some(q);
-        self.repas.insert(q, self.tic);
-        self.tient = false;
-        let t = format!("{} te suit désormais.", self.w.nom(q));
-        self.noter(t);
-        let i = self.indice(q).unwrap();
-        self.cesser(i);
-        self.corps[i].pause = 0;
-        if prix == 0 { "« Après ce que tu as fait pour moi ? Je te suis. »".into() } else { "« Marché conclu. On va où ? »".into() }
-    }
-
-    pub(super) fn congedier(&mut self) {
-        let Some(q) = self.compagnon.take() else { return };
-        self.repas.remove(&q);
-        self.mene = self.moi;
-        let t = format!("{} reprend sa vie.", self.w.nom(q));
-        self.noter(t);
-    }
-
-    /// Chaque mois : le compagnon a sa propre vie, et ses propres limites.
-    pub(super) fn compter_les_siens(&mut self) {
-        let Some(q) = self.compagnon else { return };
-        let nom = self.w.nom(q);
-        if !self.w.vivant(q) { self.noter(format!("{nom} est mort{}.", self.w.e(q))); }
-        else if self.w.personnes[q].lieu != self.lieu { self.noter(format!("{nom} part vivre ailleurs.")); }
-        else if self.w.opinion(q, self.moi) < -25 { self.noter(format!("{nom} ne veut plus te suivre.")); }
-        else { return; }
-        self.compagnon = None;
-        self.mene = self.moi;
-    }
-
-    /// Il se bat à nos côtés, nous panse, et nous suit de près.
-    pub(super) fn accompagner(&mut self) {
-        let Some(q) = self.compagnon else { return };
-        if !self.w.vivant(q) { return self.compter_les_siens(); }
-        let (Some(i), Some(j)) = (self.indice(q), self.indice(self.moi)) else { return };
-        if !self.tic.is_multiple_of(5) || !self.tranquille(i) { return; }
-        let moi = self.moi;
-        // Il attend le premier coup : on ne commence pas une guerre sur un malentendu.
-        let ennemi = self.corps[j].combat.contre.or_else(|| self.corps.iter().find(|c| c.combat.contre == Some(moi)).map(|c| c.qui))
-            .filter(|&e| self.querelle(moi, e).is_some_and(|n| self.querelles[n].vue) && self.indice(e).is_some_and(|k| self.debout(k)));
-        if let Some(e) = ennemi { if !self.corps[i].sante.mal_en_point() { return self.engager(i, e, false); } }
-        if self.corps[j].sante.saigne > 0 && !self.corps[j].en_combat() && self.corps[j].dedans.is_none() && !self.corps[j].occupe() { return self.entreprendre(i, Tache::Panser(moi)); }
-        self.corps[i].fait = Fait::Suit;
-        self.corps[i].cible = None;
-        if self.tient { return; }
-        if self.ecart(i, self.ou(j)) > 3 * CASE {
-            if self.tic.is_multiple_of(10) || self.corps[i].chemin.is_empty() { let c = self.case(j); self.diriger(i, c); }
-        } else { self.corps[i].chemin.clear(); }
-    }
-
-    /// Le compagnon nous survit : on continue avec lui, ses parents, ses rancunes, son nom.
-    pub(super) fn succeder(&mut self) -> bool {
-        let Some(q) = self.compagnon.take().filter(|&q| self.w.vivant(q) && self.indice(q).is_some()) else { return false };
-        let ancien = format!("{} est mort{}", self.w.nom(self.moi), self.w.e(self.moi));
-        self.w.devenir(q);
-        (self.moi, self.mene, self.tient) = (q, q, false);
-        let t = format!("Tu es {}, maintenant. {ancien}, et tu étais là.", self.w.nom(q));
-        self.noter(t);
-        true
-    }
-
     // ---------- Le temps ----------
 
     /// Une année de petits travaux. Elle s'arrête si quelqu'un vient nous trouver.
@@ -352,6 +270,7 @@ impl Bulle {
         let calme = self.groupe.is_none() && self.indice(self.moi).is_some_and(|i| self.tranquille(i)) && !self.corps.iter().any(|c| c.combat.contre.is_some_and(|q| self.guide(q)));
         if self.route.is_some() { return self.noter("Pas en pleine route.".into()); }
         if !calme { return self.noter("Ce n'est pas le moment.".into()); }
+        self.escorte = None;
         let (moi, mut mois, mut or) = (self.moi, 0, 0);
         while mois < 12 && self.w.vivant(moi) && (self.w.visites.is_empty() || mois == 0) {
             self.tic += JOUR;
@@ -374,7 +293,7 @@ impl Bulle {
             (c.sante, c.combat, c.pause, c.degaine, c.touche) = (c.sante.refaite(), Combat::paix(), 0, false, 0);
             if !self.guide(self.corps[i].qui) { self.occuper(i); self.installer(i); }
         }
-        if let (Some(j), Some(i)) = (self.indice(moi), self.compagnon.and_then(|q| self.indice(q))) { let c = self.case(j); (self.corps[i].x, self.corps[i].y) = Self::repere(self.corps[i].qui, c); self.corps[i].dedans = None; }
+        for q in self.bande.clone() { if let (Some(j), Some(i)) = (self.indice(moi), self.indice(q)) { let c = self.case(j); (self.corps[i].x, self.corps[i].y) = Self::repere(q, c); self.corps[i].dedans = None; } }
         let duree = match mois { 12 => "Une année passe".into(), 1 => "Un mois passe".into(), n => format!("{n} mois passent") };
         self.noter(match or { 0 => format!("{duree}. Personne ici n'avait de quoi te payer."), n => format!("{duree}. Tu loues tes bras et mets {n} pièce{} de côté.", if n > 1 { "s" } else { "" }) });
         if !self.w.visites.is_empty() { self.noter("On raconte que quelqu'un te cherche.".into()); }

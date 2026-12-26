@@ -172,6 +172,27 @@ impl Monde {
         self.visites.retain(|v| v.qui != b);
     }
 
+    /// Deux compagnons de route deviennent amis.
+    pub(crate) fn fraterniser(&mut self, a: Pid, b: Pid) -> bool { self.lien_avec(a, b).is_none() && self.nouer(a, b, true, "fraternite", vec![]) }
+    /// q est mort en suivant p.
+    pub(crate) fn pleurer_un_compagnon(&mut self, q: Pid, p: Pid, bande: &[Pid]) {
+        let Some(e) = self.personnes[q].evt_mort else { return };
+        let siens: Vec<Pid> = self.parente(q).into_iter().filter(|&k| k != p && self.proche(k, q) >= 2).collect();
+        for k in siens { let n = if self.proche(k, q) == 3 { -48 } else { -25 }; self.retenir(k, p, n, e, format!("la mort {}, loin de chez {}", dp(q), if self.femme(q) { "elle" } else { "lui" })); }
+        for &k in bande { if self.opinion(k, q) > 20 { self.retenir(k, p, -10, e, format!("la mort {}", dp(q))); } }
+    }
+    /// p tranche une dispute entre a et b.
+    pub(crate) fn trancher_dispute(&mut self, p: Pid, a: Pid, b: Pid, l: Lid, pour_a: bool) -> Eid {
+        let t = self.dire(if pour_a { "arbitrage_bande" } else { "dos_a_dos" }, Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });
+        let causes: Vec<Eid> = self.pire_contre(b, a).map(|s| s.evt).into_iter().collect();
+        self.evt(Genre::Affront, l, 8, format!("{} se dispute avec {}", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Acteur, b), (Role::Evoque, p)], &causes)
+    }
+    pub(crate) fn mener_a_bon_port(&mut self, p: Pid, q: Pid, l: Lid) {
+        let t = self.dire("escorte", Scene { a: Some(p), b: Some(q), l: Some(l), ..Default::default() });
+        let e = self.evt(Genre::Reconciliation, l, 12, format!("{} mène {} à bon port", tp(p), tp(q)), t, &[(Role::Acteur, p), (Role::Acteur, q)], &[]);
+        self.retenir(q, p, 20, e, "une route sans encombre".into());
+    }
+
     /// a laisse b à terre et s'en va.
     pub(crate) fn abandonner(&mut self, a: Pid, b: Pid, l: Lid) {
         let t = self.dire("abandon", Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });
