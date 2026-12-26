@@ -66,6 +66,7 @@ impl Monde {
 
     /// p a vendu du grain là où il n'y en avait plus.
     pub(crate) fn nourrir(&mut self, p: Pid, l: Lid) {
+        self.nourris.insert(l, self.date);
         let causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 24).into_iter().collect();
         let t = self.dire("nourrir", Scene { a: Some(p), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Reconciliation, l, 26, format!("{} apporte du grain {}", tp(p), al(l)), t, &[(Role::Acteur, p)], &causes);

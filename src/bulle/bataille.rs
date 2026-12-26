@@ -146,7 +146,9 @@ impl Bulle {
         self.w.finir_bataille(&b.champ, v, 110, None);
         if !self.w.vivant(self.moi) { return; }
         if b.champ.guerre.is_none() { return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()); }
-        self.w.deserter(self.moi, &b.champ);
+        let (c, m) = (&b.champ, b.champ.mien);
+        let chef = self.w.decideur(c.maisons[m]).unwrap_or(self.moi);
+        self.w.deserter(self.moi, c.lieu, c.evt, chef, &c.camps[m]);
         self.serment = None;
         self.noter("Tu tournes le dos à la ligne. On crie ton nom, et ce n'est pas pour t'appeler.".into());
     }

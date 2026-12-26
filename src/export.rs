@@ -198,6 +198,20 @@ impl<'a> Plume<'a> {
         if let Some(r) = q.renom { let _ = writeln!(o, "**Dit{e} {}.**\n", r.surnom(w.femme(p))); }
         let _ = writeln!(o, "*{}*\n\n{}\n", majuscule(&format!("{}, {}", self.metier(p), vie)), self.caractere(p));
 
+        let mut etat = vec![];
+        for (k, m) in q.membres.iter().enumerate() {
+            let nom = MEMBRES_PERDABLES[k];
+            match m { Moignon::Entier => {} Moignon::Perdu => etat.push(format!("a perdu {} {nom}", if k < 2 { "le" } else { "la" })), Moignon::Remplace => etat.push(format!("porte {} à la place {} {nom}", if k < 2 { "du fer" } else { "du bois" }, if k < 2 { "du" } else { "de la" })) }
+        }
+        if q.mort.is_none() {
+            if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
+            if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
+            if w.prix_de_sa_tete(p) > 0 { etat.push(format!("a sa tête mise à prix, {} pièces d'or", w.prix_de_sa_tete(p))); }
+            if let Some((m, _)) = q.serment { etat.push(format!("sert les {}", self.texte(&format!("{{m:{m}}}"), true))); }
+            if q.terres > 0 { etat.push(format!("possède {} champ{}", q.terres, if q.terres > 1 { "s" } else { "" })); }
+        }
+        if !etat.is_empty() { let _ = writeln!(o, "{}.\n", majuscule(&etat.join(", "))); }
+
         o.push_str("## Famille\n\n");
         if let Some(m) = q.maison { let _ = writeln!(o, "- Maison : [[{}|{}]]", self.page_maison(m), w.nom_maison(m)); }
         let _ = writeln!(o, "- Vit{} : {}", if q.mort.is_some() { " (dernier lieu)" } else { "" }, self.texte(&format!("{{l:{}}}", q.lieu), true));
@@ -361,6 +375,12 @@ impl<'a> Plume<'a> {
         let _ = writeln!(o, "Terre des {}. {} habitants, {} mesures de blé en réserve.{}{}\n", self.texte(&format!("{{m:{}}}", q.proprietaire), true), q.peuple, q.grenier,
             if q.mine { " On y creuse l'or." } else { "" }, if q.colere > 50 { " La colère gronde." } else { "" });
         let _ = writeln!(o, "Voisins : {}\n", q.voisins.iter().map(|&v| format!("[[{}]]", w.lieux[v].nom)).collect::<Vec<_>>().join(", "));
+        if let Some(h) = &q.hameau {
+            let batis: Vec<String> = crate::modele::Edifice::TOUS.iter().map(|&e| (h.compte(e), e)).filter(|x| x.0 > 0).map(|(n, e)| if n == 1 { e.nom().to_string() } else { format!("{n} {}s", e.nom().split_once(' ').unwrap().1) }).collect();
+            let _ = writeln!(o, "Un hameau, au bord de la route entre [[{}]] et [[{}]]. {} : {}. On y a bâti {}.{}{}\n", w.lieux[h.entre.0].nom, w.lieux[h.entre.1].nom, if w.vivant(h.maitre) { "À sa tête" } else { "Le dernier à l'avoir tenu" }, self.p(h.maitre), batis.join(", "),
+                match h.gardes.iter().filter(|&&g| w.vivant(g)).count() { 0 => String::new(), 1 => " Un garde veille.".into(), n => format!(" {n} gardes veillent.") },
+                if h.repousses >= 2 { " Il ne doit plus rien à personne." } else if h.insoumis.is_some() { " Il refuse de payer l'impôt." } else { "" });
+        }
         if !q.ouvrages.is_empty() { let _ = writeln!(o, "On y voit {}.\n", q.ouvrages.iter().map(|&i| crate::sim::projets::OUVRAGES[i].0).collect::<Vec<_>>().join(", ")); }
         o.push_str("## Visages\n\n");
         for &p in w.vivants.iter().filter(|&&p| w.personnes[p].lieu == l && w.age(p) >= 14) { let _ = writeln!(o, "- {}, {}", self.p(p), self.metier(p)); }

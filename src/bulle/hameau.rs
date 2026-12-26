@@ -1,11 +1,8 @@
 //! Fonder un hameau au bord d'une route, bâtir là où l'on se tient, y faire venir du monde.
 
 use super::*;
-use crate::sim::hameau::MEFIANCE;
+use crate::sim::hameau::{CAISSE, FONDER, MEFIANCE};
 
-const FONDER: i64 = 60;
-/// Ce qui reste dans la caisse du hameau le premier jour.
-const CAISSE: i64 = 10;
 /// De quoi charger une charrette.
 const CHARRETTE: i64 = 4;
 
@@ -47,7 +44,7 @@ impl Bulle {
                 let Some((a, b)) = self.route else { return };
                 let vers = if a == ici { b } else { a };
                 // La tente devient une cabane.
-                if self.au_camp() { let n = self.w.cache; self.w.payer(Bourse::Cache, Bourse::Personne(moi), n); self.camp = None; }
+                if self.au_camp() { let n = self.w.personnes[moi].cache; self.w.payer(Bourse::Cache(moi), Bourse::Personne(moi), n); self.camp = None; }
                 let terrain = self.terrain();
                 let l = self.w.fonder_hameau(moi, ici, vers, terrain);
                 self.w.payer(Bourse::Lieu(ici), Bourse::Lieu(l), CAISSE);
@@ -79,26 +76,10 @@ impl Bulle {
         }
     }
 
-    /// La place libre la plus proche du joueur, d'où l'on n'enferme personne.
+    /// La place libre la plus proche du joueur.
     fn emplacement(&mut self, e: Edifice) -> Option<(i32, i32, i32, i32)> {
-        let (l, h) = e.taille();
-        let mut v = vec![];
-        if e == Edifice::Palissade { v.push((0, (0, 0, 0, 0))); } else {
-            let (x, y) = self.case(self.indice(self.moi)?);
-            for dx in -12..=12 { for dy in -12..=12 { for (l, h) in [(l, h), (h, l)] {
-                let z = Zone { x: x + dx - l / 2, y: y + dy - h / 2, l, h };
-                if self.plan.constructible(z, if e == Edifice::Champ { 1 } else { 2 }) { v.push((dx * dx + dy * dy, (z.x, z.y, l, h))); }
-            } } }
-            v.sort_unstable();
-        }
-        // On imagine tout fini : chaque porte doit encore mener au puits.
-        v.into_iter().step_by(6).take(8).map(|x| x.1).find(|&zone| {
-            let ici = self.lieu;
-            self.w.lieux[ici].hameau.as_mut().unwrap().chantiers.push(Bati { quoi: e, zone, reste: 1 });
-            let bon = Plan::hameau(&self.w, ici, true).ouvert();
-            self.w.lieux[ici].hameau.as_mut().unwrap().chantiers.pop();
-            bon
-        })
+        let ici = self.case(self.indice(self.moi)?);
+        self.w.emplacement(self.lieu, e, ici, &self.plan)
     }
 
     /// Combien de bâtiments finis et en cours : quand cela change, le plan change.

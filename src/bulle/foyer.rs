@@ -126,15 +126,17 @@ impl Bulle {
         let depuis = self.w.date;
         let don = self.heritier().map_or(Don::Aucun, |q| self.w.personnes[q].don);
         // Un enfant peut mourir avant d'être grand : le suivant prend sa place.
+        let mut tenant = self.moi;
         let q = loop {
             let Some(q) = self.heritier() else { self.peupler(); return false };
             self.w.devenir(q);
+            self.w.transmettre(tenant, q);
+            tenant = q;
             while !self.w.adulte(q) && self.w.vivant(q) { self.w.avancer(1); self.tic += JOUR; }
             if self.w.vivant(q) { break q; }
         };
         let ancien = self.w.nom(self.moi);
         let lien = self.w.lien(q, self.moi).map_or(ancien.clone(), |l| format!("{ancien}, {l},"));
-        self.w.transmettre(self.moi, q);
         self.moi = q;
         let ans = (self.w.date - depuis) / 12;
         self.lieu = self.foyer.map_or(self.w.personnes[q].lieu, |f| f.lieu);

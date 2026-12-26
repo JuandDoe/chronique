@@ -71,6 +71,13 @@ pub struct Sante {
 
 impl Sante {
     pub(super) fn neuve() -> Sante { Sante { vie: MEMBRES.map(Membre::plein), max: MEMBRES.map(Membre::plein), balafres: [false; 2], sang: SANG, saigne: 0, sonne: 0 } }
+    /// Ce que la chronique sait de ce corps : un bras laissé à la guerre, une jambe de bois.
+    pub(super) fn selon(mut self, membres: &[Moignon; 4]) -> Sante {
+        for (m, x) in [Membre::BrasG, Membre::BrasD, Membre::JambeG, Membre::JambeD].into_iter().zip(membres) {
+            match x { Moignon::Perdu => (self.max[m as usize], self.vie[m as usize]) = (0, 0), Moignon::Remplace if !self.greffe(m) => self.greffer(m), Moignon::Entier if self.max[m as usize] < m.plein() => self.ranimer(Some(m)), _ => {} }
+        }
+        self
+    }
     /// Guérie, mais ce qui est perdu reste perdu.
     pub(super) fn refaite(&self) -> Sante { Sante { vie: self.max, max: self.max, balafres: self.balafres, ..Sante::neuve() } }
     pub fn perdu(&self, m: Membre) -> bool { self.max[m as usize] == 0 }
@@ -373,7 +380,7 @@ impl Bulle {
         }
         if coupe {
             let (e, nom) = (self.querelle(a, b).map(|q| self.querelles[q].evt), m.nom());
-            if bois { self.noter(format!("La {nom} {} vole en morceaux.", de(&self.w.nom(b))).replace("La bras", "Le bras")); }
+            if bois { if let Some(k) = MEMBRES_PERDABLES.iter().position(|&x| x == nom) { self.w.personnes[b].membres[k] = Moignon::Perdu; } self.noter(format!("La {nom} {} vole en morceaux.", de(&self.w.nom(b))).replace("La bras", "Le bras")); }
             else {
                 if let Some(e) = e { self.w.mutiler(a, b, e, nom); }
                 let t = if b == self.moi { format!("Tu perds {} {nom}.", if m.jambe() { "la" } else { "le" }) } else { format!("{} perd {} {nom}.", self.w.nom(b), if m.jambe() { "la" } else { "le" }) };

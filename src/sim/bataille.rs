@@ -99,11 +99,12 @@ impl Monde {
     }
 
     /// p quitte la ligne avant la fin, et tout le monde l'a vu.
-    pub(crate) fn deserter(&mut self, p: Pid, c: &Champ) {
-        let t = self.dire("deserter", Scene { a: Some(p), l: Some(c.lieu), ..Default::default() });
-        let e = self.evt(Genre::Trahison, c.lieu, 22, format!("{} quitte le champ de bataille", tp(p)), t, &[(Role::Acteur, p)], &[c.evt]);
+    pub(crate) fn deserter(&mut self, p: Pid, l: Lid, bataille: Eid, chef: Pid, ligne: &[Pid]) {
+        let t = self.dire("deserter", Scene { a: Some(p), l: Some(l), ..Default::default() });
+        let e = self.evt(Genre::Trahison, l, 22, format!("{} quitte le champ de bataille", tp(p)), t, &[(Role::Acteur, p)], &[bataille]);
         self.reputer(p, Renom::Lache, 60, e);
-        if let Some(d) = self.decideur(c.maisons[c.mien]) { self.retenir(d, p, -50, e, "une désertion".into()); }
-        for q in c.camps[c.mien].clone() { self.retenir(q, p, -20, e, "une place vide dans la ligne".into()); }
+        self.personnes[p].serment = None;
+        self.retenir(chef, p, -50, e, "une désertion".into());
+        for &q in ligne { self.retenir(q, p, -20, e, "une place vide dans la ligne".into()); }
     }
 }

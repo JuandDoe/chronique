@@ -33,7 +33,7 @@ impl Monde {
             self.lieux[l].malheur = Some(e);
             if l != l0 { self.lieux[l].evts.push(e); }
             for p in self.par_lieu[l].clone() {
-                if self.joue(p) || !self.alea.pct(11) || self.tenter_guerison(p) { continue; }
+                if self.joue(p) || !self.alea.pct(11) || self.tenter_guerison(p) || self.adulte(p) && self.soigner_par_les_herbes(p) { continue; }
                 let cs = self.accorder(p, "emporté par la peste");
                 let r = self.rang(p);
                 let d = self.evt(Genre::Mort, l, [3, 5, 18, 38, 46][r as usize], format!("La peste emporte {}", tp(p)), format!("{} meurt de la peste {}.", tp(p), al(l)), &[(Role::Victime, p)], &[e]);
@@ -70,13 +70,15 @@ impl Monde {
             }
             let manque = besoin - self.lieux[l].grenier;
             self.lieux[l].grenier = (self.lieux[l].grenier - besoin).clamp(0, besoin * if self.lieux[l].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Grenier) > 0) { 2 } else { 1 });
-            if manque > besoin / 9 {
+            // Quelques dizaines de bouches trouvent toujours un peu de gibier et de racines. Un village, non.
+            let hameau = self.lieux[l].hameau.is_some();
+            if manque > if hameau { (besoin / 2).max(3) } else { besoin / 9 } {
                 let mut causes: Vec<Eid> = self.evt_meteo.into_iter().collect();
                 if self.lieux[l].fertilite < self.lieux[l].fertilite_base - 4 || self.meteo > 88 { causes.extend(self.lieux[l].malheur); }
                 let morts = manque / 3;
                 self.lieux[l].peuple -= morts;
                 self.lieux[l].colere += 28;
-                let txt = self.dire("famine", Scene { l: Some(l), mots: &[("n", morts.to_string())], ..Default::default() });
+                let txt = self.dire(if hameau { "famine_hameau" } else { "famine" }, Scene { l: Some(l), mots: &[("n", morts.to_string())], ..Default::default() });
                 let e = self.evt(Genre::Famine, l, 30 + (manque * 30 / besoin) as i32, format!("Famine {}", al(l)),
                     txt, &[], &causes);
                 let m = self.lieux[l].proprietaire;
@@ -107,7 +109,7 @@ impl Monde {
             if self.lieux[l].hameau.as_ref().is_some_and(|h| h.insoumis.is_some()) { self.lieux[l].colere = (self.lieux[l].colere - 10).max(0); continue; }
             let Some(d) = self.decideur(m) else { continue };
             // Un domaine trop vaste se gouverne mal.
-            let eloignement = (self.terres(m).len() as i32 - 7).max(0) * 4;
+            let eloignement = (self.terres(m).iter().filter(|&&l| self.lieux[l].hameau.is_none()).count() as i32 - 7).max(0) * 4;
             let taux = 10 + self.personnes[d].traits.avidite / 7;
             self.payer(Bourse::Lieu(l), Bourse::Maison(m), self.lieux[l].or * taux as i64 / 100);
             let x = &mut self.lieux[l];
@@ -133,8 +135,9 @@ impl Monde {
             let (or, l) = (q.or, q.lieu);
             if q.maison.is_some() { self.payer(Bourse::Personne(p), Bourse::Lieu(l), or / 3); }
             else {
+                // Le collecteur insiste chez ceux dont on dit qu'ils s'en sortent bien.
                 let gain = match q.metier { Metier::Marchand => 3, Metier::Chevalier => 2, _ => 1 };
-                self.payer(Bourse::Personne(p), Bourse::Lieu(l), or / 6);
+                self.payer(Bourse::Personne(p), Bourse::Lieu(l), if or > 30 { or / 3 } else { or / 6 });
                 self.payer(Bourse::Lieu(l), Bourse::Personne(p), gain);
             }
         }
@@ -149,7 +152,7 @@ impl Monde {
     fn revolte(&mut self, l: Lid, d: Pid) {
         let m = self.lieux[l].proprietaire;
         let mut causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 60).into_iter().collect();
-        let meneur = self.par_lieu[l].iter().copied().filter(|&p| self.personnes[p].maison.is_none() && self.adulte(p) && !self.joue(p))
+        let meneur = self.par_lieu[l].iter().copied().filter(|&p| self.personnes[p].maison.is_none() && self.disponible(p))
             .max_by_key(|&p| (self.personnes[p].traits.courage + self.personnes[p].traits.ambition, p));
         let Some(q) = meneur else { return };
         if let Some(s) = self.pire_contre(q, d) { causes.push(s.evt); }
@@ -392,8 +395,8 @@ impl Monde {
         v.dedup();
         v.into_iter().filter(|&p| {
             let q = &self.personnes[p];
-            !self.joue(p) && (18..62).contains(&self.age(p)) && camp.contains(&self.suzerain(p))
-                && (q.metier == Metier::Chevalier || q.maison.is_some() && (q.traits.armes > 48 || self.rang(p) >= 3) || q.don == Don::Connu && q.maison.is_some())
+            !self.joue(p) && self.captif(p).is_none() && (18..62).contains(&self.age(p)) && camp.contains(&self.suzerain(p))
+                && (q.metier == Metier::Chevalier || q.serment.is_some_and(|s| camp.contains(&s.0)) || q.maison.is_some() && (q.traits.armes > 48 || self.rang(p) >= 3) || q.don == Don::Connu && q.maison.is_some())
         }).collect()
     }
 
@@ -509,6 +512,7 @@ impl Monde {
 
         // Les morts.
         let (cg, cp) = if att_gagne { (ca, cd) } else { (cd, ca) };
+        let chef_de = |c: &Vec<Pid>| if std::ptr::eq(c, &cp) { chef_p } else { chef_g };
         for (camp, ennemis, chef_e, pct) in [(&cp, &cg, chef_g, if ecart > 170 { 15 } else { 10 }), (&cg, &cp, chef_p, 5)] {
             for &v in camp.iter() {
                 if !self.vivant(v) || !self.alea.pct(70) { continue; }
@@ -516,6 +520,12 @@ impl Monde {
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
                     let k = if ev.is_empty() { chef_e } else { *self.alea.choix(&ev) };
                     self.tomber_a_la_bataille(v, k, chef_e, l, e);
+                } else if self.alea.pct(4) {
+                    // On en revient, mais pas entier.
+                    let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
+                    if let Some(k) = self.tirer(&ev) { self.estropier(k, v, e); if !self.evts[e].acteurs.iter().any(|a| a.1 == v) { self.evts[e].acteurs.push((Role::Evoque, v)); self.personnes[v].evts.push(e); } }
+                } else if self.rang(v) < 2 && self.personnes[v].traits.courage < 38 && self.alea.pct(9) {
+                    self.deserter(v, l, e, chef_de(camp), camp);
                 }
             }
         }

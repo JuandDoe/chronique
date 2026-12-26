@@ -1,6 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
 
-use chronique::{bulle::{affaires::*, besoins::*, combat::*, commerce::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
+use chronique::{bulle::{affaires::*, besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 
 fn monde(graine: u64, annees: i32) -> Monde {
     let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
@@ -8,7 +8,7 @@ fn monde(graine: u64, annees: i32) -> Monde {
     w
 }
 
-fn peuple(w: &Monde) -> Lid { (0..w.lieux.len()).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap() }
+fn peuple(w: &Monde) -> Lid { (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap() }
 
 #[test]
 fn tout_village_se_parcourt() {
@@ -51,7 +51,7 @@ fn les_journees_suivent_la_chronique() {
             let h = b.heure().0 as usize;
             dehors[h] += b.corps.iter().filter(|c| c.dedans.is_none()).count();
             // À midi, ceux que la chronique dit ici sont bien là.
-            if h == 12 { for &p in &b.w.par_lieu[l] { assert!(b.corps_de(p).is_some(), "{} manque", b.w.nom(p)); } }
+            if h == 12 { for &p in &b.w.par_lieu[l] { assert!(b.corps_de(p).is_some() || b.w.dans_les_bois(p), "{} manque", b.w.nom(p)); } }
         }
     }
     assert_eq!(b.w.date - AN_DEBUT * 12, 50 * 12 + 6 - 1, "une journée vaut un mois");
@@ -215,7 +215,7 @@ fn on_boite_on_rampe_on_guerit() {
 /// Une vengeance vient de la chronique, met des mois à venir, et se joue devant le joueur : jamais dans son dos.
 #[test]
 fn le_passe_revient_en_personne() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -233,6 +233,8 @@ fn le_passe_revient_en_personne() {
                 else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
                 else if let Some(x) = b.exigence() { b.ordonner(Ordre::Attaquer(x.qui)); }
                 else if let Some(q) = b.corps.iter().find(|k| b.hostile(k.qui) && k.en_combat()).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); }
+                // Une fois son meurtre commis, il relève ceux qu'il trouve : la reconnaissance aussi fait de la route.
+                else if let Some(q) = b.corps.iter().find(|k| tueur.is_some() && k.qui != moi && k.sante.saigne > 0 && b.a_terre(k.qui)).map(|k| k.qui) { b.ordonner(Ordre::Panser(q)); }
                 else if t % 1200 == 0 && b.bande.len() < 3 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui) && b.w.personnes[k.qui].conjoint.is_none()).map(|k| k.qui).nth((t / 1200 % 5) as usize) { b.ordonner(Ordre::Engager(q)); } }
                 else if tueur.is_none() { if let Some(q) = voisin { b.ordonner(Ordre::Attaquer(b.corps.iter().find(|k| b.a_terre(k.qui) && k.qui != moi).map_or(q, |k| k.qui))); } }
                 else if t % 2400 == 0 { b.ordonner(Ordre::Attendre); }
@@ -304,6 +306,12 @@ fn une_partie_se_sauve_et_se_reprend() {
     let copie = importer(&ailleurs, &d, &mut |_| ()).unwrap();
     assert!(copie != importer(&ailleurs, &d, &mut |_| ()).unwrap());
     assert_eq!(Partie::reprendre(&copie, &mut |_| ()).unwrap().1.empreinte(), c.empreinte());
+    // Relire donne la même histoire et sa carte, même pendant qu'on y joue, sans toucher au fichier.
+    let (ouverte, texte) = (Partie::reprendre(&copie, &mut |_| ()).unwrap(), std::fs::read_to_string(&copie).unwrap());
+    let (r, o) = relire(&copie, &mut |_| ()).unwrap();
+    assert!(r.empreinte() == ouverte.1.empreinte() && std::fs::read_to_string(&copie).unwrap() == texte);
+    assert_eq!((o.terres[0][0].0, o.terres.len()), (AN_DEBUT * 12, r.w.lieux.len()));
+    drop(ouverte);
     let v = parties(&d);
     assert!(v.len() == 3 && v.iter().all(|x| x.1 == depart));
     // La même graine recommence à côté.
@@ -325,7 +333,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (10, 13546347048889018159);
+    const TEMOIN: (u32, u64) = (11, 3340340399936061305);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -433,9 +441,11 @@ fn on_est_poursuivi_et_les_blessures_restent() {
     assert!(poursuites > 0 && retrouves > 0);
 }
 
-fn batiment(b: &Bulle, u: Usage) -> usize { b.plan.batiments.iter().position(|x| x.usage == u).unwrap() }
+fn batiment(b: &Bulle, u: Usage) -> usize { b.plan.batiments.iter().position(|x| x.usage == u).unwrap_or(0) }
 /// Marche jusqu'à ce bâtiment, puis prend le premier choix qui contient ces mots.
 fn commander(b: &mut Bulle, u: Usage, mots: &str) -> bool {
+    // Un hameau n'a pas tout.
+    if b.plan.batiments.iter().all(|x| x.usage != u) { return false; }
     b.ordonner(Ordre::Entrer(batiment(b, u)));
     for _ in 0..3000 { b.tic(); if b.comptoir.is_some() { break; } }
     let k = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|k| k.mots.contains(mots)));
@@ -461,8 +471,8 @@ fn on_travaille_on_mange_on_s_equipe() {
     assert!(vus == [true; 3] && tombe && b.w.vivant(moi));
     while b.a_terre(moi) || b.heure().0 != 9 { b.tic(); }
     // Tout s'achète avec l'or des autres : rien ne se crée.
-    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
-    b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 200);
+    for m in 0..b.w.maisons.len() { let n = 200 - b.w.personnes[moi].or; b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n); }
+    for l in 0..b.w.lieux.len() { let n = 200 - b.w.personnes[moi].or; b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), n); }
     assert!(commander(&mut b, Usage::Taverne, "manger") && b.faim(moi) == 0);
     assert!(commander(&mut b, Usage::Forge, "épée") && b.corps_de(moi).unwrap().arme == Arme::Epee);
     assert!(commander(&mut b, Usage::Atelier, "mailles") && b.corps_de(moi).unwrap().armure == Armure::Mailles);
@@ -484,6 +494,8 @@ fn une_prime_se_merite() {
         let mut b = Bulle::new(w, l);
         for _ in 0..8 { if b.route.is_some() { return (0, 0); } if b.heure().0 < 9 { while b.heure().0 != 9 { b.tic(); } } if commander(&mut b, Usage::Taverne, "chasser") { break; } b.ordonner(Ordre::Arreter); while b.heure().0 != 7 { b.tic(); } while b.heure().0 != 9 { b.tic(); } }
         let Some(p) = b.prime else { return (0, 0) };
+        // Seul contre une bande, on ne part pas en chemise.
+        { let moi = b.moi; let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap(); (c.arme, c.armure) = (Arme::Epee, Armure::Mailles); }
         for t in 0..JOUR * 3 {
             let moi = b.moi;
             if !b.w.vivant(moi) { return (1, 0); }
@@ -558,7 +570,7 @@ fn perdre_n_est_pas_la_fin() {
 /// Une bande marche, mange, se bat et se défait ; un marchand escorté paie à l'arrivée.
 #[test]
 fn une_bande_a_sa_vie() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -891,7 +903,9 @@ fn batisseur(b: &mut Bulle, t: u64) {
     }
     if b.mon_hameau().is_none() {
         if b.route.is_some() { return b.ordonner(Ordre::Batir); }
-        let c = b.plan.sorties[0].1;
+        // Une route où personne n'a encore planté de piquet.
+        let libre = b.plan.sorties.iter().find(|s| b.w.lieux[s.0].hameau.is_none());
+        let c = libre.unwrap_or(&b.plan.sorties[0]).1;
         return b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
     }
     let chez = b.mon_hameau().unwrap();
@@ -951,8 +965,9 @@ fn on_batit_un_hameau() {
             while c.tic < b.tic { c.tic(); }
             assert_eq!(b.empreinte(), c.empreinte(), "graine {g}");
         }
-        assert!(b.w.lieux.len() > n0, "graine {g} : rien de fondé");
-        let h = n0;
+        // D'autres que nous fondent des hameaux : le nôtre est celui dont un de nos personnages a planté le piquet.
+        let nous = |p: Pid| p == b.moi || b.vies.iter().any(|v| v.qui == p);
+        let h = (n0..b.w.lieux.len()).find(|&l| nous(b.w.evts[b.w.lieux[l].hameau.as_ref().unwrap().fondation].acteurs[0].1)).unwrap_or_else(|| panic!("graine {g} : rien de fondé"));
         let compte = |b: &Bulle| { let x = b.w.lieux[h].hameau.as_ref().unwrap(); (x.batis.len(), b.w.par_lieu[h].len(), x.lits()) };
         let tot = compte(&b);
         // Dix ans passent sans qu'on y touche.
@@ -1120,7 +1135,7 @@ fn on_vit_du_commerce() {
 /// Détrousser, forcer des portes, se cacher : on en vit, mais on finit par avoir un prix, et par rencontrer ceux qui le lisent.
 #[test]
 fn on_passe_hors_la_loi() {
-    let fils: Vec<_> = (1..=8).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let jouer = || {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -1136,7 +1151,7 @@ fn on_passe_hors_la_loi() {
                     let (h, au_camp) = (b.heure().0, b.route.is_some() && b.plan.batiments.iter().any(|x| x.usage == Usage::Camp));
                     n[5] = n[5].max(b.w.prix_de_sa_tete(moi));
                     n[6] = n[6].max(b.bande.len() as i64);
-                    n[7] = n[7].max(b.w.cache);
+                    n[7] = n[7].max(b.w.personnes[moi].cache);
                     if c.en_combat() || c.occupe() {}
                     else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
                     else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
@@ -1239,6 +1254,9 @@ fn du_grain_au_pire_moment() {
     let mut b = Bulle::new(w, l);
     let moi = b.moi;
     b.w.lieux[l].grenier = 0;
+    // De quoi payer les sacs : un village sans le sou n'achète rien.
+    let riche = (0..b.w.lieux.len()).filter(|&x| x != l).max_by_key(|&x| b.w.lieux[x].or).unwrap();
+    b.w.payer(Bourse::Lieu(riche), Bourse::Lieu(l), 60);
     b.commerce.cargaison.insert(Denree::Grain, 4);
     while b.heure().0 != 9 { b.tic(); }
     let (cher, aimes) = (b.cours(l, Denree::Grain), |b: &Bulle| b.w.par_lieu[l].iter().filter(|&&q| b.w.opinion(q, moi) > 10).count());

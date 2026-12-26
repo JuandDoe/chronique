@@ -4,6 +4,7 @@
 //! le tic atteint et un résumé du monde, qui prouve à la reprise que l'histoire est bien la même.
 
 use super::*;
+use crate::observatoire::Observatoire;
 use crate::vivant::empreinte;
 use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions, TryLockError};
@@ -11,7 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 10;
+pub const REGLES: u32 = 11;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 
@@ -113,8 +114,22 @@ fn lire_ligne(t: &str) -> Option<Ligne> {
     }
 }
 
+/// Relit une partie sans l'ouvrir ni la verrouiller. Rend la bulle, et la carte de toute son histoire, d'avant le joueur à aujourd'hui.
+pub fn relire(chemin: &Path, avance: &mut dyn FnMut(u64)) -> Result<(Bulle, Observatoire), String> {
+    let t = lire(chemin)?;
+    let (depart, _) = entete(&t)?;
+    let mut w = Depart::monde(depart.graine, 0);
+    let mut o = Observatoire::new(&w);
+    o.avancer(&mut w, depart.annees * 12);
+    let mut date = w.date;
+    let (_, b, _) = rejouer_en_regardant(&t, avance, &mut |w| if w.date != date { date = w.date; o.regarder(w); })?;
+    o.regarder(&b.w);
+    Ok((b, o))
+}
+
 /// Rejoue tout le texte. Rend la bulle, et ce qu'il faut garder du fichier : une dernière ligne coupée ne compte pas.
-fn rejouer(t: &str, avance: &mut dyn FnMut(u64)) -> Result<(Depart, Bulle, usize), String> {
+fn rejouer(t: &str, avance: &mut dyn FnMut(u64)) -> Result<(Depart, Bulle, usize), String> { rejouer_en_regardant(t, avance, &mut |_| ()) }
+fn rejouer_en_regardant(t: &str, avance: &mut dyn FnMut(u64), voir: &mut dyn FnMut(&Monde)) -> Result<(Depart, Bulle, usize), String> {
     let (depart, n) = entete(t)?;
     let fin = t.rfind('\n').map_or(0, |i| i + 1);
     let mut lignes = vec![];
@@ -123,8 +138,8 @@ fn rejouer(t: &str, avance: &mut dyn FnMut(u64)) -> Result<(Depart, Bulle, usize
     let depuis = b.tic;
     for l in lignes {
         let (Ligne::Ordre(tic, _) | Ligne::Repere(tic, _)) = l;
-        while b.tic < tic { b.tic(); if b.tic.is_multiple_of(JOUR) { avance((b.tic - depuis) / JOUR); } }
-        let juste = b.tic == tic && match l { Ligne::Ordre(_, o) => { b.ordonner(o); true } Ligne::Repere(_, h) => b.empreinte() == h };
+        while b.tic < tic { b.tic(); voir(&b.w); if b.tic.is_multiple_of(JOUR) { avance((b.tic - depuis) / JOUR); } }
+        let juste = b.tic == tic && match l { Ligne::Ordre(_, o) => { b.ordonner(o); voir(&b.w); true } Ligne::Repere(_, h) => b.empreinte() == h };
         if !juste { return Err("Cette partie ne se rejoue pas à l'identique : les règles ont changé, ou le fichier a été modifié. Il n'a pas été touché.".into()); }
     }
     Ok((depart, b, fin))

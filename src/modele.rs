@@ -192,9 +192,28 @@ pub struct Projet {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Affaire { Piller, Venger, Justice, Remercier, Prime }
 
-/// Une tête mise à prix : celle du joueur.
+/// Une tête mise à prix.
 #[derive(Clone, Copy, Debug)]
 pub struct Tete { pub qui: Pid, pub somme: i64, pub evt: Eid, pub par: Mid, pub depuis: Date }
+
+/// Quelqu'un qu'on tient enfermé : un seigneur dans son cachot, ou une bande dans les bois.
+#[derive(Clone, Copy, Debug)]
+pub struct Captif { pub qui: Pid, pub par: Pid, pub brigands: bool, pub mois: i32, pub somme: i64, pub evt: Eid,
+    /// Où il est tenu, et où il vivait.
+    pub lieu: Lid, pub chez: Lid }
+
+/// Des gens sans maître, dans les bois, au bord d'une route. Le chef vient en premier.
+#[derive(Clone, Debug)]
+pub struct Bande { pub gens: Vec<Pid>, pub entre: (Lid, Lid), pub evt: Eid, pub depuis: Date }
+
+/// Ce qui s'achète et se vend d'un village à l'autre.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Denree { Grain, Sel, Fer, Drap, Fourrures }
+
+/// L'état d'un bras ou d'une jambe : là, perdu, ou remplacé par du bois ou du fer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Moignon { Entier, Perdu, Remplace }
+pub const MEMBRES_PERDABLES: [&str; 4] = ["bras gauche", "bras droit", "jambe gauche", "jambe droite"];
 
 /// Quelqu'un a décidé d'aller trouver le joueur. La chronique décide, la bulle joue la scène.
 #[derive(Clone, Debug)]
@@ -236,6 +255,14 @@ pub struct Personne {
     pub traits: Traits,
     /// La pratique de chaque savoir, en centièmes, en plus de ce que donne le métier.
     pub savoirs: [i32; 4],
+    /// Les bras puis les jambes, dans l'ordre de `MEMBRES_PERDABLES`.
+    pub membres: [Moignon; 4],
+    /// Les champs à son nom, et l'or enterré que personne d'autre ne connaît.
+    pub terres: i64,
+    pub cache: i64,
+    pub mule: bool,
+    /// La maison qu'il a juré de servir.
+    pub serment: Option<(Mid, Eid)>,
     /// Allèles du don (0, 1 ou 2). Il ne s'éveille qu'avec deux.
     pub genes: u8,
     pub don: Don,
@@ -309,7 +336,7 @@ pub struct Lieu {
     pub colere: i32,
     pub malheur: Option<Eid>,
     pub evts: Vec<Eid>,
-    /// Bâti par le joueur au bord d'une route. Les villages n'en ont pas.
+    /// Bâti au bord d'une route. Les villages n'en ont pas.
     pub hameau: Option<Hameau>,
 }
 
@@ -444,8 +471,8 @@ pub enum Bourse {
     Lieu(Lid),
     Maison(Mid),
     Personne(Pid),
-    /// Ce que le joueur a enterré.
-    Cache,
+    /// Ce que quelqu'un a enterré. À sa mort, l'or y reste.
+    Cache(Pid),
 }
 
 pub struct Config {
@@ -495,9 +522,15 @@ pub struct Monde {
     pub joueur: Option<Pid>,
     /// Ceux qui sont en route vers le joueur.
     pub visites: Vec<Visite>,
-    pub tete: Option<Tete>,
-    /// L'or enterré près du camp.
-    pub cache: i64,
+    /// Ceux qui suivent le joueur : la chronique ne décide pas à leur place.
+    pub suite: Vec<Pid>,
+    pub tetes: Vec<Tete>,
+    pub captifs: Vec<Captif>,
+    pub bandes: Vec<Bande>,
+    /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
+    pub cours: BTreeMap<(Lid, Denree), i64>,
+    /// Les villages nourris cette année.
+    pub nourris: BTreeMap<Lid, Date>,
     pub or_initial: i64,
     /// Or sorti des mines : la seule source de monnaie nouvelle.
     pub or_frappe: i64,
@@ -564,7 +597,7 @@ impl Monde {
             Bourse::Lieu(l) => self.lieux[l].or,
             Bourse::Maison(m) => self.maisons[m].or,
             Bourse::Personne(p) => self.personnes[p].or,
-            Bourse::Cache => self.cache,
+            Bourse::Cache(p) => self.personnes[p].cache,
         }
     }
     fn crediter(&mut self, b: Bourse, n: i64) {
@@ -572,7 +605,7 @@ impl Monde {
             Bourse::Lieu(l) => self.lieux[l].or += n,
             Bourse::Maison(m) => self.maisons[m].or += n,
             Bourse::Personne(p) => self.personnes[p].or += n,
-            Bourse::Cache => self.cache += n,
+            Bourse::Cache(p) => self.personnes[p].cache += n,
         }
     }
     /// Tout l'or du jeu passe par ici : rien ne se crée, rien ne se perd.
@@ -585,8 +618,7 @@ impl Monde {
     pub fn or_total(&self) -> i64 {
         self.lieux.iter().map(|l| l.or).sum::<i64>()
             + self.maisons.iter().map(|m| m.or).sum::<i64>()
-            + self.personnes.iter().map(|p| p.or).sum::<i64>()
-            + self.cache
+            + self.personnes.iter().map(|p| p.or + p.cache).sum::<i64>()
     }
 
     pub fn placer(&mut self, p: Pid, l: Lid) {

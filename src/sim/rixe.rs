@@ -34,7 +34,7 @@ impl Monde {
             let c = self.rumeur(Sujet::Meurtre { tueur: x, victime: v }, true, e, None, if temoins.is_empty() { "personne n'a rien vu" } else { "tout s'est passé devant témoins" }.into());
             self.apprendre(x, c, None);
             for &q in temoins { self.apprendre(q, c, None); }
-            if !temoins.is_empty() { self.reputer(x, Renom::Cruel, 50, e); if self.joue(x) { self.mettre_a_prix(x, e, 30); } }
+            if !temoins.is_empty() { self.reputer(x, Renom::Cruel, 50, e); if self.vivant(x) && self.personnes[x].maison.is_none() { self.mettre_a_prix(x, e, 30); } }
             // Quelqu'un d'honnête ira le dire.
             if self.joue(x) {
                 let juste = temoins.iter().copied().filter(|&q| self.adulte(q) && self.vivant(q) && self.personnes[q].traits.honneur > 45).max_by_key(|&q| (self.personnes[q].traits.honneur, q));
@@ -69,7 +69,7 @@ impl Monde {
     pub(crate) fn penser_au_joueur(&mut self) {
         let Some(j) = self.joueur.filter(|&j| self.vivant(j)) else { return };
         for p in self.vivants.clone() {
-            if p == j || !self.adulte(p) || self.age(p) > 65 || self.poursuit(p, j) || self.date - self.personnes[p].derniere_action < 18 { continue; }
+            if p == j || !self.adulte(p) || self.age(p) > 65 || self.a_l_ecart(p) || self.poursuit(p, j) || self.date - self.personnes[p].derniere_action < 18 { continue; }
             let q = &self.personnes[p];
             let Some(s) = q.souvenirs.iter().filter(|s| s.cible == j).max_by_key(|s| self.poids_actuel(s).abs()).cloned() else { continue };
             let n = self.poids_actuel(&s);
@@ -123,6 +123,7 @@ impl Monde {
     /// b y laisse un bras ou une jambe.
     pub(crate) fn mutiler(&mut self, a: Pid, b: Pid, e: Eid, membre: &str) {
         self.evts[e].texte.push_str(&format!(" {} y laisse {} {membre}.", tp(b), if membre.starts_with("jambe") { "sa" } else { "son" }));
+        if let Some(k) = MEMBRES_PERDABLES.iter().position(|&m| m == membre) { self.personnes[b].membres[k] = Moignon::Perdu; }
         self.retenir(b, a, -65, e, format!("un{} {membre} perdu{0}", if membre.starts_with("jambe") { "e" } else { "" }));
     }
     pub(crate) fn a_du_sang_sur_les_mains(&self, p: Pid) -> bool { self.personnes[p].evts.iter().any(|&e| self.evts[e].genre == Genre::Meurtre && self.date - self.evts[e].date < 120 && self.evts[e].acteurs.contains(&(Role::Acteur, p))) }

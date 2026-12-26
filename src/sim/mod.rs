@@ -1,6 +1,7 @@
 //! Les règles du monde, mois après mois.
 
 mod bataille;
+pub(crate) mod commerce;
 mod fiancailles;
 mod genese;
 pub(crate) mod hameau;
@@ -9,6 +10,7 @@ mod haut_siege;
 mod hors_la_loi;
 mod liens;
 mod magie;
+mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
 mod renom;
@@ -118,7 +120,15 @@ impl Monde {
         self.amours();
         self.vie_des_liens();
         self.vie_des_projets();
+        if self.date.rem_euclid(12) == 3 { self.essaimer(); }
         self.vie_des_hameaux();
+        self.regler_successions();
+        self.vie_des_marches();
+        self.vie_des_petites_gens();
+        self.vie_des_bandes();
+        self.vie_des_geoles();
+        self.traquer();
+        self.trouver_un_tresor();
         self.regler_successions();
         self.intrigues();
         self.regler_successions();

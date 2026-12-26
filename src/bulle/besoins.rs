@@ -201,7 +201,7 @@ impl Bulle {
             Offre::Dormir => self.dormir(i),
             Offre::Aumone => { self.repas.insert(moi, self.tic - 8 * HEURE); self.noter("On te tend un pain de la veille, sans rien demander.".into()); }
             Offre::Soigner => { let s = &mut self.corps[i].sante; s.saigne = 0; s.guerir(35); self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into()); }
-            Offre::Greffer(m) => { self.corps[i].sante.greffer(m); self.noter(format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" }).replace("une bras", "un bras")); }
+            Offre::Greffer(m) => { self.corps[i].sante.greffer(m); if let Some(k) = MEMBRES_PERDABLES.iter().position(|&x| x == m.nom()) { self.w.personnes[moi].membres[k] = Moignon::Remplace; } self.noter(format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" }).replace("une bras", "un bras")); }
             Offre::Escorter(x) => self.promettre_d_escorter(x),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
             Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
@@ -321,7 +321,10 @@ impl Bulle {
     /// Une route dont on se plaint ce mois-ci, et d'où des brigands peuvent vraiment venir.
     fn route_infestee(&self) -> Option<Lid> {
         let v = &self.plan.sorties;
-        if self.w.lieux[self.lieu].or < 40 || v.is_empty() || (self.w.date as usize / 2 + self.lieu) % 3 == 0 { return None; }
+        if self.w.lieux[self.lieu].or < 40 || v.is_empty() { return None; }
+        // Une vraie bande passe avant les racontars.
+        if let Some(s) = v.iter().find(|s| self.w.bande_sur(self.lieu, s.0).is_some()) { return Some(s.0); }
+        if (self.w.date as usize / 2 + self.lieu) % 3 == 0 { return None; }
         let l = v[(self.w.date as usize / 2 + self.lieu * 5) % v.len()].0;
         (self.brigands(l).len() >= 2).then_some(l)
     }
@@ -334,7 +337,7 @@ impl Bulle {
     }
     pub(super) fn bande_defaite(&mut self, e: Eid) {
         if self.sur_la_piste().is_none() { return; }
-        if let Some(p) = &mut self.prime { p.faite = Some(e); }
+        if let Some(p) = &mut self.prime { p.faite = Some(e); let r = (p.de.min(p.vers), p.de.max(p.vers)); self.w.bandes.retain(|b| b.entre != r); }
         self.noter("La route est libre. Ta prime t'attend à la taverne.".into());
     }
 }

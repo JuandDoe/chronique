@@ -149,7 +149,7 @@ impl Monde {
 
     pub(super) fn intrigues(&mut self) {
         for p in self.vivants.clone() {
-            if !self.vivant(p) || !self.adulte(p) || self.joue(p) { continue; }
+            if !self.vivant(p) || !self.adulte(p) || self.joue(p) || self.captif(p).is_some() { continue; }
             if (p as i32 + self.date) % 12 == 0 { self.personnes[p].but = self.choisir_but(p); }
             let n = if self.personnes[p].maison.is_some() { 7 } else { 2 };
             if self.date - self.personnes[p].derniere_action < 18 || !self.alea.pct(n) { continue; }
@@ -208,6 +208,7 @@ impl Monde {
         // Tuer reste l'exception : il faut beaucoup de haine et peu de scrupules.
         let haine = -self.poids_actuel(s);
         if haine < 58 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(12) {
+            if mp.is_none() && t.courage < 58 && self.alea.pct(35) && self.louer_des_poings(p, c, &causes) { return true; }
             return self.demander_raison(p, c, s, causes);
         }
         if self.personnes[p].don != Don::Aucun && mc.is_some() && self.alea.pct(45) { return self.malediction(p, c, motif, causes); }
@@ -263,7 +264,7 @@ impl Monde {
 
     pub(super) fn duel(&mut self, p: Pid, c: Pid, motif: String, mut causes: Vec<Eid>) {
         let l = self.personnes[c].lieu;
-        let (a, b) = (self.personnes[p].traits.armes + self.alea.i32(0, 60), self.personnes[c].traits.armes + self.alea.i32(0, 60));
+        let (a, b) = (self.vigueur(p) + self.alea.i32(0, 60), self.vigueur(c) + self.alea.i32(0, 60));
         let (g, v) = if a >= b { (p, c) } else { (c, p) };
         let mortel = self.alea.pct(65);
         causes.dedup();

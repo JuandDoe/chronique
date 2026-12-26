@@ -321,12 +321,12 @@ impl Bulle {
     fn mois(&mut self) {
         let (avant, don) = (self.w.evts.len(), self.w.personnes[self.moi].don);
         let ouvrages = self.ouvrages();
+        self.w.suite = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).collect();
         self.w.avancer(1);
         if self.route.is_none() && ouvrages != self.ouvrages() { self.remodeler(); }
         self.garder_sa_raison();
         self.sentir_le_don(don);
         self.w.penser_au_joueur();
-        self.w.traquer();
         self.enterrer();
         let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || v.lieu == self.lieu && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
         if !nouvelles.is_empty() {
@@ -348,7 +348,7 @@ impl Bulle {
             self.partir(i);
         }
         if self.route.is_some() { return; }
-        for p in self.w.par_lieu[self.lieu].clone() { if self.indice(p).is_none() { self.entrer(p, self.w.age(p) > 0); } }
+        for p in self.w.par_lieu[self.lieu].clone() { if self.indice(p).is_none() && self.habite_ici(p) { self.entrer(p, self.w.age(p) > 0); } }
     }
 
     /// Parti vivre ailleurs : il prend la route de ce côté-là.
@@ -370,6 +370,7 @@ impl Bulle {
             Some((_, s, ..)) => (s.refaite(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
             _ => (Sante::neuve(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
         };
+        let sante = sante.selon(&self.w.personnes[p].membres);
         let (arme, armure) = self.armer_un_garde(p).unwrap_or((arme, armure));
         self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, armure, degaine: false, garde: false, touche: 0, combat: Combat::paix() });
     }
@@ -403,6 +404,7 @@ impl Bulle {
         if self.assiege() { return (logis, Fait::Fuit); }
         // Un garde veille de jour, l'œil sur la route.
         if (7 * 60..20 * 60).contains(&m) && self.w.est_garde(p) { return (Cible::Sortie(p % self.plan.sorties.len()), Fait::Garde); }
+        if self.w.captif(p).is_some() { return (chez(Usage::Manoir), Fait::Attend); }
         if age < 5 || !(6 * 60..22 * 60).contains(&m) { return (logis, Fait::Dort); }
         if age < 13 { return if m < 18 * 60 { (Cible::Place, Fait::Joue) } else { (logis, Fait::Mange) }; }
         match m {
@@ -429,6 +431,7 @@ impl Bulle {
         if self.corps[i].pause > self.tic || !self.tranquille(i) || self.guide(p) || self.en_visite(p) || self.en_ligne(p).is_some() { return; }
         if !self.habite_ici(p) { return self.partir(i); }
         self.corps[i].degaine = false;
+        if self.tenir_la_cage(i) { return; }
         let (cible, fait) = self.emploi(self.corps[i].qui);
         self.corps[i].fait = fait;
         if self.corps[i].cible != Some(cible) { return self.viser(i, cible); }

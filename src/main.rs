@@ -1,6 +1,6 @@
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::Plume, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande, Question}, sim, vivant::Vivant};
+use chronique::{bulle::partie::relire, export::Plume, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande, Question}, sim, vivant::Vivant};
 use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::sync::mpsc::{channel, RecvTimeoutError};
@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 const AIDE: &str = "Usage : chronique [options]          raconte une histoire entière d'un coup
         chronique vivre [options]    fait vivre le monde en direct, avec sa carte, ou le reprend
         chronique observer [options] une page web autonome : la carte rejoue toute une histoire
+        chronique raconter PARTIE    écrit une partie du jeu en dossier Obsidian, avec sa carte
 
   --graine N        même graine, même monde (défaut : 1)
   --annees N        durée de l'histoire (défaut : 200)
@@ -18,7 +19,7 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
   --sans-fichiers   simule sans rien écrire, pour mesurer la vitesse
   --recits N        affiche N récits dans le terminal
 
-« vivre » n'accepte que --graine, --population et --sortie ; « observer » accepte aussi --annees.";
+« vivre » n'accepte que --graine, --population et --sortie ; « observer » accepte aussi --annees, « raconter » seulement --sortie.";
 
 const TOUCHES: &str = "Tape une commande, puis Entrée :
   (rien)  pause ou reprise
@@ -170,13 +171,33 @@ fn vivre(dossier: &Path, graine: u64, population: Option<usize>) {
     }
 }
 
+/// Une partie jouée devient un dossier comme les autres. Le fichier de la partie n'est que lu.
+fn raconter(partie: &Path, sortie: Option<PathBuf>) {
+    let dossier = sortie.unwrap_or_else(|| PathBuf::from(partie.file_stem().unwrap_or(partie.as_os_str())));
+    if dossier.exists() { stop(format!("« {} » existe déjà. Rien n'a été touché : choisis un autre --sortie.", dossier.display())); }
+    println!("Je rejoue la partie…");
+    let (b, o) = relire(partie, &mut |_| ()).unwrap_or_else(|e| stop(e));
+    let plume = Plume::new(&b.w);
+    let vies: Vec<String> = (0..b.vies.len()).map(|v| format!("{}\n\n```text\n{}\n```\n", plume.texte(&format!("{{p:{}}}", b.vies[v].qui), true), b.recit(v))).collect();
+    let r = plume.ecrire(&dossier).map_err(|e| e.to_string());
+    #[cfg(feature = "sqlite")]
+    let r = r.and_then(|n| base::ecrire(&b.w, &plume, &dossier.join("monde.db")).map(|_| n).map_err(|e| e.to_string()));
+    let r = r.and_then(|n| std::fs::write(dossier.join("Mes vies.md"), vies.join("\n")).map(|()| n + 1).map_err(|e| e.to_string()))
+        .and_then(|n| o.ecrire(&b.w, &dossier.join("carte.html")).map(|_| n + 1));
+    match r {
+        Ok(n) => println!("Ton histoire jusqu'en {}, en {n} fichiers dans « {} ». Dans Obsidian : ouvre ce dossier, puis Accueil.md et Mes vies.md. La carte :\n\n  xdg-open \"{}\"", date_txt(b.w.date), dossier.display(), dossier.join("carte.html").display()),
+        Err(e) => stop(format!("Écriture impossible : {e}")),
+    }
+}
+
 fn main() {
     let mut cfg = Config { graine: 1, annees: 200, population: 500 };
     let (mut sortie, mut ecrire, mut recits) = (None, true, 0usize);
     let mut population = None;
     let mut donnees = vec![];
     let mut a = std::env::args().skip(1).peekable();
-    let commande = a.next_if(|x| x == "vivre" || x == "observer").unwrap_or_default();
+    let commande = a.next_if(|x| ["vivre", "observer", "raconter"].contains(&x.as_str())).unwrap_or_default();
+    let partie = if commande == "raconter" { Some(PathBuf::from(a.next().unwrap_or_else(|| erreur("Quelle partie ? Donne son fichier : chronique raconter ma-vie.partie")))) } else { None };
     while let Some(x) = a.next() {
         let mut val = || a.next().unwrap_or_else(|| erreur(&format!("Il manque une valeur après {x}.")));
         fn nb<T: std::str::FromStr>(s: String) -> T {
@@ -196,7 +217,7 @@ fn main() {
     }
     if !(1..=5000).contains(&cfg.annees) { erreur("--annees doit être entre 1 et 5000."); }
     if !(100..=200_000).contains(&cfg.population) { erreur("--population doit être entre 100 et 200000."); }
-    let hors_sujet: &[&str] = match commande.as_str() { "vivre" => &["--annees", "--recits", "--sans-fichiers"], "observer" => &["--recits", "--sans-fichiers"], _ => &[] };
+    let hors_sujet: &[&str] = match commande.as_str() { "vivre" => &["--annees", "--recits", "--sans-fichiers"], "observer" => &["--recits", "--sans-fichiers"], "raconter" => &["--graine", "--annees", "--population", "--recits", "--sans-fichiers"], _ => &[] };
     if let Some(x) = donnees.iter().find(|x| hors_sujet.contains(&x.as_str())) { erreur(&format!("{x} n'a pas de sens avec « {commande} ».")); }
     if commande == "observer" {
         let f = sortie.unwrap_or_else(|| PathBuf::from(format!("observatoire-{}.html", cfg.graine)));
@@ -209,6 +230,7 @@ fn main() {
         println!("{} ans d'histoire dans « {} » ({:.1} Mo). Ouvre ce fichier dans ton navigateur :\n\n  xdg-open \"{}\"", w.cfg.annees, f.display(), n as f32 / 1e6, f.display());
         return;
     }
+    if let Some(f) = partie { return raconter(&f, sortie); }
     if commande == "vivre" {
         vivre(&sortie.unwrap_or_else(|| PathBuf::from(format!("monde-{}-vivant", cfg.graine))), cfg.graine, population);
         return;
