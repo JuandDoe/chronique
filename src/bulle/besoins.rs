@@ -21,7 +21,7 @@ impl Objet {
 
 /// Ce qu'on peut choisir à un comptoir.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher }
+pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer }
 
 #[derive(Clone, Debug)]
 pub struct Choix { pub mots: String, pub prix: i64, pub(super) offre: Offre }
@@ -52,6 +52,7 @@ impl Bulle {
     /// À chaque heure : la faim rattrape ceux qu'on dirige.
     pub(super) fn avoir_faim(&mut self) {
         let moi = self.moi;
+        if self.captif.is_some() { return self.rassasier(); }
         if let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i) && self.faim(moi) == 3) {
             // Personne ne meurt de faim ici : il se trouve toujours quelqu'un pour un quignon. Mais on y perd une journée.
             self.repas.insert(moi, self.tic - 26 * HEURE);
@@ -96,6 +97,7 @@ impl Bulle {
     pub(super) fn tenir_comptoir(&mut self) {
         let Some(i) = self.indice(self.moi) else { (self.seuil, self.comptoir) = (None, None); return };
         let c = &self.corps[i];
+        if self.captif.is_some() { return; }
         if self.comptoir.is_some() && (!self.tranquille(i) || self.menace().is_some()) { self.comptoir = None; }
         let Some(b) = self.seuil.filter(|_| c.chemin.is_empty()) else { return };
         self.seuil = None;
@@ -140,6 +142,10 @@ impl Bulle {
             }
             _ => {}
         }
+        // Le bois à l'atelier, le fer à la forge.
+        if let Some(s) = self.corps_de(self.moi).map(|c| c.sante.clone()) {
+            for m in MEMBRES.into_iter().filter(|&m| s.perdu(m) && usage == if m.jambe() { Usage::Atelier } else { Usage::Forge }) { v.push((format!("faire tailler : {} de {}", m.nom(), if m.jambe() { "bois" } else { "fer" }), 14, Offre::Greffer(m))); }
+        }
         if matches!(usage, Usage::Forge | Usage::Atelier) && !self.sac.is_empty() {
             let n: i64 = self.sac.iter().map(|o| o.reprise()).sum();
             v.push((format!("vendre ton butin ({}) pour {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "), pieces(n)), 0, Offre::Vendre));
@@ -163,11 +169,18 @@ impl Bulle {
         self.comptoir = None;
         if k.offre == Offre::Soigner && self.corps[i].sante.intacte() { return self.noter("Tu n'as pas une égratignure.".into()); }
         self.w.payer(Bourse::Personne(moi), ici, k.prix);
+        if self.captif.is_some() {
+            // L'amende va au maître des lieux.
+            self.w.payer(ici, Bourse::Maison(self.w.lieux[self.lieu].proprietaire), k.prix);
+            return self.sortir_de_captivite(k.offre);
+        }
         match k.offre {
             Offre::Manger => { self.rassasier(); self.noter("Du pain, une soupe, et le monde va mieux.".into()); }
             Offre::Dormir => self.dormir(i),
             Offre::Aumone => { self.repas.insert(moi, self.tic - 8 * HEURE); self.noter("On te tend un pain de la veille, sans rien demander.".into()); }
             Offre::Soigner => { let s = &mut self.corps[i].sante; s.saigne = 0; s.guerir(35); self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into()); }
+            Offre::Greffer(m) => { self.corps[i].sante.greffer(m); self.noter(format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" }).replace("une bras", "un bras")); }
+            Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}
             Offre::Acheter(o) => {
                 let c = &mut self.corps[i];
                 let vieux = match o { Objet::Arme(a) => Objet::Arme(std::mem::replace(&mut c.arme, a)), Objet::Armure(a) => Objet::Armure(std::mem::replace(&mut c.armure, a)) };

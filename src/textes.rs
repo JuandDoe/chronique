@@ -128,6 +128,12 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "suivre_dette" => &["<a> doit trop à <b> pour rester <al> à attendre. <Il> prend son bâton et suit.", "« Là où tu vas, je vais. » <a> suit <b>."],
         "abandon" => &["<b> reste à terre, <al>. <a> s'en va sans un mot.", "<b> aurait suivi <a> n'importe où. <a> ne s'est pas retourné<e>."],
         "prime" => &["<a> pose un gourdin sur la table de la taverne. La route <vers> est libre, et la prime est comptée.", "On n'y croyait plus, <al>. <a> revient de la route <vers>, et les brigands n'y sont plus."],
+        "recueillir" => &["<a> trouve <b> dans la boue, <al>, et ne passe pas son chemin.", "On conseillait à <a> de laisser <b> où <ilb> était. <a> a mis de l'eau à chauffer."],
+        "cachot" => &["Deux gardes traînent <a> par les bras. La porte est basse, la paille est vieille.", "On jette <a> au cachot, et l'on discute de la suite en bas, à table."],
+        "enlever" => &["<b> vaut peut-être quelque chose. <a> et les siens l'emmènent, les mains liées.", "Un sac sur la tête, une corde : <b> disparaît avec <a>."],
+        "defier" => &["« Toi et moi, et si je gagne je m'en vais. » <a> a parlé assez fort pour que tous entendent. <b> ne peut plus refuser.", "<a> n'a plus rien à perdre, et <b> le voit dans ses yeux."],
+        "delivrer" => &["<a> n'a pas dormi de trois nuits, mais <b> est libre.", "Une corde, un couteau, un peu de chance : <a> ramène <b>."],
+        "evasion" => &["Au matin, on ne trouve que la paille. <a> est loin, et <b> compte ses clés.", "<a> attendait que <b> tourne la tête. <b> a tourné la tête."],
         "secours" => &[
             "<b> se vidait de son sang, <al>. <a> déchire sa chemise et serre les plaies.",
             "<a> s'agenouille près <db> et arrête le sang.",

@@ -61,7 +61,7 @@ impl Bulle {
 
     /// Ses blessures et son arme l'attendent, pour quand on le reverra.
     pub(super) fn se_souvenir(&mut self, c: &Corps) {
-        if !c.sante.intacte() || c.arme != Arme::de(self.w.personnes[c.qui].metier) || c.armure != Armure::de(self.w.personnes[c.qui].metier) { self.absents.insert(c.qui, (self.tic, c.sante.clone(), c.arme, c.armure)); }
+        if !c.sante.intacte() || c.sante.marquee() || c.arme != Arme::de(self.w.personnes[c.qui].metier) || c.armure != Armure::de(self.w.personnes[c.qui].metier) { self.absents.insert(c.qui, (self.tic, c.sante.clone(), c.arme, c.armure)); }
     }
 
     /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
@@ -99,6 +99,25 @@ impl Bulle {
     fn pas_du_bord(&self, s: usize) -> Case {
         let b = self.plan.sorties[s].1;
         self.plan.praticable((b.0 + (CENTRE.0 - b.0).signum() * 5 * (b.0 != CENTRE.0) as i32, b.1 + (CENTRE.1 - b.1).signum() * 5 * (b.1 != CENTRE.1) as i32)).unwrap_or(CENTRE)
+    }
+
+    /// On nous porte dans un autre village.
+    pub(super) fn etre_emmene(&mut self, l: Lid) {
+        let (avec, _) = self.quitter();
+        for c in &avec { self.w.placer(c.qui, l); }
+        self.lieu = l;
+        self.peupler();
+        self.poser(avec, self.plan.sorties[0].0);
+    }
+    /// On nous traîne hors du village, au milieu de la route.
+    pub(super) fn etre_emmene_sur_la_route(&mut self, vers: Lid) {
+        let (avec, _) = self.quitter();
+        self.route = Some((self.lieu, vers));
+        self.plan = Plan::route(&self.w, self.lieu, vers);
+        self.scene += 1;
+        self.poser(avec, vers);
+        let c = self.plan.chemin(self.plan.sorties[0].1, self.plan.sorties[1].1).and_then(|t| t.get(t.len() / 2).copied()).unwrap_or(CENTRE);
+        for p in self.compagnon.into_iter().chain([self.moi]) { if let Some(i) = self.indice(p) { (self.corps[i].x, self.corps[i].y) = Self::repere(p, c); } }
     }
 
     fn prendre_la_route(&mut self, vers: Lid) {

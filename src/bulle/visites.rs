@@ -31,6 +31,16 @@ impl Bulle {
     pub fn hostile(&self, p: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| g.affaire != Affaire::Remercier && g.gens.contains(&p)) }
     /// Celui qui exige quelque chose du joueur, ou qui le frappe.
     pub fn menace(&self) -> Option<Pid> { self.exigence().map(|x| x.qui).or_else(|| self.corps.iter().find(|c| c.combat.contre.is_some_and(|q| self.guide(q))).map(|c| c.qui)) }
+    pub(super) fn affaire_de(&self, p: Pid) -> Option<Affaire> { self.groupe.as_ref().filter(|g| g.gens.contains(&p)).map(|g| g.affaire) }
+    /// Les gardes de ce lieu courent après le joueur.
+    pub(super) fn donner_l_alarme(&mut self, evt: Eid) {
+        let gens: Vec<Pid> = self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.personnes[p].metier == Metier::Chevalier && self.w.adulte(p) && !self.guide(p) && self.libre(p)).take(3).collect();
+        if gens.is_empty() { return; }
+        let s = self.sortie_vers(self.lieu);
+        for &p in &gens { self.faire_venir(p, s); let i = self.indice(p).unwrap(); self.corps[i].dedans = None; }
+        self.noter("On crie derrière toi. Les gardes arrivent !".into());
+        self.ouvrir(Groupe { gens, affaire: Affaire::Justice, cible: self.moi, evt, somme: 30, etat: Etat::Vient, fin: self.tic + 90 * TICS_PAR_SECONDE, aide: false });
+    }
     pub(super) fn guide(&self, p: Pid) -> bool { p == self.moi || self.compagnon == Some(p) }
     /// p et ceux qui se battent à ses côtés.
     pub(super) fn camp(&self, p: Pid) -> Vec<Pid> {
@@ -44,7 +54,7 @@ impl Bulle {
     /// Une fois par seconde : quelqu'un vient-il, et où en est-il ?
     pub(super) fn recevoir(&mut self) {
         if let Some(g) = self.groupe.take() { self.groupe = self.mener_visite(g); return; }
-        if self.route.is_some() { return; }
+        if self.route.is_some() || self.captif.is_some() { return; }
         let h = self.heure().0;
         let pret = self.w.vivant(self.moi) && self.indice(self.moi).is_some_and(|i| self.debout(i) && self.tranquille(i));
         if !(9..18).contains(&h) || !pret { return; }
@@ -353,7 +363,7 @@ impl Bulle {
         self.interlocuteur = None;
         self.querelles.clear();
         self.coups.clear();
-        self.absents.clear();
+        self.absents.retain(|_, a| a.1.marquee());
         self.rassasier();
         (self.seuil, self.comptoir, self.labeur) = (None, None, None);
         let w = &self.w;
@@ -361,7 +371,7 @@ impl Bulle {
         for i in 0..self.corps.len() {
             self.cesser(i);
             let c = &mut self.corps[i];
-            (c.sante, c.combat, c.pause, c.degaine, c.touche) = (Sante::neuve(), Combat::paix(), 0, false, 0);
+            (c.sante, c.combat, c.pause, c.degaine, c.touche) = (c.sante.refaite(), Combat::paix(), 0, false, 0);
             if !self.guide(self.corps[i].qui) { self.occuper(i); self.installer(i); }
         }
         if let (Some(j), Some(i)) = (self.indice(moi), self.compagnon.and_then(|q| self.indice(q))) { let c = self.case(j); (self.corps[i].x, self.corps[i].y) = Self::repere(self.corps[i].qui, c); self.corps[i].dedans = None; }

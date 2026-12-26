@@ -117,6 +117,39 @@ impl Monde {
         self.retenir(b, a, 40, e, "un coup de main contre des brigands".into());
     }
 
+    // ---------- Les défaites ----------
+
+    /// b y laisse un bras ou une jambe.
+    pub(crate) fn mutiler(&mut self, a: Pid, b: Pid, e: Eid, membre: &str) {
+        self.evts[e].texte.push_str(&format!(" {} y laisse {} {membre}.", tp(b), if membre.starts_with("jambe") { "sa" } else { "son" }));
+        self.retenir(b, a, -65, e, format!("un{} {membre} perdu{0}", if membre.starts_with("jambe") { "e" } else { "" }));
+    }
+    pub(crate) fn a_du_sang_sur_les_mains(&self, p: Pid) -> bool { self.personnes[p].evts.iter().any(|&e| self.evts[e].genre == Genre::Meurtre && self.date - self.evts[e].date < 120 && self.evts[e].acteurs.contains(&(Role::Acteur, p))) }
+
+    fn scene_a_deux(&mut self, cle: &'static str, genre: Genre, poids: i32, a: Pid, b: Pid, verbe: &str, l: Lid, cause: Option<Eid>) -> Eid {
+        let t = self.dire(cle, Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });
+        let causes: Vec<Eid> = cause.into_iter().collect();
+        self.evt(genre, l, poids, format!("{} {verbe} {}", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Evoque, b)], &causes)
+    }
+    pub(crate) fn recueillir(&mut self, q: Pid, p: Pid, l: Lid, cause: Option<Eid>) {
+        let e = self.scene_a_deux("recueillir", Genre::Reconciliation, 14, q, p, "recueille", l, cause);
+        self.retenir(q, p, 15, e, "des nuits passées à veiller".into());
+    }
+    pub(crate) fn emprisonner(&mut self, p: Pid, m: Mid, l: Lid, cause: Option<Eid>) -> Eid {
+        let t = self.dire("cachot", Scene { a: Some(p), l: Some(l), ..Default::default() });
+        let causes: Vec<Eid> = cause.into_iter().collect();
+        let e = self.evt(Genre::Proces, l, 20, format!("{} au cachot {}", tp(p), al(l)), t, &[(Role::Evoque, p)], &causes);
+        self.lier_maison(e, m);
+        e
+    }
+    pub(crate) fn enlever(&mut self, x: Pid, p: Pid, l: Lid, cause: Option<Eid>) -> Eid { self.scene_a_deux("enlever", Genre::Affront, 22, x, p, "enlève", l, cause) }
+    pub(crate) fn defier(&mut self, p: Pid, x: Pid, l: Lid, cause: Eid) { let e = self.scene_a_deux("defier", Genre::Duel, 22, p, x, "défie", l, Some(cause)); self.reputer(p, Renom::Brave, 15, e); }
+    pub(crate) fn delivrer(&mut self, q: Pid, p: Pid, l: Lid, cause: Eid) { let e = self.scene_a_deux("delivrer", Genre::Amitie, 24, q, p, "délivre", l, Some(cause)); self.reputer(q, Renom::Brave, 20, e); }
+    pub(crate) fn s_evader(&mut self, p: Pid, x: Pid, l: Lid, cause: Eid) {
+        let e = self.scene_a_deux("evasion", Genre::Affront, 24, p, x, "échappe à", l, Some(cause));
+        self.retenir(x, p, -20, e, "une évasion".into());
+    }
+
     // ---------- Les compagnons ----------
 
     /// a rapporte la preuve que la route est libre, et touche sa prime.

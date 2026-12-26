@@ -1,0 +1,221 @@
+//! Perdre n'est pas la fin : le cachot, les brigands qui vous gardent, ou une porte qui s'ouvre.
+
+use super::*;
+
+/// Comment on est tombé, pour savoir où l'on se réveillera.
+#[derive(Clone, Debug)]
+pub(super) struct Defaite { par: Pid, bande: Vec<Pid>, affaire: Option<Affaire>, evt: Eid, commence: bool }
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Geole { Cachot, Brigands }
+
+/// Le joueur n'est plus libre. Chaque nuit enlève un mois à sa peine.
+#[derive(Clone, Copy, Debug)]
+pub struct Captivite { pub geole: Geole, pub par: Pid, pub mois: i32, pub somme: i64, evt: Eid }
+
+impl Bulle {
+    /// Retient qui nous a mis à terre, au moment où l'on tombe.
+    pub(super) fn retenir_la_defaite(&mut self, par: Option<Pid>) {
+        self.defaite = par.map(|a| {
+            let q = self.querelle(a, self.moi).map(|n| &self.querelles[n]);
+            Defaite { par: a, bande: self.camp(a), affaire: self.affaire_de(a), evt: q.map_or(0, |q| q.evt), commence: q.is_some_and(|q| q.a.contains(&self.moi)) }
+        });
+    }
+
+    /// Les yeux se rouvrent. Où est-on ? Appelé en toute fin de tic, car on peut y changer de lieu.
+    pub(super) fn se_reveiller(&mut self) {
+        if !std::mem::take(&mut self.reveil) { return; }
+        let (Some(i), d) = (self.indice(self.moi), self.defaite.take()) else { return };
+        let cause = d.as_ref().map(|d| d.evt).filter(|&e| e > 0);
+        let seul = !self.corps.iter().enumerate().any(|(k, c)| c.qui != self.moi && self.guide(c.qui) && !self.sonne(k));
+        let village = self.route.is_none();
+        if let Some(d) = d.filter(|d| seul && self.w.vivant(d.par) && !self.guide(d.par)) {
+            if d.affaire == Some(Affaire::Piller) && self.alea.pct(45) { return self.etre_enleve(d); }
+            if d.affaire == Some(Affaire::Justice) || village && d.commence && self.alea.pct(70) { return self.etre_jete_au_cachot(d); }
+        }
+        if seul && self.alea.pct(70) {
+            if village {
+                // Quelqu'un de bon, qui ne nous en veut pas, et qui habite ici.
+                let bon = self.corps.iter().filter(|c| c.qui != self.moi && self.habite_ici(c.qui) && c.sante.sonne == 0 && self.w.adulte(c.qui) && self.w.personnes[c.qui].maison.is_none() && self.w.personnes[c.qui].traits.compassion > 50 && self.w.opinion(c.qui, self.moi) > -10)
+                    .map(|c| c.qui).max_by_key(|&q| (self.w.opinion(q, self.moi), q));
+                if let Some(q) = bon {
+                    let b = self.logis(q);
+                    (self.corps[i].x, self.corps[i].y) = Self::repere(self.moi, self.plan.batiments[b].porte);
+                    self.corps[i].sante.saigne = 0;
+                    self.corps[i].sante.guerir(15);
+                    self.w.recueillir(q, self.moi, self.lieu, cause);
+                    let t = format!("{} t'a porté{} jusque chez {}. Tu dors un jour entier sous une couverture.", self.w.nom(q), self.w.e(self.moi), if self.w.femme(q) { "elle" } else { "lui" });
+                    self.noter(t);
+                    self.dormir(i);
+                    self.rassasier();
+                    self.parole = Some((q, "« Mange. Tu me remercieras quand tu tiendras debout. »".into(), self.tic));
+                    return;
+                }
+            }
+        }
+        self.noter("Tu rouvres les yeux.".into());
+    }
+
+    // ---------- Être pris ----------
+
+    /// Le compagnon tombé avec nous est emmené aussi ; il sera libre avant nous.
+    fn relever_les_siens(&mut self) {
+        if let Some(k) = self.compagnon.and_then(|q| self.indice(q)) { let s = &mut self.corps[k].sante; (s.sonne, s.saigne) = (0, 0); s.guerir(10); }
+        if let Some(i) = self.indice(self.moi) { let s = &mut self.corps[i].sante; (s.sonne, s.saigne) = (0, 0); s.guerir(10); }
+    }
+
+    fn etre_jete_au_cachot(&mut self, d: Defaite) {
+        let m = self.w.lieux[self.lieu].proprietaire;
+        let (siege, moi) = (self.w.maisons[m].siege, self.moi);
+        self.relever_les_siens();
+        if self.lieu != siege || self.route.is_some() { self.etre_emmene(siege); }
+        let sang = self.w.a_du_sang_sur_les_mains(moi);
+        let (mois, somme) = if sang { (18, 40) } else { (4, 12) };
+        let evt = self.w.emprisonner(moi, m, siege, Some(d.evt).filter(|&e| e > 0));
+        self.captif = Some(Captivite { geole: Geole::Cachot, par: self.w.decideur(m).unwrap_or(d.par), mois, somme, evt });
+        self.garder_captif();
+        let t = Plume::new(&self.w).texte(&format!("Tu te réveilles sur de la paille humide. Une grille, un rai de lumière : le cachot {}. {mois} mois, dit le geôlier.", crate::sim::dl(siege)), false);
+        self.noter(t);
+    }
+
+    fn etre_enleve(&mut self, d: Defaite) {
+        let chez = self.w.personnes[d.par].lieu;
+        self.relever_les_siens();
+        self.groupe = None;
+        if self.route.is_none() {
+            let Some(vers) = self.plan.sorties.iter().map(|s| s.0).min_by_key(|&l| (l != chez, l)) else { return };
+            self.etre_emmene_sur_la_route(vers);
+        }
+        let evt = self.w.enlever(d.par, self.moi, self.lieu, Some(d.evt).filter(|&e| e > 0));
+        self.captif = Some(Captivite { geole: Geole::Brigands, par: d.par, mois: 6, somme: 0, evt });
+        let Some(i) = self.indice(self.moi) else { return };
+        let ici = self.case(i);
+        for (k, &p) in d.bande.iter().filter(|&&p| self.w.vivant(p)).collect::<Vec<_>>().into_iter().enumerate() {
+            self.placer_sur(p, (ici.0 + 3 + k as i32, ici.1 + 2));
+            let j = self.indice(p).unwrap();
+            self.cesser(j);
+            let c = &mut self.corps[j];
+            (c.fait, c.arme) = (Fait::Garde, if c.arme == Arme::Poings { Arme::Gourdin } else { c.arme });
+            (c.sante.sonne, c.sante.saigne) = (0, 0);
+            c.sante.guerir(40);
+        }
+        self.garder_captif();
+        self.noter("Tu te réveilles les mains liées, près d'un feu. Ils rient. Ils parlent de ce que tu vaux.".into());
+    }
+
+    /// Tant qu'on est captif : les gardes restent, on est nourri, et les choix sont sous nos yeux.
+    pub(super) fn garder_captif(&mut self) {
+        let Some(k) = self.captif else { return };
+        let Some(i) = self.indice(self.moi) else { self.captif = None; return };
+        self.rassasier();
+        self.corps[i].sante.saigne = 0;
+        self.corps[i].chemin.clear();
+        match k.geole {
+            Geole::Cachot => self.corps[i].dedans = self.plan.premier(Usage::Manoir),
+            Geole::Brigands => for j in 0..self.corps.len() { if self.corps[j].fait == Fait::Garde && !self.habite_ici(self.corps[j].qui) { self.corps[j].pause = self.tic + 40; } },
+        }
+        if self.comptoir.is_some() || self.sonne(i) { return; }
+        let ami = self.compagnon.map(|q| self.w.nom(q));
+        let (titre, mut v) = match k.geole {
+            Geole::Cachot => (format!("Au cachot, encore {} mois", k.mois), vec![
+                ("payer l'amende".to_string(), k.somme, Offre::Racheter), (format!("purger ta peine : {} mois", k.mois), 0, Offre::Purger), ("tenter de t'évader".into(), 0, Offre::Evader)]),
+            Geole::Brigands => (format!("Aux mains {}", de(&self.w.nom(k.par))), vec![
+                (format!("travailler et te battre pour eux : {} mois", k.mois), 0, Offre::Purger), ("défier leur chef, contre ta liberté".into(), 0, Offre::Defier), ("couper tes liens et filer dans le noir".into(), 0, Offre::Evader)]),
+        };
+        if let Some(n) = ami { v.push((format!("attendre que {n} vienne te chercher"), 0, Offre::Esperer)); }
+        self.proposer(titre, String::new(), v);
+    }
+
+    // ---------- En sortir ----------
+
+    pub(super) fn sortir_de_captivite(&mut self, o: Offre) {
+        let Some(k) = self.captif else { return };
+        let (moi, nom) = (self.moi, self.w.nom(k.par));
+        match o {
+            Offre::Racheter => { self.noter("La grille s'ouvre. L'or a parlé.".into()); self.liberer(); }
+            Offre::Purger => {
+                for _ in 0..k.mois { self.tic += JOUR; self.mois(); if self.captif.is_none() || !self.w.vivant(moi) { break; } }
+                if k.geole == Geole::Brigands && self.w.vivant(moi) {
+                    let a = &mut self.w.personnes[moi].traits.armes;
+                    *a = (*a + 8).min(100);
+                    self.noter("À force de coups pris et rendus, tu te bats mieux.".into());
+                }
+                if let Some(i) = self.indice(moi) { self.corps[i].sante = self.corps[i].sante.refaite(); }
+            }
+            Offre::Evader => {
+                let nuit = !(6..21).contains(&self.heure().0);
+                let chance = 20 + self.w.personnes[moi].traits.ruse / 2 + 20 * nuit as i32;
+                if !self.alea.pct(chance) {
+                    if let Some(i) = self.indice(moi) { let c = &mut self.corps[i]; c.sante.meurtrir(12); c.touche = self.tic; }
+                    if let Some(k) = &mut self.captif { k.mois += 2; }
+                    // On n'essaie pas deux fois la même nuit.
+                    self.passer_les_heures(12);
+                    return self.noter("Une main te rattrape par le col. Des coups, et deux mois de plus.".into());
+                }
+                self.w.s_evader(moi, k.par, self.lieu, k.evt);
+                self.liberer();
+                self.noter("Le verrou cède, ou la corde. Tu cours sans te retourner.".into());
+                self.eloigner();
+                if k.geole == Geole::Cachot { self.donner_l_alarme(k.evt); }
+            }
+            Offre::Defier => {
+                self.liberer();
+                let (Some(i), Some(j)) = (self.indice(moi), self.indice(k.par)) else { return };
+                self.corps[i].sante.guerir(50);
+                self.w.defier(moi, k.par, self.lieu, k.evt);
+                // Les autres regardent : c'est entre lui et nous.
+                for c in &mut self.corps { if c.fait == Fait::Garde && c.qui != k.par { c.pause = self.tic + 90 * TICS_PAR_SECONDE; } }
+                let mut q = Querelle::new(vec![moi], vec![k.par], k.evt);
+                q.vue = true;
+                self.querelles.push(q);
+                self.engager(i, k.par, false);
+                self.engager(j, moi, false);
+                self.noter(format!("On coupe tes liens. {nom} crache dans ses mains. Les autres font cercle."));
+            }
+            Offre::Esperer => {
+                let Some(q) = self.compagnon else { return };
+                let t = self.w.personnes[q].traits;
+                let ami = self.w.nom(q);
+                self.passer_les_heures(24);
+                if self.captif.is_none() || self.compagnon != Some(q) { return; }
+                if !self.alea.pct(20 + (t.courage + t.ruse.max(t.armes)) / 3) { return self.noter(format!("Une nuit d'attente. {ami} n'a pas trouvé comment faire.")); }
+                self.w.delivrer(q, moi, self.lieu, k.evt);
+                self.liberer();
+                self.noter(format!("Une lame passe entre les barreaux, puis un visage : {ami}. « Debout. On s'en va. »").replace("les barreaux", if k.geole == Geole::Cachot { "les barreaux" } else { "tes poignets" }));
+                self.eloigner();
+            }
+            _ => {}
+        }
+    }
+
+    /// Chaque nuit, un mois de moins.
+    pub(super) fn compter_la_peine(&mut self) {
+        let Some(mut k) = self.captif else { return };
+        k.mois -= 1;
+        self.captif = Some(k);
+        self.comptoir = None;
+        if k.mois > 0 { return; }
+        self.noter(match k.geole { Geole::Cachot => "On te rend la lumière du jour.".into(), Geole::Brigands => "Ils te laissent partir. L'un d'eux te tape même sur l'épaule.".into() });
+        self.liberer();
+    }
+
+    fn passer_les_heures(&mut self, n: u64) { for _ in 0..n * HEURE { self.tic(); if self.captif.is_none() { break; } } }
+
+    fn liberer(&mut self) {
+        (self.captif, self.comptoir) = (None, None);
+        for c in &mut self.corps { if c.fait == Fait::Garde { c.pause = 0; } }
+        if let Some(i) = self.indice(self.moi) {
+            let porte = self.corps[i].dedans.map(|b| self.plan.batiments[b].porte);
+            self.corps[i].dedans = None;
+            if let Some(c) = porte { (self.corps[i].x, self.corps[i].y) = Self::repere(self.moi, c); }
+        }
+    }
+
+    /// À bonne distance, mais pas encore tiré d'affaire.
+    fn eloigner(&mut self) {
+        let Some(i) = self.indice(self.moi) else { return };
+        let (x, y) = self.case(i);
+        let c = self.plan.praticable((x + self.alea.i32(12, 18) * if x > CENTRE.0 { -1 } else { 1 }, y + self.alea.i32(12, 18) * if y > CENTRE.1 { -1 } else { 1 })).unwrap_or(CENTRE);
+        for p in self.compagnon.into_iter().chain([self.moi]) { if let Some(k) = self.indice(p) { (self.corps[k].x, self.corps[k].y) = Self::repere(p, c); self.corps[k].dedans = None; self.corps[k].chemin.clear(); } }
+    }
+}

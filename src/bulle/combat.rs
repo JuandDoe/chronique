@@ -10,6 +10,8 @@ pub const ELAN: u64 = 7;
 /// Panser ou fouiller prend quatre secondes.
 const GESTE: u64 = 4 * TICS_PAR_SECONDE;
 const SANG: i32 = 1000;
+/// Ce que vaut une jambe de bois, ou un bras de fer.
+const GREFFE: i32 = 25;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Membre { Tete, Torse, BrasG, BrasD, JambeG, JambeD }
@@ -21,6 +23,7 @@ impl Membre {
     pub fn nom(self) -> &'static str {
         match self { Membre::Tete => "tête", Membre::Torse => "torse", Membre::BrasG => "bras gauche", Membre::BrasD => "bras droit", Membre::JambeG => "jambe gauche", Membre::JambeD => "jambe droite" }
     }
+    pub(super) fn jambe(self) -> bool { matches!(self, Membre::JambeG | Membre::JambeD) }
     fn vital(self) -> bool { matches!(self, Membre::Tete | Membre::Torse) }
 }
 
@@ -55,6 +58,10 @@ impl Armure {
 #[derive(Clone, Debug)]
 pub struct Sante {
     vie: [i32; 6],
+    /// Ce que chaque membre peut retrouver : zéro s'il est perdu, un peu avec du bois ou du fer à la place.
+    max: [i32; 6],
+    /// Les balafres : à la tête, au torse.
+    balafres: [bool; 2],
     pub sang: i32,
     /// Le sang perdu, en demi-unités par seconde.
     pub saigne: i32,
@@ -63,28 +70,44 @@ pub struct Sante {
 }
 
 impl Sante {
-    pub(super) fn neuve() -> Sante { Sante { vie: MEMBRES.map(Membre::plein), sang: SANG, saigne: 0, sonne: 0 } }
+    pub(super) fn neuve() -> Sante { Sante { vie: MEMBRES.map(Membre::plein), max: MEMBRES.map(Membre::plein), balafres: [false; 2], sang: SANG, saigne: 0, sonne: 0 } }
+    /// Guérie, mais ce qui est perdu reste perdu.
+    pub(super) fn refaite(&self) -> Sante { Sante { vie: self.max, max: self.max, balafres: self.balafres, ..Sante::neuve() } }
+    pub fn perdu(&self, m: Membre) -> bool { self.max[m as usize] == 0 }
+    pub fn greffe(&self, m: Membre) -> bool { self.max[m as usize] == GREFFE }
+    pub(super) fn greffer(&mut self, m: Membre) { (self.max[m as usize], self.vie[m as usize]) = (GREFFE, GREFFE); }
+    pub(super) fn marquee(&self) -> bool { self.balafres != [false; 2] || MEMBRES.iter().any(|&m| self.max[m as usize] < m.plein()) }
+    pub(super) fn meurtrir(&mut self, n: i32) { for m in MEMBRES { let v = &mut self.vie[m as usize]; *v = (*v - n).max(8.min(*v)); } }
+    /// Ce qui ne partira plus.
+    pub(super) fn marques(&self) -> String {
+        let mut v = vec![];
+        for m in MEMBRES { if self.perdu(m) { v.push(format!("{} perdu{}", m.nom(), if m.jambe() { "e" } else { "" })); } else if self.greffe(m) { v.push(format!("{} de {}", m.nom(), if m.jambe() { "bois" } else { "fer" })); } }
+        if self.balafres[0] { v.push("balafre au visage".into()); }
+        if self.balafres[1] { v.push("cicatrice en travers du torse".into()); }
+        v.join(", ")
+    }
+    fn faible(&self, m: Membre) -> bool { !self.perdu(m) && self.vie(m) * 5 < self.max[m as usize] * 2 }
     pub fn vie(&self, m: Membre) -> i32 { self.vie[m as usize] }
     pub fn hors_d_usage(&self, m: Membre) -> bool { self.vie(m) <= 0 }
     fn perdus(&self, m: [Membre; 2]) -> usize { m.into_iter().filter(|&m| self.hors_d_usage(m)).count() }
     pub fn jambes_perdues(&self) -> usize { self.perdus([Membre::JambeG, Membre::JambeD]) }
     pub fn bras_perdus(&self) -> usize { self.perdus([Membre::BrasG, Membre::BrasD]) }
     /// Trop abîmé pour travailler ou chercher les ennuis.
-    pub fn mal_en_point(&self) -> bool { self.sang < SANG * 3 / 5 || MEMBRES.iter().any(|&m| self.vie(m) * 5 < m.plein() * 2) }
+    pub fn mal_en_point(&self) -> bool { self.sang < SANG * 3 / 5 || MEMBRES.iter().any(|&m| self.faible(m)) }
     /// Ce qu'il reste d'allure, sur cent.
     pub(super) fn allure(&self) -> i32 {
-        match self.jambes_perdues() { 0 if [Membre::JambeG, Membre::JambeD].iter().any(|&m| self.vie(m) * 5 < m.plein() * 2) => 75, 0 => 100, 1 => 45, _ => 18 }
+        match self.jambes_perdues() { 0 if [Membre::JambeG, Membre::JambeD].iter().any(|&m| self.faible(m)) => 75, 0 => 100, 1 => 45, _ => 18 }
     }
-    pub(super) fn intacte(&self) -> bool { self.saigne == 0 && self.sang == SANG && MEMBRES.iter().all(|&m| self.vie(m) == m.plein()) }
+    pub(super) fn intacte(&self) -> bool { self.saigne == 0 && self.sang == SANG && self.vie == self.max }
     /// Ce qui se voit de loin.
     pub(super) fn plaies(&self) -> Option<String> {
-        let mut v: Vec<&str> = MEMBRES.iter().filter(|&&m| !m.vital() && self.hors_d_usage(m)).map(|m| m.nom()).collect();
+        let mut v: Vec<&str> = MEMBRES.iter().filter(|&&m| !m.vital() && self.hors_d_usage(m) && !self.perdu(m)).map(|m| m.nom()).collect();
         if v.is_empty() && self.mal_en_point() { v.push("mal en point"); }
         if self.saigne > 0 { v.push("perd son sang"); }
         (!v.is_empty()).then(|| format!("Blessures : {}", v.join(", ")))
     }
     pub(super) fn guerir(&mut self, n: i32) {
-        for m in MEMBRES { self.vie[m as usize] = (self.vie[m as usize] + n).min(m.plein()); }
+        for m in MEMBRES { self.vie[m as usize] = (self.vie[m as usize] + n).min(self.max[m as usize]); }
         if self.saigne == 0 { self.sang = (self.sang + 8 * n).min(SANG); }
     }
     /// Sans soins, la plaie se fermera-t-elle trop tard ? Elle perd la moitié de `saigne` par seconde, et se ferme d'un cran toutes les trois.
@@ -318,6 +341,11 @@ impl Bulle {
         let c = &mut self.corps[j];
         let avant = c.sante.vie[m as usize];
         c.sante.vie[m as usize] = (avant - n).max(-m.plein());
+        // Une lame sur un membre déjà mort l'emporte.
+        let coupe = !m.vital() && arme.tranche() && avant <= 0 && n >= 14 && !c.sante.perdu(m);
+        let bois = c.sante.greffe(m);
+        if coupe { (c.sante.max[m as usize], c.sante.vie[m as usize]) = (0, 0); }
+        if m.vital() && arme.tranche() && avant > 0 && avant <= n { c.sante.balafres[m as usize] = true; }
         c.sante.saigne += if arme.tranche() { n / 5 } else { n / 15 };
         (c.touche, c.combat.dernier, c.combat.geste) = (self.tic, Some(a), 0);
         c.combat.acheve |= inerte;
@@ -325,6 +353,15 @@ impl Bulle {
             if m.vital() { if !inerte { self.tomber(j, Some(a)); } } else if b == self.moi {
                 self.noter(match m { Membre::JambeG | Membre::JambeD if self.corps[j].sante.jambes_perdues() == 2 => "Tes jambes ne te portent plus. Tu rampes.".into(), Membre::JambeG | Membre::JambeD => format!("Ta {} cède. Tu boites.", m.nom()), _ => format!("Ton {} ne répond plus.", m.nom()) });
             } else if a == self.moi { let t = format!("{} n'a plus l'usage de {} {}.", self.w.nom(b), if matches!(m, Membre::JambeG | Membre::JambeD) { "sa" } else { "son" }, m.nom()); self.noter(t); }
+        }
+        if coupe {
+            let (e, nom) = (self.querelle(a, b).map(|q| self.querelles[q].evt), m.nom());
+            if bois { self.noter(format!("La {nom} {} vole en morceaux.", de(&self.w.nom(b))).replace("La bras", "Le bras")); }
+            else {
+                if let Some(e) = e { self.w.mutiler(a, b, e, nom); }
+                let t = if b == self.moi { format!("Tu perds {} {nom}.", if m.jambe() { "la" } else { "le" }) } else { format!("{} perd {} {nom}.", self.w.nom(b), if m.jambe() { "la" } else { "le" }) };
+                self.noter(t);
+            }
         }
         self.reagir(j, a);
     }
@@ -399,6 +436,7 @@ impl Bulle {
         let secondes = self.alea.entre(50, 100) as u64;
         self.corps[j].sante.sonne = self.tic + secondes * TICS_PAR_SECONDE;
         (self.corps[j].combat.fuit, self.corps[j].combat.acheve) = (0, false);
+        if b == self.moi { self.retenir_la_defaite(par); }
         let Some(a) = par else { return };
         if let Some(q) = self.querelle(a, b) { let e = self.querelles[q].evt; self.w.completer_rixe(e, "rixe_chute", a, b); }
         let t = if b == self.moi { format!("{} te met à terre. Tout devient noir.", self.w.nom(a)) } else { format!("{} s'effondre.", self.w.nom(b)) };
@@ -435,7 +473,7 @@ impl Bulle {
         } else if s.sonne != 0 && s.sonne <= self.tic {
             s.sonne = 0;
             for m in [Membre::Tete, Membre::Torse] { s.vie[m as usize] = s.vie[m as usize].max(8); }
-            if self.corps[i].qui == self.moi { self.noter("Tu rouvres les yeux.".into()); }
+            if self.corps[i].qui == self.moi { self.reveil = true; }
         }
     }
 
@@ -453,7 +491,7 @@ impl Bulle {
         let c = &mut self.corps[i];
         (c.fait, c.combat.dernier, c.arme) = (Fait::Attend, Some(x), Arme::Poings);
         (c.sante.sang, c.sante.saigne, c.sante.sonne) = (800, 34, self.tic + 3 * MINUTE);
-        c.sante.vie = [20, -10, 30, 25, 15, 40];
+        for (v, n) in c.sante.vie.iter_mut().zip([20, -10, 30, 25, 15, 40]) { *v = n.min(*v); }
     }
 
     pub(super) fn trepasser(&mut self, v: Pid) {

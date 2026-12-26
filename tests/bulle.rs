@@ -1,6 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
 
-use chronique::{bulle::{besoins::*, combat::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
+use chronique::{bulle::{besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 
 fn monde(graine: u64, annees: i32) -> Monde {
     let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
@@ -83,9 +83,17 @@ fn personne_ne_choisit_a_la_place_du_joueur() {
     }
 }
 
+/// Un captif essaie tour à tour tout ce qu'on lui propose.
+fn captif(b: &mut Bulle) -> bool {
+    if b.captif.is_none() { return false; }
+    if let Some(n) = b.comptoir.as_ref().map(|c| c.choix.len()) { b.ordonner(Ordre::Choisir((b.tic / 700) as usize % n)); }
+    true
+}
+
 /// Quelqu'un qui cherche les ennuis : il frappe le plus proche, se panse, fouille, et revient s'il meurt.
 fn querelleur(b: &mut Bulle, cible: &mut Option<Pid>) {
     let moi = b.moi;
+    if captif(b) { return; }
     if !b.w.vivant(moi) { *cible = None; return b.ordonner(Ordre::Renaitre); }
     let c = b.corps_de(moi).unwrap().clone();
     if b.a_terre(moi) || c.en_combat() || c.occupe() { return; }
@@ -170,8 +178,10 @@ fn on_boite_on_rampe_on_guerit() {
     let mut cible = None;
     for t in 0..JOUR * 10 {
         if t % 100 == 0 { querelleur(&mut b, &mut cible); }
-        let avant: Vec<Corps> = b.corps.clone();
+        let (avant, quand, scene): (Vec<Corps>, _, _) = (b.corps.clone(), b.tic, b.scene);
         b.tic();
+        // Pendant qu'on nous emmène ou qu'on nous veille, des heures passent d'un coup.
+        if b.tic != quand + 1 || b.scene != scene || b.captif.is_some() { continue; }
         for c in &avant {
             let Some(d) = b.corps_de(c.qui) else { continue };
             let pas = (((c.x - d.x).pow(2) + (c.y - d.y).pow(2)) as f64).sqrt();
@@ -201,7 +211,7 @@ fn le_passe_revient_en_personne() {
         let (debut, mut tueur, mut vus) = (b.w.evts.len(), None, [0; 5]);
         for t in 0..JOUR * 14 {
             let moi = b.moi;
-            if t % 60 == 0 {
+            if t % 60 == 0 && !captif(&mut b) {
                 if !b.w.vivant(moi) { let suite = b.compagnon.filter(|&q| b.w.vivant(q)); b.ordonner(Ordre::Renaitre); assert!(suite.is_none_or(|q| b.moi == q)); tueur = None; continue; }
                 b.w.personnes[moi].traits.armes = 95;
                 let c = b.corps_de(moi).unwrap().clone();
@@ -302,7 +312,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (3, 9656938098179043274);
+    const TEMOIN: (u32, u64) = (4, 15457104293373604347);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -322,6 +332,7 @@ fn on_voyage_de_village_en_village() {
             if t % 100 == 0 {
                 let moi = b.moi;
                 if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); }
+                else if captif(&mut b) {}
                 else if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
                 else if !b.a_terre(moi) && !b.corps_de(moi).unwrap().occupe() {
                     let a_terre = b.corps.iter().find(|c| b.route.is_some() && c.qui != moi && c.sante.saigne > 0 && b.a_terre(c.qui)).map(|c| c.qui);
@@ -338,7 +349,7 @@ fn on_voyage_de_village_en_village() {
             }
             if b.scene != scene {
                 scene = b.scene;
-                if b.route.is_none() { vus.insert(b.lieu); assert_eq!(b.w.personnes[b.moi].lieu, b.lieu); } else {
+                if b.route.is_none() { vus.insert(b.lieu); if b.w.vivant(b.moi) { assert_eq!(b.w.personnes[b.moi].lieu, b.lieu); } } else {
                     arrivees[0] += 1;
                     arrivees[1] += b.corps.iter().any(|c| b.hostile(c.qui)) as u32;
                     arrivees[2] += b.corps.iter().any(|c| c.sante.saigne > 0 && c.qui != b.moi) as u32;
@@ -477,4 +488,54 @@ fn une_prime_se_merite() {
     let r = fils.into_iter().map(|f| f.join().unwrap()).fold((0, 0), |a, x| (a.0 + x.0, a.1 + x.1));
     eprintln!("primes acceptées et touchées : {r:?}");
     assert!(r.0 > 3 && r.1 > 0, "{r:?}");
+}
+
+/// Quelqu'un qui court les routes avec de l'or, et refuse de payer.
+fn bravache(b: &mut Bulle) {
+    let moi = b.moi;
+    if !b.w.vivant(moi) { return b.ordonner(Ordre::Renaitre); }
+    if captif(b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() { return; }
+    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+    if b.w.personnes[moi].or == 0 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 5); }
+    if let Some(q) = b.menace() { return b.ordonner(Ordre::Attaquer(q)); }
+    let s = match b.route { Some((_, vers)) => vers, None => b.plan.sorties[(b.tic / 5000) as usize % b.plan.sorties.len()].0 };
+    let c = b.plan.sorties.iter().find(|x| x.0 == s).unwrap().1;
+    b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
+}
+
+/// Perdre ouvre une suite : le cachot, les brigands, une main tendue. Et ce qu'on y laisse ne repousse pas.
+#[test]
+fn perdre_n_est_pas_la_fin() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (debut, mut cible, mut vus, mut pris, mut perdus) = (b.w.evts.len(), None, [0; 9], None, vec![]);
+        for t in 0..JOUR * 12 {
+            // Les uns cherchent querelle au village, les autres tiennent tête aux brigands des routes.
+            if t % 100 == 0 { if g % 2 == 0 { querelleur(&mut b, &mut cible); } else { bravache(&mut b); } }
+            b.tic();
+            let geole = b.captif.map(|k| k.geole);
+            if geole != pris { pris = geole; match geole { Some(Geole::Cachot) => vus[0] += 1, Some(Geole::Brigands) => vus[1] += 1, None => vus[2] += 1 } }
+            if let Some(c) = b.corps_de(b.moi) {
+                if geole == Some(Geole::Cachot) { assert!(c.dedans.is_some() && b.route.is_none()); }
+                // Un membre perdu le reste, quoi qu'on fasse, tant qu'on ne s'en fait pas tailler un autre.
+                for &(p, m) in &perdus { if p == b.moi { assert!(c.sante.perdu(m)); } }
+                for m in MEMBRES { if c.sante.perdu(m) && !perdus.contains(&(b.moi, m)) { perdus.push((b.moi, m)); } }
+            }
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe);
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i));
+            for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
+            for (k, mot) in [" recueille ", " échappe à ", " défie "].into_iter().enumerate() { vus[3 + k] += e.titre.contains(mot) as u32; }
+            vus[6] += e.texte.contains("y laisse") as u32;
+        }
+        vus[7] = perdus.len() as u32;
+        vus
+    })).collect();
+    let v = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 9], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("cachots, enlèvements, libérations, recueillis, évasions, duels, mutilés, dont le joueur : {:?}", &v[..8]);
+    assert!(v[..7].iter().all(|&n| n > 0), "{v:?}");
 }
