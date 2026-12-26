@@ -418,8 +418,9 @@ fn camera(mut p: ResMut<Partie>, t: Res<ButtonInput<KeyCode>>, molette: Res<Accu
     let axe = |a, b, c, d| (t.pressed(a) || t.pressed(b)) as i32 as f32 - (t.pressed(c) || t.pressed(d)) as i32 as f32;
     let v = if p.page.is_some() { Vec2::ZERO } else { Vec2::new(axe(KeyCode::KeyD, KeyCode::ArrowRight, KeyCode::KeyA, KeyCode::ArrowLeft), axe(KeyCode::KeyW, KeyCode::ArrowUp, KeyCode::KeyS, KeyCode::ArrowDown)) };
     if v != Vec2::ZERO { p.suivre = false; c.translation += (v.normalize() * 900.0 * o.scale * temps.delta_secs()).extend(0.0); }
-    // Celui qui est à l'intérieur n'a pas de silhouette, mais il est bien quelque part.
-    let ou = gens.iter().find(|s| s.qui == p.b.mene).map(|s| s.apres).or(p.b.corps_de(p.b.mene).map(|k| ecran(k.x, k.y)));
+    // Celui qui est à l'intérieur est caché : on regarde la porte.
+    let porte = p.b.corps_de(p.b.mene).and_then(|k| p.b.plan.batiments.get(k.dedans?)).map(|d| ecran(d.porte.0 * CASE, d.porte.1 * CASE));
+    let ou = porte.or(gens.iter().find(|s| s.qui == p.b.mene).map(|s| s.apres));
     if p.suivre && let Some(v) = ou { let z = c.translation.z; c.translation.smooth_nudge(&v.extend(z), 4.0, temps.delta_secs()); }
     // On ne regarde pas au-delà du plan, tant qu'il est plus grand que la fenêtre.
     let marge = (Vec2::splat(COTE as f32 * METRE) - Vec2::new(fenetre.width(), fenetre.height()) * o.scale).max(Vec2::ZERO) / 2.0;
