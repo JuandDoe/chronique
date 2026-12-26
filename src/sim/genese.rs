@@ -9,7 +9,9 @@ pub fn creer(cfg: Config) -> Monde {
         verbe: Alea::new(cfg.graine ^ 0x7E47E5), dits: Default::default(), nb_maisons: 5,
         cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
-        maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], compagnies: vec![], fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], reliques: vec![], a_enterrer: vec![], meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![],
+        maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], compagnies: vec![],
+        fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], reliques: vec![], a_enterrer: vec![],
+        meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![],
         guerres: vec![], trone: 0, senechal: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],
     };

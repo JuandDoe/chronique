@@ -259,7 +259,7 @@ impl Monde {
         self.reputer(c, Renom::Lache, 75, e);
         self.retenir(c, p, -26, e, "un défi lancé devant tous".into());
         // La honte de l'autre console à moitié.
-        for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids = x.poids / 2; }
+        for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids /= 2; }
     }
 
     pub(super) fn duel(&mut self, p: Pid, c: Pid, motif: String, mut causes: Vec<Eid>) {

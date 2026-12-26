@@ -184,7 +184,6 @@ impl Monde {
     }
 
     /// Efface la promesse, tranche le sort de la dot et raconte le tout. `fautif` est la maison qui manque à sa parole.
-    #[allow(clippy::too_many_arguments)]
     fn defaire(&mut self, i: usize, (genre, poids): (Genre, i32), titre: String, mut texte: String, acteurs: &[(Role, Pid)], mut causes: Vec<Eid>, fautif: Option<Mid>) -> Eid {
         let p = self.promesses.remove(i);
         causes.push(p.evt);

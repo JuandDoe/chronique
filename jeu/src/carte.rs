@@ -25,7 +25,7 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
 
     let lieux = &b.w.lieux;
     let bornes = |v: fn(&chronique::modele::Lieu) -> i32| (lieux.iter().map(v).min().unwrap_or(0) as f32, lieux.iter().map(v).max().unwrap_or(1) as f32);
-    let ((x0, x1), (y0, y1)) = (bornes(|l| l.x as i32), bornes(|l| l.y as i32));
+    let ((x0, x1), (y0, y1)) = (bornes(|l| l.x), bornes(|l| l.y));
     let ou = |l: usize| Vec2::new(MARGE + (lieux[l].x as f32 - x0) / (x1 - x0).max(1.0) * (LARGE - 2.0 * MARGE), MARGE + (lieux[l].y as f32 - y0) / (y1 - y0).max(1.0) * (HAUT - 2.0 * MARGE));
     let rond = |v: Vec2, r: f32| Node { position_type: PositionType::Absolute, left: px(v.x - r), top: px(v.y - r), width: px(2.0 * r), height: px(2.0 * r), border_radius: BorderRadius::MAX, ..default() };
     let lettre = |t: f32| TextFont { font: f.police.clone().into(), font_size: FontSize::Px(t), ..default() };

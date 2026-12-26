@@ -101,7 +101,16 @@ impl Bulle {
         }
         // Un secret, à qui sait écouter.
         let su = |c: &Cid| w.personnes[moi].croyances.contains_key(c);
-        let bruit = x.croyances.keys().rev().copied().find(|c| !su(c) && match w.rumeurs[*c].sujet { Sujet::Meurtre { tueur, victime } => tueur != q && victime != q && tueur != moi && w.vivant(tueur) && !self.guide(tueur) && w.proche(q, tueur) < 3, Sujet::Mage { qui } => qui != q && qui != moi && w.vivant(qui) && w.proche(q, qui) < 3, _ => false });
+        let bruit = x.croyances.keys().rev().copied().find(|c| {
+            !su(c)
+                && match w.rumeurs[*c].sujet {
+                    Sujet::Meurtre { tueur, victime } => {
+                        tueur != q && victime != q && tueur != moi && w.vivant(tueur) && !self.guide(tueur) && w.proche(q, tueur) < 3
+                    }
+                    Sujet::Mage { qui } => qui != q && qui != moi && w.vivant(qui) && w.proche(q, qui) < 3,
+                    _ => false,
+                }
+        });
         if let Some((c, Sujet::Mage { qui })) = bruit.map(|c| (c, w.rumeurs[c].sujet)) {
             v.push((format!("« {}, à {}. Les chandelles s'allument quand {} entre. Tu vois ce que je veux dire. »", w.nom(qui), w.lieux[w.personnes[qui].lieu].nom, w.il(qui)), vec![("retenir ce nom".into(), 0, Offre::Ecouter(c, q))]));
         }
@@ -189,7 +198,11 @@ impl Bulle {
             Offre::Quitter => { self.serment = None; self.noter("Tu rends ton écusson. Personne ne te raccompagne.".into()); }
             Offre::Adouber => {
                 self.w.adouber(moi, self.w.lieux[l].proprietaire, l);
-                if let Some(i) = self.indice(moi) { let c = &mut self.corps[i]; if c.arme.vaut() < Arme::Epee.vaut() { c.arme = Arme::Epee; } if c.armure.vaut() < Armure::Mailles.vaut() { c.armure = Armure::Mailles; } }
+                if let Some(i) = self.indice(moi) {
+                    let c = &mut self.corps[i];
+                    if c.arme.vaut() < Arme::Epee.vaut() { c.arme = Arme::Epee; }
+                    if c.armure.vaut() < Armure::Mailles.vaut() { c.armure = Armure::Mailles; }
+                }
                 self.noter(format!("Une lame sur chaque épaule. Tu te relèves {}.", if self.w.femme(moi) { "chevaleresse" } else { "chevalier" }));
             }
             Offre::Combattre => self.partir_en_campagne(),

@@ -74,7 +74,21 @@ impl<'a> Plume<'a> {
         let w = self.w;
         let mut o = String::from("---\ntype: reliques\n---\n# Reliques\n\nLes objets dont on sait le nom, et ce qu'ils ont vu.\n");
         for (r, q) in w.reliques.iter().enumerate() {
-            let _ = writeln!(o, "\n## {}\n\n{}. {}\n", majuscule(&self.texte(&w.nom_de_relique(r), false)), majuscule(&self.texte(&w.histoire_de_relique(r), true)), match q.main { Some(p) if w.vivant(p) => format!("{} la porte.", self.p(p)).replace("la porte", if q.chose == Chose::Lame { "la porte" } else { "le porte" }), Some(p) => format!("Perdue de vue depuis la mort {}.", self.texte(&format!("{{dp:{p}}}"), true)).replace("Perdue", if q.chose == Chose::Lame { "Perdue" } else { "Perdu" }), None => match w.ruines.iter().position(|x| x.relique == Some(r)) { Some(k) => format!("On dit qu'il faut chercher ici : {}.", self.texte(&w.nom_de_ruine(k), true)), None => "Nul ne sait où.".into() } });
+            let _ = writeln!(
+                o,
+                "\n## {}\n\n{}. {}\n",
+                majuscule(&self.texte(&w.nom_de_relique(r), false)),
+                majuscule(&self.texte(&w.histoire_de_relique(r), true)),
+                match q.main {
+                    Some(p) if w.vivant(p) => format!("{} la porte.", self.p(p)).replace("la porte", if q.chose == Chose::Lame { "la porte" } else { "le porte" }),
+                    Some(p) => format!("Perdue de vue depuis la mort {}.", self.texte(&format!("{{dp:{p}}}"), true))
+                        .replace("Perdue", if q.chose == Chose::Lame { "Perdue" } else { "Perdu" }),
+                    None => match w.ruines.iter().position(|x| x.relique == Some(r)) {
+                        Some(k) => format!("On dit qu'il faut chercher ici : {}.", self.texte(&w.nom_de_ruine(k), true)),
+                        None => "Nul ne sait où.".into(),
+                    },
+                }
+            );
             for &(p, e) in &q.passe { let _ = writeln!(o, "- *{}* : {} ({})", an(w.evts[e].date), self.p(p), self.lien_evt(e)); }
             for &(p, e) in &q.tues { let _ = writeln!(o, "- *{}* : tue {} ({})", an(w.evts[e].date), self.p(p), self.lien_evt(e)); }
         }
@@ -157,7 +171,7 @@ impl<'a> Plume<'a> {
         let v = [
             (t.ambition, format!("dévoré{e} d'ambition"), "sans ambition".to_string()),
             (t.honneur, "esclave de sa parole".into(), "sans parole".into()),
-            (t.courage, if f { "intrépide" } else { "intrépide" }.into(), if f { "craintive" } else { "craintif" }.into()),
+            (t.courage, "intrépide".into(), if f { "craintive" } else { "craintif" }.into()),
             (t.ruse, format!("rusé{e}"), if f { "naïve" } else { "naïf" }.into()),
             (t.compassion, "de grand cœur".into(), if f { "froide" } else { "froid" }.into()),
             (t.avidite, "avide".into(), if f { "désintéressée" } else { "désintéressé" }.into()),
@@ -224,7 +238,14 @@ impl<'a> Plume<'a> {
         if q.mort.is_none() {
             if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
             if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
-            if let Some(c) = w.compagnie_de(p) { let e = c.gens.iter().find(|g| g.0 == p).unwrap().1; etat.push(if c.gens[0].0 == p { format!("mène une compagnie sur les routes, avec {}", c.gens[1..].iter().map(|g| self.p(g.0)).collect::<Vec<_>>().join(", ")) } else { format!("{} dans la compagnie {}", e.verbe(), self.texte(&format!("{{dp:{}}}", c.gens[0].0), true)) }); }
+            if let Some(c) = w.compagnie_de(p) {
+                let e = c.gens.iter().find(|g| g.0 == p).unwrap().1;
+                etat.push(if c.gens[0].0 == p {
+                    format!("mène une compagnie sur les routes, avec {}", c.gens[1..].iter().map(|g| self.p(g.0)).collect::<Vec<_>>().join(", "))
+                } else {
+                    format!("{} dans la compagnie {}", e.verbe(), self.texte(&format!("{{dp:{}}}", c.gens[0].0), true))
+                });
+            }
             if w.prix_de_sa_tete(p) > 0 { etat.push(format!("a sa tête mise à prix, {} pièces d'or", w.prix_de_sa_tete(p))); }
             if let Some((m, _)) = q.serment { etat.push(format!("sert les {}", self.texte(&format!("{{m:{m}}}"), true))); }
             for r in (0..w.reliques.len()).filter(|&r| w.reliques[r].main == Some(p)) { etat.push(format!("{} {}", if q.mort.is_none() { "porte" } else { "est parti avec" }, self.relique(r))); }
@@ -439,7 +460,14 @@ impl<'a> Plume<'a> {
             let v = &w.evts[e];
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
-                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Betes => 26, Genre::Ruine => 32, Genre::Relique => 36, Genre::Compagnie => 30, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
+                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34,
+                Genre::Renom => 30,
+                Genre::Betes => 26,
+                Genre::Ruine => 32,
+                Genre::Relique => 36,
+                Genre::Compagnie => 30,
+                Genre::Amitie | Genre::Rivalite | Genre::Projet => 40,
+                Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
                 Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2
@@ -658,7 +686,20 @@ impl<'a> Plume<'a> {
         let mortes: Vec<String> = (0..w.maisons.len()).filter(|&m| !w.active(m)).map(|m| format!("[[{}|{}]]", self.page_maison(m), w.nom_maison(m))).collect();
         if !mortes.is_empty() { let _ = writeln!(o, "\nÉteintes : {}", mortes.join(", ")); }
         let faux = w.rumeurs.iter().filter(|r| !r.vraie).count();
-        let _ = writeln!(o, "\n## En chiffres\n\n- {} guerres, {} batailles, {} trahisons\n- {} meurtres, {} duels, {} procès\n- {} fiançailles arrangées, {} encore en cours\n- {} éveils du don\n- {} rumeurs, dont {faux} fausses\n", c(Genre::Guerre), c(Genre::Bataille), c(Genre::Trahison), c(Genre::Meurtre), c(Genre::Duel), c(Genre::Proces), w.evts.iter().filter(|e| e.genre == Genre::Fiancailles && e.titre.starts_with("Fian")).count(), w.promesses.len(), c(Genre::Eveil), w.rumeurs.len());
+        let _ = writeln!(
+            o,
+            "\n## En chiffres\n\n- {} guerres, {} batailles, {} trahisons\n- {} meurtres, {} duels, {} procès\n- {} fiançailles arrangées, {} encore en cours\n- {} éveils du don\n- {} rumeurs, dont {faux} fausses\n",
+            c(Genre::Guerre),
+            c(Genre::Bataille),
+            c(Genre::Trahison),
+            c(Genre::Meurtre),
+            c(Genre::Duel),
+            c(Genre::Proces),
+            w.evts.iter().filter(|e| e.genre == Genre::Fiancailles && e.titre.starts_with("Fian")).count(),
+            w.promesses.len(),
+            c(Genre::Eveil),
+            w.rumeurs.len()
+        );
         if !w.projets.is_empty() {
             o.push_str("## Projets en cours\n\n");
             for k in &w.projets { let _ = writeln!(o, "- {} : {}", self.p(k.qui), self.projet(k).replacen("**Projet** : ", "", 1)); }

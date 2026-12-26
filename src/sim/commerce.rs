@@ -88,7 +88,25 @@ impl Monde {
             self.personnes[p].mule = true;
         }
         // Sur une route qu'on dit mauvaise, on ne part pas seul.
-        let garde = self.bande_sur(l, v).is_some().then(|| self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].maison.is_none() && self.personnes[q].traits.courage > 55 && self.vigueur(q) > 45 && self.opinion(q, p) > -10).max_by_key(|&q| (self.opinion(q, p), q))).flatten().filter(|_| self.personnes[p].or >= 15);
+        let garde = self
+            .bande_sur(l, v)
+            .is_some()
+            .then(|| {
+                self.par_lieu[l]
+                    .iter()
+                    .copied()
+                    .filter(|&q| {
+                        q != p
+                            && self.disponible(q)
+                            && self.personnes[q].maison.is_none()
+                            && self.personnes[q].traits.courage > 55
+                            && self.vigueur(q) > 45
+                            && self.opinion(q, p) > -10
+                    })
+                    .max_by_key(|&q| (self.opinion(q, p), q))
+            })
+            .flatten()
+            .filter(|_| self.personnes[p].or >= 15);
         if let Some(q) = garde { self.payer(Bourse::Personne(p), Bourse::Personne(q), 4); }
         let place = 4 + if self.personnes[p].mule { 12 } else { 0 };
         let mut n = 0;

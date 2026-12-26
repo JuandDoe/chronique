@@ -39,7 +39,22 @@ impl Bulle {
         for j in q.into_iter().chain([i]) {
             let (p, s) = (self.corps[j].qui, &self.corps[j].sante);
             if s.saigne > 0 || s.mal_en_point() || s.sonne != 0 || self.w.malade(p) { v.push((format!("refermer {} : quatre ans de ta vie", if p == moi { "tes plaies".into() } else { format!("les plaies {}", de(&self.w.nom(p))) }), 0, Offre::Refermer(p))); }
-            if let Some(m) = MEMBRES.into_iter().find(|&m| s.perdu(m) || s.greffe(m)) { v.push((format!("rendre {} {} {} : huit ans de ta vie", if m.jambe() { "la" } else { "le" }, m.nom(), if p == moi { "que tu as perdu".to_string() + if m.jambe() { "e" } else { "" } } else { format!("perdu{} {}", if m.jambe() { "e" } else { "" }, de(&self.w.nom(p))) }), 0, Offre::Rendre(p, m))); }
+            if let Some(m) = MEMBRES.into_iter().find(|&m| s.perdu(m) || s.greffe(m)) {
+                v.push((
+                    format!(
+                        "rendre {} {} {} : huit ans de ta vie",
+                        if m.jambe() { "la" } else { "le" },
+                        m.nom(),
+                        if p == moi {
+                            "que tu as perdu".to_string() + if m.jambe() { "e" } else { "" }
+                        } else {
+                            format!("perdu{} {}", if m.jambe() { "e" } else { "" }, de(&self.w.nom(p)))
+                        }
+                    ),
+                    0,
+                    Offre::Rendre(p, m),
+                ));
+            }
         }
         if self.route.is_none() { v.push(("maudire cette terre : cinq ans de ta vie, et ta raison avec".into(), 0, Offre::Maudire)); }
         self.proposer("Ce qui dort en toi se retourne".into(), String::new(), v);

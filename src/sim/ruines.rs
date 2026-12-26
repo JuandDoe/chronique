@@ -2,7 +2,35 @@
 
 use super::*;
 
-const LAMES: [&str; 27] = ["Veillenuit", "Dernier-Mot", "Tranchebrume", "Morte-Saison", "Sans-Pardon", "Grisemine", "Longue-Peine", "Brise-Serment", "Crève-Loup", "Fidèle", "Male-Heure", "Belle-Amie", "Taille-Vent", "Soif-Ancienne", "Aubépine", "Porte-Deuil", "Rougegorge", "Froidure", "Tient-Parole", "Claire-Voix", "Fauche-Marée", "Corneille", "Point-du-Jour", "Rouille-Jamais", "Sept-Hivers", "Mal-Aimée", "Vieille-Dette"];
+const LAMES: [&str; 27] = [
+    "Veillenuit",
+    "Dernier-Mot",
+    "Tranchebrume",
+    "Morte-Saison",
+    "Sans-Pardon",
+    "Grisemine",
+    "Longue-Peine",
+    "Brise-Serment",
+    "Crève-Loup",
+    "Fidèle",
+    "Male-Heure",
+    "Belle-Amie",
+    "Taille-Vent",
+    "Soif-Ancienne",
+    "Aubépine",
+    "Porte-Deuil",
+    "Rougegorge",
+    "Froidure",
+    "Tient-Parole",
+    "Claire-Voix",
+    "Fauche-Marée",
+    "Corneille",
+    "Point-du-Jour",
+    "Rouille-Jamais",
+    "Sept-Hivers",
+    "Mal-Aimée",
+    "Vieille-Dette",
+];
 
 impl Monde {
     /// La ruine qu'on trouve en marchant de a vers b. Quand un hameau coupe la route, elle est du côté du premier village.

@@ -80,7 +80,7 @@ impl Bulle {
     pub(super) fn roder(&mut self) {
         let h = self.heure().0;
         if h == 6 { for b in &mut self.betes { b.fuit |= !b.morte; } }
-        if !(h >= 21 || h < 3) || self.route.is_some() || !self.betes.is_empty() || !self.w.hiver() || self.captif.is_some() || self.assiege() { return; }
+        if !!(3..21).contains(&h) || self.route.is_some() || !self.betes.is_empty() || !self.w.hiver() || self.captif.is_some() || self.assiege() { return; }
         let Some(m) = self.w.meutes.iter().find(|m| m.lieu == self.lieu && m.espece == Espece::Loup).cloned() else { return };
         if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) || !self.alea.pct(12) { return; }
         let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;

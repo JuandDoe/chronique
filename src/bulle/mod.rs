@@ -244,7 +244,66 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], feux: vec![], depouilles: vec![], betes: vec![], fleches: vec![], carquois: BTreeMap::new(), au_dos: vec![], hure: false, querelles: vec![], groupe: None, bataille: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, approche: Approche::Parler, camp: None, ruines_vues: Default::default(), hantee: None, forces: vec![], pieces: vec![], entree: None, coffre: None, interlocuteur: None, repas: BTreeMap::new(), froid: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], commerce: Commerce::default(), foyer: None, maisonnee: Maisonnee::default(), passage: None, soirees: BTreeMap::new(), vies: vec![], lecon: None, missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
+        let mut b = Bulle {
+            w,
+            lieu,
+            route: None,
+            scene: 0,
+            absents: BTreeMap::new(),
+            plan,
+            corps: vec![],
+            moi,
+            tic: 8 * HEURE,
+            journal: vec![],
+            parole: None,
+            ordres: vec![],
+            coups: vec![],
+            feux: vec![],
+            depouilles: vec![],
+            betes: vec![],
+            fleches: vec![],
+            carquois: BTreeMap::new(),
+            au_dos: vec![],
+            hure: false,
+            querelles: vec![],
+            groupe: None,
+            bataille: None,
+            bande: vec![],
+            escorte: None,
+            mene: moi,
+            tiennent: vec![],
+            alerte: 0,
+            approche: Approche::Parler,
+            camp: None,
+            ruines_vues: Default::default(),
+            hantee: None,
+            forces: vec![],
+            pieces: vec![],
+            entree: None,
+            coffre: None,
+            interlocuteur: None,
+            repas: BTreeMap::new(),
+            froid: BTreeMap::new(),
+            seuil: None,
+            comptoir: None,
+            labeur: None,
+            prime: None,
+            sac: vec![],
+            commerce: Commerce::default(),
+            foyer: None,
+            maisonnee: Maisonnee::default(),
+            passage: None,
+            soirees: BTreeMap::new(),
+            vies: vec![],
+            lecon: None,
+            missions: vec![],
+            serment: None,
+            harangue: None,
+            captif: None,
+            defaite: None,
+            reveil: false,
+            alea,
+        };
         b.peupler();
         b.entrer(moi, true);
         b.arriver_en_ville(true);
@@ -318,7 +377,7 @@ impl Bulle {
             Ordre::Ouvrir(b) => self.aller_au_coffre(b),
             Ordre::Travailler => self.travailler(i, false),
             Ordre::Batir => self.envisager_de_batir(),
-            Ordre::Fouiller(q) => if q != qui { self.entreprendre(i, Tache::Fouiller(q)); },
+            Ordre::Fouiller(q) if q != qui => { self.entreprendre(i, Tache::Fouiller(q)); },
             _ => {}
         }
     }
@@ -536,7 +595,23 @@ impl Bulle {
     fn marcher(&mut self, i: usize) {
         if self.sonne(i) { return; }
         let (moi, tic) = (self.moi, self.tic);
-        let pas = ({ let c = &self.corps[i]; let a = self.w.age(c.qui); if c.qui == moi || c.fait == Fait::Suit { if self.commerce.mule { 14 } else { 16 } } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) { 15 } else if a > 60 { 7 } else { 9 + (c.qui % 3) as i32 } } * self.corps[i].sante.allure() / if self.faim(self.corps[i].qui) >= 2 || self.transi(self.corps[i].qui) > 0 { 125 } else { 100 } * self.dans_la_neige(self.case(i)) / 100).max(2);
+        let pas = ({
+            let c = &self.corps[i];
+            let a = self.w.age(c.qui);
+            if c.qui == moi || c.fait == Fait::Suit {
+                if self.commerce.mule { 14 } else { 16 }
+            } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) {
+                15
+            } else if a > 60 {
+                7
+            } else {
+                9 + (c.qui % 3) as i32
+            }
+        } * self.corps[i].sante.allure()
+            / if self.faim(self.corps[i].qui) >= 2 || self.transi(self.corps[i].qui) > 0 { 125 } else { 100 }
+            * self.dans_la_neige(self.case(i))
+            / 100)
+            .max(2);
         if self.corps[i].pause > tic || self.arrete_a_la_porte(i) { return; }
         let c = &mut self.corps[i];
         let Some(&but) = c.chemin.last() else { return self.arriver(i) };
@@ -591,7 +666,22 @@ impl Bulle {
                 let n = self.corps[j].mots - 1;
                 let t = self.tenir_parole(q).unwrap_or_else(|| self.dire(q, n));
                 let mut demande = self.demander(q, n);
-                for v in [self.parler_de_la_lame(q), self.courtiser(q), self.parler_du_don(q), self.inviter(q), self.poster(q), self.parler_des_taches(q), self.enseigner(q), (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none()).then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))])].into_iter().flatten() { demande.get_or_insert_default().1.extend(v); }
+                for v in [
+                    self.parler_de_la_lame(q),
+                    self.courtiser(q),
+                    self.parler_du_don(q),
+                    self.inviter(q),
+                    self.poster(q),
+                    self.parler_des_taches(q),
+                    self.enseigner(q),
+                    (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none())
+                        .then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))]),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    demande.get_or_insert_default().1.extend(v);
+                }
                 if let Some((mots, choix)) = demande { return self.proposer(self.w.nom(q), format!("{t}\n{mots}"), choix); }
                 t
             }
@@ -617,7 +707,7 @@ impl Bulle {
             _ => "« J'ai du travail. »".into(),
         };
         let mut v = vec![salut];
-        if let Some(t) = self.propos_de_peste(q).filter(|_| n % 2 == 0) { return t; }
+        if let Some(t) = self.propos_de_peste(q).filter(|_| n.is_multiple_of(2)) { return t; }
         if self.bande.contains(&q) { v = self.propos_de_route(q); }
         if let Some(l) = w.arrive_depuis(q, 60) { v.push(format!("« J'ai vécu {}, avant. On s'habitue. »", pl.texte(&crate::sim::al(l), false))); }
         if let Some(k) = w.compagnie_de(q) { v.push(if k.gens[0].0 == q { "« On ne reste nulle part. C'est là qu'on est le mieux. »".into() } else { format!("« Je marche avec {}. Demain, on sera ailleurs. »", w.personnes[k.gens[0].0].prenom) }); }

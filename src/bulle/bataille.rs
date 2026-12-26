@@ -98,7 +98,7 @@ impl Bulle {
         if let Some(k) = casse { return self.conclure_bataille(1 - k); }
         if self.tic < debut + SILENCE { return; }
         if self.tic < debut + SILENCE + TICS_PAR_SECONDE { self.noter("Quelqu'un crie. Tout le monde court.".into()); }
-        if self.assiege() && (self.tic / TICS_PAR_SECONDE).is_multiple_of(8) { if self.mettre_le_feu(&lignes[0]) { return; } }
+        if self.assiege() && (self.tic / TICS_PAR_SECONDE).is_multiple_of(8) && self.mettre_le_feu(&lignes[0]) { return; }
         for k in 0..2 {
             for &i in &lignes[k] {
                 let p = self.corps[i].qui;

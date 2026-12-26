@@ -205,8 +205,22 @@ fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment, ouvert: bool) {
                 let (l2, h2) = if dx == 0.0 { (l - 0.14, 1.10) } else { (1.10, h - 0.14) };
                 t.rectangle(cx + dx * 0.28 - l2 / 2.0, cy + dy * 0.28 - h2 / 2.0, l2, h2, drap, 1.0);
             }
-            Meuble::Coffre => { t.rectangle(x + 0.08, y + 0.18, 0.84, 0.64, [0.30, 0.19, 0.10], 1.0); t.rectangle(x + 0.12, y + 0.22, 0.76, 0.26, [0.44, 0.29, 0.15], 1.0); for d in [0.2, 0.7] { t.rectangle(x + d, y + 0.18, 0.09, 0.64, [0.55, 0.52, 0.45], 1.0); } t.rectangle(x + 0.44, y + 0.44, 0.12, 0.14, [0.85, 0.70, 0.30], 1.0); }
-            Meuble::Comptoir => { t.rectangle(x, y + 0.02, 1.0, 0.96, eclairer(bois, 0.75), 1.0); t.rectangle(x, y + 0.10, 1.0, 0.72, eclairer(bois, 1.25), 1.0); if hachage(x as i32, y as i32) > 0.5 { t.disque(x + 0.5, y + 0.42, 0.13, [0.62, 0.58, 0.50], 1.0); t.disque(x + 0.5, y + 0.42, 0.08, [0.50, 0.32, 0.12], 1.0); } }
+            Meuble::Coffre => {
+                t.rectangle(x + 0.08, y + 0.18, 0.84, 0.64, [0.30, 0.19, 0.10], 1.0);
+                t.rectangle(x + 0.12, y + 0.22, 0.76, 0.26, [0.44, 0.29, 0.15], 1.0);
+                for d in [0.2, 0.7] {
+                    t.rectangle(x + d, y + 0.18, 0.09, 0.64, [0.55, 0.52, 0.45], 1.0);
+                }
+                t.rectangle(x + 0.44, y + 0.44, 0.12, 0.14, [0.85, 0.70, 0.30], 1.0);
+            }
+            Meuble::Comptoir => {
+                t.rectangle(x, y + 0.02, 1.0, 0.96, eclairer(bois, 0.75), 1.0);
+                t.rectangle(x, y + 0.10, 1.0, 0.72, eclairer(bois, 1.25), 1.0);
+                if hachage(x as i32, y as i32) > 0.5 {
+                    t.disque(x + 0.5, y + 0.42, 0.13, [0.62, 0.58, 0.50], 1.0);
+                    t.disque(x + 0.5, y + 0.42, 0.08, [0.50, 0.32, 0.12], 1.0);
+                }
+            }
             Meuble::Tonneau => { t.disque(x + 0.5, y + 0.5, 0.46, eclairer(bois, 0.7), 1.0); t.disque(x + 0.5, y + 0.5, 0.39, eclairer(bois, 1.2), 1.0); t.disque(x + 0.5, y + 0.5, 0.30, eclairer(bois, 0.95), 1.0); }
             Meuble::Foyer => { t.rectangle(x + 0.02, y + 0.02, 0.96, 0.96, [0.34, 0.33, 0.32], 1.0); t.rectangle(x + 0.16, y + 0.16, 0.68, 0.68, [0.10, 0.08, 0.07], 1.0); t.disque(x + 0.5, y + 0.5, 0.30, [0.95, 0.42, 0.10], 0.95); t.disque(x + 0.5, y + 0.54, 0.16, [1.0, 0.82, 0.35], 1.0); }
             Meuble::Enclume => { t.disque(x + 0.5, y + 0.5, 0.42, eclairer(bois, 0.8), 1.0); t.rectangle(x + 0.12, y + 0.36, 0.76, 0.28, [0.24, 0.25, 0.28], 1.0); t.rectangle(x + 0.18, y + 0.39, 0.60, 0.10, [0.52, 0.54, 0.58], 1.0); }

@@ -20,7 +20,18 @@ pub(crate) const MEFIANCE: i32 = -12;
 
 impl Edifice {
     pub const TOUS: [Edifice; 8] = [Edifice::Maison, Edifice::Champ, Edifice::Grenier, Edifice::Forge, Edifice::Atelier, Edifice::Taverne, Edifice::Chapelle, Edifice::Palissade];
-    pub fn nom(self) -> &'static str { match self { Edifice::Maison => "une maison", Edifice::Champ => "un champ", Edifice::Grenier => "un grenier", Edifice::Forge => "une forge", Edifice::Atelier => "un atelier", Edifice::Taverne => "une taverne", Edifice::Chapelle => "une chapelle", Edifice::Palissade => "une palissade" } }
+    pub fn nom(self) -> &'static str {
+        match self {
+            Edifice::Maison => "une maison",
+            Edifice::Champ => "un champ",
+            Edifice::Grenier => "un grenier",
+            Edifice::Forge => "une forge",
+            Edifice::Atelier => "un atelier",
+            Edifice::Taverne => "une taverne",
+            Edifice::Chapelle => "une chapelle",
+            Edifice::Palissade => "une palissade",
+        }
+    }
     /// Le bois, la pierre, les outils : tout vient du village d'à côté.
     pub fn prix(self) -> i64 { match self { Edifice::Maison => 20, Edifice::Champ => 8, Edifice::Grenier => 15, Edifice::Forge => 35, Edifice::Atelier => 30, Edifice::Taverne => 35, Edifice::Chapelle => 40, Edifice::Palissade => 25 } }
     /// En heures d'ouvrage.
@@ -65,7 +76,7 @@ impl Monde {
     pub(crate) fn fonder_hameau(&mut self, p: Pid, de: Lid, vers: Lid, terrain: Terrain) -> Lid {
         let entre = (de.min(vers), de.max(vers));
         let nom = loop {
-            let n = format!("{}{}", self.alea.choix(&noms::DEBUTS), self.alea.choix(&noms::FINS));
+            let n = format!("{}{}", self.alea.choix(noms::DEBUTS), self.alea.choix(noms::FINS));
             if !self.lieux.iter().any(|l| l.nom == n) { break n; }
         };
         let (a, b) = (&self.lieux[de], &self.lieux[vers]);
@@ -150,8 +161,12 @@ impl Monde {
             if self.lieux[l].hameau.is_some() || self.par_lieu[l].len() < DEPEUPLE + 5 { continue; }
             let peine = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 36);
             if !self.alea.pct(if peine.is_some() || self.lieux[l].colere > 40 { 5 } else { 2 }) { continue; }
-            let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && (22..50).contains(&self.age(p)) && q.maison.is_none() && !matches!(q.metier, Metier::Chevalier | Metier::Pretre) && q.traits.ambition > 48 && q.traits.courage > 45 && self.hameau_de(p).is_none() && self.tete_de(p).is_none()
-                && self.maisonnee(p).iter().all(|&x| self.personnes[x].maison.is_none() && !self.joue(x) && !self.suite.contains(&x) && !self.a_l_ecart(x)) }).collect();
+            let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| {
+                let q = &self.personnes[p];
+                self.disponible(p) && (22..50).contains(&self.age(p)) && q.maison.is_none() && !matches!(q.metier, Metier::Chevalier | Metier::Pretre)
+                    && q.traits.ambition > 48 && q.traits.courage > 45 && self.hameau_de(p).is_none() && self.tete_de(p).is_none()
+                    && self.maisonnee(p).iter().all(|&x| self.personnes[x].maison.is_none() && !self.joue(x) && !self.suite.contains(&x) && !self.a_l_ecart(x))
+            }).collect();
             let routes: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.etape(l, v) == v && self.bande_sur(l, v).is_none()).collect();
             let (Some(p), Some(vers)) = (self.tirer(&v), self.tirer(&routes)) else { continue };
             // Ses économies d'abord ; le seigneur avance le reste, car un hameau de plus, c'est un impôt de plus.
@@ -189,7 +204,10 @@ impl Monde {
                 if self.lieux[l].or >= e.prix() + 3 {
                     let vu = Plan::hameau(self, l, false);
                     let n = self.alea.i32(0, 7);
-                    let zone = [12, 20, 28].into_iter().flat_map(|r| (0..8).map(move |k| (r, (k + n) % 8))).find_map(|(r, k)| { let (dx, dy) = [(1, 1), (-1, -1), (1, -1), (-1, 1), (2, 1), (-2, -1), (1, -2), (-1, 2)][k as usize]; self.emplacement(l, e, (CENTRE.0 + dx * r * 2 / 3, CENTRE.1 + dy * r * 2 / 3), &vu) });
+                    let zone = [12, 20, 28].into_iter().flat_map(|r| (0..8).map(move |k| (r, (k + n) % 8))).find_map(|(r, k)| {
+                        let (dx, dy) = [(1, 1), (-1, -1), (1, -1), (-1, 1), (2, 1), (-2, -1), (1, -2), (-1, 2)][k as usize];
+                        self.emplacement(l, e, (CENTRE.0 + dx * r * 2 / 3, CENTRE.1 + dy * r * 2 / 3), &vu)
+                    });
                     if let Some(zone) = zone {
                         self.payer(Bourse::Lieu(l), Bourse::Lieu(village), e.prix());
                         self.lieux[l].hameau.as_mut().unwrap().chantiers.push(Bati { quoi: e, zone, reste: e.travail() });
@@ -200,7 +218,21 @@ impl Monde {
         let h = self.lieux[l].hameau.as_ref().unwrap();
         let (gardes, insoumis, menace, libre, mur) = (h.gardes.len(), h.insoumis.is_some(), h.menace.is_some(), h.repousses >= 2, h.compte(Edifice::Palissade) > 0);
         if gardes < 1 + self.par_lieu[l].len() / 6 && self.lieux[l].or > 12 && self.alea.pct(if insoumis { 40 } else { 8 }) {
-            let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.age(q) < 55 && !self.est_garde(q) && self.personnes[q].maison.is_none() && self.personnes[q].traits.courage > 48 && self.opinion(q, p) > -10).max_by_key(|&q| (self.vigueur(q), q)).into_iter().collect();
+            let v: Vec<Pid> = self.par_lieu[l]
+                .iter()
+                .copied()
+                .filter(|&q| {
+                    q != p
+                        && self.disponible(q)
+                        && self.age(q) < 55
+                        && !self.est_garde(q)
+                        && self.personnes[q].maison.is_none()
+                        && self.personnes[q].traits.courage > 48
+                        && self.opinion(q, p) > -10
+                })
+                .max_by_key(|&q| (self.vigueur(q), q))
+                .into_iter()
+                .collect();
             self.lieux[l].hameau.as_mut().unwrap().gardes.extend(v);
         }
         if libre { return; }
@@ -270,7 +302,7 @@ impl Monde {
             else if self.par_lieu[l].len() > self.lieux[l].hameau.as_ref().unwrap().lits() { if self.alea.pct(12) { self.quitter_le_hameau(l, None); } } else if self.moisson_du_hameau(l) >= self.lieux[l].peuple && self.alea.pct(12) { self.venir_au_hameau(l); }
             match self.date.rem_euclid(12) {
                 6 => if self.alea.pct(25) { self.piller_le_hameau(l); },
-                9 => if self.lieux[l].hameau.as_ref().unwrap().compte(Edifice::Chapelle) > 0 { self.lieux[l].colere = (self.lieux[l].colere - 10).max(0); },
+                9 if self.lieux[l].hameau.as_ref().unwrap().compte(Edifice::Chapelle) > 0 => { self.lieux[l].colere = (self.lieux[l].colere - 10).max(0); },
                 _ => {}
             }
             self.lieux[l].peuple = self.par_lieu[l].len().max(1) as i64;

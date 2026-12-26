@@ -160,7 +160,15 @@ impl Monde {
             let caisse = if k.brigands { Bourse::Personne(k.par) } else { Bourse::Maison(self.lieux[k.lieu].proprietaire) };
             let mut proches: Vec<Pid> = self.parente(p).into_iter().filter(|&q| self.proche(p, q) >= 2 && self.disponible(q)).collect();
             proches.extend(self.ami_de(p, |q| self.disponible(q)));
-            let bourse = match self.personnes[p].maison { Some(m) if self.maisons[m].or >= k.somme => self.decideur(m).filter(|&d| d != p).map(|d| (d, Bourse::Maison(m))), _ => proches.iter().copied().filter(|&q| self.personnes[q].or >= k.somme && self.opinion(q, p) > 0).max_by_key(|&q| (self.personnes[q].or, q)).map(|q| (q, Bourse::Personne(q))) };
+            let bourse = match self.personnes[p].maison {
+                Some(m) if self.maisons[m].or >= k.somme => self.decideur(m).filter(|&d| d != p).map(|d| (d, Bourse::Maison(m))),
+                _ => proches
+                    .iter()
+                    .copied()
+                    .filter(|&q| self.personnes[q].or >= k.somme && self.opinion(q, p) > 0)
+                    .max_by_key(|&q| (self.personnes[q].or, q))
+                    .map(|q| (q, Bourse::Personne(q))),
+            };
             if let Some((q, b)) = bourse.filter(|_| self.alea.pct(22)) {
                 self.payer(b, caisse, k.somme);
                 let s = self.dire("rancon", Scene { a: Some(q), b: Some(p), l: Some(k.lieu), mots: &[("n", k.somme.to_string())] });
@@ -225,7 +233,22 @@ impl Monde {
             let ((a, b), depuis, chef) = (self.bandes[k].entre, self.bandes[k].depuis, gens[0]);
             let ici = if self.alea.pct(50) { a } else { b };
             if gens.len() < BANDE && self.alea.pct(10) {
-                let v: Vec<Pid> = self.par_lieu[ici].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && self.age(p) < 45 && q.maison.is_none() && q.or < 6 && q.traits.honneur < 42 && q.traits.courage > 48 && !matches!(q.metier, Metier::Pretre | Metier::Chevalier) && self.opinion(p, chef) > -10 && !q.enfants.iter().any(|&e| self.vivant(e) && self.age(e) < 14) }).collect();
+                let v: Vec<Pid> = self.par_lieu[ici]
+                    .iter()
+                    .copied()
+                    .filter(|&p| {
+                        let q = &self.personnes[p];
+                        self.disponible(p)
+                            && self.age(p) < 45
+                            && q.maison.is_none()
+                            && q.or < 6
+                            && q.traits.honneur < 42
+                            && q.traits.courage > 48
+                            && !matches!(q.metier, Metier::Pretre | Metier::Chevalier)
+                            && self.opinion(p, chef) > -10
+                            && !q.enfants.iter().any(|&e| self.vivant(e) && self.age(e) < 14)
+                    })
+                    .collect();
                 if let Some(q) = self.tirer(&v) { self.rejoindre(q, evt); }
             }
             if gens.len() >= 2 && self.alea.pct(3) {
@@ -281,7 +304,20 @@ impl Monde {
     /// Le village met de l'or sur la table. Quelqu'un le ramasse, avec un ami s'il en a un.
     fn payer_une_prime(&mut self, evt: Eid, l: Lid, vers: Lid) {
         let Some(gens) = self.bandes.iter().find(|b| b.evt == evt).map(|b| b.gens.clone()) else { return };
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let t = self.personnes[p].traits; self.disponible(p) && self.age(p) < 55 && self.personnes[p].maison.is_none() && t.courage > 58 && self.vigueur(p) >= 48 && self.tete_de(p).is_none() && gens.iter().all(|&g| self.proche(p, g) < 2) }).collect();
+        let v: Vec<Pid> = self.par_lieu[l]
+            .iter()
+            .copied()
+            .filter(|&p| {
+                let t = self.personnes[p].traits;
+                self.disponible(p)
+                    && self.age(p) < 55
+                    && self.personnes[p].maison.is_none()
+                    && t.courage > 58
+                    && self.vigueur(p) >= 48
+                    && self.tete_de(p).is_none()
+                    && gens.iter().all(|&g| self.proche(p, g) < 2)
+            })
+            .collect();
         let Some(a) = self.tirer(&v) else { return };
         let ami = v.iter().copied().filter(|&q| q != a && self.opinion(q, a) > 0).max_by_key(|&q| (self.opinion(q, a), q));
         if let Some(q) = ami { self.accompagner(q, a, l); }
