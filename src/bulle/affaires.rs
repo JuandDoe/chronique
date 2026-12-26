@@ -139,6 +139,8 @@ impl Bulle {
                 if tueur != moi && w.vivant(tueur) && w.adulte(tueur) && !self.guide(tueur) && w.suzerain(tueur) == m && v.len() < 6 && !w.deja_accuse(tueur, victime) { v.push((format!("dénoncer {} pour la mort {}", w.nom(tueur), de(&w.nom(victime))), 0, Offre::Denoncer(tueur, c))); }
             }
         }
+        let tete = w.prix_de_sa_tete(moi);
+        if tete > 0 { v.insert(0, ("payer le prix de ta tête, et qu'on n'en parle plus".into(), tete, Offre::Laver)); }
         let mots = match self.serment {
             Some((x, _)) if x != m => format!("Tu portes les couleurs de la maison {}. On te regarde de haut.", w.nom_maison(x)),
             Some((_, d)) if w.personnes[moi].metier != Metier::Chevalier && !self.merite_l_epee(d) => "L'épée se mérite : une année de service, savoir se battre, et l'estime du maître.".into(),

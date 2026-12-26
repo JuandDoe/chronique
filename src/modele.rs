@@ -190,7 +190,11 @@ pub struct Projet {
 
 /// Ce qui amène quelqu'un devant une autre personne, dans la bulle.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Affaire { Piller, Venger, Justice, Remercier }
+pub enum Affaire { Piller, Venger, Justice, Remercier, Prime }
+
+/// Une tête mise à prix : celle du joueur.
+#[derive(Clone, Copy, Debug)]
+pub struct Tete { pub qui: Pid, pub somme: i64, pub evt: Eid, pub par: Mid, pub depuis: Date }
 
 /// Quelqu'un a décidé d'aller trouver le joueur. La chronique décide, la bulle joue la scène.
 #[derive(Clone, Debug)]
@@ -429,6 +433,8 @@ pub enum Bourse {
     Lieu(Lid),
     Maison(Mid),
     Personne(Pid),
+    /// Ce que le joueur a enterré.
+    Cache,
 }
 
 pub struct Config {
@@ -478,6 +484,9 @@ pub struct Monde {
     pub joueur: Option<Pid>,
     /// Ceux qui sont en route vers le joueur.
     pub visites: Vec<Visite>,
+    pub tete: Option<Tete>,
+    /// L'or enterré près du camp.
+    pub cache: i64,
     pub or_initial: i64,
     /// Or sorti des mines : la seule source de monnaie nouvelle.
     pub or_frappe: i64,
@@ -538,6 +547,7 @@ impl Monde {
             Bourse::Lieu(l) => self.lieux[l].or,
             Bourse::Maison(m) => self.maisons[m].or,
             Bourse::Personne(p) => self.personnes[p].or,
+            Bourse::Cache => self.cache,
         }
     }
     fn crediter(&mut self, b: Bourse, n: i64) {
@@ -545,6 +555,7 @@ impl Monde {
             Bourse::Lieu(l) => self.lieux[l].or += n,
             Bourse::Maison(m) => self.maisons[m].or += n,
             Bourse::Personne(p) => self.personnes[p].or += n,
+            Bourse::Cache => self.cache += n,
         }
     }
     /// Tout l'or du jeu passe par ici : rien ne se crée, rien ne se perd.
@@ -558,6 +569,7 @@ impl Monde {
         self.lieux.iter().map(|l| l.or).sum::<i64>()
             + self.maisons.iter().map(|m| m.or).sum::<i64>()
             + self.personnes.iter().map(|p| p.or).sum::<i64>()
+            + self.cache
     }
 
     pub fn placer(&mut self, p: Pid, l: Lid) {

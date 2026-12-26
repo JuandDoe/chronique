@@ -24,7 +24,9 @@ impl Sol {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir, Grenier }
+pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir, Grenier,
+    /// Une tente au bord d'une route.
+    Camp }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Zone { pub x: i32, pub y: i32, pub l: i32, pub h: i32 }
@@ -179,6 +181,16 @@ impl Plan {
         p.sorties = vec![(l, pour_l), (m, pour_m)];
         for t in [w.lieux[l].terrain, w.lieux[m].terrain] { p.planter(&mut a, t); }
         p
+    }
+
+    /// Une tente à l'écart du chemin, là où l'on peut encore venir à pied.
+    pub fn camper(&mut self) {
+        let z = (11..40).flat_map(|r| [(r, r), (-r, r), (r, -r), (-r, -r), (r, 0), (0, r), (-r, 0), (0, -r)]).map(|(dx, dy)| Zone { x: CENTRE.0 + dx - 2, y: CENTRE.1 + dy - 1, l: 4, h: 3 })
+            .find(|z| z.x > 6 && z.y > 6 && z.x + z.l < COTE - 6 && z.y + z.h < COTE - 6 && z.large(5).cases().all(|c| self.sol(c) != Sol::Chemin)
+                && { let c = (z.x + z.l / 2, z.y + z.h / 2); self.praticable(c).is_some_and(|k| self.chemin(self.sorties[0].1, k).is_some()) });
+        let Some(z) = z else { return };
+        for c in z.large(2).cases() { self.degager(c); }
+        self.batir(Usage::Camp, z);
     }
 
     /// La même route, avec une clairière au milieu : de quoi se battre à trente.

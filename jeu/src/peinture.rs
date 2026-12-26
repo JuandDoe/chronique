@@ -113,7 +113,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte) {
     let couleur = match b.usage {
         Usage::Logis => meler([0.52, 0.41, 0.24], [0.62, 0.50, 0.30], hachage(b.zone.x, b.zone.y)),
         Usage::Taverne => [0.56, 0.27, 0.18], Usage::Forge => [0.31, 0.32, 0.35], Usage::Atelier => [0.44, 0.31, 0.20],
-        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22],
+        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Camp => [0.50, 0.46, 0.34],
     };
     let couche = l >= h;
     let f = FIN as f32;

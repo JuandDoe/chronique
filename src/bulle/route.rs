@@ -119,6 +119,7 @@ impl Bulle {
         let (avec, _) = self.quitter();
         self.route = Some((self.lieu, vers));
         self.plan = Plan::route(&self.w, self.lieu, vers);
+        self.dresser_le_camp();
         self.scene += 1;
         self.poser(avec, vers);
         let c = self.plan.chemin(self.plan.sorties[0].1, self.plan.sorties[1].1).and_then(|t| t.get(t.len() / 2).copied()).unwrap_or(CENTRE);
@@ -131,6 +132,7 @@ impl Bulle {
         let (mut avec, suiveurs) = self.quitter();
         self.route = Some((de, vers));
         self.plan = Plan::route(&self.w, de, vers);
+        self.dresser_le_camp();
         self.scene += 1;
         if suiveurs.is_empty() { self.marche(de, vers, &mut avec); }
         self.poser(avec, de);
@@ -160,6 +162,7 @@ impl Bulle {
         self.noter(t);
         self.conclure_l_escorte();
         self.reconnaitre();
+        self.etre_reconnu();
     }
 
     /// Dresse le village où l'on est, avec tous ses habitants à leur affaire. Ceux qu'on dirige sont posés à part.
@@ -187,6 +190,7 @@ impl Bulle {
             self.partir(i);
         }
         let milieu = trajet[trajet.len() / 2];
+        if self.alea.pct(50) && self.etre_traque() { return; }
         let piste = self.sur_la_piste();
         // Une mule chargée se voit de loin.
         let tentant = if self.commerce.charge() >= 6 { 62 } else { 99 };

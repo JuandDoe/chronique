@@ -107,9 +107,9 @@ const TOUCHES: &str = "LES TOUCHES
 Clic droit : aller, parler, entrer. Un bout de route mène ailleurs.
 Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
 F : attaquer.   G : garde.   B : panser.   E : fouiller, ou équiper un des tiens.
-R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
+K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
-N : bâtir. Au bord d'une route, fonder un hameau ; chez toi, l'agrandir.
+N : bâtir. Au bord d'une route, un hameau ou un camp ; chez toi, l'agrandir.
 J : le don, si tu le portes. Chaque fois, il te prend des années.
 M : la carte.   L : le récit de ta vie.   F9 : les parties.
 Espace : pause.   1 2 3 : vitesse.   C : revenir sur toi.   Molette : zoom.
@@ -207,7 +207,7 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
         c.spawn((Decor, Lueur, Sprite { image: f.halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
     for (n, t) in b.plan.batiments.iter().enumerate() {
-        let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Grenier => "Grenier", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
+        let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Grenier => "Grenier", Usage::Camp => "Ton camp", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
         let z = t.zone;
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
         c.spawn((Decor, Text2d::new(nom), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.85)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.42))));
@@ -465,7 +465,7 @@ fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: R
     // Sans viser personne, on frappe celui qui nous menace ou nous attaque.
     if vise.is_none() && t.just_pressed(KeyCode::KeyF) && let Some(q) = p.b.menace() { p.b.ordonner(Ordre::Attaquer(q)); }
     if let Some(q) = vise {
-        for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, if p.b.bande.contains(&q) && !p.b.a_terre(q) { Ordre::Equiper(q) } else { Ordre::Fouiller(q) }), (KeyCode::KeyR, Ordre::Engager(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
+        for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, if p.b.bande.contains(&q) && !p.b.a_terre(q) { Ordre::Equiper(q) } else { Ordre::Fouiller(q) }), (KeyCode::KeyR, Ordre::Engager(q)), (KeyCode::KeyK, Ordre::Detrousser(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
     }
 }
 

@@ -13,7 +13,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 ## Règles à ne pas casser
 
 1. **Même graine, même monde.** Tout hasard passe par `alea` (l'histoire) ou `verbe` (les tournures). L'ordre d'une `HashMap` ne doit jamais influencer un résultat.
-2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`.
+2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`.
 3. **Un mort n'agit pas**, et une cause précède toujours son effet. Chaque événement cite ses causes : c'est le cœur du projet.
 4. **Index justes** : déplacer par `placer()`, changer de maison par `affilier()`.
 5. **Mariages, amours et liaisons à partir de 18 ans.** Dans la bulle, personne ne frappe un enfant.
@@ -43,6 +43,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/bande.rs` | ceux qui nous suivent : recruter, équiper, disputes, vieux comptes, escortes |
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/commerce.rs` | les denrées, leurs prix, la charge et la mule |
+| `src/bulle/hors_la_loi.rs`, `src/sim/hors_la_loi.rs` | détrousser, forcer une porte, le camp ; le prix d'une tête et les chasseurs de primes |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |

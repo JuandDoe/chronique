@@ -6,6 +6,7 @@ mod genese;
 pub(crate) mod hameau;
 mod intrigue;
 mod haut_siege;
+mod hors_la_loi;
 mod liens;
 mod magie;
 mod pouvoir;
@@ -20,6 +21,7 @@ pub use bataille::Champ;
 pub use genese::creer;
 
 use crate::modele::*;
+pub(crate) use hors_la_loi::AFFICHE;
 use std::collections::BTreeSet;
 
 // Jetons résolus à l'export : lien Obsidian, ou texte simple.

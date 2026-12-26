@@ -62,6 +62,7 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | clic gauche | regarder quelqu'un |
 | `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
 | `F` | attaquer la personne visée, ou l'achever si elle est à terre |
+| `K` | détrousser la personne visée |
 | `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour, `H` leur dit d'attendre ou de suivre |
 | `P` | payer ce qu'on exige de toi |
 | clic droit sur un bâtiment | voir ce qui s'y propose ; les chiffres choisissent |
@@ -69,7 +70,7 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
 | `J` | appeler le don, si tu le portes |
-| `N` | bâtir là où tu te tiens : un hameau au bord d'une route, puis tout le reste |
+| `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
 | `G`, `X` | se mettre en garde, tout arrêter |
 | `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
@@ -85,6 +86,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 **La route.** Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
 
 **Le commerce.** Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et fourrures. Le prix dépend du pays, de la distance, des guerres, des pestes et de ce qui reste vraiment dans les greniers ; trop vendre au même endroit le fait tomber. On porte peu sur le dos, une mule porte douze ballots, mais elle ralentit et se voit de loin. Battu, tu perds tout. Du grain vendu à un village affamé le nourrit pour de bon, et il s'en souvient.
+
+**Hors la loi.** `K` exige la bourse de quelqu'un : il paie, ou il se bat. La nuit, une porte close peut se forcer. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
 
 **Les affaires des autres.** Parle aux gens. Ils te confient des lettres, des vengeances et des noms de meurtriers, et tout cela est vrai dans la chronique. Tu peux tenir parole, prévenir l'autre camp, vendre ton silence ou dénoncer au manoir. Là, tu peux aussi servir une maison et finir chevalier. Ou souffler sur la colère d'un village, jusqu'à la révolte.
 

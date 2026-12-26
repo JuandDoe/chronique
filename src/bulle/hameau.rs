@@ -20,9 +20,13 @@ impl Bulle {
         if !self.tranquille(i) || self.menace().is_some() { return self.noter("Ce n'est pas le moment.".into()); }
         if let Some((a, b)) = self.route {
             let nom = |l: Lid| self.w.lieux[l].nom.clone();
+            let maquis = self.choix_du_maquis();
+            if let (Some(_), Some(m)) = (self.mon_hameau(), maquis.clone()) { return self.proposer("Le bord de la route".into(), "Des arbres, et personne.".into(), vec![m]); }
             if let Some(l) = self.mon_hameau() { return self.noter(format!("Tu as déjà {}. C'est assez d'ouvrage pour une vie.", nom(l))); }
             if let Some(&l) = [a, b].iter().find(|&&l| self.w.lieux[l].hameau.is_some()) { return self.noter(format!("Trop près : il y a déjà {} sur cette route.", nom(l))); }
-            return self.proposer("Le bord de la route".into(), "De l'herbe, de l'eau pas loin, et personne.".into(), vec![("planter un piquet, monter une cabane, et rester : fonder un hameau".into(), FONDER, Offre::Fonder)]);
+            let mut v = vec![("planter un piquet, monter une cabane, et rester : fonder un hameau".to_string(), FONDER, Offre::Fonder)];
+            v.extend(maquis);
+            return self.proposer("Le bord de la route".into(), "De l'herbe, de l'eau pas loin, et personne.".into(), v);
         }
         if self.mon_hameau() != Some(self.lieu) { return self.noter("Cette terre n'est pas à toi. Le long d'une route, personne ne dirait rien.".into()); }
         let x = &self.w.lieux[self.lieu];
@@ -42,6 +46,8 @@ impl Bulle {
             Offre::Fonder => {
                 let Some((a, b)) = self.route else { return };
                 let vers = if a == ici { b } else { a };
+                // La tente devient une cabane.
+                if self.au_camp() { let n = self.w.cache; self.w.payer(Bourse::Cache, Bourse::Personne(moi), n); self.camp = None; }
                 let terrain = self.terrain();
                 let l = self.w.fonder_hameau(moi, ici, vers, terrain);
                 self.w.payer(Bourse::Lieu(ici), Bourse::Lieu(l), CAISSE);

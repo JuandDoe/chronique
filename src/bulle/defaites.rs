@@ -32,7 +32,8 @@ impl Bulle {
         let village = self.route.is_none();
         if let Some(d) = d.filter(|d| seul && self.w.vivant(d.par) && !self.guide(d.par)) {
             if d.affaire == Some(Affaire::Piller) && self.alea.pct(45) { return self.etre_enleve(d); }
-            if d.affaire == Some(Affaire::Justice) || village && d.commence && self.alea.pct(70) { return self.etre_jete_au_cachot(d); }
+            if d.affaire == Some(Affaire::Prime) { self.w.livrer(d.par, self.moi, self.lieu, cause); }
+            if matches!(d.affaire, Some(Affaire::Justice | Affaire::Prime)) || village && d.commence && self.alea.pct(70) { return self.etre_jete_au_cachot(d); }
         }
         if seul && self.alea.pct(70) {
             if village {
@@ -73,7 +74,9 @@ impl Bulle {
         self.commerce.perdre();
         if self.lieu != siege || self.route.is_some() { self.etre_emmene(siege); }
         let sang = self.w.a_du_sang_sur_les_mains(moi);
+        let tete = self.w.prix_de_sa_tete(moi);
         let (mois, somme) = if sang { (18, 40) } else { (4, 12) };
+        let (mois, somme) = (mois.max((tete / 4).min(24) as i32), somme.max(tete));
         let evt = self.w.emprisonner(moi, m, siege, cause);
         self.captif = Some(Captivite { geole: Geole::Cachot, par: self.w.decideur(m).or(d.map(|d| d.par)).unwrap_or(moi), mois, somme, evt });
         self.garder_captif();
@@ -136,7 +139,7 @@ impl Bulle {
         let Some(k) = self.captif else { return };
         let (moi, nom) = (self.moi, self.w.nom(k.par));
         match o {
-            Offre::Racheter => { self.noter("La grille s'ouvre. L'or a parlé.".into()); self.liberer(); }
+            Offre::Racheter => { self.noter("La grille s'ouvre. L'or a parlé.".into()); self.w.solder_sa_tete(moi, self.lieu); self.liberer(); }
             Offre::Purger => {
                 for _ in 0..k.mois { self.tic += JOUR; self.mois(); if self.captif.is_none() || !self.w.vivant(moi) { break; } }
                 if k.geole == Geole::Brigands && self.w.vivant(moi) {
@@ -157,6 +160,7 @@ impl Bulle {
                     return self.noter("Une main te rattrape par le col. Des coups, et deux mois de plus.".into());
                 }
                 self.w.s_evader(moi, k.par, self.lieu, k.evt);
+                if k.geole == Geole::Cachot { self.w.mettre_a_prix(moi, k.evt, 10); }
                 self.liberer();
                 self.noter("Le verrou cède, ou la corde. Tu cours sans te retourner.".into());
                 self.eloigner();
@@ -199,6 +203,7 @@ impl Bulle {
         self.captif = Some(k);
         self.comptoir = None;
         if k.mois > 0 { return; }
+        if k.geole == Geole::Cachot { self.w.solder_sa_tete(self.moi, self.lieu); }
         self.noter(match k.geole { Geole::Cachot => "On te rend la lumière du jour.".into(), Geole::Brigands => "Ils te laissent partir. L'un d'eux te tape même sur l'épaule.".into() });
         self.liberer();
     }

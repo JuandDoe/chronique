@@ -17,6 +17,7 @@ impl Denree {
     pub fn nom(self) -> &'static str { match self { Denree::Grain => "grain", Denree::Sel => "sel", Denree::Fer => "fer", Denree::Drap => "drap", Denree::Fourrures => "fourrures" } }
     fn du(self) -> &'static str { match self { Denree::Fourrures => "des", _ => "du" } }
     fn base(self) -> i64 { match self { Denree::Grain => 4, Denree::Sel => 7, Denree::Fer => 10, Denree::Drap => 12, Denree::Fourrures => 14 } }
+    pub(super) fn de(t: Terrain) -> Denree { Denree::TOUTES.into_iter().find(|d| d.pays() == t).unwrap_or(Denree::Grain) }
     /// Là où on le trouve.
     fn pays(self) -> Terrain { match self { Denree::Grain => Terrain::Plaine, Denree::Sel => Terrain::Cote, Denree::Fer => Terrain::Montagne, Denree::Drap => Terrain::Vallee, Denree::Fourrures => Terrain::Foret } }
 }

@@ -22,6 +22,8 @@ impl Bulle {
         let mots = match g.affaire {
             Affaire::Piller if g.somme == 0 => "« Pas d'or ? Alors les ballots. Pose, et recule. »".into(),
             Affaire::Piller => "« La bourse, et on se quitte bons amis. »".into(),
+            Affaire::Justice if !w.a_du_sang_sur_les_mains(self.moi) => "« On te cherche. Ce que tu dois, ou les coups. »".into(),
+            Affaire::Prime => format!("« Ta tête vaut {}. Paie autant, et je ne t'ai jamais vu{}. »", pieces(w.prix_de_sa_tete(self.moi)), w.e(self.moi)),
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
             _ => match w.pire_contre(g.gens[0], self.moi) { Some(s) => format!("« Tu te souviens ? {}. Moi, je n'ai jamais oublié. »", majuscule(&Plume::new(w).texte(&s.motif, false))), None => "« Toi et moi, on a un compte à régler. »".into() },
         };
@@ -36,11 +38,13 @@ impl Bulle {
     /// Les gardes de ce lieu courent après le joueur.
     pub(super) fn donner_l_alarme(&mut self, evt: Eid) {
         let gens: Vec<Pid> = self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.personnes[p].metier == Metier::Chevalier && self.w.adulte(p) && !self.guide(p) && self.libre(p)).take(3).collect();
-        if gens.is_empty() { return; }
+        // Sans gardes, il reste les gens d'ici qui n'ont pas froid aux yeux.
+        let gens = if gens.is_empty() { self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.adulte(p) && self.w.age(p) < 55 && self.w.personnes[p].maison.is_none() && self.w.personnes[p].traits.courage > 62 && !self.guide(p) && self.libre(p)).take(2).collect() } else { gens };
+        if gens.is_empty() || self.groupe.is_some() { return; }
         let s = self.sortie_vers(self.lieu);
         for &p in &gens { self.faire_venir(p, s); let i = self.indice(p).unwrap(); self.corps[i].dedans = None; }
         self.noter("On crie derrière toi. Les gardes arrivent !".into());
-        self.ouvrir(Groupe { gens, affaire: Affaire::Justice, cible: self.moi, evt, somme: 30, etat: Etat::Vient, fin: self.tic + 90 * TICS_PAR_SECONDE, aide: false });
+        self.ouvrir(Groupe { gens, affaire: Affaire::Justice, cible: self.moi, evt, somme: self.w.prix_de_sa_tete(self.moi).max(20), etat: Etat::Vient, fin: self.tic + 90 * TICS_PAR_SECONDE, aide: false });
     }
     pub(super) fn guide(&self, p: Pid) -> bool { p == self.moi || self.bande.contains(&p) || self.escorte.is_some_and(|x| x.qui == p) }
     /// p et ceux qui se battent à ses côtés.
@@ -48,7 +52,7 @@ impl Bulle {
         if self.guide(p) { return self.les_miens().into_iter().chain(self.escorte.map(|x| x.qui)).collect(); }
         match &self.groupe { Some(g) if g.gens.contains(&p) => g.gens.clone(), _ => vec![p] }
     }
-    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice) && g.cible == b && g.gens.contains(&a)) }
+    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime) && g.cible == b && g.gens.contains(&a)) }
 
     // ---------- Arriver ----------
 
@@ -80,8 +84,36 @@ impl Bulle {
         let l = self.w.personnes[gens[0]].lieu;
         let s = self.sortie_vers(l);
         for &p in &gens { self.faire_venir(p, s); }
-        let somme = match v.affaire { Affaire::Justice => 20, Affaire::Venger => 25, _ => 0 };
+        if v.affaire == Affaire::Prime { self.recruter_des_chasseurs(&mut gens, l, s); }
+        let tete = self.w.prix_de_sa_tete(self.moi);
+        let somme = match v.affaire { Affaire::Justice => tete.max(20), Affaire::Prime => tete.max(5), Affaire::Venger => 25, _ => 0 };
         self.ouvrir(Groupe { gens, affaire: v.affaire, cible: self.moi, evt: v.evt, somme, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
+    }
+
+    /// Pour une grosse somme, on ne vient pas seul.
+    fn recruter_des_chasseurs(&mut self, gens: &mut Vec<Pid>, l: Lid, s: usize) {
+        let n = (self.w.prix_de_sa_tete(self.moi) / 30).min(2) as usize;
+        let mut v: Vec<Pid> = self.w.par_lieu[l].iter().copied().filter(|&p| p != gens[0] && self.w.adulte(p) && self.w.age(p) < 50 && self.w.personnes[p].maison.is_none() && self.w.personnes[p].traits.courage > 50 && !self.guide(p) && self.libre(p)).collect();
+        v.sort_by_key(|&p| (std::cmp::Reverse(self.w.personnes[p].traits.armes), p));
+        for p in v.into_iter().take(n) { self.faire_venir(p, s); gens.push(p); }
+        for &p in gens.iter() { let i = self.indice(p).unwrap(); if self.corps[i].arme.vaut() < Arme::Gourdin.vaut() { self.corps[i].arme = Arme::Gourdin; } self.corps[i].degaine = true; }
+    }
+
+    /// Sur une route ou au camp : un chasseur de primes nous a suivis jusque-là.
+    pub(super) fn etre_traque(&mut self) -> bool {
+        let Some(n) = self.w.visites.iter().position(|v| v.affaire == Affaire::Prime) else { return false };
+        let v = self.w.visites.remove(n);
+        if !self.w.vivant(v.qui) || self.guide(v.qui) || self.groupe.is_some() || !self.libre(v.qui) { return false; }
+        let Some(i) = self.indice(self.moi) else { return false };
+        let c = self.case(i);
+        self.placer_sur(v.qui, (c.0 + if c.0 > CENTRE.0 { -14 } else { 14 }, c.1 + if c.1 > CENTRE.1 { -8 } else { 8 }));
+        let mut gens = vec![v.qui];
+        let l = self.w.personnes[v.qui].lieu;
+        self.recruter_des_chasseurs(&mut gens, l, 0);
+        for (k, &p) in gens.iter().enumerate().skip(1) { let ici = self.case(self.indice(gens[0]).unwrap()); let j = self.indice(p).unwrap(); let c = self.plan.praticable((ici.0 + 2 * k as i32, ici.1 + 1)).unwrap_or(ici); (self.corps[j].x, self.corps[j].y) = Self::repere(p, c); }
+        self.noter("On a suivi tes traces.".into());
+        self.ouvrir(Groupe { gens, affaire: Affaire::Prime, cible: self.moi, evt: v.evt, somme: self.w.prix_de_sa_tete(self.moi).max(5), etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
+        true
     }
 
     /// Des gens de ce lieu, pauvres ou sans scrupules, prennent un gourdin et la route.
@@ -209,6 +241,12 @@ impl Bulle {
         self.querelles.push(Querelle::new(g.gens.clone(), self.camp(g.cible), g.evt));
         if g.cible == moi {
             if g.affaire == Affaire::Piller {
+                // Entre gens du même métier, on se salue.
+                if self.w.prix_de_sa_tete(moi) >= 30 && self.alea.pct(60) {
+                    self.parole = Some((a, "« Toi, je te connais. Passe. On n'a rien vu. »".into(), self.tic));
+                    self.querelles.pop();
+                    return self.clore(g);
+                }
                 g.somme = self.w.personnes[moi].or;
                 if g.somme == 0 && self.commerce.cargaison.is_empty() {
                     self.parole = Some((a, "« Rien ? Garde ta misère, on trouvera mieux. »".into(), self.tic));
@@ -217,7 +255,7 @@ impl Bulle {
                     return Some(g);
                 }
             }
-            self.noter(match g.affaire { Affaire::Justice => format!("{nom} vient te demander des comptes."), Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)), _ => format!("{nom} et sa bande t'entourent.") });
+            self.noter(match g.affaire { Affaire::Justice => format!("{nom} vient te demander des comptes."), Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)), Affaire::Prime => format!("{nom} vient pour ta tête."), _ => format!("{nom} et sa bande t'entourent.") });
             self.alerte = self.tic;
             g.etat = Etat::Attend(self.tic + REPONSE);
             return Some(g);
@@ -262,6 +300,7 @@ impl Bulle {
         self.w.payer(Bourse::Personne(moi), vers, g.somme);
         if g.affaire == Affaire::Venger { self.w.acheter_la_paix(a, moi, g.somme, g.evt); }
         self.querelles.retain(|q| q.evt != g.evt);
+        if g.affaire == Affaire::Justice { self.w.solder_sa_tete(moi, self.lieu); }
         if g.somme == 0 { if let Some(t) = self.piller_la_cargaison() { self.noter(format!("Ils emportent {t}.")); } self.groupe = self.clore(g); return; }
         self.noter(format!("Tu paies {} pièce{} d'or.", g.somme, if g.somme > 1 { "s" } else { "" }));
         self.groupe = self.clore(g);

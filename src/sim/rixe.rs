@@ -34,7 +34,7 @@ impl Monde {
             let c = self.rumeur(Sujet::Meurtre { tueur: x, victime: v }, true, e, None, if temoins.is_empty() { "personne n'a rien vu" } else { "tout s'est passé devant témoins" }.into());
             self.apprendre(x, c, None);
             for &q in temoins { self.apprendre(q, c, None); }
-            if !temoins.is_empty() { self.reputer(x, Renom::Cruel, 50, e); }
+            if !temoins.is_empty() { self.reputer(x, Renom::Cruel, 50, e); if self.joue(x) { self.mettre_a_prix(x, e, 30); } }
             // Quelqu'un d'honnête ira le dire.
             if self.joue(x) {
                 let juste = temoins.iter().copied().filter(|&q| self.adulte(q) && self.vivant(q) && self.personnes[q].traits.honneur > 45).max_by_key(|&q| (self.personnes[q].traits.honneur, q));
@@ -87,6 +87,7 @@ impl Monde {
             Affaire::Piller => ("visite_piller", Genre::Affront, format!("Des brigands {}", al(l))),
             Affaire::Venger => ("visite_venger", Genre::Affront, format!("{} retrouve {}", tp(a), tp(b))),
             Affaire::Justice => ("visite_justice", Genre::Proces, format!("On vient chercher {}", tp(b))),
+            Affaire::Prime => ("visite_prime", Genre::Affront, format!("{} veut la tête {}", tp(a), dp(b))),
             Affaire::Remercier => ("visite_remercier", Genre::Reconciliation, format!("{} n'a pas oublié {}", tp(a), tp(b))),
         };
         let mut causes: Vec<Eid> = cause.into_iter().collect();

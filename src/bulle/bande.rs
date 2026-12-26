@@ -2,9 +2,6 @@
 
 use super::*;
 
-/// Au-delà, on ne nourrit plus tout le monde.
-const NOMBRE: usize = 4;
-
 /// Quelqu'un qu'on a promis de mener sain et sauf.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Escorte { pub qui: Pid, pub de: Lid, pub vers: Lid, pub somme: i64 }
@@ -20,7 +17,7 @@ impl Bulle {
         let (w, moi) = (&self.w, self.moi);
         let (x, op) = (&w.personnes[q], w.opinion(q, moi));
         if !w.adulte(q) { return "« Ma mère ne voudrait pas. »".into(); }
-        if self.bande.len() >= NOMBRE { return "« Vous êtes déjà assez nombreux pour faire peur aux poules. »".into(); }
+        if self.bande.len() >= self.places() { return "« Vous êtes déjà assez nombreux pour faire peur aux poules. »".into(); }
         if x.maison.is_some() { return "« Me mettre à ton service ? Tu as de l'esprit. »".into(); }
         if w.age(q) > 60 { return "« À mon âge ? Mes jambes ne suivraient pas. »".into(); }
         if let Some(&o) = self.bande.iter().find(|&&o| w.opinion(q, o) <= -40) { return format!("« Marcher à côté {} ? Jamais. »", de(&w.nom(o))); }
