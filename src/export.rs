@@ -15,10 +15,11 @@ pub type Pages = BTreeMap<String, String>;
 
 pub struct Plume<'a> {
     w: &'a Monde,
-    pages_p: Vec<String>,
-    pages_e: Vec<Option<String>>,
-    suites: Vec<Vec<Eid>>,
+    index: std::cell::OnceCell<Index>,
 }
+
+/// Le nom des pages et les suites de chaque événement. Relire toute la chronique coûte cher : on ne le fait que si un lien en a besoin.
+struct Index { p: Vec<String>, e: Vec<Option<String>>, suites: Vec<Vec<Eid>> }
 
 pub fn majuscule(s: &str) -> String {
     let mut c = s.chars();
@@ -42,7 +43,10 @@ fn article(nom: &str, prep: &str) -> (String, String) {
 }
 
 impl<'a> Plume<'a> {
-    pub fn new(w: &'a Monde) -> Self {
+    pub fn new(w: &'a Monde) -> Self { Plume { w, index: std::cell::OnceCell::new() } }
+    fn index(&self) -> &Index { self.index.get_or_init(|| self.indexer()) }
+    fn indexer(&self) -> Index {
+        let w = self.w;
         let mut vus = HashSet::new();
         let mut unique = |base: String| {
             let mut n = base.clone();
@@ -53,16 +57,15 @@ impl<'a> Plume<'a> {
         };
         for l in &w.lieux { unique(l.nom.clone()); }
         for m in 0..w.maisons.len() { unique(format!("Maison {}", w.nom_maison(m))); }
-        let pages_p = (0..w.personnes.len()).map(|p| unique(format!("{} {}", w.nom(p), an(w.personnes[p].naissance)))).collect();
-        let mut s = Plume { w, pages_p, pages_e: vec![], suites: vec![vec![]; w.evts.len()] };
-        let pages: Vec<Option<String>> = (0..w.evts.len()).map(|e| {
-            (w.evts[e].poids >= SEUIL_PAGE).then(|| unique(nom_fichier(&format!("{} {}", an(w.evts[e].date), majuscule(&s.texte(&w.evts[e].titre, false))))))
+        let p: Vec<String> = (0..w.personnes.len()).map(|p| unique(format!("{} {}", w.nom(p), an(w.personnes[p].naissance)))).collect();
+        let mut suites = vec![vec![]; w.evts.len()];
+        let pages_e: Vec<Option<String>> = (0..w.evts.len()).map(|e| {
+            (w.evts[e].poids >= SEUIL_PAGE).then(|| unique(nom_fichier(&format!("{} {}", an(w.evts[e].date), majuscule(&self.texte(&w.evts[e].titre, false))))))
         }).collect();
-        s.pages_e = pages;
         for (i, e) in w.evts.iter().enumerate() {
-            for &c in &e.causes { s.suites[c].push(i); }
+            for &c in &e.causes { suites[c].push(i); }
         }
-        s
+        Index { p, e: pages_e, suites }
     }
 
     /// Le nom d'une relique, avec un lien vers son histoire.
@@ -89,21 +92,23 @@ impl<'a> Plume<'a> {
             let f = i + r[i..].find('}').expect("jeton fermé");
             let (k, n) = r[i + 1..f].split_once(':').expect("jeton valide");
             let n: usize = n.parse().expect("identifiant");
+            // Sans liens, pas besoin de savoir comment les pages s'appellent.
+            let page = |n: usize| if liens { self.index().p[n].as_str() } else { "" };
             let l = |page: &str, nom: &str| if !liens { nom.to_string() } else if page == nom { format!("[[{page}]]") } else { format!("[[{page}|{nom}]]") };
             match k {
-                "p" => o.push_str(&l(&self.pages_p[n], &self.w.nom(n))),
-                "f" => o.push_str(&l(&self.pages_p[n], &self.w.personnes[n].prenom)),
+                "p" => o.push_str(&l(page(n), &self.w.nom(n))),
+                "f" => o.push_str(&l(page(n), &self.w.personnes[n].prenom)),
                 "df" => {
                     let nom = &self.w.personnes[n].prenom;
                     let d = de(nom);
                     o.push_str(&d[..d.len() - nom.len()]);
-                    o.push_str(&l(&self.pages_p[n], nom));
+                    o.push_str(&l(page(n), nom));
                 }
                 "dp" => {
                     let nom = self.w.nom(n);
                     let d = de(&nom);
                     o.push_str(&d[..d.len() - nom.len()]);
-                    o.push_str(&l(&self.pages_p[n], &nom));
+                    o.push_str(&l(page(n), &nom));
                 }
                 "l" => {
                     let nom = &self.w.lieux[n].nom;
@@ -138,7 +143,7 @@ impl<'a> Plume<'a> {
 
     fn lien_evt(&self, e: Eid) -> String {
         let t = self.titre(e);
-        match &self.pages_e[e] {
+        match &self.index().e[e] {
             Some(p) => format!("[[{p}|{t}]]"),
             None => format!("[[{} Annales#^e{e}|{t}]]", an(self.w.evts[e].date)),
         }
@@ -314,7 +319,7 @@ impl<'a> Plume<'a> {
             let mut vus = BTreeSet::new();
             self.arbre(&mut o, e, 0, &mut vus);
         }
-        let s = &self.suites[e];
+        let s = &self.index().suites[e];
         if !s.is_empty() {
             o.push_str("\n## Ce qui en a découlé\n\n");
             for &x in s.iter().take(25) {
@@ -587,7 +592,7 @@ impl<'a> Plume<'a> {
         }
         for p in 0..w.personnes.len() {
             let d = match w.personnes[p].maison { Some(m) => format!("maisons/{}/membres", w.nom_maison(m)), None => "personnages".into() };
-            poser(format!("{d}/{}.md", self.pages_p[p]), self.page_personne(p));
+            poser(format!("{d}/{}.md", self.index().p[p]), self.page_personne(p));
         }
         for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
         poser("Reliques.md".into(), self.page_reliques());
@@ -596,12 +601,12 @@ impl<'a> Plume<'a> {
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();
         for e in 0..w.evts.len() {
             annees.entry(an(w.evts[e].date)).or_default().push(e);
-            if let Some(p) = &self.pages_e[e] { poser(format!("evenements/{}/{p}.md", an(w.evts[e].date)), self.page_evt(e)); }
+            if let Some(p) = &self.index().e[e] { poser(format!("evenements/{}/{p}.md", an(w.evts[e].date)), self.page_evt(e)); }
         }
         for (a, v) in &annees {
             let mut t = format!("---\ntype: annales\nan: {a}\n---\n# L'an {a}\n\n");
             for &e in v {
-                match &self.pages_e[e] {
+                match &self.index().e[e] {
                     Some(_) => { let _ = writeln!(t, "- *{}* : **{}**\n", date_txt(w.evts[e].date), self.lien_evt(e)); }
                     None => {
                         let _ = write!(t, "- *{}* : {}", date_txt(w.evts[e].date), self.texte(&w.evts[e].texte, true));

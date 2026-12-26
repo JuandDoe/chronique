@@ -27,10 +27,10 @@ impl Monde {
             let p = (8 - plein.clamp(0, 100) * 6 / 100).max(2);
             p + if recent(Genre::Famine, 12) { 4 } else { 0 } + if self.isole(l) { 3 } else { 0 }
         } else {
-            let loin = self.lieux.iter().filter(|y| y.hameau.is_none() && y.terrain == d.pays()).map(|y| (((y.x - x.x).pow(2) + (y.y - x.y).pow(2)) as u32).isqrt() as i64).min().unwrap_or(300);
+            let loin = x.loin[d as usize].get_or_init(|| self.lieux.iter().filter(|y| y.hameau.is_none() && y.terrain == d.pays()).map(|y| (((y.x - x.x).pow(2) + (y.y - x.y).pow(2)) as u32).isqrt() as i64).min().unwrap_or(300));
             // Les saisons et les modes : chaque lieu, chaque année, un peu autrement.
             let mode = ((self.date / 12) as i64 * 7 + l as i64 * 13 + d as i64 * 5) % 5 * 5 - 10;
-            d.base() * (60 + (loin / 4).min(80) + mode) / 100
+            d.base() * (60 + (*loin / 4).min(80) + mode) / 100
         };
         if d == Denree::Fer && self.en_guerre(x.proprietaire) { p += 4; }
         if d == Denree::Sel && recent(Genre::Peste, 18) { p += 4; }

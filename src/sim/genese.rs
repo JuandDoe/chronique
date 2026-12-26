@@ -76,7 +76,7 @@ impl Monde {
             self.lieux.push(Lieu {
                 nom: nom.to_string(), terrain, x, y, voisins: vec![], proprietaire: 0,
                 fertilite: f, fertilite_base: f, peuple, grenier: peuple / 2, gibier: 40, or: peuple / 4,
-                mine: false, colere: 10, malheur: None, neige: None, ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
+                mine: false, colere: 10, malheur: None, neige: None, loin: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
             });
         }
         for i in 0..n {

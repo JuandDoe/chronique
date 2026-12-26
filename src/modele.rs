@@ -377,6 +377,8 @@ pub enum Terrain {
 }
 
 pub struct Lieu {
+    /// La distance au pays de chaque denrée, calculée une fois : les villages ne bougent pas.
+    pub loin: [std::sync::OnceLock<i64>; 5],
     pub nom: String,
     pub terrain: Terrain,
     pub x: i32,

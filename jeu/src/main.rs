@@ -334,7 +334,7 @@ fn dessiner(
         t.translation = ici.extend(if couche { 9.0 } else { 10.0 });
         if cap != (0, 0) { t.rotation = t.rotation.slerp(Quat::from_rotation_z((-cap.1 as f32).atan2(cap.0 as f32) - std::f32::consts::FRAC_PI_2), 0.2); }
         t.scale = Vec3::splat(CARRURE * (0.55 + 0.45 * (p.b.w.age(s.qui).min(17) as f32 / 17.0)));
-        *v = if dedans { Visibility::Hidden } else { Visibility::Inherited };
+        v.set_if_neq(if dedans { Visibility::Hidden } else { Visibility::Inherited });
         for e in enfants.iter() {
             if let Ok((piece, mut m, mut mv)) = pieces.get_mut(e) {
                 let vu = match piece {
@@ -368,7 +368,7 @@ fn dessiner(
                         !couche && !p.b.vise(s.qui) && if poing { c.en_combat() || arme != Arme::Poings } else if garde { outil.is_none() && arme == Arme::Epee && p.b.w.relique_de(s.qui, Chose::Lame).is_some() } else { arme != Arme::Poings }
                     }),
                 };
-                *mv = if vu { Visibility::Inherited } else { Visibility::Hidden };
+                mv.set_if_neq(if vu { Visibility::Inherited } else { Visibility::Hidden });
                 continue;
             }
             let Ok((mut n, mut nv, mut encre)) = noms.get_mut(e) else { continue };
@@ -379,7 +379,7 @@ fn dessiner(
             n.translation = (droit * Vec3::new(0.0, 11.0 / t.scale.x, 0.0)).with_z(60.0);
             let teinte = if p.b.hostile(s.qui) { Color::srgb(1.0, 0.45, 0.36) } else if p.b.bande.contains(&s.qui) { Color::srgb(0.62, 0.90, 0.58) } else if p.b.camp_adverse(s.qui) == Some(false) { Color::srgb(0.55, 0.78, 1.0) } else { Color::WHITE };
             if encre.0 != teinte { encre.0 = teinte; }
-            *nv = if s.qui == p.b.moi || p.b.hostile(s.qui) || p.b.camp_adverse(s.qui).is_some() || p.b.bande.contains(&s.qui) || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden };
+            nv.set_if_neq(if s.qui == p.b.moi || p.b.hostile(s.qui) || p.b.camp_adverse(s.qui).is_some() || p.b.bande.contains(&s.qui) || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden });
         }
         if s.qui == p.choisi.unwrap_or(p.b.mene) && !dedans { anneau.0.translation = ici.extend(5.0); la = true; }
     }
@@ -472,8 +472,10 @@ fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundC
     let s = p.b.corps_de(p.b.mene).map(|c| &c.sante);
     for (j, mut n, mut f) in &mut jauges {
         let part = s.map_or(0.0, |s| match MEMBRES.get(j.0) { Some(&m) => s.vie(m) as f32 / m.plein() as f32, None => s.sang as f32 / 1000.0 }).clamp(0.0, 1.0);
-        n.width = percent(part * 100.0);
-        f.0 = if j.0 == MEMBRES.len() { Color::srgb(0.72, 0.16, 0.14) } else { Color::srgb(0.85 - 0.40 * part, 0.30 + 0.38 * part, 0.28) };
+        let large = percent(part * 100.0);
+        if n.width != large { n.width = large; }
+        let k = if j.0 == MEMBRES.len() { Color::srgb(0.72, 0.16, 0.14) } else { Color::srgb(0.85 - 0.40 * part, 0.30 + 0.38 * part, 0.28) };
+        if f.0 != k { f.0 = k; }
     }
 }
 
@@ -584,7 +586,7 @@ fn eclairer(p: Res<Partie>, mut nuit: Single<&mut Sprite, With<Nuit>>, mut lueur
     nuit.color = Color::srgba(0.03 + 0.45 * or, 0.05 + 0.18 * or, 0.16, noir * if p.b.pieces.is_empty() { 0.78 } else { 0.42 } + or * 0.04);
     // Sans connaissance, on ne voit presque plus rien.
     if p.b.a_terre(p.b.moi) || !p.b.w.vivant(p.b.moi) { nuit.color = Color::srgba(0.07, 0.01, 0.02, 0.72); }
-    for (l, mut v) in &mut lueurs { *v = if noir > 0.5 && !p.b.pieces.contains(&l.0) { Visibility::Inherited } else { Visibility::Hidden }; }
+    for (l, mut v) in &mut lueurs { v.set_if_neq(if noir > 0.5 && !p.b.pieces.contains(&l.0) { Visibility::Inherited } else { Visibility::Hidden }); }
 }
 
 fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Local<Option<Option<Pid>>>, mut lue: Local<Option<usize>>, mut textes: Query<(&Ecrit, &mut Text, &ChildOf)>, mut cadres: Query<&mut Visibility>) {
@@ -645,7 +647,7 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             }
             Ecrit::Parole => b.parole.as_ref().filter(|x| b.tic - x.2 < 7 * TICS_PAR_SECONDE * VITESSES[p.vitesse] as u64).map_or(String::new(), |x| format!("{}\n{}", b.w.nom(x.0), x.1)),
         };
-        if let Ok(mut v) = cadres.get_mut(parent.parent()) { *v = if neuf.is_empty() { Visibility::Hidden } else { Visibility::Inherited }; }
+        if let Ok(mut v) = cadres.get_mut(parent.parent()) { v.set_if_neq(if neuf.is_empty() { Visibility::Hidden } else { Visibility::Inherited }); }
         if t.0 != neuf { t.0 = neuf; }
     }
 }

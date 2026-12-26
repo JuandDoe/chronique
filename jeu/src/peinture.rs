@@ -67,7 +67,11 @@ impl Toile {
 pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Image {
     let herbe = match terrain { Terrain::Plaine => [0.40, 0.46, 0.24], Terrain::Vallee => [0.34, 0.45, 0.25], Terrain::Cote => [0.45, 0.47, 0.31], Terrain::Montagne => [0.42, 0.43, 0.34], Terrain::Foret => [0.27, 0.37, 0.21] };
     let mut t = Toile::nue(0, 0, TAILLE, TAILLE);
-    for j in 0..TAILLE { for i in 0..TAILLE {
+    // Chaque pixel ne dépend que de sa place : les cœurs se partagent les lignes.
+    let bandes = std::thread::available_parallelism().map_or(4, |n| n.get()) as i32;
+    let par = (TAILLE + bandes - 1) / bandes;
+    std::thread::scope(|s| for (b, lignes) in t.d.chunks_mut((par * TAILLE) as usize).enumerate() { s.spawn(move || for (k, p) in lignes.iter_mut().enumerate() {
+        let (i, j) = (k as i32 % TAILLE, b as i32 * par + k as i32 / TAILLE);
         let (x, y) = (i as f32 / FIN as f32, j as f32 / FIN as f32);
         // On regarde le sol un peu à côté : les bords des chemins cessent d'être des carrés.
         let (dx, dy) = (bruit(x, y, 0.9) - 0.5, bruit(x + 77.0, y, 0.9) - 0.5);
@@ -93,8 +97,9 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
             let blanc = meler([0.80, 0.84, 0.90], [0.95, 0.96, 0.98], bruit(x, y, 3.5) * 0.7 + bruit(x, y, 0.8) * 0.3);
             meler(c, blanc, match sol { Sol::Chemin | Sol::Place | Sol::Puits => 0.12 + 0.62 * bruit(x + 31.0, y, 1.1), Sol::Champ => 0.80, Sol::Chantier => 0.55, _ => 0.90 + 0.10 * bruit(x, y, 1.7) })
         };
-        t.meler(i, j, eclairer(c, grain), 1.0);
-    } }
+        let c = eclairer(c, grain);
+        *p = [c[0], c[1], c[2], 1.0];
+    }); });
     if plan.sol(CENTRE) == Sol::Puits { puits(&mut t); }
     for b in plan.batiments.iter().filter(|b| b.usage != Usage::Ruine) { ombre(&mut t, b); }
     for b in &plan.batiments { interieur(&mut t, plan, b, desert || b.usage == Usage::Ruine); }
