@@ -149,7 +149,7 @@ impl Bulle {
         let (w, moi) = (&self.w, self.moi);
         let mut v = vec![("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser), ("rester terrés un mois, le temps qu'on t'oublie".into(), 0, Offre::Terrer)];
         if w.personnes[moi].or > 0 { v.push((format!("enterrer ton or : {}", pieces(w.personnes[moi].or)), 0, Offre::Enterrer)); }
-        if w.cache > 0 { v.push((format!("déterrer ton or : {}", pieces(w.cache)), 0, Offre::Deterrer)); }
+        if w.personnes[moi].cache > 0 { v.push((format!("déterrer ton or : {}", pieces(w.personnes[moi].cache)), 0, Offre::Deterrer)); }
         if let Some((a, b)) = self.route.filter(|_| self.bande.len() < self.places()) {
             let connu = w.prix_de_sa_tete(moi) >= 30;
             let mut n = 0;
@@ -170,7 +170,7 @@ impl Bulle {
             Offre::Coffre(b) => self.vider_le_coffre(b),
             Offre::Camper => {
                 let Some((a, b)) = self.route else { return };
-                if self.w.cache > 0 { return self.noter("Ton or est encore enterré à l'ancien camp.".into()); }
+                if self.w.personnes[moi].cache > 0 { return self.noter("Ton or est encore enterré à l'ancien camp.".into()); }
                 self.camp = Some(Camp { entre: (a.min(b), a.max(b)) });
                 self.dresser_le_camp();
                 self.scene += 1;
@@ -179,8 +179,8 @@ impl Bulle {
                 self.w.prendre_le_maquis(moi, l, if a == l { b } else { a });
                 self.noter("Une toile tendue entre deux arbres, un feu sans fumée. Ce n'est pas une maison, mais personne ne sait qu'elle est là.".into());
             }
-            Offre::Enterrer => { let n = self.w.personnes[moi].or; self.w.payer(Bourse::Personne(moi), Bourse::Cache, n); self.noter("Trois pas au nord du rocher, sous la mousse.".into()); }
-            Offre::Deterrer => { let n = self.w.cache; self.w.payer(Bourse::Cache, Bourse::Personne(moi), n); self.noter(format!("La terre te rend {}.", pieces(n))); }
+            Offre::Enterrer => { let n = self.w.personnes[moi].or; self.w.payer(Bourse::Personne(moi), Bourse::Cache(moi), n); self.noter("Trois pas au nord du rocher, sous la mousse.".into()); }
+            Offre::Deterrer => { let n = self.w.personnes[moi].cache; self.w.payer(Bourse::Cache(moi), Bourse::Personne(moi), n); self.noter(format!("La terre te rend {}.", pieces(n))); }
             Offre::Chasser => {
                 for _ in 0..4 * HEURE { self.tic(); if !self.indice(moi).is_some_and(|i| self.tranquille(i)) { return; } }
                 self.rassasier();
@@ -192,7 +192,7 @@ impl Bulle {
                 if !self.w.vivant(moi) { return; }
                 self.rassasier();
                 for p in self.les_miens() { if let Some(i) = self.indice(p) { self.corps[i].sante = self.corps[i].sante.refaite(); } }
-                if let Some(t) = &mut self.w.tete { t.somme = (t.somme - 2).max(1); }
+                if let Some(t) = self.w.tetes.iter_mut().find(|t| t.qui == moi) { t.somme = (t.somme - 2).max(1); }
                 self.noter("Un mois sous la toile. La pluie, la suie, et personne.".into());
                 if self.alea.pct(35) { self.etre_traque(); }
             }
@@ -223,7 +223,7 @@ impl Bulle {
         let h = self.heure().0;
         let chance = ((20 + n as i32).min(75) - self.w.savoir(self.moi, Savoir::Discretion) / 3).max(5) / if (7..20).contains(&h) { 1 } else { 4 };
         if !self.alea.pct(chance) { return; }
-        let e = self.w.tete.map_or(0, |t| t.evt);
+        let e = self.w.tete_de(self.moi).map_or(0, |t| t.evt);
         self.noter("Un garde te regarde deux fois.".into());
         self.donner_l_alarme(e);
     }

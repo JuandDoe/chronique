@@ -2,7 +2,7 @@
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::{couleurs, Plume}, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande}, sim, vivant::{empreinte, Vivant}};
+use chronique::{bulle::plan::Plan, export::{couleurs, Plume}, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande}, sim, vivant::{empreinte, Vivant}};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -68,6 +68,20 @@ fn verifier(w: &Monde) {
     }
     for e in w.evts.iter().filter(|e| e.genre == Genre::Mariage) {
         assert!(e.acteurs.iter().filter(|a| a.0 == Role::Acteur).all(|a| e.date - w.personnes[a.1].naissance >= 18 * 12), "graine {g} : {}", e.titre);
+    }
+    // Ni prisonnier ni brigand qui soit mort ou enfant ; une seule bande par route, et chacun n'a qu'une place.
+    for k in &w.captifs { assert!(w.vivant(k.qui) && w.adulte(k.qui) && w.captifs.iter().filter(|x| x.qui == k.qui).count() == 1 && w.bande_de(k.qui).is_none(), "graine {g} : captif {}", w.nom(k.qui)); }
+    for (i, b) in w.bandes.iter().enumerate() {
+        assert!(!b.gens.is_empty() && b.gens.iter().all(|&p| w.vivant(p) && w.adulte(p)), "graine {g} : une bande de morts ou d'enfants");
+        assert!(w.bandes.iter().skip(i + 1).all(|c| c.entre != b.entre && b.gens.iter().all(|p| !c.gens.contains(p))));
+    }
+    assert!(w.tetes.iter().all(|t| w.vivant(t.qui)), "graine {g} : on cherche un mort");
+    for e in w.evts.iter().filter(|e| [" frappe {", " détrousse {", "Un vol ", " au cachot ", " prend le maquis"].iter().any(|t| e.titre.contains(t))) {
+        assert!(e.acteurs.iter().all(|a| e.date - w.personnes[a.1].naissance >= 18 * 12), "graine {g} : un enfant dans {}", e.titre);
+    }
+    for (l, x) in w.lieux.iter().enumerate().filter(|x| x.1.hameau.is_some()) {
+        assert!(Plan::hameau(w, l, true).ouvert(), "graine {g} : {} enferme quelqu'un", x.nom);
+        assert!(w.maisons.iter().all(|m| m.eteinte.is_some() || m.siege != l), "graine {g} : une maison siège dans un hameau");
     }
     let actives = (0..w.maisons.len()).filter(|&m| w.active(m)).count();
     assert_eq!(actives, w.nb_maisons, "graine {g}");
@@ -286,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1640116136255492783), (10, 500, 741943706274422516), (7, 2000, 18154994999742598219)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 11506628744037734601), (10, 500, 8373338821440480184), (7, 2000, 12966864276152445319)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -306,6 +320,18 @@ fn le_monde_reste_equilibre() {
         if n < min as f64 || n > max as f64 { derives.push(format!("{genre:?} : {n:.1} par monde, attendu entre {min} et {max}")); }
     }
     assert!(derives.is_empty(), "le monde dérive : {derives:?}");
+}
+
+/// Le texte égale le jeu : ce que peut le joueur arrive aussi quand personne ne joue.
+#[test]
+fn tout_ce_que_permet_le_jeu_arrive_sans_joueur() {
+    let mondes: Vec<Monde> = (1..=12).map(|g| monde(g, 200, 500)).collect();
+    let titres: Vec<&str> = mondes.iter().flat_map(|w| &w.evts).map(|e| e.titre.as_str()).collect();
+    for t in [" fonde {l:", " de plus ", " s'installe ", " ne paie plus l'impôt", "Assaut contre ", " pille {", " frappe {", " secourt {", " détrousse {", "Un vol ", " mise à prix", " veut la tête ", " livre {",
+        " au cachot ", " échappe à {", " rachète la liberté ", " prend le maquis", " fait fortune", " apporte du grain ", "Une lettre ", " entre en apprentissage ", "Une lame pour ", " remet {", " achète un champ",
+        " se fait tailler ", " entre au service ", " adoubé", " soulève les esprits ", " calme les esprits ", " appelle le feu ", " soigne {", " quitte le champ de bataille", "L'or {"] {
+        assert!(titres.iter().any(|x| x.contains(t)), "en 2400 ans, jamais « {t} »");
+    }
 }
 
 #[test]

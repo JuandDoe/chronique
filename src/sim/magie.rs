@@ -128,6 +128,7 @@ impl Monde {
 
     /// a referme les plaies de b, ou lui rend un membre.
     pub(crate) fn refermer_les_plaies(&mut self, a: Pid, b: Pid, l: Lid, membre: Option<&str>) {
+        if let Some(k) = MEMBRES_PERDABLES.iter().position(|&m| Some(m) == membre) { self.personnes[b].membres[k] = Moignon::Entier; }
         let (ans, raison) = if membre.is_some() { (8, 18) } else { (4, 7) };
         self.payer_le_prix(a, ans, raison);
         let causes: Vec<Eid> = self.dernier_evt(a, Genre::Eveil).into_iter().collect();

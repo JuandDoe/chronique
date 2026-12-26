@@ -20,8 +20,7 @@ impl Bulle {
     /// p apprend en faisant. Plus on en sait, plus c'est lent.
     pub(super) fn pratiquer(&mut self, p: Pid, s: Savoir, effort: i32) {
         let avant = self.w.savoir(p, s);
-        if avant >= 100 { return; }
-        self.w.personnes[p].savoirs[s as usize] += effort * (110 - avant) / 100;
+        self.w.pratiquer(p, s, effort);
         let n = self.w.savoir(p, s);
         if !self.guide(p) || n / 10 == avant / 10 { return; }
         let t = if p == self.moi { format!("Tes mains savent mieux : {} {n}.", s.nom()) } else { format!("{} apprend : {} {n}.", self.w.nom(p), s.nom()) };

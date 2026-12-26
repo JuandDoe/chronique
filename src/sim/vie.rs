@@ -29,6 +29,7 @@ impl Monde {
         if age < 40 && self.tenter_guerison(p) {
             return;
         }
+        if (12..60).contains(&age) && self.personnes[p].usure <= 8 && self.soigner_par_les_herbes(p) { return; }
         let use_ = self.personnes[p].usure > 8;
         let cause = if use_ { "consumé par sa propre magie" } else if age < 12 { "emporté par une fièvre d'enfance" }
             else if age > 60 { "éteint de vieillesse" } else { *self.alea.choix(&["emporté par la maladie", "tombé de cheval", "pris par une mauvaise fièvre"]) };
@@ -71,6 +72,9 @@ impl Monde {
             .map(Bourse::Personne).unwrap_or(Bourse::Lieu(self.personnes[p].lieu));
         let or = self.personnes[p].or;
         self.payer(Bourse::Personne(p), vers, or);
+        // Les champs suivent l'or.
+        let terres = std::mem::take(&mut self.personnes[p].terres);
+        if let Bourse::Personne(h) = vers { if self.personnes[h].maison.is_none() { self.personnes[h].terres = (self.personnes[h].terres + terres).min(8); } }
         // Les rancunes s'héritent.
         let legs: Vec<Souvenir> = self.personnes[p].souvenirs.iter()
             .filter(|s| self.poids_actuel(s) <= -40 && self.vivant(s.cible)).cloned().collect();
@@ -170,7 +174,7 @@ impl Monde {
 
     pub(super) fn mariages(&mut self) {
         for p in self.vivants.clone() {
-            if !self.vivant(p) || self.joue(p) || self.personnes[p].conjoint.is_some() || self.promis(p).is_some() { continue; }
+            if !self.vivant(p) || self.joue(p) || self.a_l_ecart(p) || self.personnes[p].conjoint.is_some() || self.promis(p).is_some() { continue; }
             let age = self.age(p);
             if !(18..=if self.femme(p) { 38 } else { 50 }).contains(&age) { continue; }
             if !self.alea.pct(if self.personnes[p].maison.is_some() { 7 } else { 4 }) { continue; }
@@ -181,7 +185,7 @@ impl Monde {
                     let l = self.personnes[p].lieu;
                     let cand: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| {
                         let y = &self.personnes[q];
-                        y.lieu == l && !self.joue(q) && y.sexe != sexe && y.maison.is_none() && y.conjoint.is_none()
+                        y.lieu == l && !self.joue(q) && !self.a_l_ecart(q) && y.sexe != sexe && y.maison.is_none() && y.conjoint.is_none()
                             && (18..=45).contains(&self.age(q)) && self.proche(p, q) == 0
                     }).collect();
                     let aime = self.personnes[p].amour.filter(|a| cand.contains(a));
@@ -308,7 +312,7 @@ impl Monde {
 
     pub(super) fn amours(&mut self) {
         for p in self.vivants.clone() {
-            if !self.adulte(p) || self.age(p) > 55 || !self.vivant(p) || self.joue(p) { continue; }
+            if !self.adulte(p) || self.age(p) > 55 || !self.vivant(p) || self.joue(p) || self.a_l_ecart(p) { continue; }
             if let Some(a) = self.personnes[p].amour {
                 if !self.vivant(a) {
                     if self.alea.pct(4) { self.personnes[p].amour = None; }
@@ -318,7 +322,7 @@ impl Monde {
             if !self.alea.sur10k(if self.personnes[p].maison.is_some() { 60 } else { 12 }) { continue; }
             let l = self.personnes[p].lieu;
             let meme = self.alea.pct(5);
-            let cand: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && !self.joue(q) && self.personnes[q].lieu == l
+            let cand: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && !self.joue(q) && !self.a_l_ecart(q) && self.personnes[q].lieu == l
                 && self.adulte(q) && (self.age(q) - self.age(p)).abs() < 14 && self.proche(p, q) == 0
                 && (self.personnes[q].sexe == self.personnes[p].sexe) == meme).collect();
             if cand.is_empty() { continue; }

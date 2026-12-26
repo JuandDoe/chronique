@@ -129,6 +129,19 @@ impl Bulle {
         true
     }
 
+    /// Les prisonniers de la chronique sont derrière la grille, et n'y sont plus le jour où on les relâche. Vrai si i y reste.
+    pub(super) fn tenir_la_cage(&mut self, i: usize) -> bool {
+        let Some(b) = self.plan.premier(Usage::Manoir) else { return false };
+        let Some(c) = self.plan.batiments[b].piece.as_ref().and_then(|p| p.cellule) else { return false };
+        let (p, ici, porte) = (self.corps[i].qui, self.case(i), self.plan.batiments[b].porte);
+        let (pris, dedans) = (self.w.captif(p).is_some(), (ici.0 - c.fond.0).abs() <= 1 && (ici.1 - c.fond.1).abs() <= 1);
+        if pris == dedans { return pris; }
+        (self.corps[i].x, self.corps[i].y) = Self::repere(p, if pris { c.fond } else { porte });
+        (self.corps[i].fait, self.corps[i].cible, self.corps[i].dedans) = (Fait::Attend, None, pris.then_some(b));
+        self.corps[i].chemin.clear();
+        pris
+    }
+
     /// La serrure a cédé. Reste le couloir, et ceux qui s'y trouvent.
     pub(super) fn sortir_de_la_cage(&mut self) -> bool {
         let (Some(b), Some(i)) = (self.plan.premier(Usage::Manoir), self.indice(self.moi)) else { return false };

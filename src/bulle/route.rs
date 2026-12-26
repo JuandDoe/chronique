@@ -5,7 +5,7 @@ use std::mem::take;
 
 impl Bulle {
     /// p vit-il à l'endroit où l'on est ? Sur la route, personne n'est chez soi.
-    pub(super) fn habite_ici(&self, p: Pid) -> bool { self.route.is_none() && self.w.personnes[p].lieu == self.lieu }
+    pub(super) fn habite_ici(&self, p: Pid) -> bool { self.route.is_none() && self.w.personnes[p].lieu == self.lieu && !self.w.dans_les_bois(p) }
 
     /// Le nom de l'endroit, pour l'afficher.
     pub fn endroit(&self) -> String {
@@ -28,7 +28,9 @@ impl Bulle {
     pub(super) fn voyager(&mut self) {
         let Some(i) = self.indice(self.moi).filter(|&i| !self.sonne(i)) else { return };
         let ici = self.case(i);
-        let Some(&(l, _)) = self.plan.sorties.iter().find(|s| Self::au_bord(s.1, ici)) else { return };
+        // Longer le bord n'est pas partir : il faut que ce soit là qu'on aille.
+        let but = self.corps[i].chemin.first().copied().unwrap_or(ici);
+        let Some(&(l, _)) = self.plan.sorties.iter().find(|s| Self::au_bord(s.1, ici) && Self::au_bord(s.1, but)) else { return };
         match self.route { None => self.prendre_la_route(l), Some((de, _)) => self.atteindre(l, l == de) }
     }
 
@@ -102,9 +104,14 @@ impl Bulle {
             self.corps.insert(i, k);
         }
     }
+    /// Assez loin du bord pour ne pas repartir aussitôt, et sur le chemin de la suite.
     fn pas_du_bord(&self, s: usize) -> Case {
         let b = self.plan.sorties[s].1;
-        self.plan.praticable((b.0 + (CENTRE.0 - b.0).signum() * 5 * (b.0 != CENTRE.0) as i32, b.1 + (CENTRE.1 - b.1).signum() * 5 * (b.1 != CENTRE.1) as i32)).unwrap_or(CENTRE)
+        let c = self.plan.praticable((b.0 + (CENTRE.0 - b.0).signum() * 5 * (b.0 != CENTRE.0) as i32, b.1 + (CENTRE.1 - b.1).signum() * 5 * (b.1 != CENTRE.1) as i32)).unwrap_or(CENTRE);
+        if !Self::au_bord(b, c) { return c; }
+        let but = if self.route.is_some() { self.plan.sorties[1 - s].1 } else { CENTRE };
+        let trajet = self.plan.chemin(b, but).unwrap_or_default();
+        trajet.into_iter().filter(|&k| !Self::au_bord(b, k)).min_by_key(|k| (k.0 - b.0).abs() + (k.1 - b.1).abs()).unwrap_or(c)
     }
 
     /// On nous porte dans un autre village.
@@ -173,7 +180,7 @@ impl Bulle {
         self.plan = Plan::new(&self.w, self.lieu);
         self.scene += 1;
         self.corps.clear();
-        for p in self.w.par_lieu[self.lieu].clone() { if !self.guide(p) { self.entrer(p, false); } }
+        for p in self.w.par_lieu[self.lieu].clone() { if !self.guide(p) && !self.w.dans_les_bois(p) { self.entrer(p, false); } }
         for i in 0..self.corps.len() { self.corps[i].dedans = None; self.occuper(i); self.installer(i); }
     }
 
@@ -209,7 +216,7 @@ impl Bulle {
     }
 
     fn passant(&mut self, l: Lid) -> Option<Pid> {
-        let v: Vec<Pid> = self.w.par_lieu[l].iter().copied().filter(|&p| self.w.adulte(p) && self.w.age(p) < 65 && self.w.personnes[p].maison.is_none() && !self.guide(p) && self.indice(p).is_none() && !self.absents.contains_key(&p)).collect();
+        let v: Vec<Pid> = self.w.par_lieu[l].iter().copied().filter(|&p| self.w.adulte(p) && self.w.age(p) < 65 && self.w.personnes[p].maison.is_none() && !self.w.a_l_ecart(p) && !self.guide(p) && self.indice(p).is_none() && !self.absents.contains_key(&p)).collect();
         (!v.is_empty()).then(|| *self.alea.choix(&v))
     }
 

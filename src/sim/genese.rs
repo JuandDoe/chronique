@@ -9,7 +9,7 @@ pub fn creer(cfg: Config) -> Monde {
         verbe: Alea::new(cfg.graine ^ 0x7E47E5), dits: Default::default(), nb_maisons: 5,
         cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
-        maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![], joueur: None, visites: vec![], tete: None, cache: 0, promesses: vec![], projets: vec![],
+        maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![],
         guerres: vec![], trone: 0, senechal: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],
     };
@@ -217,7 +217,7 @@ impl Monde {
         self.personnes.push(Personne {
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
-            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 4],
+            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 4], membres: [Moignon::Entier; 4], terres: 0, cache: 0, mule: false, serment: None,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
             croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,

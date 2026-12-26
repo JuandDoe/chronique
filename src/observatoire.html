@@ -132,7 +132,7 @@ const simple = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCa
 /** Range des données reçues : le monde entier au départ, puis seulement ce qui a changé. */
 function accueillir(s) {
   D.fin = s.fin; D.trone = s.trone; D.guerres = s.guerres;
-  s.lieux.forEach((l, i) => { L[i].p = l.p; });
+  s.lieux.forEach((l, i) => { if (L[i]) L[i].p = l.p; else L[i] = l; });
   s.maisons.forEach((m, i) => { M[i] = m; });
   clair = M.map(m => nuance(m.c, 0.45));
   const neufs = [];
@@ -179,7 +179,8 @@ const gw = Math.ceil(large / pas), gh = Math.ceil(haut / pas);
 const zone = new Int16Array(gw * gh).fill(-1);
 (function territoires() {
   const C = 200, cases = new Map();
-  L.forEach((l, i) => { const k = Math.floor(l.x / C) + ":" + Math.floor(l.y / C); cases.has(k) ? cases.get(k).push(i) : cases.set(k, [i]); });
+  // Un hameau n'a pas de terres à lui : il tient au bord d'une route.
+  L.forEach((l, i) => { if (l.h) return; const k = Math.floor(l.x / C) + ":" + Math.floor(l.y / C); cases.has(k) ? cases.get(k).push(i) : cases.set(k, [i]); });
   const voisins = new Map();
   const autour = (a, b) => {
     const k = a + ":" + b;
@@ -259,7 +260,7 @@ function dessiner(ms) {
     cx.strokeStyle = "rgba(240,232,214,.16)"; cx.lineWidth = 1.2; cx.setLineDash([3, 5]); cx.beginPath();
     L.forEach((l, i) => { for (const v of l.v) if (v > i) { cx.moveTo(ex(l.x), ey(l.y)); cx.lineTo(ex(L[v].x), ey(L[v].y)); } });
     cx.stroke(); cx.setLineDash([]);
-    L.forEach((l, i) => dedans(l) && relief(l, i));
+    L.forEach((l, i) => dedans(l) && !l.h && relief(l, i));
   }
 
   // Les guerres : un trait vif entre les deux meneurs.
@@ -276,8 +277,8 @@ function dessiner(ms) {
   const sieges = new Map(); M.forEach((m, i) => { if (m.d <= mois && (m.f === null || m.f > mois)) sieges.set(m.s, i); });
   const trone = val(D.trone, mois);
   L.forEach((l, i) => {
-    if (!dedans(l)) return;
-    const x = ex(l.x), y = ey(l.y), m = sieges.get(i), r = Math.max(2, Math.min(5, 4 * vue.z));
+    if (!dedans(l) || proprio[i] === undefined) return;
+    const x = ex(l.x), y = ey(l.y), m = sieges.get(i), r = Math.max(2, Math.min(5, 4 * vue.z)) * (l.h ? 0.6 : 1);
     cx.fillStyle = "#f0e8d6"; cx.strokeStyle = "rgba(12,18,26,.9)"; cx.lineWidth = 2;
     if (m === undefined) { cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.stroke(); cx.fill(); }
     else {
@@ -303,10 +304,10 @@ function dessiner(ms) {
 
   // Les noms, par-dessus.
   L.forEach((l, i) => {
-    if (!dedans(l)) return;
+    if (!dedans(l) || proprio[i] === undefined) return;
     const m = sieges.get(i), x = ex(l.x), y = ey(l.y);
     if (m !== undefined && ecart > 40) ecrit(M[m].n, x, y - 13 - 26 * vue.z, Math.min(23, Math.max(13, 15 * vue.z)), m === trone ? "#f3d68c" : "#fffaf0");
-    if (ecart > 105) ecrit(l.n, x, y + 16 + 30 * vue.z, Math.min(15, Math.max(11, 11 * vue.z)), "#cfd3cf");
+    if (ecart > (l.h ? 190 : 105)) ecrit(l.n, x, y + 16 + 30 * vue.z, Math.min(15, Math.max(11, 11 * vue.z)), "#cfd3cf");
   });
 
   // Les éclats : un anneau qui s'ouvre et s'éteint.
@@ -455,7 +456,7 @@ function panneau(force) {
     const fil = []; for (let i = bas - 1; i >= 0 && fil.length < 40; i--) if (E[i].poids >= FIL) fil.push(E[i]);
     fil.sort((a, b) => b.d - a.d || b.poids - a.poids || b.id - a.id);
     const vives = M.map((m, i) => i).filter(i => M[i].d <= mois && (M[i].f === null || M[i].f > mois));
-    const terres = M.map(() => 0); proprio.forEach(m => terres[m]++);
+    const terres = M.map(() => 0); proprio.forEach((m, i) => { if (!L[i].h) terres[m]++; });
     const trone = val(D.trone, mois);
     const conflits = D.guerres.filter(g => g.d <= mois && (g.f === null || g.f > mois));
     const projets = G.filter(p => p.projet.length > 1 && vit(p, mois) && val(p.projet, mois)).map(p => [p, val(p.projet, mois)]).sort((a, b) => b[1][1] - a[1][1] || a[0].id - b[0].id);

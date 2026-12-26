@@ -137,17 +137,18 @@ impl Bulle {
         self.ouvrir(Groupe { gens, affaire: Affaire::Piller, cible, evt, somme: 0, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
     }
 
-    /// Ceux de ce lieu qui se laisseraient tenter, les moins honnêtes d'abord.
+    /// Ceux qui tiennent déjà les bois près d'ici, puis ceux de ce lieu qui se laisseraient tenter, les moins honnêtes d'abord.
     pub(super) fn brigands(&self, l: Lid) -> Vec<Pid> {
         let w = &self.w;
         // Dans un hameau, tout le monde connaît tout le monde.
         if w.lieux[l].hameau.is_some() { return vec![]; }
+        let bois = w.bandes.iter().filter(|b| self.route.map_or(b.entre.0 == l || b.entre.1 == l, |(x, y)| b.entre == (x.min(y), x.max(y)))).flat_map(|b| b.gens.iter().copied()).filter(|&p| w.vivant(p) && !w.joue(p) && self.libre(p));
         let mut gens: Vec<Pid> = w.par_lieu[l].iter().copied().filter(|&p| {
             let q = &w.personnes[p];
-            w.adulte(p) && w.age(p) < 50 && q.maison.is_none() && !matches!(q.metier, Metier::Pretre | Metier::Chevalier) && q.traits.honneur < 48 && q.traits.courage > 38 && !w.joue(p) && self.libre(p)
+            !w.a_l_ecart(p) && w.adulte(p) && w.age(p) < 50 && q.maison.is_none() && !matches!(q.metier, Metier::Pretre | Metier::Chevalier) && q.traits.honneur < 48 && q.traits.courage > 38 && !w.joue(p) && self.libre(p)
         }).collect();
         gens.sort_by_key(|&p| (w.personnes[p].traits.honneur, p));
-        gens
+        bois.chain(gens).collect()
     }
 
     fn ouvrir(&mut self, g: Groupe) {

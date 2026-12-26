@@ -112,8 +112,8 @@ impl Observatoire {
         let pl = Plume::new(w);
         let teintes = couleurs(w);
         let _ = write!(o, ",\"trone\":{}", suivi(&self.trone, |m| m.to_string()));
-        let _ = write!(o, ",\"lieux\":{}", liste(w.lieux.iter().enumerate(), |(i, l)| format!("{{\"n\":{},\"x\":{},\"y\":{},\"t\":\"{:?}\",\"v\":{:?},\"p\":{}}}",
-            texte(&l.nom), l.x, l.y, l.terrain, l.voisins, suivi(&self.terres[i], |m| m.to_string()))));
+        let _ = write!(o, ",\"lieux\":{}", liste(w.lieux.iter().enumerate(), |(i, l)| format!("{{\"n\":{},\"x\":{},\"y\":{},\"t\":\"{:?}\",\"v\":{:?},\"h\":{},\"p\":{}}}",
+            texte(&l.nom), l.x, l.y, l.terrain, l.voisins, l.hameau.is_some(), suivi(&self.terres[i], |m| m.to_string()))));
         let _ = write!(o, ",\"maisons\":{}", liste(w.maisons.iter().enumerate(), |(i, m)| format!("{{\"n\":{},\"c\":\"{}\",\"s\":{},\"d\":{},\"f\":{},\"chefs\":{}}}",
             texte(w.nom_maison(i)), teintes[i], m.siege, m.fondee, date(m.eteinte), liste(&m.chefs, |(p, d)| format!("[{d},{p}]")))));
         let _ = write!(o, ",\"guerres\":{}", liste(w.guerres.iter().zip(&self.guerres), |(g, (camps, fin))| format!("{{\"n\":{},\"d\":{},\"f\":{},\"c\":{}}}",
