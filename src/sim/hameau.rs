@@ -55,7 +55,7 @@ impl Monde {
     }
     /// L'autre bout de la route, vu de l, quand on arrive d'un hameau.
     pub fn au_dela(&self, l: Lid, hameau: Lid) -> Lid { self.lieux[hameau].hameau.as_ref().map_or(hameau, |h| if h.entre.0 == l { h.entre.1 } else { h.entre.0 }) }
-    pub fn hameau_de(&self, p: Pid) -> Option<Lid> { self.lieux.iter().rposition(|l| l.hameau.as_ref().is_some_and(|h| h.maitre == p)) }
+    pub fn hameau_de(&self, p: Pid) -> Option<Lid> { self.lieux.iter().rposition(|l| l.hameau.is_some() && l.maitre() == Some(p)) }
 
     /// q, son conjoint, et leurs enfants encore jeunes : ils partent ensemble ou pas du tout.
     pub fn maisonnee(&self, q: Pid) -> Vec<Pid> {
@@ -86,7 +86,7 @@ impl Monde {
         self.par_lieu.push(vec![]);
         self.lieux.push(Lieu {
             nom, terrain, x, y, voisins: vec![de, vers], proprietaire, fertilite, fertilite_base: fertilite, peuple: 1, grenier: 6, gibier: 40, or: 0,
-            mine: false, colere: 0, malheur: None, neige: None, loin: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
+            mine: false, colere: 0, malheur: None, neige: None, loin: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None,
         });
         let t = self.dire("hameau_fonde", Scene { a: Some(p), l: Some(l), mots: &[("m", tm(proprietaire))], ..Default::default() });
         let causes: Vec<Eid> = self.dernier_evt(p, Genre::Fondation).into_iter().collect();
@@ -94,7 +94,8 @@ impl Monde {
         self.lier_maison(fondation, proprietaire);
         // La première cabane, au bord de la place.
         let toit = Bati { quoi: Edifice::Maison, zone: (50, 50, 7, 6), reste: 0 };
-        self.lieux[l].hameau = Some(Hameau { entre, maitre: p, fondation, desert: None, batis: vec![toit], chantiers: vec![], gardes: vec![], insoumis: None, menace: None, repousses: 0 });
+        self.lieux[l].hameau = Some(Hameau { entre, fondation, desert: None, batis: vec![toit], chantiers: vec![] });
+        self.lieux[l].tenure = Some(Tenure::new(p, fondation, 0));
         l
     }
 
@@ -106,8 +107,9 @@ impl Monde {
         if c.reste > 0 { return false; }
         let mut b = h.chantiers.remove(k);
         b.reste = 0;
-        let (quoi, maitre, e) = (b.quoi, h.maitre, h.fondation);
+        let (quoi, e) = (b.quoi, h.fondation);
         h.batis.push(b);
+        let maitre = self.ten(l).maitre;
         let t = self.dire("bati", Scene { l: Some(l), mots: &[("quoi", quoi.nom().into()), ("Quoi", crate::export::majuscule(quoi.nom()))], ..Default::default() });
         let gens: Vec<(Role, Pid)> = Some(maitre).filter(|&p| self.vivant(p)).map(|p| (Role::Evoque, p)).into_iter().collect();
         self.evt(Genre::Fondation, l, 14, format!("{} de plus {}", crate::export::majuscule(quoi.nom()), al(l)), t, &gens, &[e]);
@@ -116,7 +118,7 @@ impl Monde {
 
     /// Toute une maisonnée vient vivre au hameau.
     pub(crate) fn accueillir(&mut self, q: Pid, l: Lid) {
-        let (maitre, e) = { let h = self.lieux[l].hameau.as_ref().unwrap(); (h.maitre, h.fondation) };
+        let (maitre, e) = (self.ten(l).maitre, self.ten(l).origine);
         let t = self.dire("accueillir", Scene { a: Some(q), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Fondation, l, 14, format!("{} s'installe {}", tp(q), al(l)), t, &[(Role::Acteur, q)], &[e]);
         for p in self.maisonnee(q) { let de = self.personnes[p].lieu; self.placer(p, l); if de != l { self.personnes[p].venu = Some((de, e)); } }
@@ -125,7 +127,7 @@ impl Monde {
 
     /// Le hameau et l'or enterré passent à celui qui reprend une vie.
     pub(crate) fn transmettre(&mut self, de: Pid, a: Pid) {
-        for l in &mut self.lieux { if let Some(h) = l.hameau.as_mut().filter(|h| h.maitre == de) { h.maitre = a; } }
+        for l in &mut self.lieux { if let Some(t) = l.tenure.as_mut().filter(|t| t.maitre == de) { t.maitre = a; } }
         let n = self.personnes[de].cache;
         self.payer(Bourse::Cache(de), Bourse::Cache(a), n);
     }
@@ -186,8 +188,7 @@ impl Monde {
 
     /// Ce que décide le maître d'un hameau quand ce n'est pas le joueur : bâtir, poster des gardes, payer ou non.
     fn gerer_le_hameau(&mut self, l: Lid) {
-        let h = self.lieux[l].hameau.as_ref().unwrap();
-        let p = h.maitre;
+        let p = self.ten(l).maitre;
         if self.joue(p) { return; }
         if !self.vivant(p) || self.personnes[p].lieu != l && self.captif(p).is_none() { return self.changer_de_maitre(l); }
         if self.captif(p).is_some() || self.par_lieu[l].is_empty() { return; }
@@ -216,24 +217,11 @@ impl Monde {
             }
         }
         let h = self.lieux[l].hameau.as_ref().unwrap();
-        let (gardes, insoumis, menace, libre, mur) = (h.gardes.len(), h.insoumis.is_some(), h.menace.is_some(), h.repousses >= 2, h.compte(Edifice::Palissade) > 0);
+        let mur = h.compte(Edifice::Palissade) > 0;
+        let x = self.ten(l);
+        let (gardes, insoumis, menace, libre) = (x.gardes.len(), x.insoumis.is_some(), x.menace.is_some(), x.repousses >= 2);
         if gardes < 1 + self.par_lieu[l].len() / 6 && self.lieux[l].or > 12 && self.alea.pct(if insoumis { 40 } else { 8 }) {
-            let v: Vec<Pid> = self.par_lieu[l]
-                .iter()
-                .copied()
-                .filter(|&q| {
-                    q != p
-                        && self.disponible(q)
-                        && self.age(q) < 55
-                        && !self.est_garde(q)
-                        && self.personnes[q].maison.is_none()
-                        && self.personnes[q].traits.courage > 48
-                        && self.opinion(q, p) > -10
-                })
-                .max_by_key(|&q| (self.vigueur(q), q))
-                .into_iter()
-                .collect();
-            self.lieux[l].hameau.as_mut().unwrap().gardes.extend(v);
+            self.poster_un_garde(l, p);
         }
         if libre { return; }
         let d = self.decideur(self.lieux[l].proprietaire);
@@ -250,11 +238,11 @@ impl Monde {
 
     /// Le maître est mort, ou parti. Un des siens reprend la clé, sinon quelqu'un d'ici.
     fn changer_de_maitre(&mut self, l: Lid) {
-        let avant = self.lieux[l].hameau.as_ref().unwrap().maitre;
+        let avant = self.ten(l).maitre;
         let d_ici: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != avant && self.adulte(q) && !self.joue(q) && self.captif(q).is_none() && self.personnes[q].maison.is_none()).collect();
         let Some(q) = d_ici.into_iter().max_by_key(|&q| (self.proche(q, avant), self.personnes[q].traits.ambition, q)) else { return };
         let fondation = self.lieux[l].hameau.as_ref().unwrap().fondation;
-        self.lieux[l].hameau.as_mut().unwrap().maitre = q;
+        self.ten_mut(l).maitre = q;
         let causes: Vec<Eid> = self.personnes[avant].evt_mort.into_iter().chain([fondation]).collect();
         let t = self.dire("hameau_herite", Scene { a: Some(q), b: Some(avant), l: Some(l), ..Default::default() });
         self.evt(Genre::Succession, l, 18, format!("{} à la tête {}", tp(q), dl(l)), t, &[(Role::Acteur, q), (Role::Evoque, avant)], &causes);
@@ -266,7 +254,7 @@ impl Monde {
     pub(super) fn moisson_du_hameau(&self, l: Lid) -> i64 {
         let x = &self.lieux[l];
         let Some(h) = &x.hameau else { return 0 };
-        h.compte(Edifice::Champ).min(self.bras(l).div_ceil(2)) as i64 * x.fertilite as i64 / 5 * (100 + self.savoir(h.maitre, Savoir::Champs) as i64 * 3 / 10) / 100
+        h.compte(Edifice::Champ).min(self.bras(l).div_ceil(2)) as i64 * x.fertilite as i64 / 5 * (100 + self.savoir(self.ten(l).maitre, Savoir::Champs) as i64 * 3 / 10) / 100
     }
 
     /// Avant l'hiver : le grain en trop part au village, et l'on compte ce qu'ont laissé les voyageurs et les clients.
@@ -275,7 +263,7 @@ impl Monde {
         let Some(h) = &x.hameau else { return };
         let (a, b) = h.entre;
         let (garde, taverne) = (x.peuple * if h.compte(Edifice::Grenier) > 0 { 3 } else { 2 }, h.compte(Edifice::Taverne) as i64);
-        let gardes = h.gardes.clone();
+        let gardes = self.ten(l).gardes.clone();
         let ateliers = if self.par_lieu[l].iter().any(|&p| self.personnes[p].metier == Metier::Artisan) { h.compte(Edifice::Forge) + h.compte(Edifice::Atelier) } else { 0 } as i64;
         let riche = if self.lieux[a].or >= self.lieux[b].or { a } else { b };
         let n = self.payer(Bourse::Lieu(riche), Bourse::Lieu(l), self.lieux[l].grenier - garde);
@@ -313,7 +301,7 @@ impl Monde {
     fn venir_au_hameau(&mut self, l: Lid) {
         let libres = self.lits_libres(l);
         let h = self.lieux[l].hameau.as_ref().unwrap();
-        let ((a, b), maitre) = (h.entre, h.maitre);
+        let ((a, b), maitre) = (h.entre, self.ten(l).maitre);
         // Un hameau du joueur prend qui veut venir ; les autres n'assèchent pas le pays.
         let assez = |l: Lid| self.joue(maitre) || self.par_lieu[l].len() >= DEPEUPLE;
         let v: Vec<Pid> = [a, b].into_iter().filter(|&l| assez(l)).flat_map(|l| &self.par_lieu[l]).copied().filter(|&p| {
@@ -327,7 +315,7 @@ impl Monde {
     fn quitter_le_hameau(&mut self, l: Lid, faim: Option<Eid>) {
         let h = self.lieux[l].hameau.as_ref().unwrap();
         // Vers le moins peuplé des deux villages : il y reste des toits.
-        let ((a, b), maitre) = (h.entre, h.maitre);
+        let ((a, b), maitre) = (h.entre, self.ten(l).maitre);
         let vers = if self.par_lieu[b].len() < self.par_lieu[a].len() { b } else { a };
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.adulte(p) && self.maisonnee(p).iter().all(|&x| x != maitre && !self.joue(x) && !self.suite.contains(&x) && !self.a_l_ecart(x) && self.personnes[x].maison.is_none())).collect();
         if v.is_empty() { return; }
@@ -341,7 +329,7 @@ impl Monde {
     fn piller_le_hameau(&mut self, l: Lid) {
         let x = &self.lieux[l];
         let h = x.hameau.as_ref().unwrap();
-        if h.compte(Edifice::Palissade) > 0 || h.gardes.len() >= 2 || x.or < 20 || self.par_lieu[l].is_empty() { return; }
+        if h.compte(Edifice::Palissade) > 0 || self.ten(l).gardes.len() >= 2 || x.or < 20 || self.par_lieu[l].is_empty() { return; }
         let ((a, b), e, or) = (h.entre, h.fondation, x.or / 3);
         let mut v: Vec<Pid> = self.par_lieu[a].iter().chain(&self.par_lieu[b]).copied().filter(|&p| self.disponible(p) && self.age(p) < 50 && self.personnes[p].maison.is_none() && self.personnes[p].metier != Metier::Pretre && self.personnes[p].traits.honneur < 48).collect();
         v.sort_by_key(|&p| (self.personnes[p].traits.honneur, p));

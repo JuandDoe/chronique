@@ -65,6 +65,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/foyer.rs` | la maison, les champs, le mariage, les héritiers, le récit des vies jouées |
 | `src/bulle/hameau.rs`, `src/sim/hameau.rs` | fonder et bâtir un hameau, avec ou sans joueur ; ses habitants, ses récoltes, ses ennuis. Il coupe une route en deux (`etape()`) sans figurer parmi les `voisins` des villages |
 | `src/bulle/siege.rs`, `src/sim/siege.rs` | refuser l'impôt, les gardes, l'assaut : une bataille sans guerre (`Champ.guerre` vide) |
+| `src/bulle/seigneurie.rs`, `src/sim/seigneurie.rs` | tenir un village (`Tenure`, `Lieu::fief()`) : le recevoir, l'acheter, le prendre ; impôt, litiges, émeutes. Un hameau a aussi sa `Tenure` ; `Motif` dit pourquoi l'on se bat |
 | `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; laisser passer le temps |
 | `src/bulle/proces.rs`, `src/sim/proces.rs` | les audiences (`Audience`) : témoins, faux témoins, plaidoiries, sentences ; l'exil et l'échafaud du joueur |

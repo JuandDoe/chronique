@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 2630487056955286381), (10, 500, 17659357289729431783), (7, 2000, 13066281350007744842)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 13305539587034883654), (10, 500, 5059657895540114451), (7, 2000, 1937107583298667942)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -604,4 +604,23 @@ fn la_justice_se_plaide() {
     let s: [usize; 11] = v.iter().fold([0; 11], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("accusés, exécutés, exilés, graciés, pour, contre, tus, pas tus, fuites, fer, confondus : {s:?}");
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
+}
+
+/// Un village change de mains, paie, se plaint et se soulève, sans joueur pour l'y pousser.
+#[test]
+fn les_villages_ont_des_seigneurs() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 300);
+        verifier(&w);
+        let n = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
+        let tenus = w.lieux.iter().filter(|l| l.fief().is_some()).count();
+        for l in &w.lieux { if let Some(t) = l.fief() { assert!(w.maisons[l.proprietaire].siege != w.lieux.iter().position(|x| x.nom == l.nom).unwrap() || t.insoumis.is_some(), "graine {g} : un siège donné"); } }
+        let juges = w.evts.iter().filter(|e| e.genre == Genre::Proces && e.titre.contains("raison")).count();
+        [n(" reçoit {l:"), n(" achète {l:"), n(" prend {l:"), n(" perd {l:"), n(" hérite "), n("chasse son seigneur"), n("l'impôt {al:"), juges, n("se passent de juge"), tenus]
+    })).collect();
+    let mut s = [0; 10];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    eprintln!("reçues, achetées, prises, perdues, héritées, chassés, impôts changés, jugements, litiges oubliés, tenus : {s:?}");
+    assert!(s[..8].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+    assert_eq!(s[8], 0, "seul le joueur oublie de juger");
 }

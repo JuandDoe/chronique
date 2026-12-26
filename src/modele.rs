@@ -224,7 +224,10 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Jeter son gant.
     Defi,
     /// Porter une convocation.
-    Citer }
+    Citer,
+    /// Dire au seigneur que le village n'en peut plus.
+    Doleances }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances) } }
 
 /// Une lice au Haut-Siège, ouverte pendant le mois `quand`.
 #[derive(Clone, Copy, Debug)]
@@ -454,6 +457,13 @@ pub struct Lieu {
     pub evts: Vec<Eid>,
     /// Bâti au bord d'une route. Les villages n'en ont pas.
     pub hameau: Option<Hameau>,
+    /// Celui qui la tient. Un hameau en a toujours un, un village rarement.
+    pub tenure: Option<Tenure>,
+}
+impl Lieu {
+    pub fn maitre(&self) -> Option<Pid> { self.tenure.as_ref().map(|t| t.maitre) }
+    /// Un village tenu par quelqu'un, et pas un hameau.
+    pub fn fief(&self) -> Option<&Tenure> { self.tenure.as_ref().filter(|_| self.hameau.is_none()) }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -467,20 +477,37 @@ pub struct Bati { pub quoi: Edifice, pub zone: (i32, i32, i32, i32), pub reste: 
 pub struct Hameau {
     /// Les deux villages que relie la route, le plus petit numéro d'abord.
     pub entre: (Lid, Lid),
-    pub maitre: Pid,
     pub fondation: Eid,
     /// Quand le dernier est parti, s'il n'y a plus personne.
     pub desert: Option<Eid>,
     /// Dans l'ordre où ils ont été finis.
     pub batis: Vec<Bati>,
     pub chantiers: Vec<Bati>,
-    pub gardes: Vec<Pid>,
-    /// Depuis quand on ne paie plus l'impôt.
-    pub insoumis: Option<(Date, Eid)>,
-    /// Le mois où le seigneur viendra.
-    pub menace: Option<(Date, Eid)>,
-    pub repousses: u32,
 }
+
+/// Une terre que quelqu'un tient : un hameau par son maître, un village par le seigneur à qui la maison l'a laissé. Qui le possède en droit reste `proprietaire`.
+#[derive(Clone, Debug)]
+pub struct Tenure {
+    pub maitre: Pid,
+    /// Comment il l'a eue.
+    pub origine: Eid,
+    pub gardes: Vec<Pid>,
+    /// Depuis quand la maison ne touche plus rien.
+    pub insoumis: Option<(Date, Eid)>,
+    /// Le mois où l'on viendra en armes : la maison, ou les villageois si `emeute`.
+    pub menace: Option<(Date, Eid)>,
+    pub emeute: bool,
+    pub repousses: u32,
+    /// L'impôt du village, sur cent. Un hameau n'en a pas.
+    pub taille: i32,
+    /// Ce qu'elle a rapporté au dernier automne.
+    pub rente: i64,
+}
+impl Tenure { pub fn new(maitre: Pid, origine: Eid, taille: i32) -> Tenure { Tenure { maitre, origine, gardes: vec![], insoumis: None, menace: None, emeute: false, repousses: 0, taille, rente: 0 } } }
+
+/// Deux villageois devant leur seigneur. `droit` : le premier a raison.
+#[derive(Clone, Copy, Debug)]
+pub struct Litige { pub lieu: Lid, pub entre: (Pid, Pid), pub quoi: &'static str, pub droit: bool, pub evt: Eid, pub depuis: Date }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Genre {
@@ -655,6 +682,7 @@ pub struct Monde {
     pub guerres: Vec<Guerre>,
     pub trone: Mid,
     pub audiences: Vec<Audience>,
+    pub litiges: Vec<Litige>,
     /// Le tournoi qu'on prépare, puis celui qu'on a gagné en dernier : quand, qui, où c'est écrit.
     pub tournoi: Option<Tournoi>,
     pub palmares: Option<(Date, Pid, Eid)>,

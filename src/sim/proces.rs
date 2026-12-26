@@ -34,7 +34,10 @@ impl Monde {
         if self.audiences.iter().any(|a| a.accuse == accuse) { return; }
         let m = self.suzerain(accuse);
         let chef = self.decideur(m) == Some(accuse);
-        let lieu = self.maisons[if chef { self.trone } else { m }].siege;
+        // Un seigneur juge les gens de son village. Le joueur, lui, est convoqué au manoir de la maison.
+        let chez = self.personnes[accuse].lieu;
+        let ici = !self.joue(accuse) && self.personnes[accuse].maison.is_none() && self.juge_du_village(chez, accuse, plaignant).is_some();
+        let lieu = if ici { chez } else { self.maisons[if chef { self.trone } else { m }].siege };
         // Le joueur a un mois de plus : il faut le temps de le trouver.
         let joue = self.joue(accuse);
         self.audiences.push(Audience { accuse, plaignant, rumeur, severite, pourquoi, evt, lieu, quand: self.date + if joue { 2 } else { 1 }, poids: 0, tus: vec![], appuis: vec![] });
@@ -43,6 +46,7 @@ impl Monde {
 
     /// Qui juge : le maître de la maison, ou le Haut-Siège quand c'est le maître qu'on accuse.
     pub(crate) fn juge_de(&self, a: &Audience) -> Option<Pid> {
+        if let Some(j) = self.juge_du_village(a.lieu, a.accuse, a.plaignant) { return Some(j); }
         let m = self.suzerain(a.accuse);
         let j = if self.decideur(m) != Some(a.accuse) { self.decideur(m) } else if m == self.trone { None } else { self.decideur(self.trone) };
         j.filter(|&j| j != a.accuse)
@@ -126,6 +130,10 @@ impl Monde {
             let Some(a) = self.audiences.iter().find(|a| a.accuse == c).cloned() else { continue };
             if !self.vivant(c) || !self.vivant(a.plaignant) || self.captif(c).is_some_and(|k| k.brigands) { self.audiences.retain(|x| x.accuse != c); continue; }
             if self.joue(c) { self.audiences.retain(|x| x.accuse != c); self.juger_par_defaut(&a); continue; }
+            if let Some(j) = self.juge_de(&a).filter(|&j| self.joue(j)) {
+                if self.date >= a.quand + 2 { self.audiences.retain(|x| x.accuse != c); self.siege_vide(&a, j); }
+                continue;
+            }
             let t = self.personnes[c].traits;
             // Certains n'attendent pas.
             if self.disponible(c) && self.personnes[c].maison.is_none() && t.courage < 48 && self.alea.pct(22) {
@@ -196,7 +204,7 @@ impl Monde {
     }
 
     /// Ce que le juge a dit, et ce que cela fait à tout le monde.
-    fn rendre_la_sentence(&mut self, a: &Audience, j: Pid, verdict: Verdict, causes: Vec<Eid>) {
+    pub(super) fn rendre_la_sentence(&mut self, a: &Audience, j: Pid, verdict: Verdict, causes: Vec<Eid>) {
         let (accuse, plaignant, l) = (a.accuse, a.plaignant, self.personnes[j].lieu);
         let (rang, m, motif) = (self.rang(accuse), self.suzerain(accuse), a.pourquoi.to_string());
         if verdict == Verdict::Mort {

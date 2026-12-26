@@ -102,7 +102,7 @@ impl Bulle {
     }
     fn poster_garde(&mut self, q: Pid, garde: bool) {
         let Some(l) = self.mon_hameau() else { return };
-        let Some(h) = self.w.lieux[l].hameau.as_mut() else { return };
+        let Some(h) = self.w.lieux[l].tenure.as_mut() else { return };
         h.gardes.retain(|&p| p != q);
         if garde { h.gardes.push(q); }
     }

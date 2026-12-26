@@ -25,7 +25,8 @@ impl Bulle {
             v.extend(maquis);
             return self.proposer("Le bord de la route".into(), "De l'herbe, de l'eau pas loin, et personne.".into(), v);
         }
-        if self.mon_hameau() != Some(self.lieu) { return self.noter("Cette terre n'est pas à toi. Le long d'une route, personne ne dirait rien.".into()); }
+        if self.mon_fief() == Some(self.lieu) { let (mots, mut v) = self.choix_du_seigneur(); v.truncate(9); return self.proposer(self.w.lieux[self.lieu].nom.clone(), mots, v); }
+        if self.mon_hameau() != Some(self.lieu) { return self.lorgner_sur_le_village(); }
         let x = &self.w.lieux[self.lieu];
         let h = x.hameau.as_ref().unwrap();
         let s = |n: usize| if n > 1 { "s" } else { "" };
@@ -83,7 +84,7 @@ impl Bulle {
     }
 
     /// Combien de bâtiments finis et en cours : quand cela change, le plan change.
-    pub(super) fn ouvrages(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or((0, 0), |h| (h.batis.len(), h.chantiers.len())) }
+    pub(super) fn ouvrages(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or((self.w.lieux[self.lieu].fief().is_some() as usize, 0), |h| (h.batis.len(), h.chantiers.len())) }
 
     /// Le hameau a changé pendant qu'on y est. Ceux qui se tenaient là s'écartent.
     pub(super) fn remodeler(&mut self) {

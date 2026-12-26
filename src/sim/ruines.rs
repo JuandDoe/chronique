@@ -171,10 +171,10 @@ impl Monde {
     fn hameaux_deserts(&mut self) {
         for l in 0..self.lieux.len() {
             let Some(h) = &self.lieux[l].hameau else { continue };
-            let vide = !self.joue(h.maitre) && self.par_lieu[l].iter().all(|&p| self.joue(p) || self.suite.contains(&p));
+            let vide = !self.joue(self.ten(l).maitre) && self.par_lieu[l].iter().all(|&p| self.joue(p) || self.suite.contains(&p));
             if h.desert.is_some() == vide { continue; }
             if !vide { self.lieux[l].hameau.as_mut().unwrap().desert = None; continue; }
-            let (maitre, fondation) = (h.maitre, h.fondation);
+            let (maitre, fondation) = (self.ten(l).maitre, h.fondation);
             let causes: Vec<Eid> = self.personnes[maitre].evt_mort.into_iter().chain([fondation]).collect();
             let t = self.dire("hameau_desert", Scene { a: Some(maitre), l: Some(l), ..Default::default() });
             let e = self.evt(Genre::Ruine, l, 34, format!("Plus personne {}", al(l)), t, &[(Role::Evoque, maitre)], &causes);

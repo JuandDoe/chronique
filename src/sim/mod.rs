@@ -28,9 +28,10 @@ mod ruines;
 mod affaires;
 mod rixe;
 mod siege;
+pub(crate) mod seigneurie;
 mod vie;
 
-pub use bataille::Champ;
+pub use bataille::{Champ, Motif};
 pub use genese::creer;
 
 use crate::modele::*;
@@ -135,6 +136,7 @@ impl Monde {
         if self.date.rem_euclid(12) == 3 { self.essaimer(); }
         if self.date.rem_euclid(12) == 2 { self.repeupler(); }
         self.vie_des_hameaux();
+        self.vie_des_fiefs();
         self.regler_successions();
         self.vie_des_marches();
         self.vie_des_petites_gens();
@@ -159,6 +161,7 @@ impl Monde {
         self.regler_successions();
         match self.date.rem_euclid(12) {
             0 => self.meteo_annuelle(),
+            1 => self.donner_des_terres(),
             2 => self.conseils(),
             3 => self.projets_de_fiancailles(),
             5 => { self.grande_cour(); self.vie_du_trone(); }

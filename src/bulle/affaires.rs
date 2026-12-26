@@ -131,6 +131,12 @@ impl Bulle {
         let m = w.lieux[self.lieu].proprietaire;
         let mut v = vec![];
         let nom = w.nom_maison(m);
+        if w.lieux[self.lieu].maitre() == Some(moi) {
+            let (mots, mut v) = self.choix_du_seigneur();
+            v.push(("dormir dans ton lit, et te remettre".into(), 0, Offre::Dormir));
+            v.truncate(9);
+            return (mots, v);
+        }
         v.extend(self.choix_de_la_lice());
         v.extend(self.choix_du_tribunal());
         match self.serment {
@@ -142,6 +148,7 @@ impl Bulle {
             Some(_) => {}
             None => v.push((format!("te mettre au service de la maison {nom}, pour deux pièces par mois"), 0, Offre::Servir(m))),
         }
+        if w.maisons[m].siege == self.lieu { v.extend(self.choix_de_la_terre(m)); }
         for &c in w.personnes[moi].croyances.keys().rev() {
             if let Sujet::Mage { qui } = w.rumeurs[c].sujet {
                 if qui != moi && w.vivant(qui) && w.adulte(qui) && !self.guide(qui) && w.suzerain(qui) == m && v.len() < 6 && !w.deja_juge(qui, "de sorcellerie") { v.push((format!("dénoncer {} pour sorcellerie", w.nom(qui)), 0, Offre::Denoncer(qui, c))); }

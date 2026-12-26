@@ -133,6 +133,12 @@ Au bord d'une route entre deux villages, soixante pièces suffisent pour planter
 
 Chez toi, tu peux cesser de payer l'impôt. Le seigneur prévient, puis envoie des hommes avec des torches. Confie la garde de la route à tes habitants : la forge les arme, l'atelier les protège. Si l'assaut passe, on te pille, des toits brûlent et tu plies. Repousse-le deux fois, et le hameau ne doit plus rien à personne.
 
+## Devenir seigneur
+
+Un village, ses gens, son impôt. Une maison en donne un au chevalier qui l'a servie et qu'elle estime, en vend un quand l'or lui manque : demande au manoir de son siège. Ou bien prends-le : avec deux compagnons au moins, appuie sur `N` au milieu d'un village qui n'est pas un siège. Plus il est en colère, plus on te suivra ; la maison enverra du monde pour le reprendre, comme pour un hameau qui ne paie plus.
+
+Chez toi, `N` ouvre tes affaires. Tu fixes l'impôt, et un tiers va à la maison, à moins de refuser. Tu nommes des gardes et tu peux les emmener. Tu juges ceux qu'on accuse, et les petites querelles : celui qui a tort a parfois une bourse. Si tu ne juges pas, on s'en passe, et on t'en veut. Quand le village n'en peut plus, quelqu'un vient te le dire. Baisse l'impôt, ou attends les fourches.
+
 ## Le temps
 
 Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village.

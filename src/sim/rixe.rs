@@ -89,6 +89,7 @@ impl Monde {
             Affaire::Reclamer => ("visite_reclamer", Genre::Relique, format!("{} vient réclamer sa lame à {}", tp(a), tp(b))),
             Affaire::Defi => ("visite_defi", Genre::Affront, format!("{} jette son gant à {}", tp(a), tp(b))),
             Affaire::Citer => ("visite_citer", Genre::Proces, format!("{} convoque {} devant le juge", tp(a), tp(b))),
+            Affaire::Doleances => ("visite_doleances", Genre::Affront, format!("{} parle pour le village", tp(a))),
             Affaire::Remercier => ("visite_remercier", Genre::Reconciliation, format!("{} n'a pas oublié {}", tp(a), tp(b))),
         };
         let mut causes: Vec<Eid> = cause.into_iter().collect();

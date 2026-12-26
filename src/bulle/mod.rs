@@ -28,6 +28,7 @@ pub mod pieces;
 mod route;
 mod ruines;
 pub mod siege;
+mod seigneurie;
 pub mod taches;
 pub mod tir;
 pub mod visites;
@@ -464,6 +465,7 @@ impl Bulle {
         self.tenir_ses_promesses();
         self.tenir_le_foyer();
         self.toucher_sa_part();
+        self.tenir_son_rang_de_seigneur();
         self.toucher_son_pari();
         self.oublier_les_cours();
         for i in 0..self.corps.len() {
@@ -504,7 +506,7 @@ impl Bulle {
     fn logis(&self, p: Pid) -> usize {
         if let Some(b) = self.sous_notre_toit(p) { return b; }
         let q = &self.w.personnes[p];
-        if q.maison.is_some() { if let Some(m) = self.plan.premier(Usage::Manoir) { return m; } }
+        if q.maison.is_some() || self.w.lieux[self.lieu].maitre() == Some(p) { if let Some(m) = self.plan.premier(Usage::Manoir) { return m; } }
         let ici = |x: &Pid| self.w.vivant(*x) && self.w.personnes[*x].lieu == self.lieu;
         let tete = |x: Pid| self.w.personnes[x].conjoint.filter(ici).map_or(x, |c| c.min(x));
         let foyer = if self.w.adulte(p) { tete(p) } else { q.mere.filter(ici).or(q.pere.filter(ici)).map_or(p, tete) };

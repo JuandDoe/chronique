@@ -1,6 +1,7 @@
 //! Moissons, impôts, pactes et guerres.
 
 use super::*;
+use super::seigneurie::Titre;
 
 /// Celui qui change de camp la veille d'une bataille : pour qui il se battait, et à qui il se vend.
 #[derive(Clone, Copy)]
@@ -84,7 +85,8 @@ impl Monde {
             }
             let m = self.lieux[l].proprietaire;
             // Celui qui ne paie plus n'a plus à se plaindre des impôts.
-            if self.lieux[l].hameau.as_ref().is_some_and(|h| h.insoumis.is_some()) { self.lieux[l].colere = (self.lieux[l].colere - 10).max(0); continue; }
+            if self.lieux[l].tenure.as_ref().is_some_and(|t| t.insoumis.is_some() && self.lieux[l].hameau.is_some()) { self.lieux[l].colere = (self.lieux[l].colere - 10).max(0); continue; }
+            if self.lieux[l].fief().is_some() { self.lever_la_taille(l); continue; }
             let Some(d) = self.decideur(m) else { continue };
             // Un domaine trop vaste se gouverne mal.
             let eloignement = (self.terres(m).iter().filter(|&&l| self.lieux[l].hameau.is_none()).count() as i32 - 7).max(0) * 4;
@@ -126,6 +128,7 @@ impl Monde {
         let avant = std::mem::replace(&mut self.lieux[l].proprietaire, m);
         if avant == m { return; }
         self.lieux[l].ancien = Some((avant, e));
+        if self.lieux[l].fief().is_some_and(|t| t.insoumis.is_none()) { self.perdre_la_terre(l, "fief_confisque", e); }
         if self.alea.pct(22) { self.laisser_un_fort(avant, l, e); }
     }
 
@@ -140,7 +143,10 @@ impl Monde {
         let siege = self.maisons[m].siege == l;
         let voisin = self.lieux[l].voisins.iter().map(|&v| self.lieux[v].proprietaire).filter(|&x| x != m && self.active(x) && self.decideur(x).is_some()).min_by_key(|&x| (self.terres(x).len(), x));
         let gagne = !siege && self.alea.i32(0, 100) + self.personnes[q].traits.armes / 3 > 45 + self.personnes[d].traits.courage / 3;
-        if let (true, Some(v)) = (gagne, voisin) {
+        let t = self.personnes[q].traits;
+        if gagne && t.ambition > 55 && t.courage > 50 && self.fief_de(q).is_none() && self.alea.pct(45) {
+            self.infeoder(q, l, Titre::Pris, causes);
+        } else if let (true, Some(v)) = (gagne, voisin) {
             let dv = self.decideur(v).unwrap();
             let txt = self.dire("bascule", Scene { a: Some(q), l: Some(l), mots: &[("m", tm(v)), ("n", tm(m))], ..Default::default() });
             let e = self.evt(Genre::Revolte, l, 58, format!("{} change de maître", tl(l)),
@@ -148,23 +154,27 @@ impl Monde {
                 &[(Role::Acteur, q), (Role::Evoque, d), (Role::Evoque, dv)], &causes);
             self.ceder(l, v, e);
             self.retenir(d, dv, -58, e, format!("la perte {}", dl(l)));
-        } else {
-            let mort = self.alea.pct(60);
-            let debut = self.dire("revolte", Scene { a: Some(q), b: Some(d), l: Some(l), ..Default::default() });
-            let suite = self.dire("reprise", Scene::default());
-            let e = self.evt(Genre::Revolte, l, 40, format!("Révolte {}", al(l)),
-                format!("{debut} {suite}{}", if mort { format!(" {} est pendu{} à la porte de la ville.", tp(q), self.e(q)) } else { format!(" {} s'enfuit par les toits.", tp(q)) }),
-                &[(Role::Acteur, q), (Role::Evoque, d)], &causes);
-            self.lier_maison(e, m);
-            if mort { self.reputer(d, Renom::Cruel, 35, e); }
-            self.retenir(q, d, -60, e, format!("la répression {}", dl(l)));
-            if mort {
-                for c in self.parente(q) {
-                    if self.proche(c, q) >= 2 { self.retenir(c, d, -72, e, format!("la pendaison {}", dp(q))); }
-                }
-                let cs = self.accorder(q, "pendu");
-                self.mourir(q, format!("{cs} après une révolte"), e);
+        } else { self.ecraser(l, q, d, causes); }
+    }
+
+    /// La révolte de q contre d finit mal.
+    pub(super) fn ecraser(&mut self, l: Lid, q: Pid, d: Pid, causes: Vec<Eid>) {
+        let m = self.lieux[l].proprietaire;
+        let mort = self.alea.pct(60);
+        let debut = self.dire("revolte", Scene { a: Some(q), b: Some(d), l: Some(l), ..Default::default() });
+        let suite = self.dire("reprise", Scene::default());
+        let e = self.evt(Genre::Revolte, l, 40, format!("Révolte {}", al(l)),
+            format!("{debut} {suite}{}", if mort { format!(" {} est pendu{} à la porte de la ville.", tp(q), self.e(q)) } else { format!(" {} s'enfuit par les toits.", tp(q)) }),
+            &[(Role::Acteur, q), (Role::Evoque, d)], &causes);
+        self.lier_maison(e, m);
+        if mort { self.reputer(d, Renom::Cruel, 35, e); }
+        self.retenir(q, d, -60, e, format!("la répression {}", dl(l)));
+        if mort {
+            for c in self.parente(q) {
+                if self.proche(c, q) >= 2 { self.retenir(c, d, -72, e, format!("la pendaison {}", dp(q))); }
             }
+            let cs = self.accorder(q, "pendu");
+            self.mourir(q, format!("{cs} après une révolte"), e);
         }
     }
 

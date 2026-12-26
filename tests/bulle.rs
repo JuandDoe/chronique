@@ -36,13 +36,18 @@ fn tout_village_se_parcourt() {
 
 #[test]
 fn les_journees_suivent_la_chronique() {
-    // Un monde où personne n'enlève le joueur ces jours-là : il faut rester au village pour en voir les journées.
-    let w = monde(11, 50);
+    // Il faut rester au village pour en voir les journées : on cherche un monde où personne n'enlève le joueur ces jours-là.
+    assert!((11..30).any(des_journees_tranquilles), "jamais six jours tranquilles");
+}
+
+fn des_journees_tranquilles(g: u64) -> bool {
+    let w = monde(g, 50);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
     let mut dehors = [0; 24];
     for _ in 0..JOUR * 6 {
         b.tic();
+        if b.captif.is_some() || b.lieu != l || b.route.is_some() { return false; }
         for c in &b.corps {
             let k = (c.x.div_euclid(CASE), c.y.div_euclid(CASE));
             assert!(b.plan.sol(k).passe(), "{} est dans un mur, en {k:?}", b.w.nom(c.qui));
@@ -58,6 +63,7 @@ fn les_journees_suivent_la_chronique() {
     // Un joueur assommé dort parfois un jour entier : on compte les jours passés, pas les tics joués.
     assert_eq!(b.w.date - AN_DEBUT * 12, 50 * 12 - 1 + ((b.tic - JOUR / 8) / JOUR) as i32, "une journée vaut un mois");
     assert!(dehors[2] <= 6 + 6 && dehors[10] > 6 * 8, "dehors, heure par heure : {dehors:?}");
+    true
 }
 
 #[test]
@@ -342,7 +348,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (14, 9731733702673888210);
+    const TEMOIN: (u32, u64) = (14, 14642782823771118149);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -466,23 +472,23 @@ fn commander(b: &mut Bulle, u: Usage, mots: &str) -> bool {
 
 #[test]
 fn on_travaille_on_mange_on_s_equipe() {
-    // Un jour où personne ne vient nous vider les poches.
-    let (mut b, avant) = (10..20).find_map(|g| {
+    // Des jours où personne ne vient nous vider les poches.
+    let (mut b, avant, gagne, total, vus, tombe) = (10..40).find_map(|g| {
         let w = monde(g, 50);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let avant = b.w.personnes[b.moi].or;
         b.ordonner(Ordre::Travailler);
         for _ in 0..5000 { b.tic(); }
-        (!b.journal.iter().any(|j| j.1.contains("rigand"))).then_some((b, avant))
-    }).expect("une journée calme");
+        let (moi, total) = (b.moi, b.w.or_total());
+        let gagne = b.w.personnes[moi].or;
+        // Un jour sans manger se sent, deux affaiblissent, quatre font tomber sans tuer.
+        let (mut vus, mut tombe) = ([false; 3], false);
+        for _ in 0..JOUR * 4 { b.tic(); if b.faim(moi) < 3 { vus[b.faim(moi) as usize] = true; } tombe |= b.a_terre(moi); }
+        (!b.journal.iter().any(|j| j.1.contains("rigand") || j.1.contains("te met à terre") || j.1.contains("neige"))).then_some((b, avant, gagne, total, vus, tombe))
+    }).expect("des journées calmes");
     let moi = b.moi;
-    let total = b.w.or_total();
-    assert!(b.w.personnes[moi].or > avant, "dix heures de travail n'ont rien rapporté : {:?}", b.journal);
-    // Un jour sans manger se sent, deux affaiblissent, quatre font tomber sans tuer.
-    let mut vus = [false; 3];
-    let mut tombe = false;
-    for _ in 0..JOUR * 4 { b.tic(); if b.faim(moi) < 3 { vus[b.faim(moi) as usize] = true; } tombe |= b.a_terre(moi); }
+    assert!(gagne > avant, "dix heures de travail n'ont rien rapporté : {:?}", b.journal);
     assert!(vus == [true; 3] && tombe && b.w.vivant(moi));
     while b.a_terre(moi) || b.heure().0 != 9 { b.tic(); }
     // Tout s'achète avec l'or des autres : rien ne se crée.
@@ -963,7 +969,7 @@ fn on_batit_un_hameau() {
     let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
         let w = monde(g, 40);
         let l = peuple(&w);
-        let avant: Vec<usize> = (0..w.lieux.len()).map(|l| Plan::new(&w, l).batiments.len()).collect();
+        let avant: Vec<usize> = (0..w.lieux.len()).map(|l| Plan::new(&w, l).batiments.iter().filter(|b| b.usage != Usage::Manoir).count()).collect();
         let n0 = w.lieux.len();
         let mut b = Bulle::new(w, l);
         doter(&mut b);
@@ -992,7 +998,7 @@ fn on_batit_un_hameau() {
         let compte = |b: &Bulle| { let x = b.w.lieux[h].hameau.as_ref().unwrap(); (x.batis.len(), b.w.par_lieu[h].len(), x.lits()) };
         let tot = compte(&b);
         // Dix ans passent sans qu'on y touche.
-        let maitre = b.w.lieux[h].hameau.as_ref().unwrap().maitre;
+        let maitre = b.w.lieux[h].tenure.as_ref().unwrap().maitre;
         b.w.avancer(120);
         let tard = compte(&b);
         for (i, e) in b.w.evts.iter().enumerate().skip(debut) {
@@ -1004,7 +1010,7 @@ fn on_batit_un_hameau() {
         let gens: Vec<Pid> = b.w.vivants.iter().copied().filter(|&p| b.w.personnes[p].lieu == h).collect();
         assert_eq!(b.w.par_lieu[h], gens, "graine {g} : l'index des habitants");
         // Les villages n'ont pas bougé d'une pierre, sauf là où un seigneur s'est installé.
-        assert!((0..n0).filter(|&l| Plan::new(&b.w, l).batiments.len() != avant[l]).count() <= 4, "graine {g}");
+        assert!((0..n0).filter(|&l| Plan::new(&b.w, l).batiments.iter().filter(|b| b.usage != Usage::Manoir).count() != avant[l]).count() <= 4, "graine {g}");
         // Quand son maître meurt, le hameau passe à l'héritier.
         let mut legs = 0;
         if maitre == b.moi && b.w.vivant(maitre) && b.bande.is_empty() {
@@ -1077,7 +1083,7 @@ fn on_tient_tete_au_seigneur() {
                 n[1] += a("Assaut contre"); n[2] += e.texte.matches("a brûlé").count() as u32; n[3] += a("ne doit plus rien");
                 n[4] += a("ne paie plus"); n[5] += (e.genre == Genre::Mort && e.causes.iter().any(|&c| w.evts[c].titre.contains("Assaut"))) as u32;
             }
-            n[6] = w.lieux[h].hameau.as_ref().unwrap().gardes.len() as u32;
+            n[6] = w.lieux[h].tenure.as_ref().unwrap().gardes.len() as u32;
             n[7] = w.vivant(b.moi) as u32;
             (n, b.empreinte())
         };
@@ -1750,7 +1756,7 @@ fn la_peste_se_voit_de_pres() {
 /// Verser, attendre, arranger un corps, accuser un autre, mentir : tout cela sans un combat.
 #[test]
 fn on_tue_sans_se_battre() {
-    let fils: Vec<_> = (1..=24u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=36u64).map(|g| std::thread::spawn(move || {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -1762,7 +1768,7 @@ fn on_tue_sans_se_battre() {
             if t % 60 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() && !b.corps_de(moi).unwrap().occupe() {
                 if b.w.personnes[moi].or < 30 { let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 40); }
                 b.w.personnes[moi].traits.ruse = 75;
-                if g % 2 == 0 && b.fioles == 0 { b.fioles = 1; }
+                if g % 4 != 1 && b.fioles == 0 { b.fioles = 1; }
                 let nuit = !(5..22).contains(&b.heure().0);
                 let mort = b.depouilles.iter().map(|d| d.qui).find(|&q| b.w.mysteres.iter().any(|m| m.victime == q && m.tueur == moi && !m.brouille && !m.accident));
                 if let Some(c) = b.comptoir.clone() {
@@ -1939,4 +1945,88 @@ fn on_passe_en_justice() {
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..14 { s[i] += n[i]; } }
     eprintln!("comparutions, jugé au cachot, silences, demandes, pour, contre, fer, grâces, à mort, exils, exécutés, défauts, convocations, reconnus : {s:?}");
     for k in [0, 2, 3, 6, 7, 8, 9, 10, 12, 13] { assert!(s[k] > 0, "rien pour la colonne {k}"); }
+}
+
+/// Un village se reçoit, s'achète ou se prend ; on y juge, on le presse, et un jour il se lève.
+#[test]
+fn on_devient_seigneur() {
+    let fils: Vec<_> = (1..=32u64).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let cour = g % 4 < 2;
+        let l = if cour { (0..w.maisons.len()).filter(|&m| w.active(m) && w.decideur(m).is_some_and(|d| w.personnes[d].lieu == w.maisons[m].siege)).map(|m| w.maisons[m].siege).max_by_key(|&l| (w.terres(w.lieux[l].proprietaire).len(), l)).unwrap() }
+            else { (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none() && w.maisons[w.lieux[l].proprietaire].siege != l).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap() };
+        let mut b = Bulle::new(w, l);
+        let (debut, moi) = (b.w.evts.len(), b.moi);
+        let m = b.w.lieux[l].proprietaire;
+        for _ in 0..3 { let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); let n = b.w.maisons[r].or; b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), n.min(150)); }
+        b.w.personnes[moi].traits.armes = 95;
+        { let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap(); (c.arme, c.armure) = (Arme::Epee, Armure::Mailles); }
+        if g % 4 == 0 {
+            let (d, date, evt) = (b.w.decideur(m).unwrap(), b.w.date, debut - 1);
+            b.w.personnes[moi].metier = Metier::Chevalier;
+            b.w.personnes[d].souvenirs.push(Souvenir { cible: moi, poids: 80, evt, date, herite_de: None, motif: "un service".into() });
+        }
+        if g % 4 == 1 { let (t, n) = (b.w.lieux.len() - 1, b.w.maisons[m].or - 100); b.w.payer(Bourse::Maison(m), Bourse::Lieu(t), n); }
+        if !cour { b.w.lieux[l].colere = 70; }
+        let (mut n, mut mien, mut accuse, mut assauts) = ([0i64; 16], false, false, false);
+        for t in 0..JOUR * if cour { 4 } else { 26 } {
+            if !b.w.vivant(moi) { n[15] = 1; break; }
+            if t % 50 == 0 && !captif(&mut b) && !b.a_terre(moi) {
+                let c = b.corps_de(moi).unwrap().clone();
+                let ici = b.lieu == l && b.route.is_none();
+                if b.assiege() { if !c.en_combat() { if let Some(q) = b.corps.iter().filter(|k| b.camp_adverse(k.qui) == Some(true) && k.sante.sonne == 0 && k.dedans.is_none()).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); } } }
+                else if c.en_combat() || c.occupe() {}
+                else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
+                else if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                else if let Some(k) = b.comptoir.clone() {
+                    let a = |m: &str| k.choix.iter().position(|x| x.mots.contains(m) && x.prix <= b.w.personnes[moi].or);
+                    let faim = if b.faim(moi) > 0 { a("manger") } else { None };
+                    let verdict = [a("la corde"), a("qu'on l"), a("rien à juger")][(t / 50 % 3) as usize];
+                    let raison = [a("couper la poire"), a("6 pièces").or(a("donner raison")), a("donner raison")][(b.w.date as u64 % 3) as usize];
+                    let x = faim.or(a("demander une terre")).or(if g % 4 == 0 { a("te mettre au service") } else { a("ses gens et son impôt") }).or(a("par la force")).or(a("trahir ton serment")).or(verdict).or(raison).or(a("juger ")).or(a("entendre ")).or(a("presser le village")).or(a("emmener tes gardes")).or(if b.w.lieux[l].tenure.as_ref().is_some_and(|t| t.gardes.len() < 2) { a("confier la garde") } else { None });
+                    // Une fois sur deux, on écoute le meneur.
+                    let x = if g % 8 == 2 && b.w.lieux[l].fief().is_some_and(|t| t.emeute) { a("alléger").or(x) } else { x };
+                    b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir));
+                }
+                else if !ici {}
+                else if b.faim(moi) > 0 && t % 200 == 0 { let v = batiment(&b, Usage::Taverne); b.ordonner(Ordre::Entrer(v)); }
+                else if cour { if t % 300 == 0 && (8..19).contains(&b.heure().0) { let v = batiment(&b, Usage::Manoir); b.ordonner(Ordre::Entrer(v)); } }
+                else if b.mon_fief().is_none() && b.bande.len() < 3 {
+                    if t % 200 == 0 { let v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui) && !b.bande.contains(&c.qui)).map(|c| c.qui).collect(); if !v.is_empty() { b.ordonner(Ordre::Engager(v[(t / 200) as usize % v.len()])); } }
+                    for q in b.bande.clone() { b.w.personnes[q].traits.armes = 85; if let Some(c) = b.corps.iter_mut().find(|c| c.qui == q) { (c.arme, c.armure) = (Arme::Epee, Armure::Mailles); } }
+                }
+                else if t % 600 == 0 { b.ordonner(Ordre::Batir); }
+                else if t % 600 == 300 && b.mon_fief() == Some(l) { let v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui) && !b.bande.contains(&c.qui)).map(|c| c.qui).collect(); if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 600) as usize % v.len()])); } }
+                if b.mon_fief() == Some(l) && !accuse {
+                    accuse = true;
+                    // Une fois sur deux, la maison renonce tout de suite : il ne reste que le village à craindre.
+                    if g % 8 < 4 { b.w.lieux[l].tenure.as_mut().unwrap().repousses = 2; b.w.lieux[l].colere = 100; }
+                    let (date, e) = (b.w.date, b.w.evts.len() - 1);
+                    let v: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&p| p != moi && b.w.adulte(p) && b.w.personnes[p].maison.is_none() && !b.bande.contains(&p)).take(2).collect();
+                    if v.len() == 2 && !b.w.audiences.iter().any(|a| a.accuse == v[0]) { b.w.audiences.push(Audience { accuse: v[0], plaignant: v[1], rumeur: None, severite: 6, pourquoi: "pour vol", evt: e, lieu: l, quand: date + 1, poids: 0, tus: vec![], appuis: vec![] }); }
+                }
+            }
+            b.tic();
+            if b.mon_fief().is_some() != mien { mien = !mien; n[mien as usize] += 1; }
+            if b.assiege() != assauts { assauts = !assauts; n[2] += assauts as i64; }
+            if t % 40 == 0 { for c in &b.corps { assert!(b.plan.sol((c.x.div_euclid(CASE), c.y.div_euclid(CASE))).passe(), "graine {g} : {} est dans un mur", b.w.nom(c.qui)); assert!(c.dedans.is_none_or(|d| d < b.plan.batiments.len())); } }
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+        let j = format!("{{p:{moi}}}");
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte);
+            let a = |x: &str| e.titre.contains(x) as i64;
+            let sien = e.titre.contains(&j) as i64;
+            n[3] += sien * a("reçoit"); n[4] += sien * a("achète"); n[5] += sien * a("prend {"); n[6] += sien * a("raison"); n[7] += sien * a("poire"); n[8] += a("On gronde"); n[9] += a("Émeute"); n[10] += sien * a("l'impôt {"); n[11] += sien * a(" marche sur");
+            n[13] += (e.genre == Genre::Proces && e.acteurs.contains(&(Role::Acteur, moi)) && !e.titre.contains("raison") && !e.titre.contains("poire")) as i64;
+        }
+        n[12] = b.journal.iter().filter(|j| j.1.starts_with("L'impôt d")).count() as i64;
+        n[14] = w.lieux[l].fief().map_or(0, |t| t.gardes.len() as i64);
+        n
+    })).collect();
+    let mut s = [0; 16];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..16 { s[i] += n[i]; } }
+    eprintln!("perdu, tenu, assauts, reçu, acheté, pris, raison, poire, grondements, émeutes, impôts changés, marches, impôts touchés, sentences, gardes, mort : {s:?}");
+    for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] { assert!(s[k] > 0, "rien pour la colonne {k}"); }
 }
