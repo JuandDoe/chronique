@@ -101,7 +101,10 @@ impl Bulle {
         }
         // Un secret, à qui sait écouter.
         let su = |c: &Cid| w.personnes[moi].croyances.contains_key(c);
-        let bruit = x.croyances.keys().rev().copied().find(|c| !su(c) && match w.rumeurs[*c].sujet { Sujet::Meurtre { tueur, victime } => tueur != q && victime != q && tueur != moi && w.vivant(tueur) && !self.guide(tueur) && w.proche(q, tueur) < 3, _ => false });
+        let bruit = x.croyances.keys().rev().copied().find(|c| !su(c) && match w.rumeurs[*c].sujet { Sujet::Meurtre { tueur, victime } => tueur != q && victime != q && tueur != moi && w.vivant(tueur) && !self.guide(tueur) && w.proche(q, tueur) < 3, Sujet::Mage { qui } => qui != q && qui != moi && w.vivant(qui) && w.proche(q, qui) < 3, _ => false });
+        if let Some((c, Sujet::Mage { qui })) = bruit.map(|c| (c, w.rumeurs[c].sujet)) {
+            v.push((format!("« {}, à {}. Les chandelles s'allument quand {} entre. Tu vois ce que je veux dire. »", w.nom(qui), w.lieux[w.personnes[qui].lieu].nom, w.il(qui)), vec![("retenir ce nom".into(), 0, Offre::Ecouter(c, q))]));
+        }
         if let Some((c, Sujet::Meurtre { tueur, victime })) = bruit.map(|c| (c, w.rumeurs[c].sujet)) {
             v.push((format!("« Entre nous ? La mort {}, c'est {}. Je ne l'ai pas dit. »", de(&w.nom(victime)), w.nom(tueur)), vec![("retenir ce nom".into(), 0, Offre::Ecouter(c, q))]));
         }
@@ -129,6 +132,9 @@ impl Bulle {
             None => v.push((format!("te mettre au service de la maison {nom}, pour deux pièces par mois"), 0, Offre::Servir(m))),
         }
         for &c in w.personnes[moi].croyances.keys().rev() {
+            if let Sujet::Mage { qui } = w.rumeurs[c].sujet {
+                if qui != moi && w.vivant(qui) && w.adulte(qui) && !self.guide(qui) && w.suzerain(qui) == m && v.len() < 6 && !w.deja_juge(qui, "de sorcellerie") { v.push((format!("dénoncer {} pour sorcellerie", w.nom(qui)), 0, Offre::Denoncer(qui, c))); }
+            }
             if let Sujet::Meurtre { tueur, victime } = w.rumeurs[c].sujet {
                 if tueur != moi && w.vivant(tueur) && w.adulte(tueur) && !self.guide(tueur) && w.suzerain(tueur) == m && v.len() < 6 && !w.deja_accuse(tueur, victime) { v.push((format!("dénoncer {} pour la mort {}", w.nom(tueur), de(&w.nom(victime))), 0, Offre::Denoncer(tueur, c))); }
             }

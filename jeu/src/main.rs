@@ -62,7 +62,7 @@ fn options() -> Result<Options, String> {
 struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)> }
 
 #[derive(Resource)]
-struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, maisons: Vec<Color> }
+struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, halo: Handle<Image>, maisons: Vec<Color> }
 
 #[derive(Resource, Default)]
 struct Presents(HashMap<Pid, Entity>);
@@ -76,6 +76,9 @@ enum Piece { Tete, Jambes, Poing, Arme, Douleur }
 /// Un chiffre qui monte au-dessus d'un coup, et le temps qu'il lui reste.
 #[derive(Component)]
 struct Chiffre(f32);
+/// Le feu du don, et le temps qu'il lui reste.
+#[derive(Component)]
+struct Eclat(f32);
 /// Une jauge du corps : un membre, ou le sang après le dernier.
 #[derive(Component)]
 struct Jauge(usize);
@@ -101,6 +104,7 @@ Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
 F : attaquer.   G : garde.   B : panser.   E : fouiller, ou équiper un des tiens.
 R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
+J : le don, si tu le portes. Chaque fois, il te prend des années.
 M : la carte.   L : le récit de ta vie.   F9 : les parties.
 Espace : pause.   1 2 3 : vitesse.   C : revenir sur toi.   Molette : zoom.
 
@@ -125,13 +129,13 @@ fn main() {
         .init_resource::<Survol>()
         .add_systems(Startup, preparer)
         .add_systems(FixedUpdate, avancer)
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, frapper, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
 }
 
-fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mesh>>, mut teintes: ResMut<Assets<ColorMaterial>>, mut polices: ResMut<Assets<Font>>) {
+fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mesh>>, mut teintes: ResMut<Assets<ColorMaterial>>, mut polices: ResMut<Assets<Font>>, mut images: ResMut<Assets<Image>>) {
     let b = &partie.b;
     let maisons: Vec<Color> = couleurs(&b.w).iter().map(|h| Srgba::hex(h).map_or(Color::WHITE, Color::from)).collect();
     c.spawn((Camera2d, Projection::from(OrthographicProjection { scaling_mode: ScalingMode::WindowSize, scale: 0.55, ..OrthographicProjection::default_2d() })));
@@ -166,7 +170,7 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
         jambes: mailles.add(Capsule2d::new(0.17 * METRE, 0.55 * METRE)), lame: mailles.add(Rectangle::new(1.0, 1.0)),
         acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
-        noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, maisons,
+        noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), maisons,
     });
 }
 
@@ -183,10 +187,9 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
     let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
     c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), [m.red, m.green, m.blue])), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
     // Les lampes, devant les portes.
-    let halo = images.add(peinture::halo());
     let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
     for t in b.plan.batiments.iter().filter(|t| t.usage != Usage::Atelier) {
-        c.spawn((Decor, Lueur, Sprite { image: halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
+        c.spawn((Decor, Lueur, Sprite { image: f.halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
     for (n, t) in b.plan.batiments.iter().enumerate() {
         let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
@@ -330,7 +333,26 @@ fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vu
             if taches.len() > 200 && let Some(e) = taches.pop_front() { c.entity(e).despawn(); }
         }
     }
+    // Le feu : une lueur blanche, puis de la cendre.
+    for &(_, (x, y)) in p.b.feux.iter().filter(|k| k.0 > *vu) {
+        let v = ecran(x, y);
+        for (r, k, t) in [(7.0, Color::linear_rgba(2.0, 0.5, 0.15, 1.0), 0.8), (4.0, Color::linear_rgba(2.0, 1.4, 0.5, 1.0), 0.6), (2.6, Color::linear_rgba(3.0, 3.0, 3.0, 1.0), 0.45)] {
+            c.spawn((Eclat(t), Sprite { image: f.halo.clone(), color: k, custom_size: Some(Vec2::splat(r * 2.0 * METRE)), ..default() }, Transform::from_translation(v.extend(60.0 - r / 10.0))));
+        }
+        taches.push_back(c.spawn((Mesh2d(f.ombre.clone()), MeshMaterial2d(f.noir.clone()), Transform::from_translation(v.extend(1.2)).with_scale(Vec3::splat(3.0)))).id());
+    }
     *vu = p.b.tic;
+}
+
+/// L'éclat du feu s'éteint en grandissant.
+fn eteindre(mut c: Commands, temps: Res<Time>, mut eclats: Query<(Entity, &mut Eclat, &mut Transform, &mut Sprite)>) {
+    for (e, mut k, mut t, mut s) in &mut eclats {
+        k.0 -= temps.delta_secs();
+        if k.0 <= 0.0 { c.entity(e).despawn(); continue; }
+        t.scale *= 1.0 + temps.delta_secs() * 0.8;
+        let a = s.color.alpha();
+        s.color.set_alpha(a * (1.0 - temps.delta_secs() * 2.0).max(0.0));
+    }
 }
 
 /// Ton corps, toujours sous les yeux : du vert au rouge ; vides quand le membre ne sert plus.
@@ -396,6 +418,7 @@ fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: R
         let autre = match p.b.bande.iter().position(|&q| q == moi) { Some(i) => p.b.bande.get(i + 1).copied().unwrap_or(p.b.moi), None => p.b.bande[0] };
         p.b.ordonner(Ordre::Mener(autre)); (p.choisi, p.suivre) = (None, true); }
     if t.just_pressed(KeyCode::KeyH) { let tenir = p.b.tiennent.is_empty(); p.b.ordonner(Ordre::Tenir(tenir)); }
+    if t.just_pressed(KeyCode::KeyJ) { let q = vise.or(p.b.menace()); p.b.ordonner(Ordre::Invoquer(q)); }
     if t.just_pressed(KeyCode::KeyV) { p.b.ordonner(Ordre::Travailler); }
     if t.just_pressed(KeyCode::KeyP) { p.b.ordonner(Ordre::Payer); }
     if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }

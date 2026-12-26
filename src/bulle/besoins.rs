@@ -23,14 +23,17 @@ impl Objet {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
-    Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid) }
+    Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
+    Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
 #[derive(Clone, Debug)]
 pub struct Choix { pub mots: String, pub prix: i64, pub(super) offre: Offre }
 
 /// Des choix numérotés, tant qu'on reste devant.
 #[derive(Clone, Debug)]
-pub struct Comptoir { pub titre: String, pub mots: String, pub choix: Vec<Choix> }
+pub struct Comptoir { pub titre: String, pub mots: String, pub choix: Vec<Choix>,
+    /// C'est au don qu'on parle : les coups n'interrompent pas.
+    pub(super) don: bool }
 
 /// Un travail à la journée : dans un champ, ou à la forge. `fait` compte les tics déjà donnés.
 #[derive(Clone, Copy, Debug)]
@@ -100,7 +103,7 @@ impl Bulle {
         let Some(i) = self.indice(self.moi) else { (self.seuil, self.comptoir) = (None, None); return };
         let c = &self.corps[i];
         if self.captif.is_some() { return; }
-        if self.comptoir.is_some() && (!self.tranquille(i) || self.menace().is_some()) { self.comptoir = None; }
+        if self.comptoir.as_ref().is_some_and(|c| !c.don) && (!self.tranquille(i) || self.menace().is_some()) { self.comptoir = None; }
         let Some(b) = self.seuil.filter(|_| c.chemin.is_empty()) else { return };
         self.seuil = None;
         if carre(self.case(i), self.plan.batiments[b].porte) <= 2 { self.ouvrir_comptoir(b); }
@@ -162,7 +165,7 @@ impl Bulle {
 
     pub(super) fn proposer(&mut self, titre: String, mots: String, v: Vec<(String, i64, Offre)>) {
         self.parole = None;
-        self.comptoir = Some(Comptoir { titre, mots, choix: v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect() });
+        self.comptoir = Some(Comptoir { titre, mots, choix: v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect(), don: false });
     }
 
     fn arme_de(&self, p: Pid) -> Arme { self.corps_de(p).map_or(Arme::Poings, |c| c.arme) }
@@ -171,7 +174,8 @@ impl Bulle {
     pub(super) fn choisir(&mut self, n: usize) {
         let Some(k) = self.comptoir.as_ref().and_then(|c| c.choix.get(n)).cloned() else { return };
         let (moi, ici) = (self.moi, Bourse::Lieu(self.lieu));
-        let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i)) else { return };
+        let don = self.comptoir.as_ref().is_some_and(|c| c.don);
+        let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i) || don && !self.sonne(i)) else { return };
         if self.w.personnes[moi].or < k.prix { return self.noter(format!("Il te faudrait {}.", pieces(k.prix))); }
         self.comptoir = None;
         if k.offre == Offre::Soigner && self.corps[i].sante.intacte() { return self.noter("Tu n'as pas une égratignure.".into()); }
@@ -190,6 +194,8 @@ impl Bulle {
             Offre::Escorter(x) => self.promettre_d_escorter(x),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
             Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
+            Offre::Foudroyer(_) | Offre::Refermer(_) | Offre::Rendre(..) | Offre::Maudire => self.user_du_don(k.offre),
+            Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),
             Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),
             Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}
             Offre::Acheter(o) => {

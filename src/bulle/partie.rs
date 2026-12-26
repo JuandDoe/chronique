@@ -11,7 +11,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 7;
+pub const REGLES: u32 = 8;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 
@@ -44,6 +44,7 @@ impl Ordre {
             Ordre::Entrer(b) => format!("entrer {b}"), Ordre::Choisir(n) => format!("choisir {n}"), Ordre::Travailler => "travailler".into(),
             Ordre::Equiper(q) => format!("equiper {q}"), Ordre::Tenir(t) => format!("tenir {}", t as u8),
             Ordre::Garde(g) => format!("garde {}", g as u8),
+            Ordre::Invoquer(q) => q.map_or("invoquer".into(), |q| format!("invoquer {q}")),
             Ordre::Arreter => "arreter".into(), Ordre::Payer => "payer".into(), Ordre::Attendre => "attendre".into(), Ordre::Renaitre => "renaitre".into(),
         }
     }
@@ -56,6 +57,7 @@ impl Ordre {
             ["entrer", b] => Ordre::Entrer(pid(b)?), ["choisir", n] => Ordre::Choisir(pid(n)?), ["travailler"] => Ordre::Travailler,
             ["equiper", q] => Ordre::Equiper(pid(q)?), ["tenir", t] => Ordre::Tenir(*t == "1"),
             ["garde", g] => Ordre::Garde(*g == "1"),
+            ["invoquer"] => Ordre::Invoquer(None), ["invoquer", q] => Ordre::Invoquer(Some(pid(q)?)),
             ["arreter"] => Ordre::Arreter, ["payer"] => Ordre::Payer, ["attendre"] => Ordre::Attendre, ["renaitre"] => Ordre::Renaitre,
             _ => return None,
         })

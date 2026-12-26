@@ -43,8 +43,10 @@ impl Monde {
     }
 
     pub(crate) fn deja_accuse(&self, x: Pid, victime: Pid) -> bool {
-        let faute = format!("du meurtre {}", dp(victime));
-        self.personnes[x].evts.iter().any(|&e| self.evts[e].genre == Genre::Proces && self.evts[e].titre.contains(&faute))
+        self.deja_juge(x, &format!("du meurtre {}", dp(victime)))
+    }
+    pub(crate) fn deja_juge(&self, x: Pid, faute: &str) -> bool {
+        self.personnes[x].evts.iter().any(|&e| self.evts[e].genre == Genre::Proces && self.evts[e].titre.contains(faute))
     }
     /// p dénonce x au seigneur, qui juge aussitôt.
     pub(crate) fn denoncer(&mut self, p: Pid, x: Pid, c: Cid) { self.proces(p, x, c, vec![]); self.regler_successions(); }

@@ -116,6 +116,7 @@ impl Bulle {
         for c in std::mem::take(&mut self.corps) { self.se_souvenir(&c); }
         self.oublier_la_scene();
         let depuis = self.w.date;
+        let don = self.heritier().map_or(Don::Aucun, |q| self.w.personnes[q].don);
         // Un enfant peut mourir avant d'être grand : le suivant prend sa place.
         let q = loop {
             let Some(q) = self.heritier() else { self.peupler(); return false };
@@ -140,6 +141,8 @@ impl Bulle {
         self.arriver_en_ville(false);
         let sien = if ans > 0 { format!("{ans} an{} passent. ", if ans > 1 { "s" } else { "" }) } else { String::new() }.replace("1 an passent", "Un an passe");
         self.noter(format!("{sien}Tu es {}. {lien} t'a laissé ce qui restait : un nom, des dettes, des ennemis.", self.w.nom(q)));
+        if don != Don::Aucun { self.noter("Tu portes le don, et tu le sais depuis longtemps.".into()); }
+        self.sentir_le_don(don);
         true
     }
 

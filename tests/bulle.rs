@@ -314,7 +314,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (7, 15457104293373604347);
+    const TEMOIN: (u32, u64) = (8, 15457104293373604347);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -767,5 +767,60 @@ fn on_fonde_un_foyer_et_il_continue() {
     let mut s = [0; 5];
     for (g, f) in fils.into_iter().enumerate() { let (n, r, _) = f.join().unwrap(); for i in 0..5 { s[i] += n[i]; } if g < 3 { eprintln!("graine {} {n:?}\n{r}", g + 1); } }
     eprintln!("graines : maisons, terres, mariages, enfants, héritages : {s:?}");
+    assert!(s.iter().all(|&n| n > 0));
+}
+
+/// Le don se voit, se paie, soigne, effraie, et finit par emporter la raison.
+#[test]
+fn le_don_se_paie() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let jouer = || {
+            let w = monde(g, 40);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            // Sans le don, rien ne vient.
+            b.ordonner(Ordre::Invoquer(None));
+            assert!(b.comptoir.is_none());
+            // Le joueur et quelques autres le portent.
+            let elus: Vec<Pid> = std::iter::once(b.moi).chain(b.w.par_lieu[l].iter().copied().filter(|&p| b.w.adulte(p)).step_by(9)).collect();
+            for p in elus { b.w.personnes[p].genes = 2; b.w.personnes[p].don = Don::Cache; }
+            let (debut, mut n) = (b.w.evts.len(), [0u32; 6]);
+            for t in 0..JOUR * 12 {
+                if t % 100 == 0 {
+                    let moi = b.moi;
+                    if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); b.w.personnes[b.moi].don = Don::Cache; }
+                    else if captif(&mut b) || b.a_terre(moi) || b.corps_de(moi).unwrap().dedans.is_some() {}
+                    else if let Some(c) = b.comptoir.clone() {
+                        let mots = ["feu", "refermer", "rendre", "ce que tu es", "maudire"];
+                        let k = mots.iter().filter(|m| **m != "maudire" || t > JOUR * 8).find_map(|m| c.choix.iter().position(|k| k.mots.contains(m)));
+                        let avant = b.w.personnes[moi].usure;
+                        b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                        if b.w.personnes[moi].usure > avant { n[0] += 1; }
+                    } else if t % 1500 == 0 {
+                        let (x, y) = { let c = b.corps_de(moi).unwrap(); (c.x, c.y) };
+                        let q = b.menace().or(b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui)).min_by_key(|c| ((c.x - x).pow(2) + (c.y - y).pow(2), c.qui)).map(|c| c.qui));
+                        b.ordonner(Ordre::Invoquer(q));
+                    } else if t % 1500 == 700 { if let Some(q) = b.corps.iter().filter(|c| c.dedans.is_none() && b.sait_mage(c.qui) && c.qui != moi).map(|c| c.qui).next() { b.ordonner(Ordre::Parler(q)); } }
+                }
+                b.tic();
+            }
+            let w = &b.w;
+            assert_eq!(w.or_total(), w.or_initial + w.or_frappe);
+            for (i, e) in w.evts.iter().enumerate().skip(debut) {
+                assert!(e.causes.iter().all(|&c| c < i), "graine {g} : « {} »", e.titre);
+                assert!(!e.texte.contains('<') && !e.texte.contains('>'), "tournure mal remplie : {}", e.texte);
+                for (k, m) in [(1, "appelle le feu"), (2, "par le don"), (3, "La terre maudite"), (4, "La nuit de folie"), (5, "de sorcellerie")] { n[k] += e.titre.contains(m) as u32; }
+                // Le feu ne tombe jamais sur un enfant.
+                if e.genre == Genre::Folie || e.titre.contains("appelle le feu") { for &(r, p) in &e.acteurs { if r != Role::Acteur && e.acteurs[0].1 != p && b.vies.iter().any(|v| v.qui == e.acteurs[0].1) { assert!(e.date - w.personnes[p].naissance >= 18 * 12); } } }
+            }
+            (n, b.empreinte())
+        };
+        let a = jouer();
+        if g == 1 { assert_eq!(a, jouer(), "mêmes ordres, même feu"); }
+        a.0
+    })).collect();
+    let mut s = [0; 6];
+    for f in fils { let n = f.join().unwrap(); for i in 0..6 { s[i] += n[i]; } }
+    eprintln!("sorts du joueur, feux, soins, terres maudites, folies, accusations : {s:?}");
     assert!(s.iter().all(|&n| n > 0));
 }

@@ -151,6 +151,11 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "s_installer" => &["<a> achète une maison vide <al>, et balaie trois ans de poussière.", "Une fumée de plus <al> : <a> a trouvé où poser son sac."],
         "soiree" => &["<a> et <b> ont parlé jusqu'à ce que les bougies meurent.", "On a vu <a> et <b> rire <al>, un peu trop fort pour l'heure."],
         "soiree_ratee" => &["<a> et <b> ont beaucoup parlé du temps qu'il fait.", "<b> a regardé la porte plus souvent que <a>."],
+        "feu" => &["<a> lève la main, et l'air se fend. <b> prend feu <al>, sans torche ni braise.", "Personne n'a vu d'arme. <b> brûle, et <a> regarde ses propres doigts comme s'ils étaient à quelqu'un d'autre.", "Un bruit de toile déchirée, puis le feu, droit sur <b>. <a> a vieilli de deux ans."],
+        "plaies" => &["<a> pose les mains sur <b>, et le sang rentre d'où il venait. Quatre ans de vie, pour cela.", "<b> aurait dû mourir <al>. <a> a payé la différence."],
+        "plaies_a_soi" => &["<a> referme ses propres plaies, une à une, en serrant les dents. Le miroir lui rendra quatre ans de plus."],
+        "membre_rendu" => &["Il manquait à <b> : <m>. <a> y passe la nuit, et huit ans de sa vie. Au matin, il ne manque plus rien.", "Os, chair, peau : <a> rend à <b> ce que l'acier avait pris. <m>, comme neuf. Huit ans de vie en échange."],
+        "lecon_du_don" => &["<a> a reconnu <b> du premier coup d'œil. Ils parlent bas, <al>, jusqu'au matin.", "« Compte tes souffles », dit <a>. <b> compte. Les voix se taisent."],
         "secours" => &[
             "<b> se vidait de son sang, <al>. <a> déchire sa chemise et serre les plaies.",
             "<a> s'agenouille près <db> et arrête le sang.",

@@ -6,7 +6,7 @@ impl Monde {
     pub(super) fn mortalite(&mut self) {
         for p in self.vivants.clone() {
             // Le joueur ne meurt pas de maladie dans son dos ; la vieillesse, elle, ne prévient personne.
-            if self.joue(p) && self.age(p) < 60 { continue; }
+            if self.joue(p) && self.age(p) + self.personnes[p].usure < 60 { continue; }
             let a = self.age(p) + self.personnes[p].usure;
             let risque = match a {
                 i32::MIN..=0 => 80,

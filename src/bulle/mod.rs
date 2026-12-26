@@ -8,6 +8,7 @@ pub mod bande;
 pub mod besoins;
 pub mod combat;
 pub mod defaites;
+pub mod don;
 pub mod foyer;
 pub mod partie;
 pub mod plan;
@@ -66,6 +67,8 @@ pub enum Ordre {
     Tenir(bool),
     /// Laisser passer une année, sauf si quelqu'un vient nous trouver.
     Attendre,
+    /// Appeler le don, sur quelqu'un ou sur soi.
+    Invoquer(Option<Pid>),
     /// Après la mort : reprendre la vie d'un compagnon, ou celle d'un autre inconnu.
     Renaitre,
 }
@@ -128,6 +131,8 @@ pub struct Bulle {
     pub ordres: Vec<(u64, Ordre)>,
     /// Les coups des deux dernières secondes.
     pub coups: Vec<Coup>,
+    /// Où le feu vient de tomber, et quand.
+    pub feux: Vec<(u64, (i32, i32))>,
     pub depouilles: Vec<Depouille>,
     querelles: Vec<Querelle>,
     /// Ceux qui viennent trouver quelqu'un, une bande à la fois.
@@ -158,6 +163,8 @@ pub struct Bulle {
     soirees: BTreeMap<Pid, Date>,
     /// Toutes les vies jouées dans ce monde, la dernière en cours.
     pub vies: Vec<Vie>,
+    /// La dernière fois qu'un autre mage nous a appris à nous tenir.
+    lecon: Option<Date>,
     /// Ce qu'on a promis à d'autres.
     pub missions: Vec<Mission>,
     /// La maison qu'on sert, et depuis quand.
@@ -178,7 +185,7 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], foyer: None, soirees: BTreeMap::new(), vies: vec![], missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
+        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], feux: vec![], depouilles: vec![], querelles: vec![], groupe: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], foyer: None, soirees: BTreeMap::new(), vies: vec![], lecon: None, missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
         b.peupler();
         b.entrer(moi, true);
         b.arriver_en_ville(true);
@@ -199,7 +206,7 @@ impl Bulle {
         (self.prime, self.sac, self.comptoir, self.labeur) = (None, vec![], None, None);
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
         (self.bande, self.tiennent) = (vec![], vec![]);
-        (self.missions, self.serment, self.harangue) = (vec![], None, None);
+        (self.missions, self.serment, self.harangue, self.lecon) = (vec![], None, None, None);
         let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
         let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
         self.noter(t);
@@ -230,6 +237,7 @@ impl Bulle {
         if o == Ordre::Payer { return self.payer(); }
         if o == Ordre::Attendre { return self.laisser_passer(); }
         if let Ordre::Choisir(n) = o { return self.choisir(n); }
+        if let Ordre::Invoquer(q) = o { return self.invoquer(q); }
         // On parle toujours soi-même.
         let qui = if matches!(o, Ordre::Parler(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Travailler) { self.moi } else { self.mene };
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
@@ -274,8 +282,10 @@ impl Bulle {
 
     /// Un mois passe dans le monde entier, puis on regarde ce qui a changé ici.
     fn mois(&mut self) {
-        let avant = self.w.evts.len();
+        let (avant, don) = (self.w.evts.len(), self.w.personnes[self.moi].don);
         self.w.avancer(1);
+        self.garder_sa_raison();
+        self.sentir_le_don(don);
         self.w.penser_au_joueur();
         self.enterrer();
         let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || v.lieu == self.lieu && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
@@ -462,7 +472,7 @@ impl Bulle {
                 let n = self.corps[j].mots - 1;
                 let t = self.tenir_parole(q).unwrap_or_else(|| self.dire(q, n));
                 let mut demande = self.demander(q, n);
-                if let Some(v) = self.courtiser(q) { demande.get_or_insert_default().1.extend(v); }
+                for v in [self.courtiser(q), self.parler_du_don(q)].into_iter().flatten() { demande.get_or_insert_default().1.extend(v); }
                 if let Some((mots, choix)) = demande { return self.proposer(self.w.nom(q), format!("{t}\n{mots}"), choix); }
                 t
             }
@@ -517,6 +527,7 @@ impl Bulle {
         match self.faim(q) { 0 => {} 1 => v.push("A faim".into()), _ => v.push(format!("Affamé{e}")) }
         if q != self.moi { v.extend(self.corps_de(q).and_then(|c| c.sante.plaies())); }
         if let Some(m) = self.corps_de(q).map(|c| c.sante.marques()).filter(|m| !m.is_empty()) { v.push(majuscule(&m)); }
+        v.extend(self.etat_du_don(q));
         if !w.vivant(q) { v.push(format!("Mort{e}, {}", x.cause_mort)); return v; }
         if q == self.moi {
             v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });

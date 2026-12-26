@@ -68,6 +68,7 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | `V` | louer tes bras au champ le plus proche |
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
+| `J` | appeler le don, si tu le portes |
 | `G`, `X` | se mettre en garde, tout arrêter |
 | `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
@@ -83,6 +84,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 **La route.** Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
 
 **Les affaires des autres.** Parle aux gens. Ils te confient des lettres, des vengeances et des noms de meurtriers, et tout cela est vrai dans la chronique. Tu peux tenir parole, prévenir l'autre camp, vendre ton silence ou dénoncer au manoir. Là, tu peux aussi servir une maison, faire basculer ses guerres et finir chevalier. Ou souffler sur la colère d'un village, jusqu'à la révolte.
+
+**Le don.** Quelques habitants du royaume le portent, et le cachent. Il brûle, referme les plaies, rend un bras perdu ou tue une terre, et chaque fois il prend des années de vie et un peu de raison. À bout, une nuit de folie peut emporter quelqu'un. Qui te voit faire le dira : on te craindra, et un dévot finira par te dénoncer. Tu peux chercher un mage pour qu'il te soigne ou t'apprenne à te tenir, le livrer au seigneur, ou naître avec le don en reprenant la vie d'un héritier.
 
 **Une bande.** Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. À plusieurs, on peut escorter un marchand.
 

@@ -106,6 +106,12 @@ impl Sante {
         if self.saigne > 0 { v.push("perd son sang"); }
         (!v.is_empty()).then(|| format!("Blessures : {}", v.join(", ")))
     }
+    /// Comme si rien ne s'était passé, ou presque. Un membre rendu l'est pour de bon.
+    pub(super) fn ranimer(&mut self, m: Option<Membre>) {
+        if let Some(m) = m { (self.max[m as usize], self.vie[m as usize]) = (m.plein(), m.plein()); }
+        for m in MEMBRES { let v = &mut self.vie[m as usize]; *v = (*v).max(self.max[m as usize] * 2 / 3); }
+        (self.sang, self.saigne, self.sonne) = (self.sang.max(SANG * 4 / 5), 0, 0);
+    }
     pub(super) fn guerir(&mut self, n: i32) {
         for m in MEMBRES { self.vie[m as usize] = (self.vie[m as usize] + n).min(self.max[m as usize]); }
         if self.saigne == 0 { self.sang = (self.sang + 8 * n).min(SANG); }
@@ -177,7 +183,7 @@ impl Bulle {
     pub(super) fn tranquille(&self, i: usize) -> bool { let c = &self.corps[i].combat; !self.sonne(i) && c.contre.is_none() && c.tache.is_none() && c.fuit <= self.tic }
     pub(super) fn ecart(&self, i: usize, (x, y): (i32, i32)) -> i32 { let c = &self.corps[i]; (((c.x - x).pow(2) + (c.y - y).pow(2)) as u32).isqrt() as i32 }
     pub(super) fn ou(&self, i: usize) -> (i32, i32) { (self.corps[i].x, self.corps[i].y) }
-    fn proches(&self, i: usize, rayon: i32) -> Vec<usize> {
+    pub(super) fn proches(&self, i: usize, rayon: i32) -> Vec<usize> {
         let ici = self.ou(i);
         (0..self.corps.len()).filter(|&k| k != i && self.corps[k].dedans.is_none() && self.ecart(k, ici) <= rayon).collect()
     }
@@ -235,6 +241,7 @@ impl Bulle {
         for i in 0..self.corps.len() { self.lutter(i); self.s_ecarter(i); self.s_affairer(i); }
         if self.tic.is_multiple_of(TICS_PAR_SECONDE) {
             for i in 0..self.corps.len() { self.saigner(i); }
+            for i in 0..self.corps.len() { self.tenter_le_don(i); }
             for i in 0..self.corps.len() { if self.corps[i].qui != self.moi { self.s_emouvoir(i); } }
             self.recevoir();
         }
@@ -242,6 +249,7 @@ impl Bulle {
         let morts: Vec<Pid> = self.corps.iter().filter(|c| c.sante.condamne()).map(|c| c.qui).collect();
         for v in morts { self.trepasser(v); }
         let t = self.tic;
+        self.feux.retain(|f| t - f.0 < 2 * TICS_PAR_SECONDE);
         self.coups.retain(|c| t - c.tic < 2 * TICS_PAR_SECONDE);
     }
 
@@ -312,11 +320,11 @@ impl Bulle {
     fn adresse(&self, i: usize) -> i32 {
         let c = &self.corps[i];
         let a = self.w.personnes[c.qui].traits.armes * (100 - 30 * c.sante.bras_perdus() as i32 - 20 * (c.sante.jambes_perdues() > 0) as i32) / 100;
-        a * if self.faim(c.qui) >= 2 { 70 } else { 100 } / 100 - (self.w.age(c.qui) - 55).clamp(0, 30)
+        a * if self.faim(c.qui) >= 2 { 70 } else { 100 } / 100 - (self.w.age(c.qui) + self.w.personnes[c.qui].usure - 55).clamp(0, 30)
     }
 
     fn frapper(&mut self, i: usize, j: usize) {
-        let (a, b) = (self.corps[i].qui, self.corps[j].qui);
+        let b = self.corps[j].qui;
         let arme = self.arme_en_main(i, j);
         self.corps[i].degaine = arme != Arme::Poings;
         self.declarer(i, j);
@@ -328,25 +336,31 @@ impl Bulle {
         self.apprendre_a_se_battre(i);
         self.apprendre_a_se_battre(j);
         let (x, y) = self.ou(j);
-        let mut coup = Coup { tic: self.tic, x, y, sur: b, degats: 0, sanglant: false };
+        let coup = Coup { tic: self.tic, x, y, sur: b, degats: 0, sanglant: false };
         if !inerte && !self.alea.pct(chance.clamp(12, 95)) { self.coups.push(coup); return; }
-        let m = if inerte { Membre::Torse } else { match self.alea.i32(0, 99) { 0..10 => Membre::Tete, 10..40 => Membre::Torse, 40..54 => Membre::BrasG, 54..68 => Membre::BrasD, 68..84 => Membre::JambeG, _ => Membre::JambeD } };
+        let m = if inerte { Membre::Torse } else { self.membre_au_hasard() };
         let (min, max, ..) = arme.coup();
         let cuir = self.corps[j].armure.reste();
         let mut n = self.alea.i32(min, max) * (70 + self.adresse(i).max(0) * 6 / 10) / 100 * cuir / 100;
         if garde { n = n * 2 / 3; }
-        let n = n.max(1);
-        (coup.degats, coup.sanglant) = (n, arme.tranche());
-        self.coups.push(coup);
+        self.blesser(i, j, m, n.max(1), arme.tranche(), inerte);
+    }
+
+    pub(super) fn membre_au_hasard(&mut self) -> Membre { match self.alea.i32(0, 99) { 0..10 => Membre::Tete, 10..40 => Membre::Torse, 40..54 => Membre::BrasG, 54..68 => Membre::BrasD, 68..84 => Membre::JambeG, _ => Membre::JambeD } }
+
+    /// Ce que n dégâts font à un membre, et ce qui s'ensuit.
+    pub(super) fn blesser(&mut self, i: usize, j: usize, m: Membre, n: i32, tranche: bool, inerte: bool) {
+        let (a, b, (x, y)) = (self.corps[i].qui, self.corps[j].qui, self.ou(j));
+        self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: tranche });
         let c = &mut self.corps[j];
         let avant = c.sante.vie[m as usize];
         c.sante.vie[m as usize] = (avant - n).max(-m.plein());
         // Une lame sur un membre déjà mort l'emporte.
-        let coupe = !m.vital() && arme.tranche() && avant <= 0 && n >= 14 && !c.sante.perdu(m);
+        let coupe = !m.vital() && tranche && avant <= 0 && n >= 14 && !c.sante.perdu(m);
         let bois = c.sante.greffe(m);
         if coupe { (c.sante.max[m as usize], c.sante.vie[m as usize]) = (0, 0); }
-        if m.vital() && arme.tranche() && avant > 0 && avant <= n { c.sante.balafres[m as usize] = true; }
-        c.sante.saigne += if arme.tranche() { n / 5 } else { n / 15 };
+        if m.vital() && tranche && avant > 0 && avant <= n { c.sante.balafres[m as usize] = true; }
+        c.sante.saigne += if tranche { n / 5 } else { n / 15 };
         (c.touche, c.combat.dernier, c.combat.geste) = (self.tic, Some(a), 0);
         c.combat.acheve |= inerte;
         if avant > 0 && avant <= n {
@@ -379,7 +393,7 @@ impl Bulle {
     }
 
     /// Le premier coup entre deux personnes : la chronique l'apprend, et les gens autour choisissent.
-    fn declarer(&mut self, i: usize, j: usize) {
+    pub(super) fn declarer(&mut self, i: usize, j: usize) {
         let (a, b) = (self.corps[i].qui, self.corps[j].qui);
         let connue = self.querelle(a, b);
         if connue.is_some_and(|n| self.querelles[n].vue) { return; }
@@ -550,6 +564,8 @@ impl Bulle {
     fn panser(&mut self, i: usize, j: usize) {
         let (a, b) = (self.corps[i].qui, self.corps[j].qui);
         let grave = self.sonne(j);
+        // Un mage qui tient à quelqu'un a mieux qu'un linge.
+        if grave && self.w.personnes[a].don != Don::Aucun && a != self.moi && self.w.personnes[a].raison > 40 && self.w.opinion(a, b) >= 30 { return self.soigner_par_le_don(i, j, None); }
         self.corps[j].sante.saigne = 0;
         if a == b { if a == self.moi { self.noter("Tu serres un linge sur tes plaies. Le sang s'arrête.".into()); } return; }
         if grave {
