@@ -49,6 +49,7 @@ Relancer la même commande reprend où l'on s'était arrêté, même après un `
 - **Causes.** Chaque événement garde ce qui l'a provoqué. Les récits sont retrouvés après coup en remontant ces liens.
 - **Rareté.** Le blé, l'or et les terres sont limités. Une mauvaise récolte peut finir en guerre.
 - **Politique.** Le Haut-Siège nomme, taxe et tranche les disputes, et chaque décision fait un déçu. La vengeance passe d'abord par la justice, l'or ou l'humiliation ; le meurtre demande beaucoup de haine et peu de scrupules.
+- **Fiançailles arrangées.** Deux maisons promettent leurs héritiers encore enfants, contre une dot. Les noces n'ont lieu qu'à l'âge adulte : d'ici là, une mort, une guerre, une meilleure offre ou un refus peut tout défaire.
 - **Otages.** Après une défaite, un enfant grandit chez le vainqueur. Il en revient attaché, ou plein de haine.
 - **Magie.** Il faut deux allèles pour que le don s'éveille : il saute donc des générations. Chaque sort coûte des années de vie ou de la raison.
 

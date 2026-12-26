@@ -548,7 +548,7 @@ impl Monde {
         };
         let titre = if poids == 88 { format!("{} prend le Haut-Siège", tp(cv)) } else { format!("Paix dictée par les {}", tm(v)) };
         let e = self.evt(Genre::Paix, l, poids, titre, format!("{clause}. {} s'agenouille devant {}. *({nom})*", tp(cp), tp(cv)), &[(Role::Acteur, cv), (Role::Acteur, cp)], &causes);
-        if self.alea.pct(65) { self.livrer_otage(p, v, e); }
+        if self.alea.pct(65) { self.livrer_otage(p, v, e); } else { self.promesse_de_paix(p, v, e); }
         let w = if poids == 88 { -80 } else { -52 };
         for q in self.membres(p) {
             if self.age(q) >= 6 { self.retenir(q, cv, if q == cp { w } else { w * 2 / 3 }, e, perte.clone()); }

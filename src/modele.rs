@@ -229,6 +229,7 @@ pub enum Genre {
     /// Charges, impôts, arbitrages, tournois : la vie du Haut-Siège.
     Cour,
     Otage,
+    Fiancailles,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -261,6 +262,17 @@ pub struct Pacte {
     pub b: Mid,
     pub evt: Eid,
     pub rompu: bool,
+}
+
+/// Deux enfants promis l'un à l'autre par leurs maisons. `ma` a versé la dot à `mb`.
+#[derive(Clone)]
+pub struct Promesse {
+    pub a: Pid,
+    pub b: Pid,
+    pub ma: Mid,
+    pub mb: Mid,
+    pub dot: i64,
+    pub evt: Eid,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -325,6 +337,8 @@ pub struct Monde {
     pub evts: Vec<Evenement>,
     pub rumeurs: Vec<Rumeur>,
     pub pactes: Vec<Pacte>,
+    /// Les fiançailles en cours, et elles seules.
+    pub promesses: Vec<Promesse>,
     pub guerres: Vec<Guerre>,
     pub trone: Mid,
     /// Qui tient les sceaux du Haut-Siège, et depuis quand.

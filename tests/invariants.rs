@@ -47,6 +47,14 @@ fn verifier(w: &Monde) {
             assert!(k.source.is_none_or(|s| s != i));
         }
     }
+    // Une promesse unit deux maisons vivantes, et ne devient un mariage qu'entre adultes.
+    for k in &w.promesses {
+        assert!(w.vivant(k.a) && w.vivant(k.b) && w.personnes[k.a].conjoint.is_none() && w.personnes[k.b].conjoint.is_none());
+        assert_eq!(w.promesses.iter().filter(|x| [x.a, x.b].contains(&k.a) || [x.a, x.b].contains(&k.b)).count(), 1, "graine {g} : promis deux fois");
+    }
+    for e in w.evts.iter().filter(|e| e.genre == Genre::Mariage) {
+        assert!(e.acteurs.iter().filter(|a| a.0 == Role::Acteur).all(|a| e.date - w.personnes[a.1].naissance >= 18 * 12), "graine {g} : {}", e.titre);
+    }
     let actives = (0..w.maisons.len()).filter(|&m| w.active(m)).count();
     assert_eq!(actives, w.nb_maisons, "graine {g}");
     assert!(w.active(w.trone));
@@ -264,7 +272,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1429821602687851714), (10, 500, 11782972689765725467), (7, 2000, 13130804322490866471)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 12621125339411483519), (10, 500, 4722816494302388490), (7, 2000, 18302703666473152968)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }

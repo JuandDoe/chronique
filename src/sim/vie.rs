@@ -168,7 +168,7 @@ impl Monde {
 
     pub(super) fn mariages(&mut self) {
         for p in self.vivants.clone() {
-            if !self.vivant(p) || self.personnes[p].conjoint.is_some() { continue; }
+            if !self.vivant(p) || self.personnes[p].conjoint.is_some() || self.promis(p).is_some() { continue; }
             let age = self.age(p);
             if !(18..=if self.femme(p) { 38 } else { 50 }).contains(&age) { continue; }
             if !self.alea.pct(if self.personnes[p].maison.is_some() { 7 } else { 4 }) { continue; }
@@ -195,7 +195,7 @@ impl Monde {
         // L'amour contre le devoir : épouser qui l'on aime, contre l'avis du chef.
         if let Some(a) = self.personnes[p].amour {
             let t = self.personnes[p].traits;
-            if self.vivant(a) && self.personnes[a].conjoint.is_none() && self.personnes[a].sexe != self.personnes[p].sexe
+            if self.vivant(a) && self.personnes[a].conjoint.is_none() && self.promis(a).is_none() && self.personnes[a].sexe != self.personnes[p].sexe
                 && self.personnes[a].amour == Some(p) && self.proche(p, a) == 0
                 && t.courage + 40 > t.honneur + self.alea.i32(-20, 40)
             {
@@ -215,7 +215,7 @@ impl Monde {
         for q in self.vivants.clone() {
             let y = &self.personnes[q];
             if y.sexe == sexe || y.conjoint.is_some() || !(18..=if self.femme(q) { 38 } else { 50 }).contains(&self.age(q))
-                || self.proche(p, q) > 0 { continue; }
+                || self.proche(p, q) > 0 || self.promis(q).is_some() { continue; }
             let score = match y.maison {
                 Some(n) if n != m => {
                     let Some(dn) = self.decideur(n) else { continue };
@@ -254,7 +254,7 @@ impl Monde {
         self.celebrer(p, q, Some(m), cause);
     }
 
-    fn celebrer(&mut self, p: Pid, q: Pid, m: Option<Mid>, causes: Vec<Eid>) -> Eid {
+    pub(super) fn celebrer(&mut self, p: Pid, q: Pid, m: Option<Mid>, causes: Vec<Eid>) -> Eid {
         let l = self.personnes[p].lieu;
         let (mp, mq) = (self.personnes[p].maison, self.personnes[q].maison);
         let mut noble = mp.or(mq).is_some();

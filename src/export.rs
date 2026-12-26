@@ -202,6 +202,7 @@ impl<'a> Plume<'a> {
         let _ = writeln!(o, "- Vit{} : {}", if q.mort.is_some() { " (dernier lieu)" } else { "" }, self.texte(&format!("{{l:{}}}", q.lieu), true));
         for (t, x) in [("Père", q.pere), ("Mère", q.mere)] { if let Some(x) = x { let _ = writeln!(o, "- {t} : {}", self.p(x)); } }
         if !q.unions.is_empty() { let _ = writeln!(o, "- Union : {}", q.unions.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
+        if let Some(k) = w.promis(p) { let _ = writeln!(o, "- Promis{e} à : {}, depuis {}", self.p(if k.a == p { k.b } else { k.a }), an(w.evts[k.evt].date)); }
         if !q.enfants.is_empty() { let _ = writeln!(o, "- Enfants : {}", q.enfants.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
 
         if q.mort.is_none() && w.adulte(p) {
@@ -328,6 +329,11 @@ impl<'a> Plume<'a> {
             o.push_str("\n## Membres vivants\n\n");
             for p in mb { let _ = writeln!(o, "- {}, {} ans", self.p(p), w.age(p)); }
         }
+        let pr: Vec<&Promesse> = w.promesses.iter().filter(|k| k.ma == m || k.mb == m).collect();
+        if !pr.is_empty() {
+            o.push_str("\n## Promesses de mariage\n\n");
+            for k in pr { let _ = writeln!(o, "- {} et {} : {}, dot de {} pièces d'or", self.p(k.a), self.p(k.b), self.lien_evt(k.evt), k.dot); }
+        }
         o.push_str("\n## Histoire\n\n");
         let mut ev: Vec<Eid> = q.evts.iter().copied().filter(|&e| w.evts[e].poids >= 38).collect();
         ev.sort_unstable();
@@ -374,7 +380,7 @@ impl<'a> Plume<'a> {
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
                 Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
-                Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation => 24, _ => 8,
+                Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2
         };
@@ -590,7 +596,7 @@ impl<'a> Plume<'a> {
         let mortes: Vec<String> = (0..w.maisons.len()).filter(|&m| !w.active(m)).map(|m| format!("[[{}|{}]]", self.page_maison(m), w.nom_maison(m))).collect();
         if !mortes.is_empty() { let _ = writeln!(o, "\nÉteintes : {}", mortes.join(", ")); }
         let faux = w.rumeurs.iter().filter(|r| !r.vraie).count();
-        let _ = writeln!(o, "\n## En chiffres\n\n- {} guerres, {} batailles, {} trahisons\n- {} meurtres, {} duels, {} procès\n- {} éveils du don\n- {} rumeurs, dont {faux} fausses\n", c(Genre::Guerre), c(Genre::Bataille), c(Genre::Trahison), c(Genre::Meurtre), c(Genre::Duel), c(Genre::Proces), c(Genre::Eveil), w.rumeurs.len());
+        let _ = writeln!(o, "\n## En chiffres\n\n- {} guerres, {} batailles, {} trahisons\n- {} meurtres, {} duels, {} procès\n- {} fiançailles arrangées, {} encore en cours\n- {} éveils du don\n- {} rumeurs, dont {faux} fausses\n", c(Genre::Guerre), c(Genre::Bataille), c(Genre::Trahison), c(Genre::Meurtre), c(Genre::Duel), c(Genre::Proces), w.evts.iter().filter(|e| e.genre == Genre::Fiancailles && e.titre.starts_with("Fian")).count(), w.promesses.len(), c(Genre::Eveil), w.rumeurs.len());
         o.push_str("## Comment lire\n\nSur chaque événement, « Pourquoi » remonte aux causes et « Ce qui en a découlé » descend vers les suites. Sur chaque personne, les encadrés rouges repliés contiennent ce que les autres ignorent.\n");
         o
     }

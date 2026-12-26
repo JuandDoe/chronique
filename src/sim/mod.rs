@@ -1,5 +1,6 @@
 //! Les règles du monde, mois après mois.
 
+mod fiancailles;
 mod genese;
 mod intrigue;
 mod haut_siege;
@@ -95,6 +96,7 @@ impl Monde {
         self.regler_successions();
         self.naissances();
         self.eveils();
+        self.suivre_promesses();
         self.mariages();
         self.amours();
         self.intrigues();
@@ -105,6 +107,7 @@ impl Monde {
         match self.date.rem_euclid(12) {
             0 => self.meteo_annuelle(),
             2 => self.conseils(),
+            3 => self.projets_de_fiancailles(),
             5 => { self.grande_cour(); self.vie_du_trone(); }
             8 => self.recoltes(),
             9 => self.impots(),

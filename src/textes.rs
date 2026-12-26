@@ -189,6 +189,36 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "pacte" => &["<a> et <b> jurent de se défendre l'un l'autre.", "<a> et <b> mêlent leur sang dans une coupe et boivent.", "<a> et <b> signent sans sourire. C'est un pacte de gens qui ont peur de la même chose."],
         "demande" => &["<a> demande la main <db> pour <qui>.", "<a> envoie des coffres et un portrait : il s'agit d'unir <qui> à <b>.", "Entre deux plats, <a> propose un mariage : <b> et <qui>.", "Les émissaires <da> ont appris leur texte par cœur. Ils viennent demander <b> pour <qui>."],
         "noces" => &["<a> et <b> se marient <al>.", "On marie <a> et <b> <al>. Les tables restent dressées trois jours.", "<a> épouse <b> <al>, sous une pluie battante, ce qui porte chance.", "Les cloches <dl> sonnent pour <a> et <b>.", "<a> et <b> échangent leurs anneaux <al>. Les deux familles comptent les invités.", "Mariage <al> : <a> et <b>. On remarque surtout les absents."],
+        // Fiançailles arrangées : a et b sont les chefs, x et y les enfants promis.
+        "promesse" => &[
+            "<a> et <b> signent : un jour, <x> (<n1>) épousera <y> (<n2>).",
+            "Deux sceaux sur un parchemin, celui <da> et celui <db>. Ils engagent <x>, <n1>, et <y>, <n2>.",
+            "<a> et <b> parlent de terres toute la nuit. À l'aube, ils ont aussi engagé <x>, <n1>, et <y>, <n2>.",
+            "<a> cherche une alliance qui dure, et <b> aussi. <x>, <n1>, et <y>, <n2>, en seront le gage.",
+        ],
+        "noces_plus_tard" => &[
+            "Dot versée d'avance : <n> pièces d'or. Les noces attendront leurs dix-huit ans.",
+            "La dot, <n> pièces d'or, part le jour même. Les noces se feront quand ils seront adultes.",
+            "<n> pièces d'or changent de coffre. D'ici aux noces, il y a des années, et chacun grandira chez soi.",
+        ],
+        // Ici, a est mort.
+        "promis_mort" => &["<a> n'est plus, et la promesse faite à <b> tombe.", "On avait compté les années jusqu'aux noces <da> et <db>. Il n'y aura pas de noces.", "La mort <da> emporte aussi une alliance."],
+        "promesse_guerre" => &["Les <m> et les <n> se battent. Plus personne ne parle de marier <a> et <b>.", "On ne marie pas <a> à <b> par-dessus un champ de bataille. Les <m> et les <n> déchirent le contrat."],
+        "promesse_rompue" => &[
+            "<a> avait promis <x> à <y>. Les <n> ont fait une meilleure offre.",
+            "Une lettre courte arrive chez <b> : <x> n'épousera pas <y>. <a> regarde désormais vers les <n>.",
+            "<a> trouve soudain des défauts au contrat signé avec <b>. Les <n> n'y sont pas pour rien : <x> ira chez eux, et <y> attendra un autre parti.",
+        ],
+        "refus_coeur" => &[
+            "Le contrat est prêt, les bancs sont pleins. <a> dit non à <b> : son cœur est à <c>.",
+            "<a> a dix-huit ans passés et une voix à soi. Ce ne sera pas <b>, ce sera <c> ou personne.",
+            "On attend <a> à la chapelle. <Il> fait porter un mot à <b>, où se lit un seul nom : <c>.",
+        ],
+        "refus_haine" => &["<a> refuse la main <db>, et dit pourquoi devant tous : <m>.", "« Pas cette maison. » <a> n'épousera pas <b>. Entre eux, il y a <m>."],
+        // La dot : a la tient, b l'a versée.
+        "dot_rendue" => &["<a> rend la dot, <n> pièces d'or, sans qu'on la réclame.", "Un coffre repart chez <b> avec <n> pièces d'or. Le compte y est."],
+        "dot_gardee" => &["<b> réclame les <n> pièces d'or de la dot. <a> ne répond pas.", "Quant à la dot, <a> prétend l'avoir déjà dépensée."],
+        "dot_perdue" => &["<a> garde la dot : <n> pièces d'or, le prix d'une parole.", "Personne n'ose réclamer les <n> pièces d'or de la dot. <a> les garde."],
         "deux_maries" => &["Tous deux sont pourtant mariés, ailleurs.", "Chacun porte déjà un anneau, et ce n'est pas le même.", "Il faudra deux mensonges, un par foyer."],
         "un_marie" => &["L'un des deux est déjà marié.", "Il y a un mariage au milieu.", "Un seul des deux est libre."],
         "interdit" => &["Leur rang l'interdit.", "Leurs familles ne le permettraient jamais.", "Il vaut mieux que personne ne le sache."],
