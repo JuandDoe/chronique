@@ -266,7 +266,7 @@ impl Monde {
         if moyen == Moyen::Sbire { self.payer(bourse, Bourse::Lieu(l), 15); }
         let chance = 34 + tp_.ruse / 3 - tc.ruse / 4 - self.rang(c) * 3 + if moyen == Moyen::Sbire { 6 } else { 0 } - if ailleurs { 6 } else { 0 };
         let garde = self.ami_de(c, |x| x != p && self.personnes[x].lieu == l);
-        let chance = chance - if garde.is_some() { 16 } else { 0 };
+        let chance = chance - if garde.is_some() { 16 } else { 0 } - self.chien_de_garde(c);
         let reussi = self.alea.pct(chance.clamp(10, 85));
         let rang = self.rang(c);
         let sc = || Scene { a: Some(p), b: Some(c), l: Some(l), mots: &[] };
@@ -283,6 +283,12 @@ impl Monde {
                 self.evts[e].acteurs.push((Role::Temoin, x));
                 self.personnes[x].evts.push(e);
                 self.retenir(c, x, 50, e, "une vie sauvée".into());
+            }
+            if let Some(a) = self.bete_de(c, Betail::Chien).filter(|_| garde.is_none() && self.alea.pct(60)) {
+                let t = self.dire("chien_garde", Scene { a: Some(p), b: Some(c), mots: &[("x", self.animaux[a].nom.clone())], ..Default::default() });
+                self.evts[e].texte.push_str(&format!(" {t}"));
+                // Il a mordu, et l'autre avait un couteau.
+                if moyen == Moyen::Lame && self.alea.pct(35) { self.perdre_la_bete(a, Some(p), l, "chien_tue", &[e]); }
             }
             if self.alea.pct(65 - tp_.ruse / 4) {
                 let d = self.dire("decouvert", sc());

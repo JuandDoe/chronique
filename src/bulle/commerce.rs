@@ -26,7 +26,7 @@ impl Commerce {
 
 impl Bulle {
     /// Sur le dos : quatre ballots chacun, ou presque. Une mule en porte douze.
-    pub fn portage(&self) -> i64 { 4 + 3 * self.bande.len() as i64 + if self.commerce.mule { 12 } else { 0 } }
+    pub fn portage(&self) -> i64 { 4 + 3 * self.bande.len() as i64 + if self.commerce.mule { 12 } else { 0 } + if self.w.bete_de(self.moi, Betail::Cheval).is_some() { 5 } else { 0 } }
 
     pub fn cours(&self, l: Lid, d: Denree) -> i64 { self.w.cours(l, d) }
 
@@ -41,6 +41,7 @@ impl Bulle {
         } else {
             for d in Denree::TOUTES { v.push((format!("acheter {} {}", d.du(), d.nom()), self.cours(l, d) + 1, Offre::Charger(d))); }
             if !self.commerce.mule { v.push(("acheter une mule, qui porte douze ballots".into(), MULE, Offre::Mule)); }
+            v.extend(self.acheter_une_bete());
             if charge > 0 { v.push(("vendre ce que tu portes".into(), 0, Offre::Marche(true))); }
             // Un bruit de marché, toujours vrai le jour où on le dit.
             let bruit = self.plan.sorties.iter().map(|s| s.0).flat_map(|m| Denree::TOUTES.map(|d| (self.cours(m, d) - self.cours(l, d) - 1, m, d))).max_by_key(|x| (x.0, x.1)).filter(|x| x.0 >= 3);

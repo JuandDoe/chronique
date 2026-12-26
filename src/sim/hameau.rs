@@ -130,6 +130,7 @@ impl Monde {
         for l in &mut self.lieux { if let Some(t) = l.tenure.as_mut().filter(|t| t.maitre == de) { t.maitre = a; } }
         let n = self.personnes[de].cache;
         self.payer(Bourse::Cache(de), Bourse::Cache(a), n);
+        for e in [Betail::Cheval, Betail::Chien] { if self.bete_de(a, e).is_none() { if let Some(k) = self.bete_de(de, e) { self.animaux[k].maitre = Some(a); } } }
     }
 
     /// La place libre la plus proche de `pres`, d'où l'on n'enferme personne. `vu` : le hameau tel qu'il est.

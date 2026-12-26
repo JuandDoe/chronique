@@ -100,6 +100,7 @@ impl Bulle {
             self.etre_emmene_sur_la_route(vers);
         }
         let evt = self.w.enlever(d.par, self.moi, self.lieu, Some(d.evt).filter(|&e| e > 0));
+        if let Some(a) = self.w.bete_de(self.moi, Betail::Cheval) { self.w.prendre_le_cheval(d.par, a, self.lieu, &[evt]); }
         self.captif = Some(Captivite { geole: Geole::Brigands, par: d.par, mois: 6, somme: 0, evt, en_fuite: false });
         let Some(i) = self.indice(self.moi) else { return };
         let ici = self.case(i);

@@ -177,7 +177,7 @@ impl Monde {
         let mortel = self.alea.pct(50);
         let motif = self.dire("par_le_fer", Scene { a: Some(p), b: Some(c), l: Some(a.lieu), ..Default::default() });
         let e = self.conclure_le_duel(p, c, g, mortel, motif, vec![a.evt]);
-        if g == c && !mortel { let mut b = a.clone(); (b.poids, b.evt) = (b.poids - 40, e); self.juger(b); }
+        if g == c && !mortel { let mut b = a.clone(); b.poids -= 40; b.appuis.push((g, e)); self.juger(b); }
     }
 
     pub(super) fn juger(&mut self, a: Audience) {

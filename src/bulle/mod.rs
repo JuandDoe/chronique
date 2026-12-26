@@ -4,6 +4,7 @@
 //! qui avance chaque nuit à trois heures. Mêmes ordres aux mêmes tics, même monde.
 
 pub mod affaires;
+pub mod animaux;
 pub mod bande;
 pub mod bataille;
 pub mod besoins;
@@ -37,6 +38,7 @@ use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
 use crate::modele::*;
 use affaires::*;
+use animaux::*;
 use bande::*;
 use bataille::*;
 use besoins::*;
@@ -91,6 +93,8 @@ pub enum Ordre {
     Travailler,
     /// Voir ce qu'on peut bâtir là où l'on se tient.
     Batir,
+    /// Monter en selle ou en descendre. De loin, siffler son cheval ; près de celui d'un autre, le voler.
+    Monter,
     /// Aller fouiller le coffre de ce bâtiment.
     Ouvrir(usize),
     /// Exiger la bourse de quelqu'un.
@@ -178,6 +182,9 @@ pub struct Bulle {
     pub au_dos: Vec<Pid>,
     /// On porte la tête d'une bête célèbre.
     hure: bool,
+    /// Les chevaux et les chiens de ceux qui sont là.
+    pub troupeau: Vec<Bestiau>,
+    abattues: Vec<(usize, Option<Pid>)>,
     querelles: Vec<Querelle>,
     /// Ceux qui viennent trouver quelqu'un, une bande à la fois.
     groupe: Option<Groupe>,
@@ -287,6 +294,8 @@ impl Bulle {
             carquois: BTreeMap::new(),
             au_dos: vec![],
             hure: false,
+            troupeau: vec![],
+            abattues: vec![],
             querelles: vec![],
             groupe: None,
             bataille: None,
@@ -384,6 +393,7 @@ impl Bulle {
         if let Ordre::Invoquer(q) = o { return self.invoquer(q); }
         // On parle toujours soi-même.
         let qui = if matches!(o, Ordre::Parler(_) | Ordre::Detrousser(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Ouvrir(_) | Ordre::Travailler | Ordre::Batir) { self.moi } else { self.mene };
+        if o == Ordre::Monter { return self.monter(); }
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if let Ordre::Garde(g) = o { self.corps[i].garde = g; return; }
         if let Ordre::AuDos(d) = o { self.au_dos.retain(|&q| q != qui); if d { self.au_dos.push(qui); } self.corps[i].combat.vise = None; return; }
@@ -419,6 +429,7 @@ impl Bulle {
         self.violence();
         self.voler_droit();
         self.vivre_en_betes();
+        self.vivre_avec_les_betes();
         if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); self.hanter(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
@@ -622,10 +633,11 @@ impl Bulle {
     fn marcher(&mut self, i: usize) {
         if self.sonne(i) { return; }
         let (moi, tic) = (self.moi, self.tic);
+        let selle = self.pas_en_selle(self.corps[i].qui);
         let pas = ({
             let c = &self.corps[i];
             let a = self.w.age(c.qui);
-            if c.qui == moi || c.fait == Fait::Suit {
+            if let Some(n) = selle { n } else if c.qui == moi || c.fait == Fait::Suit {
                 if self.commerce.mule { 14 } else { 16 }
             } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) {
                 15
@@ -634,8 +646,8 @@ impl Bulle {
             } else {
                 9 + (c.qui % 3) as i32
             }
-        } * self.corps[i].sante.allure()
-            / if self.faim(self.corps[i].qui) >= 2 || self.transi(self.corps[i].qui) > 0 { 125 } else { 100 }
+        } * if selle.is_some() { 100 } else { self.corps[i].sante.allure() }
+            / if selle.is_some() { 100 } else if self.faim(self.corps[i].qui) >= 2 || self.transi(self.corps[i].qui) > 0 { 125 } else { 100 }
             * self.dans_la_neige(self.case(i))
             / 100)
             .max(2);
@@ -706,6 +718,7 @@ impl Bulle {
                     self.verser(q),
                     self.vendre_une_fiole(q),
                     self.souffler(q),
+                    self.faire_sentir(q),
                     (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none())
                         .then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))]),
                 ]
@@ -770,6 +783,7 @@ impl Bulle {
         if let Some(c) = self.corps_de(q).filter(|_| w.adulte(q)) { v.push(format!("Armes {}, {}", x.traits.armes, pl.texte(&self.nom_de_l_arme(q, c.arme), false))); if c.armure != Armure::Rien { v.push(majuscule(c.armure.nom())); } }
         if let Some(r) = w.relique_de(q, Chose::Lame) { v.push(format!("{} : {}", w.nom_de_relique(r), pl.texte(&w.histoire_de_relique(r), false))); }
         v.extend(self.savoirs_de(q));
+        v.extend(self.ses_betes(q));
         if w.malade(q) { v.push(match w.forces_de(q) { 60.. => "Malade, mais la fièvre recule".into(), 25.. => "Malade de la peste".to_string(), _ => "La peste. À peine un souffle".into() }); }
         match self.transi(q) { 0 => {} 1 => v.push(format!("Transi{e}")), _ => v.push(format!("Gelé{e}")) }
         if let Some(r) = w.relique_de(q, Chose::Anneau) { v.push(majuscule(&pl.texte(&w.nom_de_relique(r), false))); }

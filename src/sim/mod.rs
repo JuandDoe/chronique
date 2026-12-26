@@ -1,5 +1,6 @@
 //! Les règles du monde, mois après mois.
 
+pub(crate) mod animaux;
 mod bataille;
 pub(crate) mod betes;
 mod departs;
@@ -147,6 +148,7 @@ impl Monde {
         self.vie_des_chasseurs();
         self.vie_des_ruines();
         self.vie_des_reliques();
+        self.vie_des_animaux();
         self.vie_des_geoles();
         self.traquer();
         self.trouver_un_tresor();

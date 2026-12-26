@@ -171,7 +171,7 @@ pub(super) struct Combat {
     pub tache: Option<Tache>,
     pub geste: u64,
     /// Le dernier à l'avoir blessé, et s'il a frappé quelqu'un à terre.
-    dernier: Option<Pid>,
+    pub(super) dernier: Option<Pid>,
     acheve: bool,
     lecons: i32,
 }
@@ -365,6 +365,7 @@ impl Bulle {
         if garde { n = n * 2 / 3; }
         if surprise { n *= if arme.tranche() { 3 } else { 2 }; self.noter(format!("{} n'a rien vu venir.", self.w.nom(b))); }
         let lice = self.en_lice();
+        let n = if lice { n } else { n * self.charger_au_galop(self.corps[i].qui) / 100 };
         self.blesser(i, j, m, if lice { (n / 2).max(1) } else { n.max(1) }, arme.tranche() && !lice, inerte);
     }
 
@@ -373,6 +374,7 @@ impl Bulle {
     /// Ce que n dégâts font à un membre, et ce qui s'ensuit.
     pub(super) fn blesser(&mut self, i: usize, j: usize, m: Membre, n: i32, tranche: bool, inerte: bool) {
         let (a, b, (x, y)) = (self.corps[i].qui, self.corps[j].qui, self.ou(j));
+        if !inerte && self.couvrir(a, b, n) { return self.reagir(j, a); }
         self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: tranche });
         let c = &mut self.corps[j];
         let avant = c.sante.vie[m as usize];

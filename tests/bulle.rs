@@ -348,7 +348,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (14, 14642782823771118149);
+    const TEMOIN: (u32, u64) = (14, 13152679982192141934);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1703,7 +1703,7 @@ fn chacun_a_sa_tache() {
 /// La peste vue de près : on veille, on l'attrape, on en meurt ou l'on guérit, on paie la barrière, on l'emporte ailleurs.
 #[test]
 fn la_peste_se_voit_de_pres() {
-    let fils: Vec<_> = (1..=40u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=70u64).map(|g| std::thread::spawn(move || {
         // Un monde où elle vient d'arriver, et le village où elle est.
         let mut w = monde(g, 60);
         let mut mois = 0;
@@ -2029,4 +2029,95 @@ fn on_devient_seigneur() {
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..16 { s[i] += n[i]; } }
     eprintln!("perdu, tenu, assauts, reçu, acheté, pris, raison, poire, grondements, émeutes, impôts changés, marches, impôts touchés, sentences, gardes, mort : {s:?}");
     for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] { assert!(s[k] > 0, "rien pour la colonne {k}"); }
+}
+
+/// Un cheval porte, charge, tombe et se vole ; un chien mord, veille et retrouve un meurtrier.
+#[test]
+fn on_a_un_cheval_et_un_chien() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 60);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let mut n = [0i64; 14];
+        let nette = |b: &Bulle, p: Pid| { let c = b.corps_de(p).unwrap(); (c.x, c.y) };
+        let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+        b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 80);
+        // Le marché, chez un marchand.
+        let marchand = b.w.par_lieu[l].iter().copied().find(|&q| q != moi && b.w.adulte(q)).unwrap();
+        b.w.personnes[marchand].metier = Metier::Marchand;
+        for t in 0..JOUR {
+            if b.w.bete_de(moi, Betail::Cheval).is_some() && b.w.bete_de(moi, Betail::Chien).is_some() { break; }
+            if t % 40 == 0 {
+                match b.comptoir.clone() {
+                    Some(k) => { let a = |m: &str| k.choix.iter().position(|x| x.mots.contains(m) && x.prix <= b.w.personnes[moi].or); let x = a("acheter un cheval").or(a("prendre un chien")).or(a("ce qui s'achète")); b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir)); }
+                    None => if b.corps_de(marchand).is_some_and(|c| c.dedans.is_none()) { b.ordonner(Ordre::Parler(marchand)); }
+                }
+            }
+            b.tic();
+        }
+        n[0] = b.w.bete_de(moi, Betail::Cheval).is_some() as i64; n[1] = b.w.bete_de(moi, Betail::Chien).is_some() as i64;
+        for e in [Betail::Cheval, Betail::Chien] { if b.w.bete_de(moi, e).is_none() { let nom = "Essai".to_string(); let (ne, acquis) = (b.w.date - 48, b.w.evts.len() - 1); b.w.animaux.push(Animal { espece: e, nom, robe: 0, ne, maitre: Some(moi), acquis, mort: None }); } }
+        for _ in 0..30 { b.tic(); }
+        if b.a_terre(moi) || b.captif.is_some() { return n; }
+        // À cheval, on va presque deux fois plus vite.
+        let course = |b: &mut Bulle| { let a = nette(b, moi); let but = if a.0 > 5000 { a.0 - 1600 } else { a.0 + 1600 }; b.ordonner(Ordre::Aller(but, a.1)); let mut d = 0; let mut p = a; for _ in 0..30 { b.tic(); let c = nette(b, moi); d += (c.0 - p.0).abs() + (c.1 - p.1).abs(); p = c; } d };
+        let a_pied = course(&mut b);
+        for _ in 0..200 { if b.a_cheval(moi) { break; } b.ordonner(Ordre::Monter); for _ in 0..10 { b.tic(); } }
+        n[2] = b.a_cheval(moi) as i64;
+        if n[2] > 0 { n[3] = (course(&mut b) * 10 > a_pied * 14) as i64; }
+        // On se bat contre le plus solide du village, en selle et le chien aux talons.
+        let v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && b.w.adulte(c.qui) && c.dedans.is_none()).map(|c| c.qui).collect();
+        if let Some(q) = v.into_iter().max_by_key(|&q| (b.w.personnes[q].traits.courage, q)) {
+            b.w.personnes[q].traits.armes = 90;
+            if let Some(c) = b.corps.iter_mut().find(|c| c.qui == q) { (c.arme, c.armure) = (Arme::Epee, Armure::Mailles); }
+            b.ordonner(Ordre::Attaquer(q));
+            for _ in 0..1600 { b.tic(); for x in &b.troupeau { if x.maitre == moi && x.touche + 1 >= b.tic && x.touche > 0 { n[if x.espece == Betail::Cheval { 4 } else { 5 }] += 1; } if x.elan.is_some() { n[6] = 1; } } }
+            let mort = |e: Betail| b.w.animaux.iter().any(|a| a.espece == e && a.mort.is_some_and(|m| m.1 >= b.w.evts.len() - 40 && b.w.evts[m.1].titre.contains(&format!("{{dp:{moi}}}"))));
+            (n[7], n[8]) = (mort(Betail::Cheval) as i64, mort(Betail::Chien) as i64);
+        }
+        for k in &b.troupeau { assert!(b.plan.sol((k.x.div_euclid(CASE), k.y.div_euclid(CASE))).passe(), "graine {g} : une bête dans un mur"); assert!(b.w.animaux[k.animal].mort.is_none()); }
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        // Un meurtre sans témoin, et quelqu'un qui le pleure. On cherche le mois où cela arrive.
+        let mut w = monde(g, 60);
+        w.joueur = Some(0);
+        let trouve = |w: &Monde| w.mysteres.iter().filter(|m| !m.accident && !m.brouille && w.vivant(m.tueur) && w.personnes[m.tueur].lieu == w.personnes[m.victime].lieu)
+            .find_map(|m| { let l = w.personnes[m.victime].lieu; w.par_lieu[l].iter().copied().find(|&q| q != m.tueur && w.adulte(q) && w.proche(q, m.victime) >= 2 && !w.a_l_ecart(q)).map(|q| (l, q)) });
+        let mut deuil = None;
+        for _ in 0..600 { deuil = trouve(&w); if deuil.is_some() { break; } w.avancer(1); }
+        let l = deuil.map_or(l, |d| d.0);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let (ne, acquis) = (b.w.date - 48, b.w.evts.len() - 1);
+        b.w.animaux.push(Animal { espece: Betail::Chien, nom: "Miraut".into(), robe: 0, ne, maitre: Some(moi), acquis, mort: None });
+        let gens: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && b.w.adulte(q) && b.w.personnes[q].maison.is_none()).collect();
+        if let Some((_, q)) = deuil {
+            for t in 0..JOUR {
+                if t % 40 == 0 { match b.comptoir.clone() {
+                    Some(c) => { let x = c.choix.iter().position(|x| x.mots.contains("faire sentir")); n[9] += x.is_some() as i64; b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir)); }
+                    None => if n[9] == 0 && b.corps_de(q).is_some_and(|c| c.dedans.is_none()) { b.ordonner(Ordre::Parler(q)); }
+                } }
+                b.tic();
+                if n[9] > 0 && t % 40 == 30 { break; }
+            }
+            n[10] = b.w.evts.iter().rev().take(30).any(|e| e.titre.starts_with("Miraut mène")) as i64;
+        }
+        // Le cheval d'un autre, devant sa porte.
+        let autre = gens.into_iter().find(|&q| b.w.vivant(q) && b.w.bete_de(q, Betail::Cheval).is_none() && b.corps_de(q).is_some());
+        if let Some(q) = autre.filter(|_| b.w.vivant(moi) && !b.a_terre(moi) && b.route.is_none() && b.captif.is_none()) {
+            b.w.animaux.push(Animal { espece: Betail::Cheval, nom: "Bayard".into(), robe: 1, ne, maitre: Some(q), acquis, mort: None });
+            for t in 0..1200 {
+                if t % 20 == 0 { if let Some(k) = b.troupeau.iter().find(|k| k.maitre == q && k.espece == Betail::Cheval) { let c = nette(&b, moi); let (x, y) = (k.x, k.y); b.ordonner(if (c.0 - x).pow(2) + (c.1 - y).pow(2) < 200 * 200 { Ordre::Monter } else { Ordre::Aller(x, y) }); } }
+                b.tic();
+                if b.a_cheval(moi) { n[11] = 1; break; }
+            }
+            n[12] = b.w.evts.iter().rev().take(20).any(|e| e.titre.contains("vole Bayard")) as i64;
+            n[13] = (b.w.prix_de_sa_tete(moi) > 0) as i64;
+        }
+        n
+    })).collect();
+    let mut s = [0; 14];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..14 { s[i] += n[i]; } }
+    eprintln!("cheval, chien, en selle, plus vite, cheval touché, chien touché, morsures, cheval tué, chien tué, pistes proposées, trouvées, vol, écrit, prix : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

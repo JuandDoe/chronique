@@ -178,9 +178,11 @@ impl Monde {
                 if age > MEMOIRE { continue; }
                 if self.vivant(m.tueur) && self.alea.sur10k(90) { if let Some(k) = self.qui_cherche(m.tueur, m.victime).filter(|&k| self.personnes[k].traits.ruse > 40) { self.ouvrir_les_yeux(k, &m); continue; } }
             } else {
-                if !m.cherche { m.cherche = true; if let Some(k) = self.qui_cherche(m.tueur, m.victime) { if self.alea.pct(70) { self.soupconner(k, m.victime, m.tueur, m.evt); } } }
-                // Seul le joueur peut encore glisser une preuve chez quelqu'un, quelque temps après.
-                if !self.joue(m.tueur) || age > 6 { continue; }
+                if !m.cherche { m.cherche = true; if let Some(k) = self.qui_cherche(m.tueur, m.victime) {
+                    if let Some(c) = self.chien_sur_la_piste(k, &m).filter(|_| self.alea.pct(60)) { self.remonter_la_piste(k, c, &m); continue; }
+                    if self.alea.pct(70) { self.soupconner(k, m.victime, m.tueur, m.evt); } } }
+                // Le joueur peut encore glisser une preuve, ou suivre une piste, quelque temps après.
+                if self.joueur.is_none() || age > 6 { continue; }
             }
             self.mysteres.push(m);
         }
@@ -196,7 +198,7 @@ impl Monde {
         let e = self.evt(Genre::Revelation, l, 30 + self.rang(m.victime) * 5, format!("La mort {} n'était pas un accident", dp(m.victime)), t, &[(Role::Acteur, k), (Role::Evoque, m.tueur), (Role::Evoque, m.victime)], &[m.evt]);
         self.apprendre_la_verite(k, m.tueur, m.victime, e);
     }
-    fn apprendre_la_verite(&mut self, k: Pid, tueur: Pid, victime: Pid, e: Eid) {
+    pub(super) fn apprendre_la_verite(&mut self, k: Pid, tueur: Pid, victime: Pid, e: Eid) {
         if let Some(&c) = self.idx_rumeurs.get(&Sujet::Meurtre { tueur, victime }) {
             self.apprendre(k, c, None);
             // Ce qu'il fera ensuite a cette découverte pour cause.

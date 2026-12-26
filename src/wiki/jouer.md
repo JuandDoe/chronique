@@ -24,6 +24,7 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
 | `J` | appeler le don, si tu le portes |
+| `U` | monter à cheval ou en descendre ; de loin, siffler le tien ; près de celui d'un autre, le voler |
 | `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
 | `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
 | `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
@@ -104,6 +105,12 @@ Des croix à la chaux sur les portes, des rues vides, parfois une charrette en t
 ## Les bêtes
 
 Loups et ours rôdent autour des bois ; l'hiver, les loups viennent gratter aux portes. Clic droit ou `F` pour marcher dessus, puis encore pour dépecer : de quoi manger, et une peau à vendre. Celles qui ont trop tué portent un nom, et leur tête vaut de l'or.
+
+## Chevaux et chiens
+
+Les marchands vendent des chevaux et des chiens. Chacun a un nom, vieillit et meurt pour de bon. En selle, tu vas presque deux fois plus vite, tes jambes blessées ne comptent plus, les trajets sont deux fois plus courts et seul un autre cavalier te rattrape. Un coup porté au galop fait presque le double de dégâts. Mais un coup sur trois tombe sur le cheval, et s'il meurt tu restes un moment à terre. Il t'attend devant les portes, et des brigands qui t'enlèvent le gardent.
+
+Le chien se jette sur ce qui t'attaque, homme ou loup, et grogne avant que des visiteurs n'arrivent, comme une sentinelle. Quand un proche pleure quelqu'un qu'on a tué sans témoin, propose-lui de faire sentir une affaire du mort : dans les six mois, si le tueur vit encore au village, le chien te mène à sa porte. Les habitants ont les leurs, qui les défendent aussi ; tuer la bête de quelqu'un, il ne te le pardonnera pas de sitôt.
 
 ## Tirer de loin
 

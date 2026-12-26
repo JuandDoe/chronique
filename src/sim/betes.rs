@@ -56,7 +56,14 @@ impl Monde {
         let causes: Vec<Eid> = m.evt.into_iter().collect();
         let mots = [("bete", self.nom_de_meute(&m))];
         let (tient, sort) = (self.vigueur(p) + self.alea.i32(0, 60) >= 22 + m.nombre * m.espece.force() / 2 + self.alea.i32(0, 60), self.alea.i32(0, 99));
-        if !tient && sort < 40 { self.tuer_par_une_bete(p, m.espece, Some(id), l); return; }
+        if !tient && sort < 40 && self.bete_de(p, Betail::Chien).is_none() { self.tuer_par_une_bete(p, m.espece, Some(id), l); return; }
+        // Le chien s'est jeté devant. Il n'est pas toujours revenu.
+        let chien = self.bete_de(p, Betail::Chien).filter(|_| !tient);
+        if let Some(a) = chien {
+            let e = self.perdre_la_bete(a, None, l, "chien_loups", &causes);
+            if let Some(m) = self.meutes.iter_mut().find(|m| m.id == id) { m.evt = Some(e); }
+            return;
+        }
         let cle = match (m.espece, tient) { (Espece::Loup, true) => "loups_tenus", (Espece::Loup, false) => "loups_mordent", (_, true) => "ours_tenu", (_, false) => "ours_griffe" };
         let mut t = self.dire(cle, Scene { a: Some(p), l: Some(l), mots: &mots, ..Default::default() });
         let entiers: Vec<usize> = (0..4).filter(|&k| self.personnes[p].membres[k] == Moignon::Entier).collect();

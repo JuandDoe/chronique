@@ -70,7 +70,7 @@ impl Bulle {
             if !self.alea.sur10k(120) { return; }
             let v = self.w.visites.remove(0);
             if self.w.vivant(v.qui) && !self.guide(v.qui) { self.annoncer(v); }
-        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else if self.sentinelle().is_some() { 3 } else { 6 }) {
+        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else if self.veilleur().is_some() { 3 } else { 6 }) {
             let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;
             self.piller(self.plan.sorties[s].0, None);
         }
@@ -87,7 +87,10 @@ impl Bulle {
         if !self.libre(gens[0]) { return self.w.visites.push(v); }
         let l = self.w.personnes[gens[0]].lieu;
         let s = self.sortie_vers(l);
-        if let Some(k) = self.sentinelle().filter(|_| !v.affaire.paisible()) { let t = Plume::new(&self.w).texte(&format!("{} siffle deux fois. Quelqu'un vient pour toi, par la route {}.", crate::sim::tp(k), crate::sim::dl(l)), false); self.noter(t); }
+        if !v.affaire.paisible() { if let Some(t) = self.sentinelle().map(|k| format!("{} siffle deux fois.", self.w.nom(k))).or_else(|| self.chien_de_garde().map(|n| format!("{n} grogne, le poil dressé."))) {
+            let t = Plume::new(&self.w).texte(&format!("{t} Quelqu'un vient pour toi, par la route {}.", crate::sim::dl(l)), false);
+            self.noter(t);
+        } }
         for &p in &gens { self.faire_venir(p, s); }
         if v.affaire == Affaire::Prime { self.recruter_des_chasseurs(&mut gens, l, s); }
         let tete = self.w.prix_de_sa_tete(self.moi);

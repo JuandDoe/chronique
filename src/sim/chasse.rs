@@ -82,7 +82,7 @@ impl Monde {
         self.lier_maison(e, m);
         let Some(c) = chef.filter(|&c| !self.joue(p) && !self.suite.contains(&p) && !self.joue(c)) else { return self.mettre_a_prix(p, e, AMENDE) };
         let k = self.personnes[c].traits;
-        if self.a_faim(l) && k.compassion > 50 {
+        if k.compassion > if self.a_faim(l) { 50 } else { 82 } {
             let t = self.dire("braconnier_gracie", Scene { a: Some(c), b: Some(p), l: Some(l), ..Default::default() });
             let g = self.evt(Genre::Reconciliation, l, 14, format!("{} ferme les yeux", tp(c)), t, &[(Role::Acteur, c), (Role::Acteur, p)], &[e]);
             return self.retenir(p, c, 30, g, "un cerf pardonné".into());

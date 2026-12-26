@@ -279,6 +279,7 @@ impl Monde {
         let chef = gens[0];
         let presents = &gens[..gens.len().min(4)];
         let e = self.se_presenter(presents, v, l, Affaire::Piller, Some(evt));
+        if self.semer_au_galop(v, e) { return true; }
         let noble = self.personnes[v].maison.is_some();
         let sauveur: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != v && self.disponible(q) && self.personnes[q].traits.courage > 68 && self.personnes[q].traits.honneur > 45 && !gens.contains(&q)).collect();
         let sauveur = if self.alea.pct(14) { self.tirer(&sauveur) } else { None };

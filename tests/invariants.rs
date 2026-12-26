@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 13305539587034883654), (10, 500, 5059657895540114451), (7, 2000, 1937107583298667942)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 6437732960891457314), (10, 500, 1528206926183529979), (7, 2000, 5466065377598656964)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -623,4 +623,27 @@ fn les_villages_ont_des_seigneurs() {
     eprintln!("reçues, achetées, prises, perdues, héritées, chassés, impôts changés, jugements, litiges oubliés, tenus : {s:?}");
     assert!(s[..8].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
     assert_eq!(s[8], 0, "seul le joueur oublie de juger");
+}
+
+/// Des chevaux et des chiens vivent, servent et meurent, sans joueur pour les siffler.
+#[test]
+fn les_betes_ont_un_maitre() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 300);
+        verifier(&w);
+        for a in w.animaux.iter() {
+            assert!(a.mort.is_none_or(|(d, e)| d >= a.ne && w.evts[e].causes.iter().any(|&c| c <= a.acquis)), "graine {g} : {} meurt sans histoire", a.nom);
+            assert!((a.mort.map_or(w.date, |m| m.0) - a.ne) / 12 < 32 || a.maitre.is_none());
+        }
+        for &p in &w.vivants { for x in [Betail::Cheval, Betail::Chien] { assert!(w.animaux.iter().filter(|a| a.espece == x && a.maitre == Some(p) && a.mort.is_none()).count() < 2, "graine {g} : deux fois la même bête"); } }
+        let n = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
+        let m = |c: &[&str]| w.evts.iter().filter(|e| c.iter().any(|c| e.texte.contains(c))).count();
+        [n(" a un cheval, "), n(" a un chien, "), n(" garde "), m(&["s'est couché sur la tombe", "On a ramené"]), n(" vole "), n(" fait fuir "), m(&["La pique était pour", "roule dessous", "hors de la mêlée, puis"]),
+            m(&["se couche sur l'encolure", "de meilleures jambes que"]), m(&["avait grogné le premier", "qui a réveillé", "n'avait pas compté sur"]), n(" au meurtrier "), m(&["s'est jeté devant", "est resté avec les bêtes"]),
+            w.animaux.iter().filter(|a| a.mort.is_none() && a.maitre.is_some()).count()]
+    })).collect();
+    let mut s = [0; 12];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
+    eprintln!("chevaux, chiens, gardés, tombes, volés, alarmes, batailles, fuites, assassins gênés, pistes, loups, vivants : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

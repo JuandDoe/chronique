@@ -81,7 +81,7 @@ impl Monde {
         let hote = if manoir { None } else { self.tirer(&v) };
         if hote.is_none() && !manoir { return; }
         let dedans: Vec<Pid> = hote.into_iter().chain(hote.and_then(|q| self.personnes[q].conjoint).filter(|&q| q != p && self.adulte(q) && self.personnes[q].lieu == l)).collect();
-        let chance = 58 + self.personnes[p].traits.ruse / 4 + self.savoir(p, Savoir::Discretion) / 2 - 3 * dedans.len() as i32 - if manoir { 20 } else { 0 };
+        let chance = 58 + self.personnes[p].traits.ruse / 4 + self.savoir(p, Savoir::Discretion) / 2 - 3 * dedans.len() as i32 - if manoir { 20 } else { 0 } - dedans.iter().map(|&q| self.chien_de_garde(q)).max().unwrap_or(0);
         self.pratiquer(p, Savoir::Discretion, 160);
         let vu = !self.alea.pct(chance.clamp(10, 95));
         let n = if vu { 0 } else if manoir { let n = self.alea.entre(12, 30); self.payer(Bourse::Maison(m), Bourse::Personne(p), n) } else { dedans.iter().map(|&q| { let or = self.personnes[q].or; self.payer(Bourse::Personne(q), Bourse::Personne(p), or) }).sum() };

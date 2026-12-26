@@ -307,6 +307,14 @@ pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, p
     /// À qui on l'a prise, tant que les siens la réclament.
     pub du: Option<Pid> }
 
+/// Les bêtes qui vivent avec nous.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Betail { Cheval, Chien }
+
+/// Un cheval ou un chien. `acquis` : comment son maître l'a eu. Sans maître, on l'a perdu de vue.
+#[derive(Clone, Debug)]
+pub struct Animal { pub espece: Betail, pub nom: String, pub robe: u8, pub ne: Date, pub maitre: Option<Pid>, pub acquis: Eid, pub mort: Option<(Date, Eid)> }
+
 /// Des bêtes qui rôdent autour d'un village. `evt` : leur dernier méfait, ou ce qu'on a tenté contre elles.
 #[derive(Clone, Debug)]
 pub struct Meute { pub id: usize, pub espece: Espece, pub nombre: i32, pub lieu: Lid, pub tues: i32, pub evt: Option<Eid>, pub nom: Option<String>, pub depuis: Date }
@@ -546,6 +554,8 @@ pub enum Genre {
     Amitie,
     Rivalite,
     Projet,
+    /// Les chevaux et les chiens, et ce qu'on leur doit.
+    Animal,
     /// Loups et ours, et ceux qui les chassent.
     Betes,
     /// Les lieux perdus, et ce qu'on y trouve.
@@ -707,6 +717,7 @@ pub struct Monde {
     pub meutes_vues: usize,
     pub ruines: Vec<Ruine>,
     pub reliques: Vec<Relique>,
+    pub animaux: Vec<Animal>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
@@ -729,6 +740,8 @@ impl Monde {
     pub fn joue(&self, p: Pid) -> bool {
         self.joueur == Some(p)
     }
+    /// Le cheval ou le chien de p, s'il en a un.
+    pub fn bete_de(&self, p: Pid, espece: Betail) -> Option<usize> { self.animaux.iter().rposition(|a| a.maitre == Some(p) && a.espece == espece && a.mort.is_none()) }
     pub fn age(&self, p: Pid) -> i32 {
         (self.personnes[p].mort.unwrap_or(self.date) - self.personnes[p].naissance).div_euclid(12)
     }

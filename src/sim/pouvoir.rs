@@ -524,6 +524,7 @@ impl Monde {
             for &v in camp.iter() {
                 if !self.vivant(v) || !self.alea.pct(70) { continue; }
                 if self.alea.pct(pct) {
+                    if self.sauver_par_son_cheval(v, l, e) { continue; }
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
                     let k = if ev.is_empty() { chef_e } else { *self.alea.choix(&ev) };
                     self.tomber_a_la_bataille(v, k, chef_e, l, e);
