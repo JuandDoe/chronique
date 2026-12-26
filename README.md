@@ -99,6 +99,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **La guerre.** Au service d'une maison en guerre, tu peux rejoindre sa ligne avec ta bande. En face, ce sont de vrais nobles, de vrais chevaliers et des paysans levés dans les villages. Rien n'est joué d'avance : la ligne qui casse perd, les morts sont morts, et la guerre suit. Vaincu, tu risques le cachot ennemi ; parti avant la fin, tu es un déserteur.
 
+**Les bêtes.** Loups et ours rôdent autour des bois ; l'hiver, les loups viennent gratter aux portes. Clic droit ou `F` pour marcher dessus, puis encore pour dépecer : de quoi manger, et une peau à vendre. Celles qui ont trop tué portent un nom, et leur tête vaut de l'or.
+
 **Une bande.** Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. À plusieurs, on peut escorter un marchand.
 
 **Un chez-toi.** Une maison à vendre s'achète, puis des champs qui paient à la moisson. Tu peux plaire à quelqu'un, l'épouser, avoir des enfants. La vieillesse finit par venir ; ton héritier garde le toit et les terres, et on attend ses dix-huit ans s'il le faut. `L` raconte chaque vie jouée : ses faits marquants, ce qui l'a finie, et ce qui en est né.
@@ -157,6 +159,7 @@ La même carte, dans une page à garder ou à partager. Les territoires changent
 - **Amitiés et rivalités.** Un ami apaise une rancune, plaide au procès ou sent venir le piège. Des rivaux s'affrontent sans se tuer, et finissent par s'estimer ou par s'en vouloir.
 - **Projets.** Reprendre une terre perdue, marier son enfant au Haut-Siège, venger un parent, bâtir un pont : trois étapes, des années, des échecs. Un ami aide, un rival sabote, et un héritier peut reprendre.
 - **Petites gens.** Ils apprennent un métier, achètent un champ, vendent là où le prix est haut, se battent et volent. Leur tête est mise à prix, on les jette au cachot ou ils prennent le maquis. D'autres fondent un hameau, le bâtissent et refusent un jour l'impôt. Tout ce que le jeu te permet, ils peuvent le faire sans toi.
+- **Bêtes.** Une meute tue, se fait un nom, et finit au bout d'une battue, souvent menée par quelqu'un qu'elle a endeuillé.
 - **Départs.** Faute de conjoint chez soi, on épouse quelqu'un du village voisin. Les jeunes sans attache gagnent les villages qui se vident, et les familles séparées s'écrivent.
 - **Fiançailles arrangées.** Deux maisons promettent leurs héritiers encore enfants, contre une dot. Les noces n'ont lieu qu'à l'âge adulte : d'ici là, une mort, une guerre, une meilleure offre ou un refus peut tout défaire.
 - **Otages.** Après une défaite, un enfant grandit chez le vainqueur. Il en revient attaché, ou plein de haine.

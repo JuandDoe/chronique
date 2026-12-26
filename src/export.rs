@@ -413,7 +413,7 @@ impl<'a> Plume<'a> {
             let v = &w.evts[e];
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
-                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
+                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Betes => 26, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
                 Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2

@@ -48,7 +48,7 @@ impl Bulle {
 
     /// Des heures d'ouvrage. Faux si quelqu'un nous a interrompus.
     fn s_appliquer(&mut self, heures: u64) -> bool {
-        for _ in 0..heures * HEURE { self.tic(); if self.captif.is_some() || !self.indice(self.moi).is_some_and(|i| self.tranquille(i)) || self.menace().is_some() { return false; } }
+        for _ in 0..heures * HEURE { self.tic(); if self.captif.is_some() || !self.indice(self.moi).is_some_and(|i| self.tranquille(i)) || self.menace().is_some() || self.bete_aux_trousses() { return false; } }
         true
     }
 

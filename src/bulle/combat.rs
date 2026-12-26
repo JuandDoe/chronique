@@ -33,7 +33,7 @@ pub enum Arme { Poings, Gourdin, Couteau, Marteau, Fourche, Epee }
 impl Arme {
     pub fn nom(self) -> &'static str { match self { Arme::Poings => "mains nues", Arme::Gourdin => "gourdin", Arme::Couteau => "couteau", Arme::Marteau => "marteau", Arme::Fourche => "fourche", Arme::Epee => "épée" } }
     /// Dégâts au moins, dégâts au plus, allonge en centimètres, tics entre deux coups.
-    fn coup(self) -> (i32, i32, i32, u64) {
+    pub(super) fn coup(self) -> (i32, i32, i32, u64) {
         match self { Arme::Poings => (8, 15, 150, 22), Arme::Gourdin => (11, 19, 165, 27), Arme::Couteau => (12, 22, 150, 22), Arme::Marteau => (17, 30, 165, 32), Arme::Fourche => (15, 26, 210, 32), Arme::Epee => (24, 40, 190, 28) }
     }
     pub(super) fn vaut(self) -> i32 { self.coup().1 }
@@ -49,7 +49,7 @@ pub enum Armure { Rien, Cuir, Mailles }
 impl Armure {
     pub fn nom(self) -> &'static str { match self { Armure::Rien => "sans armure", Armure::Cuir => "gilet de cuir", Armure::Mailles => "cotte de mailles" } }
     /// Ce qui passe d'un coup, sur cent.
-    fn reste(self) -> i32 { match self { Armure::Rien => 100, Armure::Cuir => 83, Armure::Mailles => 65 } }
+    pub(super) fn reste(self) -> i32 { match self { Armure::Rien => 100, Armure::Cuir => 83, Armure::Mailles => 65 } }
     pub(super) fn vaut(self) -> i32 { 100 - self.reste() }
     pub(super) fn de(m: Metier) -> Armure { match m { Metier::Chevalier => Armure::Mailles, Metier::Noble => Armure::Cuir, _ => Armure::Rien } }
 }
@@ -156,15 +156,18 @@ pub(super) enum Tache { Panser(Pid), Fouiller(Pid) }
 #[derive(Clone, Debug)]
 pub(super) struct Combat {
     pub contre: Option<Pid>,
+    /// La bête sur laquelle il marche, et la dernière à l'avoir mordu.
+    pub bete: Option<usize>,
+    mordu: Option<(Espece, usize)>,
     /// Continue de frapper même à terre.
     acharne: bool,
     /// Le dernier tic où l'adversaire était à portée.
     contact: u64,
     pub fuit: u64,
-    prochain: u64,
-    frappe: Option<u64>,
+    pub prochain: u64,
+    pub frappe: Option<u64>,
     pub tache: Option<Tache>,
-    geste: u64,
+    pub geste: u64,
     /// Le dernier à l'avoir blessé, et s'il a frappé quelqu'un à terre.
     dernier: Option<Pid>,
     acheve: bool,
@@ -172,11 +175,11 @@ pub(super) struct Combat {
 }
 
 impl Combat {
-    pub(super) fn paix() -> Combat { Combat { contre: None, acharne: false, contact: 0, fuit: 0, prochain: 0, frappe: None, tache: None, geste: 0, dernier: None, acheve: false, lecons: 0 } }
+    pub(super) fn paix() -> Combat { Combat { contre: None, bete: None, mordu: None, acharne: false, contact: 0, fuit: 0, prochain: 0, frappe: None, tache: None, geste: 0, dernier: None, acheve: false, lecons: 0 } }
 }
 
 impl Corps {
-    pub fn en_combat(&self) -> bool { self.combat.contre.is_some() }
+    pub fn en_combat(&self) -> bool { self.combat.contre.is_some() || self.combat.bete.is_some() }
     /// Le tic où son prochain coup portera, s'il a pris son élan.
     pub fn elan(&self) -> Option<u64> { self.combat.frappe }
     pub fn occupe(&self) -> bool { self.combat.geste > 0 }
@@ -187,7 +190,7 @@ impl Bulle {
     pub(super) fn sonne(&self, i: usize) -> bool { self.corps[i].sante.sonne != 0 }
     pub(super) fn debout(&self, i: usize) -> bool { !self.sonne(i) && self.corps[i].dedans.is_none() }
     /// Ni combat, ni fuite, ni soins : libre de suivre sa journée.
-    pub(super) fn tranquille(&self, i: usize) -> bool { let c = &self.corps[i].combat; !self.sonne(i) && c.contre.is_none() && c.tache.is_none() && c.fuit <= self.tic }
+    pub(super) fn tranquille(&self, i: usize) -> bool { let c = &self.corps[i].combat; !self.sonne(i) && c.contre.is_none() && c.bete.is_none() && c.tache.is_none() && c.fuit <= self.tic }
     pub(super) fn ecart(&self, i: usize, (x, y): (i32, i32)) -> i32 { let c = &self.corps[i]; (((c.x - x).pow(2) + (c.y - y).pow(2)) as u32).isqrt() as i32 }
     pub(super) fn ou(&self, i: usize) -> (i32, i32) { (self.corps[i].x, self.corps[i].y) }
     pub(super) fn proches(&self, i: usize, rayon: i32) -> Vec<usize> {
@@ -218,7 +221,7 @@ impl Bulle {
     /// Un ordre du joueur interrompt tout ce qu'il faisait.
     pub(super) fn cesser(&mut self, i: usize) {
         let c = &mut self.corps[i].combat;
-        (c.contre, c.tache, c.frappe, c.geste) = (None, None, None, 0);
+        (c.contre, c.bete, c.tache, c.frappe, c.geste) = (None, None, None, None, 0);
         self.corps[i].cible = None;
         self.corps[i].chemin.clear();
     }
@@ -264,6 +267,7 @@ impl Bulle {
     }
 
     fn lutter(&mut self, i: usize) {
+        if let Some(b) = self.corps[i].combat.bete { return self.lutter_contre_une_bete(i, b); }
         let Some(q) = self.corps[i].combat.contre else { return };
         if self.sonne(i) { return; }
         let but = self.indice(q).filter(|&j| self.corps[j].dedans.is_none() && (!self.sonne(j) || self.corps[i].combat.acharne));
@@ -327,7 +331,7 @@ impl Bulle {
     }
 
     /// L'adresse aux armes, une fois comptés les blessures et l'âge.
-    fn adresse(&self, i: usize) -> i32 {
+    pub(super) fn adresse(&self, i: usize) -> i32 {
         let c = &self.corps[i];
         let a = self.w.personnes[c.qui].traits.armes * (100 - 30 * c.sante.bras_perdus() as i32 - 20 * (c.sante.jambes_perdues() > 0) as i32) / 100;
         a * if self.faim(c.qui) >= 2 { 70 } else { 100 } / 100 - (self.w.age(c.qui) + self.w.personnes[c.qui].usure - 55).clamp(0, 30)
@@ -371,7 +375,7 @@ impl Bulle {
         if coupe { (c.sante.max[m as usize], c.sante.vie[m as usize]) = (0, 0); }
         if m.vital() && tranche && avant > 0 && avant <= n { c.sante.balafres[m as usize] = true; }
         c.sante.saigne += if tranche { n / 5 } else { n / 15 };
-        (c.touche, c.combat.dernier, c.combat.geste) = (self.tic, Some(a), 0);
+        (c.touche, c.combat.dernier, c.combat.mordu, c.combat.geste) = (self.tic, Some(a), None, 0);
         c.combat.acheve |= inerte;
         if avant > 0 && avant <= n {
             if m.vital() { if !inerte { self.tomber(j, Some(a)); } } else if b == self.moi {
@@ -390,8 +394,22 @@ impl Bulle {
         self.reagir(j, a);
     }
 
+    /// Des crocs, ou des griffes. Cela saigne, et il n'y a personne à haïr.
+    pub(super) fn mordre(&mut self, j: usize, m: Membre, n: i32, par: (Espece, usize)) {
+        let (b, (x, y)) = (self.corps[j].qui, self.ou(j));
+        self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: true });
+        let c = &mut self.corps[j];
+        let avant = c.sante.vie[m as usize];
+        c.sante.vie[m as usize] = (avant - n).max(-m.plein());
+        c.sante.saigne += n / 5;
+        (c.touche, c.combat.dernier, c.combat.mordu, c.combat.geste) = (self.tic, None, Some(par), 0);
+        if avant <= 0 || avant > n { return; }
+        if m.vital() { if b == self.moi { self.noter("Tu tombes. Des souffles chauds, puis tout devient noir.".into()); } return self.tomber(j, None); }
+        if b == self.moi { self.noter(if m.jambe() { format!("Les crocs lâchent ta {}. Tu boites.", m.nom()) } else { format!("Ton {} ne répond plus.", m.nom()) }); }
+    }
+
     /// On apprend en frappant, et plus encore en prenant des coups.
-    fn apprendre_a_se_battre(&mut self, i: usize) {
+    pub(super) fn apprendre_a_se_battre(&mut self, i: usize) {
         let p = self.corps[i].qui;
         let niveau = self.w.personnes[p].traits.armes;
         let c = &mut self.corps[i].combat;
@@ -528,7 +546,13 @@ impl Bulle {
         let c = self.corps.remove(j);
         self.depouilles.push(Depouille { qui: v, x: c.x, y: c.y, cap: c.cap, arme: c.arme });
         // Sans coup, pas de blessure : il y a toujours quelqu'un au bout.
-        let Some(x) = c.combat.dernier else { return };
+        let Some(x) = c.combat.dernier else {
+            let Some((espece, meute)) = c.combat.mordu else { return };
+            self.w.tuer_par_une_bete(v, espece, Some(meute), self.lieu);
+            let mort = match espece { Espece::Loup => "Les loups", Espece::Ours => "L'ours" };
+            let t = if v == self.moi { format!("Tu meurs. {mort} t'{} eu{}.", if espece == Espece::Loup { "ont" } else { "a" }, self.w.e(v)) } else { format!("{} meurt de ses morsures.", self.w.nom(v)) };
+            return self.noter(t);
+        };
         if self.tomber_au_champ(v, x) { return; }
         let n = self.querelle(x, v).unwrap_or_else(|| { let evt = self.w.agresser(x, v); self.querelles.push(Querelle::new(self.camp(x), self.camp(v), evt)); self.querelles.len() - 1 });
         let (evt, meurtre) = (self.querelles[n].evt, self.querelles[n].a.contains(&x) || c.combat.acheve);

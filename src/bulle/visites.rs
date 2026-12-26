@@ -311,7 +311,7 @@ impl Bulle {
 
     /// Une année de petits travaux. Elle s'arrête si quelqu'un vient nous trouver.
     pub(super) fn laisser_passer(&mut self) {
-        let calme = self.groupe.is_none() && self.indice(self.moi).is_some_and(|i| self.tranquille(i)) && !self.corps.iter().any(|c| c.combat.contre.is_some_and(|q| self.guide(q)));
+        let calme = self.groupe.is_none() && !self.bete_aux_trousses() && self.indice(self.moi).is_some_and(|i| self.tranquille(i)) && !self.corps.iter().any(|c| c.combat.contre.is_some_and(|q| self.guide(q)));
         if self.route.is_some() { return self.noter("Pas en pleine route.".into()); }
         if !calme || self.captif.is_some() { return self.noter("Ce n'est pas le moment.".into()); }
         self.escorte = None;

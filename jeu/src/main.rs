@@ -1,5 +1,6 @@
 //! Vivre dans un monde de Chronique. Ici, rien que l'image et les commandes : toutes les règles sont dans `chronique::bulle`.
 
+mod betes;
 mod carte;
 mod peinture;
 mod sauvegarde;
@@ -111,7 +112,7 @@ const TOUCHES: &str = "LES TOUCHES
 
 Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs.
 Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
-F : attaquer.   G : garde.   B : panser.   E : fouiller, ou équiper un des tiens.
+F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   B : panser.   E : fouiller, ou équiper un des tiens.
 K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
 N : bâtir. Au bord d'une route, un hameau ou un camp ; chez toi, l'agrandir.
@@ -138,9 +139,9 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
-        .add_systems(Startup, preparer)
-        .add_systems(FixedUpdate, avancer)
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Startup, (preparer, betes::preparer))
+        .add_systems(FixedUpdate, (avancer, betes::suivre).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir).chain(), dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
@@ -429,13 +430,15 @@ fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundC
 #[derive(Resource, Default)]
 struct Survol(Option<Pid>);
 
-fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>) {
+fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>, fauves: Query<&betes::Fauve>) {
     survol.0 = None;
     if coffre.menu.is_some() || p.page.is_some() { return; }
     let Some(v) = fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok()) else { return };
     survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none() && !p.b.cache((c.x, c.y)))).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
     if boutons.just_pressed(MouseButton::Right) {
+        let fauve = fauves.iter().map(|k| (k.apres.distance(v), k.id)).filter(|x| x.0 < 1.1 * METRE).min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, id)) = fauve.filter(|_| survol.0.is_none()) { p.b.ordonner(Ordre::Traquer(id)); return; }
         match survol.0.filter(|&q| q != p.b.mene) {
             Some(q) if p.b.mene == p.b.moi || !p.b.w.vivant(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
             _ => {
@@ -493,7 +496,7 @@ fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: R
     if t.just_pressed(KeyCode::KeyG) { let g = p.b.corps_de(moi).is_some_and(|c| c.garde); p.b.ordonner(Ordre::Garde(!g)); }
     if t.just_pressed(KeyCode::KeyB) { p.b.ordonner(Ordre::Panser(vise.unwrap_or(moi))); }
     // Sans viser personne, on frappe celui qui nous menace ou nous attaque.
-    if vise.is_none() && t.just_pressed(KeyCode::KeyF) && let Some(q) = p.b.menace() { p.b.ordonner(Ordre::Attaquer(q)); }
+    if vise.is_none() && t.just_pressed(KeyCode::KeyF) { if let Some(q) = p.b.menace() { p.b.ordonner(Ordre::Attaquer(q)); } else if let Some(id) = p.b.bete_proche() { p.b.ordonner(Ordre::Traquer(id)); } }
     if let Some(q) = vise {
         for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, if p.b.bande.contains(&q) && !p.b.a_terre(q) { Ordre::Equiper(q) } else { Ordre::Fouiller(q) }), (KeyCode::KeyR, Ordre::Engager(q)), (KeyCode::KeyK, Ordre::Detrousser(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
     }

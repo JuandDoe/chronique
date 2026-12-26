@@ -1,6 +1,7 @@
 //! Les règles du monde, mois après mois.
 
 mod bataille;
+pub(crate) mod betes;
 mod departs;
 pub(crate) mod commerce;
 mod fiancailles;
@@ -128,6 +129,7 @@ impl Monde {
         self.vie_des_marches();
         self.vie_des_petites_gens();
         self.vie_des_bandes();
+        self.vie_des_betes();
         self.vie_des_geoles();
         self.traquer();
         self.trouver_un_tresor();

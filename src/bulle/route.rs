@@ -73,6 +73,7 @@ impl Bulle {
         self.quitter_la_bataille();
         self.querelles.clear();
         self.depouilles.clear();
+        self.betes.clear();
         self.coups.clear();
         (self.groupe, self.interlocuteur) = (None, None);
         self.tiennent.clear();
@@ -202,6 +203,7 @@ impl Bulle {
         let milieu = trajet[trajet.len() / 2];
         if self.alea.pct(50) && self.etre_traque() { return; }
         let piste = self.sur_la_piste();
+        if piste.is_none() && self.croiser_des_betes(de, vers, milieu) { return; }
         // Une mule chargée se voit de loin.
         let tentant = if self.commerce.charge() >= 6 { 62 } else { 99 };
         match if piste.is_some() { 0 } else { self.alea.entre(0, if self.escorte.is_some() { 60 } else { tentant }) } {

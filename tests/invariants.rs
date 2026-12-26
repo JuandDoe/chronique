@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 926872596638522627), (10, 500, 4904900988470851053), (7, 2000, 7838814920475661458)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 16616846372423119552), (10, 500, 17127342690219893235), (7, 2000, 6130396779391345933)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -409,4 +409,20 @@ fn la_carte_en_direct_ne_parle_qu_a_cette_machine() {
     assert!(demander(format!("POST /ordre HTTP/1.1\r\n{hote}Content-Length: 5\r\n\r\npause")).starts_with("HTTP/1.1 403"));
     assert!(demander(format!("GET /../etc/passwd HTTP/1.1\r\n{hote}\r\n")).starts_with("HTTP/1.1 404"));
     assert!(demander(format!("GET /suite?depuis=x HTTP/1.1\r\n{hote}\r\n")).starts_with("HTTP/1.1 400"));
+}
+
+/// Les bêtes tuent, se font un nom, et l'on organise des battues : tout cela sans joueur.
+#[test]
+fn les_betes_ont_leur_histoire() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        for m in &w.meutes { assert!(m.nombre > 0 && m.evt.is_none_or(|e| w.evts[e].date <= w.date), "graine {g}"); }
+        let c = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| f(e)).count();
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Betes) { assert!(e.acteurs.iter().all(|a| e.date - w.personnes[a.1].naissance >= 18 * 12), "graine {g} : un enfant dans {}", e.titre); }
+        [c(&|e| e.titre.starts_with("Les loups tuent") || e.titre.starts_with("Un ours tue")), c(&|e| e.titre.starts_with("On l'appelle")), c(&|e| e.genre == Genre::Betes && e.titre.contains(" abat ")), c(&|e| e.titre.contains("fait belle chasse"))]
+    })).collect();
+    let v: Vec<[usize; 4]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("morts, bêtes nommées, abattues, belles chasses : {v:?}");
+    let s: [usize; 4] = v.iter().fold([0; 4], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    assert!((80..=600).contains(&s[0]) && s[1] >= 5 && s[2] > 80 && s[3] > 50, "{s:?}");
 }

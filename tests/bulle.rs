@@ -334,7 +334,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (12, 14265918269580504643);
+    const TEMOIN: (u32, u64) = (13, 16457248805049263518);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1323,4 +1323,56 @@ fn on_passe_la_porte() {
     }
     eprintln!("gens vus à la taverne {vus}, coups échangés {coups}, portes forcées {forcees}, surpris {surpris}");
     assert!(vus > 8 && coups > 0 && forcees > 0);
+}
+
+/// Les meutes de la chronique rôdent sur les routes et, l'hiver, jusqu'aux portes. On les chasse, on en mange, on en meurt.
+#[test]
+fn les_betes_rodent_et_se_chassent() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let jouer = || {
+            let w = monde(g, 40);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            let mut n = [0u32; 7];
+            let mut avant = 0;
+            for t in 0..JOUR * 24 {
+                let moi = b.moi;
+                if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); }
+                else if t % 60 == 0 && !captif(&mut b) && !b.a_terre(moi) {
+                    let c = b.corps_de(moi).unwrap().clone();
+                    if c.en_combat() || c.occupe() {}
+                    else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
+                    else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
+                    else if let Some(x) = b.bete_proche() { b.w.personnes[moi].traits.armes = 80; b.ordonner(Ordre::Traquer(x)); }
+                    else {
+                        let s = match b.route { Some((_, v)) => b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1, None => b.plan.sorties[(t / JOUR) as usize % b.plan.sorties.len()].1 };
+                        // Une nuit d'hiver sur deux, on reste au village.
+                        if b.route.is_some() || t / JOUR % 2 == 0 { b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                    }
+                }
+                b.tic();
+                let la = b.betes.iter().filter(|x| !x.morte).count();
+                if la > 0 && avant == 0 { n[if b.route.is_some() { 0 } else { 1 }] += 1; }
+                avant = la;
+                for x in &b.betes { assert!(b.plan.sol((x.x.div_euclid(CASE), x.y.div_euclid(CASE))).passe(), "graine {g} : une bête dans un mur"); }
+            }
+            let j = |m: &str| b.journal.iter().filter(|j| j.1.contains(m)).count() as u32;
+            (n[2], n[3], n[4], n[5]) = (j("Un loup roule") + j("s'abat d'un bloc"), j("une peau sur l'épaule"), j("Des souffles chauds"), j("meurt de ses morsures") + j("Les loups t'ont eu") + j("L'ours t'a eu"));
+            n[6] = j("se fondent dans les arbres");
+            let w = &b.w;
+            assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+            for (i, e) in w.evts.iter().enumerate() {
+                assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte);
+                for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
+            }
+            (n, b.empreinte())
+        };
+        let a = jouer();
+        if g < 3 { assert_eq!(a, jouer(), "mêmes ordres, mêmes bêtes"); }
+        a.0
+    })).collect();
+    let v: Vec<[u32; 7]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [u32; 7] = v.iter().fold([0; 7], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("bêtes : sur la route, au village, tuées, peaux, chutes, morts, meutes en fuite : {s:?}");
+    assert!(s.iter().all(|&n| n > 0));
 }

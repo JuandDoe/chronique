@@ -206,6 +206,13 @@ pub struct Captif { pub qui: Pid, pub par: Pid, pub brigands: bool, pub mois: i3
 #[derive(Clone, Debug)]
 pub struct Bande { pub gens: Vec<Pid>, pub entre: (Lid, Lid), pub evt: Eid, pub depuis: Date }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Espece { Loup, Ours }
+
+/// Des bêtes qui rôdent autour d'un village. `evt` : leur dernier méfait, ou ce qu'on a tenté contre elles.
+#[derive(Clone, Debug)]
+pub struct Meute { pub id: usize, pub espece: Espece, pub nombre: i32, pub lieu: Lid, pub tues: i32, pub evt: Option<Eid>, pub nom: Option<String>, pub depuis: Date }
+
 /// Ce qui s'achète et se vend d'un village à l'autre.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Denree { Grain, Sel, Fer, Drap, Fourrures }
@@ -403,6 +410,8 @@ pub enum Genre {
     Amitie,
     Rivalite,
     Projet,
+    /// Loups et ours, et ceux qui les chassent.
+    Betes,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -529,6 +538,9 @@ pub struct Monde {
     pub tetes: Vec<Tete>,
     pub captifs: Vec<Captif>,
     pub bandes: Vec<Bande>,
+    pub meutes: Vec<Meute>,
+    /// Combien de meutes ce monde a connues : le numéro de la prochaine.
+    pub meutes_vues: usize,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
     pub cours: BTreeMap<(Lid, Denree), i64>,
     /// Les villages nourris cette année.
