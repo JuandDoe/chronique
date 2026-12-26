@@ -5,7 +5,9 @@ use super::*;
 const LECON: i64 = 6;
 
 /// Ce qu'on peut fabriquer : l'objet, avec quoi, combien, et ce qu'il faut savoir.
-const OUVRAGES: [(Objet, Denree, i64, i32); 5] = [
+const OUVRAGES: [(Objet, Denree, i64, i32); 8] = [
+    (Objet::Jet(Jet::Arc), Denree::Fourrures, 1, 20), (Objet::Jet(Jet::Arbalete), Denree::Fer, 2, 45),
+    (Objet::Manteau, Denree::Fourrures, 1, 0),
     (Objet::Arme(Arme::Couteau), Denree::Fer, 1, 15), (Objet::Arme(Arme::Marteau), Denree::Fer, 1, 30), (Objet::Armure(Armure::Cuir), Denree::Fourrures, 2, 30),
     (Objet::Arme(Arme::Epee), Denree::Fer, 2, 50), (Objet::Armure(Armure::Mailles), Denree::Fer, 4, 70),
 ];
@@ -42,13 +44,19 @@ impl Bulle {
     pub(super) fn enseigner(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
         let (w, moi) = (&self.w, self.moi);
         if !w.adulte(q) || self.route.is_some() || !(7..16).contains(&self.heure().0) || w.opinion(q, moi) < 0 { return None; }
-        let s = match w.personnes[q].metier { Metier::Artisan => Savoir::Forge, Metier::Pretre => Savoir::Soins, Metier::Paysan => Savoir::Champs, _ => return None };
+        let s = match w.personnes[q].metier { Metier::Artisan => Savoir::Forge, Metier::Pretre => Savoir::Soins, _ if w.personnes[q].jet != Jet::Rien && w.savoir(q, Savoir::Tir) >= 30 => Savoir::Tir, Metier::Paysan => Savoir::Champs, _ => return None };
         (w.savoir(q, s) > w.savoir(moi, s) + 5).then(|| vec![(format!("passer la journée à apprendre : {}", s.nom()), LECON, Offre::Etudier(q, s))])
     }
 
+    /// Ce que q sait tirer de plus beau du fer qu'on transporte, s'il reste de la place pour le ranger.
+    pub(super) fn ouvrage_au_fer(&self, q: Pid) -> Option<(Objet, i64)> {
+        let (n, fer) = (self.w.savoir(q, Savoir::Forge), self.commerce.cargaison.get(&Denree::Fer).copied().unwrap_or(0));
+        OUVRAGES.iter().filter(|(_, d, combien, faut)| *d == Denree::Fer && n >= *faut && fer >= *combien && self.sac.len() < SAC).max_by_key(|x| (x.0.prix(), x.2)).map(|x| (x.0, x.2))
+    }
+
     /// Des heures d'ouvrage. Faux si quelqu'un nous a interrompus.
-    fn s_appliquer(&mut self, heures: u64) -> bool {
-        for _ in 0..heures * HEURE { self.tic(); if self.captif.is_some() || !self.indice(self.moi).is_some_and(|i| self.tranquille(i)) || self.menace().is_some() { return false; } }
+    pub(super) fn s_appliquer(&mut self, heures: u64) -> bool {
+        for _ in 0..heures * HEURE { self.tic(); if self.captif.is_some() || !self.indice(self.moi).is_some_and(|i| self.tranquille(i)) || self.menace().is_some() || self.bete_aux_trousses() { return false; } }
         true
     }
 
@@ -73,6 +81,10 @@ impl Bulle {
                 let rate = (40 - 2 * (self.w.savoir(q, Savoir::Forge) - faut)).max(3);
                 self.pratiquer(q, Savoir::Forge, 220 + 60 * combien as i32);
                 if self.alea.pct(rate) { return self.noter(format!("Raté. Ce qui devait être {} finit au rebut.", o.nom())); }
+                // D'un maître, une épée n'est plus tout à fait une épée.
+                if o == Objet::Arme(Arme::Epee) && self.w.savoir(q, Savoir::Forge) >= crate::sim::reliques::MAITRE && self.w.relique_de(self.moi, Chose::Lame).is_none() {
+                    if let Some(r) = self.w.forger_une_lame(q, self.moi, self.lieu) { self.ceindre_les_lames(); return self.noter(format!("Tu la lèves à la lumière. Celle-là mérite un nom : {}.", self.w.nom_de_relique(r))); }
+                }
                 if !self.prendre_en_main(o) && !self.ranger(o) { return self.noter("Bien fait, mais ton sac est plein. Tu le laisses sur l'établi.".into()); }
                 self.noter(format!("C'est fini, et c'est solide : {}.", o.nom()));
             }
@@ -82,6 +94,8 @@ impl Bulle {
 
     /// Porte o si c'est mieux que ce qu'on a, et range l'ancien.
     fn prendre_en_main(&mut self, o: Objet) -> bool {
+        if o == Objet::Manteau && !self.w.personnes[self.moi].manteau { self.w.personnes[self.moi].manteau = true; return true; }
+        if let Objet::Jet(j) = o { if self.jet_de(self.moi) >= j { return false; } let vieux = self.prendre_un_jet(self.moi, j); self.ranger(Objet::Jet(vieux)); return true; }
         let Some(i) = self.indice(self.moi) else { return false };
         let c = &mut self.corps[i];
         let vieux = match o {

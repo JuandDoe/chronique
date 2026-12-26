@@ -43,6 +43,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
 | `src/bulle/affaires.rs`, `src/sim/affaires.rs` | lettres, vengeances confiées, secrets, serments : la scène, et ce que la chronique en retient |
 | `src/bulle/bande.rs` | ceux qui nous suivent : recruter, équiper, disputes, vieux comptes, escortes |
+| `src/bulle/taches.rs`, `src/sim/compagnies.rs` | la tâche de chacun (`Emploi`) : nos compagnons, ceux qui tiennent la maison, les vivres ; les compagnies d'habitants sur les routes |
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/commerce.rs` | les denrées, leurs prix, la charge et la mule |
 | `src/bulle/metiers.rs` | forge, soins, champs, discrétion : ce qui s'apprend en le faisant |
@@ -52,6 +53,12 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |
+| `src/bulle/betes.rs`, `src/sim/betes.rs`, `jeu/src/betes.rs` | loups et ours : les mêmes meutes dans la chronique, dans la bulle et à l'écran |
+| `src/bulle/ciel.rs`, `src/sim/hiver.rs`, `jeu/src/ciel.rs` | pluie, neige, brouillard, froid : le même ciel partout, calculé sans tirage (`Monde::ciel()`) |
+| `src/bulle/peste.rs`, `src/sim/peste.rs` | la peste, malade par malade (`Malade`, `Fleau`) : contagion, veilles, fuites, routes barrées, la fièvre du joueur |
+| `src/bulle/tir.rs`, `src/sim/chasse.rs`, `jeu/src/tir.rs` | arcs, arbalètes, flèches ; le gibier, les braconniers, les chasses des nobles |
+| `src/bulle/ruines.rs`, `src/sim/ruines.rs` | forts, tertres et tombeaux à l'écart des routes (`ruine_sur()`), hameaux déserts ; les reliques : qui les porte et qui les a portées |
+| `src/sim/reliques.rs` | les lames qui ont un nom et les anneaux : forger, prendre, réclamer, vendre. La bulle en parle dans `src/bulle/ruines.rs` |
 | `src/bulle/don.rs` | le don vu de près : feu, soins, malédiction, leçons, folie |
 | `src/bulle/foyer.rs` | la maison, les champs, le mariage, les héritiers, le récit des vies jouées |
 | `src/bulle/hameau.rs`, `src/sim/hameau.rs` | fonder et bâtir un hameau, avec ou sans joueur ; ses habitants, ses récoltes, ses ennuis. Il coupe une route en deux (`etape()`) sans figurer parmi les `voisins` des villages |

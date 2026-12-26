@@ -31,6 +31,7 @@ impl Bulle {
         // Longer le bord n'est pas partir : il faut que ce soit là qu'on aille.
         let but = self.corps[i].chemin.first().copied().unwrap_or(ici);
         let Some(&(l, _)) = self.plan.sorties.iter().find(|s| Self::au_bord(s.1, ici) && Self::au_bord(s.1, but)) else { return };
+        if self.route.is_none() && self.retenu_a_la_barriere(i) { return; }
         match self.route { None => self.prendre_la_route(l), Some((de, _)) => self.atteindre(l, l == de) }
     }
 
@@ -53,7 +54,7 @@ impl Bulle {
         for v in perdus { self.trepasser(v); }
         let mut avec = vec![];
         for mut c in take(&mut self.corps) {
-            if self.guide(c.qui) { (c.combat, c.cible, c.fait, c.dedans) = (Combat::paix(), None, Fait::Attend, None); c.chemin.clear(); avec.push(c); }
+            if self.guide(c.qui) { (c.combat, c.cible, c.fait, c.dedans) = (c.combat.apaise(), None, Fait::Attend, None); c.chemin.clear(); avec.push(c); }
             else { self.se_souvenir(&c); }
         }
         self.querelles.retain(|q| suiveurs.iter().any(|p| q.a.contains(p) || q.b.contains(p)));
@@ -73,6 +74,8 @@ impl Bulle {
         self.quitter_la_bataille();
         self.querelles.clear();
         self.depouilles.clear();
+        self.betes.clear();
+        self.fleches.clear();
         self.coups.clear();
         (self.groupe, self.interlocuteur) = (None, None);
         self.tiennent.clear();
@@ -88,6 +91,8 @@ impl Bulle {
         for _ in 0..heures {
             self.tic += HEURE - self.tic % HEURE;
             if self.tic % JOUR == 3 * HEURE { self.mois(); }
+            self.grelotter();
+            for c in avec.iter() { if self.w.malade(c.qui) { if let Some(m) = self.w.malades.iter_mut().find(|m| m.qui == c.qui) { m.forces = (m.forces - 2).max(1); } } }
             for c in avec.iter_mut() { c.sante.guerir(2); }
         }
     }
@@ -147,6 +152,7 @@ impl Bulle {
         self.poser(avec, de);
         let t = Plume::new(&self.w).texte(&format!("Tu prends la route {}.", crate::sim::dl(vers)), false);
         self.noter(t);
+        self.deviner_la_ruine();
         if suiveurs.is_empty() { return self.rencontrer(de, vers); }
         let s = self.plan.sorties.iter().position(|s| s.0 == de).unwrap();
         for p in suiveurs {
@@ -169,6 +175,7 @@ impl Bulle {
         self.poser(avec, if demi_tour { b } else { a });
         let t = Plume::new(&self.w).texte(&if demi_tour { format!("Tu rebrousses chemin. Te revoilà {}.", crate::sim::al(l)) } else { format!("Tu arrives {}.", crate::sim::al(l)) }, false);
         self.noter(t);
+        self.entrer_dans_la_peste();
         self.conclure_l_escorte();
         self.reconnaitre();
         self.etre_reconnu();
@@ -202,17 +209,21 @@ impl Bulle {
         let milieu = trajet[trajet.len() / 2];
         if self.alea.pct(50) && self.etre_traque() { return; }
         let piste = self.sur_la_piste();
+        if piste.is_none() && self.croiser_des_betes(de, vers, milieu) { return; }
         // Une mule chargée se voit de loin.
         let tentant = if self.commerce.charge() >= 6 { 62 } else { 99 };
         match if piste.is_some() { 0 } else { self.alea.entre(0, if self.escorte.is_some() { 60 } else { tentant }) } {
             0..35 => {
                 let l = piste.unwrap_or(if self.alea.pct(50) { de } else { vers });
                 // À couvert, à quelques pas de la route.
-                let (dx, dy) = (self.alea.i32(6, 10), self.alea.i32(6, 10));
+                let garde = self.sentinelle();
+                let loin = if self.visibilite() < 60 { 4 } else { 6 } + if garde.is_some() { 5 } else { 0 };
+                let (dx, dy) = (self.alea.i32(loin, loin + 4), self.alea.i32(loin, loin + 4));
                 self.piller(l, Some((milieu.0 + dx, milieu.1 + dy)));
+                if let Some(q) = garde.filter(|_| self.groupe.is_some()) { let t = format!("{} les avait vus bouger, et tu as quelques pas d'avance.", self.w.nom(q)); self.noter(t); }
             }
             35..60 => self.trouver_un_blesse(de, vers, milieu),
-            _ => {}
+            _ => { let l = if self.alea.pct(50) { de } else { vers }; self.croiser_des_cerfs(l, milieu) }
         }
     }
 

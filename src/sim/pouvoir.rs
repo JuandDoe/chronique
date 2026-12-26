@@ -16,32 +16,6 @@ impl Monde {
         if self.alea.sur10k(260) { self.peste(); }
     }
 
-    fn peste(&mut self) {
-        let l0 = self.alea.entre(0, self.lieux.len() as i64 - 1) as usize;
-        let mut touche = vec![l0];
-        let mut i = 0;
-        while i < touche.len() {
-            for v in self.lieux[touche[i]].voisins.clone() {
-                if !touche.contains(&v) && self.alea.pct(42) { touche.push(v); }
-            }
-            i += 1;
-        }
-        let e = self.evt(Genre::Peste, l0, 68, format!("La peste {}", dl(l0)),
-            format!("Elle arrive {} avec un marchand et gagne {} lieu{}. On marque les portes à la chaux.", al(l0), touche.len(), if touche.len() > 1 { "x" } else { "" }), &[], &[]);
-        for l in touche {
-            self.lieux[l].peuple -= self.lieux[l].peuple * self.alea.entre(8, 22) / 100;
-            self.lieux[l].malheur = Some(e);
-            if l != l0 { self.lieux[l].evts.push(e); }
-            for p in self.par_lieu[l].clone() {
-                if self.joue(p) || !self.alea.pct(11) || self.tenter_guerison(p) || self.adulte(p) && self.soigner_par_les_herbes(p) { continue; }
-                let cs = self.accorder(p, "emporté par la peste");
-                let r = self.rang(p);
-                let d = self.evt(Genre::Mort, l, [3, 5, 18, 38, 46][r as usize], format!("La peste emporte {}", tp(p)), format!("{} meurt de la peste {}.", tp(p), al(l)), &[(Role::Victime, p)], &[e]);
-                self.mourir(p, cs, d);
-            }
-        }
-    }
-
     pub(super) fn recoltes(&mut self) {
         let n = self.lieux.len();
         for l in 0..n {
@@ -146,7 +120,9 @@ impl Monde {
     /// Une terre change de maison. Celle qui la perd s'en souviendra.
     pub(super) fn ceder(&mut self, l: Lid, m: Mid, e: Eid) {
         let avant = std::mem::replace(&mut self.lieux[l].proprietaire, m);
-        if avant != m { self.lieux[l].ancien = Some((avant, e)); }
+        if avant == m { return; }
+        self.lieux[l].ancien = Some((avant, e));
+        if self.alea.pct(22) { self.laisser_un_fort(avant, l, e); }
     }
 
     fn revolte(&mut self, l: Lid, d: Pid) {
@@ -549,7 +525,9 @@ impl Monde {
             self.retenir(q, ennemi, p_ * 2 / 3, d, format!("la mort {} {}", dp(v), al(l)));
         }
         let cs = self.accorder(v, "tué à la bataille");
+        self.ensanglanter(k, v, d);
         self.mourir(v, format!("{cs} {}", dl(l)), d);
+        self.prendre_sa_lame(k, v, l);
     }
 
     /// Ce qu'une bataille coûte aux terres des deux camps, et à celle où l'on s'est battu.

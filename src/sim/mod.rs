@@ -1,20 +1,27 @@
 //! Les règles du monde, mois après mois.
 
 mod bataille;
+pub(crate) mod betes;
 mod departs;
+mod chasse;
+mod compagnies;
 pub(crate) mod commerce;
 mod fiancailles;
 mod genese;
 pub(crate) mod hameau;
+pub(crate) mod hiver;
 mod intrigue;
 mod haut_siege;
 mod hors_la_loi;
 mod liens;
 mod magie;
+pub(crate) mod peste;
 mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
+pub(crate) mod reliques;
 mod renom;
+mod ruines;
 mod affaires;
 mod rixe;
 mod siege;
@@ -113,6 +120,7 @@ impl Monde {
 
     fn mois(&mut self) {
         self.mortalite();
+        self.vie_de_la_peste();
         self.regler_successions();
         self.naissances();
         self.eveils();
@@ -128,6 +136,12 @@ impl Monde {
         self.vie_des_marches();
         self.vie_des_petites_gens();
         self.vie_des_bandes();
+        self.vie_des_compagnies();
+        self.vie_de_l_hiver();
+        self.vie_des_betes();
+        self.vie_des_chasseurs();
+        self.vie_des_ruines();
+        self.vie_des_reliques();
         self.vie_des_geoles();
         self.traquer();
         self.trouver_un_tresor();

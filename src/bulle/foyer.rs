@@ -32,7 +32,7 @@ impl Bulle {
     pub(super) fn sous_notre_toit(&self, p: Pid) -> Option<usize> {
         let w = &self.w;
         let q = &w.personnes[p];
-        let nous = p == self.moi || q.conjoint == Some(self.moi) || !w.adulte(p) && (q.pere == Some(self.moi) || q.mere == Some(self.moi));
+        let nous = p == self.moi || self.maisonnee.restes.contains(&p) || q.conjoint == Some(self.moi) || !w.adulte(p) && (q.pere == Some(self.moi) || q.mere == Some(self.moi));
         if nous { self.chez_nous() } else { None }
     }
 
@@ -49,6 +49,7 @@ impl Bulle {
             let grain = self.w.lieux[f.lieu].hameau.as_ref().map(|_| self.w.lieux[f.lieu].grenier);
             let mut v = vec![("dormir dans ton lit, et te remettre".to_string(), 0, Offre::Dormir)];
             v.push(if f.terres > 0 || grain.is_some_and(|n| n > 0) { ("manger ce que donne ta terre".into(), 0, Offre::Manger) } else { ("cuisiner".into(), 1, Offre::Manger) });
+            v.extend(self.choix_de_la_reserve());
             if grain.is_some() { v.extend(self.choix_du_maitre()); return Some((self.etat_de_siege(), v)); }
             if f.terres < 4 { v.push(("acheter un champ : huit pièces par moisson".into(), TERRE, Offre::Defricher)); }
             return Some((match f.terres { 0 => "Quatre murs, et ils sont à toi.".into(), 1 => "Un champ porte ton nom.".into(), n => format!("{n} champs portent ton nom.") }, v));

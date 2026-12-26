@@ -6,15 +6,15 @@ impl Bulle {
     /// Le bâtiment où se tient ce corps, visible ou non.
     pub(super) fn est_dans(&self, c: &Corps, b: usize) -> bool { c.dedans == Some(b) || self.plan.dans((c.x.div_euclid(CASE), c.y.div_euclid(CASE))) == Some(b) }
     /// Hors de vue, derrière un mur.
-    pub fn cache(&self, (x, y): (i32, i32)) -> bool { self.plan.dans((x.div_euclid(CASE), y.div_euclid(CASE))).is_some_and(|b| !self.pieces.contains(&b)) }
+    pub fn cache(&self, (x, y): (i32, i32)) -> bool { self.plan.dans((x.div_euclid(CASE), y.div_euclid(CASE))).is_some_and(|b| !self.pieces.contains(&b) && self.plan.batiments[b].usage != Usage::Ruine && !self.desert()) }
 
     pub(super) fn ouvert(&self, u: Usage) -> bool {
         let h = self.heure().0;
-        match u { Usage::Chapelle | Usage::Grenier | Usage::Camp => true, Usage::Taverne => h >= 6, Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false }
+        match u { Usage::Chapelle | Usage::Grenier | Usage::Camp | Usage::Ruine => true, Usage::Taverne => h >= 6, Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false }
     }
     /// Peut-on passer cette porte sans la forcer ?
     pub(super) fn acces(&self, b: usize) -> bool {
-        self.captif.is_some() || self.pieces.contains(&b) || self.entree == Some((self.scene, b)) || self.chez_nous() == Some(b) || self.route.is_none() && self.mon_hameau() == Some(self.lieu) || self.ouvert(self.plan.batiments[b].usage)
+        self.captif.is_some() || self.desert() || self.pieces.contains(&b) || self.entree == Some((self.scene, b)) || self.chez_nous() == Some(b) || self.route.is_none() && self.mon_hameau() == Some(self.lieu) || self.ouvert(self.plan.batiments[b].usage)
     }
     pub(super) fn porte_fermee(&mut self, b: usize) {
         let u = self.plan.batiments[b].usage;
@@ -69,6 +69,7 @@ impl Bulle {
         self.coffre = None;
         let Some(c) = self.plan.batiments.get(b).and_then(|x| x.piece.as_ref()).and_then(|p| p.coffre) else { return };
         if carre(self.case(i), c) > 2 { return; }
+        if self.plan.batiments[b].usage == Usage::Ruine { return self.devant_la_tombe(); }
         if self.chez_nous() == Some(b) { return self.noter("Ton coffre. Une couverture, un couteau rouillé, et la place pour le reste.".into()); }
         let n = self.eveilles(b).len();
         self.proposer("Un coffre".into(), match n { 0 => "Personne ne regarde.".into(), 1 => "Quelqu'un te regarde.".into(), n => format!("{n} personnes te regardent.") }, vec![("vider le coffre".into(), 0, Offre::Coffre(b))]);

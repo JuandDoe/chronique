@@ -55,7 +55,7 @@ fn les_journees_suivent_la_chronique() {
         }
     }
     // Un joueur assommé dort parfois un jour entier : on compte les jours passés, pas les tics joués.
-    assert_eq!(b.w.date - AN_DEBUT * 12, 50 * 12 + (b.tic / JOUR) as i32 - 1, "une journée vaut un mois");
+    assert_eq!(b.w.date - AN_DEBUT * 12, 50 * 12 - 1 + ((b.tic - JOUR / 8) / JOUR) as i32, "une journée vaut un mois");
     assert!(dehors[2] <= 6 + 6 && dehors[10] > 6 * 8, "dehors, heure par heure : {dehors:?}");
 }
 
@@ -188,18 +188,22 @@ fn on_boite_on_rampe_on_guerit() {
     let mut b = Bulle::new(w, l);
     let (mut boite, mut rampe, mut releve, mut panse) = (false, false, false, false);
     let mut cible = None;
+    let mut captifs = std::collections::HashMap::new();
     for t in 0..JOUR * 10 {
         if t % 100 == 0 { querelleur(&mut b, &mut cible); }
+        for k in &b.w.captifs { captifs.insert(k.qui, t); }
         let (avant, quand, scene): (Vec<Corps>, _, _) = (b.corps.clone(), b.tic, b.scene);
         b.tic();
         // Pendant qu'on nous emmène ou qu'on nous veille, des heures passent d'un coup.
         if b.tic != quand + 1 || b.scene != scene || b.captif.is_some() { continue; }
         for c in &avant {
             let Some(d) = b.corps_de(c.qui) else { continue };
+            // La justice passe, ou la chronique délivre : on n'y va pas à pied.
+            if b.w.captif(c.qui).is_some() || captifs.get(&c.qui).is_some_and(|&u| t < u + 100) { continue; }
             let pas = (((c.x - d.x).pow(2) + (c.y - d.y).pow(2)) as f64).sqrt();
             let sonne = c.sante.sonne != 0;
             if sonne { assert!(pas == 0.0, "{} marche sans connaissance", b.w.nom(c.qui)); }
-            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0); rampe |= pas > 0.0; } _ => {} }
+            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0, "graine {g}, tic {t} : {} va de {:?} à {:?} (pas {pas}), {:?} puis {:?}, {:?}", b.w.nom(c.qui), (c.x, c.y), (d.x, d.y), c.sante, d.sante, d.fait); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0); rampe |= pas > 0.0; } _ => {} }
             releve |= sonne && d.sante.sonne == 0;
             panse |= c.sante.saigne > 1 && d.sante.saigne == 0;
             for m in MEMBRES { assert!(d.sante.vie(m) <= m.plein() && d.sante.vie(m) >= -m.plein()); }
@@ -226,6 +230,7 @@ fn le_passe_revient_en_personne() {
             if t % 60 == 0 && !captif(&mut b) {
                 if !b.w.vivant(moi) { let suite = b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()); b.ordonner(Ordre::Renaitre); assert!(suite.is_none_or(|q| b.moi == q)); tueur = None; continue; }
                 b.w.personnes[moi].traits.armes = 95;
+    b.w.personnes[moi].manteau = true;
                 // De quoi payer ceux qui voudraient suivre.
                 if b.w.personnes[moi].or < 20 { let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 20); }
                 let c = b.corps_de(moi).unwrap().clone();
@@ -334,7 +339,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (12, 14265918269580504643);
+    const TEMOIN: (u32, u64) = (13, 13598890039748790393);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -422,7 +427,8 @@ fn on_est_poursuivi_et_les_blessures_restent() {
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let (vers, bout) = b.plan.sorties[b.moi % b.plan.sorties.len()];
-        let q = b.corps.iter().filter(|c| c.dedans.is_none() && c.qui != b.moi && b.w.adulte(c.qui)).max_by_key(|c| (b.w.personnes[c.qui].traits.courage, c.qui)).unwrap().qui;
+        // Par gros temps, personne dehors.
+        let Some(q) = b.corps.iter().filter(|c| c.dedans.is_none() && c.qui != b.moi && b.w.adulte(c.qui)).max_by_key(|c| (b.w.personnes[c.qui].traits.courage, c.qui)).map(|c| c.qui) else { continue };
         let moi = b.moi;
         b.w.personnes[moi].traits.armes = 60;
         b.ordonner(Ordre::Attaquer(q));
@@ -457,15 +463,19 @@ fn commander(b: &mut Bulle, u: Usage, mots: &str) -> bool {
 
 #[test]
 fn on_travaille_on_mange_on_s_equipe() {
-    let w = monde(10, 50);
-    let l = peuple(&w);
-    let mut b = Bulle::new(w, l);
+    // Un jour où personne ne vient nous vider les poches.
+    let (mut b, avant) = (10..20).find_map(|g| {
+        let w = monde(g, 50);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let avant = b.w.personnes[b.moi].or;
+        b.ordonner(Ordre::Travailler);
+        for _ in 0..5000 { b.tic(); }
+        (!b.journal.iter().any(|j| j.1.contains("rigand"))).then_some((b, avant))
+    }).expect("une journée calme");
     let moi = b.moi;
     let total = b.w.or_total();
-    let avant = b.w.personnes[moi].or;
-    b.ordonner(Ordre::Travailler);
-    for _ in 0..5000 { b.tic(); }
-    assert!(b.w.personnes[moi].or > avant, "dix heures de travail n'ont rien rapporté");
+    assert!(b.w.personnes[moi].or > avant, "dix heures de travail n'ont rien rapporté : {:?}", b.journal);
     // Un jour sans manger se sent, deux affaiblissent, quatre font tomber sans tuer.
     let mut vus = [false; 3];
     let mut tombe = false;
@@ -479,9 +489,12 @@ fn on_travaille_on_mange_on_s_equipe() {
     assert!(commander(&mut b, Usage::Forge, "épée") && b.corps_de(moi).unwrap().arme == Arme::Epee);
     assert!(commander(&mut b, Usage::Atelier, "mailles") && b.corps_de(moi).unwrap().armure == Armure::Mailles);
     assert!(!commander(&mut b, Usage::Forge, "épée"), "on ne rachète pas ce qu'on a");
+    assert!(commander(&mut b, Usage::Atelier, "manteau") && b.w.personnes[moi].manteau);
     b.sac = vec![Objet::Arme(Arme::Marteau)];
     assert!(commander(&mut b, Usage::Atelier, "vendre") && b.sac.is_empty());
-    while b.heure().0 != 21 { b.tic(); }
+    // Des brigands passent parfois : on paie, et l'on garde de quoi dormir.
+    while b.heure().0 != 21 { if b.exigence().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
+    for m in 0..b.w.maisons.len() { let n = 20 - b.w.personnes[moi].or; b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n.max(0)); }
     let jour = b.tic / JOUR;
     assert!(commander(&mut b, Usage::Taverne, "dormir") && b.heure().0 == 7 && b.tic / JOUR == jour + 1);
     assert_eq!(b.w.or_total(), total + b.w.or_frappe - (total - b.w.or_initial));
@@ -494,10 +507,11 @@ fn une_prime_se_merite() {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
+        { let moi = b.moi; b.w.personnes[moi].manteau = true; }
         for _ in 0..8 { if b.route.is_some() { return (0, 0); } if b.heure().0 < 9 { while b.heure().0 != 9 { b.tic(); } } if commander(&mut b, Usage::Taverne, "chasser") { break; } b.ordonner(Ordre::Arreter); while b.heure().0 != 7 { b.tic(); } while b.heure().0 != 9 { b.tic(); } }
         let Some(p) = b.prime else { return (0, 0) };
         // Seul contre une bande, on ne part pas en chemise.
-        { let moi = b.moi; let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap(); (c.arme, c.armure) = (Arme::Epee, Armure::Mailles); }
+        { let moi = b.moi; let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap(); (c.arme, c.armure) = (Arme::Epee, Armure::Mailles); b.w.personnes[moi].manteau = true; }
         for t in 0..JOUR * 3 {
             let moi = b.moi;
             if !b.w.vivant(moi) { return (1, 0); }
@@ -506,7 +520,7 @@ fn une_prime_se_merite() {
                 let ennemi = b.corps.iter().find(|c| b.hostile(c.qui) && !b.a_terre(c.qui)).map(|c| c.qui);
                 let faite = b.prime.is_some_and(|p| p.faite.is_some());
                 let but = match b.route { Some(_) => if faite { p.de } else { p.vers }, None => p.vers };
-                if faite && b.route.is_none() { if b.lieu != p.de { return (1, 0); } while b.heure().0 != 9 { b.tic(); } let ok = commander(&mut b, Usage::Taverne, "prime"); assert!(ok && b.prime.is_none()); assert!(b.w.evts.iter().any(|e| e.titre.contains("chasse les brigands") && !e.causes.is_empty())); return (1, 1); }
+                if faite && b.route.is_none() { if b.lieu != p.de { return (1, 0); } while b.heure().0 != 9 { b.tic(); } let ok = commander(&mut b, Usage::Taverne, "prime"); assert!(ok && b.prime.is_none(), "graine {g} : {ok} {:?} {:?}", b.comptoir, &b.journal[b.journal.len().saturating_sub(8)..]); assert!(b.w.evts.iter().any(|e| e.titre.contains("chasse les brigands") && !e.causes.is_empty())); return (1, 1); }
                 let c = b.plan.sorties.iter().find(|s| s.0 == but).map(|s| s.1);
                 b.ordonner(match (ennemi, c) { (Some(q), _) => Ordre::Attaquer(q), (_, Some(c)) => Ordre::Aller(c.0 * CASE, c.1 * CASE), _ => Ordre::Arreter });
             }
@@ -917,6 +931,8 @@ fn batisseur(b: &mut Bulle, t: u64) {
         let s = b.plan.sorties.iter().find(|s| s.0 == but || b.route.is_none() && b.w.etape(b.lieu, s.0) == but).unwrap_or(&b.plan.sorties[0]).1;
         return b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE));
     }
+    // Les mains bleues, on rentre avant de tomber.
+    if b.transi(moi) > 0 { if t % 500 == 0 { b.ordonner(Ordre::Entrer(0)); } return; }
     if b.au_travail() { return; }
     if b.lieu == chez {
         if t % 1500 == 0 && (b.faim(moi) > 0 || h > 20) { return b.ordonner(Ordre::Entrer(0)); }
@@ -1012,7 +1028,7 @@ fn on_batit_un_hameau() {
 /// Refuser l'impôt amène des hommes et des torches. On les repousse deux fois et l'on est libre, ou l'on plie.
 #[test]
 fn on_tient_tete_au_seigneur() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=18).map(|g| std::thread::spawn(move || {
         let jouer = || {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -1199,7 +1215,7 @@ fn on_passe_hors_la_loi() {
 /// On apprend en faisant : le soufflet, une leçon, puis une épée tirée de deux ballots de fer.
 #[test]
 fn un_metier_s_apprend() {
-    let fils: Vec<_> = (1..=6).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let jouer = || {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -1277,7 +1293,7 @@ fn du_grain_au_pire_moment() {
 #[test]
 fn on_passe_la_porte() {
     let (mut vus, mut coups, mut forcees, mut surpris) = (0, 0, 0, 0);
-    for g in 1..=8 {
+    for g in 1..=16 {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -1323,4 +1339,407 @@ fn on_passe_la_porte() {
     }
     eprintln!("gens vus à la taverne {vus}, coups échangés {coups}, portes forcées {forcees}, surpris {surpris}");
     assert!(vus > 8 && coups > 0 && forcees > 0);
+}
+
+/// Les meutes de la chronique rôdent sur les routes et, l'hiver, jusqu'aux portes. On les chasse, on en mange, on en meurt.
+#[test]
+fn les_betes_rodent_et_se_chassent() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let jouer = || {
+            let w = monde(g, 40);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            let mut n = [0u32; 7];
+            let mut avant = 0;
+            for t in 0..JOUR * 24 {
+                let moi = b.moi;
+                if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); }
+                else if t % 60 == 0 && !captif(&mut b) && !b.a_terre(moi) {
+                    let c = b.corps_de(moi).unwrap().clone();
+                    if c.en_combat() || c.occupe() {}
+                    else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
+                    else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
+                    else if let Some(x) = b.bete_proche() { b.w.personnes[moi].traits.armes = 80; b.ordonner(Ordre::Traquer(x)); }
+                    else {
+                        let s = match b.route { Some((_, v)) => b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1, None => b.plan.sorties[(t / JOUR) as usize % b.plan.sorties.len()].1 };
+                        // Une nuit d'hiver sur deux, on reste au village.
+                        if b.route.is_some() || t / JOUR % 2 == 0 { b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                    }
+                }
+                b.tic();
+                let la = b.betes.iter().filter(|x| !x.morte).count();
+                if la > 0 && avant == 0 { n[if b.route.is_some() { 0 } else { 1 }] += 1; }
+                avant = la;
+                for x in &b.betes { assert!(b.plan.sol((x.x.div_euclid(CASE), x.y.div_euclid(CASE))).passe(), "graine {g} : {:?} dans un mur, {:?}, sol {:?}, route {:?}, fuit {:?}", x.espece, (x.x, x.y), b.plan.sol((x.x.div_euclid(CASE), x.y.div_euclid(CASE))), b.route, x); }
+            }
+            let j = |m: &str| b.journal.iter().filter(|j| j.1.contains(m)).count() as u32;
+            (n[2], n[3], n[4], n[5]) = (j("Un loup roule") + j("s'abat d'un bloc"), j("une peau sur l'épaule"), j("Des souffles chauds"), j("meurt de ses morsures") + j("Les loups t'ont eu") + j("L'ours t'a eu"));
+            n[6] = j("se fondent dans les arbres");
+            let w = &b.w;
+            assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+            for (i, e) in w.evts.iter().enumerate() {
+                assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte);
+                for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
+            }
+            (n, b.empreinte())
+        };
+        let a = jouer();
+        if g < 3 { assert_eq!(a, jouer(), "mêmes ordres, mêmes bêtes"); }
+        a.0
+    })).collect();
+    let v: Vec<[u32; 7]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [u32; 7] = v.iter().fold([0; 7], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("bêtes : sur la route, au village, tuées, peaux, chutes, morts, meutes en fuite : {s:?}");
+    assert!(s.iter().all(|&n| n > 0));
+}
+
+/// Le ciel change, la neige ralentit, et le froid prend ceux qui partent sans manteau. Un manteau change tout.
+#[test]
+fn l_hiver_mord() {
+    let fils: Vec<_> = (1..=16).flat_map(|g| [false, true].map(|couvert| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (mut n, mut ciels, mut or) = ([0u32; 5], std::collections::BTreeSet::new(), false);
+        for t in 0..JOUR * 18 {
+            let moi = b.moi;
+            ciels.insert(b.ciel().nom());
+            if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); or = false; }
+            else if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap_or_else(|| panic!("graine {g} tic {} {:?}", b.tic, b.journal.iter().rev().take(6).collect::<Vec<_>>())).en_combat() {
+                b.w.personnes[moi].traits.armes = 90;
+                if !or { or = true; if b.w.lieux[b.lieu].or > 20 { let l = b.lieu; b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), 14); } }
+                let manteau = b.w.personnes[moi].manteau;
+                if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
+                else if let Some(k) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|k| k.mots.contains("manteau"))).filter(|_| couvert && !manteau) { b.ordonner(Ordre::Choisir(k)); if b.w.personnes[moi].manteau { n[3] += 1; } }
+                else if couvert && !manteau && b.route.is_none() && t % 1200 == 0 && (9..17).contains(&b.heure().0) && b.w.personnes[moi].or >= 9 { let v = batiment(&b, Usage::Atelier); b.ordonner(Ordre::Entrer(v)); }
+                else if b.comptoir.is_some() || t % 1200 >= 600 || manteau || !couvert {
+                    let s = match b.route { Some((_, v)) => b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1, None => b.plan.sorties[(t / JOUR) as usize % b.plan.sorties.len()].1 };
+                    b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE));
+                }
+            }
+            b.tic();
+        }
+        let j = |m: &str| b.journal.iter().filter(|j| j.1.contains(m)).count() as u32;
+        (n[0], n[1], n[2]) = (j("ne sens plus tes doigts"), j("Juste une minute"), j("Le froid t'a pris"));
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+        for e in &w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        (couvert, n, ciels)
+    }))).collect();
+    let (mut s, mut ciels) = ([[0u32; 5]; 2], std::collections::BTreeSet::new());
+    for f in fils { let (c, n, k) = f.join().unwrap(); for i in 0..5 { s[c as usize][i] += n[i]; } ciels.extend(k); }
+    eprintln!("transi, écroulé, mort de froid, manteaux : sans {:?}, avec {:?} ; ciels : {ciels:?}", s[0], s[1]);
+    assert!(s[0][0] > 5 && s[0][1] > 0 && s[0][2] > 0 && s[1][3] > 0 && s[1][0] < s[0][0] && ciels.len() == 5);
+}
+
+/// L'arc s'achète, touche de loin, et s'arrête aux murs. Les cerfs, eux, ne se laissent pas rattraper à pied.
+#[test]
+fn on_tire_de_loin() {
+    let mut b = Bulle::new(monde(3, 40), peuple(&monde(3, 40)));
+    let moi = b.moi;
+    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+    b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60);
+    while b.heure().0 != 9 { b.tic(); }
+    assert!(commander(&mut b, Usage::Atelier, "acheter : arc") && b.w.personnes[moi].jet == Jet::Arc && b.fleches_de(moi) == 20);
+
+    // [volées, flèches tirées de loin, touchées, vues entrer dans un mur], puis [cerfs croisés, tués à l'arc, tués à pied, braconnages, peaux].
+    let fils: Vec<_> = (1..=24u64).map(|g| std::thread::spawn(move || {
+        let arc = g % 3 != 0;
+        let w = monde(g, 40);
+        let l = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none() && matches!(w.lieux[l].terrain, Terrain::Foret | Terrain::Montagne)).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap();
+        let mut b = Bulle::new(w, l);
+        let (mut n, mut scene, mut morts, mut loin) = ([0u32; 6], u32::MAX, std::collections::BTreeSet::new(), 0);
+        for t in 0..JOUR * 12 {
+            let moi = b.moi;
+            if t % 40 == 0 {
+                if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); continue; }
+                if captif(&mut b) || b.a_terre(moi) { b.tic(); continue; }
+                b.w.personnes[moi].traits.armes = 60;
+                b.w.personnes[moi].manteau = true;
+                if arc { b.w.personnes[moi].jet = Jet::Arc; b.w.personnes[moi].savoirs[Savoir::Tir as usize] = 6000; }
+                if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                let cerf = b.betes.iter().filter(|k| k.espece == Espece::Cerf).map(|k| (k.morte, k.id)).max();
+                if let Some((_, id)) = cerf {
+                    if scene != b.scene { scene = b.scene; n[0] += 1; }
+                    if !b.corps_de(moi).unwrap().en_combat() { b.ordonner(Ordre::Traquer(id)); }
+                } else if b.corps_de(moi).unwrap().en_combat() {}
+                else if b.comptoir.is_some() { b.ordonner(Ordre::Arreter); }
+                else if t % 400 == 0 {
+                    if b.w.personnes[moi].or < 5 { let m = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 10); }
+                    let s = match b.route { Some((_, v)) => v, _ => b.plan.sorties[g as usize % b.plan.sorties.len()].0 };
+                    if let Some(c) = b.plan.sorties.iter().find(|x| x.0 == s).map(|x| x.1) { b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE)); }
+                }
+            }
+            let avant = b.fleches.len();
+            b.tic();
+            if b.fleches.len() > avant { loin += 1; let f = b.fleches.last().unwrap(); assert!((f.de.0 - f.vers.0).abs().max((f.de.1 - f.vers.1).abs()) > 150, "graine {g} : on tire à bout portant"); }
+            for k in b.betes.iter().filter(|k| k.espece == Espece::Cerf && k.morte) { if morts.insert((b.scene, k.id)) { n[1] += 1; } }
+        }
+        n[2] = b.w.evts.iter().filter(|e| e.genre == Genre::Chasse && e.titre.contains("braconne") && e.acteurs.iter().any(|a| b.vies.iter().any(|v| v.qui == a.1))).count() as u32;
+        n[3] = loin;
+        n[4] = b.journal.iter().filter(|j| j.1.contains("une peau sur l'épaule")).count() as u32;
+        (arc, n)
+    })).collect();
+    let (mut a, mut p) = ([0; 6], [0; 6]);
+    for f in fils { let (arc, n) = f.join().unwrap(); let s = if arc { &mut a } else { &mut p }; for k in 0..6 { s[k] += n[k]; } }
+    eprintln!("hardes, cerfs tués, pris à braconner, flèches, peaux : à l'arc {a:?}, à pied {p:?}");
+    assert!(a[0] > 10 && a[1] > 5 && a[2] > 0 && a[4] > 0 && p[1] * a[0] < a[1] * p[0]);
+}
+
+/// Un archer blesse avant d'être rejoint, et les flèches se comptent.
+#[test]
+fn une_fleche_part_avant_les_poings() {
+    let (mut touches, mut tires) = (0, 0);
+    for g in 1..=10 {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        b.w.personnes[moi].jet = Jet::Arbalete;
+        b.w.personnes[moi].savoirs[Savoir::Tir as usize] = 7000;
+        while b.heure().0 != 10 { b.tic(); }
+        if b.a_terre(moi) || b.route.is_some() { continue; }
+        let ici = |b: &Bulle, q: Pid| b.corps_de(q).map(|c| (c.x, c.y));
+        let Some((x, y)) = ici(&b, moi) else { continue };
+        let Some(q) = b.corps.iter().filter(|c| c.qui != moi && b.w.adulte(c.qui) && c.dedans.is_none()).min_by_key(|c| ((c.x - x).pow(2) + (c.y - y).pow(2) - 1_000_000).abs()).map(|c| c.qui) else { continue };
+        b.ordonner(Ordre::Attaquer(q));
+        for _ in 0..900 {
+            b.tic();
+            if b.a_terre(moi) { break; }
+            let Some(c) = b.corps_de(q) else { break };
+            if c.touche == b.tic { let (x, y) = ici(&b, moi).unwrap(); if (c.x - x).pow(2) + (c.y - y).pow(2) > 300 * 300 { touches += 1; } }
+        }
+        let n = 20 - b.fleches_de(moi);
+        assert!(n >= 0);
+        tires += n;
+        // Au dos, l'arc ne sert plus.
+        b.ordonner(Ordre::AuDos(true));
+        let reste = b.fleches_de(moi);
+        b.ordonner(Ordre::Attaquer(q));
+        for _ in 0..200 { b.tic(); }
+        if b.w.vivant(moi) && b.captif.is_none() && b.w.personnes[moi].jet == Jet::Arbalete { assert!(b.fleches_de(moi) >= reste, "graine {g} : l'arc au dos tire encore"); }
+    }
+    eprintln!("carreaux tirés {tires}, touchés de loin {touches}");
+    assert!(tires > 8 && touches > 3 && touches <= tires);
+}
+
+/// Une ruine se trouve à l'écart, se lit, se pille une fois, et ce qu'on y prend garde son nom.
+#[test]
+fn on_fouille_les_lieux_perdus() {
+    let fils: Vec<_> = (1..=16u64).map(|g| std::thread::spawn(move || {
+        // [ruines vues, atteintes, fouillées, lames, anneaux, embuscades].
+        let mut n = [0u32; 6];
+        let w = monde(g, 90);
+        for r in w.ruines.iter().filter(|r| r.vide.is_none()).take(3).cloned().collect::<Vec<_>>() {
+            let (a, v) = (r.entre.0, w.etape(r.entre.0, r.entre.1));
+            let p = Plan::route(&w, a, v);
+            let k = p.premier(Usage::Ruine).unwrap_or_else(|| panic!("graine {g} : pas de place pour une ruine"));
+            let bout = |x: Lid| p.sorties.iter().find(|s| s.0 == x).unwrap().1;
+            assert!(p.chemin(bout(a), bout(v)).is_some() && p.chemin(bout(a), p.batiments[k].piece.as_ref().unwrap().service).is_some(), "graine {g} : une ruine murée");
+            n[0] += 1;
+            let mut b = Bulle::new(monde(g, 90), a);
+            let moi = b.moi;
+            b.w.personnes[moi].manteau = true;
+            let s = b.plan.sorties.iter().find(|s| b.w.etape(a, s.0) == v).unwrap().1;
+            let mut lu = false;
+            for t in 0..JOUR * 2 {
+                if !b.w.vivant(moi) || b.captif.is_some() { break; }
+                if t % 60 == 0 && !b.a_terre(moi) {
+                    if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                    if let Some(c) = b.comptoir.clone().filter(|_| b.ruine().is_some()) {
+                        if !lu { n[1] += 1; lu = true; assert!(c.mots.contains(" – ") && c.choix.iter().any(|x| x.mots.starts_with("prendre") || x.mots.starts_with("retourner")), "graine {g} : {}", c.mots); }
+                        b.ordonner(Ordre::Choisir(0));
+                        n[2] += 1;
+                        let x = b.w.ruines[b.ruine().unwrap()].clone();
+                        assert!(x.vide.is_some() && x.relique.is_none());
+                        if b.w.relique_de(moi, Chose::Lame).is_some() { n[3] += 1; assert!(b.corps_de(moi).unwrap().arme == Arme::Epee && !b.fiche(moi).join(" ").contains("épée")); }
+                        if b.w.relique_de(moi, Chose::Anneau).is_some() { n[4] += 1; }
+                        break;
+                    }
+                    if b.route.is_none() { b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                    else if !b.corps_de(moi).unwrap().en_combat() { if let Some(k) = b.plan.premier(Usage::Ruine) { b.ordonner(Ordre::Ouvrir(k)); } }
+                }
+                b.tic();
+            }
+            if b.journal.iter().any(|j| j.1.contains("Quelqu'un dort ici") || j.1.contains("à avoir vu ces murs") || j.1.contains("tanière")) { n[5] += 1; }
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        }
+        n
+    })).collect();
+    let mut s = [0; 6];
+    for f in fils { let n = f.join().unwrap(); for k in 0..6 { s[k] += n[k]; } }
+    eprintln!("ruines vues, atteintes, fouillées, lames, anneaux, mauvaises rencontres : {s:?}");
+    assert!(s[1] * 2 > s[0] && s[3] > 0 && s[4] > 0 && s[5] > 0);
+}
+
+/// Une lame qui a un nom se commande, se réclame, se rend, se vend et se perd avec le combat.
+#[test]
+fn une_lame_passe_de_main_en_main() {
+    let fils: Vec<_> = (1..=32u64).map(|g| std::thread::spawn(move || {
+        // [commandées, réclamées et rendues, réclamées et défendues, prises dans la défaite, vendues].
+        let mut n = [0u32; 5];
+        let choisir = |b: &mut Bulle, q: Pid, m: &str| {
+            for _ in 0..600 { b.ordonner(Ordre::Parler(q)); for _ in 0..40 { b.tic(); if b.comptoir.is_some() { break; } } if b.comptoir.is_some() || !b.w.vivant(b.moi) { break; } }
+            let k = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains(m)));
+            if let Some(k) = k { b.ordonner(Ordre::Choisir(k)); }
+            k.is_some()
+        };
+        for cas in 0..3 {
+            let w = monde(g, 40);
+            let l = (0..w.lieux.len()).filter(|&l| w.maisons[w.lieux[l].proprietaire].siege == l && w.decideur(w.lieux[l].proprietaire).is_some_and(|d| w.adulte(d) && w.personnes[d].lieu == l)).max_by_key(|&l| w.par_lieu[l].len());
+            let Some(l) = l else { continue };
+            let mut b = Bulle::new(w, l);
+            let moi = b.moi;
+            let m = b.w.lieux[l].proprietaire;
+            b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 80);
+            b.w.personnes[moi].traits.armes = if cas == 2 { 1 } else { 60 };
+            while b.heure().0 < 10 { b.tic(); }
+            let Some(f) = b.corps.iter().map(|c| c.qui).find(|&q| b.w.adulte(q) && b.w.personnes[q].metier == Metier::Artisan && b.w.opinion(q, moi) >= 0) else { continue };
+            b.w.personnes[f].savoirs[Savoir::Forge as usize] = 9000;
+            let or = b.w.personnes[moi].or;
+            if or < 70 || !choisir(&mut b, f, "commander") { continue; }
+            let Some(r) = b.w.relique_de(moi, Chose::Lame) else { panic!("graine {g} : payée, pas forgée") };
+            assert_eq!(b.w.personnes[moi].or, or - 70);
+            assert!(b.w.reliques[r].forgeron.unwrap().0 == f && b.corps_de(moi).unwrap().arme == Arme::Epee);
+            n[0] += 1;
+            if cas == 0 {
+                let d = b.w.decideur(m).unwrap();
+                b.w.payer(Bourse::Personne(f), Bourse::Maison(m), 60);
+                let avant = b.w.personnes[moi].or;
+                if b.w.personnes[d].lieu == l && b.w.opinion(d, moi) > -40 && choisir(&mut b, d, "lui vendre") { assert!(b.w.reliques[r].main == Some(d) && b.w.personnes[moi].or == avant + 50 && b.corps_de(moi).unwrap().arme == Arme::Poings); n[4] += 1; }
+                continue;
+            }
+            // Quelqu'un dit qu'elle est à lui.
+            let Some(q) = b.w.vivants.iter().copied().find(|&q| b.w.adulte(q) && b.w.age(q) < 45 && q != moi && b.w.personnes[q].lieu != l && b.w.personnes[q].maison.is_none() && b.w.personnes[q].traits.armes > 40 && b.corps_de(q).is_none() && !b.w.a_l_ecart(q)) else { continue };
+            b.w.reliques[r].du = Some(q);
+            let e = b.w.reliques[r].passe[0].1;
+            b.w.visites.push(Visite { qui: q, affaire: Affaire::Reclamer, evt: e });
+            let mut vu = false;
+            for t in 0..JOUR * 3 {
+                if !b.w.vivant(moi) { break; }
+                if b.exigence().is_some_and(|x| x.qui == q) {
+                    vu = true;
+                    if cas == 1 { b.ordonner(Ordre::Payer); assert!(b.w.reliques[r].main == Some(q) && b.w.reliques[r].du.is_none(), "graine {g} : rendue, mais à qui ?"); n[1] += 1; break; }
+                }
+                if t % 100 == 0 && !vu && b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                b.tic();
+                if vu && b.w.reliques[r].main == Some(q) { n[3] += 1; break; }
+            }
+            if vu && cas == 2 && b.w.reliques[r].main == Some(moi) { n[2] += 1; }
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        }
+        n
+    })).collect();
+    let mut s = [0; 5];
+    for f in fils { let n = f.join().unwrap(); for k in 0..5 { s[k] += n[k]; } }
+    eprintln!("lames commandées, rendues, gardées de force, prises dans la défaite, vendues : {s:?}");
+    assert!(s[0] > 10 && s[1] > 3 && s[3] > 0 && s[4] > 0);
+}
+
+/// Chacun des nôtres tient la tâche qu'on lui a confiée, sous nos yeux comme à la maison.
+#[test]
+fn chacun_a_sa_tache() {
+    const TACHES: [&str; 5] = ["chasser", "à la forge", "soigner les", "louer ses bras", "monter la garde"];
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 60);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let mut n = [0u32; 10];
+        let mut fer = false;
+        for t in 0..JOUR * 12 {
+            if b.moi != moi || !b.w.vivant(moi) { break; }
+            if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() {
+                b.w.personnes[moi].traits.armes = 80;
+                let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+                if b.w.personnes[moi].or < 60 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 80); }
+                let jour = t / JOUR;
+                if let Some(c) = b.comptoir.clone() {
+                    let sans = b.bande.iter().position(|q| c.titre == b.w.nom(*q));
+                    let mut mots: Vec<&str> = vec!["acheter cette maison", "charger ce que"];
+                    if c.mots.contains("Dis-moi ce qu'il y a") { if let Some(k) = sans { mots = vec![TACHES[(k + g as usize) % 5]]; } else { mots = vec!["chasser pour"]; } }
+                    else if (5..9).contains(&jour) && b.maisonnee.restes.is_empty() { mots.push("lui laisser la maison"); }
+                    else if jour >= 10 { mots.push("reprendre la route"); }
+                    else { mots.push("lui confier une tâche"); }
+                    if b.faim(moi) > 0 { mots.push("manger"); }
+                    match mots.iter().find_map(|m| c.choix.iter().position(|k| k.mots.contains(m))) { Some(k) => b.ordonner(Ordre::Choisir(k)), None => b.ordonner(Ordre::Arreter) }
+                }
+                else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
+                else if let Some(k) = (0..b.plan.batiments.len()).find(|&k| b.a_vendre(k)).filter(|_| jour >= 3 && t % 1000 == 0) { b.ordonner(Ordre::Entrer(k)); }
+                else if let Some(k) = b.chez_nous().filter(|_| jour == 9 && t % 500 == 0) { b.ordonner(Ordre::Entrer(k)); }
+                else if t % 500 == 0 && (5..9).contains(&jour) && b.chez_nous().is_some() && b.maisonnee.restes.is_empty() && !b.bande.is_empty() { b.ordonner(Ordre::Parler(b.bande[0])); }
+                else if t % 500 == 0 && jour >= 10 && !b.maisonnee.restes.is_empty() { b.ordonner(Ordre::Parler(b.maisonnee.restes[0])); }
+                else if let Some(q) = b.bande.iter().copied().find(|q| !b.maisonnee.emplois.contains_key(q)).filter(|_| t % 500 == 0) { b.ordonner(Ordre::Parler(q)); }
+                else if t % 700 == 0 && b.bande.len() < 4 && jour < 5 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && !b.bande.contains(&k.qui) && b.w.adulte(k.qui)).map(|k| k.qui).nth((t / 700 % 9) as usize) { b.ordonner(Ordre::Engager(q)); } }
+                if !fer && b.maisonnee.emplois.values().any(|&e| e == Emploi::Forger) { fer = true; b.commerce.cargaison.insert(Denree::Fer, 2); for q in b.bande.clone() { b.w.personnes[q].savoirs = [6000; 5]; } }
+            }
+            b.tic();
+            n[0] = n[0].max(b.maisonnee.vivres as u32);
+            n[8] += (b.maisonnee.restes.len() == 1 && t % JOUR == 0) as u32;
+            n[9] = n[9].max(b.maisonnee.reserve.values().sum::<i64>() as u32);
+            for q in b.maisonnee.emplois.keys() { assert!(b.bande.contains(q) || b.maisonnee.restes.contains(q) || !b.w.vivant(*q), "graine {g} : {} garde une tâche sans être des nôtres", b.w.nom(*q)); }
+            assert!(b.maisonnee.restes.iter().all(|q| !b.bande.contains(q)) && b.maisonnee.vivres >= 0);
+        }
+        let dit = |x: &str| b.journal.iter().filter(|j| j.1.contains(x)).count() as u32;
+        n[1] = dit("rapporte"); n[2] = dit("a fini :"); n[3] = dit("a tenu l'enclume"); n[4] = dit("pose une pièce"); n[5] = dit("sur pied") + dit("recoud"); n[6] = dit("siffle") + dit("vus bouger"); n[7] = b.w.evts.iter().filter(|e| e.titre.contains("secourt")).count() as u32;
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        n
+    })).collect();
+    let v: Vec<[u32; 10]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("vivres, chasses, pièces forgées, soufflet, bras loués, guéris, sentinelle, secours, jours gardés, réserve : {v:?}");
+    let s: [u32; 10] = v.iter().fold([0; 10], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    for k in 0..10 { assert!(s[k] > 0, "rien pour la colonne {k} : {s:?}"); }
+}
+
+/// La peste vue de près : on veille, on l'attrape, on en meurt ou l'on guérit, on paie la barrière, on l'emporte ailleurs.
+#[test]
+fn la_peste_se_voit_de_pres() {
+    let fils: Vec<_> = (1..=40u64).map(|g| std::thread::spawn(move || {
+        // Un monde où elle vient d'arriver, et le village où elle est.
+        let mut w = monde(g, 60);
+        let mut mois = 0;
+        while w.fleaux.iter().all(|f| w.par_lieu[f.lieu].len() < 25 || w.lieux[f.lieu].hameau.is_some()) || w.malades.len() < 3 { w.avancer(1); mois += 1; if mois > 2400 { return [0; 9]; } }
+        let f = *w.fleaux.iter().find(|f| w.par_lieu[f.lieu].len() >= 25 && w.lieux[f.lieu].hameau.is_none()).unwrap();
+        let mut b = Bulle::new(w, f.lieu);
+        let moi = b.moi;
+        let mut n = [0u32; 9];
+        // Certains arrivent déjà malades.
+        if g % 5 == 0 { b.w.malades.push(Malade { qui: moi, evt: f.evt, source: f.source, forces: 70, garde: None }); }
+        // Un monde sur deux se barre ; un sur trois ne fait que fuir.
+        if g % 2 == 0 { b.w.fleaux.iter_mut().find(|x| x.evt == f.evt).unwrap().barre = Some(f.evt); }
+        for t in 0..JOUR * 5 {
+            if b.moi != moi || !b.w.vivant(moi) { break; }
+            let (lieu, malade) = (b.lieu, b.malade(moi));
+            let h = b.heure().0;
+            if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() {
+                let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+                if b.w.personnes[moi].or < 30 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60); }
+                let croix = (0..b.plan.batiments.len()).find(|&k| b.marquee(k));
+                n[0] |= croix.is_some() as u32;
+                let partir = g % 3 == 0 || t > JOUR * 2 && !(b.malade(moi) && g % 4 < 2);
+                if let Some(c) = b.comptoir.clone() {
+                    let mots = if c.titre.contains("barrée") { n[4] += 1; ["regarder ailleurs", "-", "-"] } else if b.malade(moi) { ["dormir", "manger", "-"] } else if t % 300 == 0 { ["laisser du pain", "veiller", "manger"] } else { ["veiller", "manger", "dormir"] };
+                    match mots.iter().find_map(|m| c.choix.iter().position(|k| k.mots.contains(m))) { Some(k) => b.ordonner(Ordre::Choisir(k)), None => b.ordonner(Ordre::Arreter) }
+                }
+                else if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                else if (b.faim(moi) > 0 || b.malade(moi) && g % 4 < 2) && b.route.is_none() && t % 500 == 0 { let v = batiment(&b, Usage::Taverne); b.ordonner(Ordre::Entrer(v)); }
+                else if partir || b.route.is_some() { let s = b.route.map_or(b.plan.sorties[g as usize % b.plan.sorties.len()].0, |r| r.1); let c = b.plan.sorties.iter().find(|x| x.0 == s).unwrap().1; if t < JOUR * 4 { b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE)); } }
+                else if let Some(k) = croix.filter(|_| (8..19).contains(&h) && t % 300 == 0) { b.ordonner(Ordre::Entrer(k)); }
+            }
+            b.tic();
+            n[1] += (!malade && b.malade(moi)) as u32;
+            n[2] += (malade && !b.malade(moi) && b.w.vivant(moi)) as u32;
+            n[5] += (lieu != b.lieu) as u32;
+        }
+        n[3] = (b.w.personnes[moi].cause_mort.contains("peste")) as u32;
+        n[6] = b.w.evts.iter().filter(|e| e.titre.contains("gagne") && e.acteurs.iter().any(|a| a.1 == moi)).count() as u32;
+        n[7] = b.w.evts.iter().filter(|e| e.titre.contains("sort du lit") && e.acteurs.iter().any(|a| a.1 == moi)).count() as u32;
+        n[8] = b.w.evts.iter().filter(|e| e.titre.contains("laisse du pain") && e.acteurs[0].1 == moi).count() as u32;
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        n
+    })).collect();
+    let v: Vec<[u32; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [u32; 9] = v.iter().fold([0; 9], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("croix, attrapée, guérie, morts, barrière, voyages, apportée, veillés debout, pains : {s:?} {v:?}");
+    for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
 }

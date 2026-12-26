@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 926872596638522627), (10, 500, 4904900988470851053), (7, 2000, 7838814920475661458)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 58862033210778476), (10, 500, 7150052173516926324), (7, 2000, 10541375688130224579)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -409,4 +409,140 @@ fn la_carte_en_direct_ne_parle_qu_a_cette_machine() {
     assert!(demander(format!("POST /ordre HTTP/1.1\r\n{hote}Content-Length: 5\r\n\r\npause")).starts_with("HTTP/1.1 403"));
     assert!(demander(format!("GET /../etc/passwd HTTP/1.1\r\n{hote}\r\n")).starts_with("HTTP/1.1 404"));
     assert!(demander(format!("GET /suite?depuis=x HTTP/1.1\r\n{hote}\r\n")).starts_with("HTTP/1.1 400"));
+}
+
+/// Les bêtes tuent, se font un nom, et l'on organise des battues : tout cela sans joueur.
+#[test]
+fn les_betes_ont_leur_histoire() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        for m in &w.meutes { assert!(m.nombre > 0 && m.evt.is_none_or(|e| w.evts[e].date <= w.date), "graine {g}"); }
+        let c = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| f(e)).count();
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Betes) { assert!(e.acteurs.iter().all(|a| e.date - w.personnes[a.1].naissance >= 18 * 12), "graine {g} : un enfant dans {}", e.titre); }
+        [c(&|e| e.titre.starts_with("Les loups tuent") || e.titre.starts_with("Un ours tue")), c(&|e| e.titre.starts_with("On l'appelle")), c(&|e| e.genre == Genre::Betes && e.titre.contains(" abat ")), c(&|e| e.titre.contains("fait belle chasse"))]
+    })).collect();
+    let v: Vec<[usize; 4]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("morts, bêtes nommées, abattues, belles chasses : {v:?}");
+    let s: [usize; 4] = v.iter().fold([0; 4], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    assert!((80..=600).contains(&s[0]) && s[1] >= 5 && s[2] > 80 && s[3] > 50, "{s:?}");
+}
+
+/// La neige isole des villages, le froid tue, et quelqu'un passe quand même. Le manteau s'achète.
+#[test]
+fn l_hiver_a_ses_histoires() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        let c = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
+        let couverts = w.vivants.iter().filter(|&&p| w.adulte(p) && w.personnes[p].manteau).count() * 100 / w.vivants.iter().filter(|&&p| w.adulte(p)).count();
+        [c(" du monde"), c("Le froid emporte"), c("ouvre sa porte à"), c("passe la neige pour"), c("s'enfonce dans la neige"), couverts]
+    })).collect();
+    let v: Vec<[usize; 6]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("villages isolés, morts de froid, portes ouvertes, neiges forcées, neiges fatales, manteaux sur cent : {v:?}");
+    let s: [usize; 6] = v.iter().fold([0; 6], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    assert!((1000..=4500).contains(&s[0]) && (50..=900).contains(&s[1]) && s[2] > 30 && s[3] > 5 && s[4] > 2 && (250..=800).contains(&s[5]), "{s:?}");
+}
+
+/// On se taille un arc, on braconne, on partage, et tous ne reviennent pas de la chasse.
+#[test]
+fn les_bois_ont_leurs_histoires() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        let n = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| f(e)).count();
+        let adultes: Vec<Pid> = w.vivants.iter().copied().filter(|&p| w.adulte(p)).collect();
+        [n(&|e| e.titre.contains("braconne")), n(&|e| e.titre.contains("ferme les yeux")), n(&|e| e.titre.contains("fait un exemple")), n(&|e| e.titre.contains("nourrit ses voisins")), n(&|e| e.titre.contains("Grande chasse")),
+            n(&|e| e.titre.contains("ne revient pas de la chasse") && e.genre == Genre::Chasse), n(&|e| e.titre.contains("ne revient pas de la chasse") && e.genre == Genre::Meurtre), adultes.iter().filter(|&&p| w.personnes[p].jet != Jet::Rien).count() * 100 / adultes.len(),
+            w.lieux.iter().map(|l| l.gibier as usize).sum::<usize>() / w.lieux.len()]
+    })).collect();
+    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("braconniers, graciés, mutilés, partages, grandes chasses, accidents, meurtres, archers sur cent, gibier : {v:?}");
+    for k in 0..8 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
+}
+
+/// Les ruines naissent de l'histoire, on y va, on n'en revient pas toujours, et ce qu'on en rapporte se transmet.
+#[test]
+fn les_lieux_perdus_viennent_de_l_histoire() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        for r in &w.ruines {
+            assert!(!r.gens.is_empty() && r.gens.iter().all(|&p| !w.vivant(p)), "graine {g} : un vivant dans une tombe");
+            assert!(w.lieux[r.entre.0].voisins.contains(&r.entre.1) && w.evts[r.evt].genre == Genre::Ruine);
+            assert!(w.ruines.iter().filter(|x| x.entre == r.entre).count() == 1, "graine {g} : deux ruines sur la même route");
+        }
+        for (k, r) in w.reliques.iter().enumerate() {
+            assert!(r.passe.windows(2).all(|x| x[0].1 <= x[1].1), "graine {g} : une relique remonte le temps");
+            assert!(r.main.is_none() || r.passe.last().unwrap().0 == r.main.unwrap(), "graine {g} : la relique {k} a deux maîtres");
+            assert!(r.main.is_none() || w.ruines.iter().all(|x| x.relique != Some(k)), "graine {g} : une relique à deux endroits");
+        }
+        let n = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| e.genre == Genre::Ruine && f(e)).count();
+        [n(&|e| e.titre.starts_with("Le vieux fort")), n(&|e| e.titre.starts_with("Le tertre")), n(&|e| e.titre.starts_with("Le tombeau")), n(&|e| e.titre.contains("ne revient pas")), n(&|e| e.titre.contains("rapporte")), n(&|e| e.titre.contains("fouille")),
+            n(&|e| e.titre.starts_with("Plus personne")), w.reliques.iter().filter(|r| r.passe.len() > 2).count(), w.ruines.iter().filter(|r| r.vide.is_none()).count()]
+    })).collect();
+    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("forts, tertres, tombeaux, morts, reliques rapportées, fouilles, hameaux déserts, reliques transmises, ruines intactes : {v:?}");
+    for k in [0, 1, 2, 3, 4, 7, 8] { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
+}
+
+/// Une lame a un forgeron, des maîtres et des morts, et l'on se la dispute.
+#[test]
+fn les_lames_ont_une_histoire() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        for (k, r) in w.reliques.iter().enumerate() {
+            assert!(r.tues.iter().all(|x| w.personnes[x.0].evt_mort == Some(x.1)), "graine {g} : {} a tué un vivant", r.nom);
+            if let Some((f, e)) = r.forgeron { assert!(r.passe[0].1 == e && w.evts[e].acteurs.iter().any(|a| a.1 == f)); }
+            assert!(r.chose == Chose::Anneau || w.reliques.iter().filter(|x| x.nom == r.nom).count() == 1, "graine {g} : deux lames s'appellent {}", r.nom);
+            assert!(!w.histoire_de_relique(k).contains('<'));
+        }
+        let n = |x: &str| w.evts.iter().filter(|e| e.genre == Genre::Relique && e.titre.contains(x)).count();
+        [n(" forge "), n(" prend "), n(" reprend "), n(" rend "), n(" réclame "), n(" achète "), w.reliques.iter().map(|r| r.tues.len()).sum(), w.reliques.iter().filter(|r| r.chose == Chose::Lame).map(|r| r.passe.len()).max().unwrap_or(0)]
+    })).collect();
+    let v: Vec<[usize; 8]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("lames forgées, prises, reprises, rendues, réclamées en vain, achetées, tués, maîtres au plus : {v:?}");
+    for k in 0..7 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
+}
+
+/// Des compagnies prennent la route, chacun à sa tâche, s'y font des amis, et finissent par s'arrêter.
+#[test]
+fn des_compagnies_prennent_la_route() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        let mut n = [0; 9];
+        for _ in 0..200 {
+            w.avancer(12);
+            for c in &w.compagnies {
+                assert!(c.gens.len() <= 5 && c.gens.iter().enumerate().all(|(k, g)| c.gens[..k].iter().all(|x| x.0 != g.0)));
+                n[8] = n[8].max(c.gens.len());
+            }
+        }
+        let evts = |x: &str| w.evts.iter().filter(|e| e.genre == Genre::Compagnie && e.titre.contains(x)).count();
+        for (k, x) in ["prend la route avec", "quitte la compagnie", "mène la compagnie", "partage sa chasse", "soigne ceux", "pose ses sacs"].into_iter().enumerate() { n[k] = evts(x); }
+        n[6] = w.evts.iter().filter(|e| e.genre == Genre::Amitie && e.titre.starts_with("L'amitié") && e.maisons.is_empty()).count();
+        n[7] = w.evts.iter().filter(|e| e.titre.contains("chasse les brigands")).count();
+        if g == 1 { for e in w.evts.iter().filter(|e| e.genre == Genre::Compagnie).take(12) { eprintln!("{} | {}", chronique::export::Plume::new(&w).texte(&e.titre, false), chronique::export::Plume::new(&w).texte(&e.texte, false)); } }
+        n
+    })).collect();
+    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("compagnies, départs, nouveaux chefs, chasses, soins, haltes, amitiés sans maison, primes, plus grande : {v:?}");
+    for k in 0..9 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
+}
+
+/// La peste dure, passe de lit en lit, et chacun y choisit : veiller, fuir, barrer, ouvrir ses coffres.
+#[test]
+fn la_peste_montre_ce_que_chacun_vaut() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        for _ in 0..2400 {
+            w.avancer(1);
+            for m in &w.malades { assert!(w.vivant(m.qui) && w.evts[m.evt].genre == Genre::Peste && (1..100).contains(&m.forces) || m.forces >= 100, "graine {g} : {:?}", m); }
+            assert!(w.malades.iter().enumerate().all(|(k, m)| w.malades[..k].iter().all(|x| x.qui != m.qui)));
+        }
+        let n = |x: &str| w.evts.iter().filter(|e| matches!(e.genre, Genre::Peste | Genre::Mort) && e.titre.contains(x)).count();
+        let v = [n("La peste de ") + n("La peste d'") + w.evts.iter().filter(|e| e.genre == Genre::Peste && e.poids == 68).count(), n("La peste gagne"), n("La peste emporte"), n("sort du lit"), n("fuit la peste"), n("et laisse"), n("fait barrer"), n("ouvre ses coffres"), n("La peste quitte"), w.evts.iter().filter(|e| e.genre == Genre::Mort).count()];
+        if g <= 2 { let pl = Plume::new(&w); for e in w.evts.iter().filter(|e| e.genre == Genre::Peste).take(14) { eprintln!("{} | {}", pl.texte(&e.titre, false), pl.texte(&e.texte, false)); } }
+        v
+    })).collect();
+    let v: Vec<[usize; 10]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("pestes, villages gagnés, morts, guéris veillés, fuites, abandons, routes barrées, secours, fins, toutes les morts : {v:?}");
+    let s: [usize; 10] = v.iter().fold([0; 10], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
 }

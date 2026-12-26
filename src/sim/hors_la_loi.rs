@@ -9,7 +9,7 @@ const TENTANT: i64 = 20;
 /// Au-delà, on se fait remarquer.
 const BANDE: usize = 5;
 /// Ce que verse un village pour qu'on nettoie sa route.
-const PRIME: i64 = 15;
+pub(super) const PRIME: i64 = 15;
 
 impl Monde {
     pub fn tete_de(&self, p: Pid) -> Option<&Tete> { self.tetes.iter().find(|t| t.qui == p) }
@@ -280,29 +280,13 @@ impl Monde {
 
     /// Le village met de l'or sur la table. Quelqu'un le ramasse, avec un ami s'il en a un.
     fn payer_une_prime(&mut self, evt: Eid, l: Lid, vers: Lid) {
-        let Some(gens) = self.bandes.iter().find(|b| b.evt == evt).map(|b| b.gens.iter().copied().filter(|&p| self.vivant(p) && self.captif(p).is_none()).collect::<Vec<_>>()).filter(|v| !v.is_empty()) else { return };
-        let chef = gens[0];
+        let Some(gens) = self.bandes.iter().find(|b| b.evt == evt).map(|b| b.gens.clone()) else { return };
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let t = self.personnes[p].traits; self.disponible(p) && self.age(p) < 55 && self.personnes[p].maison.is_none() && t.courage > 58 && self.vigueur(p) >= 48 && self.tete_de(p).is_none() && gens.iter().all(|&g| self.proche(p, g) < 2) }).collect();
         let Some(a) = self.tirer(&v) else { return };
         let ami = v.iter().copied().filter(|&q| q != a && self.opinion(q, a) > 0).max_by_key(|&q| (self.opinion(q, a), q));
         if let Some(q) = ami { self.accompagner(q, a, l); }
-        let e = self.agresser(a, chef);
-        let force = |w: &Monde, v: &[Pid]| v.iter().map(|&p| 20 + w.vigueur(p)).sum::<i32>();
         let nous: Vec<Pid> = [Some(a), ami].into_iter().flatten().collect();
-        let (x, y) = (force(self, &nous) * self.alea.i32(90, 170), force(self, &gens) * self.alea.i32(75, 125));
-        if x >= y {
-            for &g in &gens {
-                if self.alea.pct(28) { self.tuer_en_rixe(a, g, e, false, &[]); } else if self.alea.pct(50) { let m = self.lieux[l].proprietaire; self.arreter(g, m, Some(e)); }
-            }
-            self.bandes.retain(|b| b.evt != evt);
-            self.payer(Bourse::Lieu(l), Bourse::Personne(a), PRIME);
-            if let Some(q) = ami { self.payer(Bourse::Personne(a), Bourse::Personne(q), PRIME / 3); self.fraterniser(q, a); }
-            self.nettoyer_la_route(a, l, vers, e);
-            return;
-        }
-        self.completer_rixe(e, "rixe_chute", chef, a);
-        if let Some(q) = ami { if self.personnes[q].traits.courage < 65 && self.alea.pct(50) { self.abandonner(q, a, l); } }
-        if self.alea.pct(35) { self.tuer_en_rixe(chef, a, e, false, &[]); if let Some(q) = ami { self.pleurer_un_compagnon(a, q, &[]); } } else { self.apres_les_coups(chef, a, l, e); }
+        self.deloger(&nous, evt, l, vers);
     }
 
     /// x livre p au maître des lieux, qui paie ce qu'il peut.

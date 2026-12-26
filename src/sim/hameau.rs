@@ -74,8 +74,8 @@ impl Monde {
         let l = self.lieux.len();
         self.par_lieu.push(vec![]);
         self.lieux.push(Lieu {
-            nom, terrain, x, y, voisins: vec![de, vers], proprietaire, fertilite, fertilite_base: fertilite, peuple: 1, grenier: 6, or: 0,
-            mine: false, colere: 0, malheur: None, ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
+            nom, terrain, x, y, voisins: vec![de, vers], proprietaire, fertilite, fertilite_base: fertilite, peuple: 1, grenier: 6, gibier: 40, or: 0,
+            mine: false, colere: 0, malheur: None, neige: None, ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
         });
         let t = self.dire("hameau_fonde", Scene { a: Some(p), l: Some(l), mots: &[("m", tm(proprietaire))], ..Default::default() });
         let causes: Vec<Eid> = self.dernier_evt(p, Genre::Fondation).into_iter().collect();
@@ -83,7 +83,7 @@ impl Monde {
         self.lier_maison(fondation, proprietaire);
         // La première cabane, au bord de la place.
         let toit = Bati { quoi: Edifice::Maison, zone: (50, 50, 7, 6), reste: 0 };
-        self.lieux[l].hameau = Some(Hameau { entre, maitre: p, fondation, batis: vec![toit], chantiers: vec![], gardes: vec![], insoumis: None, menace: None, repousses: 0 });
+        self.lieux[l].hameau = Some(Hameau { entre, maitre: p, fondation, desert: None, batis: vec![toit], chantiers: vec![], gardes: vec![], insoumis: None, menace: None, repousses: 0 });
         l
     }
 

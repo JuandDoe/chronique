@@ -190,7 +190,9 @@ pub struct Projet {
 
 /// Ce qui amène quelqu'un devant une autre personne, dans la bulle.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Affaire { Piller, Venger, Justice, Remercier, Prime }
+pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
+    /// Reprendre une lame de famille.
+    Reclamer }
 
 /// Une tête mise à prix.
 #[derive(Clone, Copy, Debug)]
@@ -205,6 +207,60 @@ pub struct Captif { pub qui: Pid, pub par: Pid, pub brigands: bool, pub mois: i3
 /// Des gens sans maître, dans les bois, au bord d'une route. Le chef vient en premier.
 #[derive(Clone, Debug)]
 pub struct Bande { pub gens: Vec<Pid>, pub entre: (Lid, Lid), pub evt: Eid, pub depuis: Date }
+
+/// La peste dans un village. `source` est la première, celle dont toutes les autres viennent.
+#[derive(Clone, Copy, Debug)]
+pub struct Fleau { pub lieu: Lid, pub source: Eid, pub evt: Eid, pub jusque: Date, pub barre: Option<Eid> }
+
+/// Quelqu'un que la peste tient. À zéro il meurt, à cent il se lève.
+#[derive(Clone, Copy, Debug)]
+pub struct Malade { pub qui: Pid, pub evt: Eid, pub source: Eid, pub forces: i32,
+    /// Qui est resté à son chevet.
+    pub garde: Option<Pid> }
+
+/// Ce qu'un compagnon de route fait de ses journées.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Emploi { Garder, Chasser, Forger, Soigner, Peiner }
+impl Emploi {
+    pub const TOUS: [Emploi; 5] = [Emploi::Garder, Emploi::Chasser, Emploi::Forger, Emploi::Soigner, Emploi::Peiner];
+    pub fn verbe(self) -> &'static str { match self { Emploi::Garder => "monte la garde", Emploi::Chasser => "chasse", Emploi::Forger => "forge", Emploi::Soigner => "soigne", Emploi::Peiner => "loue ses bras" } }
+}
+
+/// Des gens sans terre qui marchent ensemble, chacun à sa tâche. Le chef vient en premier.
+#[derive(Clone, Debug)]
+pub struct Compagnie { pub gens: Vec<(Pid, Emploi)>, pub evt: Eid, pub depuis: Date, pub faits: u32 }
+
+/// Le temps qu'il fait.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ciel { Clair, Pluie, Brouillard, Neige, Tempete }
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Espece { Loup, Ours, Cerf }
+
+/// Ce qui tue de loin.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Jet { Rien, Arc, Arbalete }
+
+/// Ce qui reste d'une histoire finie : le fort d'une maison qui a perdu sa terre, la tombe d'un mage, le tertre d'un tué à la guerre.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Vestige { Fort(Mid), Tombeau, Tertre }
+
+/// Un lieu perdu, à l'écart d'une route. `evt` dit d'où il vient, `gens` qui y repose, `vide` qui l'a pillé et quand.
+#[derive(Clone, Debug)]
+pub struct Ruine { pub quoi: Vestige, pub entre: (Lid, Lid), pub evt: Eid, pub gens: Vec<Pid>, pub relique: Option<usize>, pub depuis: Date, pub vide: Option<(Date, Eid)> }
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Chose { Lame, Anneau }
+
+/// Un objet dont on sait à qui il fut. `main` : qui l'a sur lui, mort ou vif. `passe` : chacun de ses maîtres, et comment il l'est devenu.
+#[derive(Clone, Debug)]
+pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, pub passe: Vec<(Pid, Eid)>, pub forgeron: Option<(Pid, Eid)>, pub tues: Vec<(Pid, Eid)>,
+    /// À qui on l'a prise, tant que les siens la réclament.
+    pub du: Option<Pid> }
+
+/// Des bêtes qui rôdent autour d'un village. `evt` : leur dernier méfait, ou ce qu'on a tenté contre elles.
+#[derive(Clone, Debug)]
+pub struct Meute { pub id: usize, pub espece: Espece, pub nombre: i32, pub lieu: Lid, pub tues: i32, pub evt: Option<Eid>, pub nom: Option<String>, pub depuis: Date }
 
 /// Ce qui s'achète et se vend d'un village à l'autre.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -225,11 +281,11 @@ pub struct Visite {
 
 /// Ce qui s'apprend en le faisant.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Savoir { Forge, Soins, Champs, Discretion }
+pub enum Savoir { Forge, Soins, Champs, Discretion, Tir }
 
 impl Savoir {
-    pub const TOUS: [Savoir; 4] = [Savoir::Forge, Savoir::Soins, Savoir::Champs, Savoir::Discretion];
-    pub fn nom(self) -> &'static str { match self { Savoir::Forge => "forge", Savoir::Soins => "soins", Savoir::Champs => "champs", Savoir::Discretion => "discrétion" } }
+    pub const TOUS: [Savoir; 5] = [Savoir::Forge, Savoir::Soins, Savoir::Champs, Savoir::Discretion, Savoir::Tir];
+    pub fn nom(self) -> &'static str { match self { Savoir::Forge => "forge", Savoir::Soins => "soins", Savoir::Champs => "champs", Savoir::Discretion => "discrétion", Savoir::Tir => "tir" } }
 }
 
 pub struct Personne {
@@ -254,13 +310,15 @@ pub struct Personne {
     pub maison: Option<Mid>,
     pub traits: Traits,
     /// La pratique de chaque savoir, en centièmes, en plus de ce que donne le métier.
-    pub savoirs: [i32; 4],
+    pub savoirs: [i32; 5],
     /// Les bras puis les jambes, dans l'ordre de `MEMBRES_PERDABLES`.
     pub membres: [Moignon; 4],
     /// Les champs à son nom, et l'or enterré que personne d'autre ne connaît.
     pub terres: i64,
     pub cache: i64,
     pub mule: bool,
+    pub manteau: bool,
+    pub jet: Jet,
     /// La maison qu'il a juré de servir.
     pub serment: Option<(Mid, Eid)>,
     /// Le dernier village quitté, et ce qui l'en a fait partir.
@@ -333,10 +391,14 @@ pub struct Lieu {
     pub fertilite_base: i32,
     pub peuple: i64,
     pub grenier: i64,
+    /// Ce qui court dans les bois alentour, sur cent.
+    pub gibier: i32,
     pub or: i64,
     pub mine: bool,
     pub colere: i32,
     pub malheur: Option<Eid>,
+    /// Coupé du monde par la neige : jusqu'à quand, et depuis quel événement.
+    pub neige: Option<(Date, Eid)>,
     pub evts: Vec<Eid>,
     /// Bâti au bord d'une route. Les villages n'en ont pas.
     pub hameau: Option<Hameau>,
@@ -355,6 +417,8 @@ pub struct Hameau {
     pub entre: (Lid, Lid),
     pub maitre: Pid,
     pub fondation: Eid,
+    /// Quand le dernier est parti, s'il n'y a plus personne.
+    pub desert: Option<Eid>,
     /// Dans l'ordre où ils ont été finis.
     pub batis: Vec<Bati>,
     pub chantiers: Vec<Bati>,
@@ -403,6 +467,17 @@ pub enum Genre {
     Amitie,
     Rivalite,
     Projet,
+    /// Loups et ours, et ceux qui les chassent.
+    Betes,
+    /// Les lieux perdus, et ce qu'on y trouve.
+    Ruine,
+    /// Les objets qui ont un nom.
+    Relique,
+    /// Ceux qui marchent ensemble.
+    Compagnie,
+    Hiver,
+    /// L'arc, les cerfs, et ceux qui n'en reviennent pas.
+    Chasse,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -529,6 +604,18 @@ pub struct Monde {
     pub tetes: Vec<Tete>,
     pub captifs: Vec<Captif>,
     pub bandes: Vec<Bande>,
+    pub compagnies: Vec<Compagnie>,
+    pub fleaux: Vec<Fleau>,
+    pub malades: Vec<Malade>,
+    /// Ceux qui ont eu cette peste-là, et n'y reviendront pas.
+    pub remis: BTreeMap<Pid, Eid>,
+    pub meutes: Vec<Meute>,
+    /// Combien de meutes ce monde a connues : le numéro de la prochaine.
+    pub meutes_vues: usize,
+    pub ruines: Vec<Ruine>,
+    pub reliques: Vec<Relique>,
+    /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
+    pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
     pub cours: BTreeMap<(Lid, Denree), i64>,
     /// Les villages nourris cette année.

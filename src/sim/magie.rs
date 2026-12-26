@@ -38,6 +38,8 @@ impl Monde {
     }
 
     fn payer_le_prix(&mut self, p: Pid, ans: i32, raison: i32) {
+        // L'anneau d'un autre mage prend sa part.
+        let raison = if self.relique_de(p, Chose::Anneau).is_some() { raison / 2 } else { raison };
         self.personnes[p].usure += ans;
         self.personnes[p].raison = (self.personnes[p].raison - raison).max(0);
     }

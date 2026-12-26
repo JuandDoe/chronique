@@ -38,7 +38,7 @@ impl Bulle {
         }
         for j in q.into_iter().chain([i]) {
             let (p, s) = (self.corps[j].qui, &self.corps[j].sante);
-            if s.saigne > 0 || s.mal_en_point() || s.sonne != 0 { v.push((format!("refermer {} : quatre ans de ta vie", if p == moi { "tes plaies".into() } else { format!("les plaies {}", de(&self.w.nom(p))) }), 0, Offre::Refermer(p))); }
+            if s.saigne > 0 || s.mal_en_point() || s.sonne != 0 || self.w.malade(p) { v.push((format!("refermer {} : quatre ans de ta vie", if p == moi { "tes plaies".into() } else { format!("les plaies {}", de(&self.w.nom(p))) }), 0, Offre::Refermer(p))); }
             if let Some(m) = MEMBRES.into_iter().find(|&m| s.perdu(m) || s.greffe(m)) { v.push((format!("rendre {} {} {} : huit ans de ta vie", if m.jambe() { "la" } else { "le" }, m.nom(), if p == moi { "que tu as perdu".to_string() + if m.jambe() { "e" } else { "" } } else { format!("perdu{} {}", if m.jambe() { "e" } else { "" }, de(&self.w.nom(p))) }), 0, Offre::Rendre(p, m))); }
         }
         if self.route.is_none() { v.push(("maudire cette terre : cinq ans de ta vie, et ta raison avec".into(), 0, Offre::Maudire)); }
@@ -107,6 +107,7 @@ impl Bulle {
         s.ranimer(m);
         // Remis debout sur place : personne n'a eu le temps de nous emporter.
         if b == self.moi { self.defaite = None; }
+        if self.w.malade(b) { self.w.veiller(a, b, 40); self.w.sortir_du_lit(b); }
         self.w.refermer_les_plaies(a, b, self.lieu, m.map(|m| m.nom()));
         let quoi = match m { Some(m) => format!("{} {} revient, os après os", if m.jambe() { "La" } else { "Le" }, m.nom()), None => "Les plaies se ferment".into() };
         let nom = self.w.nom(a);

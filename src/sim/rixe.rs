@@ -44,6 +44,7 @@ impl Monde {
             for &q in &deuil { self.retenir(q, x, if self.proche(q, v) == 3 { -50 } else { -30 }, e, format!("la mort {}", dp(v))); }
         }
         let cause = self.accorder(v, if meurtre { "battu à mort" } else { "tué dans une rixe" });
+        if self.vivant(x) { self.ensanglanter(x, v, e); }
         self.mourir(v, cause, e);
         if meurtre && temoins.is_empty() {
             if let Some(k) = deuil.iter().copied().max_by_key(|&q| (self.proche(q, v), q)).or(ami).filter(|&k| !self.joue(k)) { self.soupconner(k, v, x, e); }
@@ -88,6 +89,7 @@ impl Monde {
             Affaire::Venger => ("visite_venger", Genre::Affront, format!("{} retrouve {}", tp(a), tp(b))),
             Affaire::Justice => ("visite_justice", Genre::Proces, format!("On vient chercher {}", tp(b))),
             Affaire::Prime => ("visite_prime", Genre::Affront, format!("{} veut la tête {}", tp(a), dp(b))),
+            Affaire::Reclamer => ("visite_reclamer", Genre::Relique, format!("{} vient réclamer sa lame à {}", tp(a), tp(b))),
             Affaire::Remercier => ("visite_remercier", Genre::Reconciliation, format!("{} n'a pas oublié {}", tp(a), tp(b))),
         };
         let mut causes: Vec<Eid> = cause.into_iter().collect();
@@ -209,5 +211,15 @@ impl Monde {
         self.visites.clear();
         // Ce qu'il voulait, c'est désormais au joueur d'en décider.
         self.projets.retain(|k| k.qui != p);
+    }
+}
+
+impl Monde {
+    /// p meurt de plaies dont plus personne ne répond.
+    pub(crate) fn succomber(&mut self, p: Pid, l: Lid) {
+        let t = self.dire("succombe", Scene { a: Some(p), l: Some(l), ..Default::default() });
+        let e = self.evt(Genre::Mort, l, [9, 12, 26, 44, 50][self.rang(p) as usize], format!("{} succombe à ses blessures", tp(p)), t, &[(Role::Victime, p)], &[]);
+        let cs = if self.femme(p) { "morte de ses blessures" } else { "mort de ses blessures" };
+        self.mourir(p, cs.into(), e);
     }
 }

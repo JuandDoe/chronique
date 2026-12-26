@@ -33,7 +33,7 @@ pub enum Arme { Poings, Gourdin, Couteau, Marteau, Fourche, Epee }
 impl Arme {
     pub fn nom(self) -> &'static str { match self { Arme::Poings => "mains nues", Arme::Gourdin => "gourdin", Arme::Couteau => "couteau", Arme::Marteau => "marteau", Arme::Fourche => "fourche", Arme::Epee => "épée" } }
     /// Dégâts au moins, dégâts au plus, allonge en centimètres, tics entre deux coups.
-    fn coup(self) -> (i32, i32, i32, u64) {
+    pub(super) fn coup(self) -> (i32, i32, i32, u64) {
         match self { Arme::Poings => (8, 15, 150, 22), Arme::Gourdin => (11, 19, 165, 27), Arme::Couteau => (12, 22, 150, 22), Arme::Marteau => (17, 30, 165, 32), Arme::Fourche => (15, 26, 210, 32), Arme::Epee => (24, 40, 190, 28) }
     }
     pub(super) fn vaut(self) -> i32 { self.coup().1 }
@@ -49,7 +49,7 @@ pub enum Armure { Rien, Cuir, Mailles }
 impl Armure {
     pub fn nom(self) -> &'static str { match self { Armure::Rien => "sans armure", Armure::Cuir => "gilet de cuir", Armure::Mailles => "cotte de mailles" } }
     /// Ce qui passe d'un coup, sur cent.
-    fn reste(self) -> i32 { match self { Armure::Rien => 100, Armure::Cuir => 83, Armure::Mailles => 65 } }
+    pub(super) fn reste(self) -> i32 { match self { Armure::Rien => 100, Armure::Cuir => 83, Armure::Mailles => 65 } }
     pub(super) fn vaut(self) -> i32 { 100 - self.reste() }
     pub(super) fn de(m: Metier) -> Armure { match m { Metier::Chevalier => Armure::Mailles, Metier::Noble => Armure::Cuir, _ => Armure::Rien } }
 }
@@ -156,15 +156,20 @@ pub(super) enum Tache { Panser(Pid), Fouiller(Pid) }
 #[derive(Clone, Debug)]
 pub(super) struct Combat {
     pub contre: Option<Pid>,
+    /// La bête sur laquelle il marche, et la dernière à l'avoir mordu.
+    pub bete: Option<usize>,
+    mordu: Option<(Espece, usize)>,
     /// Continue de frapper même à terre.
     acharne: bool,
     /// Le dernier tic où l'adversaire était à portée.
-    contact: u64,
+    pub contact: u64,
     pub fuit: u64,
-    prochain: u64,
-    frappe: Option<u64>,
+    pub prochain: u64,
+    pub frappe: Option<u64>,
+    /// Le tic où la flèche partira.
+    pub vise: Option<u64>,
     pub tache: Option<Tache>,
-    geste: u64,
+    pub geste: u64,
     /// Le dernier à l'avoir blessé, et s'il a frappé quelqu'un à terre.
     dernier: Option<Pid>,
     acheve: bool,
@@ -172,11 +177,13 @@ pub(super) struct Combat {
 }
 
 impl Combat {
-    pub(super) fn paix() -> Combat { Combat { contre: None, acharne: false, contact: 0, fuit: 0, prochain: 0, frappe: None, tache: None, geste: 0, dernier: None, acheve: false, lecons: 0 } }
+    pub(super) fn paix() -> Combat { Combat { contre: None, bete: None, mordu: None, acharne: false, contact: 0, fuit: 0, prochain: 0, frappe: None, vise: None, tache: None, geste: 0, dernier: None, acheve: false, lecons: 0 } }
+    /// Le calme revient, mais on sait encore de qui viennent les plaies.
+    pub(super) fn apaise(&self) -> Combat { Combat { mordu: self.mordu, dernier: self.dernier, acheve: self.acheve, lecons: self.lecons, ..Combat::paix() } }
 }
 
 impl Corps {
-    pub fn en_combat(&self) -> bool { self.combat.contre.is_some() }
+    pub fn en_combat(&self) -> bool { self.combat.contre.is_some() || self.combat.bete.is_some() }
     /// Le tic où son prochain coup portera, s'il a pris son élan.
     pub fn elan(&self) -> Option<u64> { self.combat.frappe }
     pub fn occupe(&self) -> bool { self.combat.geste > 0 }
@@ -187,7 +194,7 @@ impl Bulle {
     pub(super) fn sonne(&self, i: usize) -> bool { self.corps[i].sante.sonne != 0 }
     pub(super) fn debout(&self, i: usize) -> bool { !self.sonne(i) && self.corps[i].dedans.is_none() }
     /// Ni combat, ni fuite, ni soins : libre de suivre sa journée.
-    pub(super) fn tranquille(&self, i: usize) -> bool { let c = &self.corps[i].combat; !self.sonne(i) && c.contre.is_none() && c.tache.is_none() && c.fuit <= self.tic }
+    pub(super) fn tranquille(&self, i: usize) -> bool { let c = &self.corps[i].combat; !self.sonne(i) && c.contre.is_none() && c.bete.is_none() && c.tache.is_none() && c.fuit <= self.tic }
     pub(super) fn ecart(&self, i: usize, (x, y): (i32, i32)) -> i32 { let c = &self.corps[i]; (((c.x - x).pow(2) + (c.y - y).pow(2)) as u32).isqrt() as i32 }
     pub(super) fn ou(&self, i: usize) -> (i32, i32) { (self.corps[i].x, self.corps[i].y) }
     pub(super) fn proches(&self, i: usize, rayon: i32) -> Vec<usize> {
@@ -218,7 +225,7 @@ impl Bulle {
     /// Un ordre du joueur interrompt tout ce qu'il faisait.
     pub(super) fn cesser(&mut self, i: usize) {
         let c = &mut self.corps[i].combat;
-        (c.contre, c.tache, c.frappe, c.geste) = (None, None, None, 0);
+        (c.contre, c.bete, c.tache, c.frappe, c.vise, c.geste) = (None, None, None, None, None, 0);
         self.corps[i].cible = None;
         self.corps[i].chemin.clear();
     }
@@ -264,6 +271,7 @@ impl Bulle {
     }
 
     fn lutter(&mut self, i: usize) {
+        if let Some(b) = self.corps[i].combat.bete { return self.lutter_contre_une_bete(i, b); }
         let Some(q) = self.corps[i].combat.contre else { return };
         if self.sonne(i) { return; }
         let but = self.indice(q).filter(|&j| self.corps[j].dedans.is_none() && (!self.sonne(j) || self.corps[i].combat.acharne));
@@ -277,6 +285,7 @@ impl Bulle {
         let ici = self.ou(j);
         let (_, _, allonge, cadence) = self.arme_en_main(i, j).coup();
         let d = self.ecart(i, ici);
+        if self.corps[i].combat.frappe.is_none() && self.serieux(i, j) && self.tirer(i, ici, Proie::Homme(q)) { return; }
         if let Some(t) = self.corps[i].combat.frappe {
             if self.tic < t { return; }
             self.corps[i].combat.frappe = None;
@@ -320,14 +329,14 @@ impl Bulle {
     }
 
     /// On ne sort une arme que contre une arme, ou par haine. Le joueur se sert de ce qu'il a.
-    fn arme_en_main(&self, i: usize, j: usize) -> Arme {
+    fn arme_en_main(&self, i: usize, j: usize) -> Arme { if self.serieux(i, j) { self.corps[i].arme } else { Arme::Poings } }
+    fn serieux(&self, i: usize, j: usize) -> bool {
         let (a, b) = (&self.corps[i], &self.corps[j]);
-        let digne = self.guide(a.qui) || self.en_ligne(a.qui).is_some() || a.arme == Arme::Gourdin || b.arme != Arme::Poings && (b.qui == self.moi || b.degaine) || self.w.opinion(a.qui, b.qui) < -85;
-        if digne { a.arme } else { Arme::Poings }
+        self.guide(a.qui) || self.en_ligne(a.qui).is_some() || a.arme == Arme::Gourdin || b.arme != Arme::Poings && (b.qui == self.moi || b.degaine) || self.w.opinion(a.qui, b.qui) < -85
     }
 
     /// L'adresse aux armes, une fois comptés les blessures et l'âge.
-    fn adresse(&self, i: usize) -> i32 {
+    pub(super) fn adresse(&self, i: usize) -> i32 {
         let c = &self.corps[i];
         let a = self.w.personnes[c.qui].traits.armes * (100 - 30 * c.sante.bras_perdus() as i32 - 20 * (c.sante.jambes_perdues() > 0) as i32) / 100;
         a * if self.faim(c.qui) >= 2 { 70 } else { 100 } / 100 - (self.w.age(c.qui) + self.w.personnes[c.qui].usure - 55).clamp(0, 30)
@@ -349,7 +358,7 @@ impl Bulle {
         let coup = Coup { tic: self.tic, x, y, sur: b, degats: 0, sanglant: false };
         if !inerte && !self.alea.pct(chance.clamp(12, 95)) { self.coups.push(coup); return; }
         let m = if inerte { Membre::Torse } else { self.membre_au_hasard() };
-        let (min, max, ..) = arme.coup();
+        let (min, max) = self.mordant(self.corps[i].qui, arme);
         let cuir = self.corps[j].armure.reste();
         let mut n = self.alea.i32(min, max) * (70 + self.adresse(i).max(0) * 6 / 10) / 100 * cuir / 100;
         if garde { n = n * 2 / 3; }
@@ -364,14 +373,14 @@ impl Bulle {
         self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: tranche });
         let c = &mut self.corps[j];
         let avant = c.sante.vie[m as usize];
-        c.sante.vie[m as usize] = (avant - n).max(-m.plein());
+        c.sante.vie[m as usize] = (avant - n).max(if c.sante.perdu(m) { 0 } else { -m.plein() });
         // Une lame sur un membre déjà mort l'emporte.
         let coupe = !m.vital() && tranche && avant <= 0 && n >= 14 && !c.sante.perdu(m);
         let bois = c.sante.greffe(m);
         if coupe { (c.sante.max[m as usize], c.sante.vie[m as usize]) = (0, 0); }
         if m.vital() && tranche && avant > 0 && avant <= n { c.sante.balafres[m as usize] = true; }
         c.sante.saigne += if tranche { n / 5 } else { n / 15 };
-        (c.touche, c.combat.dernier, c.combat.geste) = (self.tic, Some(a), 0);
+        (c.touche, c.combat.dernier, c.combat.mordu, c.combat.geste) = (self.tic, Some(a), None, 0);
         c.combat.acheve |= inerte;
         if avant > 0 && avant <= n {
             if m.vital() { if !inerte { self.tomber(j, Some(a)); } } else if b == self.moi {
@@ -390,8 +399,22 @@ impl Bulle {
         self.reagir(j, a);
     }
 
+    /// Des crocs, ou des griffes. Cela saigne, et il n'y a personne à haïr.
+    pub(super) fn mordre(&mut self, j: usize, m: Membre, n: i32, par: (Espece, usize)) {
+        let (b, (x, y)) = (self.corps[j].qui, self.ou(j));
+        self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: true });
+        let c = &mut self.corps[j];
+        let avant = c.sante.vie[m as usize];
+        c.sante.vie[m as usize] = (avant - n).max(-m.plein());
+        c.sante.saigne += n / 5;
+        (c.touche, c.combat.dernier, c.combat.mordu, c.combat.geste) = (self.tic, None, Some(par), 0);
+        if avant <= 0 || avant > n { return; }
+        if m.vital() { if b == self.moi { self.noter("Tu tombes. Des souffles chauds, puis tout devient noir.".into()); } return self.tomber(j, None); }
+        if b == self.moi { self.noter(if m.jambe() { format!("Les crocs lâchent ta {}. Tu boites.", m.nom()) } else { format!("Ton {} ne répond plus.", m.nom()) }); }
+    }
+
     /// On apprend en frappant, et plus encore en prenant des coups.
-    fn apprendre_a_se_battre(&mut self, i: usize) {
+    pub(super) fn apprendre_a_se_battre(&mut self, i: usize) {
         let p = self.corps[i].qui;
         let niveau = self.w.personnes[p].traits.armes;
         let c = &mut self.corps[i].combat;
@@ -524,11 +547,21 @@ impl Bulle {
 
     pub(super) fn trepasser(&mut self, v: Pid) {
         let Some(j) = self.indice(v) else { return };
-        let temoins: Vec<Pid> = self.proches(j, 18 * CASE).into_iter().filter(|&k| !self.sonne(k) && self.w.age(self.corps[k].qui) >= 12).map(|k| self.corps[k].qui).collect();
+        let temoins: Vec<Pid> = self.proches(j, 18 * self.visibilite()).into_iter().filter(|&k| !self.sonne(k) && self.w.age(self.corps[k].qui) >= 12).map(|k| self.corps[k].qui).collect();
         let c = self.corps.remove(j);
         self.depouilles.push(Depouille { qui: v, x: c.x, y: c.y, cap: c.cap, arme: c.arme });
-        // Sans coup, pas de blessure : il y a toujours quelqu'un au bout.
-        let Some(x) = c.combat.dernier else { return };
+        // Il y a presque toujours quelqu'un au bout : un homme, une bête, ou une vieille plaie.
+        let Some(x) = c.combat.dernier.filter(|&x| self.w.vivant(x)) else {
+            let Some((espece, meute)) = c.combat.mordu else {
+                self.w.succomber(v, self.lieu);
+                let t = if v == self.moi { "Tu t'éteins doucement. Les plaies étaient trop profondes.".into() } else { format!("{} meurt de ses blessures.", self.w.nom(v)) };
+                return self.noter(t);
+            };
+            self.w.tuer_par_une_bete(v, espece, Some(meute), self.lieu);
+            let mort = match espece { Espece::Loup => "Les loups", _ => "L'ours" };
+            let t = if v == self.moi { format!("Tu meurs. {mort} t'{} eu{}.", if espece == Espece::Loup { "ont" } else { "a" }, self.w.e(v)) } else { format!("{} meurt de ses morsures.", self.w.nom(v)) };
+            return self.noter(t);
+        };
         if self.tomber_au_champ(v, x) { return; }
         let n = self.querelle(x, v).unwrap_or_else(|| { let evt = self.w.agresser(x, v); self.querelles.push(Querelle::new(self.camp(x), self.camp(v), evt)); self.querelles.len() - 1 });
         let (evt, meurtre) = (self.querelles[n].evt, self.querelles[n].a.contains(&x) || c.combat.acheve);
@@ -602,9 +635,12 @@ impl Bulle {
         let mienne = self.corps[i].arme;
         let prise = match self.indice(q) { Some(j) => &mut self.corps[j].arme, None => match self.depouilles.iter_mut().find(|d| d.qui == q) { Some(d) => &mut d.arme, None => return } };
         let trouvee = *prise;
+        let nommee = if trouvee == Arme::Epee { self.w.lame_au_cote(q).filter(|_| self.w.relique_de(a, Chose::Lame).is_none()) } else { None };
         // On garde la meilleure des deux, et l'on ne porte qu'une arme.
-        let prend = trouvee != Arme::Poings && (trouvee.coup().1 > mienne.coup().1 || q == self.moi);
+        let prend = trouvee != Arme::Poings && (trouvee.coup().1 > mienne.coup().1 || q == self.moi || nommee.is_some());
         if prend { *prise = Arme::Poings; if trouvee.coup().1 > mienne.coup().1 { self.corps[i].arme = trouvee; } }
+        let nom = nommee.map(|r| Plume::new(&self.w).texte(&self.w.nom_de_relique(r), false));
+        if let Some(r) = nommee.filter(|_| prend) { self.w.arracher_la_lame(a, q, self.lieu, r, "lame_prise"); }
         // Une cotte de mailles, cela se prend aussi.
         let porte = self.indice(q).map(|j| self.corps[j].armure).filter(|x| *x != Armure::Rien);
         let i = self.indice(a).unwrap();
@@ -622,10 +658,18 @@ impl Bulle {
                 butin.push(format!("{} {}", if matches!(trouvee, Arme::Epee | Arme::Fourche) { "une" } else { "un" }, trouvee.nom()));
             }
         }
+        // L'arc d'un autre se décroche aussi, avec ce qui reste de flèches.
+        let jet = self.jet_de(q);
+        if jet != Jet::Rien {
+            let mieux = jet > self.jet_de(a);
+            if mieux { let vieux = self.prendre_un_jet(a, jet); if a == self.moi { self.ranger(Objet::Jet(vieux)); } }
+            if mieux || a == self.moi && self.ranger(Objet::Jet(jet)) { self.w.personnes[q].jet = Jet::Rien; butin.push(format!("{} {}", if jet == Jet::Arc { "un" } else { "une" }, jet.nom())); }
+            if self.guide(a) && self.jet_de(a) != Jet::Rien { let n = self.fleches_de(a); self.carquois.insert(a, (n + 8).min(CARQUOIS)); }
+        }
         if q == self.moi && !self.sac.is_empty() { self.sac.clear(); butin.push("ton sac".into()); }
         if q == self.moi { butin.extend(self.piller_la_cargaison()); }
         let pieces = match or { 0 => String::new(), 1 => "une pièce d'or".into(), n => format!("{n} pièces d'or") };
-        let butin = [pieces, if prend { format!("{} {}", match trouvee { Arme::Epee | Arme::Fourche => "une", _ => "un" }, trouvee.nom()) } else { String::new() }].into_iter().chain(butin).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+        let butin = [pieces, if let Some(n) = nom.filter(|_| prend) { n } else if prend { format!("{} {}", match trouvee { Arme::Epee | Arme::Fourche => "une", _ => "un" }, trouvee.nom()) } else { String::new() }].into_iter().chain(butin).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
         if a == self.moi { self.noter(if butin.is_empty() { "Rien à prendre.".into() } else { format!("Tu prends {butin}.") }); }
         else if q == self.moi && !butin.is_empty() { let t = format!("{} te prend {butin}.", self.w.nom(a)); self.noter(t); }
     }

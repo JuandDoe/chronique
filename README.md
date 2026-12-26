@@ -71,7 +71,7 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
 | `J` | appeler le don, si tu le portes |
 | `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
-| `G`, `X` | se mettre en garde, tout arrêter |
+| `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
 | `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
 
@@ -99,7 +99,19 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **La guerre.** Au service d'une maison en guerre, tu peux rejoindre sa ligne avec ta bande. En face, ce sont de vrais nobles, de vrais chevaliers et des paysans levés dans les villages. Rien n'est joué d'avance : la ligne qui casse perd, les morts sont morts, et la guerre suit. Vaincu, tu risques le cachot ennemi ; parti avant la fin, tu es un déserteur.
 
-**Une bande.** Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. À plusieurs, on peut escorter un marchand.
+**Le ciel.** Il pleut, le brouillard cache les brigands autant que toi, et l'hiver la neige ferme des villages entiers. Dehors sans manteau, le froid te prend les jambes, puis la vie : marche, trouve un toit ou reste près des tiens. Un manteau s'achète à l'atelier, ou se coud avec une fourrure.
+
+**La peste.** Des croix à la chaux sur les portes, des rues vides, parfois une charrette en travers de la route. Tu peux veiller les malades, laisser du pain sur le seuil, payer pour sortir ou attendre la nuit. Tu peux aussi l'attraper : un lit et du pain te sauvent souvent, marcher te tue, et le prochain village saura qui l'a amenée.
+
+**Les bêtes.** Loups et ours rôdent autour des bois ; l'hiver, les loups viennent gratter aux portes. Clic droit ou `F` pour marcher dessus, puis encore pour dépecer : de quoi manger, et une peau à vendre. Celles qui ont trop tué portent un nom, et leur tête vaut de l'or.
+
+**Tirer de loin.** L'arc se vend à l'atelier, l'arbalète à la forge ; on y revient aussi remplir le carquois. Un mur arrête une flèche, un arbre la gêne, et à trois pas il faut se battre autrement. Un cerf ne se rattrape pas à pied : blesse-le, puis suis le sang. Les bois sont au seigneur, et ses gardes ont des yeux.
+
+**Les lieux perdus.** À l'écart de certaines routes, des murs : le fort d'une maison qui a perdu sa terre, le tertre d'un tué à la guerre, la tombe d'un mage. On y lit une vie, on y prend une lame qui a un nom ou un anneau qui coûte des années, et l'on n'y est pas toujours seul.
+
+**Les lames qui ont un nom.** On en trouve dans les ruines, un maître forgeron en fait sur commande, et l'on peut finir par forger la sienne. Elle frappe plus fort, garde le compte de ses morts et de ses maîtres, et les tiens en héritent. Mais une famille s'en souvient aussi : on viendra peut-être te la réclamer. Rends-la, vends-la, ou bats-toi.
+
+**Une bande.** Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. Parle à l'un d'eux pour lui confier une tâche, une fois pour toutes : monter la garde et siffler quand on vient, chasser de quoi nourrir tout le monde, forger avec ton fer, soigner, louer ses bras. Si tu as une maison, il peut aussi la tenir pendant que tu voyages. À plusieurs, on peut escorter un marchand.
 
 **Un chez-toi.** Une maison à vendre s'achète, puis des champs qui paient à la moisson. Tu peux plaire à quelqu'un, l'épouser, avoir des enfants. La vieillesse finit par venir ; ton héritier garde le toit et les terres, et on attend ses dix-huit ans s'il le faut. `L` raconte chaque vie jouée : ses faits marquants, ce qui l'a finie, et ce qui en est né.
 
@@ -157,6 +169,13 @@ La même carte, dans une page à garder ou à partager. Les territoires changent
 - **Amitiés et rivalités.** Un ami apaise une rancune, plaide au procès ou sent venir le piège. Des rivaux s'affrontent sans se tuer, et finissent par s'estimer ou par s'en vouloir.
 - **Projets.** Reprendre une terre perdue, marier son enfant au Haut-Siège, venger un parent, bâtir un pont : trois étapes, des années, des échecs. Un ami aide, un rival sabote, et un héritier peut reprendre.
 - **Petites gens.** Ils apprennent un métier, achètent un champ, vendent là où le prix est haut, se battent et volent. Leur tête est mise à prix, on les jette au cachot ou ils prennent le maquis. D'autres fondent un hameau, le bâtissent et refusent un jour l'impôt. Tout ce que le jeu te permet, ils peuvent le faire sans toi.
+- **Compagnies.** Des gens sans terre partent ensemble sur les routes : l'un chasse, l'autre soigne ou monte la garde. Ils nourrissent un village affamé, entrent là où l'on meurt de la peste, délogent des brigands, se fâchent, et posent un jour leurs sacs.
+- **Bêtes.** Une meute tue, se fait un nom, et finit au bout d'une battue, souvent menée par quelqu'un qu'elle a endeuillé.
+- **Chasse.** Ceux des bois se taillent un arc, braconnent et nourrissent leurs voisins les années maigres. Un seigneur pardonne, un autre fait un exemple. Et l'automne, d'une chasse entre nobles, quelqu'un ne revient pas toujours par accident.
+- **Lieux perdus.** Guerres et deuils laissent des ruines au bord des routes. Des audacieux y cherchent de l'or, certains y restent, et les lames qu'on en rapporte passent de père en fille. Un hameau que tous ont quitté perd ses toits.
+- **Reliques.** Une lame est forgée, héritée, volée, réclamée, vendue, perdue sous un champ, retrouvée. La page Reliques raconte chacune, maître par maître.
+- **Peste.** Elle dure des mois et prend les gens un par un. On veille les siens ou on les laisse, on fuit et on l'emporte avec soi, le seigneur barre les routes ou ouvre ses coffres. Personne n'oublie ce que chacun a fait cette année-là.
+- **Hiver.** Des villages restent coupés du monde jusqu'au dégel, le grain y monte, on meurt de froid sur les cols ou on ouvre sa porte à un inconnu.
 - **Départs.** Faute de conjoint chez soi, on épouse quelqu'un du village voisin. Les jeunes sans attache gagnent les villages qui se vident, et les familles séparées s'écrivent.
 - **Fiançailles arrangées.** Deux maisons promettent leurs héritiers encore enfants, contre une dot. Les noces n'ont lieu qu'à l'âge adulte : d'ici là, une mort, une guerre, une meilleure offre ou un refus peut tout défaire.
 - **Otages.** Après une défaite, un enfant grandit chez le vainqueur. Il en revient attaché, ou plein de haine.

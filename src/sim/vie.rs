@@ -72,6 +72,8 @@ impl Monde {
             .map(Bourse::Personne).unwrap_or(Bourse::Lieu(self.personnes[p].lieu));
         let or = self.personnes[p].or;
         self.payer(Bourse::Personne(p), vers, or);
+        self.leguer(p, enfants.iter().copied().max_by_key(|&c| self.age(c)).or(conjoint), e);
+        if !self.joue(p) && self.adulte(p) && (self.personnes[p].don == Don::Connu || m.is_some() && self.evts[e].causes.iter().any(|&c| self.evts[c].genre == Genre::Bataille)) { self.a_enterrer.push((p, e)); }
         // Les champs suivent l'or.
         let terres = std::mem::take(&mut self.personnes[p].terres);
         if let Bourse::Personne(h) = vers { if self.personnes[h].maison.is_none() { self.personnes[h].terres = (self.personnes[h].terres + terres).min(8); } }
@@ -512,6 +514,7 @@ impl Monde {
                         format!("Le trône est vide. {} est le plus fort, et s'y assied.", tp(c)).replace("le plus fort", if self.femme(c) { "la plus forte" } else { "le plus fort" }), &[(Role::Evoque, c)], &[fin]);
                 }
             }
+            self.laisser_un_fort(m, l, fin);
             self.anoblir(m, fin);
         }
     }

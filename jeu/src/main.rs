@@ -1,6 +1,9 @@
 //! Vivre dans un monde de Chronique. Ici, rien que l'image et les commandes : toutes les règles sont dans `chronique::bulle`.
 
+mod betes;
 mod carte;
+mod ciel;
+mod tir;
 mod peinture;
 mod sauvegarde;
 
@@ -62,7 +65,7 @@ fn options() -> Result<Options, String> {
 struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)> }
 
 #[derive(Resource)]
-struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, halo: Handle<Image>, maisons: Vec<Color> }
+struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, dorure: Handle<ColorMaterial>, bois: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, halo: Handle<Image>, maisons: Vec<Color> }
 
 #[derive(Resource, Default)]
 struct Presents(HashMap<Pid, Entity>);
@@ -72,7 +75,7 @@ struct Presents(HashMap<Pid, Entity>);
 struct Silhouette { qui: Pid, avant: Vec2, apres: Vec2 }
 /// Les morceaux d'une silhouette qui bougent ou apparaissent quand on se bat.
 #[derive(Component, Clone, Copy, PartialEq)]
-enum Piece { Tete, Jambes, Poing, Arme, Douleur }
+enum Piece { Tete, Jambes, Poing, Arme, Garde, Arc, Crosse, Douleur }
 /// Un chiffre qui monte au-dessus d'un coup, et le temps qu'il lui reste.
 #[derive(Component)]
 struct Chiffre(f32);
@@ -103,6 +106,9 @@ struct Decor;
 struct Toit(usize);
 #[derive(Component)]
 struct Foyer(usize);
+/// Une croix à la chaux sur une porte, ou une charrette en travers de la route : ce que la peste met et enlève.
+#[derive(Component)]
+enum Marque { Croix(usize), Barriere }
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
 #[derive(Clone, Copy)]
 enum Page { Aide, Vie(usize) }
@@ -111,7 +117,7 @@ const TOUCHES: &str = "LES TOUCHES
 
 Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs.
 Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
-F : attaquer.   G : garde.   B : panser.   E : fouiller, ou équiper un des tiens.
+F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   Y : l'arc au dos, ou en main.   B : panser.   E : fouiller, ou équiper un des tiens.
 K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
 N : bâtir. Au bord d'une route, un hameau ou un camp ; chez toi, l'agrandir.
@@ -138,9 +144,9 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
-        .add_systems(Startup, preparer)
-        .add_systems(FixedUpdate, avancer)
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Startup, (preparer, betes::preparer, ciel::preparer, tir::preparer))
+        .add_systems(FixedUpdate, (avancer, betes::suivre).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, tir::voler, ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
@@ -189,35 +195,44 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
     c.insert_resource(Formes {
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
         jambes: mailles.add(Capsule2d::new(0.17 * METRE, 0.55 * METRE)), lame: mailles.add(Rectangle::new(1.0, 1.0)),
-        acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
+        acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), dorure: teintes.add(Color::srgb(0.95, 0.76, 0.28)), bois: teintes.add(Color::srgb(0.36, 0.22, 0.12)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
         noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), maisons,
     });
 }
 
 /// Le sol, les lampes et les écriteaux de l'endroit où l'on arrive.
 #[allow(clippy::too_many_arguments)]
-fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: ResMut<Assets<Image>>, mut vue: Local<Option<u32>>, decor: Query<Entity, With<Decor>>, mut la: ResMut<Presents>, mut cam: Single<&mut Transform, With<Camera2d>>, mut fenetre: Single<&mut Window, With<PrimaryWindow>>) {
-    if *vue == Some(p.b.scene) { return; }
-    *vue = Some(p.b.scene);
+fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: ResMut<Assets<Image>>, mut vue: Local<Option<(u32, bool)>>, decor: Query<Entity, With<Decor>>, mut la: ResMut<Presents>, mut cam: Single<&mut Transform, With<Camera2d>>, mut fenetre: Single<&mut Window, With<PrimaryWindow>>) {
+    let neige = p.b.enneige();
+    if *vue == Some((p.b.scene, neige)) { return; }
+    // Quand la neige tombe ou fond, on repeint ; on ne change pas d'endroit pour autant.
+    let ailleurs = vue.is_none_or(|v| v.0 != p.b.scene);
+    *vue = Some((p.b.scene, neige));
     for e in &decor { c.entity(e).despawn(); }
     // Les silhouettes aussi : personne ne doit glisser d'un lieu à l'autre.
-    for (_, e) in la.0.drain() { c.entity(e).despawn(); }
-    (p.choisi, p.suivre) = (None, true);
+    if ailleurs { for (_, e) in la.0.drain() { c.entity(e).despawn(); } (p.choisi, p.suivre) = (None, true); }
     let b = &p.b;
     let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
-    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
+    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige, b.desert())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
     // Les lampes, devant les portes.
     let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
-    for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !matches!(t.usage, Usage::Atelier | Usage::Grenier)) {
+    for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !b.desert() && !matches!(t.usage, Usage::Atelier | Usage::Grenier | Usage::Ruine)) {
         c.spawn((Decor, Lueur(n), Sprite { image: f.halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
     for (n, t) in b.plan.batiments.iter().enumerate() {
-        let (image, ou, taille) = peinture::couvrir(t, [m.red, m.green, m.blue]);
+        let ruine = t.usage == Usage::Ruine || b.desert();
+        let (image, ou, taille) = peinture::couvrir(t, [m.red, m.green, m.blue], neige);
         let ou = ecran((ou.x * CASE as f32) as i32, (ou.y * CASE as f32) as i32);
-        c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0))));
+        if !ruine { c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0)))); }
+        if t.usage == Usage::Logis && !ruine {
+            let porte = milieu(t.porte);
+            let la = porte + (ou - porte).normalize_or_zero() * 1.5 * METRE;
+            for a in [0.8, -0.75] { c.spawn((Decor, Marque::Croix(n), Sprite { color: Color::srgba(0.95, 0.95, 0.90, 0.92), custom_size: Some(Vec2::new(2.1, 0.30) * METRE), ..default() }, Transform::from_translation(la.extend(21.0)).with_rotation(Quat::from_rotation_z(a)), Visibility::Hidden)); }
+        }
         // Le feu qui éclaire la pièce, une fois le toit levé.
-        if t.piece.is_some() { c.spawn((Decor, Foyer(n), Sprite { image: f.halo.clone(), color: Color::srgba(1.0, 1.0, 1.0, 0.3), custom_size: Some(Vec2::splat(t.zone.l.max(t.zone.h) as f32 * 1.9 * METRE)), ..default() }, Transform::from_translation(ou.extend(51.0)), Visibility::Hidden)); }
-        let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Grenier => "Grenier", Usage::Camp => "Ton camp", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
+        if t.piece.is_some() && !ruine { c.spawn((Decor, Foyer(n), Sprite { image: f.halo.clone(), color: Color::srgba(1.0, 1.0, 1.0, 0.3), custom_size: Some(Vec2::splat(t.zone.l.max(t.zone.h) as f32 * 1.9 * METRE)), ..default() }, Transform::from_translation(ou.extend(51.0)), Visibility::Hidden)); }
+        let ecriteau = b.ecriteau_de_la_ruine();
+        let nom = match t.usage { Usage::Ruine => ecriteau.as_deref().unwrap_or("Des ruines"), Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Grenier => "Grenier", Usage::Camp => "Ton camp", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
         let z = t.zone;
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
         c.spawn((Decor, Toit(n), Text2d::new(nom), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.85)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.42))));
@@ -231,9 +246,16 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
         let v = milieu(bout);
         // À côté du chemin, tourné vers l'intérieur.
         let (ancre, ecart) = if v.x.abs() > v.y.abs() { (if v.x > 0.0 { Anchor::BOTTOM_RIGHT } else { Anchor::BOTTOM_LEFT }, Vec2::Y) } else { (if v.y > 0.0 { Anchor::TOP_LEFT } else { Anchor::BOTTOM_LEFT }, Vec2::X) };
+        if b.route.is_none() {
+            let la = v * 0.90;
+            let tour = Quat::from_rotation_z(if v.x.abs() > v.y.abs() { 1.75 } else { 0.2 });
+            for (d, taille, k) in [(Vec2::ZERO, Vec2::new(3.4, 1.5), Color::srgb(0.34, 0.23, 0.13)), (Vec2::new(0.0, 0.0), Vec2::new(3.2, 0.12), Color::srgb(0.22, 0.14, 0.08)), (Vec2::new(-1.0, 0.95), Vec2::new(1.1, 0.22), Color::srgb(0.16, 0.10, 0.06)), (Vec2::new(-1.0, -0.95), Vec2::new(1.1, 0.22), Color::srgb(0.16, 0.10, 0.06)), (Vec2::new(2.5, 0.35), Vec2::new(1.7, 0.14), Color::srgb(0.30, 0.20, 0.11)), (Vec2::new(2.5, -0.35), Vec2::new(1.7, 0.14), Color::srgb(0.30, 0.20, 0.11))] {
+                c.spawn((Decor, Marque::Barriere, Sprite { color: k, custom_size: Some(taille * METRE), ..default() }, Transform::from_translation((la + (tour * (d * METRE).extend(0.0)).truncate()).extend(if d == Vec2::ZERO { 8.0 + taille.x * -0.1 } else { 8.1 })).with_rotation(tour), Visibility::Hidden));
+            }
+        }
         c.spawn((Decor, Text2d::new(format!("vers {}", b.w.lieux[l].nom)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgb(0.97, 0.92, 0.78)), ancre, Transform::from_translation((v * 0.985 + ecart * 2.6 * METRE).extend(62.0)).with_scale(Vec3::splat(0.45))));
     }
-    if let Some(k) = b.corps_de(b.mene) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
+    if let Some(k) = b.corps_de(b.mene).filter(|_| ailleurs) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
     fenetre.title = format!("Chronique — {}", b.endroit());
 }
 
@@ -278,7 +300,15 @@ fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMu
             (Piece::Jambes, Mesh2d(f.jambes.clone()), MeshMaterial2d(tissu.clone()), Transform::from_xyz(0.0, -0.5 * METRE, -0.1), Visibility::Hidden),
             (Mesh2d(f.corps.clone()), MeshMaterial2d(tissu)),
             (Piece::Arme, Mesh2d(f.lame.clone()), MeshMaterial2d(f.acier.clone()), Transform::default(), Visibility::Hidden),
+            // Une lame qui a un nom se reconnaît à sa garde.
+            (Piece::Garde, Mesh2d(f.lame.clone()), MeshMaterial2d(f.dorure.clone()), Transform::default(), Visibility::Hidden),
             (Piece::Poing, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::default(), Visibility::Hidden),
+            (Piece::Arc, Transform::default(), Visibility::Hidden, children![
+                (Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(-0.21 * METRE, 0.06 * METRE, 0.0).with_rotation(Quat::from_rotation_z(0.42)).with_scale(Vec3::new(0.46 * METRE, 0.07 * METRE, 1.0))),
+                (Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.21 * METRE, 0.06 * METRE, 0.0).with_rotation(Quat::from_rotation_z(-0.42)).with_scale(Vec3::new(0.46 * METRE, 0.07 * METRE, 1.0))),
+                (Mesh2d(f.lame.clone()), MeshMaterial2d(f.acier.clone()), Transform::from_xyz(0.0, -0.03 * METRE, 0.0).with_scale(Vec3::new(0.82 * METRE, 0.025 * METRE, 1.0)))
+            ]),
+            (Piece::Crosse, Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::default(), Visibility::Hidden),
             (Piece::Douleur, Mesh2d(f.corps.clone()), MeshMaterial2d(f.rouge.clone()), Transform::from_xyz(0.0, 0.0, 0.3), Visibility::Hidden),
             (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
             (Nom, Text2d::new(p.b.w.personnes[qui].prenom.clone()), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
@@ -299,7 +329,7 @@ fn dessiner(
         let corps = p.b.corps_de(s.qui);
         let (cap, ou, dedans) = match corps { Some(c) => (c.cap, (c.x, c.y), c.dedans.is_some()), None => p.b.depouilles.iter().find(|d| d.qui == s.qui).map_or(((0, 0), (0, 0), false), |d| (d.cap, (d.x, d.y), false)) };
         let dedans = dedans || p.b.cache(ou);
-        let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2 || c.fait == Fait::Dort && c.elan().is_none() && s.avant == s.apres && p.b.plan.dans((c.x / CASE, c.y / CASE)).is_some()) || p.b.a_terre(s.qui);
+        let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2 || matches!(c.fait, Fait::Dort | Fait::SeRemet) && c.elan().is_none() && s.avant == s.apres && p.b.plan.dans((c.x / CASE, c.y / CASE)).is_some()) || p.b.a_terre(s.qui);
         let ici = s.avant.lerp(s.apres, temps.overstep_fraction());
         t.translation = ici.extend(if couche { 9.0 } else { 10.0 });
         if cap != (0, 0) { t.rotation = t.rotation.slerp(Quat::from_rotation_z((-cap.1 as f32).atan2(cap.0 as f32) - std::f32::consts::FRAC_PI_2), 0.2); }
@@ -311,18 +341,31 @@ fn dessiner(
                     Piece::Tete => { m.translation.y = if couche { 0.36 * METRE } else { 0.6 }; true }
                     Piece::Jambes => couche,
                     Piece::Douleur => corps.is_some_and(|c| c.touche > 0 && p.b.tic - c.touche < 4),
-                    Piece::Poing | Piece::Arme => corps.is_some_and(|c| {
+                    Piece::Arc | Piece::Crosse => corps.is_some_and(|c| {
+                        let jet = p.b.w.personnes[s.qui].jet;
+                        // Tendu devant soi, ou en travers du dos.
+                        let tend = p.b.vise(s.qui);
+                        let axe = Quat::from_rotation_z(if tend { 0.0 } else { 0.55 });
+                        let y = if tend { 0.46 } else { -0.16 };
+                        let croc = *piece == Piece::Crosse;
+                        *m = Transform { translation: Vec3::new(0.0, y * METRE, if tend { 0.25 } else { 0.12 }) + axe * Vec3::new(0.0, if croc { -0.12 * METRE } else { 0.0 }, 0.01), rotation: axe, scale: if croc { Vec3::new(0.09 * METRE, 0.62 * METRE, 1.0) } else if jet == Jet::Arbalete { Vec3::new(0.72, 0.8, 1.0) } else { Vec3::ONE } };
+                        !couche && c.dedans.is_none() && if croc { jet == Jet::Arbalete } else { jet != Jet::Rien }
+                    }),
+                    Piece::Poing | Piece::Arme | Piece::Garde => corps.is_some_and(|c| {
+                        // Au travail, chacun a son outil, et le lève de temps en temps.
+                        let outil = p.b.outil(c).filter(|_| s.avant == s.apres);
+                        let geste = outil.and_then(|_| { let t = (p.b.tic + s.qui as u64 * 7) % 32; (t < 10).then_some(t as f32 / 10.0) });
                         // De droite à gauche, le temps d'un élan.
-                        let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32);
-                        let arme = if c.degaine || s.qui == p.b.moi || p.b.bande.contains(&s.qui) { c.arme } else { Arme::Poings };
+                        let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32).or(geste);
+                        let arme = if let Some(o) = outil { o } else if c.degaine || s.qui == p.b.moi || p.b.bande.contains(&s.qui) { c.arme } else { Arme::Poings };
                         let (l, h) = match arme { Arme::Poings => (0.0, 0.0), Arme::Gourdin => (0.13, 0.65), Arme::Couteau => (0.08, 0.38), Arme::Marteau => (0.20, 0.55), Arme::Fourche => (0.09, 1.25), Arme::Epee => (0.10, 0.95) };
                         let angle = fin.map_or(-0.5, |f| -1.3 + 2.4 * f * f);
                         let bras = 0.30 + if fin.is_some() { 0.18 } else { 0.0 };
                         let axe = Quat::from_rotation_z(angle);
-                        let poing = *piece == Piece::Poing;
-                        let loin = if poing { bras } else { bras + h * 0.35 };
-                        *m = Transform { translation: (Vec3::new(0.20, 0.0, 0.0) + axe * Vec3::new(0.0, loin, 0.0)) * METRE + Vec3::Z * if poing { 0.16 } else { 0.15 }, rotation: axe, scale: if poing { Vec3::splat(0.5) } else { Vec3::new(l * METRE, h * METRE, 1.0) } };
-                        !couche && if poing { c.en_combat() || arme != Arme::Poings } else { arme != Arme::Poings }
+                        let (poing, garde) = (*piece == Piece::Poing, *piece == Piece::Garde);
+                        let loin = if poing { bras } else if garde { bras + 0.10 } else { bras + h * 0.35 };
+                        *m = Transform { translation: (Vec3::new(0.20, 0.0, 0.0) + axe * Vec3::new(0.0, loin, 0.0)) * METRE + Vec3::Z * if poing { 0.16 } else if garde { 0.155 } else { 0.15 }, rotation: axe, scale: if poing { Vec3::splat(0.5) } else if garde { Vec3::new(0.34 * METRE, 0.09 * METRE, 1.0) } else { Vec3::new(l * METRE, h * METRE, 1.0) } };
+                        !couche && !p.b.vise(s.qui) && if poing { c.en_combat() || arme != Arme::Poings } else if garde { outil.is_none() && arme == Arme::Epee && p.b.w.relique_de(s.qui, Chose::Lame).is_some() } else { arme != Arme::Poings }
                     }),
                 };
                 *mv = if vu { Visibility::Inherited } else { Visibility::Hidden };
@@ -348,6 +391,15 @@ fn decouvrir(p: Res<Partie>, mut toits: Query<(&Toit, &mut Visibility), Without<
     let nuit = !(7..19).contains(&p.b.heure().0);
     for (t, mut v) in &mut toits { let n = if p.b.pieces.contains(&t.0) { Visibility::Hidden } else { Visibility::Inherited }; if *v != n { *v = n; } }
     for (t, mut v) in &mut foyers { let n = if nuit && p.b.pieces.contains(&t.0) { Visibility::Inherited } else { Visibility::Hidden }; if *v != n { *v = n; } }
+}
+
+/// Les croix viennent et s'effacent avec les malades, la barrière avec l'ordre du seigneur.
+fn marquer(p: Res<Partie>, mut marques: Query<(&Marque, &mut Visibility)>) {
+    for (m, mut v) in &mut marques {
+        let vu = match m { Marque::Croix(n) => *n < p.b.plan.batiments.len() && !p.b.pieces.contains(n) && p.b.marquee(*n), Marque::Barriere => p.b.barree() };
+        let n = if vu { Visibility::Inherited } else { Visibility::Hidden };
+        if *v != n { *v = n; }
+    }
 }
 
 /// La mule regarde vers nous, et n'arrive jamais tout à fait.
@@ -429,13 +481,15 @@ fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundC
 #[derive(Resource, Default)]
 struct Survol(Option<Pid>);
 
-fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>) {
+fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>, fauves: Query<&betes::Fauve>) {
     survol.0 = None;
     if coffre.menu.is_some() || p.page.is_some() { return; }
     let Some(v) = fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok()) else { return };
     survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none() && !p.b.cache((c.x, c.y)))).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
     if boutons.just_pressed(MouseButton::Right) {
+        let fauve = fauves.iter().map(|k| (k.apres.distance(v), k.id)).filter(|x| x.0 < 1.1 * METRE).min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, id)) = fauve.filter(|_| survol.0.is_none()) { p.b.ordonner(Ordre::Traquer(id)); return; }
         match survol.0.filter(|&q| q != p.b.mene) {
             Some(q) if p.b.mene == p.b.moi || !p.b.w.vivant(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
             _ => {
@@ -490,10 +544,11 @@ fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: R
     if t.just_pressed(KeyCode::KeyN) { p.b.ordonner(Ordre::Batir); }
     if t.just_pressed(KeyCode::KeyP) { p.b.ordonner(Ordre::Payer); }
     if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }
+    if t.just_pressed(KeyCode::KeyY) { let d = p.b.au_dos.contains(&moi); p.b.ordonner(Ordre::AuDos(!d)); }
     if t.just_pressed(KeyCode::KeyG) { let g = p.b.corps_de(moi).is_some_and(|c| c.garde); p.b.ordonner(Ordre::Garde(!g)); }
     if t.just_pressed(KeyCode::KeyB) { p.b.ordonner(Ordre::Panser(vise.unwrap_or(moi))); }
     // Sans viser personne, on frappe celui qui nous menace ou nous attaque.
-    if vise.is_none() && t.just_pressed(KeyCode::KeyF) && let Some(q) = p.b.menace() { p.b.ordonner(Ordre::Attaquer(q)); }
+    if vise.is_none() && t.just_pressed(KeyCode::KeyF) { if let Some(q) = p.b.menace() { p.b.ordonner(Ordre::Attaquer(q)); } else if let Some(id) = p.b.bete_proche() { p.b.ordonner(Ordre::Traquer(id)); } }
     if let Some(q) = vise {
         for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, if p.b.bande.contains(&q) && !p.b.a_terre(q) { Ordre::Equiper(q) } else { Ordre::Fouiller(q) }), (KeyCode::KeyR, Ordre::Engager(q)), (KeyCode::KeyK, Ordre::Detrousser(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
     }
@@ -545,12 +600,13 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
                 let allure = if p.pause { "En pause" } else { ["Vitesse 1", "Vitesse 2", "Vitesse 3"][p.vitesse] };
                 // Les tiens, et comment ils vont.
                 let siens: String = b.bande.iter().filter_map(|&q| b.corps_de(q).map(|c| (q, c))).map(|(q, c)| {
-                    let etat = if b.a_terre(q) { "à terre" } else if c.sante.saigne > 0 { "saigne" } else if c.sante.mal_en_point() { "mal en point" } else if c.en_combat() { "se bat" } else if b.faim(q) > 0 { "a faim" } else if b.tiennent.contains(&q) { "attend" } else { "te suit" };
+                    let etat = if b.a_terre(q) { "à terre" } else if c.sante.saigne > 0 { "saigne" } else if c.sante.mal_en_point() { "mal en point" } else if c.en_combat() { "se bat" } else if b.faim(q) > 0 { "a faim" } else if b.tiennent.contains(&q) { "attend" } else { b.occupation(q).unwrap_or("Te suit") }.to_lowercase();
                     format!("\n{}{} : {etat}", if b.mene == q { "> " } else { "" }, b.w.personnes[q].prenom)
                 }).collect();
+                let siens = siens + &match b.maisonnee.vivres { 0 => String::new(), n => format!("\n{n} repas d'avance") } + &b.maisonnee.restes.iter().map(|&q| format!("\n{} garde la maison", b.w.personnes[q].prenom)).collect::<String>();
                 let promis: String = b.promesses().iter().map(|t| format!("\n— {t}")).collect();
                 let lignes = b.forces().map_or(String::new(), |(n, e)| format!("\nDebout : {n} avec toi, {e} en face"));
-                format!("{}\n{h} h {m:02}   {}\n{allure}{}{lignes}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
+                format!("{}\n{h} h {m:02}   {}\n{}\n{allure}{}{lignes}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), b.ciel().nom(), coffre.etat(b))
             }
             Ecrit::Menu => match (&coffre.menu, p.page) {
                 (Some(m), _) => m.clone(),
@@ -578,7 +634,7 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => match b.heritier() { Some(q) => format!("continuer avec {}{}", b.w.nom(q), if b.w.adulte(q) { "" } else { ", quand viendront ses dix-huit ans" }), None => "un autre inconnu arrive".into() } }),
             Ecrit::Parole if b.exigence().is_some() => {
                 let x = b.exigence().unwrap();
-                format!("{}\n{}\nP : donner {} pièce{} d'or.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, x.somme, if x.somme > 1 { "s" } else { "" }, x.secondes)
+                format!("{}\n{}\nP : {}.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, match x.somme { 0 => "céder".into(), 1 => "donner 1 pièce d'or".into(), n => format!("donner {n} pièces d'or") }, x.secondes)
             }
             Ecrit::Parole if b.a_terre(b.moi) => "Sans connaissance… (3 : laisser passer le temps)".into(),
             Ecrit::Parole if b.comptoir.is_some() => {
