@@ -500,6 +500,7 @@ impl Bulle {
         if self.corps[i].touche + MINUTE / 2 > self.tic && self.corps[i].touche > 0 { return; }
         if self.faim(self.corps[i].qui) >= 2 { return; }
         let n = if self.corps[i].chemin.is_empty() && !self.corps[i].en_combat() { 5 } else { 2 };
+        let n = n + if self.guide(self.corps[i].qui) { self.w.savoir(self.le_plus_habile(Savoir::Soins), Savoir::Soins) / 25 } else { 0 };
         self.corps[i].sante.guerir(n);
     }
 
@@ -560,7 +561,8 @@ impl Bulle {
         self.corps[i].chemin.clear();
         self.tourner(i, ici);
         self.corps[i].combat.geste += 1;
-        if self.corps[i].combat.geste < GESTE { return; }
+        let vite = if matches!(t, Tache::Panser(_)) { self.w.savoir(a, Savoir::Soins) as u64 } else { 0 };
+        if self.corps[i].combat.geste < GESTE * (150 - vite) / 150 { return; }
         self.cesser(i);
         match t { Tache::Panser(_) => self.panser(i, j.unwrap()), Tache::Fouiller(_) => self.fouiller(a, q) }
     }
@@ -571,6 +573,10 @@ impl Bulle {
         // Un mage qui tient à quelqu'un a mieux qu'un linge.
         if grave && self.w.personnes[a].don != Don::Aucun && a != self.moi && self.w.personnes[a].raison > 40 && self.w.opinion(a, b) >= 30 { return self.soigner_par_le_don(i, j, None); }
         self.corps[j].sante.saigne = 0;
+        // Un bandage bien fait, c'est déjà une moitié de guérison.
+        let n = self.w.savoir(a, Savoir::Soins);
+        self.corps[j].sante.guerir(n / 5);
+        self.pratiquer(a, Savoir::Soins, if grave { 220 } else { 90 });
         if a == b { if a == self.moi { self.noter("Tu serres un linge sur tes plaies. Le sang s'arrête.".into()); } return; }
         if grave {
             let e = self.corps[j].combat.dernier.and_then(|x| self.querelle(x, b)).map(|q| self.querelles[q].evt);

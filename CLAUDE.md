@@ -43,6 +43,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/bande.rs` | ceux qui nous suivent : recruter, équiper, disputes, vieux comptes, escortes |
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/commerce.rs` | les denrées, leurs prix, la charge et la mule |
+| `src/bulle/metiers.rs` | forge, soins, champs, discrétion : ce qui s'apprend en le faisant |
 | `src/bulle/hors_la_loi.rs`, `src/sim/hors_la_loi.rs` | détrousser, forcer une porte, le camp ; le prix d'une tête et les chasseurs de primes |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |

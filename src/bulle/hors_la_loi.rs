@@ -83,9 +83,10 @@ impl Bulle {
         self.forces.retain(|x| x.2 == nuit.2);
         self.forces.push(nuit);
         let dedans: Vec<Pid> = self.corps.iter().filter(|c| c.dedans == Some(b) && self.w.adulte(c.qui) && !self.guide(c.qui)).map(|c| c.qui).collect();
-        let chance = 45 + self.w.personnes[moi].traits.ruse / 2 - 5 * dedans.len().min(5) as i32 - 6 * self.bande.len() as i32 - if t.usage == Usage::Manoir { 20 } else { 0 };
+        let chance = 40 + self.w.personnes[moi].traits.ruse / 4 + self.w.savoir(moi, Savoir::Discretion) / 2 - 5 * dedans.len().min(5) as i32 - 6 * self.bande.len() as i32 - if t.usage == Usage::Manoir { 20 } else { 0 };
         let chez = match t.usage { Usage::Manoir => "au manoir", Usage::Taverne => "à la taverne", Usage::Forge => "à la forge", Usage::Atelier => "à l'atelier", _ => "dans une maison" };
-        if !self.alea.pct(chance.clamp(10, 90)) {
+        self.pratiquer(moi, Savoir::Discretion, 160);
+        if !self.alea.pct(chance.clamp(10, 92)) {
             let e = self.w.voler(moi, l, chez, &dedans, true);
             self.noter("Une planche craque. Une chandelle s'allume. « Au voleur ! »".into());
             self.commettre(e, 8);
@@ -106,7 +107,7 @@ impl Bulle {
             }
             _ => {}
         }
-        let vu = !butin.is_empty() && self.alea.pct(15);
+        let vu = !butin.is_empty() && self.alea.pct(20 - self.w.savoir(moi, Savoir::Discretion) / 6);
         if butin.is_empty() { return self.noter("Une marmite, des sabots, une odeur de soupe. Rien à prendre.".into()); }
         let e = self.w.voler(moi, l, chez, &dedans, vu);
         self.noter(format!("Tu ressors comme une ombre, avec : {}.", butin.join(", ")));
@@ -201,7 +202,7 @@ impl Bulle {
         let n = self.w.prix_de_sa_tete(self.moi);
         if n < AFFICHE || self.w.lieux[self.lieu].hameau.is_some() { return; }
         let h = self.heure().0;
-        let chance = (20 + n as i32).min(75) / if (7..20).contains(&h) { 1 } else { 4 };
+        let chance = ((20 + n as i32).min(75) - self.w.savoir(self.moi, Savoir::Discretion) / 3).max(5) / if (7..20).contains(&h) { 1 } else { 4 };
         if !self.alea.pct(chance) { return; }
         let e = self.w.tete.map_or(0, |t| t.evt);
         self.noter("Un garde te regarde deux fois.".into());

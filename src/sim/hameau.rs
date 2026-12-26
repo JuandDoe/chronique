@@ -115,7 +115,7 @@ impl Monde {
     pub(super) fn moisson_du_hameau(&self, l: Lid) -> i64 {
         let x = &self.lieux[l];
         let Some(h) = &x.hameau else { return 0 };
-        h.compte(Edifice::Champ).min(self.bras(l).div_ceil(2)) as i64 * x.fertilite as i64 / 5
+        h.compte(Edifice::Champ).min(self.bras(l).div_ceil(2)) as i64 * x.fertilite as i64 / 5 * (100 + self.savoir(h.maitre, Savoir::Champs) as i64 * 3 / 10) / 100
     }
 
     /// Avant l'hiver : le grain en trop part au village, et l'on compte ce qu'ont laissé les voyageurs et les clients.

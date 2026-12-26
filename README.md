@@ -77,6 +77,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **Survivre.** Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Les champs paient selon la saison : de quoi vivre, pas de quoi s'équiper. Pour cela, il y a les primes de la taverne contre les brigands des routes.
 
+**Apprendre.** Forge, soins, champs, discrétion : on progresse en le faisant, ou en payant une journée auprès de quelqu'un qui sait. Un bon forgeron tire une épée de deux ballots de fer, un bon soigneur remet la bande sur pied plus vite, un bon paysan gagne mieux et fait mieux rendre son hameau, et une porte cède sans bruit à qui a l'habitude. Tes compagnons ont leurs savoirs, et les mettent à ton service.
+
 **Se battre.** Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Un membre frappé une fois de trop est perdu pour de bon, à moins de t'en faire tailler un de bois ou de fer. Après ta mort, `R` te fait reprendre la vie d'un compagnon présent, d'un héritier, ou d'un autre inconnu dans le même monde.
 
 **Perdre.** Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.

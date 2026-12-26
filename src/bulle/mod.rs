@@ -13,6 +13,7 @@ pub mod defaites;
 pub mod don;
 pub mod foyer;
 pub mod hameau;
+pub mod metiers;
 pub mod partie;
 pub mod plan;
 pub mod hors_la_loi;
@@ -511,7 +512,7 @@ impl Bulle {
                 let n = self.corps[j].mots - 1;
                 let t = self.tenir_parole(q).unwrap_or_else(|| self.dire(q, n));
                 let mut demande = self.demander(q, n);
-                for v in [self.courtiser(q), self.parler_du_don(q), self.inviter(q), self.poster(q), (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none()).then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))])].into_iter().flatten() { demande.get_or_insert_default().1.extend(v); }
+                for v in [self.courtiser(q), self.parler_du_don(q), self.inviter(q), self.poster(q), self.enseigner(q), (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none()).then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))])].into_iter().flatten() { demande.get_or_insert_default().1.extend(v); }
                 if let Some((mots, choix)) = demande { return self.proposer(self.w.nom(q), format!("{t}\n{mots}"), choix); }
                 t
             }
@@ -563,6 +564,7 @@ impl Bulle {
         let a = w.age(q);
         v.push(format!("{}, {a} an{}", majuscule(if a < 13 { "enfant" } else { pl.metier(q) }), if a > 1 { "s" } else { "" }));
         if let Some(c) = self.corps_de(q).filter(|_| w.adulte(q)) { v.push(format!("Armes {}, {}", x.traits.armes, c.arme.nom())); if c.armure != Armure::Rien { v.push(majuscule(c.armure.nom())); } }
+        v.extend(self.savoirs_de(q));
         match self.faim(q) { 0 => {} 1 => v.push("A faim".into()), _ => v.push(format!("Affamé{e}")) }
         if q != self.moi { v.extend(self.corps_de(q).and_then(|c| c.sante.plaies())); }
         if let Some(m) = self.corps_de(q).map(|c| c.sante.marques()).filter(|m| !m.is_empty()) { v.push(majuscule(&m)); }

@@ -204,6 +204,15 @@ pub struct Visite {
     pub evt: Eid,
 }
 
+/// Ce qui s'apprend en le faisant.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Savoir { Forge, Soins, Champs, Discretion }
+
+impl Savoir {
+    pub const TOUS: [Savoir; 4] = [Savoir::Forge, Savoir::Soins, Savoir::Champs, Savoir::Discretion];
+    pub fn nom(self) -> &'static str { match self { Savoir::Forge => "forge", Savoir::Soins => "soins", Savoir::Champs => "champs", Savoir::Discretion => "discrétion" } }
+}
+
 pub struct Personne {
     pub prenom: String,
     pub famille: Fid,
@@ -225,6 +234,8 @@ pub struct Personne {
     pub metier: Metier,
     pub maison: Option<Mid>,
     pub traits: Traits,
+    /// La pratique de chaque savoir, en centièmes, en plus de ce que donne le métier.
+    pub savoirs: [i32; 4],
     /// Allèles du don (0, 1 ou 2). Il ne s'éveille qu'avec deux.
     pub genes: u8,
     pub don: Don,
@@ -541,6 +552,12 @@ impl Monde {
     /// La maison à qui la personne doit obéissance.
     pub fn suzerain(&self, p: Pid) -> Mid {
         self.personnes[p].maison.unwrap_or(self.lieux[self.personnes[p].lieu].proprietaire)
+    }
+    /// De 0 à 100 : le métier donne une base, la pratique fait le reste.
+    pub fn savoir(&self, p: Pid, s: Savoir) -> i32 {
+        let q = &self.personnes[p];
+        let base = match (s, q.metier) { (Savoir::Forge, Metier::Artisan) | (Savoir::Soins, Metier::Pretre) => 50, (Savoir::Champs, Metier::Paysan) => 40, (Savoir::Discretion, _) => q.traits.ruse / 6, _ => 0 };
+        (base + q.savoirs[s as usize] / 100).clamp(0, 100)
     }
     pub fn solde(&self, b: Bourse) -> i64 {
         match b {

@@ -314,7 +314,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (10, 16978735733339057031);
+    const TEMOIN: (u32, u64) = (10, 3934468298534972324);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1164,4 +1164,56 @@ fn on_passe_hors_la_loi() {
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..12 { s[i] += n[i]; } }
     eprintln!("détroussés, vols, mises à prix, chasseurs, ralliés, prix max, bande, caché, terrés, livrés, soldés, morts : {s:?}");
     assert!(s[0] > 10 && s[1] > 10 && s[2] > 3 && s[3] > 3 && s[4] > 3 && s[7] > 0 && s[9] > 0 && s[10] > 0);
+}
+
+/// On apprend en faisant : le soufflet, une leçon, puis une épée tirée de deux ballots de fer.
+#[test]
+fn un_metier_s_apprend() {
+    let fils: Vec<_> = (1..=6).map(|g| std::thread::spawn(move || {
+        let jouer = || {
+            let w = monde(g, 40);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            let moi = b.moi;
+            for m in 0..b.w.maisons.len() { if b.w.personnes[moi].or < 150 { b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 60); } }
+            let depart = Savoir::TOUS.map(|s| b.w.savoir(moi, s));
+            let (mut lecons, mut fabriques, mut rates) = (0, 0, 0);
+            for t in 0..JOUR * 45 {
+                if !b.w.vivant(moi) { break; }
+                if t % 60 == 0 && !captif(&mut b) && !b.a_terre(moi) {
+                    let c = b.corps_de(moi).unwrap().clone();
+                    // Le fer ne vient pas tout seul, mais ce n'est pas ce qu'on éprouve ici.
+                    if b.commerce.cargaison.get(&Denree::Fer).is_none_or(|n| *n < 4) { b.commerce.cargaison.insert(Denree::Fer, 4); }
+                    if c.en_combat() || c.occupe() {}
+                    else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
+                    else if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                    else if let Some(c) = b.comptoir.clone() {
+                        let k = ["manger", "cotte de mailles, avec", "épée, avec", "marteau, avec", "couteau, avec", "à apprendre : forge", "vendre ton butin", "soufflet"].iter().filter(|m| **m != "manger" || b.faim(moi) > 0).find_map(|m| c.choix.iter().position(|k| k.prix <= b.w.personnes[moi].or && k.mots.contains(m)));
+                        if let Some(k) = k { lecons += c.choix[k].mots.contains("apprendre") as i32; }
+                        let n = b.journal.len();
+                        b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                        for (_, x) in &b.journal[n.min(b.journal.len())..] { fabriques += x.starts_with("C'est fini, et c'est solide") as i32; rates += x.starts_with("Raté") as i32; }
+                    }
+                    else if b.au_travail() {}
+                    else if t % 600 == 0 && b.faim(moi) > 0 { let v = batiment(&b, Usage::Taverne); b.ordonner(Ordre::Entrer(v)); }
+                    else if t % 5400 == 0 && b.heure().0 < 14 { if let Some(q) = b.corps.iter().find(|k| k.dedans.is_none() && b.w.personnes[k.qui].metier == Metier::Artisan && b.w.adulte(k.qui) && b.w.opinion(k.qui, moi) >= 0).map(|k| k.qui) { b.ordonner(Ordre::Parler(q)); } }
+                    else if t % 1800 == 600 && t / JOUR % 4 != 0 { let v = batiment(&b, Usage::Forge); b.ordonner(Ordre::Entrer(v)); }
+                    else if t % 1800 == 1200 && t / JOUR % 4 == 0 { b.ordonner(Ordre::Travailler); }
+                }
+                b.tic();
+            }
+            let w = &b.w;
+            assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+            let fin = Savoir::TOUS.map(|s| w.savoir(moi, s));
+            assert!(fin.iter().zip(&depart).all(|(a, b)| a >= b && *a <= 100));
+            ([fin[0] - depart[0], fin[2] - depart[2], lecons, fabriques, rates], b.empreinte())
+        };
+        let a = jouer();
+        if g < 3 { assert_eq!(a, jouer(), "mêmes ordres, même métier"); }
+        a.0
+    })).collect();
+    let mut s = [0; 5];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..5 { s[i] += n[i]; } }
+    eprintln!("forge apprise, champs appris, leçons, objets, ratés : {s:?}");
+    assert!(s[0] > 100 && s[1] > 20 && s[2] > 0 && s[3] > 5 && s[4] > 0);
 }

@@ -151,7 +151,8 @@ impl Bulle {
             }
             Offre::Evader => {
                 let nuit = !(6..21).contains(&self.heure().0);
-                let chance = 20 + self.w.personnes[moi].traits.ruse / 2 + 20 * nuit as i32;
+                let chance = 20 + self.w.personnes[moi].traits.ruse / 3 + self.w.savoir(moi, Savoir::Discretion) / 2 + 20 * nuit as i32;
+                self.pratiquer(moi, Savoir::Discretion, 180);
                 if !self.alea.pct(chance) {
                     if let Some(i) = self.indice(moi) { let c = &mut self.corps[i]; c.sante.meurtrir(12); c.touche = self.tic; }
                     if let Some(k) = &mut self.captif { k.mois += 2; }

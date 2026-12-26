@@ -9,14 +9,12 @@ pub enum Objet { Arme(Arme), Armure(Armure) }
 
 impl Objet {
     pub fn nom(self) -> &'static str { match self { Objet::Arme(a) => a.nom(), Objet::Armure(a) => a.nom() } }
-    fn prix(self) -> i64 {
+    pub(super) fn prix(self) -> i64 {
         match self {
             Objet::Arme(a) => match a { Arme::Poings => 0, Arme::Gourdin => 3, Arme::Couteau => 8, Arme::Fourche => 12, Arme::Marteau => 15, Arme::Epee => 45 },
             Objet::Armure(a) => match a { Armure::Rien => 0, Armure::Cuir => 22, Armure::Mailles => 75 },
         }
     }
-    /// Un marchand ne donne que le tiers.
-    fn reprise(self) -> i64 { (self.prix() / 3).max(1) }
 }
 
 /// Ce qu'on peut choisir à un comptoir.
@@ -26,6 +24,7 @@ pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule,
     Forcer(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
+    Etudier(Pid, Savoir), Fabriquer(usize),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
@@ -160,12 +159,13 @@ impl Bulle {
             Usage::Camp => v = self.choix_du_camp(),
             Usage::Logis => {}
         }
+        if matches!(usage, Usage::Forge | Usage::Atelier) { v.extend(self.ouvrages_possibles(usage)); }
         // Le bois à l'atelier, le fer à la forge.
         if let Some(s) = self.corps_de(self.moi).map(|c| c.sante.clone()) {
             for m in MEMBRES.into_iter().filter(|&m| s.perdu(m) && usage == if m.jambe() { Usage::Atelier } else { Usage::Forge }) { v.push((format!("faire tailler : {} de {}", m.nom(), if m.jambe() { "bois" } else { "fer" }), 14, Offre::Greffer(m))); }
         }
         if matches!(usage, Usage::Forge | Usage::Atelier) && !self.sac.is_empty() {
-            let n: i64 = self.sac.iter().map(|o| o.reprise()).sum();
+            let n: i64 = self.sac.iter().map(|&o| self.reprise(o)).sum();
             v.push((format!("vendre ton butin ({}) pour {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "), pieces(n)), 0, Offre::Vendre));
         }
         self.proposer(match hote { Some(q) => format!("{titre} : {}", self.w.nom(q)), None => titre.into() }, mots, v);
@@ -205,6 +205,7 @@ impl Bulle {
             Offre::Foudroyer(_) | Offre::Refermer(_) | Offre::Rendre(..) | Offre::Maudire => self.user_du_don(k.offre),
             Offre::Marche(_) | Offre::Charger(_) | Offre::Ceder(_) | Offre::Mule => self.commercer(k.offre, k.prix),
             Offre::Forcer(_) | Offre::Camper | Offre::Enterrer | Offre::Deterrer | Offre::Chasser | Offre::Terrer | Offre::Rallier(_) | Offre::Laver => self.vivre_en_marge(k.offre, k.prix),
+            Offre::Etudier(..) | Offre::Fabriquer(_) => self.exercer(k.offre, k.prix),
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
             Offre::Loger(q) => self.loger(q, k.prix),
@@ -219,7 +220,7 @@ impl Bulle {
             }
             Offre::Vendre => {
                 let mut n = 0;
-                for o in std::mem::take(&mut self.sac) { n += self.w.payer(ici, Bourse::Personne(moi), o.reprise()); }
+                for o in std::mem::take(&mut self.sac) { let k = self.reprise(o); n += self.w.payer(ici, Bourse::Personne(moi), k); }
                 self.noter(format!("Tu vends ton butin : {}.", pieces(n)));
             }
             Offre::Forger => self.travailler(i, true),
@@ -299,7 +300,10 @@ impl Bulle {
         t.fait += 1;
         self.labeur = Some(t);
         if let Poste::Chantier(k) = t.poste { if t.fait.is_multiple_of(HEURE) { self.bucher(k); } return; }
-        if !t.fait.is_multiple_of(duree * HEURE) { return; }
+        let savoir = if t.poste == Poste::Forge { Savoir::Forge } else { Savoir::Champs };
+        if t.fait.is_multiple_of(HEURE) { self.pratiquer(self.moi, savoir, 22); }
+        if t.fait < self.a_son_rythme(duree * HEURE, savoir) { return; }
+        if let Some(l) = &mut self.labeur { l.fait = 0; }
         if self.w.lieux[self.lieu].or <= 5 || self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(self.moi), 1) == 0 {
             (self.labeur, self.corps[i].dedans) = (None, None);
             return self.noter("Le village n'a plus de quoi te payer.".into());

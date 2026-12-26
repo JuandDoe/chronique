@@ -217,7 +217,7 @@ impl Monde {
         self.personnes.push(Personne {
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
-            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits,
+            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 4],
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
             croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,
@@ -319,6 +319,7 @@ impl Monde {
         self.personnes[p].metier = Metier::Paysan;
         // Un inconnu n'a jamais appris à se battre. Cela viendra, à force de coups.
         self.personnes[p].traits.armes = 15;
+        self.personnes[p].savoirs[Savoir::Champs as usize] = -3000;
         self.joueur = Some(p);
         self.visites.clear();
         p
