@@ -6,6 +6,7 @@
 
 use crate::export::{graphe, Pages, Plume};
 use crate::modele::*;
+use crate::observatoire::Observatoire;
 use crate::sim;
 use std::fs::{self, File, TryLockError};
 use std::io;
@@ -17,6 +18,8 @@ const PRIVE: &str = ".chronique";
 
 pub struct Vivant {
     pub w: Monde,
+    /// Tout ce que la carte a besoin de savoir du passé.
+    pub vue: Observatoire,
     pub dossier: PathBuf,
     /// Ce que le programme a écrit et qui est encore sur le disque.
     ecrites: Pages,
@@ -99,19 +102,20 @@ impl Vivant {
         if population.is_some_and(|p| p != e.population) { return Err(format!("« {nom} » a été créé avec --population {}.", e.population)); }
 
         let mut w = sim::creer(Config { graine, annees: 0, population: e.population });
-        w.avancer(e.mois);
+        let mut vue = Observatoire::new(&w);
+        vue.avancer(&mut w, e.mois);
         if !neuf && empreinte(&w) != e.empreinte { return Err(autres_regles); }
         // Avant le premier mois, rien n'est encore écrit.
         let mut ecrites = if e.mois > 0 { pages(&w) } else { Pages::new() };
         if e.vise > e.mois {
             // Coupé en plein pas : seul le disque sait ce qui a été écrit.
-            w.avancer(e.vise - e.mois);
+            vue.avancer(&mut w, e.vise - e.mois);
             ecrites.append(&mut pages(&w));
             for (chemin, t) in ecrites.iter_mut() { *t = fs::read_to_string(dossier.join(chemin)).unwrap_or_default(); }
         }
         ecrites.retain(|chemin, _| dossier.join(chemin).exists());
 
-        let mut v = Vivant { w, dossier: dossier.into(), ecrites, _verrou: verrou };
+        let mut v = Vivant { w, vue, dossier: dossier.into(), ecrites, _verrou: verrou };
         if neuf {
             v.noter(0, 0).map_err(io)?;
             fs::create_dir_all(dossier.join(".obsidian")).map_err(io)?;
@@ -127,7 +131,7 @@ impl Vivant {
     /// Joue `n` mois, puis met le dossier à jour. Rend le nombre de fichiers touchés.
     pub fn avancer(&mut self, n: i32) -> io::Result<usize> {
         self.noter(self.w.joues, self.w.joues + n)?;
-        self.w.avancer(n);
+        self.vue.avancer(&mut self.w, n);
         let touches = self.publier()?;
         self.noter(self.w.joues, self.w.joues)?;
         Ok(touches)

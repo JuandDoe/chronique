@@ -37,7 +37,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
 | `src/export.rs` | les pages markdown, la recherche des récits |
 | `src/vivant.rs` | le mode vivant : tenir le dossier à jour, reprendre |
-| `src/observatoire.rs`, `.html` | la page web : `.rs` note ce qui change chaque mois, `.html` l'affiche |
+| `src/observatoire.rs`, `.html` | la carte : `.rs` note ce qui change chaque mois, `.html` l'affiche, en direct ou dans un fichier |
+| `src/serveur.rs` | le serveur local de la carte en direct ; `Jeu`, dans `main.rs`, lui répond |
 | `src/base.rs` | l'export SQLite |
 
 ## Travailler

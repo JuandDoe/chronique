@@ -28,7 +28,12 @@ Le dossier `monde-10` apparaît. Dans Obsidian : « Ouvrir un dossier comme coff
 cargo run --release -- vivre --graine 10
 ```
 
-Le dossier `monde-10-vivant` apparaît et change au fil des mois. Dans Obsidian, ouvre-le comme coffre et garde `En direct.md` sous les yeux. Dans le terminal, tape une commande puis Entrée :
+Le monde se regarde de deux façons, en même temps si tu veux :
+
+- **La carte en direct**, à l'adresse affichée dans le terminal, en général http://localhost:8010. Elle ne quitte pas ta machine. Pause, vitesse et sauts se règlent aussi depuis la page. On peut remonter dans le passé pendant que le monde continue, puis « Revenir au direct ».
+- **Le dossier `monde-10-vivant`**, à ouvrir comme coffre dans Obsidian. Garde `En direct.md` sous les yeux.
+
+Dans le terminal, tape une commande puis Entrée :
 
 | Commande | Effet |
 |---|---|
@@ -44,7 +49,11 @@ Relancer la même commande reprend où l'on s'était arrêté, même après un `
 
 ## Voir la carte
 
-Dans Obsidian, la carte du monde est en haut de `Accueil.md`, et suit le temps en mode vivant. Pour la voir s'animer, il y a l'observatoire. Chaque maison porte la même couleur sur les deux.
+- **En direct** : la carte animée du mode vivant, ci-dessus.
+- **Une histoire entière, dans un seul fichier** : l'observatoire, ci-dessous.
+- **Dans Obsidian** : une carte simple en haut de `Accueil.md`.
+
+Chaque maison porte la même couleur partout.
 
 ### L'observatoire
 
@@ -53,7 +62,7 @@ cargo run --release -- observer --graine 10
 xdg-open observatoire-10.html
 ```
 
-Une page à ouvrir dans le navigateur, sans connexion : la carte vit, les territoires changent de couleur, les batailles s'allument, et le temps défile dans les deux sens.
+La même carte, dans une page à garder ou à partager. Les territoires changent de couleur, les batailles s'allument, et le temps défile dans les deux sens.
 
 - **Suivre quelqu'un** : clique sur un point de la carte ou sur un nom, ou cherche-le. Le panneau raconte sa vie jusqu'à la date affichée.
 - **Comprendre** : clique sur un événement pour le lire et remonter à ses causes.

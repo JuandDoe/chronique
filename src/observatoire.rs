@@ -4,7 +4,6 @@
 
 use crate::export::{couleurs, Plume};
 use crate::modele::*;
-use crate::sim;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -26,8 +25,8 @@ struct Vie {
     but: Suivi<(char, Option<Pid>)>,
 }
 
+#[derive(Default)]
 pub struct Observatoire {
-    pub w: Monde,
     vies: Vec<Vie>,
     pub terres: Vec<Suivi<Mid>>,
     pub trone: Suivi<Mid>,
@@ -40,20 +39,23 @@ fn noter<T: PartialEq>(v: &mut Suivi<T>, d: Date, x: T) {
 }
 
 impl Observatoire {
-    pub fn observer(cfg: Config) -> Observatoire {
-        let mois = cfg.annees * 12;
-        let w = sim::creer(cfg);
-        let mut o = Observatoire { vies: vec![], terres: w.lieux.iter().map(|_| vec![]).collect(), trone: vec![], guerres: vec![], w };
-        o.regarder();
-        for _ in 0..mois {
-            o.w.avancer(1);
-            o.regarder();
-        }
+    pub fn new(w: &Monde) -> Observatoire {
+        let mut o = Observatoire::default();
+        o.regarder(w);
         o
     }
 
-    fn regarder(&mut self) {
-        let (w, d) = (&self.w, self.w.date);
+    /// Joue `n` mois en regardant chacun d'eux.
+    pub fn avancer(&mut self, w: &mut Monde, n: i32) {
+        for _ in 0..n {
+            w.avancer(1);
+            self.regarder(w);
+        }
+    }
+
+    fn regarder(&mut self, w: &Monde) {
+        let d = w.date;
+        self.terres.resize_with(w.lieux.len(), Vec::new);
         let connus = self.vies.len();
         self.vies.resize_with(w.personnes.len(), Vie::default);
         for p in w.vivants.iter().copied().filter(|&p| p < connus).chain(connus..w.personnes.len()) {
@@ -78,25 +80,29 @@ impl Observatoire {
         }
     }
 
-    pub fn page(&self) -> String {
+    /// La page entière. En direct, `etat` dit où en est la boucle de jeu, et la page demandera la suite.
+    pub fn page(&self, w: &Monde, etat: Option<&str>) -> String {
         let (avant, apres) = PAGE.split_once("/*DONNEES*/").expect("repère dans la page");
-        format!("{MARQUE}\n{avant}{}{apres}", self.json())
+        format!("{MARQUE}\n{avant}{}{apres}", self.donnees(w, None, etat))
     }
 
-    pub fn ecrire(&self, fichier: &Path) -> Result<usize, String> {
+    pub fn ecrire(&self, w: &Monde, fichier: &Path) -> Result<usize, String> {
         libre(fichier)?;
-        let page = self.page();
+        let page = self.page(w, None);
         fs::write(fichier, &page).map_err(|e| format!("Écriture impossible : {e}"))?;
         Ok(page.len())
     }
 
-    fn json(&self) -> String {
-        let w = &self.w;
-        let pl = Plume::new(w);
-        let teintes = couleurs(w);
+    /// Tout le monde, ou seulement ce qui a changé après une date et un nombre d'événements déjà connus.
+    pub fn donnees(&self, w: &Monde, connu: Option<(Date, usize)>, etat: Option<&str>) -> String {
         let id = |x: Option<usize>| x.map_or("-1".into(), |v| v.to_string());
         let date = |x: Option<Date>| x.map_or("null".into(), |v| v.to_string());
-        let mut o = format!("{{\"graine\":\"{}\",\"debut\":{},\"fin\":{}", w.cfg.graine, AN_DEBUT * 12, w.date);
+        let mut o = format!("{{\"graine\":\"{0}\",\"id\":\"{0}-{1}-{2}\",\"debut\":{3},\"fin\":{4}", w.cfg.graine, w.cfg.population, env!("CARGO_PKG_VERSION"), AN_DEBUT * 12, w.date);
+        if let Some(e) = etat { let _ = write!(o, ",\"etat\":{e}"); }
+        if connu.is_some_and(|(d, _)| d >= w.date) { return o + "}"; }
+        let (depuis, deja) = connu.unwrap_or((Date::MIN, 0));
+        let pl = Plume::new(w);
+        let teintes = couleurs(w);
         let _ = write!(o, ",\"trone\":{}", suivi(&self.trone, |m| m.to_string()));
         let _ = write!(o, ",\"lieux\":{}", liste(w.lieux.iter().enumerate(), |(i, l)| format!("{{\"n\":{},\"x\":{},\"y\":{},\"t\":\"{:?}\",\"v\":{:?},\"p\":{}}}",
             texte(&l.nom), l.x, l.y, l.terrain, l.voisins, suivi(&self.terres[i], |m| m.to_string()))));
@@ -105,13 +111,19 @@ impl Observatoire {
         let _ = write!(o, ",\"guerres\":{}", liste(w.guerres.iter().zip(&self.guerres), |(g, (camps, fin))| format!("{{\"n\":{},\"d\":{},\"f\":{},\"c\":{}}}",
             texte(&g.nom), g.debut, date(*fin), suivi(camps, |c| format!("{c:?}")))));
         // Des tableaux plutôt que des objets : il y en a des milliers.
-        let _ = write!(o, ",\"gens\":{}", liste(w.personnes.iter().enumerate(), |(i, p)| {
+        let change = |i: usize| {
             let v = &self.vies[i];
-            format!("[{},{},{},{},{},{},{},{},{},{},{},{}]", texte(&w.nom(i)), w.femme(i) as u8, p.naissance, date(p.mort), texte(&pl.texte(&p.cause_mort, false)),
+            fn neuf<T>(s: &Suivi<T>, d: Date) -> bool { s.last().is_some_and(|x| x.0 > d) }
+            neuf(&v.lieu, depuis) || neuf(&v.maison, depuis) || neuf(&v.conjoint, depuis) || neuf(&v.but, depuis) || w.personnes[i].mort.is_some_and(|m| m > depuis)
+        };
+        let _ = write!(o, ",\"gens\":{}", liste((0..w.personnes.len()).filter(|&i| change(i)), |i| {
+            let (p, v) = (&w.personnes[i], &self.vies[i]);
+            format!("[{i},{},{},{},{},{},{},{},{},{},{},{},{}]", texte(&w.nom(i)), w.femme(i) as u8, p.naissance, date(p.mort), texte(&pl.texte(&p.cause_mort, false)),
                 texte(pl.metier(i)), id(p.pere), id(p.mere), suivi(&v.lieu, |l| l.to_string()), suivi(&v.maison, |m| id(*m)), suivi(&v.conjoint, |c| id(*c)),
                 suivi(&v.but, |(k, x)| format!("[\"{k}\",{}]", id(*x))))
         }));
-        let _ = write!(o, ",\"evts\":{}", liste(w.evts.iter().enumerate(), |(i, e)| {
+        let _ = write!(o, ",\"evts\":{}", liste(deja..w.evts.len(), |i| {
+            let e = &w.evts[i];
             let mut ac: Vec<Pid> = vec![];
             for &(_, p) in &e.acteurs { if !ac.contains(&p) { ac.push(p); } }
             format!("[{},\"{:?}\",{},{},{},{},{ac:?},{:?}]", e.date, e.genre, e.lieu, e.poids, texte(&pl.titre(i)),

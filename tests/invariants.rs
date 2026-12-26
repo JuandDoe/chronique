@@ -2,9 +2,12 @@
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::{couleurs, Plume}, modele::*, observatoire::{self, Observatoire}, sim, vivant::{empreinte, Vivant}};
+use chronique::{export::{couleurs, Plume}, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande}, sim, vivant::{empreinte, Vivant}};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::channel;
 
 fn monde(graine: u64, annees: i32, population: usize) -> Monde {
     let mut w = sim::creer(Config { graine, annees, population });
@@ -305,25 +308,54 @@ fn le_readme_connait_toutes_les_options() {
 
 #[test]
 fn l_observatoire_regarde_sans_toucher() {
-    let o = Observatoire::observer(Config { graine: 10, annees: 200, population: 500 });
-    assert_eq!(empreinte(&o.w), empreinte(&monde(10, 200, 500)), "observer a changé l'histoire");
-    for (l, t) in o.w.lieux.iter().zip(&o.terres) { assert_eq!(t.last().unwrap().1, l.proprietaire); }
+    let observer = || {
+        let mut w = sim::creer(Config { graine: 10, annees: 200, population: 500 });
+        let mut o = Observatoire::new(&w);
+        o.avancer(&mut w, 2400);
+        (o, w)
+    };
+    let (o, w) = observer();
+    assert_eq!(empreinte(&w), empreinte(&monde(10, 200, 500)), "observer a changé l'histoire");
+    for (l, t) in w.lieux.iter().zip(&o.terres) { assert_eq!(t.last().unwrap().1, l.proprietaire); }
     assert!(o.terres.iter().any(|t| t.len() > 1), "aucune terre n'a changé de main");
-    assert_eq!(o.trone.last().unwrap().1, o.w.trone);
-    let page = o.page();
+    assert_eq!(o.trone.last().unwrap().1, w.trone);
+    let page = o.page(&w, None);
     // Les deux cartes parlent des mêmes couleurs, et les maisons vivantes ne se confondent pas.
-    let (teintes, svg) = (couleurs(&o.w), Plume::new(&o.w).pages()["lieux/carte.svg"].clone());
-    let vives: Vec<&String> = (0..teintes.len()).filter(|&m| o.w.active(m)).map(|m| &teintes[m]).collect();
+    let (teintes, svg) = (couleurs(&w), Plume::new(&w).pages()["lieux/carte.svg"].clone());
+    let vives: Vec<&String> = (0..teintes.len()).filter(|&m| w.active(m)).map(|m| &teintes[m]).collect();
     assert_eq!(vives.iter().collect::<HashSet<_>>().len(), vives.len());
     assert!(vives.iter().all(|c| page.contains(*c) && svg.contains(*c)));
     let json = page.split_once("application/json\">").unwrap().1.split_once("</script>").unwrap().0;
     assert!(json.starts_with('{') && json.ends_with('}') && !json.contains('<') && !json.contains("{p:"), "données mal protégées");
-    assert_eq!(page, Observatoire::observer(Config { graine: 10, annees: 200, population: 500 }).page());
+    assert_eq!(page, observer().0.page(&w, None));
     // On remplace un observatoire, jamais le fichier de quelqu'un d'autre.
     let f = essai("observatoire");
     std::fs::write(&f, "à moi").unwrap();
-    assert!(o.ecrire(&f).is_err() && std::fs::read_to_string(&f).unwrap() == "à moi");
+    assert!(o.ecrire(&w, &f).is_err() && std::fs::read_to_string(&f).unwrap() == "à moi");
     std::fs::remove_file(&f).unwrap();
-    assert!(o.ecrire(&f).is_ok() && observatoire::libre(&f).is_ok() && o.ecrire(&f).is_ok());
+    assert!(o.ecrire(&w, &f).is_ok() && observatoire::libre(&f).is_ok() && o.ecrire(&w, &f).is_ok());
     std::fs::remove_file(&f).unwrap();
+}
+
+#[test]
+fn la_carte_en_direct_ne_parle_qu_a_cette_machine() {
+    let (tx, rx) = channel::<Demande>();
+    let port = serveur::ouvrir(tx).unwrap();
+    std::thread::spawn(move || for d in rx { let _ = d.reponse.send(format!("reçu {:?}", d.question)); });
+    let demander = |t: String| {
+        let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        c.write_all(t.as_bytes()).unwrap();
+        let mut r = String::new();
+        c.read_to_string(&mut r).unwrap();
+        r
+    };
+    let hote = format!("Host: localhost:{port}\r\n");
+    assert!(demander(format!("GET / HTTP/1.1\r\n{hote}\r\n")).ends_with("reçu Page"));
+    assert!(demander(format!("GET /suite?depuis=3700&evts=12 HTTP/1.1\r\n{hote}\r\n")).ends_with("reçu Suite(3700, 12)"));
+    assert!(demander(format!("POST /ordre HTTP/1.1\r\n{hote}X-Chronique: 1\r\nContent-Length: 5\r\n\r\npause")).ends_with("reçu Ordre(\"pause\")"));
+    // Un autre site ouvert dans le même navigateur n'a droit à rien.
+    assert!(demander("GET / HTTP/1.1\r\nHost: ailleurs.example\r\n\r\n".into()).starts_with("HTTP/1.1 403"));
+    assert!(demander(format!("POST /ordre HTTP/1.1\r\n{hote}Content-Length: 5\r\n\r\npause")).starts_with("HTTP/1.1 403"));
+    assert!(demander(format!("GET /../etc/passwd HTTP/1.1\r\n{hote}\r\n")).starts_with("HTTP/1.1 404"));
+    assert!(demander(format!("GET /suite?depuis=x HTTP/1.1\r\n{hote}\r\n")).starts_with("HTTP/1.1 400"));
 }

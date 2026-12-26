@@ -26,6 +26,9 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #date { display: flex; align-items: baseline; gap: 16px; padding: 14px 24px 2px; }
 #date strong { font: 400 46px/1 var(--recit); font-variant-numeric: tabular-nums; }
 #date span { color: var(--sourd); }
+#statut { margin-left: auto; font-style: normal; color: var(--sourd); }
+#statut.vif::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--braise); margin-right: 7px; }
+#statut.vif { color: var(--encre); } #statut.perdu { color: var(--braise); }
 #bulle { position: absolute; pointer-events: none; background: var(--releve); border: 1px solid var(--trait); border-radius: 4px; padding: 5px 9px; max-width: 260px; font-size: 13px; }
 #bulle small { display: block; color: var(--sourd); }
 #recentrer { position: absolute; right: 16px; bottom: 16px; background: var(--releve); border: 1px solid var(--trait); border-radius: 4px; padding: 6px 10px; }
@@ -68,7 +71,9 @@ footer { grid-column: 1; background: var(--fond); border-top: 1px solid var(--tr
 #commandes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 #commandes button, select { background: var(--releve); border: 1px solid var(--trait); border-radius: 4px; padding: 6px 12px; }
 #commandes button:hover { background: var(--trait); }
-#jouer { min-width: 84px; text-align: center; font-weight: 600; }
+#commandes button#revenir { border-color: var(--or); color: var(--or); }
+#commandes button:disabled, select:disabled { opacity: .45; cursor: default; }
+#jouer { min-width: 104px; text-align: center; font-weight: 600; }
 #commandes button#jouer { background: var(--encre); color: var(--mer); border-color: var(--encre); }
 #legende { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--sourd); }
 #legende i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
@@ -86,7 +91,7 @@ footer { grid-column: 1; background: var(--fond); border-top: 1px solid var(--tr
 </head>
 <body>
 <main>
-<div id="date"><strong></strong><span></span></div>
+<div id="date"><strong></strong><span></span><em id="statut" hidden></em></div>
 <div id="scene">
   <canvas id="carte" aria-label="Carte du monde"></canvas>
   <div id="bulle" hidden></div>
@@ -98,13 +103,9 @@ footer { grid-column: 1; background: var(--fond); border-top: 1px solid var(--tr
     <button id="jouer"></button>
     <button id="avant" title="Touche P">Grand événement précédent</button>
     <button id="apres" title="Touche N">Suivant</button>
-    <label>Vitesse <select id="vitesse">
-      <option value="1">un mois par seconde</option>
-      <option value="4" selected>4 mois par seconde</option>
-      <option value="12">un an par seconde</option>
-      <option value="36">3 ans par seconde</option>
-      <option value="120">10 ans par seconde</option>
-    </select></label>
+    <label>Vitesse <select id="vitesse"></select></label>
+    <button id="bond" hidden>Sauter 10 ans</button>
+    <button id="revenir" hidden>Revenir au direct</button>
     <div id="legende"></div>
   </div>
   <div id="frise"><canvas></canvas><input type="range" aria-label="Date" step="1"></div>
@@ -125,10 +126,27 @@ const an = d => Math.floor(d / 12);
 const quand = d => MOIS[((d % 12) + 12) % 12] + " " + an(d);
 
 // ---------- Les données, prêtes à lire ----------
-const G = D.gens.map((g, id) => ({ id, nom: g[0], f: g[1], ne: g[2], mort: g[3], cause: g[4], metier: g[5], pere: g[6], mere: g[7], lieu: g[8], maison: g[9], conj: g[10], but: g[11], evts: [], enfants: [] }));
-const E = D.evts.map((e, id) => ({ id, d: e[0], genre: e[1], lieu: e[2], poids: e[3], titre: e[4], texte: e[5].replaceAll("*", ""), qui: e[6], causes: e[7] }));
-for (const e of E) for (const p of e.qui) G[p].evts.push(e.id);
-for (const p of G) for (const x of new Set([p.pere, p.mere])) if (x >= 0) G[x].enfants.push(p.id);
+const G = [], E = [], L = D.lieux, M = [], cles = [];
+let clair = [], grands = [];
+const simple = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Range des données reçues : le monde entier au départ, puis seulement ce qui a changé. */
+function accueillir(s) {
+  D.fin = s.fin; D.trone = s.trone; D.guerres = s.guerres;
+  s.lieux.forEach((l, i) => { L[i].p = l.p; });
+  s.maisons.forEach((m, i) => { M[i] = m; });
+  clair = M.map(m => nuance(m.c, 0.45));
+  const neufs = [];
+  for (const [id, nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but] of s.gens) {
+    if (!G[id]) { G[id] = { id, evts: [], enfants: [] }; cles[id] = simple(nom); neufs.push(id); }
+    Object.assign(G[id], { nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but });
+  }
+  for (const id of neufs) for (const x of new Set([G[id].pere, G[id].mere])) if (x >= 0) G[x].enfants.push(id);
+  for (const [d, genre, lieu, poids, titre, texte, qui, causes] of s.evts) {
+    const e = { id: E.length, d, genre, lieu, poids, titre, texte: texte.replaceAll("*", ""), qui, causes };
+    E.push(e); if (poids >= GRAND) grands.push(e);
+    for (const p of qui) G[p].evts.push(e.id);
+  }
+}
 /** Ce que vaut un suivi à la date d, ou undefined s'il n'a pas commencé. */
 function rang(s, d) { let i = s.length - 1; while (i >= 0 && s[i][0] > d) i--; return i; }
 const val = (s, d) => s[rang(s, d)]?.[1];
@@ -136,12 +154,13 @@ const val = (s, d) => s[rang(s, d)]?.[1];
 function jusque(d) { let a = 0, b = E.length; while (a < b) { const m = (a + b) >> 1; if (E[m].d <= d) a = m + 1; else b = m; } return a; }
 const vit = (p, d) => p.lieu[0][0] <= d && (p.mort === null || d < p.mort);
 
-const M = D.maisons;
 function rvb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
 function nuance(h, x) { const c = x > 0 ? 255 : 0; return "#" + rvb(h).map(v => Math.round(v + (c - v) * Math.abs(x)).toString(16).padStart(2, "0")).join(""); }
-const clair = M.map(m => nuance(m.c, 0.45));
+accueillir(D);
 
 // ---------- L'état de la page ----------
+const EN_DIRECT = !!D.etat;
+let direct = false, etat = D.etat, recu = 0, perdu = false;
 let t = D.debut, mois = -1, joue = false, vitesse = 4, suivi = null;
 let presents = [], proprio = [], dernierEclat = 0;
 const eclats = [], ouverts = new Set();
@@ -149,7 +168,6 @@ const eclats = [], ouverts = new Set();
 // ---------- La carte ----------
 const cv = $("#carte"), cx = cv.getContext("2d");
 const MARGE = 170;
-const L = D.lieux;
 const x0 = Math.min(...L.map(l => l.x)) - MARGE, y0 = Math.min(...L.map(l => l.y)) - MARGE;
 const large = Math.max(...L.map(l => l.x)) + MARGE - x0, haut = Math.max(...L.map(l => l.y)) + MARGE - y0;
 let vue = { x: 0, y: 0, z: 1 }, fit = 1, W = 0, H = 0;
@@ -321,7 +339,7 @@ function dessiner(ms) {
 // ---------- Le temps ----------
 const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function aller(d, saut) {
-  t = Math.min(D.fin, Math.max(D.debut, d));
+  t = Math.min(D.fin + (direct ? 0.99 : 0), Math.max(D.debut, d));
   const m = Math.floor(t);
   if (m === mois) return;
   const avant = saut || m < mois ? m - 1 : mois;
@@ -340,20 +358,60 @@ function aller(d, saut) {
   curseur.setAttribute("aria-valuetext", quand(m));
   panneau();
 }
-function jouer(oui) { joue = oui; if (oui && t >= D.fin) aller(D.debut, true); $("#jouer").textContent = oui ? "Pause" : "Lecture"; }
+/** Va à une date choisie par le lecteur : dans le passé, ou tout au bout pour retrouver le direct. */
+function voyager(d) { direct = EN_DIRECT && d >= D.fin; if (direct) joue = false; aller(d, true); boutons(); }
+function jouer(oui) { joue = oui; if (oui && t >= D.fin) aller(D.debut, true); boutons(); }
 let derniere = 0;
 function image(ms) {
   const dt = Math.min(0.1, (ms - derniere) / 1000); derniere = ms;
-  if (joue) { aller(t + dt * vitesse); if (t >= D.fin) jouer(false); }
+  // En direct, le mois en cours s'écoule au rythme du programme : les voyageurs avancent sans à-coups.
+  if (direct) { if (!etat.pause && !perdu) aller(D.fin + Math.min(0.99, (ms - recu) / etat.ms)); }
+  else if (joue) { aller(t + dt * vitesse); if (t >= D.fin) EN_DIRECT ? voyager(D.fin) : jouer(false); }
   dessiner(ms);
   requestAnimationFrame(image);
 }
-const grands = E.filter(e => e.poids >= GRAND);
 function sauter(sens) {
   const e = sens > 0 ? grands.find(e => e.d > mois) : grands.findLast(e => e.d < mois);
-  if (e) { jouer(false); suivi === null && ouvrirSeul(e.id); aller(e.d, true); }
+  if (e) { joue = false; suivi === null && ouvrirSeul(e.id); voyager(e.d); }
 }
 function ouvrirSeul(id) { ouverts.clear(); ouverts.add(id); }
+
+// ---------- Le direct ----------
+const VITESSES = [[1, "un mois par seconde"], [4, "4 mois par seconde"], [12, "un an par seconde"], [36, "3 ans par seconde"], [120, "10 ans par seconde"]];
+let choix = "";
+/** Accorde les commandes à ce qu'on regarde : le monde qui vit, ou son passé. */
+function boutons() {
+  $("#jouer").textContent = direct ? (etat.pause ? "Reprendre" : "Pause") : joue ? "Pause" : "Lecture";
+  $("#jouer").title = direct ? "Agit sur le monde, donc aussi sur le dossier Obsidian" : "";
+  $("#jouer").disabled = $("#bond").disabled = $("#vitesse").disabled = direct && perdu;
+  $("#bond").hidden = !direct; $("#revenir").hidden = !EN_DIRECT || direct;
+  const v = $("#vitesse"), voulu = direct ? "monde" : "relecture";
+  if (choix !== voulu) { choix = voulu; v.replaceChildren(...(direct ? etat.rythmes.map((n, i) => [i, n]) : VITESSES).map(([value, n]) => el("option", { value }, n))); }
+  if (document.activeElement !== v || !direct) v.value = direct ? etat.r : vitesse;
+  if (EN_DIRECT) {
+    const n = $("#statut"); n.hidden = false; n.className = perdu ? "perdu" : direct && !etat.pause ? "vif" : "";
+    n.textContent = perdu ? "Le programme est arrêté. Le passé reste lisible ; relance-le pour continuer." : direct ? (etat.pause ? "En direct, en pause" : "En direct") : "Dans le passé. Le monde en est à " + quand(D.fin) + ".";
+  }
+}
+async function ordonner(o) {
+  try { etat = await (await fetch("ordre", { method: "POST", headers: { "X-Chronique": "1" }, body: o })).json(); $("#vitesse").blur(); boutons(); } catch { /* l'écoute le dira */ }
+}
+async function ecouter() {
+  for (;;) {
+    try {
+      const r = await fetch("suite?depuis=" + D.fin + "&evts=" + E.length), s = await r.json();
+      // Un autre monde, ou le même recommencé : on repart de zéro.
+      if (s.id !== D.id || s.fin < D.fin) return location.reload();
+      perdu = false; etat = s.etat;
+      if (s.fin > D.fin) {
+        accueillir(s); recu = performance.now(); curseur.max = D.fin; friser();
+        if (direct) aller(D.fin);
+      }
+    } catch { perdu = true; }
+    boutons();
+    await new Promise(f => setTimeout(f, perdu ? 2000 : 300));
+  }
+}
 
 // ---------- Le panneau ----------
 function el(tag, attrs, ...enfants) { const n = document.createElement(tag); Object.assign(n, attrs); n.append(...enfants.filter(x => x !== null && x !== undefined)); return n; }
@@ -379,7 +437,7 @@ function carteEvt(e) {
       (function arbre(x, prof) {
         for (const c of x.causes) {
           if (vus.has(c) || vus.size > 9) continue; vus.add(c);
-          const b = bouton("cause", () => { jouer(false); ouverts.add(c); aller(E[c].d, true); panneau(true); }, an(E[c].d) + " : " + E[c].titre);
+          const b = bouton("cause", () => { joue = false; ouverts.add(c); voyager(E[c].d); panneau(true); }, an(E[c].d) + " : " + E[c].titre);
           b.style.paddingLeft = prof * 14 + "px"; d.append(b);
           if (prof < 3) arbre(E[c], prof + 1);
         }
@@ -438,7 +496,7 @@ function panneau(force) {
 }
 function suivre(p) {
   suivi = p;
-  if (p !== null && !vit(G[p], mois) && G[p].lieu[0][0] > mois) aller(G[p].lieu[0][0], true);
+  if (p !== null && !vit(G[p], mois) && G[p].lieu[0][0] > mois) voyager(G[p].lieu[0][0]);
   panneau(true); $("#panneau").scrollTop = 0;
 }
 
@@ -494,20 +552,21 @@ cv.onpointercancel = ev => { doigts.delete(ev.pointerId); if (!doigts.size) glis
 cv.onpointerleave = () => { $("#bulle").hidden = true; };
 cv.addEventListener("wheel", ev => { ev.preventDefault(); zoomer(Math.exp(-ev.deltaY * 0.0016), ev.offsetX, ev.offsetY); }, { passive: false });
 $("#recentrer").onclick = () => zoomer(0, 0, 0);
-$("#jouer").onclick = () => jouer(!joue);
+$("#jouer").onclick = () => direct ? ordonner(etat.pause ? "reprise" : "pause") : jouer(!joue);
+$("#revenir").onclick = () => voyager(D.fin);
+$("#bond").onclick = () => ordonner("saut 10");
 $("#avant").onclick = () => sauter(-1);
 $("#apres").onclick = () => sauter(1);
-$("#vitesse").onchange = ev => { vitesse = +ev.target.value; };
+$("#vitesse").onchange = ev => { if (direct) ordonner("vitesse " + ev.target.value); else vitesse = +ev.target.value; };
 const curseur = $("#frise input"); curseur.min = D.debut; curseur.max = D.fin;
-curseur.oninput = () => aller(+curseur.value, true);
+curseur.oninput = () => voyager(+curseur.value);
 document.addEventListener("keydown", ev => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || /INPUT|SELECT/.test(ev.target.tagName) && ev.target !== curseur) return;
-  if (ev.key === " " && ev.target.tagName !== "BUTTON") { ev.preventDefault(); jouer(!joue); }
+  if (ev.key === " " && ev.target.tagName !== "BUTTON") { ev.preventDefault(); $("#jouer").click(); }
   else if (ev.key === "n") sauter(1); else if (ev.key === "p") sauter(-1);
   else if (ev.key === "Escape" && suivi !== null) suivre(null);
 });
-const champ = $("#cherche input"), trouves = $("#trouves"), simple = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const cles = G.map(p => simple(p.nom));
+const champ = $("#cherche input"), trouves = $("#trouves");
 champ.oninput = () => {
   const q = simple(champ.value.trim()); trouves.hidden = q.length < 2; if (trouves.hidden) return;
   const r = G.filter(p => cles[p.id].includes(q)).sort((a, b) => vit(b, mois) - vit(a, mois) || b.evts.length - a.evts.length).slice(0, 8);
@@ -531,9 +590,10 @@ new ResizeObserver(cadrer).observe($("#scene"));
 cadrer();
 // Une adresse comme #an=350&qui=12&pause ouvre la page à cet endroit.
 const ancre = new URLSearchParams(location.hash.slice(1));
-aller(ancre.has("an") ? +ancre.get("an") * 12 : D.debut, true);
+voyager(ancre.has("an") ? +ancre.get("an") * 12 : EN_DIRECT ? D.fin : D.debut);
 if (G[ancre.get("qui")]) suivre(+ancre.get("qui"));
-jouer(!ancre.has("pause") && !calme);
+if (!direct) jouer(!ancre.has("pause") && !calme);
+if (EN_DIRECT) ecouter();
 requestAnimationFrame(image);
 </script>
 </body>

@@ -1,14 +1,14 @@
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::Plume, modele::*, observatoire::{self, Observatoire}, sim, vivant::Vivant};
+use chronique::{export::Plume, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande, Question}, sim, vivant::Vivant};
 use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 const AIDE: &str = "Usage : chronique [options]          raconte une histoire entière d'un coup
-        chronique vivre [options]    fait vivre le monde en direct, ou le reprend
-        chronique observer [options] une page web : la carte qui vit et le temps qui défile
+        chronique vivre [options]    fait vivre le monde en direct, avec sa carte, ou le reprend
+        chronique observer [options] une page web autonome : la carte rejoue toute une histoire
 
   --graine N        même graine, même monde (défaut : 1)
   --annees N        durée de l'histoire (défaut : 200)
@@ -63,51 +63,108 @@ fn base_a_jour(v: &Vivant) {
     let _ = v;
 }
 
+enum Signal {
+    Ligne(String),
+    Web(Demande),
+    /// Plus rien à lire au clavier (Ctrl+D).
+    Fin,
+}
+
+impl From<Demande> for Signal {
+    fn from(d: Demande) -> Signal { Signal::Web(d) }
+}
+
+/// La boucle de jeu. Le terminal et la carte lui donnent les mêmes ordres.
+struct Jeu {
+    v: Vivant,
+    /// Indice dans `RYTHMES`.
+    r: usize,
+    pause: bool,
+    dernier: Instant,
+}
+
+impl Jeu {
+    fn pauser(&mut self, pause: bool) {
+        if pause == self.pause { return; }
+        self.pause = pause;
+        self.dernier = Instant::now();
+        if pause { base_a_jour(&self.v); println!("Pause en {}. Entrée pour reprendre.", date_txt(self.v.w.date)); } else { println!("Le temps reprend."); }
+    }
+
+    fn regler(&mut self, r: usize) {
+        self.r = r.min(RYTHMES.len() - 1);
+        println!("Vitesse : {}{}.", RYTHMES[self.r].2, if self.pause { " (en pause)" } else { "" });
+    }
+
+    fn sauter(&mut self, n: i32) {
+        println!("{n} an{} passe{}…", if n > 1 { "s" } else { "" }, if n > 1 { "nt" } else { "" });
+        pas(&mut self.v, n * 12);
+        if self.pause { base_a_jour(&self.v); }
+        self.dernier = Instant::now();
+        println!("Nous sommes en {}.", date_txt(self.v.w.date));
+    }
+
+    /// Ce que la carte doit savoir de la boucle, en JSON.
+    fn etat(&self) -> String {
+        let noms: Vec<String> = RYTHMES.iter().map(|r| format!("{:?}", r.2)).collect();
+        let (mois, ms, _) = RYTHMES[self.r];
+        format!("{{\"pause\":{},\"r\":{},\"ms\":{},\"rythmes\":[{}]}}", self.pause, self.r, ms / mois as u64, noms.join(","))
+    }
+
+    fn repondre(&mut self, q: Question) -> String {
+        match q {
+            Question::Page => return self.v.vue.page(&self.v.w, Some(&self.etat())),
+            Question::Suite(d, n) => return self.v.vue.donnees(&self.v.w, Some((d, n)), Some(&self.etat())),
+            Question::Ordre(o) => match o.split_once(' ').unwrap_or((&o, "")) {
+                ("pause", _) => self.pauser(true),
+                ("reprise", _) => self.pauser(false),
+                ("vitesse", r) => if let Ok(r) = r.parse() { self.regler(r); },
+                ("saut", n) => if let Some(n) = annees(n) { self.sauter(n); },
+                _ => {}
+            },
+        }
+        self.etat()
+    }
+}
+
+fn annees(s: &str) -> Option<i32> { s.parse().ok().filter(|n| (1..=1000).contains(n)) }
+
 fn vivre(dossier: &Path, graine: u64, population: Option<usize>) {
     let mut v = Vivant::ouvrir(dossier, graine, population).unwrap_or_else(|e| stop(e));
     if v.w.joues == 0 { pas(&mut v, 1); }
-    let mut r = 2;
-    println!("Le monde {graine} vit dans « {} ». Nous sommes en {}, {}.\nOuvre ce dossier dans Obsidian, puis En direct.md.\n\n{TOUCHES}\n", dossier.display(), date_txt(v.w.date), RYTHMES[r].2);
+    let mut j = Jeu { v, r: 2, pause: false, dernier: Instant::now() };
     let (tx, rx) = channel();
+    let carte = match serveur::ouvrir::<Signal>(tx.clone()) {
+        Some(port) => format!("La carte en direct : http://localhost:{port}"),
+        None => "La carte en direct n'a pas pu s'ouvrir : tous ses ports sont pris.".into(),
+    };
+    println!("Le monde {graine} vit dans « {} ». Nous sommes en {}, {}.\n\n{carte}\nDans Obsidian : ouvre ce dossier, puis En direct.md.\n\n{TOUCHES}\n", dossier.display(), date_txt(j.v.w.date), RYTHMES[j.r].2);
     std::thread::spawn(move || {
-        for l in std::io::stdin().lines().map_while(Result::ok) { if tx.send(l).is_err() { return; } }
-        // Fin de l'entrée (Ctrl+D) : le canal se ferme, et l'on quitte.
+        for l in std::io::stdin().lines().map_while(Result::ok) { if tx.send(Signal::Ligne(l)).is_err() { return; } }
+        let _ = tx.send(Signal::Fin);
     });
-    let mut pause = false;
-    let mut dernier = Instant::now();
     loop {
-        let (mois, ms, _) = RYTHMES[r];
-        let ordre = if pause { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) }
-            else { rx.recv_timeout((dernier + Duration::from_millis(ms)).saturating_duration_since(Instant::now())) };
-        let ordre = match ordre {
-            Ok(x) => x,
-            Err(RecvTimeoutError::Timeout) => { dernier = Instant::now(); pas(&mut v, mois); continue; }
-            Err(RecvTimeoutError::Disconnected) => "q".into(),
+        let (mois, ms, _) = RYTHMES[j.r];
+        let signal = if j.pause { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) }
+            else { rx.recv_timeout((j.dernier + Duration::from_millis(ms)).saturating_duration_since(Instant::now())) };
+        let ligne = match signal {
+            Err(RecvTimeoutError::Timeout) => { j.dernier = Instant::now(); pas(&mut j.v, mois); continue; }
+            Ok(Signal::Web(d)) => { let _ = d.reponse.send(j.repondre(d.question)); continue; }
+            Ok(Signal::Ligne(l)) => l,
+            Ok(Signal::Fin) | Err(RecvTimeoutError::Disconnected) => "q".into(),
         };
-        match ordre.trim() {
-            "" | "p" => {
-                pause = !pause;
-                if pause { base_a_jour(&v); println!("Pause en {}. Entrée pour reprendre.", date_txt(v.w.date)); }
-                else { dernier = Instant::now(); println!("Le temps reprend."); }
-            }
-            s @ ("+" | "-") => {
-                r = if s == "+" { (r + 1).min(RYTHMES.len() - 1) } else { r.saturating_sub(1) };
-                println!("Vitesse : {}{}.", RYTHMES[r].2, if pause { " (en pause)" } else { "" });
-            }
+        match ligne.trim() {
+            "" | "p" => j.pauser(!j.pause),
+            "+" => j.regler(j.r + 1),
+            "-" => j.regler(j.r.saturating_sub(1)),
             "q" => {
-                base_a_jour(&v);
-                println!("Arrêt en {}. La même commande reprendra ici.", date_txt(v.w.date));
+                base_a_jour(&j.v);
+                println!("Arrêt en {}. La même commande reprendra ici.", date_txt(j.v.w.date));
                 return;
             }
-            s => match s.parse::<i32>() {
-                Ok(n) if (1..=1000).contains(&n) => {
-                    println!("{n} an{} passe{}…", if n > 1 { "s" } else { "" }, if n > 1 { "nt" } else { "" });
-                    pas(&mut v, n * 12);
-                    if pause { base_a_jour(&v); }
-                    dernier = Instant::now();
-                    println!("Nous sommes en {}.", date_txt(v.w.date));
-                }
-                _ => println!("{TOUCHES}"),
+            s => match annees(s) {
+                Some(n) => j.sauter(n),
+                None => println!("{TOUCHES}"),
             },
         }
     }
@@ -144,9 +201,12 @@ fn main() {
     if commande == "observer" {
         let f = sortie.unwrap_or_else(|| PathBuf::from(format!("observatoire-{}.html", cfg.graine)));
         observatoire::libre(&f).unwrap_or_else(|e| stop(e));
-        let annees = cfg.annees;
-        let n = Observatoire::observer(cfg).ecrire(&f).unwrap_or_else(|e| stop(e));
-        println!("{annees} ans d'histoire dans « {} » ({:.1} Mo). Ouvre ce fichier dans ton navigateur :\n\n  xdg-open \"{}\"", f.display(), n as f32 / 1e6, f.display());
+        let mut w = sim::creer(cfg);
+        let mut o = Observatoire::new(&w);
+        let mois = w.cfg.annees * 12;
+        o.avancer(&mut w, mois);
+        let n = o.ecrire(&w, &f).unwrap_or_else(|e| stop(e));
+        println!("{} ans d'histoire dans « {} » ({:.1} Mo). Ouvre ce fichier dans ton navigateur :\n\n  xdg-open \"{}\"", w.cfg.annees, f.display(), n as f32 / 1e6, f.display());
         return;
     }
     if commande == "vivre" {
