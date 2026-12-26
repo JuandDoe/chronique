@@ -152,8 +152,8 @@ fn avancer(mut p: ResMut<Partie>, mut gens: Query<&mut Silhouette>) {
     if p.pause { for mut s in &mut gens { s.avant = s.apres; } return; }
     for _ in 0..VITESSES[p.vitesse] {
         p.b.tic();
-        // Un coup reçu ramène à la vitesse normale : on ne meurt pas en accéléré.
-        if p.vitesse > 0 && !p.b.a_terre(p.b.moi) && p.b.corps_de(p.b.moi).is_some_and(|c| c.touche == p.b.tic) { p.vitesse = 0; break; }
+        // Un coup reçu ou une visite ramène à la vitesse normale : on ne meurt pas en accéléré.
+        if p.vitesse > 0 && !p.b.a_terre(p.b.moi) && (p.b.alerte == p.b.tic || p.b.corps_de(p.b.moi).is_some_and(|c| c.touche == p.b.tic)) { p.vitesse = 0; break; }
     }
     for mut s in &mut gens {
         let Some(c) = p.b.corps_de(s.qui) else { continue };
@@ -200,7 +200,7 @@ fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMu
 #[allow(clippy::type_complexity)]
 fn dessiner(
     p: Res<Partie>, temps: Res<Time<Fixed>>, mut gens: Query<(&Silhouette, &mut Transform, &mut Visibility, &Children)>,
-    mut noms: Query<(&mut Transform, &mut Visibility), (With<Nom>, Without<Silhouette>, Without<Piece>)>, mut pieces: Query<(&Piece, &mut Transform, &mut Visibility), Without<Silhouette>>, mut anneau: Single<(&mut Transform, &mut Visibility), (With<Anneau>, Without<Silhouette>, Without<Nom>, Without<Piece>)>,
+    mut noms: Query<(&mut Transform, &mut Visibility, &mut TextColor), (With<Nom>, Without<Silhouette>, Without<Piece>)>, mut pieces: Query<(&Piece, &mut Transform, &mut Visibility), Without<Silhouette>>, mut anneau: Single<(&mut Transform, &mut Visibility), (With<Anneau>, Without<Silhouette>, Without<Nom>, Without<Piece>)>,
     vue: Single<&Projection, With<Camera2d>>, survol: Res<Survol>,
 ) {
     let zoom = if let Projection::Orthographic(o) = *vue { o.scale } else { 1.0 };
@@ -223,8 +223,8 @@ fn dessiner(
                     Piece::Poing | Piece::Arme => corps.is_some_and(|c| {
                         // De droite à gauche, le temps d'un élan.
                         let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32);
-                        let arme = if c.degaine || s.qui == p.b.moi { c.arme } else { Arme::Poings };
-                        let (l, h) = match arme { Arme::Poings => (0.0, 0.0), Arme::Couteau => (0.08, 0.38), Arme::Marteau => (0.20, 0.55), Arme::Fourche => (0.09, 1.25), Arme::Epee => (0.10, 0.95) };
+                        let arme = if c.degaine || s.qui == p.b.moi || p.b.compagnon == Some(s.qui) { c.arme } else { Arme::Poings };
+                        let (l, h) = match arme { Arme::Poings => (0.0, 0.0), Arme::Gourdin => (0.13, 0.65), Arme::Couteau => (0.08, 0.38), Arme::Marteau => (0.20, 0.55), Arme::Fourche => (0.09, 1.25), Arme::Epee => (0.10, 0.95) };
                         let angle = fin.map_or(-0.5, |f| -1.3 + 2.4 * f * f);
                         let bras = 0.30 + if fin.is_some() { 0.18 } else { 0.0 };
                         let axe = Quat::from_rotation_z(angle);
@@ -237,15 +237,17 @@ fn dessiner(
                 *mv = if vu { Visibility::Inherited } else { Visibility::Hidden };
                 continue;
             }
-            let Ok((mut n, mut nv)) = noms.get_mut(e) else { continue };
+            let Ok((mut n, mut nv, mut encre)) = noms.get_mut(e) else { continue };
             // Le nom reste droit et lisible, quel que soit le zoom.
             let droit = t.rotation.inverse();
             n.rotation = droit;
             n.scale = Vec3::splat(zoom * 0.5 / t.scale.x);
             n.translation = (droit * Vec3::new(0.0, 11.0 / t.scale.x, 0.0)).with_z(60.0);
-            *nv = if s.qui == p.b.moi || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden };
+            let teinte = if p.b.hostile(s.qui) { Color::srgb(1.0, 0.45, 0.36) } else if p.b.compagnon == Some(s.qui) { Color::srgb(0.62, 0.90, 0.58) } else { Color::WHITE };
+            if encre.0 != teinte { encre.0 = teinte; }
+            *nv = if s.qui == p.b.moi || p.b.hostile(s.qui) || p.b.compagnon == Some(s.qui) || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden };
         }
-        if s.qui == p.choisi.unwrap_or(p.b.moi) && !dedans { anneau.0.translation = ici.extend(5.0); la = true; }
+        if s.qui == p.choisi.unwrap_or(p.b.mene) && !dedans { anneau.0.translation = ici.extend(5.0); la = true; }
     }
     *anneau.1 = if la { Visibility::Inherited } else { Visibility::Hidden };
 }
@@ -276,7 +278,7 @@ fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vu
 
 /// Ton corps, toujours sous les yeux : du vert au rouge ; vides quand le membre ne sert plus.
 fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundColor)>) {
-    let s = p.b.corps_de(p.b.moi).map(|c| &c.sante);
+    let s = p.b.corps_de(p.b.mene).map(|c| &c.sante);
     for (j, mut n, mut f) in &mut jauges {
         let part = s.map_or(0.0, |s| match MEMBRES.get(j.0) { Some(&m) => s.vie(m) as f32 / m.plein() as f32, None => s.sang as f32 / 1000.0 }).clamp(0.0, 1.0);
         n.width = percent(part * 100.0);
@@ -294,9 +296,9 @@ fn souris(mut p: ResMut<Partie>, mut survol: ResMut<Survol>, boutons: Res<Button
     survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none())).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
     if boutons.just_pressed(MouseButton::Right) {
-        match survol.0.filter(|&q| q != p.b.moi) {
-            Some(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
-            None => { let (x, y) = terrain(v); p.b.ordonner(Ordre::Aller(x, y)); }
+        match survol.0.filter(|&q| q != p.b.mene) {
+            Some(q) if p.b.mene == p.b.moi || !p.b.w.vivant(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
+            _ => { let (x, y) = terrain(v); p.b.ordonner(Ordre::Aller(x, y)); }
         }
     }
 }
@@ -309,12 +311,17 @@ fn clavier(mut p: ResMut<Partie>, survol: Res<Survol>, t: Res<ButtonInput<KeyCod
     if t.just_pressed(KeyCode::KeyX) { p.b.ordonner(Ordre::Arreter); }
     if !p.b.w.vivant(p.b.moi) { if t.just_pressed(KeyCode::KeyR) { p.b.ordonner(Ordre::Renaitre); (p.choisi, p.suivre, p.vitesse) = (None, true, 0); } return; }
     // Sur la personne sous le curseur, sinon sur celle qu'on regarde. Panser sans personne, c'est se panser.
-    let moi = p.b.moi;
+    let moi = p.b.mene;
     let vise = survol.0.or(p.choisi).filter(|&q| q != moi);
+    if t.just_pressed(KeyCode::Tab) && let Some(q) = p.b.compagnon { let autre = if moi == q { p.b.moi } else { q }; p.b.ordonner(Ordre::Mener(autre)); (p.choisi, p.suivre) = (None, true); }
+    if t.just_pressed(KeyCode::KeyP) { p.b.ordonner(Ordre::Payer); }
+    if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }
     if t.just_pressed(KeyCode::KeyG) { let g = p.b.corps_de(moi).is_some_and(|c| c.garde); p.b.ordonner(Ordre::Garde(!g)); }
     if t.just_pressed(KeyCode::KeyB) { p.b.ordonner(Ordre::Panser(vise.unwrap_or(moi))); }
+    // Sans viser personne, on frappe celui qui nous menace ou nous attaque.
+    if vise.is_none() && t.just_pressed(KeyCode::KeyF) && let Some(q) = p.b.menace() { p.b.ordonner(Ordre::Attaquer(q)); }
     if let Some(q) = vise {
-        for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, Ordre::Fouiller(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
+        for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, Ordre::Fouiller(q)), (KeyCode::KeyR, Ordre::Engager(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
     }
 }
 
@@ -328,7 +335,7 @@ fn camera(mut p: ResMut<Partie>, t: Res<ButtonInput<KeyCode>>, molette: Res<Accu
     let axe = |a, b, c, d| (t.pressed(a) || t.pressed(b)) as i32 as f32 - (t.pressed(c) || t.pressed(d)) as i32 as f32;
     let v = Vec2::new(axe(KeyCode::KeyD, KeyCode::ArrowRight, KeyCode::KeyA, KeyCode::ArrowLeft), axe(KeyCode::KeyW, KeyCode::ArrowUp, KeyCode::KeyS, KeyCode::ArrowDown));
     if v != Vec2::ZERO { p.suivre = false; c.translation += (v.normalize() * 900.0 * o.scale * temps.delta_secs()).extend(0.0); }
-    if p.suivre && let Some(s) = gens.iter().find(|s| s.qui == p.b.moi) { let z = c.translation.z; c.translation.smooth_nudge(&s.apres.extend(z), 4.0, temps.delta_secs()); }
+    if p.suivre && let Some(s) = gens.iter().find(|s| s.qui == p.b.mene) { let z = c.translation.z; c.translation.smooth_nudge(&s.apres.extend(z), 4.0, temps.delta_secs()); }
     // On ne regarde pas au-delà du plan, tant qu'il est plus grand que la fenêtre.
     let marge = (Vec2::splat(COTE as f32 * METRE) - Vec2::new(fenetre.width(), fenetre.height()) * o.scale).max(Vec2::ZERO) / 2.0;
     let v = c.translation.truncate().clamp(-marge, marge);
@@ -361,10 +368,11 @@ fn ecrire(p: Res<Partie>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Loc
                 format!("{}\n{h} h {m:02}   {}\n{allure}", b.w.lieux[b.lieu].nom, date_txt(b.w.date + 1))
             }
             Ecrit::Fiche if relire => {
-                let q = p.choisi.unwrap_or(b.moi);
+                let q = p.choisi.unwrap_or(b.mene);
                 let mut v = b.fiche(q);
-                if q != b.moi && b.w.vivant(b.moi) {
-                    v.push(if !b.w.vivant(q) { "\nE : fouiller" } else if b.a_terre(q) { "\nB : panser   E : fouiller   F : achever" } else { "\nF : attaquer   B : panser" }.into());
+                if q != b.mene && b.w.vivant(b.moi) {
+                    v.push(if !b.w.vivant(q) { "\nE : fouiller" } else if b.a_terre(q) { "\nB : panser   E : fouiller   F : achever" } else if b.w.adulte(q) { "\nF : attaquer   B : panser" } else { "\nB : panser" }.into());
+                    if b.w.vivant(q) && b.w.adulte(q) && !b.a_terre(q) && q != b.moi { v.push(if b.compagnon == Some(q) { "Tab : le diriger   R : le laisser partir" } else { "R : proposer de te suivre" }.replace("le ", if b.w.femme(q) { "la " } else { "le " })); }
                 } else if b.corps_de(q).is_some_and(|c| c.garde) { v.push("En garde".into()); }
                 v.join("\n")
             }
@@ -372,9 +380,13 @@ fn ecrire(p: Res<Partie>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Loc
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde.\nEspace : pause. 1 2 3 : vitesse.", v.join("\n"))
+                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nT : laisser passer une année. Tab : toi ou ton compagnon.\nEspace : pause. 1 2 3 : vitesse.", v.join("\n"))
             }
-            Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : un autre inconnu arrive.", b.w.nom(b.moi), b.w.e(b.moi)),
+            Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.compagnon.filter(|&q| b.w.vivant(q)) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => "un autre inconnu arrive".into() }),
+            Ecrit::Parole if b.exigence().is_some() => {
+                let x = b.exigence().unwrap();
+                format!("{}\n{}\nP : donner {} pièce{} d'or.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, x.somme, if x.somme > 1 { "s" } else { "" }, x.secondes)
+            }
             Ecrit::Parole if b.a_terre(b.moi) => "Sans connaissance… (3 : laisser passer le temps)".into(),
             Ecrit::Parole => b.parole.as_ref().filter(|x| b.tic - x.2 < 7 * TICS_PAR_SECONDE * VITESSES[p.vitesse] as u64).map_or(String::new(), |x| format!("{}\n{}", b.w.nom(x.0), x.1)),
         };

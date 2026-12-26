@@ -188,6 +188,18 @@ pub struct Projet {
     pub prochain: Date,
 }
 
+/// Ce qui amène quelqu'un devant une autre personne, dans la bulle.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Affaire { Piller, Venger, Justice, Remercier }
+
+/// Quelqu'un a décidé d'aller trouver le joueur. La chronique décide, la bulle joue la scène.
+#[derive(Clone, Debug)]
+pub struct Visite {
+    pub qui: Pid,
+    pub affaire: Affaire,
+    pub evt: Eid,
+}
+
 pub struct Personne {
     pub prenom: String,
     pub famille: Fid,
@@ -438,6 +450,8 @@ pub struct Monde {
     pub senechal: Option<(Pid, Date)>,
     /// La personne que le joueur incarne : ses choix ne se tirent pas au sort.
     pub joueur: Option<Pid>,
+    /// Ceux qui sont en route vers le joueur.
+    pub visites: Vec<Visite>,
     pub or_initial: i64,
     /// Or sorti des mines : la seule source de monnaie nouvelle.
     pub or_frappe: i64,

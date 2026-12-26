@@ -62,11 +62,18 @@ Un village vu de dessus, où tu es un inconnu parmi ses vrais habitants. La prem
 | clic gauche | regarder quelqu'un |
 | `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
 | `F` | attaquer la personne visée, ou l'achever si elle est à terre |
+| `R` | proposer à quelqu'un de te suivre ; `Tab` passe de toi à lui |
+| `P` | payer ce qu'on exige de toi |
+| `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre |
 | `G`, `X` | se mettre en garde, tout arrêter |
 | Espace, `1` `2` `3` | pause, vitesse |
 
-**Se battre.** Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient : rancunes, soupçons, vengeances. Après ta mort, `R` fait arriver un autre inconnu dans le même monde.
+**Se battre.** Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Après ta mort, `R` te fait reprendre la vie de ton compagnon, ou celle d'un autre inconnu dans le même monde.
+
+**Ce qui revient te chercher.** Un parent de ta victime peut mettre des années à se préparer, puis se présenter devant toi. Quelqu'un que tu as sauvé peut refaire la route pour te remercier. Des brigands, de vrais habitants des villages voisins, viennent prendre des bourses, la tienne ou celle des autres : paie, bats-toi, ou défends quelqu'un qui s'en souviendra.
+
+**Un compagnon.** Il te suit par dette ou contre de l'or, se bat avec toi et te panse. Il a sa propre vie, et peut te quitter.
 
 Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village. On ne peut pas encore quitter le village, et rien n'est sauvegardé.
 

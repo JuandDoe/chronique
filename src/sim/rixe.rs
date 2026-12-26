@@ -35,6 +35,11 @@ impl Monde {
             self.apprendre(x, c, None);
             for &q in temoins { self.apprendre(q, c, None); }
             if !temoins.is_empty() { self.reputer(x, Renom::Cruel, 50, e); }
+            // Quelqu'un d'honnête ira le dire.
+            if self.joue(x) {
+                let juste = temoins.iter().copied().filter(|&q| self.adulte(q) && self.vivant(q) && self.personnes[q].traits.honneur > 45).max_by_key(|&q| (self.personnes[q].traits.honneur, q));
+                if let Some(q) = juste { self.aller_trouver(q, Affaire::Justice, e); }
+            }
         } else {
             for &q in &deuil { self.retenir(q, x, if self.proche(q, v) == 3 { -50 } else { -30 }, e, format!("la mort {}", dp(v))); }
         }
@@ -52,5 +57,85 @@ impl Monde {
         let causes: Vec<Eid> = rixe.into_iter().collect();
         let e = self.evt(Genre::Reconciliation, l, 12 + self.rang(b) * 5, format!("{} secourt {}", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Victime, b)], &causes);
         self.retenir(b, a, 45, e, "une vie sauvée".into());
+    }
+
+    // ---------- Aller trouver le joueur ----------
+
+    pub(super) fn aller_trouver(&mut self, qui: Pid, affaire: Affaire, evt: Eid) {
+        if !self.visites.iter().any(|v| v.qui == qui) { self.visites.push(Visite { qui, affaire, evt }); }
+    }
+
+    /// Chaque mois, ceux qui ont une dette ou une rancune envers le joueur se décident, ou pas.
+    pub(crate) fn penser_au_joueur(&mut self) {
+        let Some(j) = self.joueur.filter(|&j| self.vivant(j)) else { return };
+        for p in self.vivants.clone() {
+            if p == j || !self.adulte(p) || self.age(p) > 65 || self.poursuit(p, j) || self.date - self.personnes[p].derniere_action < 18 { continue; }
+            let q = &self.personnes[p];
+            let Some(s) = q.souvenirs.iter().filter(|s| s.cible == j).max_by_key(|s| self.poids_actuel(s).abs()).cloned() else { continue };
+            let n = self.poids_actuel(&s);
+            let affaire = if n >= 30 { Affaire::Remercier } else if n <= -45 && q.traits.courage > 45 { Affaire::Venger } else { continue };
+            if !self.alea.sur10k(if n > 0 { 900 } else { 250 }) { continue; }
+            self.personnes[p].derniere_action = self.date;
+            self.aller_trouver(p, affaire, s.evt);
+        }
+    }
+
+    /// La rencontre a lieu. Si elle fait partie d'un projet, elle en devient le dernier pas.
+    pub(crate) fn se_presenter(&mut self, gens: &[Pid], b: Pid, l: Lid, affaire: Affaire, cause: Option<Eid>) -> Eid {
+        let a = gens[0];
+        let (cle, genre, titre) = match affaire {
+            Affaire::Piller => ("visite_piller", Genre::Affront, format!("Des brigands {}", al(l))),
+            Affaire::Venger => ("visite_venger", Genre::Affront, format!("{} retrouve {}", tp(a), tp(b))),
+            Affaire::Justice => ("visite_justice", Genre::Proces, format!("On vient chercher {}", tp(b))),
+            Affaire::Remercier => ("visite_remercier", Genre::Reconciliation, format!("{} n'a pas oublié {}", tp(a), tp(b))),
+        };
+        let mut causes: Vec<Eid> = cause.into_iter().collect();
+        let k = self.projets.iter().position(|k| k.qui == a && k.cible == Some(b));
+        causes.extend(k.map(|k| self.projets[k].evt));
+        let t = self.dire(cle, Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });
+        let mut acteurs: Vec<(Role, Pid)> = gens.iter().map(|&p| (Role::Acteur, p)).collect();
+        acteurs.push((Role::Evoque, b));
+        let e = self.evt(genre, l, if affaire == Affaire::Piller { 20 } else { 24 }, titre, t, &acteurs, &causes);
+        if let Some(k) = k { self.projets[k].evt = e; }
+        e
+    }
+
+    /// b paie pour que a s'en tienne là.
+    pub(crate) fn acheter_la_paix(&mut self, a: Pid, b: Pid, n: i64, e: Eid) {
+        let m = self.pire_contre(a, b).map_or("une vieille affaire".into(), |s| s.motif);
+        let l = self.evts[e].lieu;
+        let t = self.dire("prix_du_sang", Scene { a: Some(a), b: Some(b), mots: &[("m", m), ("n", n.to_string())], ..Default::default() });
+        self.evt(Genre::Reconciliation, l, 22, format!("{} paie sa dette à {}", tp(b), tp(a)), t, &[(Role::Acteur, a), (Role::Acteur, b)], &[e]);
+        for s in self.personnes[a].souvenirs.iter_mut().filter(|s| s.cible == b && s.poids < 0) { s.poids /= 4; }
+        self.projets.retain(|k| !(k.qui == a && k.cible == Some(b)));
+    }
+
+    /// a a défendu b contre ceux de l'événement e.
+    pub(crate) fn defendre(&mut self, a: Pid, b: Pid, e: Eid) {
+        self.completer_rixe(e, "defendre", a, b);
+        if !self.evts[e].acteurs.iter().any(|x| x.1 == a) { self.evts[e].acteurs.push((Role::Evoque, a)); self.personnes[a].evts.push(e); }
+        self.retenir(b, a, 40, e, "un coup de main contre des brigands".into());
+    }
+
+    // ---------- Les compagnons ----------
+
+    /// Ce que b doit à a, s'il lui doit quelque chose.
+    pub(crate) fn dette(&self, b: Pid, a: Pid) -> Option<Eid> { self.personnes[b].souvenirs.iter().filter(|s| s.cible == a && self.poids_actuel(s) >= 30).max_by_key(|s| s.poids).map(|s| s.evt) }
+
+    /// b suit désormais a.
+    pub(crate) fn accompagner(&mut self, b: Pid, a: Pid, l: Lid) {
+        if self.personnes[b].lieu != l { self.placer(b, l); }
+        let causes: Vec<Eid> = self.dette(b, a).into_iter().collect();
+        let t = self.dire(if causes.is_empty() { "suivre_or" } else { "suivre_dette" }, Scene { a: Some(b), b: Some(a), l: Some(l), ..Default::default() });
+        self.evt(Genre::Amitie, l, 18, format!("{} suit {}", tp(b), tp(a)), t, &[(Role::Acteur, b), (Role::Acteur, a)], &causes);
+        self.visites.retain(|v| v.qui != b);
+    }
+
+    /// Le joueur est mort, et reprend la vie de celui qui l'accompagnait.
+    pub(crate) fn devenir(&mut self, p: Pid) {
+        self.joueur = Some(p);
+        self.visites.clear();
+        // Ce qu'il voulait, c'est désormais au joueur d'en décider.
+        self.projets.retain(|k| k.qui != p);
     }
 }

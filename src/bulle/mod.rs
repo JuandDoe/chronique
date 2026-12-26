@@ -5,12 +5,14 @@
 
 pub mod combat;
 pub mod plan;
+pub mod visites;
 
 use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
 use crate::modele::*;
 use combat::*;
 use plan::*;
+use visites::*;
 
 pub const TICS_PAR_SECONDE: u64 = 20;
 /// Dix minutes de jeu.
@@ -33,7 +35,15 @@ pub enum Ordre {
     Fouiller(Pid),
     /// Parer plus, frapper moins.
     Garde(bool),
-    /// Après la mort : un autre inconnu arrive dans le même monde.
+    /// Donner ce qu'on exige de nous.
+    Payer,
+    /// Proposer à quelqu'un de nous suivre. À celui qui nous suit déjà : le laisser partir.
+    Engager(Pid),
+    /// Les ordres suivants vont à cette personne : soi-même, ou son compagnon.
+    Mener(Pid),
+    /// Laisser passer une année, sauf si quelqu'un vient nous trouver.
+    Attendre,
+    /// Après la mort : reprendre la vie du compagnon, ou celle d'un autre inconnu.
     Renaitre,
 }
 
@@ -41,7 +51,7 @@ pub enum Ordre {
 enum Cible { Batiment(usize), Champ(usize), Place, Sortie(usize) }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Fait { Dort, Travaille, Mange, Boit, Prie, Flane, Joue, Garde, Part, Attend, SeBat, Fuit, SeRemet }
+pub enum Fait { Dort, Travaille, Mange, Boit, Prie, Flane, Joue, Garde, Part, Attend, SeBat, Fuit, SeRemet, Suit, Vient }
 
 /// Un vrai habitant, présent ici en chair et en os.
 #[derive(Clone, Debug)]
@@ -89,6 +99,16 @@ pub struct Bulle {
     pub coups: Vec<Coup>,
     pub depouilles: Vec<Depouille>,
     querelles: Vec<Querelle>,
+    /// Ceux qui viennent trouver quelqu'un, une bande à la fois.
+    groupe: Option<Groupe>,
+    pub compagnon: Option<Pid>,
+    /// Celui qui obéit aux ordres.
+    pub mene: Pid,
+    /// Le compagnon reste où on l'a envoyé.
+    tient: bool,
+    /// Le tic de la dernière arrivée à surveiller.
+    pub alerte: u64,
+    propose: bool,
     interlocuteur: Option<Pid>,
     alea: Alea,
 }
@@ -99,7 +119,7 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], interlocuteur: None, alea };
+        let mut b = Bulle { w, lieu, plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, compagnon: None, mene: moi, tient: false, alerte: 0, propose: false, interlocuteur: None, alea };
         for p in b.w.par_lieu[lieu].clone() { b.entrer(p, p == moi); }
         // Les autres étaient là avant nous : chacun est déjà à son affaire.
         for i in 0..b.corps.len() { if b.corps[i].qui != moi { b.occuper(i); b.installer(i); } }
@@ -127,22 +147,30 @@ impl Bulle {
     pub fn ordonner(&mut self, o: Ordre) {
         self.ordres.push((self.tic, o));
         if o == Ordre::Renaitre && !self.w.vivant(self.moi) {
-            self.moi = self.w.incarner(self.lieu);
             self.parole = None;
+            if self.succeder() { return; }
+            self.moi = self.w.incarner(self.lieu);
+            self.mene = self.moi;
             self.entrer(self.moi, true);
             return self.arriver_en_ville();
         }
-        let Some(i) = self.indice(self.moi).filter(|&i| !self.sonne(i)) else { return };
+        if let Ordre::Mener(q) = o { if self.guide(q) { self.mene = q; } return; }
+        if o == Ordre::Payer { return self.payer(); }
+        if o == Ordre::Attendre { return self.laisser_passer(); }
+        // On parle toujours soi-même.
+        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Engager(_)) { self.moi } else { self.mene };
+        let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if let Ordre::Garde(g) = o { self.corps[i].garde = g; return; }
-        self.interlocuteur = None;
+        if qui == self.moi { self.interlocuteur = None; } else { self.tient = matches!(o, Ordre::Aller(..)); }
         self.cesser(i);
         match o {
             Ordre::Aller(x, y) => if let Some(c) = self.plan.praticable((x.div_euclid(CASE), y.div_euclid(CASE))) { self.diriger(i, c); },
-            Ordre::Parler(q) => if q != self.moi && self.indice(q).is_some() { self.interlocuteur = Some(q); },
+            Ordre::Parler(q) => if q != self.moi && self.indice(q).is_some() { (self.interlocuteur, self.propose) = (Some(q), false); },
+            Ordre::Engager(q) => if self.compagnon == Some(q) { self.congedier(); } else if q != self.moi && self.indice(q).is_some() { (self.interlocuteur, self.propose) = (Some(q), true); },
             Ordre::Attaquer(q) => self.attaquer(i, q),
             Ordre::Panser(q) => self.entreprendre(i, Tache::Panser(q)),
-            Ordre::Fouiller(q) => if q != self.moi { self.entreprendre(i, Tache::Fouiller(q)); },
-            Ordre::Arreter | Ordre::Garde(_) | Ordre::Renaitre => {}
+            Ordre::Fouiller(q) => if q != qui { self.entreprendre(i, Tache::Fouiller(q)); },
+            _ => {}
         }
     }
 
@@ -153,6 +181,7 @@ impl Bulle {
             if self.corps[i].qui != self.moi && (self.tic + i as u64 * 7).is_multiple_of(TICS_PAR_SECONDE) { self.occuper(i); }
             self.marcher(i);
         }
+        self.accompagner();
         self.violence();
         self.aborder();
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
@@ -166,8 +195,9 @@ impl Bulle {
     fn mois(&mut self) {
         let avant = self.w.evts.len();
         self.w.avancer(1);
+        self.w.penser_au_joueur();
         self.enterrer();
-        let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || v.lieu == self.lieu && v.poids >= 14 }).collect();
+        let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || v.lieu == self.lieu && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
         if !nouvelles.is_empty() {
             let pl = Plume::new(&self.w);
             let lignes: Vec<String> = nouvelles.iter().map(|&e| format!("{} ({})", pl.titre(e), self.w.lieux[self.w.evts[e].lieu].nom)).collect();
@@ -175,9 +205,10 @@ impl Bulle {
         }
         let w = &self.w;
         self.corps.retain(|c| w.vivant(c.qui));
+        self.compter_les_siens();
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
-            if self.w.personnes[p].lieu == self.lieu || !self.tranquille(i) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
+            if self.w.personnes[p].lieu == self.lieu || !self.tranquille(i) || self.en_visite(p) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
             self.partir(i);
         }
         for p in self.w.par_lieu[self.lieu].clone() { if self.indice(p).is_none() { self.entrer(p, self.w.age(p) > 0); } }
@@ -241,7 +272,8 @@ impl Bulle {
     }
 
     fn occuper(&mut self, i: usize) {
-        if self.corps[i].pause > self.tic || !self.tranquille(i) { return; }
+        let p = self.corps[i].qui;
+        if self.corps[i].pause > self.tic || !self.tranquille(i) || self.guide(p) || self.en_visite(p) { return; }
         if self.w.personnes[self.corps[i].qui].lieu != self.lieu { return self.partir(i); }
         self.corps[i].degaine = false;
         let (cible, fait) = self.emploi(self.corps[i].qui);
@@ -286,7 +318,7 @@ impl Bulle {
     fn marcher(&mut self, i: usize) {
         if self.sonne(i) { return; }
         let (moi, tic) = (self.moi, self.tic);
-        let pas = ({ let c = &self.corps[i]; let a = self.w.age(c.qui); if c.qui == moi { 16 } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) { 15 } else if a > 60 { 7 } else { 9 + (c.qui % 3) as i32 } } * self.corps[i].sante.allure() / 100).max(2);
+        let pas = ({ let c = &self.corps[i]; let a = self.w.age(c.qui); if c.qui == moi || c.fait == Fait::Suit { 16 } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) { 15 } else if a > 60 { 7 } else { 9 + (c.qui % 3) as i32 } } * self.corps[i].sante.allure() / 100).max(2);
         let c = &mut self.corps[i];
         if c.pause > tic { return; }
         let Some(&but) = c.chemin.last() else { return self.arriver(i) };
@@ -333,9 +365,10 @@ impl Bulle {
         else if self.sonne(j) { "Aucune réponse. À peine un souffle.".into() } else if !self.tranquille(j) { "« Pas maintenant ! »".into() } else {
             self.corps[j].cap = (-dx.signum(), -dy.signum());
             self.corps[j].pause = self.tic + 5 * TICS_PAR_SECONDE;
-            let t = self.dire(q, self.corps[j].mots);
-            self.corps[j].mots += 1;
-            t
+            if self.propose { self.negocier(q) } else {
+                self.corps[j].mots += 1;
+                self.dire(q, self.corps[j].mots - 1)
+            }
         };
         self.parole = Some((q, t, self.tic));
     }
@@ -358,6 +391,7 @@ impl Bulle {
             _ => "« J'ai du travail. »".into(),
         };
         let mut v = vec![salut];
+        if self.compagnon == Some(q) { v = vec!["« Je suis là. »".into(), "« On devrait se trouver de meilleures armes. »".into(), "« Dis-moi où aller, j'irai. »".into()]; }
         // On ne confie ses rancunes qu'à quelqu'un qu'on ne déteste pas.
         if w.opinion(q, self.moi) > -15 {
             if let Some(s) = x.souvenirs.iter().filter(|s| w.vivant(s.cible) && s.cible != self.moi && w.poids_actuel(s) <= -25).min_by_key(|s| w.poids_actuel(s)) {
@@ -394,7 +428,7 @@ impl Bulle {
                 (Fait::Dort, true) => "Dort", (Fait::Dort, _) => "Rentre dormir", (Fait::Travaille, _) => "Travaille", (Fait::Mange, true) => "Mange", (Fait::Mange, _) => "Rentre manger",
                 (Fait::Boit, true) => "Boit à la taverne", (Fait::Boit, _) => "Va à la taverne", (Fait::Prie, true) => "Prie", (Fait::Prie, _) => "Va prier", (Fait::Flane, _) => "Flâne",
                 (Fait::Joue, _) => "Joue", (Fait::Garde, _) => "Monte la garde", (Fait::Part, _) => "Quitte le village", (Fait::Attend, _) => "Attend",
-                (Fait::SeBat, _) => "Se bat", (Fait::Fuit, true) => "Se cache", (Fait::Fuit, _) => "S'enfuit", (Fait::SeRemet, true) => "Se remet de ses blessures", (Fait::SeRemet, _) => "Rentre se soigner",
+                (Fait::Suit, _) => "Te suit", (Fait::Vient, _) => "Cherche quelqu'un", (Fait::SeBat, _) => "Se bat", (Fait::Fuit, true) => "Se cache", (Fait::Fuit, _) => "S'enfuit", (Fait::SeRemet, true) => "Se remet de ses blessures", (Fait::SeRemet, _) => "Rentre se soigner",
             }.into());
         }
         v

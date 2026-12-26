@@ -20,7 +20,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 6. **Le moteur (`modele`, `sim`, `bulle`, `textes`, `alea`, `noms`) n'utilise que la bibliothèque standard.** Bevy reste dans `jeu/`, qui n'affiche que l'image et transmet les ordres : aucune règle n'y entre.
 7. Les textes d'événements désignent les entités par jetons : `{p:3}` personne, `{f:3}` prénom, `{dp:3}` « de + nom », `{l:}` `{al:}` `{dl:}` lieu, `{m:}` maison.
 8. **Le mode vivant n'efface que ce qu'il a écrit**, et ne touche plus à `.obsidian/` après la création.
-9. **La bulle compte en nombres entiers**, et tout ce que fait le joueur passe par `Bulle::ordonner()` : mêmes ordres aux mêmes tics, même partie. La chronique ne choisit jamais à la place de `joueur`.
+9. **La bulle compte en nombres entiers**, et tout ce que fait le joueur passe par `Bulle::ordonner()` : mêmes ordres aux mêmes tics, même partie. La chronique ne choisit jamais à la place de `joueur`, et ne règle rien avec lui dans son dos : elle envoie quelqu'un (`aller_trouver()`), et la bulle joue la scène.
 
 ## Où est quoi
 
@@ -40,7 +40,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
-| `src/sim/rixe.rs` | ce que la chronique retient de ces coups |
+| `src/bulle/visites.rs` | brigands, vengeurs, justice ; le compagnon ; laisser passer le temps |
+| `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |
 | `src/bulle/plan.rs` | le plan d'un village et la recherche de chemin |
 | `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol) |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |

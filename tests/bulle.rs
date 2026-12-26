@@ -90,6 +90,8 @@ fn querelleur(b: &mut Bulle, cible: &mut Option<Pid>) {
     let c = b.corps_de(moi).unwrap().clone();
     if b.a_terre(moi) || c.en_combat() || c.occupe() { return; }
     if c.sante.saigne > 0 { return b.ordonner(Ordre::Panser(moi)); }
+    if b.exigence().is_some() && b.tic % 200 < 100 { return b.ordonner(Ordre::Payer); }
+    if b.compagnon.is_some() && b.tic % 700 < 100 { let q = if b.mene == moi { b.compagnon.unwrap() } else { moi }; return b.ordonner(Ordre::Mener(q)); }
     if let Some(q) = cible.take().filter(|&q| b.a_terre(q)) { return b.ordonner(if q % 2 == 0 { Ordre::Fouiller(q) } else { Ordre::Attaquer(q) }); }
     *cible = b.corps.iter().filter(|k| k.qui != moi && k.dedans.is_none() && b.w.adulte(k.qui)).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui);
     if let Some(q) = *cible { b.ordonner(Ordre::Attaquer(q)); }
@@ -187,4 +189,50 @@ fn on_boite_on_rampe_on_guerit() {
     let [boite, rampe, releve, panse] = vus.map(|n| n > 0);
     eprintln!("mondes où l'on boite, rampe, se relève, se panse : {vus:?}");
     assert!(boite && rampe && releve && panse, "boite {boite}, rampe {rampe}, relevé {releve}, pansé {panse}");
+}
+
+/// Une vengeance vient de la chronique, met des mois à venir, et se joue devant le joueur : jamais dans son dos.
+#[test]
+fn le_passe_revient_en_personne() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (debut, mut tueur, mut vus) = (b.w.evts.len(), None, [0; 5]);
+        for t in 0..JOUR * 14 {
+            let moi = b.moi;
+            if t % 60 == 0 {
+                if !b.w.vivant(moi) { let suite = b.compagnon.filter(|&q| b.w.vivant(q)); b.ordonner(Ordre::Renaitre); assert!(suite.is_none_or(|q| b.moi == q)); tueur = None; continue; }
+                b.w.personnes[moi].traits.armes = 95;
+                let c = b.corps_de(moi).unwrap().clone();
+                let voisin = b.corps.iter().find(|k| k.qui != moi && Some(k.qui) != b.compagnon && k.dedans.is_none() && b.w.adulte(k.qui)).map(|k| k.qui);
+                if b.a_terre(moi) || c.en_combat() || c.occupe() {}
+                else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
+                else if let Some(x) = b.exigence() { b.ordonner(Ordre::Attaquer(x.qui)); }
+                else if let Some(q) = b.corps.iter().find(|k| b.hostile(k.qui) && k.en_combat()).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); }
+                else if t % 1200 == 0 && b.compagnon.is_none() { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui) && b.w.personnes[k.qui].conjoint.is_none()).map(|k| k.qui).nth((t / 1200 % 5) as usize) { b.ordonner(Ordre::Engager(q)); } }
+                else if tueur.is_none() { if let Some(q) = voisin { b.ordonner(Ordre::Attaquer(b.corps.iter().find(|k| b.a_terre(k.qui) && k.qui != moi).map_or(q, |k| k.qui))); } }
+                else if t % 2400 == 0 { b.ordonner(Ordre::Attendre); }
+            }
+            b.tic();
+            if tueur.is_none() && b.w.evts[debut..].iter().any(|e| e.genre == Genre::Meurtre && e.acteurs.contains(&(Role::Acteur, b.moi))) { tueur = Some(b.w.date); }
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : de l'or est né ou s'est perdu");
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i));
+            for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
+            vus[0] += e.titre.starts_with("Des brigands") as u32;
+            vus[1] += e.titre.contains(" retrouve ") as u32;
+            vus[2] += e.titre.contains("n'a pas oublié") as u32;
+            vus[3] += (e.genre == Genre::Amitie && e.titre.contains(" suit ")) as u32;
+            vus[4] += e.titre.starts_with("On vient chercher") as u32;
+            // Une visite cite toujours ce qui l'a provoquée.
+            if e.titre.contains(" retrouve ") || e.titre.contains("n'a pas oublié") { assert!(!e.causes.is_empty(), "graine {g} : « {} » vient de nulle part", e.titre); }
+        }
+        vus
+    })).collect();
+    let vus = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 5], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("brigands, vengeurs, reconnaissants, compagnons, justice : {vus:?}");
+    assert!(vus.iter().all(|&n| n > 0), "{vus:?}");
 }

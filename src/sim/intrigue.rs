@@ -197,6 +197,7 @@ impl Monde {
         if let Some(r) = accus {
             if t.honneur > 48 && t.ruse < 65 && self.alea.pct(60) { return self.proces(p, c, r, causes); }
         }
+        if self.joue(c) { self.aller_trouver(p, Affaire::Venger, s.evt); return true; }
         // Face à face.
         if t.honneur > 50 && t.armes + t.courage > 105 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
             let tc = self.personnes[c].traits;
@@ -288,6 +289,7 @@ impl Monde {
     }
 
     pub(super) fn assassiner(&mut self, p: Pid, c: Pid, motif: String, causes: Vec<Eid>) -> bool {
+        if self.joue(c) { self.aller_trouver(p, Affaire::Venger, causes.last().copied().unwrap_or(0)); return true; }
         let l = self.personnes[c].lieu;
         let (tp_, tc) = (self.personnes[p].traits, self.personnes[c].traits);
         let ailleurs = self.personnes[p].lieu != l;
@@ -440,7 +442,7 @@ impl Monde {
                 Sujet::Batard { enfant, .. } => match self.personnes[enfant].mere { Some(m) => (m, "la naissance d'un enfant"), None => continue },
                 Sujet::Meurtre { tueur, .. } => (tueur, "du sang sur les mains"),
             };
-            if !self.vivant(cible) || cible == p || !self.adulte(cible) { continue; }
+            if !self.vivant(cible) || self.joue(cible) || cible == p || !self.adulte(cible) { continue; }
             if t.avidite > 60 && t.ruse > 48 && t.honneur < 50 && self.personnes[cible].or >= 12
                 && !self.personnes[cible].souvenirs.iter().any(|s| s.cible == p && s.motif == "un chantage") && self.alea.pct(40)
             {
@@ -496,6 +498,7 @@ impl Monde {
         }
         let mage = matches!(self.rumeurs[r].sujet, Sujet::Mage { .. });
         if mage && !innocent && self.personnes[c].don == Don::Cache { self.personnes[c].don = Don::Connu; }
+        if self.joue(c) { self.aller_trouver(p, Affaire::Justice, e); return true; }
         let sev = if mage { 25 } else { 45 };
         self.juger(c, p, sev, if mage { "pour sorcellerie" } else { "pour meurtre" }, vec![e]);
         true

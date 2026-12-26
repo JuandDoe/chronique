@@ -54,8 +54,9 @@ impl Monde {
 
     fn concevoir(&mut self, p: Pid) {
         let t = self.personnes[p].traits;
-        if t.courage > 30 && self.rang(p) > 0 {
-            if let Some((v, c, e)) = self.parent_a_venger(p) {
+        // Les humbles n'ont pas les moyens de poursuivre un puissant, mais le joueur n'en est pas un.
+        if t.courage > 30 && (self.rang(p) > 0 || self.joueur.is_some()) {
+            if let Some((v, c, e)) = self.parent_a_venger(p).filter(|x| self.rang(p) > 0 || self.joue(x.1)) {
                 if self.alea.pct(60) { self.lancer(p, Dessein::Venger(v), Some(c), "projet_venger", vec![e]); }
                 return;
             }
@@ -86,7 +87,7 @@ impl Monde {
     /// Un parent assassiné, celui que p croit coupable, et la rumeur qui l'accuse.
     fn parent_a_venger(&self, p: Pid) -> Option<(Pid, Pid, Eid)> {
         self.personnes[p].croyances.keys().find_map(|&r| match self.rumeurs[r].sujet {
-            Sujet::Meurtre { tueur: c, victime: v } if c != p && self.parents(p).contains(&v) && self.vivant(c) && self.adulte(c) && self.proche(p, c) < 3
+            Sujet::Meurtre { tueur: c, victime: v } if c != p && (self.parents(p).contains(&v) || self.joue(c) && self.proche(p, v) >= 2) && self.vivant(c) && self.adulte(c) && self.proche(p, c) < 3
                 && !self.deja_tente(p, Dessein::Venger(v)) && self.vrai_meurtre(v).is_none_or(|(t, _)| t != p) => Some((v, c, self.rumeurs[r].evt)),
             _ => None,
         })
@@ -417,6 +418,11 @@ impl Monde {
             return;
         }
         self.attendre(k);
+        if self.joue(c) {
+            // On saura à la prochaine étape si cette visite a suffi.
+            k.echecs += 1;
+            return self.aller_trouver(p, Affaire::Venger, k.evt);
+        }
         let avant = (self.personnes[c].maison, self.personnes[c].lieu);
         let n = self.evts.len();
         let motif = self.dire("venger_motif", Scene { a: Some(p), b: Some(v), mots: &[("c", tp(c))], ..Default::default() });

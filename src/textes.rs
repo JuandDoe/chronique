@@ -105,6 +105,27 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
             "<b> cherchait la bagarre, et meurt <al> de la main <da>.",
             "<a> n'a fait que se défendre. <b> en est mort<eb>.",
         ],
+        "visite_piller" => &[
+            "Ils arrivent par la route, un gourdin à la main. <a> marche devant et cherche une bourse à vider.",
+            "La faim, ou l'habitude : <a> mène sa bande <al> et compte bien ne pas repartir les mains vides.",
+            "Les chiens aboient, puis se taisent. <a> et les siens sont <al>.",
+        ],
+        "visite_venger" => &[
+            "<a> a demandé son chemin, <al>, et on le lui a montré. <Il> se plante devant <b>.",
+            "<b> voit quelqu'un approcher, <al>. C'est <a>, et ce n'est pas un hasard.",
+            "<a> cherchait <b>. <a> l'a trouvé<eb>.",
+        ],
+        "visite_justice" => &[
+            "On ne tue pas impunément. <a> vient demander des comptes à <b>, <al>.",
+            "Une plainte a fini par aboutir : <a> se présente devant <b>, <al>.",
+        ],
+        "visite_remercier" => &[
+            "<a> a fait la route pour revoir <b>. Certaines dettes se paient avec plaisir.",
+            "<a> n'a pas oublié ce que <b> a fait, et vient le dire, <al>.",
+        ],
+        "defendre" => &["<A> s'est interposé<e> pour <B>.", "Sans <A>, <B> y laissait sa bourse, ou pire."],
+        "suivre_or" => &["Quelques pièces changent de main, et <a> prend la route avec <b>.", "Rien ne retient <a> <al>. <Il> suit <b>."],
+        "suivre_dette" => &["<a> doit trop à <b> pour rester <al> à attendre. <Il> prend son bâton et suit.", "« Là où tu vas, je vais. » <a> suit <b>."],
         "secours" => &[
             "<b> se vidait de son sang, <al>. <a> déchire sa chemise et serre les plaies.",
             "<a> s'agenouille près <db> et arrête le sang.",

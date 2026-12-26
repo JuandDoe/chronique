@@ -25,13 +25,13 @@ impl Membre {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Arme { Poings, Couteau, Marteau, Fourche, Epee }
+pub enum Arme { Poings, Gourdin, Couteau, Marteau, Fourche, Epee }
 
 impl Arme {
-    pub fn nom(self) -> &'static str { match self { Arme::Poings => "mains nues", Arme::Couteau => "couteau", Arme::Marteau => "marteau", Arme::Fourche => "fourche", Arme::Epee => "épée" } }
+    pub fn nom(self) -> &'static str { match self { Arme::Poings => "mains nues", Arme::Gourdin => "gourdin", Arme::Couteau => "couteau", Arme::Marteau => "marteau", Arme::Fourche => "fourche", Arme::Epee => "épée" } }
     /// Dégâts au moins, dégâts au plus, allonge en centimètres, tics entre deux coups.
     fn coup(self) -> (i32, i32, i32, u64) {
-        match self { Arme::Poings => (8, 15, 150, 22), Arme::Couteau => (12, 22, 150, 22), Arme::Marteau => (17, 30, 165, 32), Arme::Fourche => (15, 26, 210, 32), Arme::Epee => (24, 40, 190, 28) }
+        match self { Arme::Poings => (8, 15, 150, 22), Arme::Gourdin => (11, 19, 165, 27), Arme::Couteau => (12, 22, 150, 22), Arme::Marteau => (17, 30, 165, 32), Arme::Fourche => (15, 26, 210, 32), Arme::Epee => (24, 40, 190, 28) }
     }
     /// Une lame fait saigner, le reste assomme.
     fn tranche(self) -> bool { matches!(self, Arme::Couteau | Arme::Fourche | Arme::Epee) }
@@ -80,9 +80,18 @@ pub struct Coup { pub tic: u64, pub x: i32, pub y: i32, pub sur: Pid, pub degats
 #[derive(Clone, Debug)]
 pub struct Depouille { pub qui: Pid, pub x: i32, pub y: i32, pub cap: (i32, i32), pub arme: Arme }
 
-/// Qui a commencé, contre qui, et ceux qui sont venus à l'aide de la victime.
+/// Deux camps : ceux qui ont commencé, et les autres.
 #[derive(Clone, Debug)]
-pub(super) struct Querelle { a: Pid, b: Pid, evt: Eid, secours: Vec<Pid> }
+pub(super) struct Querelle {
+    pub a: Vec<Pid>,
+    pub b: Vec<Pid>,
+    pub evt: Eid,
+    /// Le premier coup est parti, et les gens autour ont choisi.
+    pub vue: bool,
+    secours: usize,
+}
+
+impl Querelle { pub(super) fn new(a: Vec<Pid>, b: Vec<Pid>, evt: Eid) -> Querelle { Querelle { a, b, evt, vue: false, secours: 0 } } }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Tache { Panser(Pid), Fouiller(Pid) }
@@ -120,28 +129,28 @@ impl Corps {
 impl Bulle {
     pub fn a_terre(&self, p: Pid) -> bool { self.corps_de(p).is_some_and(|c| c.sante.sonne != 0) }
     pub(super) fn sonne(&self, i: usize) -> bool { self.corps[i].sante.sonne != 0 }
-    fn debout(&self, i: usize) -> bool { !self.sonne(i) && self.corps[i].dedans.is_none() }
+    pub(super) fn debout(&self, i: usize) -> bool { !self.sonne(i) && self.corps[i].dedans.is_none() }
     /// Ni combat, ni fuite, ni soins : libre de suivre sa journée.
     pub(super) fn tranquille(&self, i: usize) -> bool { let c = &self.corps[i].combat; !self.sonne(i) && c.contre.is_none() && c.tache.is_none() && c.fuit <= self.tic }
-    fn ecart(&self, i: usize, (x, y): (i32, i32)) -> i32 { let c = &self.corps[i]; (((c.x - x).pow(2) + (c.y - y).pow(2)) as u32).isqrt() as i32 }
-    fn ou(&self, i: usize) -> (i32, i32) { (self.corps[i].x, self.corps[i].y) }
+    pub(super) fn ecart(&self, i: usize, (x, y): (i32, i32)) -> i32 { let c = &self.corps[i]; (((c.x - x).pow(2) + (c.y - y).pow(2)) as u32).isqrt() as i32 }
+    pub(super) fn ou(&self, i: usize) -> (i32, i32) { (self.corps[i].x, self.corps[i].y) }
     fn proches(&self, i: usize, rayon: i32) -> Vec<usize> {
         let ici = self.ou(i);
         (0..self.corps.len()).filter(|&k| k != i && self.corps[k].dedans.is_none() && self.ecart(k, ici) <= rayon).collect()
     }
-    fn tourner(&mut self, i: usize, (x, y): (i32, i32)) {
+    pub(super) fn tourner(&mut self, i: usize, (x, y): (i32, i32)) {
         let (dx, dy) = (x - self.corps[i].x, y - self.corps[i].y);
         if (dx, dy) != (0, 0) { self.corps[i].cap = (dx, dy); }
     }
-    fn querelle(&self, x: Pid, y: Pid) -> Option<usize> {
-        self.querelles.iter().position(|q| (q.a == x && (q.b == y || q.secours.contains(&y))) || (q.a == y && (q.b == x || q.secours.contains(&x))))
+    pub(super) fn querelle(&self, x: Pid, y: Pid) -> Option<usize> {
+        self.querelles.iter().position(|q| q.a.contains(&x) && q.b.contains(&y) || q.a.contains(&y) && q.b.contains(&x))
     }
 
     // ---------- Ce que demande le joueur ----------
 
     pub(super) fn attaquer(&mut self, i: usize, q: Pid) {
         let Some(j) = self.indice(q) else { return };
-        if i == j { return; }
+        if i == j || self.guide(q) { return; }
         if !self.w.adulte(q) { return self.noter("Tu ne lèveras pas la main sur un enfant.".into()); }
         if self.corps[i].sante.bras_perdus() == 2 { return self.noter("Tes deux bras ne répondent plus.".into()); }
         let acharne = self.sonne(j);
@@ -158,7 +167,7 @@ impl Bulle {
         self.corps[i].chemin.clear();
     }
 
-    fn engager(&mut self, i: usize, q: Pid, acharne: bool) {
+    pub(super) fn engager(&mut self, i: usize, q: Pid, acharne: bool) {
         self.cesser(i);
         self.corps[i].pause = 0;
         self.corps[i].fait = Fait::SeBat;
@@ -167,10 +176,11 @@ impl Bulle {
         c.prochain = c.prochain.max(self.tic + 6);
     }
 
-    fn fuir(&mut self, i: usize) {
+    pub(super) fn fuir(&mut self, i: usize) {
         self.cesser(i);
         self.corps[i].pause = 0;
         self.corps[i].fait = Fait::Fuit;
+        if self.w.personnes[self.corps[i].qui].lieu != self.lieu { self.partir(i); self.corps[i].fait = Fait::Fuit; self.corps[i].combat.fuit = self.tic + MINUTE; return; }
         self.corps[i].combat.fuit = self.tic + 45 * TICS_PAR_SECONDE;
         let b = self.logis(self.corps[i].qui);
         self.viser(i, Cible::Batiment(b));
@@ -183,6 +193,7 @@ impl Bulle {
         if self.tic.is_multiple_of(TICS_PAR_SECONDE) {
             for i in 0..self.corps.len() { self.saigner(i); }
             for i in 0..self.corps.len() { if self.corps[i].qui != self.moi { self.s_emouvoir(i); } }
+            self.recevoir();
         }
         if self.tic.is_multiple_of(HEURE) { for i in 0..self.corps.len() { self.guerir(i); } }
         let morts: Vec<Pid> = self.corps.iter().filter(|c| c.sante.condamne()).map(|c| c.qui).collect();
@@ -235,9 +246,9 @@ impl Bulle {
 
     /// Deux combattants ne tiennent pas au même endroit : celui-ci fait un pas de côté.
     fn s_ecarter(&mut self, i: usize) {
-        if !self.corps[i].en_combat() || self.sonne(i) { return; }
+        if !(self.corps[i].en_combat() || self.en_visite(self.corps[i].qui)) || !self.debout(i) { return; }
         let (x, y) = self.ou(i);
-        let Some(k) = self.proches(i, 85).into_iter().find(|&k| !self.sonne(k)) else { return };
+        let Some(k) = self.proches(i, 110).into_iter().find(|&k| !self.sonne(k)) else { return };
         let (dx, dy) = (x - self.corps[k].x, y - self.corps[k].y);
         // Exactement au même endroit, chacun part d'un côté selon son rang.
         let (dx, dy) = if (dx, dy) == (0, 0) { (if i < k { 1 } else { -1 }, 0) } else { (dx, dy) };
@@ -250,7 +261,7 @@ impl Bulle {
     /// On ne sort une arme que contre une arme, ou par haine. Le joueur se sert de ce qu'il a.
     fn arme_en_main(&self, i: usize, j: usize) -> Arme {
         let (a, b) = (&self.corps[i], &self.corps[j]);
-        let digne = a.qui == self.moi || b.arme != Arme::Poings && (b.qui == self.moi || b.degaine) || self.w.opinion(a.qui, b.qui) < -85;
+        let digne = self.guide(a.qui) || a.arme == Arme::Gourdin || b.arme != Arme::Poings && (b.qui == self.moi || b.degaine) || self.w.opinion(a.qui, b.qui) < -85;
         if digne { a.arme } else { Arme::Poings }
     }
 
@@ -313,21 +324,28 @@ impl Bulle {
     /// Le premier coup entre deux personnes : la chronique l'apprend, et les gens autour choisissent.
     fn declarer(&mut self, i: usize, j: usize) {
         let (a, b) = (self.corps[i].qui, self.corps[j].qui);
-        if self.querelle(a, b).is_some() { return; }
-        let evt = self.w.agresser(a, b);
-        self.querelles.push(Querelle { a, b, evt, secours: vec![] });
-        let n = self.querelles.len() - 1;
-        if a != self.moi && b != self.moi { let t = format!("{} s'en prend à {}.", self.w.nom(a), self.w.nom(b)); self.noter(t); }
+        let connue = self.querelle(a, b);
+        if connue.is_some_and(|n| self.querelles[n].vue) { return; }
+        let n = connue.unwrap_or_else(|| {
+            let evt = self.w.agresser(a, b);
+            self.querelles.push(Querelle::new(self.camp(a), self.camp(b), evt));
+            self.querelles.len() - 1
+        });
+        self.querelles[n].vue = true;
+        // Les renforts vont à ceux qui n'ont pas commencé.
+        let (a, b) = if self.querelles[n].a.contains(&a) { (a, b) } else { (b, a) };
+        if connue.is_some() {} else if a != self.moi && b != self.moi { let t = format!("{} s'en prend à {}.", self.w.nom(a), self.w.nom(b)); self.noter(t); }
         else if b == self.moi { let t = format!("{} t'attaque !", self.w.nom(a)); self.noter(t); }
         for k in self.proches(j, 18 * CASE) {
             let q = self.corps[k].qui;
-            if k == i || q == self.moi || !self.debout(k) || self.corps[k].en_combat() { continue; }
+            if k == i || self.guide(q) || self.en_visite(q) || !self.debout(k) || self.corps[k].en_combat() { continue; }
             let w = &self.w;
             let t = w.personnes[q].traits;
             // Les siens et les gardes s'en mêlent, sauf contre leur propre sang.
             let devoir = w.proche(q, b) >= 2 || w.lien_avec(q, b).is_some_and(|k| k.ami) || w.personnes[q].metier == Metier::Chevalier && w.opinion(q, b) > -40;
-            if self.querelles[n].secours.len() < 2 && w.adulte(q) && devoir && w.proche(q, a) < 2 && t.courage + t.armes > 90 && !self.corps[k].sante.mal_en_point() {
-                self.querelles[n].secours.push(q);
+            if self.querelles[n].secours < 2 && w.adulte(q) && devoir && w.proche(q, a) < 2 && t.courage + t.armes > 90 && !self.corps[k].sante.mal_en_point() {
+                self.querelles[n].b.push(q);
+                self.querelles[n].secours += 1;
                 self.engager(k, a, false);
             } else if !w.adulte(q) || t.courage < 40 { self.fuir(k); } else {
                 let ici = self.ou(j);
@@ -347,10 +365,11 @@ impl Bulle {
             if self.tranquille(j) && c.chemin.is_empty() && c.sante.bras_perdus() < 2 { self.engager(j, a, false); }
             return;
         }
+        if c.combat.fuit > self.tic { return; }
         let t = self.w.personnes[c.qui].traits;
         let mal = c.sante.mal_en_point() || c.sante.bras_perdus() == 2;
-        let coeur = t.courage + t.armes / 3 + self.alea.i32(-15, 15) - if mal { 25 } else { 0 };
-        if c.sante.bras_perdus() == 2 || coeur < 28 { if c.combat.fuit <= self.tic { if a == self.moi { let t = format!("{} s'enfuit.", self.w.nom(self.corps[j].qui)); self.noter(t); } self.fuir(j); } }
+        let coeur = t.courage + t.armes / 3 + self.alea.i32(-15, 15) - if mal { 25 } else { 0 } + if self.compagnon == Some(c.qui) { 20 } else { 0 };
+        if c.sante.bras_perdus() == 2 || coeur < 28 { if a == self.moi { let t = format!("{} s'enfuit.", self.w.nom(self.corps[j].qui)); self.noter(t); } self.fuir(j); }
         else if c.combat.contre.is_none() { self.engager(j, a, false); }
     }
 
@@ -369,7 +388,8 @@ impl Bulle {
     /// L'autre est à terre. La plupart en restent là ; la haine achève, l'avidité fouille.
     fn triompher(&mut self, i: usize, j: usize) {
         let (a, b) = (self.corps[i].qui, self.corps[j].qui);
-        if a == self.moi { return; }
+        if self.guide(a) { return; }
+        if self.vient_se_servir(a, b) { return self.entreprendre(i, Tache::Fouiller(b)); }
         let w = &self.w;
         let t = w.personnes[a].traits;
         if w.opinion(a, b) < -95 && t.compassion < 60 && w.proche(a, b) < 2 { self.engager(i, b, true); }
@@ -412,8 +432,8 @@ impl Bulle {
         self.depouilles.push(Depouille { qui: v, x: c.x, y: c.y, cap: c.cap, arme: c.arme });
         // Sans coup, pas de blessure : il y a toujours quelqu'un au bout.
         let Some(x) = c.combat.dernier else { return };
-        let n = self.querelle(x, v).unwrap_or_else(|| { let evt = self.w.agresser(x, v); self.querelles.push(Querelle { a: x, b: v, evt, secours: vec![] }); self.querelles.len() - 1 });
-        let (evt, meurtre) = (self.querelles[n].evt, self.querelles[n].a == x || c.combat.acheve);
+        let n = self.querelle(x, v).unwrap_or_else(|| { let evt = self.w.agresser(x, v); self.querelles.push(Querelle::new(self.camp(x), self.camp(v), evt)); self.querelles.len() - 1 });
+        let (evt, meurtre) = (self.querelles[n].evt, self.querelles[n].a.contains(&x) || c.combat.acheve);
         let temoins: Vec<Pid> = temoins.into_iter().filter(|&q| q != x).collect();
         self.w.tuer_en_rixe(x, v, evt, meurtre, &temoins);
         let t = if v == self.moi { format!("Tu meurs. {} t'a tué{}.", self.w.nom(x), self.w.e(v)) } else if x == self.moi { format!("{} est mort{}. C'est toi qui as fait cela.", self.w.nom(v), self.w.e(v)) } else { format!("{} meurt de ses blessures.", self.w.nom(v)) };
@@ -424,7 +444,7 @@ impl Bulle {
     pub(super) fn enterrer(&mut self) {
         self.depouilles.clear();
         let corps = &self.corps;
-        self.querelles.retain(|q| corps.iter().any(|c| (c.en_combat() || c.sante.saigne > 0) && (c.qui == q.a || c.qui == q.b || q.secours.contains(&c.qui))));
+        self.querelles.retain(|q| corps.iter().any(|c| (c.en_combat() || c.sante.saigne > 0) && (q.a.contains(&c.qui) || q.b.contains(&c.qui))));
     }
 
     // ---------- Panser, fouiller ----------
@@ -494,6 +514,7 @@ impl Bulle {
         if !self.w.adulte(p) { return; }
         let t = self.w.personnes[p].traits;
         if self.corps[i].sante.saigne > 1 { return self.entreprendre(i, Tache::Panser(p)); }
+        if self.en_visite(p) || self.guide(p) { return; }
         let autour = self.proches(i, 22 * CASE);
         let calme = !autour.iter().any(|&k| self.corps[k].en_combat());
         if calme {
