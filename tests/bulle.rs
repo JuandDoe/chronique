@@ -339,7 +339,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (13, 9264142764361862930);
+    const TEMOIN: (u32, u64) = (13, 13598890039748790393);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1689,4 +1689,57 @@ fn chacun_a_sa_tache() {
     eprintln!("vivres, chasses, pièces forgées, soufflet, bras loués, guéris, sentinelle, secours, jours gardés, réserve : {v:?}");
     let s: [u32; 10] = v.iter().fold([0; 10], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     for k in 0..10 { assert!(s[k] > 0, "rien pour la colonne {k} : {s:?}"); }
+}
+
+/// La peste vue de près : on veille, on l'attrape, on en meurt ou l'on guérit, on paie la barrière, on l'emporte ailleurs.
+#[test]
+fn la_peste_se_voit_de_pres() {
+    let fils: Vec<_> = (1..=40u64).map(|g| std::thread::spawn(move || {
+        // Un monde où elle vient d'arriver, et le village où elle est.
+        let mut w = monde(g, 60);
+        let mut mois = 0;
+        while w.fleaux.iter().all(|f| w.par_lieu[f.lieu].len() < 25 || w.lieux[f.lieu].hameau.is_some()) || w.malades.len() < 3 { w.avancer(1); mois += 1; if mois > 2400 { return [0; 9]; } }
+        let f = *w.fleaux.iter().find(|f| w.par_lieu[f.lieu].len() >= 25 && w.lieux[f.lieu].hameau.is_none()).unwrap();
+        let mut b = Bulle::new(w, f.lieu);
+        let moi = b.moi;
+        let mut n = [0u32; 9];
+        // Certains arrivent déjà malades.
+        if g % 5 == 0 { b.w.malades.push(Malade { qui: moi, evt: f.evt, source: f.source, forces: 70, garde: None }); }
+        // Un monde sur deux se barre ; un sur trois ne fait que fuir.
+        if g % 2 == 0 { b.w.fleaux.iter_mut().find(|x| x.evt == f.evt).unwrap().barre = Some(f.evt); }
+        for t in 0..JOUR * 5 {
+            if b.moi != moi || !b.w.vivant(moi) { break; }
+            let (lieu, malade) = (b.lieu, b.malade(moi));
+            let h = b.heure().0;
+            if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() {
+                let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+                if b.w.personnes[moi].or < 30 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60); }
+                let croix = (0..b.plan.batiments.len()).find(|&k| b.marquee(k));
+                n[0] |= croix.is_some() as u32;
+                let partir = g % 3 == 0 || t > JOUR * 2 && !(b.malade(moi) && g % 4 < 2);
+                if let Some(c) = b.comptoir.clone() {
+                    let mots = if c.titre.contains("barrée") { n[4] += 1; ["regarder ailleurs", "-", "-"] } else if b.malade(moi) { ["dormir", "manger", "-"] } else if t % 300 == 0 { ["laisser du pain", "veiller", "manger"] } else { ["veiller", "manger", "dormir"] };
+                    match mots.iter().find_map(|m| c.choix.iter().position(|k| k.mots.contains(m))) { Some(k) => b.ordonner(Ordre::Choisir(k)), None => b.ordonner(Ordre::Arreter) }
+                }
+                else if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                else if (b.faim(moi) > 0 || b.malade(moi) && g % 4 < 2) && b.route.is_none() && t % 500 == 0 { let v = batiment(&b, Usage::Taverne); b.ordonner(Ordre::Entrer(v)); }
+                else if partir || b.route.is_some() { let s = b.route.map_or(b.plan.sorties[g as usize % b.plan.sorties.len()].0, |r| r.1); let c = b.plan.sorties.iter().find(|x| x.0 == s).unwrap().1; if t < JOUR * 4 { b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE)); } }
+                else if let Some(k) = croix.filter(|_| (8..19).contains(&h) && t % 300 == 0) { b.ordonner(Ordre::Entrer(k)); }
+            }
+            b.tic();
+            n[1] += (!malade && b.malade(moi)) as u32;
+            n[2] += (malade && !b.malade(moi) && b.w.vivant(moi)) as u32;
+            n[5] += (lieu != b.lieu) as u32;
+        }
+        n[3] = (b.w.personnes[moi].cause_mort.contains("peste")) as u32;
+        n[6] = b.w.evts.iter().filter(|e| e.titre.contains("gagne") && e.acteurs.iter().any(|a| a.1 == moi)).count() as u32;
+        n[7] = b.w.evts.iter().filter(|e| e.titre.contains("sort du lit") && e.acteurs.iter().any(|a| a.1 == moi)).count() as u32;
+        n[8] = b.w.evts.iter().filter(|e| e.titre.contains("laisse du pain") && e.acteurs[0].1 == moi).count() as u32;
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        n
+    })).collect();
+    let v: Vec<[u32; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [u32; 9] = v.iter().fold([0; 9], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("croix, attrapée, guérie, morts, barrière, voyages, apportée, veillés debout, pains : {s:?} {v:?}");
+    for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
 }

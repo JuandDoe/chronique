@@ -15,6 +15,7 @@ mod haut_siege;
 mod hors_la_loi;
 mod liens;
 mod magie;
+pub(crate) mod peste;
 mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
@@ -119,6 +120,7 @@ impl Monde {
 
     fn mois(&mut self) {
         self.mortalite();
+        self.vie_de_la_peste();
         self.regler_successions();
         self.naissances();
         self.eveils();

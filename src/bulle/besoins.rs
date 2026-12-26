@@ -26,7 +26,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule,
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
-    Etudier(Pid, Savoir), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
+    Etudier(Pid, Savoir), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
@@ -123,6 +123,7 @@ impl Bulle {
 
     fn ouvrir_comptoir(&mut self, b: usize) {
         let usage = self.plan.batiments[b].usage;
+        if self.marquee(b) { return self.devant_la_croix(b); }
         if usage == Usage::Logis { if let Some((mots, v)) = self.choix_du_logis(b) { return self.proposer("Une maison".into(), mots, v); } }
         // Celui qui est à l'intérieur tient la boutique.
         let hote = self.corps.iter().filter(|c| self.est_dans(c, b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).map(|c| c.qui).max_by_key(|&q| (matches!(self.w.personnes[q].metier, Metier::Artisan | Metier::Marchand | Metier::Pretre), q));
@@ -198,7 +199,7 @@ impl Bulle {
         let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i) || don && !self.sonne(i)) else { return };
         if self.w.personnes[moi].or < k.prix { return self.noter(format!("Il te faudrait {}.", pieces(k.prix))); }
         self.comptoir = None;
-        if k.offre == Offre::Soigner && self.corps[i].sante.intacte() { return self.noter("Tu n'as pas une égratignure.".into()); }
+        if k.offre == Offre::Soigner && self.corps[i].sante.intacte() && !self.w.malade(moi) { return self.noter("Tu n'as pas une égratignure.".into()); }
         self.w.payer(Bourse::Personne(moi), ici, k.prix);
         if self.captif.is_some() {
             // L'amende va au maître des lieux.
@@ -212,7 +213,7 @@ impl Bulle {
             Offre::Relever => self.relever(),
             Offre::Reclamer(_) | Offre::Marchander(_) | Offre::Commander(_) => self.marchander(k.offre, k.prix),
             Offre::Aumone => { self.repas.insert(moi, self.tic - 8 * HEURE); self.noter("On te tend un pain de la veille, sans rien demander.".into()); }
-            Offre::Soigner => { let s = &mut self.corps[i].sante; s.saigne = 0; s.guerir(35); self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into()); }
+            Offre::Soigner => { let s = &mut self.corps[i].sante; s.saigne = 0; s.guerir(35); if let Some(m) = self.w.malades.iter_mut().find(|m| m.qui == moi) { m.forces = (m.forces + 20).min(99); } self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into()); }
             Offre::Greffer(m) => { self.corps[i].sante.greffer(m); if let Some(k) = MEMBRES_PERDABLES.iter().position(|&x| x == m.nom()) { self.w.personnes[moi].membres[k] = Moignon::Remplace; } self.noter(format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" }).replace("une bras", "un bras")); }
             Offre::Escorter(x) => self.promettre_d_escorter(x),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
@@ -223,6 +224,7 @@ impl Bulle {
             Offre::Etudier(..) | Offre::Fabriquer(_) => self.exercer(k.offre, k.prix),
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
+            Offre::Veiller(_) | Offre::Seuil(_) | Offre::Passer => self.affronter_la_peste(k.offre),
             Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),

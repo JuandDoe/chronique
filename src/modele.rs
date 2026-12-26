@@ -208,6 +208,16 @@ pub struct Captif { pub qui: Pid, pub par: Pid, pub brigands: bool, pub mois: i3
 #[derive(Clone, Debug)]
 pub struct Bande { pub gens: Vec<Pid>, pub entre: (Lid, Lid), pub evt: Eid, pub depuis: Date }
 
+/// La peste dans un village. `source` est la première, celle dont toutes les autres viennent.
+#[derive(Clone, Copy, Debug)]
+pub struct Fleau { pub lieu: Lid, pub source: Eid, pub evt: Eid, pub jusque: Date, pub barre: Option<Eid> }
+
+/// Quelqu'un que la peste tient. À zéro il meurt, à cent il se lève.
+#[derive(Clone, Copy, Debug)]
+pub struct Malade { pub qui: Pid, pub evt: Eid, pub source: Eid, pub forces: i32,
+    /// Qui est resté à son chevet.
+    pub garde: Option<Pid> }
+
 /// Ce qu'un compagnon de route fait de ses journées.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Emploi { Garder, Chasser, Forger, Soigner, Peiner }
@@ -595,6 +605,10 @@ pub struct Monde {
     pub captifs: Vec<Captif>,
     pub bandes: Vec<Bande>,
     pub compagnies: Vec<Compagnie>,
+    pub fleaux: Vec<Fleau>,
+    pub malades: Vec<Malade>,
+    /// Ceux qui ont eu cette peste-là, et n'y reviendront pas.
+    pub remis: BTreeMap<Pid, Eid>,
     pub meutes: Vec<Meute>,
     /// Combien de meutes ce monde a connues : le numéro de la prochaine.
     pub meutes_vues: usize,

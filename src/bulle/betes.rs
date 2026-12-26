@@ -195,11 +195,7 @@ impl Bulle {
         let d = ((dx * dx + dy * dy) as u32).isqrt() as i32;
         if d <= pas { (b.x, b.y) = (bx, by); b.chemin.pop(); } else {
             b.cap = (dx * pas / d, dy * pas / d);
-            // On contourne le coin d'un arbre, on ne le traverse pas.
-            let (x, y, nx, ny) = (b.x, b.y, b.x + b.cap.0, b.y + b.cap.1);
-            let libre = |(x, y): &(i32, i32)| self.plan.sol((x.div_euclid(CASE), y.div_euclid(CASE))).passe();
-            let milieu = (x + (x.div_euclid(CASE) * CASE + 50 - x).clamp(-pas, pas), y + (y.div_euclid(CASE) * CASE + 50 - y).clamp(-pas, pas));
-            (b.x, b.y) = [(nx, ny), (nx, y), (x, ny)].into_iter().find(|c| *c != (x, y) && libre(c)).unwrap_or(milieu);
+            (b.x, b.y) = self.plan.glisser((b.x, b.y), b.cap, pas);
         }
     }
 

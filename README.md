@@ -101,6 +101,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **Le ciel.** Il pleut, le brouillard cache les brigands autant que toi, et l'hiver la neige ferme des villages entiers. Dehors sans manteau, le froid te prend les jambes, puis la vie : marche, trouve un toit ou reste près des tiens. Un manteau s'achète à l'atelier, ou se coud avec une fourrure.
 
+**La peste.** Des croix à la chaux sur les portes, des rues vides, parfois une charrette en travers de la route. Tu peux veiller les malades, laisser du pain sur le seuil, payer pour sortir ou attendre la nuit. Tu peux aussi l'attraper : un lit et du pain te sauvent souvent, marcher te tue, et le prochain village saura qui l'a amenée.
+
 **Les bêtes.** Loups et ours rôdent autour des bois ; l'hiver, les loups viennent gratter aux portes. Clic droit ou `F` pour marcher dessus, puis encore pour dépecer : de quoi manger, et une peau à vendre. Celles qui ont trop tué portent un nom, et leur tête vaut de l'or.
 
 **Tirer de loin.** L'arc se vend à l'atelier, l'arbalète à la forge ; on y revient aussi remplir le carquois. Un mur arrête une flèche, un arbre la gêne, et à trois pas il faut se battre autrement. Un cerf ne se rattrape pas à pied : blesse-le, puis suis le sang. Les bois sont au seigneur, et ses gardes ont des yeux.
@@ -172,6 +174,7 @@ La même carte, dans une page à garder ou à partager. Les territoires changent
 - **Chasse.** Ceux des bois se taillent un arc, braconnent et nourrissent leurs voisins les années maigres. Un seigneur pardonne, un autre fait un exemple. Et l'automne, d'une chasse entre nobles, quelqu'un ne revient pas toujours par accident.
 - **Lieux perdus.** Guerres et deuils laissent des ruines au bord des routes. Des audacieux y cherchent de l'or, certains y restent, et les lames qu'on en rapporte passent de père en fille. Un hameau que tous ont quitté perd ses toits.
 - **Reliques.** Une lame est forgée, héritée, volée, réclamée, vendue, perdue sous un champ, retrouvée. La page Reliques raconte chacune, maître par maître.
+- **Peste.** Elle dure des mois et prend les gens un par un. On veille les siens ou on les laisse, on fuit et on l'emporte avec soi, le seigneur barre les routes ou ouvre ses coffres. Personne n'oublie ce que chacun a fait cette année-là.
 - **Hiver.** Des villages restent coupés du monde jusqu'au dégel, le grain y monte, on meurt de froid sur les cols ou on ouvre sa porte à un inconnu.
 - **Départs.** Faute de conjoint chez soi, on épouse quelqu'un du village voisin. Les jeunes sans attache gagnent les villages qui se vident, et les familles séparées s'écrivent.
 - **Fiançailles arrangées.** Deux maisons promettent leurs héritiers encore enfants, contre une dot. Les noces n'ont lieu qu'à l'âge adulte : d'ici là, une mort, une guerre, une meilleure offre ou un refus peut tout défaire.

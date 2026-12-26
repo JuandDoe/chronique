@@ -183,7 +183,7 @@ impl Bulle {
 
     /// Celui qui perd ses forces, ici ou dans son lit. Faux si tout le monde va bien.
     fn faire_ses_visites(&mut self, i: usize, q: Pid) -> bool {
-        let malade = |b: &Bulle, c: &Corps| c.qui != q && (c.sante.mal_en_point() || b.guide(c.qui) && !c.sante.intacte()) && !c.en_combat() && c.sante.sonne == 0 && !b.hostile(c.qui) && b.w.opinion(c.qui, q) > -30;
+        let malade = |b: &Bulle, c: &Corps| c.qui != q && (c.sante.mal_en_point() || b.w.malade(c.qui) || b.guide(c.qui) && !c.sante.intacte()) && !c.en_combat() && c.sante.sonne == 0 && !b.hostile(c.qui) && b.w.opinion(c.qui, q) > -30;
         let ici = self.ou(i);
         let v = (0..self.corps.len()).filter(|&k| malade(self, &self.corps[k])).min_by_key(|&k| (!self.guide(self.corps[k].qui), self.ecart(k, ici) / (10 * CASE), k));
         let Some(k) = v else { return false };
@@ -204,6 +204,12 @@ impl Bulle {
         (sante.saigne, _) = (0, sante.guerir(soin));
         let gueri = sante.intacte();
         self.pratiquer(q, Savoir::Soins, 40);
+        if self.w.malade(p) {
+            self.w.veiller(q, p, 2);
+            if self.alea.pct(3) { let t = format!("{} porte la main à son cou, et ne dit rien. Il est trop tard pour reculer.", self.w.nom(q)); self.attraper(q, &t); }
+            if self.w.forces_de(p) >= 100 { self.w.sortir_du_lit(p); let t = format!("{} s'est levé{}. {} n'avait pas quitté le lit.", self.w.nom(p), self.w.e(p), self.w.nom(q)); self.noter(t); }
+            return true;
+        }
         let nom = self.w.nom(q);
         if p == self.moi { if gueri { self.noter(format!("{nom} t'a remis sur pied.")); } return true; }
         // Un malade, une gratitude : on ne la compte qu'une fois par saison.

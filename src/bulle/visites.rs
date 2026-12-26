@@ -325,6 +325,7 @@ impl Bulle {
     pub(super) fn laisser_passer(&mut self) {
         let calme = self.groupe.is_none() && !self.bete_aux_trousses() && self.indice(self.moi).is_some_and(|i| self.tranquille(i)) && !self.corps.iter().any(|c| c.combat.contre.is_some_and(|q| self.guide(q)));
         if self.route.is_some() { return self.noter("Pas en pleine route.".into()); }
+        if self.les_miens().iter().any(|&p| self.w.malade(p)) { return self.noter("Pas avec cette fièvre. Il faut d'abord en finir, dans un sens ou dans l'autre.".into()); }
         if !calme || self.captif.is_some() { return self.noter("Ce n'est pas le moment.".into()); }
         self.escorte = None;
         let (moi, mut mois, mut or) = (self.moi, 0, 0);
@@ -332,6 +333,7 @@ impl Bulle {
             self.tic += JOUR;
             self.mois();
             self.passer_un_mois_de_travail();
+            if self.peste() && self.alea.pct(12) { self.attraper(moi, "Un matin, tu ne te lèves pas. C'est la peste."); if self.w.malade(moi) { mois += 1; break; } }
             mois += 1;
             if self.w.vivant(moi) && self.w.lieux[self.lieu].or > 5 { or += self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(moi), 1); }
         }

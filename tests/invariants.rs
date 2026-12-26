@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 10309574695226373880), (10, 500, 11124492375614418398), (7, 2000, 9430487142406615140)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 58862033210778476), (10, 500, 7150052173516926324), (7, 2000, 10541375688130224579)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -524,4 +524,25 @@ fn des_compagnies_prennent_la_route() {
     let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     eprintln!("compagnies, départs, nouveaux chefs, chasses, soins, haltes, amitiés sans maison, primes, plus grande : {v:?}");
     for k in 0..9 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
+}
+
+/// La peste dure, passe de lit en lit, et chacun y choisit : veiller, fuir, barrer, ouvrir ses coffres.
+#[test]
+fn la_peste_montre_ce_que_chacun_vaut() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        for _ in 0..2400 {
+            w.avancer(1);
+            for m in &w.malades { assert!(w.vivant(m.qui) && w.evts[m.evt].genre == Genre::Peste && (1..100).contains(&m.forces) || m.forces >= 100, "graine {g} : {:?}", m); }
+            assert!(w.malades.iter().enumerate().all(|(k, m)| w.malades[..k].iter().all(|x| x.qui != m.qui)));
+        }
+        let n = |x: &str| w.evts.iter().filter(|e| matches!(e.genre, Genre::Peste | Genre::Mort) && e.titre.contains(x)).count();
+        let v = [n("La peste de ") + n("La peste d'") + w.evts.iter().filter(|e| e.genre == Genre::Peste && e.poids == 68).count(), n("La peste gagne"), n("La peste emporte"), n("sort du lit"), n("fuit la peste"), n("et laisse"), n("fait barrer"), n("ouvre ses coffres"), n("La peste quitte"), w.evts.iter().filter(|e| e.genre == Genre::Mort).count()];
+        if g <= 2 { let pl = Plume::new(&w); for e in w.evts.iter().filter(|e| e.genre == Genre::Peste).take(14) { eprintln!("{} | {}", pl.texte(&e.titre, false), pl.texte(&e.texte, false)); } }
+        v
+    })).collect();
+    let v: Vec<[usize; 10]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("pestes, villages gagnés, morts, guéris veillés, fuites, abandons, routes barrées, secours, fins, toutes les morts : {v:?}");
+    let s: [usize; 10] = v.iter().fold([0; 10], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
 }

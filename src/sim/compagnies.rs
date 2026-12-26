@@ -147,7 +147,7 @@ impl Monde {
             Emploi::Peiner => { self.pratiquer(p, Savoir::Champs, 50); if self.alea.pct(40) { salaire(self, 1); } }
             Emploi::Soigner => {
                 self.pratiquer(p, Savoir::Soins, 50);
-                let peste = self.lieux[l].malheur.is_some_and(|m| self.evts[m].genre == Genre::Peste && self.date - self.evts[m].date < 12);
+                let peste = self.peste_ici(l).is_some();
                 if self.alea.pct(if peste { 25 } else { 2 }) { self.bienfait(p, l, evt, if peste { "compagnie_peste" } else { "compagnie_soigne" }, "soigne ceux du village", "des soins, sans rien demander"); }
             }
         }

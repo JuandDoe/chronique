@@ -31,6 +31,7 @@ impl Bulle {
         // Longer le bord n'est pas partir : il faut que ce soit là qu'on aille.
         let but = self.corps[i].chemin.first().copied().unwrap_or(ici);
         let Some(&(l, _)) = self.plan.sorties.iter().find(|s| Self::au_bord(s.1, ici) && Self::au_bord(s.1, but)) else { return };
+        if self.route.is_none() && self.retenu_a_la_barriere(i) { return; }
         match self.route { None => self.prendre_la_route(l), Some((de, _)) => self.atteindre(l, l == de) }
     }
 
@@ -91,6 +92,7 @@ impl Bulle {
             self.tic += HEURE - self.tic % HEURE;
             if self.tic % JOUR == 3 * HEURE { self.mois(); }
             self.grelotter();
+            for c in avec.iter() { if self.w.malade(c.qui) { if let Some(m) = self.w.malades.iter_mut().find(|m| m.qui == c.qui) { m.forces = (m.forces - 2).max(1); } } }
             for c in avec.iter_mut() { c.sante.guerir(2); }
         }
     }
@@ -173,6 +175,7 @@ impl Bulle {
         self.poser(avec, if demi_tour { b } else { a });
         let t = Plume::new(&self.w).texte(&if demi_tour { format!("Tu rebrousses chemin. Te revoilà {}.", crate::sim::al(l)) } else { format!("Tu arrives {}.", crate::sim::al(l)) }, false);
         self.noter(t);
+        self.entrer_dans_la_peste();
         self.conclure_l_escorte();
         self.reconnaitre();
         self.etre_reconnu();

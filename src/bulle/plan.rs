@@ -2,6 +2,7 @@
 
 use crate::alea::Alea;
 use crate::modele::*;
+use super::CASE;
 use super::pieces::Piece;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -288,6 +289,13 @@ impl Plan {
         let c = (c.0.clamp(0, COTE - 1), c.1.clamp(0, COTE - 1));
         let b = if self.sol(c) == Sol::Mur { None } else { self.dans(c) };
         (0..12).find_map(|r| point(c).large(r).cases().filter(|&k| self.sol(k).passe() && self.dans(k) == b).min_by_key(|&k| (carre(k, c), k)))
+    }
+
+    /// Un pas dans cette direction. On contourne le coin d'un mur ou d'un arbre, on ne le traverse pas.
+    pub fn glisser(&self, (x, y): (i32, i32), (dx, dy): (i32, i32), pas: i32) -> (i32, i32) {
+        let libre = |(x, y): &(i32, i32)| self.sol((x.div_euclid(CASE), y.div_euclid(CASE))).passe();
+        let milieu = (x + (x.div_euclid(CASE) * CASE + 50 - x).clamp(-pas, pas), y + (y.div_euclid(CASE) * CASE + 50 - y).clamp(-pas, pas));
+        [(x + dx, y + dy), (x + dx, y), (x, y + dy)].into_iter().find(|c| *c != (x, y) && libre(c)).unwrap_or(milieu)
     }
 
     /// Le plus court chemin, case par case, sans la case de départ. À égalité, toujours le même.

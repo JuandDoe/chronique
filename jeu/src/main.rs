@@ -106,6 +106,9 @@ struct Decor;
 struct Toit(usize);
 #[derive(Component)]
 struct Foyer(usize);
+/// Une croix à la chaux sur une porte, ou une charrette en travers de la route : ce que la peste met et enlève.
+#[derive(Component)]
+enum Marque { Croix(usize), Barriere }
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
 #[derive(Clone, Copy)]
 enum Page { Aide, Vie(usize) }
@@ -143,7 +146,7 @@ fn main() {
         .init_resource::<Survol>()
         .add_systems(Startup, (preparer, betes::preparer, ciel::preparer, tir::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, tir::voler, ciel::tomber, ciel::voiler).chain(), dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, tir::voler, ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
@@ -221,6 +224,11 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
         let (image, ou, taille) = peinture::couvrir(t, [m.red, m.green, m.blue], neige);
         let ou = ecran((ou.x * CASE as f32) as i32, (ou.y * CASE as f32) as i32);
         if !ruine { c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0)))); }
+        if t.usage == Usage::Logis && !ruine {
+            let porte = milieu(t.porte);
+            let la = porte + (ou - porte).normalize_or_zero() * 1.5 * METRE;
+            for a in [0.8, -0.75] { c.spawn((Decor, Marque::Croix(n), Sprite { color: Color::srgba(0.95, 0.95, 0.90, 0.92), custom_size: Some(Vec2::new(2.1, 0.30) * METRE), ..default() }, Transform::from_translation(la.extend(21.0)).with_rotation(Quat::from_rotation_z(a)), Visibility::Hidden)); }
+        }
         // Le feu qui éclaire la pièce, une fois le toit levé.
         if t.piece.is_some() && !ruine { c.spawn((Decor, Foyer(n), Sprite { image: f.halo.clone(), color: Color::srgba(1.0, 1.0, 1.0, 0.3), custom_size: Some(Vec2::splat(t.zone.l.max(t.zone.h) as f32 * 1.9 * METRE)), ..default() }, Transform::from_translation(ou.extend(51.0)), Visibility::Hidden)); }
         let ecriteau = b.ecriteau_de_la_ruine();
@@ -238,6 +246,13 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
         let v = milieu(bout);
         // À côté du chemin, tourné vers l'intérieur.
         let (ancre, ecart) = if v.x.abs() > v.y.abs() { (if v.x > 0.0 { Anchor::BOTTOM_RIGHT } else { Anchor::BOTTOM_LEFT }, Vec2::Y) } else { (if v.y > 0.0 { Anchor::TOP_LEFT } else { Anchor::BOTTOM_LEFT }, Vec2::X) };
+        if b.route.is_none() {
+            let la = v * 0.90;
+            let tour = Quat::from_rotation_z(if v.x.abs() > v.y.abs() { 1.75 } else { 0.2 });
+            for (d, taille, k) in [(Vec2::ZERO, Vec2::new(3.4, 1.5), Color::srgb(0.34, 0.23, 0.13)), (Vec2::new(0.0, 0.0), Vec2::new(3.2, 0.12), Color::srgb(0.22, 0.14, 0.08)), (Vec2::new(-1.0, 0.95), Vec2::new(1.1, 0.22), Color::srgb(0.16, 0.10, 0.06)), (Vec2::new(-1.0, -0.95), Vec2::new(1.1, 0.22), Color::srgb(0.16, 0.10, 0.06)), (Vec2::new(2.5, 0.35), Vec2::new(1.7, 0.14), Color::srgb(0.30, 0.20, 0.11)), (Vec2::new(2.5, -0.35), Vec2::new(1.7, 0.14), Color::srgb(0.30, 0.20, 0.11))] {
+                c.spawn((Decor, Marque::Barriere, Sprite { color: k, custom_size: Some(taille * METRE), ..default() }, Transform::from_translation((la + (tour * (d * METRE).extend(0.0)).truncate()).extend(if d == Vec2::ZERO { 8.0 + taille.x * -0.1 } else { 8.1 })).with_rotation(tour), Visibility::Hidden));
+            }
+        }
         c.spawn((Decor, Text2d::new(format!("vers {}", b.w.lieux[l].nom)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgb(0.97, 0.92, 0.78)), ancre, Transform::from_translation((v * 0.985 + ecart * 2.6 * METRE).extend(62.0)).with_scale(Vec3::splat(0.45))));
     }
     if let Some(k) = b.corps_de(b.mene).filter(|_| ailleurs) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
@@ -314,7 +329,7 @@ fn dessiner(
         let corps = p.b.corps_de(s.qui);
         let (cap, ou, dedans) = match corps { Some(c) => (c.cap, (c.x, c.y), c.dedans.is_some()), None => p.b.depouilles.iter().find(|d| d.qui == s.qui).map_or(((0, 0), (0, 0), false), |d| (d.cap, (d.x, d.y), false)) };
         let dedans = dedans || p.b.cache(ou);
-        let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2 || c.fait == Fait::Dort && c.elan().is_none() && s.avant == s.apres && p.b.plan.dans((c.x / CASE, c.y / CASE)).is_some()) || p.b.a_terre(s.qui);
+        let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2 || matches!(c.fait, Fait::Dort | Fait::SeRemet) && c.elan().is_none() && s.avant == s.apres && p.b.plan.dans((c.x / CASE, c.y / CASE)).is_some()) || p.b.a_terre(s.qui);
         let ici = s.avant.lerp(s.apres, temps.overstep_fraction());
         t.translation = ici.extend(if couche { 9.0 } else { 10.0 });
         if cap != (0, 0) { t.rotation = t.rotation.slerp(Quat::from_rotation_z((-cap.1 as f32).atan2(cap.0 as f32) - std::f32::consts::FRAC_PI_2), 0.2); }
@@ -376,6 +391,15 @@ fn decouvrir(p: Res<Partie>, mut toits: Query<(&Toit, &mut Visibility), Without<
     let nuit = !(7..19).contains(&p.b.heure().0);
     for (t, mut v) in &mut toits { let n = if p.b.pieces.contains(&t.0) { Visibility::Hidden } else { Visibility::Inherited }; if *v != n { *v = n; } }
     for (t, mut v) in &mut foyers { let n = if nuit && p.b.pieces.contains(&t.0) { Visibility::Inherited } else { Visibility::Hidden }; if *v != n { *v = n; } }
+}
+
+/// Les croix viennent et s'effacent avec les malades, la barrière avec l'ordre du seigneur.
+fn marquer(p: Res<Partie>, mut marques: Query<(&Marque, &mut Visibility)>) {
+    for (m, mut v) in &mut marques {
+        let vu = match m { Marque::Croix(n) => *n < p.b.plan.batiments.len() && !p.b.pieces.contains(n) && p.b.marquee(*n), Marque::Barriere => p.b.barree() };
+        let n = if vu { Visibility::Inherited } else { Visibility::Hidden };
+        if *v != n { *v = n; }
+    }
 }
 
 /// La mule regarde vers nous, et n'arrive jamais tout à fait.
