@@ -131,6 +131,14 @@ impl Monde {
         self.visites.retain(|v| v.qui != b);
     }
 
+    /// a laisse b à terre et s'en va.
+    pub(crate) fn abandonner(&mut self, a: Pid, b: Pid, l: Lid) {
+        let t = self.dire("abandon", Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });
+        let causes: Vec<Eid> = self.dernier_evt(b, Genre::Amitie).into_iter().collect();
+        let e = self.evt(Genre::Affront, l, 18, format!("{} abandonne {}", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Evoque, b)], &causes);
+        self.retenir(b, a, -55, e, "un abandon".into());
+    }
+
     /// Le joueur est mort, et reprend la vie de celui qui l'accompagnait.
     pub(crate) fn devenir(&mut self, p: Pid) {
         self.joueur = Some(p);

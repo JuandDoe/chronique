@@ -74,7 +74,7 @@ pub fn peindre(plan: &Plan, terrain: Terrain, maison: Teinte) -> Image {
         };
         t.0[(j * TAILLE + i) as usize] = eclairer(c, grain);
     } }
-    puits(&mut t);
+    if plan.sol(CENTRE) == Sol::Puits { puits(&mut t); }
     for b in &plan.batiments { ombre(&mut t, b); }
     for b in &plan.batiments { toit(&mut t, b, maison); }
     nature(&mut t, plan, terrain);

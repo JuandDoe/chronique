@@ -44,6 +44,7 @@ impl Bulle {
     /// Une fois par seconde : quelqu'un vient-il, et où en est-il ?
     pub(super) fn recevoir(&mut self) {
         if let Some(g) = self.groupe.take() { self.groupe = self.mener_visite(g); return; }
+        if self.route.is_some() { return; }
         let h = self.heure().0;
         let pret = self.w.vivant(self.moi) && self.indice(self.moi).is_some_and(|i| self.debout(i) && self.tranquille(i));
         if !(9..18).contains(&h) || !pret { return; }
@@ -52,7 +53,10 @@ impl Bulle {
             if !self.alea.sur10k(120) { return; }
             let v = self.w.visites.remove(0);
             if self.w.vivant(v.qui) && !self.guide(v.qui) { self.annoncer(v); }
-        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(6) { self.piller(); }
+        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(6) {
+            let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;
+            self.piller(self.plan.sorties[s].0, None);
+        }
     }
 
     fn annoncer(&mut self, v: Visite) {
@@ -63,31 +67,42 @@ impl Bulle {
         }
         if !self.libre(gens[0]) { return self.w.visites.push(v); }
         let l = self.w.personnes[gens[0]].lieu;
-        let s = self.route(l);
+        let s = self.sortie_vers(l);
         for &p in &gens { self.faire_venir(p, s); }
         let somme = match v.affaire { Affaire::Justice => 20, Affaire::Venger => 25, _ => 0 };
         self.ouvrir(Groupe { gens, affaire: v.affaire, cible: self.moi, evt: v.evt, somme, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
     }
 
-    /// Des gens d'un village voisin, pauvres ou sans scrupules, prennent un gourdin et la route.
-    fn piller(&mut self) {
-        let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;
-        let l = self.plan.sorties[s].0;
+    /// Des gens de ce lieu, pauvres ou sans scrupules, prennent un gourdin et la route.
+    /// Avec une case, ils y attendent le joueur en embuscade.
+    pub(super) fn piller(&mut self, l: Lid, cache: Option<Case>) {
+        let mut gens = self.brigands(l);
+        gens.truncate(self.alea.entre(2, 4) as usize);
+        let Some(cible) = (gens.len() >= 2).then(|| if cache.is_some() { Some(self.moi) } else { self.proie(&[]) }).flatten() else { return };
+        let s = self.sortie_vers(l);
+        for (k, &p) in gens.iter().enumerate() {
+            match cache { Some(c) => self.placer_sur(p, (c.0 + k as i32 * 2, c.1)), None => self.faire_venir(p, s) }
+            let i = self.indice(p).unwrap();
+            (self.corps[i].arme, self.corps[i].degaine) = (Arme::Gourdin, true);
+        }
+        // Une disette récente chez eux explique bien des choses.
+        let cause = self.w.lieux[l].malheur.filter(|&e| self.w.date - self.w.evts[e].date < 36);
+        let evt = self.w.se_presenter(&gens, cible, self.lieu, Affaire::Piller, cause);
+        let nombre = ["Deux", "Trois", "Quatre"][gens.len() - 2];
+        let t = Plume::new(&self.w).texte(&if cache.is_some() { format!("{nombre} brigands sortent du couvert.") } else { format!("{nombre} brigands arrivent par la route {}.", crate::sim::dl(l)) }, false);
+        self.noter(t);
+        self.ouvrir(Groupe { gens, affaire: Affaire::Piller, cible, evt, somme: 0, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
+    }
+
+    /// Ceux de ce lieu qui se laisseraient tenter, les moins honnêtes d'abord.
+    pub(super) fn brigands(&self, l: Lid) -> Vec<Pid> {
         let w = &self.w;
         let mut gens: Vec<Pid> = w.par_lieu[l].iter().copied().filter(|&p| {
             let q = &w.personnes[p];
             w.adulte(p) && w.age(p) < 50 && q.maison.is_none() && !matches!(q.metier, Metier::Pretre | Metier::Chevalier) && q.traits.honneur < 48 && q.traits.courage > 38 && !w.joue(p) && self.libre(p)
         }).collect();
         gens.sort_by_key(|&p| (w.personnes[p].traits.honneur, p));
-        gens.truncate(self.alea.entre(2, 4) as usize);
-        let Some(cible) = (gens.len() >= 2).then(|| self.proie(&[])).flatten() else { return };
-        for &p in &gens { self.faire_venir(p, s); let i = self.indice(p).unwrap(); self.corps[i].arme = Arme::Gourdin; self.corps[i].degaine = true; }
-        // Une disette récente chez eux explique bien des choses.
-        let cause = self.w.lieux[l].malheur.filter(|&e| self.w.date - self.w.evts[e].date < 36);
-        let evt = self.w.se_presenter(&gens, cible, self.lieu, Affaire::Piller, cause);
-        let t = Plume::new(&self.w).texte(&format!("{} brigands arrivent par la route {}.", ["Deux", "Trois", "Quatre"][gens.len() - 2], crate::sim::dl(l)), false);
-        self.noter(t);
-        self.ouvrir(Groupe { gens, affaire: Affaire::Piller, cible, evt, somme: 0, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
+        gens
     }
 
     fn ouvrir(&mut self, g: Groupe) {
@@ -100,12 +115,12 @@ impl Bulle {
     fn libre(&self, p: Pid) -> bool { self.indice(p).is_none_or(|i| self.tranquille(i) && !self.corps[i].sante.mal_en_point() && self.corps[i].fait != Fait::Part) }
 
     /// La route par où l'on arrive de ce lieu.
-    fn route(&self, l: Lid) -> usize {
+    fn sortie_vers(&self, l: Lid) -> usize {
         let vers = &self.w.lieux[l];
         (0..self.plan.sorties.len()).min_by_key(|&s| { let v = &self.w.lieux[self.plan.sorties[s].0]; ((v.x - vers.x).pow(2) + (v.y - vers.y).pow(2), s) }).unwrap()
     }
 
-    fn faire_venir(&mut self, p: Pid, s: usize) {
+    pub(super) fn faire_venir(&mut self, p: Pid, s: usize) {
         if self.indice(p).is_some() { return; }
         self.entrer(p, true);
         let i = self.indice(p).unwrap();
@@ -116,7 +131,7 @@ impl Bulle {
     fn proie(&mut self, deja: &[Pid]) -> Option<Pid> {
         if !deja.contains(&self.moi) && self.w.personnes[self.moi].or > 0 && self.alea.pct(50) { return Some(self.moi); }
         let w = &self.w;
-        self.corps.iter().filter(|c| c.dedans.is_none() && c.sante.sonne == 0 && w.adulte(c.qui) && w.personnes[c.qui].lieu == self.lieu && !self.guide(c.qui) && !deja.contains(&c.qui) && w.personnes[c.qui].or > 0)
+        self.corps.iter().filter(|c| c.dedans.is_none() && c.sante.sonne == 0 && w.adulte(c.qui) && self.habite_ici(c.qui) && !self.guide(c.qui) && !deja.contains(&c.qui) && w.personnes[c.qui].or > 0)
             .map(|c| c.qui).max_by_key(|&p| (w.personnes[p].or, p))
     }
 
@@ -323,6 +338,7 @@ impl Bulle {
     /// Une année de petits travaux. Elle s'arrête si quelqu'un vient nous trouver.
     pub(super) fn laisser_passer(&mut self) {
         let calme = self.groupe.is_none() && self.indice(self.moi).is_some_and(|i| self.tranquille(i)) && !self.corps.iter().any(|c| c.combat.contre.is_some_and(|q| self.guide(q)));
+        if self.route.is_some() { return self.noter("Pas en pleine route.".into()); }
         if !calme { return self.noter("Ce n'est pas le moment.".into()); }
         let (moi, mut mois, mut or) = (self.moi, 0, 0);
         while mois < 12 && self.w.vivant(moi) && (self.w.visites.is_empty() || mois == 0) {
@@ -335,6 +351,7 @@ impl Bulle {
         self.interlocuteur = None;
         self.querelles.clear();
         self.coups.clear();
+        self.absents.clear();
         let w = &self.w;
         self.corps.retain(|c| w.personnes[c.qui].lieu == self.lieu);
         for i in 0..self.corps.len() {

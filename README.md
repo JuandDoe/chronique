@@ -54,7 +54,7 @@ cd jeu
 cargo run -- --graine 10
 ```
 
-Un village vu de dessus, où tu es un inconnu parmi ses vrais habitants. La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
+Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
 
 | Commande | Effet |
 |---|---|
@@ -67,15 +67,18 @@ Un village vu de dessus, où tu es un inconnu parmi ses vrais habitants. La prem
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre |
 | `G`, `X` | se mettre en garde, tout arrêter |
+| `M` | la carte du royaume |
 | Espace, `1` `2` `3` | pause, vitesse |
 
 **Se battre.** Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Après ta mort, `R` te fait reprendre la vie de ton compagnon, ou celle d'un autre inconnu dans le même monde.
 
 **Ce qui revient te chercher.** Un parent de ta victime peut mettre des années à se préparer, puis se présenter devant toi. Quelqu'un que tu as sauvé peut refaire la route pour te remercier. Des brigands, de vrais habitants des villages voisins, viennent prendre des bourses, la tienne ou celle des autres : paie, bats-toi, ou défends quelqu'un qui s'en souviendra.
 
+**La route.** Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
+
 **Un compagnon.** Il te suit par dette ou contre de l'or, se bat avec toi et te panse. Il a sa propre vie, et peut te quitter.
 
-Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village. On ne peut pas encore quitter le village.
+Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village.
 
 **Sauvegardes.** La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. `cargo run` reprend la dernière partie ; `F9` ouvre la liste.
 

@@ -11,7 +11,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 1;
+pub const REGLES: u32 = 2;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 
@@ -64,6 +64,8 @@ impl Bulle {
         let mut h = empreinte(&self.w);
         let mut mele = |n: u64| h = (h ^ n).wrapping_mul(0x100_0000_01b3).rotate_left(23);
         mele(self.tic);
+        mele(self.lieu as u64);
+        mele(self.route.map_or(0, |r| r.1 as u64 + 1));
         for c in &self.corps {
             for n in [c.qui as i64, c.x as i64, c.y as i64, c.sante.sang as i64, c.sante.sonne as i64] { mele(n as u64); }
             for m in MEMBRES { mele(c.sante.vie(m) as u64); }

@@ -1,5 +1,6 @@
 //! Vivre dans un monde de Chronique. Ici, rien que l'image et les commandes : toutes les règles sont dans `chronique::bulle`.
 
+mod carte;
 mod peinture;
 mod sauvegarde;
 
@@ -86,6 +87,9 @@ struct Nom;
 struct Nuit;
 #[derive(Component)]
 struct Lueur;
+/// Ce qui tient à l'endroit où l'on est, et disparaît quand on en change.
+#[derive(Component)]
+struct Decor;
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
 
@@ -95,9 +99,8 @@ fn terrain(v: Vec2) -> (i32, i32) { let m = COTE * CASE / 2; let k = CASE as f32
 fn main() {
     let o = options().unwrap_or_else(|e| { eprintln!("{e}\n\n{AIDE}"); std::process::exit(2) });
     let (b, coffre) = ouvrir(&o).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
-    let titre = format!("Chronique — {}", b.w.lieux[b.lieu].nom);
     App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: titre, resolution: (1440, 900).into(), ..default() }), ..default() }))
+        .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: "Chronique".into(), resolution: (1440, 900).into(), ..default() }), ..default() }))
         .insert_resource(ClearColor(Color::srgb(0.10, 0.12, 0.09)))
         .insert_resource(Time::<Fixed>::from_hz(TICS_PAR_SECONDE as f64))
         .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, photo: o.photo.map(|f| (f, o.apres as f32)) })
@@ -106,27 +109,17 @@ fn main() {
         .init_resource::<Survol>()
         .add_systems(Startup, preparer)
         .add_systems(FixedUpdate, avancer)
-        .add_systems(Update, (choisir, souris, clavier, peupler, dessiner, frapper, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, frapper, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
 }
 
-fn preparer(mut c: Commands, partie: Res<Partie>, mut images: ResMut<Assets<Image>>, mut mailles: ResMut<Assets<Mesh>>, mut teintes: ResMut<Assets<ColorMaterial>>, mut polices: ResMut<Assets<Font>>) {
+fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mesh>>, mut teintes: ResMut<Assets<ColorMaterial>>, mut polices: ResMut<Assets<Font>>) {
     let b = &partie.b;
-    let l = &b.w.lieux[b.lieu];
     let maisons: Vec<Color> = couleurs(&b.w).iter().map(|h| Srgba::hex(h).map_or(Color::WHITE, Color::from)).collect();
-    let m = maisons[l.proprietaire].to_srgba();
     c.spawn((Camera2d, Projection::from(OrthographicProjection { scaling_mode: ScalingMode::WindowSize, scale: 0.55, ..OrthographicProjection::default_2d() })));
-    let cote = COTE as f32 * METRE;
-    c.spawn((Sprite { image: images.add(peinture::peindre(&b.plan, l.terrain, [m.red, m.green, m.blue])), custom_size: Some(Vec2::splat(cote)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
-    c.spawn((Nuit, Sprite::from_color(Color::NONE, Vec2::splat(cote * 3.0)), Transform::from_xyz(0.0, 0.0, 50.0)));
-    // Les lampes, devant les portes.
-    let halo = images.add(peinture::halo());
-    for t in b.plan.batiments.iter().filter(|t| t.usage != Usage::Atelier) {
-        let p = ecran(t.porte.0 * CASE + CASE / 2, t.porte.1 * CASE + CASE / 2);
-        c.spawn((Lueur, Sprite { image: halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(p.extend(51.0)), Visibility::Hidden));
-    }
+    c.spawn((Nuit, Sprite::from_color(Color::NONE, Vec2::splat(COTE as f32 * METRE * 3.0)), Transform::from_xyz(0.0, 0.0, 50.0)));
     let police = polices.add(Font::from_bytes(include_bytes!("../assets/NotoSerif-Regular.ttf").to_vec()));
     c.spawn((Anneau, Mesh2d(mailles.add(Annulus::new(0.74 * METRE, 0.84 * METRE))), MeshMaterial2d(teintes.add(Color::srgb(0.95, 0.80, 0.42))), Transform::from_xyz(0.0, 0.0, 5.0)));
 
@@ -159,6 +152,34 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut images: ResMut<Assets<Imag
         acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
         noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, maisons,
     });
+}
+
+/// Le sol, les lampes et les écriteaux de l'endroit où l'on arrive.
+#[allow(clippy::too_many_arguments)]
+fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: ResMut<Assets<Image>>, mut vue: Local<Option<u32>>, decor: Query<Entity, With<Decor>>, mut la: ResMut<Presents>, mut cam: Single<&mut Transform, With<Camera2d>>, mut fenetre: Single<&mut Window, With<PrimaryWindow>>) {
+    if *vue == Some(p.b.scene) { return; }
+    *vue = Some(p.b.scene);
+    for e in &decor { c.entity(e).despawn(); }
+    // Les silhouettes aussi : personne ne doit glisser d'un lieu à l'autre.
+    for (_, e) in la.0.drain() { c.entity(e).despawn(); }
+    (p.choisi, p.suivre) = (None, true);
+    let b = &p.b;
+    let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
+    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), [m.red, m.green, m.blue])), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
+    // Les lampes, devant les portes.
+    let halo = images.add(peinture::halo());
+    let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
+    for t in b.plan.batiments.iter().filter(|t| t.usage != Usage::Atelier) {
+        c.spawn((Decor, Lueur, Sprite { image: halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
+    }
+    for &(l, bout) in &b.plan.sorties {
+        let v = milieu(bout);
+        // À côté du chemin, tourné vers l'intérieur.
+        let (ancre, ecart) = if v.x.abs() > v.y.abs() { (if v.x > 0.0 { Anchor::BOTTOM_RIGHT } else { Anchor::BOTTOM_LEFT }, Vec2::Y) } else { (if v.y > 0.0 { Anchor::TOP_LEFT } else { Anchor::BOTTOM_LEFT }, Vec2::X) };
+        c.spawn((Decor, Text2d::new(format!("vers {}", b.w.lieux[l].nom)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgb(0.97, 0.92, 0.78)), ancre, Transform::from_translation((v * 0.985 + ecart * 2.6 * METRE).extend(62.0)).with_scale(Vec3::splat(0.45))));
+    }
+    if let Some(k) = b.corps_de(b.mene) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
+    fenetre.title = format!("Chronique — {}", b.endroit());
 }
 
 fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut gens: Query<&mut Silhouette>) {
@@ -266,7 +287,7 @@ fn dessiner(
 }
 
 /// Les chiffres et les taches que laissent les coups.
-fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vue: Single<&Projection, With<Camera2d>>, mut vu: Local<u64>, mut taches: Local<VecDeque<Entity>>, mut chiffres: Query<(Entity, &mut Chiffre, &mut Transform, &mut TextColor)>) {
+fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vue: Single<&Projection, With<Camera2d>>, mut vu: Local<u64>, mut taches: Local<VecDeque<Entity>>, mut scene: Local<u32>, mut chiffres: Query<(Entity, &mut Chiffre, &mut Transform, &mut TextColor)>) {
     let zoom = if let Projection::Orthographic(o) = *vue { o.scale } else { 1.0 };
     for (e, mut n, mut t, mut k) in &mut chiffres {
         n.0 -= temps.delta_secs();
@@ -274,6 +295,7 @@ fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vu
         t.translation.y += 14.0 * temps.delta_secs();
         k.0.set_alpha((n.0 * 2.0).min(1.0));
     }
+    if *scene != p.b.scene { *scene = p.b.scene; for e in taches.drain(..) { c.entity(e).despawn(); } }
     for k in p.b.coups.iter().filter(|k| k.tic > *vu) {
         let v = ecran(k.x, k.y);
         let (mot, couleur) = if k.degats == 0 { ("paré".into(), Color::srgb(0.80, 0.82, 0.86)) } else if k.sur == p.b.moi { (k.degats.to_string(), Color::srgb(1.0, 0.42, 0.34)) } else { (k.degats.to_string(), Color::srgb(1.0, 0.86, 0.50)) };
@@ -380,7 +402,7 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             Ecrit::Temps => {
                 let (h, m) = b.heure();
                 let allure = if p.pause { "En pause" } else { ["Vitesse 1", "Vitesse 2", "Vitesse 3"][p.vitesse] };
-                format!("{}\n{h} h {m:02}   {}\n{allure}{}", b.w.lieux[b.lieu].nom, date_txt(b.w.date + 1), coffre.etat(b))
+                format!("{}\n{h} h {m:02}   {}\n{allure}{}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
             }
             Ecrit::Menu => coffre.menu.clone().unwrap_or_default(),
             Ecrit::Fiche if relire => {
@@ -396,7 +418,7 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nT : laisser passer une année. Tab : toi ou ton compagnon.\nEspace : pause. 1 2 3 : vitesse. F9 : parties.", v.join("\n"))
+                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nT : laisser passer une année. Tab : toi ou ton compagnon.\nM : carte du royaume. Un bout de route mène ailleurs.\nEspace : pause. 1 2 3 : vitesse. F9 : parties.", v.join("\n"))
             }
             Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.compagnon.filter(|&q| b.w.vivant(q)) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => "un autre inconnu arrive".into() }),
             Ecrit::Parole if b.exigence().is_some() => {

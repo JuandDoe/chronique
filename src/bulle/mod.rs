@@ -6,6 +6,7 @@
 pub mod combat;
 pub mod partie;
 pub mod plan;
+mod route;
 pub mod visites;
 
 use crate::alea::Alea;
@@ -13,6 +14,7 @@ use crate::export::{majuscule, Plume};
 use crate::modele::*;
 use combat::*;
 use plan::*;
+use std::collections::BTreeMap;
 use visites::*;
 
 pub const TICS_PAR_SECONDE: u64 = 20;
@@ -84,7 +86,14 @@ pub struct Corps {
 
 pub struct Bulle {
     pub w: Monde,
+    /// Le village où l'on est, ou le dernier traversé.
     pub lieu: Lid,
+    /// Sur la route : d'où l'on vient, où elle mène.
+    pub route: Option<(Lid, Lid)>,
+    /// Change à chaque fois qu'on change d'endroit.
+    pub scene: u32,
+    /// Les blessures et les armes de ceux qu'on a laissés, et quand.
+    absents: BTreeMap<Pid, (u64, Sante, Arme)>,
     pub plan: Plan,
     /// Triés par personne.
     pub corps: Vec<Corps>,
@@ -120,10 +129,9 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, compagnon: None, mene: moi, tient: false, alerte: 0, propose: false, interlocuteur: None, alea };
-        for p in b.w.par_lieu[lieu].clone() { b.entrer(p, p == moi); }
-        // Les autres étaient là avant nous : chacun est déjà à son affaire.
-        for i in 0..b.corps.len() { if b.corps[i].qui != moi { b.occuper(i); b.installer(i); } }
+        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, compagnon: None, mene: moi, tient: false, alerte: 0, propose: false, interlocuteur: None, alea };
+        b.peupler();
+        b.entrer(moi, true);
         b.arriver_en_ville();
         b
     }
@@ -152,6 +160,8 @@ impl Bulle {
             if self.succeder() { return; }
             self.moi = self.w.incarner(self.lieu);
             self.mene = self.moi;
+            // Mort en chemin, on recommence au dernier village.
+            if self.route.is_some() { self.oublier_la_scene(); self.peupler(); }
             self.entrer(self.moi, true);
             return self.arriver_en_ville();
         }
@@ -187,7 +197,8 @@ impl Bulle {
         self.aborder();
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1)).map(|i| self.corps[i].qui).collect();
-        self.corps.retain(|c| !sortis.contains(&c.qui));
+        for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
+        self.voyager();
     }
 
     // ---------- Le lien avec la chronique ----------
@@ -209,9 +220,10 @@ impl Bulle {
         self.compter_les_siens();
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
-            if self.w.personnes[p].lieu == self.lieu || !self.tranquille(i) || self.en_visite(p) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
+            if self.habite_ici(p) || self.guide(p) || !self.tranquille(i) || self.en_visite(p) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
             self.partir(i);
         }
+        if self.route.is_some() { return; }
         for p in self.w.par_lieu[self.lieu].clone() { if self.indice(p).is_none() { self.entrer(p, self.w.age(p) > 0); } }
     }
 
@@ -228,7 +240,12 @@ impl Bulle {
         let c = if par_la_route { self.plan.sorties[p % self.plan.sorties.len()].1 } else { self.plan.batiments[self.logis(p)].porte };
         let i = self.corps.partition_point(|k| k.qui < p);
         let dedans = (!par_la_route).then(|| self.logis(p));
-        self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante: Sante::neuve(), arme: Arme::de(self.w.personnes[p].metier), degaine: false, garde: false, touche: 0, combat: Combat::paix() });
+        // Les blessures d'hier n'ont pas disparu parce qu'on regardait ailleurs.
+        let (sante, arme) = match self.absents.remove(&p) {
+            Some((t, mut s, a)) if self.tic - t < 3 * JOUR => { if self.tic > t { s.saigne = 0; } s.guerir(((self.tic - t) / HEURE) as i32 * 5); (s, a) }
+            _ => (Sante::neuve(), Arme::de(self.w.personnes[p].metier)),
+        };
+        self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, degaine: false, garde: false, touche: 0, combat: Combat::paix() });
     }
 
     /// Une famille, un toit. Les nobles vivent au manoir.
@@ -275,7 +292,7 @@ impl Bulle {
     fn occuper(&mut self, i: usize) {
         let p = self.corps[i].qui;
         if self.corps[i].pause > self.tic || !self.tranquille(i) || self.guide(p) || self.en_visite(p) { return; }
-        if self.w.personnes[self.corps[i].qui].lieu != self.lieu { return self.partir(i); }
+        if !self.habite_ici(p) { return self.partir(i); }
         self.corps[i].degaine = false;
         let (cible, fait) = self.emploi(self.corps[i].qui);
         self.corps[i].fait = fait;
@@ -428,7 +445,7 @@ impl Bulle {
             v.push(match (c.fait, c.dedans.is_some()) {
                 (Fait::Dort, true) => "Dort", (Fait::Dort, _) => "Rentre dormir", (Fait::Travaille, _) => "Travaille", (Fait::Mange, true) => "Mange", (Fait::Mange, _) => "Rentre manger",
                 (Fait::Boit, true) => "Boit à la taverne", (Fait::Boit, _) => "Va à la taverne", (Fait::Prie, true) => "Prie", (Fait::Prie, _) => "Va prier", (Fait::Flane, _) => "Flâne",
-                (Fait::Joue, _) => "Joue", (Fait::Garde, _) => "Monte la garde", (Fait::Part, _) => "Quitte le village", (Fait::Attend, _) => "Attend",
+                (Fait::Joue, _) => "Joue", (Fait::Garde, _) => "Monte la garde", (Fait::Part, _) => if self.route.is_some() { "Voyage" } else { "Quitte le village" }, (Fait::Attend, _) => "Attend",
                 (Fait::Suit, _) => "Te suit", (Fait::Vient, _) => "Cherche quelqu'un", (Fait::SeBat, _) => "Se bat", (Fait::Fuit, true) => "Se cache", (Fait::Fuit, _) => "S'enfuit", (Fait::SeRemet, true) => "Se remet de ses blessures", (Fait::SeRemet, _) => "Rentre se soigner",
             }.into());
         }

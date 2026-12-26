@@ -126,6 +126,7 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "defendre" => &["<A> s'est interposé<e> pour <B>.", "Sans <A>, <B> y laissait sa bourse, ou pire."],
         "suivre_or" => &["Quelques pièces changent de main, et <a> prend la route avec <b>.", "Rien ne retient <a> <al>. <Il> suit <b>."],
         "suivre_dette" => &["<a> doit trop à <b> pour rester <al> à attendre. <Il> prend son bâton et suit.", "« Là où tu vas, je vais. » <a> suit <b>."],
+        "abandon" => &["<b> reste à terre, <al>. <a> s'en va sans un mot.", "<b> aurait suivi <a> n'importe où. <a> ne s'est pas retourné<e>."],
         "secours" => &[
             "<b> se vidait de son sang, <al>. <a> déchire sa chemise et serre les plaies.",
             "<a> s'agenouille près <db> et arrête le sang.",

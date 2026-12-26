@@ -1,0 +1,201 @@
+//! Changer d'endroit. Entre deux villages, la route est un vrai lieu qu'on traverse à pied, avec ce qu'on y trouve.
+
+use super::*;
+use std::mem::take;
+
+impl Bulle {
+    /// p vit-il à l'endroit où l'on est ? Sur la route, personne n'est chez soi.
+    pub(super) fn habite_ici(&self, p: Pid) -> bool { self.route.is_none() && self.w.personnes[p].lieu == self.lieu }
+
+    /// Le nom de l'endroit, pour l'afficher.
+    pub fn endroit(&self) -> String {
+        match self.route { None => self.w.lieux[self.lieu].nom.clone(), Some((_, vers)) => Plume::new(&self.w).texte(&format!("Route {}", crate::sim::dl(vers)), false) }
+    }
+    pub fn terrain(&self) -> Terrain {
+        let t = |l: Lid| self.w.lieux[l].terrain;
+        match self.route { None => t(self.lieu), Some((a, b)) => if matches!(t(a), Terrain::Foret | Terrain::Montagne) { t(a) } else { t(b) } }
+    }
+
+    /// Un passage large : personne ne vise la case du milieu.
+    fn au_bord(bout: Case, c: Case) -> bool {
+        let (dx, dy) = ((bout.0 - c.0).abs(), (bout.1 - c.1).abs());
+        let (fond, large) = if bout.0 == 0 || bout.0 == COTE - 1 { (dx, dy) } else { (dy, dx) };
+        fond <= 4 && large <= 12
+    }
+
+    /// Le joueur atteint-il le bord ? Alors il s'en va.
+    pub(super) fn voyager(&mut self) {
+        let Some(i) = self.indice(self.moi).filter(|&i| !self.sonne(i)) else { return };
+        let ici = self.case(i);
+        let Some(&(l, _)) = self.plan.sorties.iter().find(|s| Self::au_bord(s.1, ici)) else { return };
+        match self.route { None => self.prendre_la_route(l), Some((de, _)) => self.atteindre(l, l == de) }
+    }
+
+    /// Vide l'endroit qu'on quitte. Rend le corps de ceux qui voyagent, et ceux qui nous poursuivent.
+    fn quitter(&mut self) -> (Vec<Corps>, Vec<Pid>) {
+        let ici = self.ou(self.indice(self.moi).unwrap());
+        let suiveurs: Vec<Pid> = (0..self.corps.len()).filter(|&k| {
+            let c = &self.corps[k];
+            !self.guide(c.qui) && !self.sonne(k) && c.sante.jambes_perdues() == 0 && self.ecart(k, ici) < 15 * CASE && (c.combat.contre.is_some_and(|q| self.guide(q)) || self.hostile(c.qui))
+        }).map(|k| self.corps[k].qui).collect();
+        if let Some(q) = self.compagnon.filter(|&q| self.indice(q).is_none_or(|k| self.sonne(k))) {
+            self.w.abandonner(self.moi, q, self.lieu);
+            let t = format!("Tu laisses {} derrière toi.", self.w.nom(q));
+            self.noter(t);
+            (self.compagnon, self.mene) = (None, self.moi);
+        }
+        // Ceux qu'on laisse se vider de leur sang ne nous attendront pas.
+        let perdus: Vec<Pid> = self.corps.iter().filter(|c| !self.guide(c.qui) && c.sante.sonne != 0 && c.sante.mourra()).map(|c| c.qui).collect();
+        for v in perdus { self.trepasser(v); }
+        let mut avec = vec![];
+        for mut c in take(&mut self.corps) {
+            if self.guide(c.qui) { (c.combat, c.cible, c.fait, c.dedans) = (Combat::paix(), None, Fait::Attend, None); c.chemin.clear(); avec.push(c); }
+            else { self.se_souvenir(&c); }
+        }
+        self.querelles.retain(|q| suiveurs.iter().any(|p| q.a.contains(p) || q.b.contains(p)));
+        let poursuite = take(&mut self.querelles);
+        self.oublier_la_scene();
+        self.querelles = poursuite;
+        (avec, suiveurs)
+    }
+
+    /// Ses blessures et son arme l'attendent, pour quand on le reverra.
+    pub(super) fn se_souvenir(&mut self, c: &Corps) {
+        if !c.sante.intacte() || c.arme != Arme::de(self.w.personnes[c.qui].metier) { self.absents.insert(c.qui, (self.tic, c.sante.clone(), c.arme)); }
+    }
+
+    /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
+    pub(super) fn oublier_la_scene(&mut self) {
+        self.querelles.clear();
+        self.depouilles.clear();
+        self.coups.clear();
+        (self.groupe, self.interlocuteur, self.tient) = (None, None, false);
+    }
+
+    /// Les heures de marche qu'on ne montre pas. La nuit de la chronique peut tomber en chemin.
+    fn marche(&mut self, a: Lid, b: Lid, avec: &mut [Corps]) {
+        let (x, y) = (&self.w.lieux[a], &self.w.lieux[b]);
+        let heures = ((((x.x - y.x).pow(2) + (x.y - y.y).pow(2)) as u32).isqrt() as u64 / 80).clamp(1, 4);
+        for _ in 0..heures {
+            self.tic += HEURE - self.tic % HEURE;
+            if self.tic % JOUR == 3 * HEURE { self.mois(); }
+            for c in avec.iter_mut() { c.sante.guerir(2); }
+        }
+    }
+
+    /// Pose ceux qui voyagent à quelques pas du bord, du côté de ce lieu.
+    fn poser(&mut self, avec: Vec<Corps>, cote: Lid) {
+        let s = self.plan.sorties.iter().position(|s| s.0 == cote).unwrap_or(0);
+        let c = self.pas_du_bord(s);
+        for mut k in avec {
+            if !self.w.vivant(k.qui) { continue; }
+            (k.x, k.y) = Self::repere(k.qui, c);
+            k.pause = 0;
+            let i = self.corps.partition_point(|x| x.qui < k.qui);
+            self.corps.insert(i, k);
+        }
+    }
+    fn pas_du_bord(&self, s: usize) -> Case {
+        let b = self.plan.sorties[s].1;
+        self.plan.praticable((b.0 + (CENTRE.0 - b.0).signum() * 5 * (b.0 != CENTRE.0) as i32, b.1 + (CENTRE.1 - b.1).signum() * 5 * (b.1 != CENTRE.1) as i32)).unwrap_or(CENTRE)
+    }
+
+    fn prendre_la_route(&mut self, vers: Lid) {
+        let de = self.lieu;
+        let (mut avec, suiveurs) = self.quitter();
+        self.route = Some((de, vers));
+        self.plan = Plan::route(&self.w, de, vers);
+        self.scene += 1;
+        if suiveurs.is_empty() { self.marche(de, vers, &mut avec); }
+        self.poser(avec, de);
+        let t = Plume::new(&self.w).texte(&format!("Tu prends la route {}.", crate::sim::dl(vers)), false);
+        self.noter(t);
+        if suiveurs.is_empty() { return self.rencontrer(de, vers); }
+        let s = self.plan.sorties.iter().position(|s| s.0 == de).unwrap();
+        for p in suiveurs {
+            if !self.w.vivant(p) { continue; }
+            self.faire_venir(p, s);
+            let i = self.indice(p).unwrap();
+            self.engager(i, self.moi, false);
+        }
+        self.alerte = self.tic;
+        self.noter("On te poursuit.".into());
+    }
+
+    fn atteindre(&mut self, l: Lid, demi_tour: bool) {
+        let (a, b) = self.route.unwrap();
+        let (mut avec, _) = self.quitter();
+        self.marche(a, b, &mut avec);
+        for c in &avec { if self.w.vivant(c.qui) { self.w.placer(c.qui, l); } }
+        self.lieu = l;
+        self.peupler();
+        self.poser(avec, if demi_tour { b } else { a });
+        let t = Plume::new(&self.w).texte(&if demi_tour { format!("Tu rebrousses chemin. Te revoilà {}.", crate::sim::al(l)) } else { format!("Tu arrives {}.", crate::sim::al(l)) }, false);
+        self.noter(t);
+    }
+
+    /// Dresse le village où l'on est, avec tous ses habitants à leur affaire. Ceux qu'on dirige sont posés à part.
+    pub(super) fn peupler(&mut self) {
+        self.route = None;
+        self.plan = Plan::new(&self.w, self.lieu);
+        self.scene += 1;
+        self.corps.clear();
+        for p in self.w.par_lieu[self.lieu].clone() { if !self.guide(p) { self.entrer(p, false); } }
+        for i in 0..self.corps.len() { self.corps[i].dedans = None; self.occuper(i); self.installer(i); }
+    }
+
+    // ---------- Ce qu'on trouve en chemin ----------
+
+    fn rencontrer(&mut self, de: Lid, vers: Lid) {
+        let trajet = self.plan.chemin(self.plan.sorties[0].1, self.plan.sorties[1].1).unwrap_or_default();
+        if trajet.is_empty() { return; }
+        // Des gens rentrent chez eux.
+        for _ in 0..self.alea.entre(0, 2) {
+            let l = if self.alea.pct(50) { de } else { vers };
+            let Some(p) = self.passant(l) else { continue };
+            let c = trajet[self.alea.entre(trajet.len() as i64 / 4, trajet.len() as i64 * 3 / 4) as usize];
+            self.placer_sur(p, c);
+            let i = self.indice(p).unwrap();
+            self.partir(i);
+        }
+        let milieu = trajet[trajet.len() / 2];
+        match self.alea.entre(0, 99) {
+            0..35 => {
+                let l = if self.alea.pct(50) { de } else { vers };
+                // À couvert, à quelques pas de la route.
+                let (dx, dy) = (self.alea.i32(6, 10), self.alea.i32(6, 10));
+                self.piller(l, Some((milieu.0 + dx, milieu.1 + dy)));
+            }
+            35..60 => self.trouver_un_blesse(de, vers, milieu),
+            _ => {}
+        }
+    }
+
+    fn passant(&mut self, l: Lid) -> Option<Pid> {
+        let v: Vec<Pid> = self.w.par_lieu[l].iter().copied().filter(|&p| self.w.adulte(p) && self.w.age(p) < 65 && self.w.personnes[p].maison.is_none() && !self.guide(p) && self.indice(p).is_none() && !self.absents.contains_key(&p)).collect();
+        (!v.is_empty()).then(|| *self.alea.choix(&v))
+    }
+
+    pub(super) fn placer_sur(&mut self, p: Pid, c: Case) {
+        self.faire_venir(p, 0);
+        let (i, c) = (self.indice(p).unwrap(), self.plan.praticable(c).unwrap_or(CENTRE));
+        (self.corps[i].x, self.corps[i].y) = Self::repere(p, c);
+    }
+
+    /// Quelqu'un est tombé avant nous sur les brigands. Sans secours, il ne verra pas le soir.
+    fn trouver_un_blesse(&mut self, de: Lid, vers: Lid, c: Case) {
+        let Some(v) = self.passant(vers) else { return };
+        let Some(x) = self.brigands(de).into_iter().find(|&x| x != v && self.indice(x).is_none() && self.w.proche(x, v) < 2) else { return };
+        let e = self.w.agresser(x, v);
+        self.w.completer_rixe(e, "rixe_chute", x, v);
+        let or = self.w.personnes[v].or;
+        self.w.payer(Bourse::Personne(v), Bourse::Personne(x), or);
+        self.placer_sur(v, c);
+        let i = self.indice(v).unwrap();
+        self.coucher(i, x);
+        let mut q = Querelle::new(vec![x], vec![v], e);
+        q.vue = true;
+        self.querelles.push(q);
+        self.noter("Quelqu'un gît en travers de la route.".into());
+    }
+}

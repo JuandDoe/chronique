@@ -59,7 +59,11 @@ impl Plan {
         let mut p = Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], batiments: vec![], champs: vec![], place, sorties: vec![] };
         for &v in &w.lieux[l].voisins {
             let (dx, dy) = (w.lieux[v].x - w.lieux[l].x, w.lieux[v].y - w.lieux[l].y);
-            let bout = if dx.abs() >= dy.abs() { (if dx > 0 { COTE - 1 } else { 0 }, cy) } else { (cx, if dy > 0 { COTE - 1 } else { 0 }) };
+            let (cote, haut) = ((if dx > 0 { COTE - 1 } else { 0 }, cy), (cx, if dy > 0 { COTE - 1 } else { 0 }));
+            // Une route par bord : si deux voisins sont du même côté, le second prend le bord d'à côté.
+            let gouts = if dx.abs() >= dy.abs() { [cote, haut] } else { [haut, cote] };
+            let bords = [(0, cy), (COTE - 1, cy), (cx, 0), (cx, COTE - 1)];
+            let Some(bout) = gouts.into_iter().chain(bords).find(|b| !p.sorties.iter().any(|s| s.1 == *b)) else { continue };
             for x in bout.0.min(cx)..=bout.0.max(cx) { for y in bout.1.min(cy)..=bout.1.max(cy) {
                 for d in -1..=1 { let c = if bout.1 == cy { (x, y + d) } else { (x + d, y) }; p.poser(c, Sol::Chemin); }
             } }
@@ -87,7 +91,40 @@ impl Plan {
             p.tracer(coin);
             p.champs.push(z);
         }
-        let (arbres, rochers) = match w.lieux[l].terrain { Terrain::Foret => (900, 10), Terrain::Montagne => (260, 220), Terrain::Vallee => (260, 15), Terrain::Plaine => (130, 8), Terrain::Cote => (90, 60) };
+        p.planter(&mut a, w.lieux[l].terrain);
+        p
+    }
+
+    /// Un bout de route entre deux villages. Le même dans les deux sens.
+    pub fn route(w: &Monde, de: Lid, vers: Lid) -> Plan {
+        let (l, m) = (de.min(vers), de.max(vers));
+        let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ ((l as u64 + 1) << 32) ^ (m as u64 + 1) << 8);
+        let (dx, dy) = (w.lieux[m].x - w.lieux[l].x, w.lieux[m].y - w.lieux[l].y);
+        let couche = dx.abs() >= dy.abs();
+        let mut p = Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], batiments: vec![], champs: vec![], place: Zone { x: CENTRE.0, y: CENTRE.1, l: 1, h: 1 }, sorties: vec![] };
+        // La route serpente entre des points tirés au sort, et rejoint le milieu des bords.
+        const PAS: i32 = 20;
+        let mut points = vec![0];
+        for _ in 1..COTE / PAS { points.push(a.i32(-16, 16)); }
+        points.extend([0, 0]);
+        let case = |t: i32, e: i32| if couche { (t, CENTRE.1 + e) } else { (CENTRE.0 + e, t) };
+        for t in 0..COTE {
+            let (i, r) = ((t / PAS) as usize, t % PAS);
+            let e = (points[i] * (PAS - r) + points[i + 1] * r) / PAS;
+            for d in -1..=1 { p.poser(case(t, e + d), Sol::Chemin); }
+            if t == COTE - 1 { for d in -16..=16i32 { if d.abs() <= e.abs() && d.signum() == e.signum() || d == 0 { p.poser(case(t, d), Sol::Chemin); } } }
+        }
+        let (debut, fin) = (case(0, 0), case(COTE - 1, 0));
+        let (pour_l, pour_m) = if if couche { dx > 0 } else { dy > 0 } { (debut, fin) } else { (fin, debut) };
+        p.sorties = vec![(l, pour_l), (m, pour_m)];
+        for t in [w.lieux[l].terrain, w.lieux[m].terrain] { p.planter(&mut a, t); }
+        p
+    }
+
+    /// Les arbres et les rochers, par bosquets, là où il reste de l'herbe.
+    fn planter(&mut self, a: &mut Alea, terrain: Terrain) {
+        let p = self;
+        let (arbres, rochers) = match terrain { Terrain::Foret => (900, 10), Terrain::Montagne => (260, 220), Terrain::Vallee => (260, 15), Terrain::Plaine => (130, 8), Terrain::Cote => (90, 60) };
         for (n, sol) in [(arbres, Sol::Arbre), (rochers, Sol::Rocher)] {
             for _ in 0..n / 6 {
                 let (x, y) = (a.i32(0, COTE - 1), a.i32(0, COTE - 1));
@@ -98,7 +135,6 @@ impl Plan {
                 }
             }
         }
-        p
     }
 
     pub fn dedans(&self, (x, y): Case) -> bool { (0..COTE).contains(&x) && (0..COTE).contains(&y) }

@@ -62,6 +62,7 @@ impl Sante {
     pub(super) fn allure(&self) -> i32 {
         match self.jambes_perdues() { 0 if [Membre::JambeG, Membre::JambeD].iter().any(|&m| self.vie(m) * 5 < m.plein() * 2) => 75, 0 => 100, 1 => 45, _ => 18 }
     }
+    pub(super) fn intacte(&self) -> bool { self.saigne == 0 && self.sang == SANG && MEMBRES.iter().all(|&m| self.vie(m) == m.plein()) }
     /// Ce qui se voit de loin.
     pub(super) fn plaies(&self) -> Option<String> {
         let mut v: Vec<&str> = MEMBRES.iter().filter(|&&m| !m.vital() && self.hors_d_usage(m)).map(|m| m.nom()).collect();
@@ -69,6 +70,12 @@ impl Sante {
         if self.saigne > 0 { v.push("perd son sang"); }
         (!v.is_empty()).then(|| format!("Blessures : {}", v.join(", ")))
     }
+    pub(super) fn guerir(&mut self, n: i32) {
+        for m in MEMBRES { self.vie[m as usize] = (self.vie[m as usize] + n).min(m.plein()); }
+        if self.saigne == 0 { self.sang = (self.sang + 8 * n).min(SANG); }
+    }
+    /// Sans soins, la plaie se fermera-t-elle trop tard ? Elle perd la moitié de `saigne` par seconde, et se ferme d'un cran toutes les trois.
+    pub(super) fn mourra(&self) -> bool { self.sang <= 3 * self.saigne * (self.saigne + 2) / 4 }
     fn condamne(&self) -> bool { self.sang <= 0 || [Membre::Tete, Membre::Torse].iter().any(|&m| self.vie(m) <= -m.plein()) }
 }
 
@@ -180,7 +187,7 @@ impl Bulle {
         self.cesser(i);
         self.corps[i].pause = 0;
         self.corps[i].fait = Fait::Fuit;
-        if self.w.personnes[self.corps[i].qui].lieu != self.lieu { self.partir(i); self.corps[i].fait = Fait::Fuit; self.corps[i].combat.fuit = self.tic + MINUTE; return; }
+        if !self.habite_ici(self.corps[i].qui) { self.partir(i); self.corps[i].fait = Fait::Fuit; self.corps[i].combat.fuit = self.tic + MINUTE; return; }
         self.corps[i].combat.fuit = self.tic + 45 * TICS_PAR_SECONDE;
         let b = self.logis(self.corps[i].qui);
         self.viser(i, Cible::Batiment(b));
@@ -420,12 +427,19 @@ impl Bulle {
         // Rien ne se referme tant qu'on se bat.
         if self.corps[i].touche + MINUTE / 2 > self.tic && self.corps[i].touche > 0 { return; }
         let n = if self.corps[i].chemin.is_empty() && !self.corps[i].en_combat() { 5 } else { 2 };
-        let s = &mut self.corps[i].sante;
-        for m in MEMBRES { s.vie[m as usize] = (s.vie[m as usize] + n).min(m.plein()); }
-        if s.saigne == 0 { s.sang = (s.sang + 40).min(SANG); }
+        self.corps[i].sante.guerir(n);
     }
 
-    fn trepasser(&mut self, v: Pid) {
+    /// Met quelqu'un à terre avant même qu'on arrive, blessé par x.
+    pub(super) fn coucher(&mut self, i: usize, x: Pid) {
+        self.cesser(i);
+        let c = &mut self.corps[i];
+        (c.fait, c.combat.dernier, c.arme) = (Fait::Attend, Some(x), Arme::Poings);
+        (c.sante.sang, c.sante.saigne, c.sante.sonne) = (800, 34, self.tic + 3 * MINUTE);
+        c.sante.vie = [20, -10, 30, 25, 15, 40];
+    }
+
+    pub(super) fn trepasser(&mut self, v: Pid) {
         let Some(j) = self.indice(v) else { return };
         let temoins: Vec<Pid> = self.proches(j, 18 * CASE).into_iter().filter(|&k| !self.sonne(k) && self.w.age(self.corps[k].qui) >= 12).map(|k| self.corps[k].qui).collect();
         let c = self.corps.remove(j);

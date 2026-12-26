@@ -302,10 +302,107 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (1, 3743526273570666757);
+    const TEMOIN: (u32, u64) = (2, 7503212372147456027);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
     jouer(&mut b, JOUR * 3);
     assert_eq!((REGLES, b.empreinte()), TEMOIN);
+}
+
+/// On peut faire le tour du monde à pied, avec tout ce que la route réserve, sans que le monde y perde rien.
+#[test]
+fn on_voyage_de_village_en_village() {
+    let fils: Vec<_> = (1..=8).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (debut, mut vus, mut scene, mut arrivees) = (b.w.evts.len(), std::collections::BTreeSet::from([l]), 0, [0; 4]);
+        for t in 0..JOUR * 12 {
+            if t % 100 == 0 {
+                let moi = b.moi;
+                if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); }
+                else if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+                else if !b.a_terre(moi) && !b.corps_de(moi).unwrap().occupe() {
+                    let a_terre = b.corps.iter().find(|c| b.route.is_some() && c.qui != moi && c.sante.saigne > 0 && b.a_terre(c.qui)).map(|c| c.qui);
+                    // Vers le bout de la route, ou le voisin qu'on connaît le moins.
+                    let s = match b.route { Some((_, vers)) => vers, None => b.plan.sorties.iter().map(|s| s.0).min_by_key(|l| (vus.contains(l), (l * 7 + b.tic as usize / 900) % 11)).unwrap() };
+                    let c = b.plan.sorties.iter().find(|x| x.0 == s).unwrap().1;
+                    b.ordonner(match a_terre { Some(q) => Ordre::Panser(q), None => Ordre::Aller(c.0 * CASE, c.1 * CASE) });
+                }
+            }
+            b.tic();
+            for c in &b.corps {
+                assert!(b.plan.sol((c.x.div_euclid(CASE), c.y.div_euclid(CASE))).passe(), "graine {g} : {} est dans un mur ou un arbre", b.w.nom(c.qui));
+                assert!(b.w.vivant(c.qui));
+            }
+            if b.scene != scene {
+                scene = b.scene;
+                if b.route.is_none() { vus.insert(b.lieu); assert_eq!(b.w.personnes[b.moi].lieu, b.lieu); } else {
+                    arrivees[0] += 1;
+                    arrivees[1] += b.corps.iter().any(|c| b.hostile(c.qui)) as u32;
+                    arrivees[2] += b.corps.iter().any(|c| c.sante.saigne > 0 && c.qui != b.moi) as u32;
+                }
+            }
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : de l'or est né ou s'est perdu");
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i));
+            for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
+        }
+        arrivees[3] = w.evts[debut..].iter().filter(|e| e.titre.contains(" secourt ")).count() as u32;
+        // Les ordres seuls refont tout le voyage.
+        let mut c = Bulle::new(monde(g, 40), l);
+        for &(t, o) in &b.ordres { while c.tic < t { c.tic(); } c.ordonner(o); }
+        while c.tic < b.tic { c.tic(); }
+        assert_eq!(b.empreinte(), c.empreinte(), "graine {g}");
+        assert_eq!(b.journal, c.journal);
+        (vus.len(), arrivees)
+    })).collect();
+    let r: Vec<_> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("lieux vus, [routes, embuscades, blessés, secours] : {r:?}");
+    let total = |k: usize| r.iter().map(|x| x.1[k]).sum::<u32>();
+    assert!(r.iter().all(|x| x.0 >= 4) && total(1) > 0 && total(2) > 0 && total(3) > 0);
+}
+
+#[test]
+fn toute_route_mene_au_bout() {
+    for g in 1..=6 {
+        let w = monde(g, 0);
+        for l in 0..w.lieux.len() { for &v in &w.lieux[l].voisins {
+            let p = Plan::route(&w, l, v);
+            let bout = |x: Lid| p.sorties.iter().find(|s| s.0 == x).unwrap().1;
+            assert!(p.chemin(bout(l), bout(v)).is_some(), "graine {g} : {l} vers {v}");
+            assert!(p.batiments.is_empty());
+        } }
+    }
+}
+
+/// Fuir ne suffit pas : qui te court après te suit sur la route. Et l'on retrouve les blessés comme on les a laissés.
+#[test]
+fn on_est_poursuivi_et_les_blessures_restent() {
+    let (mut poursuites, mut retrouves) = (0, 0);
+    for g in 1..=12 {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (vers, bout) = b.plan.sorties[b.moi % b.plan.sorties.len()];
+        let q = b.corps.iter().filter(|c| c.dedans.is_none() && c.qui != b.moi && b.w.adulte(c.qui)).max_by_key(|c| (b.w.personnes[c.qui].traits.courage, c.qui)).unwrap().qui;
+        b.ordonner(Ordre::Attaquer(q));
+        for _ in 0..4000 { b.tic(); if b.corps_de(q).is_none_or(|c| c.sante.mal_en_point()) || b.a_terre(b.moi) { break; } }
+        let Some(avant) = b.corps_de(q).map(|c| c.sante.clone()).filter(|s| s.mal_en_point()) else { continue };
+        let quand = b.tic;
+        for t in 0..6000 { if t % 40 == 0 { b.ordonner(Ordre::Aller(bout.0 * CASE, bout.1 * CASE)); } b.tic(); if b.route.is_some() { break; } }
+        if b.route != Some((l, vers)) { continue; }
+        poursuites += b.journal.iter().any(|j| j.1 == "On te poursuit.") as u32;
+        let ici = b.plan.sorties.iter().find(|s| s.0 == l).unwrap().1;
+        for t in 0..3000 { if t % 40 == 0 { b.ordonner(Ordre::Aller(ici.0 * CASE, ici.1 * CASE)); } b.tic(); if b.route.is_none() { break; } }
+        if b.route.is_some() || !b.w.vivant(q) { continue; }
+        let (apres, heures) = (&b.corps_de(q).unwrap().sante, ((b.tic - quand) / (JOUR / 24)) as i32);
+        for m in MEMBRES { assert!(apres.vie(m) <= avant.vie(m) + 5 * heures + 10, "graine {g} : {avant:?} devient {apres:?} en {heures} h"); }
+        retrouves += 1;
+    }
+    eprintln!("poursuites {poursuites}, retrouvés {retrouves}");
+    assert!(poursuites > 0 && retrouves > 0);
 }

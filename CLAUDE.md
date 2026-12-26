@@ -43,8 +43,9 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; le compagnon ; laisser passer le temps |
 | `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |
-| `src/bulle/plan.rs` | le plan d'un village et la recherche de chemin |
-| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol), `sauvegarde.rs` (menu et sauvegarde auto) |
+| `src/bulle/route.rs` | changer d'endroit : prendre la route, y faire des rencontres, arriver |
+| `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
+| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
 | `src/export.rs` | les pages markdown, la recherche des récits |
 | `src/vivant.rs` | le mode vivant : tenir le dossier à jour, reprendre |
