@@ -2,7 +2,7 @@
 
 use super::*;
 
-const SAC: usize = 5;
+pub(super) const SAC: usize = 5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Objet { Arme(Arme), Armure(Armure), Jet(Jet), Manteau }
@@ -26,7 +26,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule,
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
-    Etudier(Pid, Savoir), Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
+    Etudier(Pid, Savoir), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
@@ -65,6 +65,7 @@ impl Bulle {
     pub(super) fn avoir_faim(&mut self) {
         let moi = self.moi;
         if self.captif.is_some() { return self.rassasier(); }
+        self.entamer_les_vivres();
         if let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i) && self.faim(moi) == 3) {
             // Personne ne meurt de faim ici : il se trouve toujours quelqu'un pour un quignon. Mais on y perd une journée.
             self.repas.insert(moi, self.tic - 26 * HEURE);
@@ -222,6 +223,7 @@ impl Bulle {
             Offre::Etudier(..) | Offre::Fabriquer(_) => self.exercer(k.offre, k.prix),
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
+            Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),
             Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),

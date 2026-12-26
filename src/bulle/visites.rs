@@ -35,6 +35,7 @@ impl Bulle {
     pub fn hostile(&self, p: Pid) -> bool { self.camp_adverse(p) == Some(true) || self.groupe.as_ref().is_some_and(|g| g.affaire != Affaire::Remercier && g.gens.contains(&p)) }
     /// Celui qui exige quelque chose du joueur, ou qui le frappe.
     pub fn menace(&self) -> Option<Pid> { self.exigence().map(|x| x.qui).or_else(|| self.corps.iter().find(|c| c.combat.contre.is_some_and(|q| self.guide(q))).map(|c| c.qui)) }
+    pub(super) fn visite_hostile(&self) -> bool { self.groupe.as_ref().is_some_and(|g| g.affaire != Affaire::Remercier) }
     pub(super) fn affaire_de(&self, p: Pid) -> Option<Affaire> { self.groupe.as_ref().filter(|g| g.gens.contains(&p)).map(|g| g.affaire) }
     /// Les gardes de ce lieu courent après le joueur.
     pub(super) fn donner_l_alarme(&mut self, evt: Eid) {
@@ -69,7 +70,7 @@ impl Bulle {
             if !self.alea.sur10k(120) { return; }
             let v = self.w.visites.remove(0);
             if self.w.vivant(v.qui) && !self.guide(v.qui) { self.annoncer(v); }
-        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else { 6 }) {
+        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else if self.sentinelle().is_some() { 3 } else { 6 }) {
             let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;
             self.piller(self.plan.sorties[s].0, None);
         }
@@ -86,6 +87,7 @@ impl Bulle {
         if !self.libre(gens[0]) { return self.w.visites.push(v); }
         let l = self.w.personnes[gens[0]].lieu;
         let s = self.sortie_vers(l);
+        if let Some(k) = self.sentinelle().filter(|_| v.affaire != Affaire::Remercier) { let t = Plume::new(&self.w).texte(&format!("{} siffle deux fois. Quelqu'un vient pour toi, par la route {}.", crate::sim::tp(k), crate::sim::dl(l)), false); self.noter(t); }
         for &p in &gens { self.faire_venir(p, s); }
         if v.affaire == Affaire::Prime { self.recruter_des_chasseurs(&mut gens, l, s); }
         let tete = self.w.prix_de_sa_tete(self.moi);
@@ -137,6 +139,7 @@ impl Bulle {
         let nombre = ["Deux", "Trois", "Quatre"][gens.len() - 2];
         let t = Plume::new(&self.w).texte(&if cache.is_some() { format!("{nombre} brigands sortent du couvert.") } else { format!("{nombre} brigands arrivent par la route {}.", crate::sim::dl(l)) }, false);
         self.noter(t);
+        if let Some(q) = self.sentinelle().filter(|_| cache.is_none()) { let t = format!("{} siffle. Les tiens laissent tout et reviennent vers toi.", self.w.nom(q)); self.noter(t); }
         self.ouvrir(Groupe { gens, affaire: Affaire::Piller, cible, evt, somme: 0, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
     }
 
@@ -328,6 +331,7 @@ impl Bulle {
         while mois < 12 && self.w.vivant(moi) && (self.w.visites.is_empty() || mois == 0) && (self.menace_du_seigneur().is_none() || mois == 0) {
             self.tic += JOUR;
             self.mois();
+            self.passer_un_mois_de_travail();
             mois += 1;
             if self.w.vivant(moi) && self.w.lieux[self.lieu].or > 5 { or += self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(moi), 1); }
         }

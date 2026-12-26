@@ -17,6 +17,7 @@ impl Bulle {
         let (w, moi) = (&self.w, self.moi);
         let (x, op) = (&w.personnes[q], w.opinion(q, moi));
         if !w.adulte(q) { return "« Ma mère ne voudrait pas. »".into(); }
+        if self.maisonnee.restes.contains(&q) && self.bande.len() < self.places() { self.organiser(Offre::Reprendre(q)); return "« Enfin. Je commençais à parler aux poules. »".into(); }
         if self.bande.len() >= self.places() { return "« Vous êtes déjà assez nombreux pour faire peur aux poules. »".into(); }
         if x.maison.is_some() { return "« Me mettre à ton service ? Tu as de l'esprit. »".into(); }
         if w.age(q) > 60 { return "« À mon âge ? Mes jambes ne suivraient pas. »".into(); }
@@ -45,6 +46,7 @@ impl Bulle {
         self.bande.retain(|&p| p != q);
         self.tiennent.retain(|&p| p != q);
         self.repas.remove(&q);
+        self.oublier_sa_tache(q);
         if self.mene == q { self.mene = self.moi; }
     }
 
@@ -90,7 +92,7 @@ impl Bulle {
         // À force de partager le feu, on devient amis, ou l'on ne se supporte plus.
         for (n, &a) in self.bande.clone().iter().enumerate() { for &b in &self.bande.clone()[n + 1..] {
             let entente = self.w.opinion(a, b).min(self.w.opinion(b, a));
-            if entente > 2 && self.alea.pct(15) { if self.w.fraterniser(a, b) { let t = format!("{} et {} ne se quittent plus.", self.w.nom(a), self.w.nom(b)); self.noter(t); } }
+            if entente >= 0 && self.alea.pct(22) { if self.w.fraterniser(a, b) { let t = format!("{} et {} ne se quittent plus.", self.w.nom(a), self.w.nom(b)); self.noter(t); } }
             else if entente < -8 && self.comptoir.is_none() && self.alea.pct(35) {
                 let (na, nb) = (self.w.nom(a), self.w.nom(b));
                 self.proposer(format!("{na} et {nb} en viennent aux mains"), "Ils attendent que tu tranches.".into(), vec![(format!("donner raison à {na}"), 0, Offre::Trancher(a, b)), (format!("donner raison à {nb}"), 0, Offre::Trancher(b, a)), ("les renvoyer dos à dos".into(), 0, Offre::Separer(a, b))]);
@@ -190,14 +192,15 @@ impl Bulle {
             if combattant && !self.corps[i].sante.mal_en_point() {
                 // Chacun prend le plus proche.
                 let ici = self.ou(i);
-                if let Some(&e) = ennemis.iter().min_by_key(|&&e| (self.indice(e).map_or(i32::MAX, |k| self.ecart(k, ici)), e)) { self.engager(i, e, false); continue; }
+                if let Some(&e) = ennemis.iter().min_by_key(|&&e| (self.indice(e).map_or(i32::MAX, |k| self.ecart(k, ici)), e)) { self.corps[i].dedans = None; self.engager(i, e, false); continue; }
             }
             if combattant && ennemis.is_empty() {
                 let blesse = miens.iter().copied().find(|&p| p != q && self.corps_de(p).is_some_and(|c| c.sante.saigne > 0 && !c.en_combat() && c.dedans.is_none() && !c.occupe()) && !self.corps.iter().any(|c| c.combat.tache == Some(Tache::Panser(p))));
                 if let Some(p) = blesse { self.entreprendre(i, Tache::Panser(p)); continue; }
             }
+            if combattant && ennemis.is_empty() && self.vaquer(i, q, rang) { continue; }
             self.corps[i].fait = Fait::Suit;
-            self.corps[i].cible = None;
+            if self.corps[i].cible.take().is_some() { (self.corps[i].dedans, self.corps[i].pause) = (None, 0); }
             if self.tiennent.contains(&q) || self.captif.is_some() { continue; }
             // Chacun à sa distance : on ne se marche pas sur les pieds.
             if self.ecart(i, self.ou(j)) > (2 + rang as i32) * CASE + 100 {
@@ -220,7 +223,7 @@ impl Bulle {
         self.repas.insert(q, repas);
         self.vies.push(Vie { qui: q, debut: self.w.date });
         // Le toit revient à la famille, s'il en reste une.
-        if famille { (self.foyer, self.soirees) = (None, BTreeMap::new()); }
+        if famille { (self.foyer, self.soirees) = (None, BTreeMap::new()); self.maisonnee.restes.clear(); }
         let t = format!("Tu es {}, maintenant. {ancien}, et tu étais là.", self.w.nom(q));
         self.noter(t);
         true

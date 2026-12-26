@@ -213,9 +213,11 @@ impl Bulle {
             0..35 => {
                 let l = piste.unwrap_or(if self.alea.pct(50) { de } else { vers });
                 // À couvert, à quelques pas de la route.
-                let loin = if self.visibilite() < 60 { 4 } else { 6 };
+                let garde = self.sentinelle();
+                let loin = if self.visibilite() < 60 { 4 } else { 6 } + if garde.is_some() { 5 } else { 0 };
                 let (dx, dy) = (self.alea.i32(loin, loin + 4), self.alea.i32(loin, loin + 4));
                 self.piller(l, Some((milieu.0 + dx, milieu.1 + dy)));
+                if let Some(q) = garde.filter(|_| self.groupe.is_some()) { let t = format!("{} les avait vus bouger, et tu as quelques pas d'avance.", self.w.nom(q)); self.noter(t); }
             }
             35..60 => self.trouver_un_blesse(de, vers, milieu),
             _ => { let l = if self.alea.pct(50) { de } else { vers }; self.croiser_des_cerfs(l, milieu) }

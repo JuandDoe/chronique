@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 17556073359402406521), (10, 500, 6779232850799272677), (7, 2000, 10935199334768972764)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 10309574695226373880), (10, 500, 11124492375614418398), (7, 2000, 9430487142406615140)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -499,4 +499,29 @@ fn les_lames_ont_une_histoire() {
     let v: Vec<[usize; 8]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     eprintln!("lames forgées, prises, reprises, rendues, réclamées en vain, achetées, tués, maîtres au plus : {v:?}");
     for k in 0..7 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
+}
+
+/// Des compagnies prennent la route, chacun à sa tâche, s'y font des amis, et finissent par s'arrêter.
+#[test]
+fn des_compagnies_prennent_la_route() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        let mut n = [0; 9];
+        for _ in 0..200 {
+            w.avancer(12);
+            for c in &w.compagnies {
+                assert!(c.gens.len() <= 5 && c.gens.iter().enumerate().all(|(k, g)| c.gens[..k].iter().all(|x| x.0 != g.0)));
+                n[8] = n[8].max(c.gens.len());
+            }
+        }
+        let evts = |x: &str| w.evts.iter().filter(|e| e.genre == Genre::Compagnie && e.titre.contains(x)).count();
+        for (k, x) in ["prend la route avec", "quitte la compagnie", "mène la compagnie", "partage sa chasse", "soigne ceux", "pose ses sacs"].into_iter().enumerate() { n[k] = evts(x); }
+        n[6] = w.evts.iter().filter(|e| e.genre == Genre::Amitie && e.titre.starts_with("L'amitié") && e.maisons.is_empty()).count();
+        n[7] = w.evts.iter().filter(|e| e.titre.contains("chasse les brigands")).count();
+        if g == 1 { for e in w.evts.iter().filter(|e| e.genre == Genre::Compagnie).take(12) { eprintln!("{} | {}", chronique::export::Plume::new(&w).texte(&e.titre, false), chronique::export::Plume::new(&w).texte(&e.texte, false)); } }
+        n
+    })).collect();
+    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("compagnies, départs, nouveaux chefs, chasses, soins, haltes, amitiés sans maison, primes, plus grande : {v:?}");
+    for k in 0..9 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
 }

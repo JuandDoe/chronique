@@ -219,6 +219,7 @@ impl<'a> Plume<'a> {
         if q.mort.is_none() {
             if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
             if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
+            if let Some(c) = w.compagnie_de(p) { let e = c.gens.iter().find(|g| g.0 == p).unwrap().1; etat.push(if c.gens[0].0 == p { format!("mène une compagnie sur les routes, avec {}", c.gens[1..].iter().map(|g| self.p(g.0)).collect::<Vec<_>>().join(", ")) } else { format!("{} dans la compagnie {}", e.verbe(), self.texte(&format!("{{dp:{}}}", c.gens[0].0), true)) }); }
             if w.prix_de_sa_tete(p) > 0 { etat.push(format!("a sa tête mise à prix, {} pièces d'or", w.prix_de_sa_tete(p))); }
             if let Some((m, _)) = q.serment { etat.push(format!("sert les {}", self.texte(&format!("{{m:{m}}}"), true))); }
             for r in (0..w.reliques.len()).filter(|&r| w.reliques[r].main == Some(p)) { etat.push(format!("{} {}", if q.mort.is_none() { "porte" } else { "est parti avec" }, self.relique(r))); }
@@ -433,7 +434,7 @@ impl<'a> Plume<'a> {
             let v = &w.evts[e];
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
-                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Betes => 26, Genre::Ruine => 32, Genre::Relique => 36, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
+                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Betes => 26, Genre::Ruine => 32, Genre::Relique => 36, Genre::Compagnie => 30, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
                 Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2

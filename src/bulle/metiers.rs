@@ -48,6 +48,12 @@ impl Bulle {
         (w.savoir(q, s) > w.savoir(moi, s) + 5).then(|| vec![(format!("passer la journée à apprendre : {}", s.nom()), LECON, Offre::Etudier(q, s))])
     }
 
+    /// Ce que q sait tirer de plus beau du fer qu'on transporte, s'il reste de la place pour le ranger.
+    pub(super) fn ouvrage_au_fer(&self, q: Pid) -> Option<(Objet, i64)> {
+        let (n, fer) = (self.w.savoir(q, Savoir::Forge), self.commerce.cargaison.get(&Denree::Fer).copied().unwrap_or(0));
+        OUVRAGES.iter().filter(|(_, d, combien, faut)| *d == Denree::Fer && n >= *faut && fer >= *combien && self.sac.len() < SAC).max_by_key(|x| (x.0.prix(), x.2)).map(|x| (x.0, x.2))
+    }
+
     /// Des heures d'ouvrage. Faux si quelqu'un nous a interrompus.
     fn s_appliquer(&mut self, heures: u64) -> bool {
         for _ in 0..heures * HEURE { self.tic(); if self.captif.is_some() || !self.indice(self.moi).is_some_and(|i| self.tranquille(i)) || self.menace().is_some() || self.bete_aux_trousses() { return false; } }

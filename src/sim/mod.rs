@@ -4,6 +4,7 @@ mod bataille;
 pub(crate) mod betes;
 mod departs;
 mod chasse;
+mod compagnies;
 pub(crate) mod commerce;
 mod fiancailles;
 mod genese;
@@ -133,6 +134,7 @@ impl Monde {
         self.vie_des_marches();
         self.vie_des_petites_gens();
         self.vie_des_bandes();
+        self.vie_des_compagnies();
         self.vie_de_l_hiver();
         self.vie_des_betes();
         self.vie_des_chasseurs();

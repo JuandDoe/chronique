@@ -337,9 +337,12 @@ fn dessiner(
                         !couche && c.dedans.is_none() && if croc { jet == Jet::Arbalete } else { jet != Jet::Rien }
                     }),
                     Piece::Poing | Piece::Arme | Piece::Garde => corps.is_some_and(|c| {
+                        // Au travail, chacun a son outil, et le lève de temps en temps.
+                        let outil = p.b.outil(c).filter(|_| s.avant == s.apres);
+                        let geste = outil.and_then(|_| { let t = (p.b.tic + s.qui as u64 * 7) % 32; (t < 10).then_some(t as f32 / 10.0) });
                         // De droite à gauche, le temps d'un élan.
-                        let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32);
-                        let arme = if c.degaine || s.qui == p.b.moi || p.b.bande.contains(&s.qui) { c.arme } else { Arme::Poings };
+                        let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32).or(geste);
+                        let arme = if let Some(o) = outil { o } else if c.degaine || s.qui == p.b.moi || p.b.bande.contains(&s.qui) { c.arme } else { Arme::Poings };
                         let (l, h) = match arme { Arme::Poings => (0.0, 0.0), Arme::Gourdin => (0.13, 0.65), Arme::Couteau => (0.08, 0.38), Arme::Marteau => (0.20, 0.55), Arme::Fourche => (0.09, 1.25), Arme::Epee => (0.10, 0.95) };
                         let angle = fin.map_or(-0.5, |f| -1.3 + 2.4 * f * f);
                         let bras = 0.30 + if fin.is_some() { 0.18 } else { 0.0 };
@@ -347,7 +350,7 @@ fn dessiner(
                         let (poing, garde) = (*piece == Piece::Poing, *piece == Piece::Garde);
                         let loin = if poing { bras } else if garde { bras + 0.10 } else { bras + h * 0.35 };
                         *m = Transform { translation: (Vec3::new(0.20, 0.0, 0.0) + axe * Vec3::new(0.0, loin, 0.0)) * METRE + Vec3::Z * if poing { 0.16 } else if garde { 0.155 } else { 0.15 }, rotation: axe, scale: if poing { Vec3::splat(0.5) } else if garde { Vec3::new(0.34 * METRE, 0.09 * METRE, 1.0) } else { Vec3::new(l * METRE, h * METRE, 1.0) } };
-                        !couche && !p.b.vise(s.qui) && if poing { c.en_combat() || arme != Arme::Poings } else if garde { arme == Arme::Epee && p.b.w.relique_de(s.qui, Chose::Lame).is_some() } else { arme != Arme::Poings }
+                        !couche && !p.b.vise(s.qui) && if poing { c.en_combat() || arme != Arme::Poings } else if garde { outil.is_none() && arme == Arme::Epee && p.b.w.relique_de(s.qui, Chose::Lame).is_some() } else { arme != Arme::Poings }
                     }),
                 };
                 *mv = if vu { Visibility::Inherited } else { Visibility::Hidden };
@@ -573,9 +576,10 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
                 let allure = if p.pause { "En pause" } else { ["Vitesse 1", "Vitesse 2", "Vitesse 3"][p.vitesse] };
                 // Les tiens, et comment ils vont.
                 let siens: String = b.bande.iter().filter_map(|&q| b.corps_de(q).map(|c| (q, c))).map(|(q, c)| {
-                    let etat = if b.a_terre(q) { "à terre" } else if c.sante.saigne > 0 { "saigne" } else if c.sante.mal_en_point() { "mal en point" } else if c.en_combat() { "se bat" } else if b.faim(q) > 0 { "a faim" } else if b.tiennent.contains(&q) { "attend" } else { "te suit" };
+                    let etat = if b.a_terre(q) { "à terre" } else if c.sante.saigne > 0 { "saigne" } else if c.sante.mal_en_point() { "mal en point" } else if c.en_combat() { "se bat" } else if b.faim(q) > 0 { "a faim" } else if b.tiennent.contains(&q) { "attend" } else { b.occupation(q).unwrap_or("Te suit") }.to_lowercase();
                     format!("\n{}{} : {etat}", if b.mene == q { "> " } else { "" }, b.w.personnes[q].prenom)
                 }).collect();
+                let siens = siens + &match b.maisonnee.vivres { 0 => String::new(), n => format!("\n{n} repas d'avance") } + &b.maisonnee.restes.iter().map(|&q| format!("\n{} garde la maison", b.w.personnes[q].prenom)).collect::<String>();
                 let promis: String = b.promesses().iter().map(|t| format!("\n— {t}")).collect();
                 let lignes = b.forces().map_or(String::new(), |(n, e)| format!("\nDebout : {n} avec toi, {e} en face"));
                 format!("{}\n{h} h {m:02}   {}\n{}\n{allure}{}{lignes}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), b.ciel().nom(), coffre.etat(b))

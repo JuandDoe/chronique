@@ -208,6 +208,18 @@ pub struct Captif { pub qui: Pid, pub par: Pid, pub brigands: bool, pub mois: i3
 #[derive(Clone, Debug)]
 pub struct Bande { pub gens: Vec<Pid>, pub entre: (Lid, Lid), pub evt: Eid, pub depuis: Date }
 
+/// Ce qu'un compagnon de route fait de ses journées.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Emploi { Garder, Chasser, Forger, Soigner, Peiner }
+impl Emploi {
+    pub const TOUS: [Emploi; 5] = [Emploi::Garder, Emploi::Chasser, Emploi::Forger, Emploi::Soigner, Emploi::Peiner];
+    pub fn verbe(self) -> &'static str { match self { Emploi::Garder => "monte la garde", Emploi::Chasser => "chasse", Emploi::Forger => "forge", Emploi::Soigner => "soigne", Emploi::Peiner => "loue ses bras" } }
+}
+
+/// Des gens sans terre qui marchent ensemble, chacun à sa tâche. Le chef vient en premier.
+#[derive(Clone, Debug)]
+pub struct Compagnie { pub gens: Vec<(Pid, Emploi)>, pub evt: Eid, pub depuis: Date, pub faits: u32 }
+
 /// Le temps qu'il fait.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ciel { Clair, Pluie, Brouillard, Neige, Tempete }
@@ -451,6 +463,8 @@ pub enum Genre {
     Ruine,
     /// Les objets qui ont un nom.
     Relique,
+    /// Ceux qui marchent ensemble.
+    Compagnie,
     Hiver,
     /// L'arc, les cerfs, et ceux qui n'en reviennent pas.
     Chasse,
@@ -580,6 +594,7 @@ pub struct Monde {
     pub tetes: Vec<Tete>,
     pub captifs: Vec<Captif>,
     pub bandes: Vec<Bande>,
+    pub compagnies: Vec<Compagnie>,
     pub meutes: Vec<Meute>,
     /// Combien de meutes ce monde a connues : le numéro de la prochaine.
     pub meutes_vues: usize,

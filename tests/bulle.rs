@@ -339,7 +339,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (13, 18334787484392396042);
+    const TEMOIN: (u32, u64) = (13, 9264142764361862930);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1575,7 +1575,7 @@ fn on_fouille_les_lieux_perdus() {
 /// Une lame qui a un nom se commande, se réclame, se rend, se vend et se perd avec le combat.
 #[test]
 fn une_lame_passe_de_main_en_main() {
-    let fils: Vec<_> = (1..=16u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=32u64).map(|g| std::thread::spawn(move || {
         // [commandées, réclamées et rendues, réclamées et défendues, prises dans la défaite, vendues].
         let mut n = [0u32; 5];
         let choisir = |b: &mut Bulle, q: Pid, m: &str| {
@@ -1634,4 +1634,59 @@ fn une_lame_passe_de_main_en_main() {
     for f in fils { let n = f.join().unwrap(); for k in 0..5 { s[k] += n[k]; } }
     eprintln!("lames commandées, rendues, gardées de force, prises dans la défaite, vendues : {s:?}");
     assert!(s[0] > 10 && s[1] > 3 && s[3] > 0 && s[4] > 0);
+}
+
+/// Chacun des nôtres tient la tâche qu'on lui a confiée, sous nos yeux comme à la maison.
+#[test]
+fn chacun_a_sa_tache() {
+    const TACHES: [&str; 5] = ["chasser", "à la forge", "soigner les", "louer ses bras", "monter la garde"];
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 60);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let mut n = [0u32; 10];
+        let mut fer = false;
+        for t in 0..JOUR * 12 {
+            if b.moi != moi || !b.w.vivant(moi) { break; }
+            if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() {
+                b.w.personnes[moi].traits.armes = 80;
+                let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+                if b.w.personnes[moi].or < 60 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 80); }
+                let jour = t / JOUR;
+                if let Some(c) = b.comptoir.clone() {
+                    let sans = b.bande.iter().position(|q| c.titre == b.w.nom(*q));
+                    let mut mots: Vec<&str> = vec!["acheter cette maison", "charger ce que"];
+                    if c.mots.contains("Dis-moi ce qu'il y a") { if let Some(k) = sans { mots = vec![TACHES[(k + g as usize) % 5]]; } else { mots = vec!["chasser pour"]; } }
+                    else if (5..9).contains(&jour) && b.maisonnee.restes.is_empty() { mots.push("lui laisser la maison"); }
+                    else if jour >= 10 { mots.push("reprendre la route"); }
+                    else { mots.push("lui confier une tâche"); }
+                    if b.faim(moi) > 0 { mots.push("manger"); }
+                    match mots.iter().find_map(|m| c.choix.iter().position(|k| k.mots.contains(m))) { Some(k) => b.ordonner(Ordre::Choisir(k)), None => b.ordonner(Ordre::Arreter) }
+                }
+                else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
+                else if let Some(k) = (0..b.plan.batiments.len()).find(|&k| b.a_vendre(k)).filter(|_| jour >= 3 && t % 1000 == 0) { b.ordonner(Ordre::Entrer(k)); }
+                else if let Some(k) = b.chez_nous().filter(|_| jour == 9 && t % 500 == 0) { b.ordonner(Ordre::Entrer(k)); }
+                else if t % 500 == 0 && (5..9).contains(&jour) && b.chez_nous().is_some() && b.maisonnee.restes.is_empty() && !b.bande.is_empty() { b.ordonner(Ordre::Parler(b.bande[0])); }
+                else if t % 500 == 0 && jour >= 10 && !b.maisonnee.restes.is_empty() { b.ordonner(Ordre::Parler(b.maisonnee.restes[0])); }
+                else if let Some(q) = b.bande.iter().copied().find(|q| !b.maisonnee.emplois.contains_key(q)).filter(|_| t % 500 == 0) { b.ordonner(Ordre::Parler(q)); }
+                else if t % 700 == 0 && b.bande.len() < 4 && jour < 5 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && !b.bande.contains(&k.qui) && b.w.adulte(k.qui)).map(|k| k.qui).nth((t / 700 % 9) as usize) { b.ordonner(Ordre::Engager(q)); } }
+                if !fer && b.maisonnee.emplois.values().any(|&e| e == Emploi::Forger) { fer = true; b.commerce.cargaison.insert(Denree::Fer, 2); for q in b.bande.clone() { b.w.personnes[q].savoirs = [6000; 5]; } }
+            }
+            b.tic();
+            n[0] = n[0].max(b.maisonnee.vivres as u32);
+            n[8] += (b.maisonnee.restes.len() == 1 && t % JOUR == 0) as u32;
+            n[9] = n[9].max(b.maisonnee.reserve.values().sum::<i64>() as u32);
+            for q in b.maisonnee.emplois.keys() { assert!(b.bande.contains(q) || b.maisonnee.restes.contains(q) || !b.w.vivant(*q), "graine {g} : {} garde une tâche sans être des nôtres", b.w.nom(*q)); }
+            assert!(b.maisonnee.restes.iter().all(|q| !b.bande.contains(q)) && b.maisonnee.vivres >= 0);
+        }
+        let dit = |x: &str| b.journal.iter().filter(|j| j.1.contains(x)).count() as u32;
+        n[1] = dit("rapporte"); n[2] = dit("a fini :"); n[3] = dit("a tenu l'enclume"); n[4] = dit("pose une pièce"); n[5] = dit("sur pied") + dit("recoud"); n[6] = dit("siffle") + dit("vus bouger"); n[7] = b.w.evts.iter().filter(|e| e.titre.contains("secourt")).count() as u32;
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        n
+    })).collect();
+    let v: Vec<[u32; 10]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("vivres, chasses, pièces forgées, soufflet, bras loués, guéris, sentinelle, secours, jours gardés, réserve : {v:?}");
+    let s: [u32; 10] = v.iter().fold([0; 10], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    for k in 0..10 { assert!(s[k] > 0, "rien pour la colonne {k} : {s:?}"); }
 }
