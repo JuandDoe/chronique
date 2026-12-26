@@ -160,6 +160,7 @@ impl Monde {
                 format!("{debut} {suite}{}", if mort { format!(" {} est pendu{} à la porte de la ville.", tp(q), self.e(q)) } else { format!(" {} s'enfuit par les toits.", tp(q)) }),
                 &[(Role::Acteur, q), (Role::Evoque, d)], &causes);
             self.lier_maison(e, m);
+            if mort { self.reputer(d, Renom::Cruel, 35, e); }
             self.retenir(q, d, -60, e, format!("la répression {}", dl(l)));
             if mort {
                 for c in self.parente(q) {
@@ -238,6 +239,8 @@ impl Monde {
                 raisons.push(format!("{} fait valoir le sang {}, {lien}, issu{} des {}", tp(d), dp(x), self.e(x), tm(n)));
             }
             if self.otage_chez(m, n).is_some() { s -= 30; }
+            // Un lâche attire les loups.
+            if self.personnes[c].renom == Some(Renom::Lache) { s += 12; }
             let mut enjeu = None;
             if n == self.trone && t.ambition > 52 {
                 s += t.ambition / 3;
@@ -277,6 +280,7 @@ impl Monde {
             self.pactes[i].rompu = true;
             let pe = self.pactes[i].evt;
             let t = self.evt(Genre::Trahison, l, 64, format!("{} rompt le pacte", tp(d)), format!("Les {} et les {} étaient liés par serment. {} n'en tient pas compte.", tm(m), tm(n), tp(d)), &[(Role::Acteur, d), (Role::Victime, c)], &[e, pe]);
+            self.reputer(d, Renom::Parjure, 65, t);
             for p in self.membres(n) { if self.adulte(p) { self.retenir(p, d, -70, t, "un serment rompu".into()); } }
         }
         let (mut att, mut def) = (vec![m], vec![n]);
@@ -296,6 +300,8 @@ impl Monde {
                     cs.extend(self.pire_contre(da, dc).map(|s| s.evt));
                     let txt = self.dire("sans_reponse", Scene { a: Some(da), b: Some(dc), ..Default::default() });
                     let t = self.evt(Genre::Trahison, s, 54, format!("Les {} ne viennent pas", tm(a)), txt, &[(Role::Acteur, da), (Role::Victime, dc)], &cs);
+                    self.reputer(da, Renom::Parjure, 30, t);
+                    self.reputer(da, Renom::Lache, 45, t);
                     for p in self.membres(chef) { if self.adulte(p) { self.retenir(p, da, -56, t, "un appel resté sans réponse".into()); } }
                 }
             }
@@ -330,6 +336,8 @@ impl Monde {
         for n in 0..self.maisons.len() {
             if n == m || !self.active(n) || self.pacte(m, n).is_some() || self.allies(n).len() >= 2 || self.en_guerre(n) { continue; }
             let Some(c) = self.decideur(n) else { continue };
+            // On ne signe pas avec un parjure.
+            if [c, d].iter().any(|&x| self.personnes[x].renom == Some(Renom::Parjure)) { continue; }
             let s = (self.opinion(d, c) + self.opinion(c, d)) / 2 + if Some(n) == fort { -8 } else { 8 };
             if s > 4 { cand.push((s, n)); }
         }
@@ -447,6 +455,15 @@ impl Monde {
         let e = self.evt(Genre::Bataille, l, 50 + if roi { 6 } else { 0 } + if ma.is_some() || md.is_some() { 10 } else { 0 }, format!("Bataille {}", dl(l)), txt, &ac, &causes);
         self.evts[e].texte.push_str(&format!(" *({nom})*"));
         for &m in att.iter().chain(&def) { self.lier_maison(e, m); }
+        // Perdre n'est pas une honte. Fuir, si.
+        if let Some(x) = mg { self.reputer(x, Renom::Brave, 25, e); }
+        if let Some(x) = mp {
+            if self.personnes[x].traits.courage < 42 && self.alea.pct(50) {
+                let t = self.dire("fuite", Scene { a: Some(x), ..Default::default() });
+                self.evts[e].texte.push_str(&format!(" {t}"));
+                self.reputer(x, Renom::Lache, 75, e);
+            } else { self.reputer(x, Renom::Brave, 10, e); }
+        }
         for (q, _) in [ma, md].into_iter().flatten() {
             if let Some(c) = self.idx_rumeurs.get(&Sujet::Mage { qui: q }).copied() {
                 for x in ca.iter().chain(&cd) { if *x != q { self.apprendre(*x, c, None); } }
@@ -470,6 +487,7 @@ impl Monde {
                 &[(Role::Acteur, x), (Role::Victime, chef)], &cs);
             self.evts[e].causes.retain(|&c| c != t);
             for q in self.membres(ma_) { self.retenir(q, x, -84, t, format!("la trahison {}", dl(l))); }
+            self.reputer(x, Renom::Parjure, 110, t);
             self.retenir(ennemi, x, 25, t, "un retournement utile".into());
         }
 

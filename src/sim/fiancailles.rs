@@ -131,6 +131,7 @@ impl Monde {
             let quand = an(self.evts[p.evt].date);
             self.evts[e].texte.push_str(&format!(" La promesse de l'an {quand} est tenue."));
             self.evts[e].poids = 32;
+            for m in [p.ma, p.mb] { if let Some(d) = self.decideur(m) { self.reputer(d, Renom::Juste, 30, e); } }
             return;
         }
         if self.date.rem_euclid(12) == 3 && !self.trahir_la_promesse(i, (p.a, p.ma), (p.b, p.mb)) {
@@ -153,6 +154,7 @@ impl Monde {
         let mut ac = vec![(Role::Acteur, x), (Role::Victime, y)];
         ac.extend(aime.map(|a| (Role::Evoque, a)));
         let e = self.defaire(i, (Genre::Affront, 46), format!("{} refuse d'épouser {}", tp(x), tp(y)), texte, &ac, cause.into_iter().collect(), Some(mx));
+        self.reputer(x, Renom::Parjure, 25, e);
         self.retenir(y, x, -40, e, "des noces refusées au dernier moment".into());
         if let Some(d) = self.decideur(mx) { self.retenir(d, x, -42, e, "la parole de la maison bafouée".into()); }
         if let Some(d) = self.decideur(my) {
@@ -173,6 +175,7 @@ impl Monde {
         let texte = self.dire("promesse_rompue", Scene { a: Some(d), b: Some(dn), mots: &[("x", tp(x)), ("y", tp(y)), ("n", tm(n2))], ..Default::default() });
         let causes = self.pire_grief(d, n).map(|s| s.evt).into_iter().collect();
         let e = self.defaire(i, (Genre::Affront, 48), format!("{} reprend sa parole", tp(d)), texte, &[(Role::Acteur, d), (Role::Victime, dn), (Role::Evoque, x), (Role::Evoque, y)], causes, Some(m));
+        self.reputer(d, Renom::Parjure, 45, e);
         for q in self.membres(n) {
             if self.adulte(q) { self.retenir(q, d, if q == dn { -64 } else { -34 }, e, "une promesse de mariage rompue".into()); }
         }
@@ -202,8 +205,11 @@ impl Monde {
         }
         let l = self.maisons[p.mb].siege;
         let e = self.evt(genre, l, poids, titre, texte, &ac, &causes);
-        if rend { self.payer(Bourse::Maison(p.mb), Bourse::Maison(p.ma), p.dot); }
-        if let Some((da, db)) = garde { self.retenir(da, db, -34, e, "une dot jamais rendue".into()); }
+        if rend {
+            self.payer(Bourse::Maison(p.mb), Bourse::Maison(p.ma), p.dot);
+            if let Some(d) = self.decideur(p.mb) { self.reputer(d, Renom::Juste, 40, e); }
+        }
+        if let Some((da, db)) = garde { self.retenir(da, db, -34, e, "une dot jamais rendue".into()); self.reputer(db, Renom::Parjure, 25, e); }
         if fautif.is_some() {
             // Le pacte juré avec cette promesse tombe avec elle.
             for k in &mut self.pactes { if k.evt == p.evt { k.rompu = true; } }

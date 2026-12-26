@@ -195,6 +195,7 @@ impl<'a> Plume<'a> {
             Some(m) => format!("{} – {}, {}", an(q.naissance), an(m), self.texte(&q.cause_mort, true)),
             None => format!("né{e} en {}, {} ans en l'an {}", an(q.naissance), w.age(p), an(w.date)),
         };
+        if let Some(r) = q.renom { let _ = writeln!(o, "**Dit{e} {}.**\n", r.surnom(w.femme(p))); }
         let _ = writeln!(o, "*{}*\n\n{}\n", majuscule(&format!("{}, {}", self.metier(p), vie)), self.caractere(p));
 
         o.push_str("## Famille\n\n");
@@ -379,7 +380,7 @@ impl<'a> Plume<'a> {
             let v = &w.evts[e];
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
-                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
+                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
                 Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2

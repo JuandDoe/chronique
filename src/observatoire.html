@@ -136,9 +136,9 @@ function accueillir(s) {
   s.maisons.forEach((m, i) => { M[i] = m; });
   clair = M.map(m => nuance(m.c, 0.45));
   const neufs = [];
-  for (const [id, nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but] of s.gens) {
+  for (const [id, nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom] of s.gens) {
     if (!G[id]) { G[id] = { id, evts: [], enfants: [] }; cles[id] = simple(nom); neufs.push(id); }
-    Object.assign(G[id], { nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but });
+    Object.assign(G[id], { nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom });
   }
   for (const id of neufs) for (const x of new Set([G[id].pere, G[id].mere])) if (x >= 0) G[x].enfants.push(id);
   for (const [d, genre, lieu, poids, titre, texte, qui, causes] of s.evts) {
@@ -470,8 +470,8 @@ function panneau(force) {
     el("h3", {}, "Ce qui vient d'arriver"), ...(fil.length ? fil.map(carteEvt) : [el("p", { className: "sourd" }, "Rien de marquant encore. Laisse filer quelques mois.")])];
   } else {
     const p = G[suivi], vecu = p.evts.filter(i => i < bas).reverse(), m = val(p.maison, mois), c = val(p.conj, mois), mort = p.mort !== null && p.mort <= mois, la = p.lieu[0][0] <= mois;
-    const b = val(p.but, mois), age = an((mort ? p.mort : mois) - p.ne);
-    cle = ["p", suivi, vecu.length, m, c, b, mort, la, age, val(p.lieu, mois)].join();
+    const b = val(p.but, mois), nom = val(p.renom, mois), age = an((mort ? p.mort : mois) - p.ne);
+    cle = ["p", suivi, vecu.length, nom, m, c, b, mort, la, age, val(p.lieu, mois)].join();
     if (!force && cle === dernierPanneau) return;
     const e = p.f ? "e" : "";
     const buts = { p: "Veut le pouvoir.", d: "Veut faire son devoir.", r: "Veut s'enrichir.", s: "Veut que personne ne découvre son don." };
@@ -485,7 +485,7 @@ function panneau(force) {
       if (c >= 0 && !mort) fait("Marié" + e + " à", lienGens(c));
       const enf = p.enfants.filter(x => G[x].ne <= mois); if (enf.length) fait("Enfants", ...noms(enf));
     }
-    noeuds = [bouton("lien", () => suivre(null), "Revenir au monde"), el("h2", {}, p.nom),
+    noeuds = [bouton("lien", () => suivre(null), "Revenir au monde"), el("h2", {}, p.nom + (nom ? ", dit" + e + " " + nom : "")),
       el("div", { className: "sourd" }, !la ? (p.ne > mois ? "Pas encore né" + e + "." : "Pas encore entré" + e + " dans la chronique.") : mort ? an(p.ne) + " – " + an(p.mort) + ", " + p.cause + " à " + age + " ans" : p.metier + ", " + age + (age > 1 ? " ans" : " an")),
       la && !mort && b ? el("p", { className: "but" }, b[0] === "v" ? "Veut se venger " + (/^[AEIOUYÉÈÊÂÎÔ]/.test(G[b[1]].nom) && !G[b[1]].nom.startsWith("Yo") ? "d'" : "de ") : b[0] === "a" ? "Aime " : buts[b[0]], ...(b[1] >= 0 ? [lienGens(b[1]), "."] : [])) : null,
       faits, el("h3", {}, "Sa vie"), ...(vecu.length ? vecu.map(i => carteEvt(E[i])) : [el("p", { className: "sourd" }, "Rien encore.")])];
@@ -530,7 +530,7 @@ function sous(x, y) {
 function montrer(ev) {
   const b = $("#bulle"), s = sous(ev.offsetX, ev.offsetY);
   cv.classList.toggle("vise", !!s?.p); b.hidden = !s; if (!s) return;
-  if (s.p) { const m = val(s.p.maison, mois), a = an(mois - s.p.ne); b.replaceChildren(s.p.nom, el("small", {}, (m >= 0 ? "maison " + M[m].n : s.p.metier) + ", " + a + (a > 1 ? " ans" : " an"))); }
+  if (s.p) { const m = val(s.p.maison, mois), a = an(mois - s.p.ne); b.replaceChildren(s.p.nom + (val(s.p.renom, mois) ? ", dit" + (s.p.f ? "e " : " ") + val(s.p.renom, mois) : ""), el("small", {}, (m >= 0 ? "maison " + M[m].n : s.p.metier) + ", " + a + (a > 1 ? " ans" : " an"))); }
   else b.replaceChildren(L[s.l].n, el("small", {}, "terre des " + M[proprio[s.l]].n));
   b.style.left = Math.min(ev.offsetX + 16, W - b.offsetWidth - 8) + "px"; b.style.top = Math.min(ev.offsetY + 16, H - b.offsetHeight - 8) + "px";
 }

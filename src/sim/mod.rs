@@ -6,6 +6,7 @@ mod intrigue;
 mod haut_siege;
 mod magie;
 mod pouvoir;
+mod renom;
 mod vie;
 
 pub use genese::creer;

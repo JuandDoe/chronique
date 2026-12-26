@@ -58,6 +58,7 @@ impl Monde {
         let causes: Vec<Eid> = self.guerres.iter().rev().take(6).filter(|g| (g.attaque[0] == self.trone || g.defense[0] == self.trone) && self.date - g.debut < 60).map(|g| g.evt).take(1).collect();
         let txt = self.dire("impot", Scene { a: Some(roi), mots: &[("n", total.to_string())], ..Default::default() });
         let e = self.evt(Genre::Cour, l, 34, "Un impôt du Haut-Siège".into(), txt, &[(Role::Acteur, roi)], &causes);
+        self.reputer(roi, Renom::Cruel, 15, e);
         for p in payeurs {
             let w = -24 - self.personnes[p].traits.avidite / 4;
             self.retenir(p, roi, w, e, "un impôt injuste".into());
@@ -82,6 +83,7 @@ impl Monde {
         self.lieux[l].proprietaire = gm;
         let txt = self.dire("arbitrage", Scene { a: Some(roi), b: Some(g), l: Some(l), mots: &[("m", tm(gm)), ("n", tm(pm))] });
         let e = self.evt(Genre::Cour, l, 38, format!("Le Haut-Siège tranche le sort {}", dl(l)), txt, &[(Role::Acteur, roi), (Role::Acteur, g), (Role::Evoque, p)], &[]);
+        self.reputer(roi, Renom::Juste, 30, e);
         self.retenir(g, roi, 36, e, "un jugement favorable".into());
         self.retenir(p, roi, -46, e, format!("le jugement {}", dl(l)));
         self.retenir(p, g, -48, e, format!("la dispute {}", dl(l)));
@@ -108,6 +110,7 @@ impl Monde {
             let c = self.accorder(s, "tué");
             self.mourir(s, format!("{c} dans un tournoi"), e);
         } else {
+            self.reputer(g, Renom::Brave, 25, e);
             self.retenir(s, g, 22, e, "un combat loyal".into());
         }
     }

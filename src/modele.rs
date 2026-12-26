@@ -109,6 +109,46 @@ pub enum But {
     Survie,
 }
 
+/// Ce qu'on dit de quelqu'un, partout et toute sa vie.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Renom {
+    Juste,
+    Parjure,
+    Brave,
+    Lache,
+    Cruel,
+}
+
+impl Renom {
+    pub fn contraires(self) -> &'static [Renom] {
+        match self {
+            Renom::Juste => &[Renom::Parjure, Renom::Cruel],
+            Renom::Parjure | Renom::Cruel => &[Renom::Juste],
+            Renom::Brave => &[Renom::Lache],
+            Renom::Lache => &[Renom::Brave],
+        }
+    }
+    pub fn surnom(self, femme: bool) -> &'static str {
+        match (self, femme) {
+            (Renom::Juste, false) => "le Juste", (Renom::Juste, true) => "la Juste",
+            (Renom::Parjure, false) => "le Parjure", (Renom::Parjure, true) => "la Parjure",
+            (Renom::Brave, false) => "le Brave", (Renom::Brave, true) => "la Brave",
+            (Renom::Lache, false) => "le Lâche", (Renom::Lache, true) => "la Lâche",
+            (Renom::Cruel, false) => "le Cruel", (Renom::Cruel, true) => "la Cruelle",
+        }
+    }
+    /// L'effet de ce nom sur quelqu'un qui a ces traits : on juge selon ce qu'on est.
+    fn regard(self, t: &Traits) -> i32 {
+        match self {
+            Renom::Juste => 8 + t.honneur / 8,
+            Renom::Parjure => -10 - t.honneur / 5,
+            Renom::Brave => 5 + t.courage / 8,
+            Renom::Lache => -5 - t.courage / 6,
+            Renom::Cruel => -8 - t.compassion / 5,
+        }
+    }
+}
+
 pub struct Personne {
     pub prenom: String,
     pub famille: Fid,
@@ -141,6 +181,9 @@ pub struct Personne {
     pub croyances: BTreeMap<Cid, Croyance>,
     pub but: But,
     pub amour: Option<Pid>,
+    /// Les actes publics dont on se souvient, et le surnom qu'ils ont fini par donner.
+    pub actes: Vec<(Renom, i32, Eid)>,
+    pub renom: Option<Renom>,
     pub evts: Vec<Eid>,
     pub derniere_action: Date,
     /// Ce qu'on a appris récemment, dans l'ordre : seule matière des conversations.
@@ -229,6 +272,7 @@ pub enum Genre {
     Cour,
     Otage,
     Fiancailles,
+    Renom,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -500,7 +544,10 @@ impl Monde {
             return 100;
         }
         let (pa, pb) = (&self.personnes[a], &self.personnes[b]);
-        let mut o = match self.proche(a, b) { 3 => 45, 2 => 25, 1 => 10, _ => 0 };
+        let proche = self.proche(a, b);
+        let mut o = match proche { 3 => 45, 2 => 25, 1 => 10, _ => 0 };
+        // Les siens savent à quoi s'en tenir ; les autres écoutent ce qu'on dit.
+        if proche < 3 { o += pb.renom.map_or(0, |r| r.regard(&pa.traits)); }
         if pa.maison.is_some() && pa.maison == pb.maison {
             o += 10;
         }

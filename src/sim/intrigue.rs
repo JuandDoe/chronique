@@ -198,7 +198,8 @@ impl Monde {
         }
         // Face à face.
         if t.honneur > 50 && t.armes + t.courage > 105 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
-            self.duel(p, c, motif, causes);
+            let tc = self.personnes[c].traits;
+            if tc.courage < 40 && tc.armes < t.armes && self.alea.pct(60) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             return true;
         }
         if !self.adulte(c) { return false; }
@@ -248,6 +249,16 @@ impl Monde {
         true
     }
 
+    fn refuser_le_duel(&mut self, p: Pid, c: Pid, motif: String, causes: Vec<Eid>) {
+        let l = self.personnes[c].lieu;
+        let t = self.dire("duel_refuse", Scene { a: Some(p), b: Some(c), l: Some(l), ..Default::default() });
+        let e = self.evt(Genre::Affront, l, 16 + self.rang(p).max(self.rang(c)) * 6, format!("{} refuse le duel", tp(c)), format!("{motif} {t}"), &[(Role::Acteur, p), (Role::Acteur, c)], &causes);
+        self.reputer(c, Renom::Lache, 75, e);
+        self.retenir(c, p, -26, e, "un défi lancé devant tous".into());
+        // La honte de l'autre console un peu.
+        for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids = x.poids * 2 / 3; }
+    }
+
     fn duel(&mut self, p: Pid, c: Pid, motif: String, mut causes: Vec<Eid>) {
         let l = self.personnes[c].lieu;
         let (a, b) = (self.personnes[p].traits.armes + self.alea.i32(0, 60), self.personnes[c].traits.armes + self.alea.i32(0, 60));
@@ -260,6 +271,7 @@ impl Monde {
         let e = self.evt(Genre::Duel, l, if mortel { poids } else { poids - 14 }, if mortel { format!("{} tue {} en duel", tp(g), tp(v)) } else { format!("Duel {} et {}", dp(p), dp(c)) },
             format!("{motif} {defi} {fin}"),
             &[(Role::Acteur, p), (Role::Acteur, c)], &causes);
+        for x in [p, c] { if x != v || !mortel { self.reputer(x, Renom::Brave, if x == p { 30 } else { 20 }, e); } }
         if mortel {
             for q in self.parente(v) {
                 let w = match self.proche(q, v) { 3 => -62, 2 => -42, _ => continue };
@@ -294,6 +306,7 @@ impl Monde {
             if self.alea.pct(65 - tp_.ruse / 4) {
                 let d = self.dire("decouvert", sc());
                 self.evts[e].texte.push_str(&format!(" {d}"));
+                self.reputer(p, Renom::Cruel, 60, e);
                 self.retenir(c, p, -85, e, "une tentative d'assassinat".into());
                 for q in self.parente(c) {
                     if self.proche(q, c) == 3 { self.retenir(q, p, -50, e, format!("la tentative d'assassinat contre {}", tp(c))); }
@@ -492,6 +505,7 @@ impl Monde {
                 let txt = self.dire("comparaitre", Scene { a: Some(accuse), mots: &[("motif", pourquoi.into())], ..Default::default() });
                 let e = self.evt(Genre::Affront, l, 40, format!("{} refuse de comparaître", tp(accuse)), txt,
                     &[(Role::Acteur, accuse), (Role::Acteur, j)], &causes);
+                self.reputer(accuse, Renom::Lache, 35, e);
                 self.retenir(j, accuse, -55, e, "un refus de comparaître".into());
                 self.retenir(accuse, j, -45, e, "une convocation humiliante".into());
             }
@@ -502,6 +516,7 @@ impl Monde {
             let txt = self.dire("execution", Scene { a: Some(j), b: Some(accuse), l: Some(l), mots: &[("motif", motif)] });
             let e = self.evt(Genre::Proces, l, 34 + rang * 12, format!("Exécution {}", dp(accuse)), txt,
                 &[(Role::Acteur, j), (Role::Victime, accuse)], &causes);
+            self.reputer(j, Renom::Cruel, 35, e);
             for q in self.parente(accuse) {
                 let mut w = match self.proche(q, accuse) { 3 => -84, 2 => -56, 1 => -28, _ => continue };
                 if self.croit_meurtrier(q, accuse) { w = w * 2 / 3; }
@@ -527,6 +542,7 @@ impl Monde {
         } else {
             let txt = self.dire("grace", Scene { a: Some(j), b: Some(accuse), ..Default::default() });
             let e = self.evt(Genre::Proces, l, 14 + rang * 5, format!("{} gracié{}", tp(accuse), self.e(accuse)), txt, &[(Role::Acteur, j), (Role::Evoque, accuse), (Role::Evoque, plaignant)], &causes);
+            self.reputer(j, Renom::Juste, 45, e);
             self.retenir(accuse, j, 35, e, "une grâce".into());
             self.retenir(plaignant, j, -30, e, "une justice refusée".into());
         }
@@ -540,6 +556,7 @@ impl Monde {
         let txt = self.dire("pardon", Scene { a: Some(p), b: Some(c), mots: &[("m", s.motif.clone())], ..Default::default() });
         let e = self.evt(Genre::Reconciliation, l, 20 + self.rang(p).max(self.rang(c)) * 5, format!("{} pardonne à {}", tp(p), tp(c)), txt, &[(Role::Acteur, p), (Role::Acteur, c)], &[s.evt]);
         for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids /= 4; }
+        self.reputer(p, Renom::Juste, 55, e);
         self.retenir(c, p, 45, e, "un pardon inattendu".into());
         true
     }
