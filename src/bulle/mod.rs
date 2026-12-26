@@ -11,6 +11,7 @@ pub mod combat;
 pub mod defaites;
 pub mod don;
 pub mod foyer;
+pub mod hameau;
 pub mod partie;
 pub mod plan;
 mod route;
@@ -63,6 +64,8 @@ pub enum Ordre {
     Choisir(usize),
     /// Louer ses bras au champ le plus proche.
     Travailler,
+    /// Voir ce qu'on peut bâtir là où l'on se tient.
+    Batir,
     /// Donner à l'un des nôtres le meilleur de ce qu'on a dans le sac.
     Equiper(Pid),
     /// Vrai : que tous les nôtres restent où ils sont. Faux : qu'ils nous suivent.
@@ -76,7 +79,7 @@ pub enum Ordre {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Cible { Batiment(usize), Champ(usize), Place, Sortie(usize) }
+enum Cible { Batiment(usize), Champ(usize), Chantier(usize), Place, Sortie(usize) }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fait { Dort, Travaille, Mange, Boit, Prie, Flane, Joue, Garde, Part, Attend, SeBat, Fuit, SeRemet, Suit, Vient }
@@ -242,7 +245,7 @@ impl Bulle {
         if let Ordre::Choisir(n) = o { return self.choisir(n); }
         if let Ordre::Invoquer(q) = o { return self.invoquer(q); }
         // On parle toujours soi-même.
-        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Travailler) { self.moi } else { self.mene };
+        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Travailler | Ordre::Batir) { self.moi } else { self.mene };
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if let Ordre::Garde(g) = o { self.corps[i].garde = g; return; }
         if qui == self.moi { (self.interlocuteur, self.seuil, self.comptoir, self.labeur) = (None, None, None, None); self.corps[i].dedans = None; } else { self.tiennent.retain(|&q| q != qui); if matches!(o, Ordre::Aller(..)) { self.tiennent.push(qui); } }
@@ -255,6 +258,7 @@ impl Bulle {
             Ordre::Panser(q) => self.entreprendre(i, Tache::Panser(q)),
             Ordre::Entrer(b) => self.aller_au_comptoir(i, b),
             Ordre::Travailler => self.travailler(i, false),
+            Ordre::Batir => self.envisager_de_batir(),
             Ordre::Fouiller(q) => if q != qui { self.entreprendre(i, Tache::Fouiller(q)); },
             _ => {}
         }
@@ -286,7 +290,9 @@ impl Bulle {
     /// Un mois passe dans le monde entier, puis on regarde ce qui a changé ici.
     fn mois(&mut self) {
         let (avant, don) = (self.w.evts.len(), self.w.personnes[self.moi].don);
+        let ouvrages = self.ouvrages();
         self.w.avancer(1);
+        if self.route.is_none() && ouvrages != self.ouvrages() { self.remodeler(); }
         self.garder_sa_raison();
         self.sentir_le_don(don);
         self.w.penser_au_joueur();
@@ -303,6 +309,7 @@ impl Bulle {
         self.compter_la_peine();
         self.tenir_ses_promesses();
         self.tenir_le_foyer();
+        self.toucher_sa_part();
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
             if self.habite_ici(p) || self.guide(p) || !self.tranquille(i) || self.en_visite(p) || self.en_ligne(p).is_some() || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
@@ -342,7 +349,9 @@ impl Bulle {
         let ici = |x: &Pid| self.w.vivant(*x) && self.w.personnes[*x].lieu == self.lieu;
         let tete = |x: Pid| self.w.personnes[x].conjoint.filter(ici).map_or(x, |c| c.min(x));
         let foyer = if self.w.adulte(p) { tete(p) } else { q.mere.filter(ici).or(q.pere.filter(ici)).map_or(p, tete) };
-        let toits: Vec<usize> = (0..self.plan.batiments.len()).filter(|&i| self.plan.batiments[i].usage == Usage::Logis).collect();
+        let mut toits: Vec<usize> = (0..self.plan.batiments.len()).filter(|&i| self.plan.batiments[i].usage == Usage::Logis).collect();
+        // Dans un hameau, la première cabane est à nous.
+        if toits.len() > 1 && self.w.lieux[self.lieu].hameau.is_some() { if let Some(n) = self.chez_nous() { toits.retain(|&b| b != n); } }
         toits[foyer % toits.len()]
     }
 
@@ -363,6 +372,8 @@ impl Bulle {
             ..420 => (Cible::Place, Fait::Flane),
             720..810 => if soir < 50 { (Cible::Place, Fait::Flane) } else { (logis, Fait::Mange) },
             ..1080 => match q.metier {
+                // Un jour aux champs, un jour au chantier.
+                Metier::Paysan | Metier::Artisan | Metier::Marchand if !self.plan.chantiers.is_empty() && (self.plan.champs.is_empty() || (p as u64 + jour).is_multiple_of(2)) => (Cible::Chantier(p % self.plan.chantiers.len()), Fait::Travaille),
                 Metier::Paysan if !self.plan.champs.is_empty() => (Cible::Champ(p % self.plan.champs.len()), Fait::Travaille),
                 Metier::Artisan => (chez(if p.is_multiple_of(2) { Usage::Forge } else { Usage::Atelier }), Fait::Travaille),
                 Metier::Marchand => (Cible::Place, Fait::Travaille),
@@ -399,6 +410,7 @@ impl Bulle {
             Cible::Sortie(s) => self.plan.sorties[s].1,
             Cible::Place => self.au_hasard(self.plan.place),
             Cible::Champ(k) => self.au_hasard(self.plan.champs[k]),
+            Cible::Chantier(k) => self.au_hasard(self.plan.chantiers[k].1),
         };
         self.diriger(i, c);
     }
@@ -475,7 +487,7 @@ impl Bulle {
                 let n = self.corps[j].mots - 1;
                 let t = self.tenir_parole(q).unwrap_or_else(|| self.dire(q, n));
                 let mut demande = self.demander(q, n);
-                for v in [self.courtiser(q), self.parler_du_don(q)].into_iter().flatten() { demande.get_or_insert_default().1.extend(v); }
+                for v in [self.courtiser(q), self.parler_du_don(q), self.inviter(q)].into_iter().flatten() { demande.get_or_insert_default().1.extend(v); }
                 if let Some((mots, choix)) = demande { return self.proposer(self.w.nom(q), format!("{t}\n{mots}"), choix); }
                 t
             }

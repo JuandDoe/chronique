@@ -10,24 +10,27 @@ pub const COTE: i32 = 120;
 pub const CENTRE: (i32, i32) = (COTE / 2, COTE / 2);
 /// Le demi-côté de la grand-place.
 const PLACE: i32 = 8;
+/// La palissade d'un hameau, à cette distance du puits.
+const ENCLOS: i32 = 44;
 pub type Case = (i32, i32);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits }
+pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits, Chantier, Pieux }
 
 impl Sol {
-    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits) }
+    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits | Sol::Pieux) }
     /// On suit les chemins, et on évite de piétiner les semis.
     fn peine(self) -> i32 { match self { Sol::Chemin | Sol::Place => 10, Sol::Champ => 20, _ => 15 } }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir }
+pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir, Grenier }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Zone { pub x: i32, pub y: i32, pub l: i32, pub h: i32 }
 
 impl Zone {
+    fn de(b: &Bati) -> Zone { let (x, y, l, h) = b.zone; Zone { x, y, l, h } }
     fn cases(self) -> impl Iterator<Item = Case> { (self.y..self.y + self.h).flat_map(move |y| (self.x..self.x + self.l).map(move |x| (x, y))) }
     fn large(self, n: i32) -> Zone { Zone { x: self.x - n, y: self.y - n, l: self.l + 2 * n, h: self.h + 2 * n } }
     pub fn contient(self, (x, y): Case) -> bool { (self.x..self.x + self.l).contains(&x) && (self.y..self.y + self.h).contains(&y) }
@@ -45,6 +48,8 @@ pub struct Plan {
     sols: Vec<Sol>,
     pub batiments: Vec<Batiment>,
     pub champs: Vec<Zone>,
+    /// Ce qu'on bâtit, dans l'ordre du hameau.
+    pub chantiers: Vec<(Edifice, Zone)>,
     pub place: Zone,
     /// Les routes vers les lieux voisins, et la case où elles quittent le plan.
     pub sorties: Vec<(Lid, Case)>,
@@ -52,23 +57,13 @@ pub struct Plan {
 
 impl Plan {
     pub fn new(w: &Monde, l: Lid) -> Plan {
+        if w.lieux[l].hameau.is_some() { return Plan::hameau(w, l, false); }
         // Un hasard à part : dessiner un village ne change pas l'histoire.
         let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9).wrapping_add(l as u64 + 1));
         let (cx, cy) = CENTRE;
         let place = Zone { x: cx - PLACE, y: cy - PLACE, l: 2 * PLACE + 1, h: 2 * PLACE + 1 };
-        let mut p = Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], batiments: vec![], champs: vec![], place, sorties: vec![] };
-        for &v in &w.lieux[l].voisins {
-            let (dx, dy) = (w.lieux[v].x - w.lieux[l].x, w.lieux[v].y - w.lieux[l].y);
-            let (cote, haut) = ((if dx > 0 { COTE - 1 } else { 0 }, cy), (cx, if dy > 0 { COTE - 1 } else { 0 }));
-            // Une route par bord : si deux voisins sont du même côté, le second prend le bord d'à côté.
-            let gouts = if dx.abs() >= dy.abs() { [cote, haut] } else { [haut, cote] };
-            let bords = [(0, cy), (COTE - 1, cy), (cx, 0), (cx, COTE - 1)];
-            let Some(bout) = gouts.into_iter().chain(bords).find(|b| !p.sorties.iter().any(|s| s.1 == *b)) else { continue };
-            for x in bout.0.min(cx)..=bout.0.max(cx) { for y in bout.1.min(cy)..=bout.1.max(cy) {
-                for d in -1..=1 { let c = if bout.1 == cy { (x, y + d) } else { (x + d, y) }; p.poser(c, Sol::Chemin); }
-            } }
-            p.sorties.push((v, bout));
-        }
+        let mut p = Plan::nu(place);
+        p.mener_aux_voisins(w, l);
         for c in place.cases() { p.poser(c, Sol::Place); }
         p.poser(CENTRE, Sol::Puits);
 
@@ -95,13 +90,78 @@ impl Plan {
         p
     }
 
+    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![] } }
+
+    /// Les grands chemins, du milieu jusqu'aux bords.
+    fn mener_aux_voisins(&mut self, w: &Monde, l: Lid) {
+        let (cx, cy) = CENTRE;
+        for &v in &w.lieux[l].voisins {
+            let (dx, dy) = (w.lieux[v].x - w.lieux[l].x, w.lieux[v].y - w.lieux[l].y);
+            let (cote, haut) = ((if dx > 0 { COTE - 1 } else { 0 }, cy), (cx, if dy > 0 { COTE - 1 } else { 0 }));
+            // Une route par bord : si deux voisins sont du même côté, le second prend le bord d'à côté.
+            let gouts = if dx.abs() >= dy.abs() { [cote, haut] } else { [haut, cote] };
+            let bords = [(0, cy), (COTE - 1, cy), (cx, 0), (cx, COTE - 1)];
+            let Some(bout) = gouts.into_iter().chain(bords).find(|b| !self.sorties.iter().any(|s| s.1 == *b)) else { continue };
+            for x in bout.0.min(cx)..=bout.0.max(cx) { for y in bout.1.min(cy)..=bout.1.max(cy) {
+                for d in -1..=1 { let c = if bout.1 == cy { (x, y + d) } else { (x + d, y) }; self.poser(c, Sol::Chemin); }
+            } }
+            self.sorties.push((v, bout));
+        }
+    }
+
+    /// Un hameau : ce que ses gens ont bâti, rien d'autre. `fini` montre ce qu'il sera une fois les chantiers achevés.
+    pub fn hameau(w: &Monde, l: Lid, fini: bool) -> Plan {
+        let h = w.lieux[l].hameau.as_ref().unwrap();
+        let mut p = Plan::nu(point(CENTRE).large(3));
+        p.mener_aux_voisins(w, l);
+        for c in p.place.cases() { p.poser(c, Sol::Place); }
+        p.poser(CENTRE, Sol::Puits);
+        let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9).wrapping_add(l as u64 + 1));
+        p.planter(&mut a, w.lieux[l].terrain);
+        for c in point(CENTRE).large(18).cases() { if carre(c, CENTRE) < 18 * 18 { p.degager(c); } }
+        let (finis, en_cours) = if fini { (h.batis.iter().chain(&h.chantiers).collect::<Vec<_>>(), vec![]) } else { (h.batis.iter().collect(), h.chantiers.iter().collect()) };
+        for b in finis.iter().chain(&en_cours) { for c in Zone::de(b).large(2).cases() { p.degager(c); } }
+        for b in en_cours {
+            let z = if b.quoi == Edifice::Palissade { Zone { x: CENTRE.0 + 3, y: CENTRE.1 - ENCLOS - 1, l: 12, h: 3 } } else { Zone::de(b) };
+            for c in z.cases() { p.degager(c); if p.sol(c) == Sol::Herbe { p.poser(c, Sol::Chantier); } }
+            p.chantiers.push((b.quoi, z));
+        }
+        for b in finis {
+            let usage = match b.quoi {
+                Edifice::Champ => { let z = Zone::de(b); for c in z.cases() { p.poser(c, Sol::Champ); } p.champs.push(z); continue }
+                Edifice::Palissade => { for c in point(CENTRE).large(ENCLOS).cases() { if eloignement(c, CENTRE) == ENCLOS && p.sol(c) != Sol::Chemin { p.poser(c, Sol::Pieux); } } continue }
+                Edifice::Maison => Usage::Logis, Edifice::Grenier => Usage::Grenier, Edifice::Forge => Usage::Forge, Edifice::Atelier => Usage::Atelier, Edifice::Taverne => Usage::Taverne, Edifice::Chapelle => Usage::Chapelle,
+            };
+            p.batir(usage, Zone::de(b));
+        }
+        for i in 0..p.batiments.len() { p.tracer(p.batiments[i].porte); }
+        p
+    }
+
+    fn degager(&mut self, c: Case) { if matches!(self.sol(c), Sol::Arbre | Sol::Rocher) { self.poser(c, Sol::Herbe); } }
+
+    /// Peut-on bâtir là, en laissant cette marge ? On abat les arbres, mais on ne barre pas le grand chemin.
+    pub fn constructible(&self, z: Zone, marge: i32) -> bool {
+        let (cx, cy) = CENTRE;
+        z.x > cx - ENCLOS + 1 && z.y > cy - ENCLOS + 1 && z.x + z.l < cx + ENCLOS && z.y + z.h < cy + ENCLOS
+            && z.large(marge).cases().all(|c| matches!(self.sol(c), Sol::Herbe | Sol::Chemin | Sol::Arbre | Sol::Rocher))
+            && z.large(1).cases().all(|c| !self.sorties.iter().any(|s| if s.1.1 == cy { (c.1 - cy).abs() <= 1 } else { (c.0 - cx).abs() <= 1 }))
+    }
+
+    /// Du puits, atteint-on chaque porte, chaque champ et chaque bout de route ?
+    pub fn ouvert(&self) -> bool {
+        let mut buts: Vec<Case> = self.batiments.iter().map(|b| b.porte).chain(self.sorties.iter().map(|s| s.1)).collect();
+        buts.extend(self.champs.iter().map(|z| (z.x + z.l / 2, z.y + z.h / 2)));
+        buts.into_iter().all(|c| self.chemin((CENTRE.0, CENTRE.1 + 1), c).is_some())
+    }
+
     /// Un bout de route entre deux villages. Le même dans les deux sens.
     pub fn route(w: &Monde, de: Lid, vers: Lid) -> Plan {
         let (l, m) = (de.min(vers), de.max(vers));
         let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ ((l as u64 + 1) << 32) ^ (m as u64 + 1) << 8);
         let (dx, dy) = (w.lieux[m].x - w.lieux[l].x, w.lieux[m].y - w.lieux[l].y);
         let couche = dx.abs() >= dy.abs();
-        let mut p = Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], batiments: vec![], champs: vec![], place: Zone { x: CENTRE.0, y: CENTRE.1, l: 1, h: 1 }, sorties: vec![] };
+        let mut p = Plan::nu(point(CENTRE));
         // La route serpente entre des points tirés au sort, et rejoint le milieu des bords.
         const PAS: i32 = 20;
         let mut points = vec![0];
@@ -124,7 +184,7 @@ impl Plan {
     /// La même route, avec une clairière au milieu : de quoi se battre à trente.
     pub fn bataille(w: &Monde, de: Lid, vers: Lid) -> Plan {
         let mut p = Plan::route(w, de, vers);
-        for c in (Zone { x: CENTRE.0, y: CENTRE.1, l: 1, h: 1 }).large(26).cases() { if carre(c, CENTRE) < 26 * 26 && !p.sol(c).passe() { p.poser(c, Sol::Herbe); } }
+        for c in point(CENTRE).large(26).cases() { if carre(c, CENTRE) < 26 * 26 && !p.sol(c).passe() { p.poser(c, Sol::Herbe); } }
         p
     }
 
@@ -137,7 +197,7 @@ impl Plan {
                 let (x, y) = (a.i32(0, COTE - 1), a.i32(0, COTE - 1));
                 for _ in 0..6 {
                     let c = (x + a.i32(-6, 6), y + a.i32(-6, 6));
-                    let libre = Zone { x: c.0, y: c.1, l: 1, h: 1 }.large(1).cases().all(|k| !p.dedans(k) || matches!(p.sol(k), Sol::Herbe | Sol::Arbre | Sol::Rocher));
+                    let libre = point(c).large(1).cases().all(|k| !p.dedans(k) || matches!(p.sol(k), Sol::Herbe | Sol::Arbre | Sol::Rocher));
                     if p.dedans(c) && libre { p.poser(c, sol); }
                 }
             }
@@ -176,7 +236,7 @@ impl Plan {
     /// La case praticable la plus proche, si l'on vise un mur.
     pub fn praticable(&self, c: Case) -> Option<Case> {
         let c = (c.0.clamp(0, COTE - 1), c.1.clamp(0, COTE - 1));
-        (0..12).find_map(|r| Zone { x: c.0, y: c.1, l: 1, h: 1 }.large(r).cases().filter(|&k| self.sol(k).passe()).min_by_key(|&k| (carre(k, c), k)))
+        (0..12).find_map(|r| point(c).large(r).cases().filter(|&k| self.sol(k).passe()).min_by_key(|&k| (carre(k, c), k)))
     }
 
     /// Le plus court chemin, case par case, sans la case de départ. À égalité, toujours le même.
@@ -209,5 +269,6 @@ impl Plan {
     }
 }
 
+fn point((x, y): Case) -> Zone { Zone { x, y, l: 1, h: 1 } }
 pub fn carre(a: Case, b: Case) -> i32 { (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2) }
 fn eloignement(a: Case, b: Case) -> i32 { (a.0 - b.0).abs().max((a.1 - b.1).abs()) }

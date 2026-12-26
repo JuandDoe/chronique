@@ -860,3 +860,121 @@ fn le_don_se_paie() {
     eprintln!("sorts du joueur, feux, soins, terres maudites, folies, accusations : {s:?}");
     assert!(s.iter().all(|&n| n > 0));
 }
+
+/// Quelqu'un qui a de l'or, une route sous les pieds, et une idée.
+fn batisseur(b: &mut Bulle, t: u64) {
+    let moi = b.moi;
+    if !b.w.vivant(moi) { return b.ordonner(Ordre::Renaitre); }
+    if captif(b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() || b.corps_de(moi).unwrap().occupe() { return; }
+    if let Some(q) = b.menace() { return b.ordonner(Ordre::Attaquer(q)); }
+    let (or, h) = (b.w.personnes[moi].or, b.heure().0);
+    if let Some(c) = b.comptoir.clone() {
+        let mots: &[&str] = &["fonder un hameau", "un toit", "manger", "cuisiner", "dormir"];
+        let finis = b.w.lieux[b.lieu].hameau.as_ref();
+        // Tout, dans l'ordre, puis encore des maisons et des champs.
+        let voulu = finis.map(|h| Edifice::TOUS.into_iter().find(|&e| h.compte(e) == 0 && h.chantiers.iter().all(|c| c.quoi != e) || e == Edifice::Maison && h.compte(e) + h.chantiers.len() < 4 || e == Edifice::Champ && h.compte(e) < 3).unwrap_or(Edifice::Maison).nom());
+        let k = mots.iter().copied().chain(voulu.filter(|_| b.w.lieux[b.lieu].hameau.as_ref().unwrap().chantiers.is_empty())).find_map(|m| c.choix.iter().position(|k| k.prix <= or && k.mots.contains(m) && (!["manger", "cuisiner"].contains(&m) || b.faim(moi) > 0)));
+        return b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+    }
+    if b.mon_hameau().is_none() {
+        if b.route.is_some() { return b.ordonner(Ordre::Batir); }
+        let c = b.plan.sorties[0].1;
+        return b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
+    }
+    let chez = b.mon_hameau().unwrap();
+    // Deux jours sur quatre au hameau, le reste à chercher du monde au village.
+    let but = if t / JOUR % 4 < 2 { chez } else { b.w.lieux[chez].hameau.as_ref().unwrap().entre.0 };
+    if b.route.is_some() || b.lieu != but {
+        let s = b.plan.sorties.iter().find(|s| s.0 == but || b.route.is_none() && b.w.etape(b.lieu, s.0) == but).unwrap_or(&b.plan.sorties[0]).1;
+        return b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE));
+    }
+    if b.au_travail() { return; }
+    if b.lieu == chez {
+        if t % 1500 == 0 && (b.faim(moi) > 0 || h > 20) { return b.ordonner(Ordre::Entrer(0)); }
+        if t % 2000 == 100 { let (dx, dy) = [(-20, -20), (22, -18), (-24, 20), (20, 22), (-14, 30), (14, -32), (30, 14), (-32, -10)][(t / 2000) as usize % 8]; return b.ordonner(Ordre::Aller((60 + dx) * CASE, (60 + dy) * CASE)); }
+        if t % 2000 == 1100 { return b.ordonner(Ordre::Batir); }
+        if t % 2000 == 1300 && !b.plan.chantiers.is_empty() && (6..18).contains(&h) { return b.ordonner(Ordre::Travailler); }
+    } else if t % 300 == 0 && (8..20).contains(&h) {
+        let v: Vec<Pid> = b.corps.iter().filter(|c| c.dedans.is_none() && c.qui != moi && b.w.adulte(c.qui) && b.w.personnes[c.qui].maison.is_none()).map(|c| c.qui).collect();
+        if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 300) as usize % v.len()])); }
+    }
+}
+
+/// De quoi bâtir, pris aux villages car l'or ne naît pas ici, et de quoi le défendre.
+fn doter(b: &mut Bulle) {
+    let moi = b.moi;
+    for l in 0..b.w.lieux.len() { let n = b.w.lieux[l].or / 3; b.w.lieux[l].or -= n; b.w.personnes[moi].or += n; }
+    b.w.personnes[moi].traits.armes = 95;
+    let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap();
+    (c.arme, c.armure) = (Arme::Epee, Armure::Mailles);
+}
+
+/// Un hameau naît sur une route, grandit de ses propres bras, nourrit son monde, et survit à son maître.
+#[test]
+fn on_batit_un_hameau() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let avant: Vec<usize> = (0..w.lieux.len()).map(|l| Plan::new(&w, l).batiments.len()).collect();
+        let n0 = w.lieux.len();
+        let mut b = Bulle::new(w, l);
+        doter(&mut b);
+        let debut = b.w.evts.len();
+        let (mut formes, mut scene) = (0, u32::MAX);
+        for t in 0..JOUR * 24 {
+            if t % 100 == 0 { batisseur(&mut b, t); }
+            b.tic();
+            if b.scene != scene {
+                scene = b.scene;
+                if b.route.is_none() && b.lieu >= n0 { formes += 1; assert!(b.plan.ouvert(), "graine {g} : le hameau est coupé en deux"); }
+            }
+            if t % 50 == 0 { for c in b.corps.iter() { assert!(b.plan.sol((c.x.div_euclid(CASE), c.y.div_euclid(CASE))).passe(), "graine {g} : {} est dans un mur", b.w.nom(c.qui)); } }
+        }
+        // Les ordres seuls refont tout. La dot se redonne de la même façon.
+        if g <= 2 {
+            let mut c = Bulle::new(monde(g, 40), l);
+            doter(&mut c);
+            for &(t, o) in &b.ordres { while c.tic < t { c.tic(); } c.ordonner(o); }
+            while c.tic < b.tic { c.tic(); }
+            assert_eq!(b.empreinte(), c.empreinte(), "graine {g}");
+        }
+        assert!(b.w.lieux.len() > n0, "graine {g} : rien de fondé");
+        let h = n0;
+        let compte = |b: &Bulle| { let x = b.w.lieux[h].hameau.as_ref().unwrap(); (x.batis.len(), b.w.par_lieu[h].len(), x.lits()) };
+        let tot = compte(&b);
+        // Dix ans passent sans qu'on y touche.
+        let maitre = b.w.lieux[h].hameau.as_ref().unwrap().maitre;
+        b.w.avancer(120);
+        let tard = compte(&b);
+        for (i, e) in b.w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i), "graine {g} : « {} »", e.titre);
+            assert!(!e.texte.contains('<') && !e.texte.contains('>'), "tournure mal remplie : {}", e.texte);
+        }
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe, "graine {g} : l'or");
+        for l in &b.w.lieux { assert!(l.or >= 0 && l.peuple > 0 && l.grenier >= 0); }
+        let gens: Vec<Pid> = b.w.vivants.iter().copied().filter(|&p| b.w.personnes[p].lieu == h).collect();
+        assert_eq!(b.w.par_lieu[h], gens, "graine {g} : l'index des habitants");
+        // Les villages n'ont pas bougé d'une pierre, sauf là où un seigneur s'est installé.
+        assert!((0..n0).filter(|&l| Plan::new(&b.w, l).batiments.len() != avant[l]).count() <= 4, "graine {g}");
+        // Quand son maître meurt, le hameau passe à l'héritier.
+        let mut legs = 0;
+        if maitre == b.moi && b.w.vivant(maitre) && b.bande.is_empty() {
+            if b.heritier().is_none() {
+                let e = b.w.vivants.iter().copied().find(|&p| b.w.adulte(p) && b.w.age(p) < 30 && b.w.personnes[p].maison.is_none() && p != maitre).unwrap();
+                b.w.personnes[maitre].enfants.push(e);
+            }
+            b.w.personnes[maitre].naissance -= 70 * 12;
+            for _ in 0..200 { if b.w.vivant(maitre) { b.w.avancer(1); } }
+            let suite = b.heritier().is_some();
+            b.ordonner(Ordre::Renaitre);
+            assert_eq!(b.mon_hameau(), suite.then_some(h), "graine {g} : le hameau se transmet");
+            legs = suite as u32;
+            for _ in 0..JOUR { b.tic(); }
+        }
+        let histoire: Vec<String> = b.w.lieux[h].evts.iter().map(|&e| format!("{} : {}", date_txt(b.w.evts[e].date), chronique::export::Plume::new(&b.w).titre(e))).collect();
+        (b.w.lieux[h].nom.clone(), tot, tard, formes, legs, histoire)
+    })).collect();
+    let r: Vec<_> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    for (i, x) in r.iter().enumerate() { eprintln!("graine {} : {} (bâtis, âmes, lits) {:?}, dix ans après {:?}, {} formes, legs {}{}", i + 1, x.0, x.1, x.2, x.3, x.4, if i < 2 { format!("\n    {}", x.5.join("\n    ")) } else { String::new() }); }
+    assert!(r.iter().filter(|x| x.1.0 >= 4).count() >= 6 && r.iter().filter(|x| x.1.1 >= 4).count() >= 5);
+}

@@ -3,6 +3,7 @@
 mod bataille;
 mod fiancailles;
 mod genese;
+pub(crate) mod hameau;
 mod intrigue;
 mod haut_siege;
 mod liens;
@@ -114,6 +115,7 @@ impl Monde {
         self.amours();
         self.vie_des_liens();
         self.vie_des_projets();
+        self.vie_des_hameaux();
         self.regler_successions();
         self.intrigues();
         self.regler_successions();

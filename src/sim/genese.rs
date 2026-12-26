@@ -76,7 +76,7 @@ impl Monde {
             self.lieux.push(Lieu {
                 nom: nom.to_string(), terrain, x, y, voisins: vec![], proprietaire: 0,
                 fertilite: f, fertilite_base: f, peuple, grenier: peuple / 2, or: peuple / 4,
-                mine: false, colere: 10, malheur: None, ancien: None, ouvrages: vec![], evts: vec![],
+                mine: false, colere: 10, malheur: None, ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
             });
         }
         for i in 0..n {
@@ -289,7 +289,9 @@ impl Monde {
     }
 
     pub(super) fn roturier(&mut self, age: i32) -> Pid {
-        let l = self.alea.entre(0, self.lieux.len() as i64 - 1) as usize;
+        let mut l = self.alea.entre(0, self.lieux.len() as i64 - 1) as usize;
+        // Dans un hameau, on se connaît tous : l'inconnu vient du village d'à côté.
+        if let Some(h) = &self.lieux[l].hameau { l = h.entre.0; }
         let siege = self.maisons[self.lieux[l].proprietaire].siege == l;
         let metier = match self.alea.i32(0, 99) {
             0..=19 if siege => Metier::Chevalier,

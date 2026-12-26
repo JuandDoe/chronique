@@ -215,6 +215,7 @@ impl Bulle {
         let repas = self.repas.get(&q).copied().unwrap_or(self.tic);
         self.quitter_la_bande(q);
         self.w.devenir(q);
+        if !famille { self.w.transmettre(self.moi, q); }
         (self.moi, self.mene) = (q, q);
         (self.captif, self.defaite, self.reveil, self.comptoir, self.labeur) = (None, None, false, None, None);
         self.repas.insert(q, repas);

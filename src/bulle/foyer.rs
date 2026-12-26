@@ -10,6 +10,12 @@ const TERRE: i64 = 30;
 #[derive(Clone, Copy, Debug)]
 pub struct Foyer { pub lieu: Lid, toit: usize, pub terres: i64 }
 
+impl Foyer {
+    /// La première cabane d'un hameau.
+    pub(super) fn new(lieu: Lid) -> Foyer { Foyer { lieu, toit: 0, terres: 0 } }
+    pub(super) fn valeur(&self) -> i64 { MAISON + TERRE * self.terres }
+}
+
 /// Une des vies jouées dans ce monde.
 #[derive(Clone, Copy, Debug)]
 pub struct Vie { pub qui: Pid, pub debut: Date }
@@ -40,8 +46,10 @@ impl Bulle {
     pub(super) fn choix_du_logis(&self, b: usize) -> Option<(String, Vec<(String, i64, Offre)>)> {
         if self.chez_nous() == Some(b) {
             let f = self.foyer?;
+            let grain = self.w.lieux[f.lieu].hameau.as_ref().map(|_| self.w.lieux[f.lieu].grenier);
             let mut v = vec![("dormir dans ton lit, et te remettre".to_string(), 0, Offre::Dormir)];
-            v.push(if f.terres > 0 { ("manger ce que donnent tes terres".into(), 0, Offre::Manger) } else { ("cuisiner".into(), 1, Offre::Manger) });
+            v.push(if f.terres > 0 || grain.is_some_and(|n| n > 0) { ("manger ce que donne ta terre".into(), 0, Offre::Manger) } else { ("cuisiner".into(), 1, Offre::Manger) });
+            if grain.is_some() { return Some(("La première cabane. Le reste est venu après.".into(), v)); }
             if f.terres < 4 { v.push(("acheter un champ : huit pièces par moisson".into(), TERRE, Offre::Defricher)); }
             return Some((match f.terres { 0 => "Quatre murs, et ils sont à toi.".into(), 1 => "Un champ porte ton nom.".into(), n => format!("{n} champs portent ton nom.") }, v));
         }
@@ -126,6 +134,7 @@ impl Bulle {
         };
         let ancien = self.w.nom(self.moi);
         let lien = self.w.lien(q, self.moi).map_or(ancien.clone(), |l| format!("{ancien}, {l},"));
+        self.w.transmettre(self.moi, q);
         self.moi = q;
         let ans = (self.w.date - depuis) / 12;
         self.lieu = self.foyer.map_or(self.w.personnes[q].lieu, |f| f.lieu);

@@ -294,6 +294,26 @@ pub struct Lieu {
     pub colere: i32,
     pub malheur: Option<Eid>,
     pub evts: Vec<Eid>,
+    /// Bâti par le joueur au bord d'une route. Les villages n'en ont pas.
+    pub hameau: Option<Hameau>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Edifice { Maison, Champ, Grenier, Forge, Atelier, Taverne, Chapelle, Palissade }
+
+/// Une construction : son coin, sa largeur, sa hauteur, et les heures d'ouvrage qui manquent.
+#[derive(Clone, Debug)]
+pub struct Bati { pub quoi: Edifice, pub zone: (i32, i32, i32, i32), pub reste: i32 }
+
+#[derive(Clone, Debug)]
+pub struct Hameau {
+    /// Les deux villages que relie la route, le plus petit numéro d'abord.
+    pub entre: (Lid, Lid),
+    pub maitre: Pid,
+    pub fondation: Eid,
+    /// Dans l'ordre où ils ont été finis.
+    pub batis: Vec<Bati>,
+    pub chantiers: Vec<Bati>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

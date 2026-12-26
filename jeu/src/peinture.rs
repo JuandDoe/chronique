@@ -70,6 +70,8 @@ pub fn peindre(plan: &Plan, terrain: Terrain, maison: Teinte) -> Image {
                 if joint { eclairer(pave, 0.8) } else { pave }
             }
             Sol::Champ => { let sillon = (y * std::f32::consts::TAU / 0.9).sin() * 0.5 + 0.5; meler([0.38, 0.29, 0.18], [0.66, 0.57, 0.27], sillon * (0.55 + 0.45 * bruit(x, y, 4.0))) }
+            // La terre retournée, et des planches posées là.
+            Sol::Chantier => if (x * 0.55).fract() < 0.16 && (y * 0.4).fract() < 0.6 { [0.62, 0.48, 0.30] } else { meler([0.40, 0.31, 0.21], [0.50, 0.40, 0.28], bruit(x, y, 1.4)) },
             _ => vert,
         };
         t.0[(j * TAILLE + i) as usize] = eclairer(c, grain);
@@ -111,7 +113,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte) {
     let couleur = match b.usage {
         Usage::Logis => meler([0.52, 0.41, 0.24], [0.62, 0.50, 0.30], hachage(b.zone.x, b.zone.y)),
         Usage::Taverne => [0.56, 0.27, 0.18], Usage::Forge => [0.31, 0.32, 0.35], Usage::Atelier => [0.44, 0.31, 0.20],
-        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45],
+        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22],
     };
     let couche = l >= h;
     let f = FIN as f32;
@@ -157,6 +159,8 @@ fn nature(t: &mut Toile, plan: &Plan, terrain: Terrain) {
                 t.disque(cx, cy, r, eclairer(feuille, 0.75 + k * 0.4), 1.0);
                 for n in 0..5 { let a = n as f32 * 1.3 + h * 6.0; t.disque(cx + a.cos() * r * 0.4 - 0.12, cy + a.sin() * r * 0.4 - 0.14, r * 0.42, eclairer(feuille, 1.0 + k * 0.45), 0.55); }
             }
+            (Sol::Pieux, 0) => t.disque(cx + 0.35, cy + 0.4, 0.7, [0.0; 3], 0.4),
+            (Sol::Pieux, _) => for d in [0.25, 0.75] { let (px, py) = (x as f32 + d, y as f32 + d); t.disque(px, py, 0.36, eclairer([0.42, 0.29, 0.17], 0.8 + h * 0.4), 1.0); t.disque(px - 0.08, py - 0.08, 0.16, [0.70, 0.55, 0.35], 0.9); },
             (Sol::Rocher, 0) => t.disque(cx + 0.2, cy + 0.25, 0.6, [0.0; 3], 0.3),
             (Sol::Rocher, _) => { t.disque(cx, cy, 0.42 + h * 0.2, [0.45, 0.45, 0.43], 1.0); t.disque(cx - 0.12, cy - 0.14, 0.25, [0.62, 0.61, 0.58], 0.8); }
             _ => {}

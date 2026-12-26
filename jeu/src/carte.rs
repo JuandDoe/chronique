@@ -14,7 +14,8 @@ pub struct Carte;
 pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffre>, t: Res<ButtonInput<KeyCode>>, la: Query<Entity, With<Carte>>, mut vue: Local<Option<(u32, i32)>>) {
     let b = &p.b;
     let ouverte = !la.is_empty();
-    let bascule = t.just_pressed(KeyCode::KeyM) && coffre.menu.is_none();
+    // Le M d'un clavier français est à la place du point-virgule américain.
+    let bascule = t.any_just_pressed([KeyCode::KeyM, KeyCode::Semicolon]) && coffre.menu.is_none();
     let ferme = coffre.menu.is_some() || t.just_pressed(KeyCode::Escape) || bascule && ouverte;
     // Le monde bouge pendant qu'on regarde : on la refait quand on change de lieu, ou chaque mois.
     let perimee = *vue != Some((b.scene, b.w.date));
@@ -35,17 +36,19 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
             for l in 0..lieux.len() { for &v in lieux[l].voisins.iter().filter(|&&v| v > l) {
                 let (a, z) = (ou(l), ou(v));
                 let (m, long) = ((a + z) / 2.0, a.distance(z));
-                let suivie = b.route.is_some_and(|r| r == (l, v) || r == (v, l));
+                let suivie = b.route.is_some_and(|(x, y)| { let r = (b.w.au_dela(y, x), b.w.au_dela(x, y)); r == (l, v) || r == (v, l) });
                 c.spawn((Node { position_type: PositionType::Absolute, left: px(m.x - long / 2.0), top: px(m.y - 1.5), width: px(long), height: px(3), ..default() },
                     BackgroundColor(if suivie { Color::srgb(0.72, 0.20, 0.12) } else { Color::srgba(0.35, 0.25, 0.15, 0.55) }), UiTransform::from_rotation(Rot2::radians((z.y - a.y).atan2(z.x - a.x)))));
             } }
             for (l, x) in lieux.iter().enumerate() {
                 let v = ou(l);
-                c.spawn((rond(v, 13.0), BackgroundColor(Color::srgb(0.20, 0.14, 0.09))));
-                c.spawn((rond(v, 10.5), BackgroundColor(f.maisons[x.proprietaire])));
+                // Un hameau n'est qu'un point sur sa route.
+                let k = if x.hameau.is_some() { 0.5 } else { 1.0 };
+                c.spawn((rond(v, 13.0 * k), BackgroundColor(Color::srgb(0.20, 0.14, 0.09))));
+                c.spawn((rond(v, 10.5 * k), BackgroundColor(f.maisons[x.proprietaire])));
                 let terrain = match x.terrain { Terrain::Plaine => "plaine", Terrain::Vallee => "vallée", Terrain::Cote => "côte", Terrain::Montagne => "montagne", Terrain::Foret => "forêt" };
-                c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x - 80.0), top: px(v.y + 13.0), width: px(160), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() },
-                    children![(Text::new(x.nom.clone()), lettre(16.0), encre(1.0)), (Text::new(terrain), lettre(11.0), encre(0.7))]));
+                c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x - 80.0), top: px(if x.hameau.is_some() { v.y - 30.0 } else { v.y + 13.0 }), width: px(160), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() },
+                    children![(Text::new(x.nom.clone()), lettre(16.0), encre(1.0)), (Text::new(if x.hameau.is_some() { "" } else { terrain }), lettre(11.0), encre(0.7))]));
             }
             let moi = match b.route { Some((a, z)) => (ou(a) + ou(z)) / 2.0, None => ou(b.lieu) };
             c.spawn((Node { border: UiRect::all(px(4)), ..rond(moi, 20.0) }, BorderColor::all(Color::srgb(0.72, 0.20, 0.12))));

@@ -69,6 +69,7 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
 | `J` | appeler le don, si tu le portes |
+| `N` | bâtir là où tu te tiens : un hameau au bord d'une route, puis tout le reste |
 | `G`, `X` | se mettre en garde, tout arrêter |
 | `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
@@ -92,6 +93,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 **Une bande.** Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. À plusieurs, on peut escorter un marchand.
 
 **Un chez-toi.** Une maison à vendre s'achète, puis des champs qui paient à la moisson. Tu peux plaire à quelqu'un, l'épouser, avoir des enfants. La vieillesse finit par venir ; ton héritier garde le toit et les terres, et on attend ses dix-huit ans s'il le faut. `L` raconte chaque vie jouée : ses faits marquants, ce qui l'a finie, et ce qui en est né.
+
+**Un hameau.** Au bord d'une route entre deux villages, soixante pièces suffisent pour planter un piquet. Tu poses chaque bâtiment où tu veux, tu y travailles avec `V`, et tes habitants avancent sans toi. Offre un toit à ceux que tu croises, ils viendront avec les leurs. Un champ demande deux paires de bras ; le grain en trop, la taverne et les ateliers remplissent la caisse, dont une part te revient à la moisson. Le hameau est un vrai lieu de la chronique : le seigneur voisin y prend l'impôt, la famine et les guerres y passent, on s'y marie, et sans palissade on le pille. Il reste à ton héritier.
 
 Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village.
 

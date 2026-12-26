@@ -63,7 +63,7 @@ impl Bulle {
             if !self.alea.sur10k(120) { return; }
             let v = self.w.visites.remove(0);
             if self.w.vivant(v.qui) && !self.guide(v.qui) { self.annoncer(v); }
-        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(6) {
+        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else { 6 }) {
             let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;
             self.piller(self.plan.sorties[s].0, None);
         }
@@ -107,6 +107,8 @@ impl Bulle {
     /// Ceux de ce lieu qui se laisseraient tenter, les moins honnêtes d'abord.
     pub(super) fn brigands(&self, l: Lid) -> Vec<Pid> {
         let w = &self.w;
+        // Dans un hameau, tout le monde connaît tout le monde.
+        if w.lieux[l].hameau.is_some() { return vec![]; }
         let mut gens: Vec<Pid> = w.par_lieu[l].iter().copied().filter(|&p| {
             let q = &w.personnes[p];
             w.adulte(p) && w.age(p) < 50 && q.maison.is_none() && !matches!(q.metier, Metier::Pretre | Metier::Chevalier) && q.traits.honneur < 48 && q.traits.courage > 38 && !w.joue(p) && self.libre(p)

@@ -90,7 +90,7 @@ impl Bulle {
 
     /// Pose ceux qui voyagent à quelques pas du bord, du côté de ce lieu.
     pub(super) fn poser(&mut self, avec: Vec<Corps>, cote: Lid) {
-        let s = self.plan.sorties.iter().position(|s| s.0 == cote).unwrap_or(0);
+        let s = self.plan.sorties.iter().position(|s| s.0 == cote).or_else(|| { let l = self.w.au_dela(self.lieu, cote); self.plan.sorties.iter().position(|s| s.0 == l) }).unwrap_or(0);
         let c = self.pas_du_bord(s);
         for mut k in avec {
             if !self.w.vivant(k.qui) { continue; }
@@ -115,6 +115,7 @@ impl Bulle {
     }
     /// On nous traîne hors du village, au milieu de la route.
     pub(super) fn etre_emmene_sur_la_route(&mut self, vers: Lid) {
+        let vers = self.w.etape(self.lieu, vers);
         let (avec, _) = self.quitter();
         self.route = Some((self.lieu, vers));
         self.plan = Plan::route(&self.w, self.lieu, vers);
@@ -126,6 +127,7 @@ impl Bulle {
 
     fn prendre_la_route(&mut self, vers: Lid) {
         let de = self.lieu;
+        let vers = self.w.etape(de, vers);
         let (mut avec, suiveurs) = self.quitter();
         self.route = Some((de, vers));
         self.plan = Plan::route(&self.w, de, vers);

@@ -46,11 +46,15 @@ impl Monde {
         let n = self.lieux.len();
         for l in 0..n {
             let meteo = self.meteo + self.alea.i32(-8, 8);
+            let hameau = self.moisson_du_hameau(l);
             let x = &mut self.lieux[l];
-            x.grenier += x.fertilite_base as i64 * 20 * x.fertilite as i64 / x.fertilite_base as i64 * meteo as i64 / 100;
+            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite_base as i64 * 20 * x.fertilite as i64 / x.fertilite_base as i64 } * meteo as i64 / 100;
             if x.fertilite < x.fertilite_base { x.fertilite += 3; }
         }
         for l in 0..n {
+            // Un hameau désert n'a personne à nourrir.
+            if self.lieux[l].hameau.is_some() && self.par_lieu[l].is_empty() { continue; }
+            self.vendre_le_surplus(l);
             let besoin = self.lieux[l].peuple;
             if self.lieux[l].grenier < besoin {
                 // On achète d'abord aux voisins qui ont trop.
@@ -65,7 +69,7 @@ impl Monde {
                 }
             }
             let manque = besoin - self.lieux[l].grenier;
-            self.lieux[l].grenier = (self.lieux[l].grenier - besoin).clamp(0, besoin);
+            self.lieux[l].grenier = (self.lieux[l].grenier - besoin).clamp(0, besoin * if self.lieux[l].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Grenier) > 0) { 2 } else { 1 });
             if manque > besoin / 9 {
                 let mut causes: Vec<Eid> = self.evt_meteo.into_iter().collect();
                 if self.lieux[l].fertilite < self.lieux[l].fertilite_base - 4 || self.meteo > 88 { causes.extend(self.lieux[l].malheur); }
@@ -115,8 +119,9 @@ impl Monde {
                 self.payer(Bourse::Maison(m), Bourse::Maison(self.trone), t);
             }
             // La maison dépense, et l'or retourne au pays.
-            let terres = self.terres(m);
+            let terres: Vec<Lid> = self.terres(m).into_iter().filter(|&l| self.lieux[l].hameau.is_none()).collect();
             let depense = self.maisons[m].or * 45 / 100;
+            // Un seigneur ne dépense rien dans un hameau : il en prend l'impôt, c'est tout.
             for &l in &terres { self.payer(Bourse::Maison(m), Bourse::Lieu(l), depense * 2 / 3 / terres.len() as i64); }
             let mb = self.membres(m);
             for &p in &mb { self.payer(Bourse::Maison(m), Bourse::Personne(p), depense / 3 / mb.len() as i64); }
