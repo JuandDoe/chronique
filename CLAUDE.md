@@ -31,6 +31,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/mod.rs` | la boucle : `avancer()`, `mois()`, `evt()`, `dire()` |
 | `src/sim/genese.rs` | la création du monde |
 | `src/sim/vie.rs` | naissances, mariages, amours, successions |
+| `src/sim/departs.rs` | mariages d'un village à l'autre, départs vers les villages clairsemés |
 | `src/sim/fiancailles.rs` | promesses de mariage, dots, ruptures |
 | `src/sim/renom.rs` | la réputation : actes publics et surnoms |
 | `src/sim/liens.rs` | amitiés et rivalités |

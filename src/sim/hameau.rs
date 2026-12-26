@@ -108,7 +108,7 @@ impl Monde {
         let (maitre, e) = { let h = self.lieux[l].hameau.as_ref().unwrap(); (h.maitre, h.fondation) };
         let t = self.dire("accueillir", Scene { a: Some(q), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Fondation, l, 14, format!("{} s'installe {}", tp(q), al(l)), t, &[(Role::Acteur, q)], &[e]);
-        for p in self.maisonnee(q) { self.placer(p, l); }
+        for p in self.maisonnee(q) { let de = self.personnes[p].lieu; self.placer(p, l); if de != l { self.personnes[p].venu = Some((de, e)); } }
         if self.vivant(maitre) && maitre != q { self.retenir(q, maitre, 20, e, format!("un toit {}", al(l))); }
     }
 

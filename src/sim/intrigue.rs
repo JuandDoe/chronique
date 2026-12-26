@@ -118,7 +118,7 @@ impl Monde {
             let (Some(ma), Some(mb)) = (self.personnes[a].maison, self.personnes[b].maison) else { continue };
             if ma != mb && self.guerres.iter().any(|g| !g.finie && (g.attaque.contains(&ma) && g.defense.contains(&mb) || g.attaque.contains(&mb) && g.defense.contains(&ma))) { continue; }
             self.confier(a, b);
-            if ma != mb && self.alea.pct(12) { self.rencontrer(a, b); }
+            if ma != mb && self.alea.pct(9) { self.rencontrer(a, b); }
         }
     }
 
@@ -207,7 +207,7 @@ impl Monde {
         if !self.adulte(c) { return false; }
         // Tuer reste l'exception : il faut beaucoup de haine et peu de scrupules.
         let haine = -self.poids_actuel(s);
-        if haine < 58 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(12) {
+        if haine < 60 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(12) {
             if mp.is_none() && t.courage < 58 && self.alea.pct(35) && self.louer_des_poings(p, c, &causes) { return true; }
             return self.demander_raison(p, c, s, causes);
         }

@@ -217,7 +217,7 @@ impl Monde {
         self.personnes.push(Personne {
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
-            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 4], membres: [Moignon::Entier; 4], terres: 0, cache: 0, mule: false, serment: None,
+            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 4], membres: [Moignon::Entier; 4], terres: 0, cache: 0, mule: false, serment: None, venu: None,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
             croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,
@@ -289,7 +289,10 @@ impl Monde {
     }
 
     pub(super) fn roturier(&mut self, age: i32) -> Pid {
-        let mut l = self.alea.entre(0, self.lieux.len() as i64 - 1) as usize;
+        let l = self.alea.entre(0, self.lieux.len() as i64 - 1) as usize;
+        self.roturier_de(l, age)
+    }
+    pub(super) fn roturier_de(&mut self, mut l: Lid, age: i32) -> Pid {
         // Dans un hameau, on se connaît tous : l'inconnu vient du village d'à côté.
         if let Some(h) = &self.lieux[l].hameau { l = h.entre.0; }
         let siege = self.maisons[self.lieux[l].proprietaire].siege == l;

@@ -198,6 +198,7 @@ impl Bulle {
             let i = self.indice(p).unwrap();
             self.partir(i);
         }
+        self.croiser_un_depart(de, vers, trajet[trajet.len() / 3]);
         let milieu = trajet[trajet.len() / 2];
         if self.alea.pct(50) && self.etre_traque() { return; }
         let piste = self.sur_la_piste();
@@ -212,6 +213,21 @@ impl Bulle {
             }
             35..60 => self.trouver_un_blesse(de, vers, milieu),
             _ => {}
+        }
+    }
+
+    /// Ceux qui ont quitté leur village ce mois-ci font la route avec leurs enfants, et on les y croise.
+    fn croiser_un_depart(&mut self, de: Lid, vers: Lid, c: Case) {
+        let v: Vec<Pid> = [de, vers].iter().flat_map(|&l| &self.w.par_lieu[l]).copied().filter(|&p| self.w.arrive_depuis(p, 1).is_some_and(|o| o == de || o == vers) && !self.guide(p) && !self.w.a_l_ecart(p) && !self.absents.contains_key(&p)).collect();
+        for p in v {
+            let (l, enfants) = (self.w.personnes[p].lieu, self.w.personnes[p].enfants.clone());
+            for x in std::iter::once(p).chain(enfants) {
+                if !self.w.vivant(x) || self.w.personnes[x].lieu != l || x != p && self.w.age(x) >= 16 || self.indice(x).is_some() { continue; }
+                self.placer_sur(x, (c.0 + x as i32 % 3 - 1, c.1 + x as i32 / 3 % 3 - 1));
+                let i = self.indice(x).unwrap();
+                self.partir(i);
+            }
+            if self.w.adulte(p) { let t = Plume::new(&self.w).texte(&format!("{} s'en va vivre {}.", crate::sim::tp(p), crate::sim::al(l)), false); self.noter(t); }
         }
     }
 

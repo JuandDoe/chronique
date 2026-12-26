@@ -54,7 +54,8 @@ fn les_journees_suivent_la_chronique() {
             if h == 12 { for &p in &b.w.par_lieu[l] { assert!(b.corps_de(p).is_some() || b.w.dans_les_bois(p), "{} manque", b.w.nom(p)); } }
         }
     }
-    assert_eq!(b.w.date - AN_DEBUT * 12, 50 * 12 + 6 - 1, "une journée vaut un mois");
+    // Un joueur assommé dort parfois un jour entier : on compte les jours passés, pas les tics joués.
+    assert_eq!(b.w.date - AN_DEBUT * 12, 50 * 12 + (b.tic / JOUR) as i32 - 1, "une journée vaut un mois");
     assert!(dehors[2] <= 6 + 6 && dehors[10] > 6 * 8, "dehors, heure par heure : {dehors:?}");
 }
 
@@ -333,7 +334,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (11, 3340340399936061305);
+    const TEMOIN: (u32, u64) = (12, 14265918269580504643);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -348,7 +349,7 @@ fn on_voyage_de_village_en_village() {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
-        let (debut, mut vus, mut scene, mut arrivees) = (b.w.evts.len(), std::collections::BTreeSet::from([l]), 0, [0; 4]);
+        let (debut, mut vus, mut scene, mut arrivees) = (b.w.evts.len(), std::collections::BTreeSet::from([l]), 0, [0; 5]);
         for t in 0..JOUR * 12 {
             if t % 100 == 0 {
                 let moi = b.moi;
@@ -384,6 +385,7 @@ fn on_voyage_de_village_en_village() {
             for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
         }
         arrivees[3] = w.evts[debut..].iter().filter(|e| e.titre.contains(" secourt ")).count() as u32;
+        arrivees[4] = b.journal.iter().filter(|j| j.1.contains("s'en va vivre")).count() as u32;
         // Les ordres seuls refont tout le voyage.
         let mut c = Bulle::new(monde(g, 40), l);
         for &(t, o) in &b.ordres { while c.tic < t { c.tic(); } c.ordonner(o); }
@@ -393,9 +395,9 @@ fn on_voyage_de_village_en_village() {
         (vus.len(), arrivees)
     })).collect();
     let r: Vec<_> = fils.into_iter().map(|f| f.join().unwrap()).collect();
-    eprintln!("lieux vus, [routes, embuscades, blessés, secours] : {r:?}");
+    eprintln!("lieux vus, [routes, embuscades, blessés, secours, départs croisés] : {r:?}");
     let total = |k: usize| r.iter().map(|x| x.1[k]).sum::<u32>();
-    assert!(r.iter().all(|x| x.0 >= 4) && total(1) > 0 && total(2) > 0 && total(3) > 0);
+    assert!(r.iter().all(|x| x.0 >= 4) && total(1) > 0 && total(2) > 0 && total(3) > 0 && total(4) > 0);
 }
 
 #[test]
@@ -570,7 +572,7 @@ fn perdre_n_est_pas_la_fin() {
 /// Une bande marche, mange, se bat et se défait ; un marchand escorté paie à l'arrivée.
 #[test]
 fn une_bande_a_sa_vie() {
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=40).map(|g| std::thread::spawn(move || {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -779,7 +781,7 @@ fn casanier(b: &mut Bulle, t: u64) {
 
 #[test]
 fn on_fonde_un_foyer_et_il_continue() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
         let jouer = |jours: u64| {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -821,8 +823,8 @@ fn on_fonde_un_foyer_et_il_continue() {
             for v in 0..b.vies.len() { let r = b.recit(v); assert!(r.starts_with("LA VIE") && !r.contains('{') && !r.contains('<'), "graine {g} : {r}"); }
             (n, b.recit(0), empreinte(&b.w))
         };
-        let a = jouer(20);
-        if g == 1 { assert_eq!(a.2, jouer(20).2, "mêmes ordres, même famille"); }
+        let a = jouer(30);
+        if g == 1 { assert_eq!(a.2, jouer(30).2, "mêmes ordres, même famille"); }
         a
     })).collect();
     let mut s = [0; 5];
@@ -904,7 +906,7 @@ fn batisseur(b: &mut Bulle, t: u64) {
     if b.mon_hameau().is_none() {
         if b.route.is_some() { return b.ordonner(Ordre::Batir); }
         // Une route où personne n'a encore planté de piquet.
-        let libre = b.plan.sorties.iter().find(|s| b.w.lieux[s.0].hameau.is_none());
+        let libre = b.plan.sorties.iter().find(|s| b.w.lieux[s.0].hameau.is_none() && b.w.etape(b.lieu, s.0) == s.0);
         let c = libre.unwrap_or(&b.plan.sorties[0]).1;
         return b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
     }
@@ -967,7 +969,7 @@ fn on_batit_un_hameau() {
         }
         // D'autres que nous fondent des hameaux : le nôtre est celui dont un de nos personnages a planté le piquet.
         let nous = |p: Pid| p == b.moi || b.vies.iter().any(|v| v.qui == p);
-        let h = (n0..b.w.lieux.len()).find(|&l| nous(b.w.evts[b.w.lieux[l].hameau.as_ref().unwrap().fondation].acteurs[0].1)).unwrap_or_else(|| panic!("graine {g} : rien de fondé"));
+        let h = (n0..b.w.lieux.len()).find(|&l| nous(b.w.evts[b.w.lieux[l].hameau.as_ref().unwrap().fondation].acteurs[0].1)).unwrap_or_else(|| panic!("graine {g} : rien de fondé, lieu {} route {:?} hameau {} or {} vivant {} {:?}", b.lieu, b.route, b.w.lieux[b.lieu].hameau.is_some(), b.w.personnes[b.moi].or, b.w.vivant(b.moi), b.journal.iter().rev().take(4).collect::<Vec<_>>()));
         let compte = |b: &Bulle| { let x = b.w.lieux[h].hameau.as_ref().unwrap(); (x.batis.len(), b.w.par_lieu[h].len(), x.lits()) };
         let tot = compte(&b);
         // Dix ans passent sans qu'on y touche.
@@ -1135,7 +1137,7 @@ fn on_vit_du_commerce() {
 /// Détrousser, forcer des portes, se cacher : on en vit, mais on finit par avoir un prix, et par rencontrer ceux qui le lisent.
 #[test]
 fn on_passe_hors_la_loi() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
         let jouer = || {
             let w = monde(g, 40);
             let l = peuple(&w);

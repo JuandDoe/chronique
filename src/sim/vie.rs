@@ -117,7 +117,8 @@ impl Monde {
             let mut chance = if mari.is_some() { 160 } else if amant.is_some() { 50 } else { continue };
             chance = match maison {
                 Some(m) => chance * 13 / (self.par_maison[m].len() as i32).max(4),
-                None => chance * cible / vivants.max(1),
+                // Plus le pays est plein, plus les berceaux sont rares.
+                None => { let r = cible * 100 / vivants.max(1); chance * r / 100 * r / 100 * r / 100 }
             };
             let n = self.personnes[p].enfants.len() as i32;
             if n > 4 { chance /= 3; }
@@ -166,7 +167,9 @@ impl Monde {
         // Des visages sortent de la foule quand la chronique se vide.
         while (self.vivants.len() as i32) < cible * 9 / 10 {
             let a = self.alea.i32(18, 30);
-            self.roturier(a);
+            // Là où il manque du monde.
+            let l = self.village_clairseme();
+            self.roturier_de(l, a);
         }
     }
 
@@ -190,7 +193,8 @@ impl Monde {
                     }).collect();
                     let aime = self.personnes[p].amour.filter(|a| cand.contains(a));
                     let q = aime.or_else(|| cand.into_iter().max_by_key(|&q| (self.opinion(p, q), q)));
-                    if let Some(q) = q { self.celebrer(p, q, None, vec![]); }
+                    let paire = match q { Some(q) => Some((p, q)), None => self.chercher_a_cote(p) };
+                    if let Some((p, q)) = paire { self.celebrer(p, q, None, vec![]); }
                 }
             }
         }
@@ -295,7 +299,13 @@ impl Monde {
         self.affilier(suit, m_reste);
         if noble { self.personnes[suit].metier = Metier::Noble; }
         let vers = self.personnes[reste].lieu;
-        self.demenager(suit, vers);
+        let de = self.personnes[suit].lieu;
+        if !noble && de != vers {
+            let t = self.dire("mariage_loin", Scene { a: Some(reste), b: Some(suit), l: Some(de), ..Default::default() });
+            self.evts[e].texte.push_str(&format!(" {t}"));
+            self.evts[e].poids = 8;
+        }
+        self.arriver(suit, vers, e);
         if let (Some(a), Some(b)) = (mp, mq) {
             if a != b {
                 let (da, db) = (self.decideur(a), self.decideur(b));

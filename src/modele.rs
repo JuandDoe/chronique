@@ -263,6 +263,8 @@ pub struct Personne {
     pub mule: bool,
     /// La maison qu'il a juré de servir.
     pub serment: Option<(Mid, Eid)>,
+    /// Le dernier village quitté, et ce qui l'en a fait partir.
+    pub venu: Option<(Lid, Eid)>,
     /// Allèles du don (0, 1 ou 2). Il ne s'éveille qu'avec deux.
     pub genes: u8,
     pub don: Don,
