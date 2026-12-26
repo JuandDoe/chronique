@@ -119,6 +119,7 @@ impl Bulle {
     /// Tant qu'on est captif : les gardes restent, on est nourri, et les choix sont sous nos yeux.
     pub(super) fn garder_captif(&mut self) {
         let Some(k) = self.captif else { return };
+        if self.monter_a_l_echafaud() { return; }
         if k.en_fuite { return self.courir_dehors(); }
         let Some(i) = self.indice(self.moi) else { self.captif = None; return };
         self.rassasier();
@@ -131,11 +132,13 @@ impl Bulle {
         if self.comptoir.is_some() || self.sonne(i) { return; }
         let ami = self.plus_devoue().map(|q| self.w.nom(q));
         let (titre, mut v) = match k.geole {
+            Geole::Cachot if self.echafaud.is_some() => ("Au cachot, jusqu'à l'aube".into(), vec![("tenter de t'évader".to_string(), 0, Offre::Evader)]),
             Geole::Cachot => (format!("Au cachot, encore {} mois", k.mois), vec![
                 ("payer l'amende".to_string(), k.somme, Offre::Racheter), (format!("purger ta peine : {} mois", k.mois), 0, Offre::Purger), ("tenter de t'évader".into(), 0, Offre::Evader)]),
             Geole::Brigands => (format!("Aux mains {}", de(&self.w.nom(k.par))), vec![
                 (format!("travailler et te battre pour eux : {} mois", k.mois), 0, Offre::Purger), ("défier leur chef, contre ta liberté".into(), 0, Offre::Defier), ("couper tes liens et filer dans le noir".into(), 0, Offre::Evader)]),
         };
+        if k.geole == Geole::Cachot && self.echafaud.is_none() && k.somme >= 20 { v.push(("demander à être jugé".into(), 0, Offre::Comparaitre)); }
         if let Some(n) = ami { v.push((format!("attendre que {n} vienne te chercher"), 0, Offre::Esperer)); }
         self.proposer(titre, String::new(), v);
     }
@@ -145,6 +148,7 @@ impl Bulle {
     pub(super) fn sortir_de_captivite(&mut self, o: Offre) {
         let Some(k) = self.captif else { return };
         let (moi, nom) = (self.moi, self.w.nom(k.par));
+        if matches!(o, Offre::Comparaitre | Offre::Plaider(_)) { return self.passer_en_justice(o); }
         match o {
             Offre::Racheter => { self.noter("La grille s'ouvre. L'or a parlé.".into()); self.w.solder_sa_tete(moi, self.lieu); self.liberer(); }
             Offre::Purger => {
@@ -219,8 +223,8 @@ impl Bulle {
 
     fn passer_les_heures(&mut self, n: u64) { for _ in 0..n * HEURE { self.tic(); if self.captif.is_none() { break; } } }
 
-    fn liberer(&mut self) {
-        (self.captif, self.comptoir) = (None, None);
+    pub(super) fn liberer(&mut self) {
+        (self.captif, self.comptoir, self.echafaud) = (None, None, None);
         for c in &mut self.corps { if c.fait == Fait::Garde { c.pause = 0; } }
         if let Some(i) = self.indice(self.moi) {
             let porte = self.corps[i].dedans.or(self.plan.dans(self.case(i))).map(|b| self.plan.batiments[b].porte);
@@ -233,7 +237,7 @@ impl Bulle {
     fn plus_devoue(&self) -> Option<Pid> { self.bande.iter().copied().max_by_key(|&q| (self.w.opinion(q, self.moi) + self.w.personnes[q].traits.courage, q)) }
 
     /// À bonne distance, mais pas encore tiré d'affaire.
-    fn eloigner(&mut self) {
+    pub(super) fn eloigner(&mut self) {
         let Some(i) = self.indice(self.moi) else { return };
         let (x, y) = self.case(i);
         let c = self.plan.praticable((x + self.alea.i32(12, 18) * if x > CENTRE.0 { -1 } else { 1 }, y + self.alea.i32(12, 18) * if y > CENTRE.1 { -1 } else { 1 })).unwrap_or(CENTRE);

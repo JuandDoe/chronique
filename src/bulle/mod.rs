@@ -21,6 +21,7 @@ pub mod metiers;
 pub mod partie;
 pub mod peste;
 pub mod plan;
+mod proces;
 pub mod hors_la_loi;
 pub mod interieur;
 pub mod pieces;
@@ -213,6 +214,12 @@ pub struct Bulle {
     gant: Option<(Pid, Eid, u64)>,
     /// Sur qui l'on a misé, et à combien contre un.
     pari: Option<(Pid, i64)>,
+    /// Le duel en cours vaut jugement : l'affaire, et le juge.
+    jugement: Option<(Audience, Pid)>,
+    /// Condamné : l'heure, le juge, la sentence.
+    pub echafaud: Option<(u64, Pid, Eid)>,
+    /// Les terres d'où l'on nous a chassé, et jusqu'à quand.
+    exils: Vec<(Mid, Date, Eid)>,
     pub commerce: Commerce,
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
@@ -302,7 +309,7 @@ impl Bulle {
             comptoir: None,
             labeur: None,
             prime: None,
-            sac: vec![], fioles: 0, verres: vec![], duel: None, lice: None, exclu: None, gant: None, pari: None,
+            sac: vec![], fioles: 0, verres: vec![], duel: None, lice: None, exclu: None, gant: None, pari: None, jugement: None, echafaud: None, exils: vec![],
             commerce: Commerce::default(),
             foyer: None,
             maisonnee: Maisonnee::default(),
@@ -341,6 +348,7 @@ impl Bulle {
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
         (self.bande, self.tiennent, self.hure) = (vec![], vec![], false);
         (self.missions, self.serment, self.harangue, self.lecon) = (vec![], None, None, None);
+        (self.jugement, self.echafaud, self.exils, self.pari) = (None, None, vec![], None);
         let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
         let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
         self.noter(t);
@@ -416,7 +424,7 @@ impl Bulle {
         self.devant_le_coffre();
         self.mener_la_mule();
         self.suer();
-        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.avoir_froid(); self.avoir_la_fievre(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
+        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.etre_reconnu_en_exil(); self.avoir_froid(); self.avoir_la_fievre(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1 && !self.guide(self.corps[i].qui))).map(|i| self.corps[i].qui).collect();
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
@@ -691,6 +699,7 @@ impl Bulle {
                     self.poster(q),
                     self.parler_des_taches(q),
                     self.enseigner(q),
+                    self.parler_du_proces(q),
                     self.provoquer(q),
                     self.verser(q),
                     self.vendre_une_fiole(q),

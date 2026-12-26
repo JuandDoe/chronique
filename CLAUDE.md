@@ -36,7 +36,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/renom.rs` | la réputation : actes publics et surnoms |
 | `src/sim/liens.rs` | amitiés et rivalités |
 | `src/sim/projets.rs` | les projets de plusieurs années et leurs étapes |
-| `src/sim/intrigue.rs` | rumeurs, vengeances, meurtres, procès, chantages |
+| `src/sim/intrigue.rs` | rumeurs, vengeances, meurtres, chantages |
 | `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
 | `src/sim/haut_siege.rs` | charges, arbitrages, otages |
 | `src/sim/magie.rs` | le don et son prix |
@@ -67,6 +67,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/siege.rs`, `src/sim/siege.rs` | refuser l'impôt, les gardes, l'assaut : une bataille sans guerre (`Champ.guerre` vide) |
 | `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; laisser passer le temps |
+| `src/bulle/proces.rs`, `src/sim/proces.rs` | les audiences (`Audience`) : témoins, faux témoins, plaidoiries, sentences ; l'exil et l'échafaud du joueur |
 | `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |
 | `src/bulle/route.rs` | changer d'endroit : prendre la route, y faire des rencontres, arriver |
 | `src/bulle/pieces.rs` | l'intérieur des bâtiments : murs, meubles, coffres, lits, cage |

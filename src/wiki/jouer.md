@@ -51,6 +51,12 @@ Le Haut-Siège annonce ses tournois trois mois à l'avance, et toutes les tavern
 
 Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.
 
+## Le procès
+
+Quand on t'accuse, on te convoque : un mois ou deux pour te présenter au manoir. D'ici là, trouve ceux qui parleront contre toi. On achète un silence, on fait peur, on demande à un ami de venir. Devant le juge, nie, avoue, paie, accuse quelqu'un d'autre, ou demande que le fer décide. Au bout, la porte, trois ans d'exil, ou une nuit au cachot avant l'échafaud. Si tu ne viens pas, on te juge sans toi, et ta tête a un prix. Du fond d'un cachot, tu peux aussi exiger d'être jugé.
+
+Les procès des autres se jouent au même endroit : parle pour quelqu'un, ou contre lui, même si tu n'as rien vu.
+
 ## Ce qui revient te chercher
 
 Un parent de ta victime peut mettre des années à se préparer, puis se présenter devant toi. Quelqu'un que tu as sauvé peut refaire la route pour te remercier. Des brigands, de vrais habitants des villages voisins, viennent prendre des bourses, la tienne ou celle des autres : paie, bats-toi, ou défends quelqu'un qui s'en souviendra.

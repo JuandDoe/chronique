@@ -94,6 +94,9 @@ impl Bulle {
         self.alerte = self.tic;
     }
 
+    /// Le jugement par le fer : à mort, contre celui qui accuse.
+    pub(super) fn se_battre_pour_sa_tete(&mut self, q: Pid, evt: Eid) { self.croiser_le_fer(Duel { lui: q, par: self.moi, a_mort: true, bourse: 0, lice: false, touches: [0; 2], causes: vec![evt], motif: String::new(), debut: self.tic }); }
+
     /// Un coup a porté dans un duel. Est-ce fini ?
     pub(super) fn compter_les_touches(&mut self, a: Pid, b: Pid, n: i32) {
         let par_terre = self.a_terre(b);
@@ -132,12 +135,14 @@ impl Bulle {
         self.defaite = None;
         if d.lice { return self.finir_la_joute(g == moi, q); }
         let v = if g == moi { q } else { moi };
+        let jugement = self.jugement.take();
         if d.bourse > 0 { self.w.payer(Bourse::Personne(v), Bourse::Personne(g), d.bourse); }
         let e = self.w.conclure_le_duel(d.par, if d.par == moi { q } else { moi }, g, mortel, d.motif, d.causes);
         if g == moi {
             self.accomplir(q);
             if d.a_mort && !mortel { self.w.reputer(moi, Renom::Juste, 40, e); self.w.retenir(q, moi, 40, e, "une vie laissée".into()); }
         }
+        if let Some((a, j)) = jugement.filter(|_| self.w.vivant(moi)) { return self.entendre_la_sentence(&a, j, if g == moi { Verdict::Grace } else { Verdict::Exil }); }
         if !mortel { self.noter(if g == moi { "On crie ton nom. C'est fini.".into() } else { format!("{} baisse sa lame. C'est fini, et ce n'est pas toi qu'on applaudit.", self.w.nom(q)) }); }
     }
 
@@ -160,6 +165,7 @@ impl Bulle {
         let (v, g) = if moi_qui_fuis { (self.moi, d.lui) } else { (d.lui, self.moi) };
         self.querelles.retain(|x| !(x.a.contains(&v) && x.b.contains(&g) || x.a.contains(&g) && x.b.contains(&v)));
         for p in [v, g] { if let Some(i) = self.indice(p) { if p != v || p != self.moi { self.cesser(i); } } }
+        if let Some((a, j)) = self.jugement.take() { if !moi_qui_fuis { self.entendre_la_sentence(&a, j, Verdict::Grace); } }
         self.lice = None;
         if self.w.vivant(v) && self.w.vivant(g) { self.w.fuir_un_duel(v, g, &d.causes); }
         self.noter(if moi_qui_fuis { "Le cercle s'ouvre pour te laisser passer. Personne ne dit rien, et c'est pire.".into() } else { format!("{} s'enfuit. On siffle.", self.w.nom(v)) });

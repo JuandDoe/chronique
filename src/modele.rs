@@ -222,11 +222,23 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Reprendre une lame de famille.
     Reclamer,
     /// Jeter son gant.
-    Defi }
+    Defi,
+    /// Porter une convocation.
+    Citer }
 
 /// Une lice au Haut-Siège, ouverte pendant le mois `quand`.
 #[derive(Clone, Copy, Debug)]
 pub struct Tournoi { pub lieu: Lid, pub quand: Date, pub evt: Eid }
+
+/// Une affaire qui attend son juge.
+#[derive(Clone, Debug)]
+pub struct Audience { pub accuse: Pid, pub plaignant: Pid, pub rumeur: Option<Cid>, pub severite: i32, pub pourquoi: &'static str, pub evt: Eid, pub lieu: Lid, pub quand: Date,
+    /// Ce qu'on a dit pour lui, moins ce qu'on a dit contre.
+    pub poids: i32,
+    /// Ceux qui ne diront plus rien, et tout ce que chacun a fait avant l'audience.
+    pub tus: Vec<Pid>, pub appuis: Vec<(Pid, Eid)> }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Verdict { Mort, Exil, Grace }
 
 /// Une tête mise à prix.
 #[derive(Clone, Copy, Debug)]
@@ -642,6 +654,7 @@ pub struct Monde {
     pub projets: Vec<Projet>,
     pub guerres: Vec<Guerre>,
     pub trone: Mid,
+    pub audiences: Vec<Audience>,
     /// Le tournoi qu'on prépare, puis celui qu'on a gagné en dernier : quand, qui, où c'est écrit.
     pub tournoi: Option<Tournoi>,
     pub palmares: Option<(Date, Pid, Eid)>,

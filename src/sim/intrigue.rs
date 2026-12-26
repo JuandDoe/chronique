@@ -198,9 +198,9 @@ impl Monde {
         if let Some(r) = accus {
             if t.honneur > 48 && t.ruse < 65 && self.alea.pct(60) { return self.proces(p, c, r, causes); }
         }
-        if self.joue(c) { let a = if t.honneur > 50 && t.armes + t.courage > 105 { Affaire::Defi } else { Affaire::Venger }; self.aller_trouver(p, a, s.evt); return true; }
+        if self.joue(c) { let a = if t.honneur > 50 && t.armes + t.courage > 113 { Affaire::Defi } else { Affaire::Venger }; self.aller_trouver(p, a, s.evt); return true; }
         // Face à face.
-        if t.honneur > 50 && t.armes + t.courage > 105 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
+        if t.honneur > 50 && t.armes + t.courage > 113 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
             let tc = self.personnes[c].traits;
             if tc.courage < 45 && tc.armes < t.armes + 10 && self.alea.pct(80) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             return true;
@@ -292,7 +292,7 @@ impl Monde {
                 for q in self.parente(c) {
                     if self.proche(q, c) == 3 { self.retenir(q, p, -50, e, format!("la tentative d'assassinat contre {}", tp(c))); }
                 }
-                self.juger(p, c, 70, "pour avoir voulu tuer", vec![e]);
+                self.ouvrir_une_audience(p, c, None, 60, "pour avoir voulu tuer", e);
             }
             return true;
         }
@@ -436,93 +436,6 @@ impl Monde {
             }
         }
         false
-    }
-
-    pub(super) fn proces(&mut self, p: Pid, c: Pid, r: Cid, mut causes: Vec<Eid>) -> bool {
-        let faute = match self.rumeurs[r].sujet {
-            Sujet::Meurtre { victime, .. } => format!("du meurtre {}", dp(victime)),
-            _ => "de sorcellerie".into(),
-        };
-        let deja = self.personnes[c].evts.iter().any(|&e| self.evts[e].genre == Genre::Proces && self.evts[e].titre.contains(&faute));
-        if deja || !self.adulte(c) { return false; }
-        causes.push(self.rumeurs[r].evt);
-        let l = self.maisons[self.suzerain(c)].siege;
-        let innocent = !self.rumeurs[r].vraie;
-        let mut texte = self.dire("accuse", Scene { a: Some(p), b: Some(c), mots: &[("faute", faute.clone())], ..Default::default() });
-        if innocent { texte = format!("{texte} {}", self.dire("innocent", Scene { a: Some(p), b: Some(c), ..Default::default() })); }
-        let e = self.evt(Genre::Proces, l, 26 + self.rang(c) * 8 + if innocent { 8 } else { 0 }, format!("{} accusé{} {faute}", tp(c), self.e(c)), texte,
-            &[(Role::Acteur, p), (Role::Evoque, c)], &causes);
-        self.retenir(c, p, -52, e, "une accusation publique".into());
-        for q in self.par_lieu[l].clone() {
-            if q != c && self.alea.pct(50) { self.apprendre(q, r, Some(p)); }
-        }
-        let mage = matches!(self.rumeurs[r].sujet, Sujet::Mage { .. });
-        if mage && !innocent && self.personnes[c].don == Don::Cache { self.personnes[c].don = Don::Connu; }
-        if self.joue(c) { self.aller_trouver(p, Affaire::Justice, e); return true; }
-        let sev = if mage { 25 } else { 45 };
-        self.juger(c, p, sev, if mage { "pour sorcellerie" } else { "pour meurtre" }, vec![e]);
-        true
-    }
-
-    /// Le suzerain tranche selon ce qu'il croit et qui il aime.
-    fn juger(&mut self, accuse: Pid, plaignant: Pid, severite: i32, pourquoi: &str, mut causes: Vec<Eid>) {
-        let m = self.suzerain(accuse);
-        let chef = self.decideur(m) == Some(accuse);
-        let juge = if chef { if m == self.trone { None } else { self.decideur(self.trone) } } else { self.decideur(m) };
-        let Some(j) = juge else { return };
-        if j == accuse || j == plaignant && self.alea.pct(20) { return; }
-        let tj = self.personnes[j].traits;
-        let mut s = self.opinion(j, accuse) - self.opinion(j, plaignant) / 2 + tj.compassion / 3 + self.alea.i32(-15, 15) - severite;
-        if pourquoi.contains("sorcellerie") { s -= tj.piete / 3; }
-        if let Some((poids, e)) = self.plaider(accuse, j, plaignant, &causes) { s += poids; causes.push(e); }
-        let l = self.personnes[j].lieu;
-        let rang = self.rang(accuse);
-        if chef {
-            if s < 0 {
-                let txt = self.dire("comparaitre", Scene { a: Some(accuse), mots: &[("motif", pourquoi.into())], ..Default::default() });
-                let e = self.evt(Genre::Affront, l, 40, format!("{} refuse de comparaître", tp(accuse)), txt,
-                    &[(Role::Acteur, accuse), (Role::Acteur, j)], &causes);
-                self.reputer(accuse, Renom::Lache, 35, e);
-                self.retenir(j, accuse, -55, e, "un refus de comparaître".into());
-                self.retenir(accuse, j, -45, e, "une convocation humiliante".into());
-            }
-            return;
-        }
-        let motif = pourquoi.to_string();
-        if s < -48 {
-            let txt = self.dire("execution", Scene { a: Some(j), b: Some(accuse), l: Some(l), mots: &[("motif", motif)] });
-            let e = self.evt(Genre::Proces, l, 34 + rang * 12, format!("Exécution {}", dp(accuse)), txt,
-                &[(Role::Acteur, j), (Role::Victime, accuse)], &causes);
-            self.reputer(j, Renom::Cruel, 35, e);
-            for q in self.parente(accuse) {
-                let mut w = match self.proche(q, accuse) { 3 => -84, 2 => -56, 1 => -28, _ => continue };
-                if self.croit_meurtrier(q, accuse) { w = w * 2 / 3; }
-                self.retenir(q, j, w, e, format!("l'exécution {}", dp(accuse)));
-                self.retenir(q, plaignant, w / 2, e, format!("la dénonciation {}", dp(accuse)));
-            }
-            let cs = self.accorder(accuse, "exécuté");
-            self.mourir(accuse, cs, e);
-        } else if s < 5 {
-            let loin: Vec<Lid> = (0..self.lieux.len()).filter(|&x| self.lieux[x].proprietaire != m).collect();
-            if loin.is_empty() { return; }
-            let v = *self.alea.choix(&loin);
-            let txt = self.dire("exil", Scene { a: Some(j), b: Some(accuse), l: Some(l), mots: &[("vers", tl(v)), ("motifM", crate::export::majuscule(&motif)), ("motif", motif)] });
-            let e = self.evt(Genre::Proces, l, 26 + rang * 9, format!("Exil {}", dp(accuse)), txt,
-                &[(Role::Acteur, j), (Role::Acteur, accuse)], &causes);
-            self.retenir(accuse, j, -72, e, "l'exil".into());
-            for q in self.parente(accuse) {
-                if self.proche(q, accuse) == 3 { self.retenir(q, j, -38, e, format!("l'exil {}", dp(accuse))); }
-            }
-            if self.personnes[accuse].maison.is_some() { self.affilier(accuse, None); self.personnes[accuse].metier = Metier::Chevalier; }
-            self.placer(accuse, v);
-            for h in 0..self.maisons.len() { if self.maisons[h].regent == Some(accuse) { self.maisons[h].regent = None; } }
-        } else {
-            let txt = self.dire("grace", Scene { a: Some(j), b: Some(accuse), ..Default::default() });
-            let e = self.evt(Genre::Proces, l, 14 + rang * 5, format!("{} gracié{}", tp(accuse), self.e(accuse)), txt, &[(Role::Acteur, j), (Role::Evoque, accuse), (Role::Evoque, plaignant)], &causes);
-            self.reputer(j, Renom::Juste, 45, e);
-            self.retenir(accuse, j, 35, e, "une grâce".into());
-            self.retenir(plaignant, j, -30, e, "une justice refusée".into());
-        }
     }
 
     fn pardonner(&mut self, p: Pid) -> bool {

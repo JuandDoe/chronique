@@ -30,6 +30,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Fiole(Option<Pid>), Verser(Pid), Maquiller(Pid), Accuser(Pid, Pid, i32), Taire, Souffler(Pid, Pid), Nommer(Pid, Pid, Pid),
     Provoquer(Pid), Croiser(Pid, bool, i64), Ramasser(Pid, bool), Decliner, Epargner(Pid), Achever(Pid), Lice, Jouter(bool), Sortir, Saluer(Pid, Eid, bool), Parier(Pid, i64),
+    Comparaitre, Plaider(proces::Defense), Temoigner(Pid, bool), Museler(Pid, Pid, i64), Requerir(Pid),
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
 #[derive(Clone, Debug)]
@@ -143,7 +144,7 @@ impl Bulle {
         if !self.acces(b) { return self.porte_fermee(b); }
         // Au manoir, c'est le maître qui reçoit, où qu'il soit.
         let hote = if usage == Usage::Manoir { self.w.decideur(self.w.lieux[self.lieu].proprietaire).filter(|&q| self.w.personnes[q].lieu == self.lieu) } else { hote };
-        if let Some(q) = hote.filter(|&q| usage != Usage::Chapelle && self.w.opinion(q, self.moi) <= -40) {
+        if let Some(q) = hote.filter(|&q| usage != Usage::Chapelle && !(usage == Usage::Manoir && self.attendu_au_tribunal()) && self.w.opinion(q, self.moi) <= -40) {
             self.parole = Some((q, "« Pas pour toi. Va-t'en. »".into(), self.tic));
             return;
         }
@@ -258,6 +259,7 @@ impl Bulle {
             Offre::Fiole(_) | Offre::Verser(_) | Offre::Maquiller(_) | Offre::Accuser(..) | Offre::Taire | Offre::Souffler(..) | Offre::Nommer(..) => self.faire_un_coup_bas(k.offre, k.prix),
             Offre::Provoquer(_) | Offre::Croiser(..) | Offre::Ramasser(..) | Offre::Decliner | Offre::Epargner(_) | Offre::Achever(_) => self.tenir_son_rang(k.offre),
             Offre::Lice | Offre::Jouter(_) | Offre::Sortir | Offre::Saluer(..) | Offre::Parier(..) => self.tenir_son_rang(k.offre),
+            Offre::Comparaitre | Offre::Plaider(_) | Offre::Temoigner(..) | Offre::Museler(..) | Offre::Requerir(_) => self.passer_en_justice(k.offre),
             Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),

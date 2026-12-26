@@ -22,6 +22,7 @@ mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
 pub(crate) mod reliques;
+mod proces;
 mod renom;
 mod ruines;
 mod affaires;
@@ -148,6 +149,7 @@ impl Monde {
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();
+        self.vie_du_tribunal();
         self.vie_du_tournoi();
         self.vie_des_secrets();
         self.intrigues();

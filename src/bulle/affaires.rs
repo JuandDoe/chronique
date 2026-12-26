@@ -132,6 +132,7 @@ impl Bulle {
         let mut v = vec![];
         let nom = w.nom_maison(m);
         v.extend(self.choix_de_la_lice());
+        v.extend(self.choix_du_tribunal());
         match self.serment {
             Some((x, depuis)) if x == m => {
                 if w.en_guerre(m) { v.push(("partir te battre pour la maison, avec les tiens".into(), 0, Offre::Combattre)); }

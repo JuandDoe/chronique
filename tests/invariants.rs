@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1864779686011816553), (10, 500, 7708886335933020360), (7, 2000, 8634751830347357926)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 2630487056955286381), (10, 500, 17659357289729431783), (7, 2000, 13066281350007744842)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -584,5 +584,24 @@ fn la_lice_a_ses_tricheurs() {
     let v: Vec<[usize; 6]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     let s: [usize; 6] = v.iter().fold([0; 6], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("annoncés, tenus, triches, humiliés, paris, duels : {s:?} {v:?}");
+    for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
+}
+
+/// Un procès prend un mois, et chacun s'en mêle : on ment, on achète, on fuit, on se bat.
+#[test]
+fn la_justice_se_plaide() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        w.avancer(2400);
+        for a in &w.audiences { assert!(w.adulte(a.accuse) && a.quand >= w.date && w.audiences.iter().filter(|b| b.accuse == a.accuse).count() == 1); }
+        // On ne condamne personne le mois où on l'accuse, ni sans dire de quoi.
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Proces && ["Exécution", "Exil ", " gracié"].iter().any(|x| e.titre.contains(x)) && !e.causes.is_empty()) { assert!(e.causes.iter().any(|&c| w.evts[c].date < e.date), "graine {g} : {}", e.titre); }
+        let n = |x: &str| w.evts.iter().filter(|e| e.titre.contains(x)).count();
+        let t = |x: &[&str]| w.evts.iter().filter(|e| x.iter().any(|x| e.texte.contains(x))).count();
+        [n(" accusé"), n("Exécution"), n("Exil "), n(" gracié"), n(" témoigne pour"), n(" témoigne contre"), n("n'a plus rien vu"), n("ne se taira pas"), n("n'attend pas son procès"), t(&["Que le fer décide", "en pleine audience"]), t(&["une seule question", "la question de trop", "se trompe de jour"])]
+    })).collect();
+    let v: Vec<[usize; 11]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [usize; 11] = v.iter().fold([0; 11], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("accusés, exécutés, exilés, graciés, pour, contre, tus, pas tus, fuites, fer, confondus : {s:?}");
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
 }

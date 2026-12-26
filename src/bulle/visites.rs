@@ -32,10 +32,10 @@ impl Bulle {
     }
     pub(super) fn en_visite(&self, p: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| g.gens.contains(&p)) }
     /// Vient-il avec de mauvaises intentions ?
-    pub fn hostile(&self, p: Pid) -> bool { self.camp_adverse(p) == Some(true) || self.groupe.as_ref().is_some_and(|g| g.affaire != Affaire::Remercier && g.gens.contains(&p)) }
+    pub fn hostile(&self, p: Pid) -> bool { self.camp_adverse(p) == Some(true) || self.groupe.as_ref().is_some_and(|g| !matches!(g.affaire, Affaire::Remercier | Affaire::Citer) && g.gens.contains(&p)) }
     /// Celui qui exige quelque chose du joueur, ou qui le frappe.
     pub fn menace(&self) -> Option<Pid> { self.exigence().map(|x| x.qui).or_else(|| self.corps.iter().find(|c| c.combat.contre.is_some_and(|q| self.guide(q))).map(|c| c.qui)) }
-    pub(super) fn visite_hostile(&self) -> bool { self.groupe.as_ref().is_some_and(|g| g.affaire != Affaire::Remercier) }
+    pub(super) fn visite_hostile(&self) -> bool { self.groupe.as_ref().is_some_and(|g| !matches!(g.affaire, Affaire::Remercier | Affaire::Citer)) }
     pub(super) fn affaire_de(&self, p: Pid) -> Option<Affaire> { self.groupe.as_ref().filter(|g| g.gens.contains(&p)).map(|g| g.affaire) }
     /// Les gardes de ce lieu courent après le joueur.
     pub(super) fn donner_l_alarme(&mut self, evt: Eid) {
@@ -87,7 +87,7 @@ impl Bulle {
         if !self.libre(gens[0]) { return self.w.visites.push(v); }
         let l = self.w.personnes[gens[0]].lieu;
         let s = self.sortie_vers(l);
-        if let Some(k) = self.sentinelle().filter(|_| v.affaire != Affaire::Remercier) { let t = Plume::new(&self.w).texte(&format!("{} siffle deux fois. Quelqu'un vient pour toi, par la route {}.", crate::sim::tp(k), crate::sim::dl(l)), false); self.noter(t); }
+        if let Some(k) = self.sentinelle().filter(|_| !matches!(v.affaire, Affaire::Remercier | Affaire::Citer)) { let t = Plume::new(&self.w).texte(&format!("{} siffle deux fois. Quelqu'un vient pour toi, par la route {}.", crate::sim::tp(k), crate::sim::dl(l)), false); self.noter(t); }
         for &p in &gens { self.faire_venir(p, s); }
         if v.affaire == Affaire::Prime { self.recruter_des_chasseurs(&mut gens, l, s); }
         let tete = self.w.prix_de_sa_tete(self.moi);
@@ -242,6 +242,11 @@ impl Bulle {
             self.parole = Some((a, format!("« Je te dois la vie, ou presque. {don} »"), self.tic));
             self.noter(format!("{nom} est venu{} te remercier.", self.w.e(a)));
             self.corps[chef].pause = self.tic + 25 * TICS_PAR_SECONDE;
+            return self.clore(g);
+        }
+        if g.affaire == Affaire::Citer {
+            self.recevoir_la_convocation(a);
+            self.corps[chef].pause = self.tic + 12 * TICS_PAR_SECONDE;
             return self.clore(g);
         }
         if g.affaire == Affaire::Defi {

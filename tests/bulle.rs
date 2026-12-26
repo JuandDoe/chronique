@@ -197,6 +197,8 @@ fn on_boite_on_rampe_on_guerit() {
         b.tic();
         // Pendant qu'on nous emmène ou qu'on nous veille, des heures passent d'un coup.
         if b.tic != quand + 1 || b.scene != scene || b.captif.is_some() { continue; }
+        // Banni, on est traîné hors des terres.
+        if b.journal.iter().rev().take(3).any(|j| j.0 + 1 >= b.tic && j.1.starts_with("Trois ans sans remettre")) { continue; }
         for c in &avant {
             let Some(d) = b.corps_de(c.qui) else { continue };
             // La justice passe, ou la chronique délivre : on n'y va pas à pied.
@@ -340,7 +342,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (14, 14570350410180668011);
+    const TEMOIN: (u32, u64) = (14, 9731733702673888210);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1764,7 +1766,7 @@ fn on_tue_sans_se_battre() {
                 let nuit = !(5..22).contains(&b.heure().0);
                 let mort = b.depouilles.iter().map(|d| d.qui).find(|&q| b.w.mysteres.iter().any(|m| m.victime == q && m.tueur == moi && !m.brouille && !m.accident));
                 if let Some(c) = b.comptoir.clone() {
-                    let mots: &[&str] = if c.titre == "La taverne" { &["manger"] } else if g % 3 == 0 { &["arranger", "vider ta fiole", "fiole", "mentir", "forcer"] } else { &["accuse", "vider ta fiole", "mentir", "petite fiole", "forcer"] };
+                    let mots: &[&str] = if c.titre == "La taverne" { &["manger"] } else if g % 2 == 0 { &["arranger", "vider ta fiole", "fiole", "mentir", "forcer"] } else { &["accuse", "vider ta fiole", "mentir", "petite fiole", "forcer"] };
                     let k = mots.iter().find_map(|m| c.choix.iter().position(|k| k.mots.contains(m)));
                     // Un nom, quand on nous en demande un.
                     let k = k.or_else(|| c.mots.contains("« Qui ? »").then_some(0));
@@ -1869,4 +1871,72 @@ fn on_se_bat_dans_les_regles() {
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..12 { s[i] += n[i]; } }
     eprintln!("lices, gants, morts en duel, premiers sangs, refus, tournois, triches vues, humiliés, fuites, joutes perdues, paris, tué : {s:?}");
     for k in [0, 1, 2, 3, 4, 5, 6, 7, 9, 10] { assert!(s[k] > 0, "rien pour la colonne {k}"); }
+}
+
+/// Accusé ou témoin : on achète des silences, on ment au juge, on se bat pour sa tête, et parfois l'aube se lève.
+#[test]
+fn on_passe_en_justice() {
+    let fils: Vec<_> = (1..=32u64).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        // Un siège de maison, avec son maître et son manoir.
+        let l = (0..w.maisons.len()).filter(|&m| w.active(m) && w.decideur(m).is_some_and(|d| w.personnes[d].lieu == w.maisons[m].siege)).map(|m| w.maisons[m].siege).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap();
+        let mut b = Bulle::new(w, l);
+        let (debut, moi) = (b.w.evts.len(), b.moi);
+        let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+        b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 80);
+        b.w.personnes[moi].traits.armes = 90;
+        let mut n = [0i64; 14];
+        let mut tue = 0;
+        for t in 0..JOUR * 10 {
+            if !b.w.vivant(moi) { break; }
+            if t % 50 == 0 && !b.a_terre(moi) {
+                // Un seul meurtre, et l'on attend la suite.
+                let c = b.corps_de(moi).unwrap().clone();
+                if let Some(k) = b.comptoir.clone() {
+                    let a = |m: &str| k.choix.iter().position(|x| x.mots.contains(m) && x.prix <= b.w.personnes[moi].or);
+                    let defense = [a("tout nier"), a("avouer"), a("bourse au juge"), a("dire que c'était").or(a("tout nier")), a("le fer décide").or(a("tout nier"))][(g % 5) as usize];
+                    let x = a("comparaître").or(a("être jugé")).or(defense).or(a("son silence")).or(a("faire peur")).or(a("parler pour toi")).or(if g % 2 == 0 { a("parler au juge pour") } else { a("parler contre") }).or(a("la vie")).or(if b.captif.is_some() { a("évader").or(Some(0)) } else { None });
+                    if let Some(x) = x { let m = &k.choix[x].mots; for (i, y) in ["comparaître", "être jugé", "silence", "parler pour toi", "parler au juge pour", "parler contre", "le fer décide"].iter().enumerate() { n[i] += m.contains(y) as i64; } }
+                    b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir));
+                }
+                else if b.captif.is_some() || c.en_combat() || c.occupe() {}
+                else if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                else if tue == 0 && t > 500 {
+                    // Quelqu'un ici pleure un mort, et croit que c'était nous.
+                    tue = 1;
+                    let (date, e) = (b.w.date, b.w.evts.len() - 1);
+                    let deuil = b.w.par_lieu[l].iter().copied().filter(|&p| p != moi && b.w.adulte(p)).find_map(|p| b.w.personnes[p].pere.filter(|&v| b.w.personnes[v].mort.is_some() && !b.w.suspects.contains_key(&v)).map(|v| (p, v)));
+                    let Some((p, v)) = deuil else { continue };
+                    let c = b.w.rumeurs.len();
+                    let sujet = Sujet::Meurtre { tueur: moi, victime: v };
+                    b.w.rumeurs.push(Rumeur { sujet, vraie: false, evt: e, date, auteur: None, origine: "un test".into(), eventee: false });
+                    b.w.idx_rumeurs.insert(sujet, c);
+                    for q in b.w.par_lieu[l].clone().into_iter().filter(|q| q % 3 == 0 && *q != moi) { b.w.personnes[q].croyances.insert(c, Croyance { source: None, date }); }
+                    // D'autres nous doivent quelque chose.
+                    for q in b.w.par_lieu[l].clone().into_iter().filter(|q| q % 3 == 1 && *q != moi) { b.w.personnes[q].souvenirs.push(Souvenir { cible: moi, poids: 45, evt: e, date, herite_de: None, motif: "un coup de main".into() }); }
+                    b.w.audiences.push(Audience { accuse: moi, plaignant: p, rumeur: Some(c), severite: 22, pourquoi: "pour meurtre", evt: e, lieu: l, quand: date + 2, poids: 0, tus: vec![], appuis: vec![] });
+                    b.w.visites.push(Visite { qui: p, affaire: Affaire::Citer, evt: e });
+                }
+                else if b.lieu == l && b.route.is_none() && t % 300 == 0 && (9..18).contains(&b.heure().0) {
+                    if t % 1500 == 0 { let v = batiment(&b, Usage::Manoir); b.ordonner(Ordre::Entrer(v)); }
+                    else { let v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui)).map(|c| c.qui).collect(); if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 300) as usize % v.len()])); } }
+                }
+            }
+            b.tic();
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte);
+            if !e.acteurs.iter().any(|a| a.1 == moi) { continue; }
+            let a = |x: &str| e.titre.contains(x) as i64;
+            n[7] += a(" gracié"); n[8] += a(" à mort"); n[9] += a(" chassé"); n[10] += a("Exécution "); n[11] += a("refuse de comparaître"); n[12] += a("convoque");
+        }
+        n[13] = b.journal.iter().filter(|j| j.1.contains("Tu n'as plus le droit d'être ici")).count() as i64;
+        n
+    })).collect();
+    let mut s = [0; 14];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..14 { s[i] += n[i]; } }
+    eprintln!("comparutions, jugé au cachot, silences, demandes, pour, contre, fer, grâces, à mort, exils, exécutés, défauts, convocations, reconnus : {s:?}");
+    for k in [0, 2, 3, 6, 7, 8, 9, 10, 12, 13] { assert!(s[k] > 0, "rien pour la colonne {k}"); }
 }
