@@ -1,0 +1,224 @@
+//! Les règles du monde, mois après mois.
+
+mod genese;
+mod intrigue;
+mod haut_siege;
+mod magie;
+mod pouvoir;
+mod vie;
+
+pub use genese::creer;
+
+use crate::modele::*;
+use std::collections::BTreeSet;
+
+// Jetons résolus à l'export : lien Obsidian, ou texte simple.
+pub(crate) fn tp(p: Pid) -> String { format!("{{p:{p}}}") }
+pub(crate) fn dp(p: Pid) -> String { format!("{{dp:{p}}}") }
+/// Le prénom seul, quand le nom vient d'être dit.
+pub(crate) fn pp(p: Pid) -> String { format!("{{f:{p}}}") }
+pub(crate) fn tl(l: Lid) -> String { format!("{{l:{l}}}") }
+pub(crate) fn al(l: Lid) -> String { format!("{{al:{l}}}") }
+pub(crate) fn dl(l: Lid) -> String { format!("{{dl:{l}}}") }
+pub(crate) fn tm(m: Mid) -> String { format!("{{m:{m}}}") }
+
+/// Ce qui remplit une tournure : deux personnes, un lieu, et des mots propres à la scène.
+#[derive(Default)]
+pub(crate) struct Scene<'a> {
+    pub a: Option<Pid>,
+    pub b: Option<Pid>,
+    pub l: Option<Lid>,
+    pub mots: &'a [(&'a str, String)],
+}
+
+impl Monde {
+    /// Choisit une tournure qui n'a pas servi récemment, et la remplit.
+    pub(crate) fn dire(&mut self, cle: &'static str, s: Scene) -> String {
+        let mut r: Vec<(String, String)> = vec![];
+        let mut met = |k: &str, v: String| r.push((format!("<{k}>"), v));
+        for (p, n, m, d, dm, il, il2, e) in [(s.a, "a", "A", "da", "dA", "il", "Il", "e"), (s.b, "b", "B", "db", "dB", "ilb", "Ilb", "eb")] {
+            let Some(p) = p else { continue };
+            met(n, tp(p));
+            met(m, pp(p));
+            met(d, dp(p));
+            met(dm, format!("{{df:{p}}}"));
+            met(il, self.il(p).into());
+            met(il2, if self.femme(p) { "Elle" } else { "Il" }.into());
+            met(e, self.e(p).into());
+        }
+        if let Some(l) = s.l {
+            met("l", tl(l));
+            met("al", al(l));
+            met("Al", al(l));
+            met("dl", dl(l));
+        }
+        for (k, v) in s.mots { met(k, v.clone()); }
+        let v = crate::textes::tournures(cle);
+        let connus = |t: &str| t.split('<').skip(1).all(|x| x.split_once('>').is_some_and(|(k, _)| r.iter().any(|(c, _)| c[1..c.len() - 1] == *k)));
+        let ok: Vec<usize> = (0..v.len()).filter(|&i| connus(v[i])).collect();
+        assert!(!ok.is_empty(), "aucune tournure pour {cle}");
+        let dits = self.dits.entry(cle).or_default();
+        let garde = ok.len().saturating_sub(2).min(ok.len() * 2 / 3);
+        let frais: Vec<usize> = ok.iter().copied().filter(|i| !dits.iter().rev().take(garde).any(|d| d == i)).collect();
+        let i = *self.verbe.choix(if frais.is_empty() { &ok } else { &frais });
+        dits.push(i);
+        if dits.len() > 24 { dits.remove(0); }
+        let mut t = v[i].to_string();
+        for (k, x) in &r { t = t.replace(k, x); }
+        t
+    }
+
+    /// Une fois sur trois, le temps qu'il fait.
+    pub(crate) fn ambiance(&mut self, l: Lid) -> String {
+        if !self.verbe.pct(33) { return String::new(); }
+        let saison = match self.date.rem_euclid(12) { 11 | 0 | 1 => "hiver", 2..=4 => "printemps", 5..=7 => "ete", _ => "automne" };
+        let terrain = match self.lieux[l].terrain { Terrain::Montagne if saison == "hiver" => "Montagne", Terrain::Cote => "Cote", Terrain::Foret => "Foret", _ => saison };
+        let cle = if self.verbe.pct(40) { terrain } else { saison };
+        format!("{} ", self.dire(cle, Scene::default()))
+    }
+
+    pub fn simuler(&mut self) {
+        let fin = (AN_DEBUT + self.cfg.annees) * 12;
+        while self.date < fin {
+            self.mois();
+            self.date += 1;
+        }
+        self.date = fin - 1;
+    }
+
+    fn mois(&mut self) {
+        self.mortalite();
+        self.regler_successions();
+        self.naissances();
+        self.eveils();
+        self.mariages();
+        self.amours();
+        self.intrigues();
+        self.regler_successions();
+        self.colporter();
+        self.campagnes();
+        self.regler_successions();
+        match self.date.rem_euclid(12) {
+            0 => self.meteo_annuelle(),
+            2 => self.conseils(),
+            5 => { self.grande_cour(); self.vie_du_trone(); }
+            8 => self.recoltes(),
+            9 => self.impots(),
+            11 => self.bilan(),
+            _ => {}
+        }
+        self.regler_successions();
+        self.retours_d_otages();
+        self.extinctions();
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn evt(
+        &mut self, genre: Genre, lieu: Lid, poids: i32, titre: String, texte: String,
+        acteurs: &[(Role, Pid)], causes: &[Eid],
+    ) -> Eid {
+        let id = self.evts.len();
+        let mut maisons = BTreeSet::new();
+        for &(_, p) in acteurs {
+            if !self.personnes[p].evts.contains(&id) {
+                self.personnes[p].evts.push(id);
+            }
+            if let Some(m) = self.personnes[p].maison {
+                maisons.insert(m);
+            }
+        }
+        for &m in &maisons {
+            self.maisons[m].evts.push(id);
+        }
+        self.lieux[lieu].evts.push(id);
+        let mut c: Vec<Eid> = causes.to_vec();
+        c.sort_unstable();
+        c.dedup();
+        self.evts.push(Evenement {
+            date: self.date, genre, lieu, titre, texte, acteurs: acteurs.to_vec(), maisons,
+            causes: c, poids,
+        });
+        id
+    }
+
+    pub(crate) fn lier_maison(&mut self, e: Eid, m: Mid) {
+        if self.evts[e].maisons.insert(m) {
+            self.maisons[m].evts.push(e);
+        }
+    }
+
+    pub(crate) fn retenir(&mut self, p: Pid, cible: Pid, poids: i32, evt: Eid, motif: String) {
+        if p == cible || !self.vivant(p) {
+            return;
+        }
+        // Un même événement ne pèse qu'une fois sur une même personne.
+        let date = self.date;
+        if let Some(s) = self.personnes[p].souvenirs.iter_mut()
+            .find(|s| s.evt == evt && s.cible == cible)
+        {
+            if poids.abs() > s.poids.abs() {
+                s.poids = poids;
+                s.motif = motif;
+            }
+            return;
+        }
+        self.personnes[p].souvenirs.push(Souvenir { cible, poids, evt, date, herite_de: None, motif });
+    }
+
+    /// Ce que b est pour a, vu par a : "son père", "sa fille"...
+    pub(crate) fn lien(&self, a: Pid, b: Pid) -> Option<&'static str> {
+        let f = self.femme(b);
+        let (pa, pb) = (&self.personnes[a], &self.personnes[b]);
+        if pa.conjoint == Some(b) || pa.unions.contains(&b) {
+            return Some(if f { "sa femme" } else { "son mari" });
+        }
+        if pa.pere == Some(b) || pa.mere == Some(b) {
+            return Some(if f { "sa mère" } else { "son père" });
+        }
+        if pb.pere == Some(a) || pb.mere == Some(a) {
+            return Some(if f { "sa fille" } else { "son fils" });
+        }
+        match self.proche(a, b) {
+            2 => Some(if f { "sa sœur" } else { "son frère" }),
+            1 => {
+                let parents_a = self.parents(a);
+                if parents_a.iter().any(|&x| self.parents(x).contains(&b)) {
+                    return Some(if f { "sa grand-mère" } else { "son grand-père" });
+                }
+                if self.parents(b).iter().any(|&x| self.parents(x).contains(&a)) {
+                    return Some(if f { "sa petite-fille" } else { "son petit-fils" });
+                }
+                if parents_a.iter().any(|&x| self.proche(x, b) == 2) {
+                    return Some(if f { "sa tante" } else { "son oncle" });
+                }
+                if self.parents(b).iter().any(|&x| self.proche(x, a) == 2) {
+                    return Some(if f { "sa nièce" } else { "son neveu" });
+                }
+                Some(if f { "sa cousine" } else { "son cousin" })
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn rang(&self, p: Pid) -> i32 {
+        match self.personnes[p].maison {
+            Some(m) if self.maisons[m].chef == Some(p) => if m == self.trone { 4 } else { 3 },
+            Some(_) => 2,
+            None => if self.personnes[p].metier == Metier::Chevalier { 1 } else { 0 },
+        }
+    }
+
+    pub(crate) fn dernier_evt(&self, p: Pid, g: Genre) -> Option<Eid> {
+        self.personnes[p].evts.iter().rev().copied().find(|&e| self.evts[e].genre == g)
+    }
+
+    pub(crate) fn demenager(&mut self, p: Pid, l: Lid) {
+        self.placer(p, l);
+        // Les enfants suivent.
+        for c in self.personnes[p].enfants.clone() {
+            if self.vivant(c) && self.age(c) < 16 {
+                self.placer(c, l);
+            }
+        }
+    }
+}

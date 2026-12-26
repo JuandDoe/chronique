@@ -1,0 +1,125 @@
+//! Le don : rare, héréditaire, et jamais gratuit.
+
+use super::*;
+
+impl Monde {
+    pub(super) fn eveils(&mut self) {
+        for p in self.vivants.clone() {
+            if self.personnes[p].genes < 2 || self.personnes[p].don != Don::Aucun || !(13..=25).contains(&self.age(p)) || !self.alea.pct(4) { continue; }
+            self.personnes[p].don = Don::Cache;
+            let l = self.personnes[p].lieu;
+            // Le dernier ancêtre connu à l'avoir porté.
+            let mut anc = None;
+            let mut file = self.parents(p);
+            let mut i = 0;
+            while i < file.len() && i < 60 {
+                if self.personnes[file[i]].don != Don::Aucun { anc = Some(file[i]); break; }
+                file.extend(self.parents(file[i]));
+                i += 1;
+            }
+            let signe = self.dire("signe", Scene { a: Some(p), ..Default::default() });
+            let suite = match anc {
+                Some(a) => format!("Le don dormait dans son sang depuis {}.", tp(a)),
+                None => "Personne, dans sa famille, n'avait jamais parlé de cela.".into(),
+            };
+            let mut ac = vec![(Role::Acteur, p)];
+            if let Some(a) = anc { ac.push((Role::Evoque, a)); }
+            let causes: Vec<Eid> = self.personnes[p].evt_naissance.into_iter().collect();
+            let noble = self.personnes[p].maison.is_some();
+            let e = self.evt(Genre::Eveil, l, if noble { 44 } else { 26 }, format!("L'éveil {}", dp(p)),
+                format!("{} : {signe}. {suite} {} décide de se taire.", tp(p), if self.femme(p) { "Elle" } else { "Il" }), &ac, &causes);
+            let c = self.rumeur(Sujet::Mage { qui: p }, true, e, None, "un prodige aperçu".into());
+            self.apprendre(p, c, None);
+            for q in self.parents(p) { if self.alea.pct(60) { self.apprendre(q, c, Some(p)); } }
+            for q in self.par_lieu[l].clone() {
+                if self.alea.pct(3) { self.apprendre(q, c, None); }
+            }
+        }
+    }
+
+    fn payer_le_prix(&mut self, p: Pid, ans: i32, raison: i32) {
+        self.personnes[p].usure += ans;
+        self.personnes[p].raison = (self.personnes[p].raison - raison).max(0);
+    }
+
+    fn exposer(&mut self, p: Pid, e: Eid, pct: i32) {
+        let l = self.evts[e].lieu;
+        let Some(&c) = self.idx_rumeurs.get(&Sujet::Mage { qui: p }) else { return };
+        for q in self.par_lieu[l].clone() {
+            if q != p && self.alea.pct(pct) { self.apprendre(q, c, None); }
+        }
+    }
+
+    /// Retenir un mourant : un mage proche donne de sa propre vie.
+    pub(super) fn tenter_guerison(&mut self, p: Pid) -> bool {
+        let l = self.personnes[p].lieu;
+        let mage = self.parente(p).into_iter().find(|&q| self.personnes[q].don != Don::Aucun && self.adulte(q)
+            && self.personnes[q].lieu == l && self.proche(q, p) >= 2 && self.opinion(q, p) > 20);
+        let Some(q) = mage else { return false };
+        if !self.alea.pct(65) { return false; }
+        self.payer_le_prix(q, 7, 8);
+        let causes: Vec<Eid> = self.dernier_evt(q, Genre::Eveil).into_iter().collect();
+        let lien = self.lien(q, p).unwrap_or("un proche");
+        let txt = self.dire("guerison", Scene { a: Some(q), b: Some(p), mots: &[("lien", lien.into())], ..Default::default() });
+        let e = self.evt(Genre::Magie, l, 32 + self.rang(p) * 3, format!("{} retient {}", tp(q), tp(p)),
+            txt,
+            &[(Role::Acteur, q), (Role::Evoque, p)], &causes);
+        self.retenir(p, q, 85, e, "une vie rendue".into());
+        self.exposer(q, e, 6);
+        true
+    }
+
+    /// Frapper la terre de l'ennemi. Elle ne distingue pas les innocents.
+    pub(super) fn malediction(&mut self, p: Pid, c: Pid, motif: String, mut causes: Vec<Eid>) -> bool {
+        let m = self.suzerain(c);
+        let terres = self.terres(m);
+        if terres.is_empty() || self.personnes[p].maison == Some(m) { return false; }
+        let l = *self.alea.choix(&terres);
+        self.payer_le_prix(p, 5, 24);
+        self.lieux[l].fertilite = (self.lieux[l].fertilite - 30).max(8);
+        self.lieux[l].grenier /= 3;
+        causes.extend(self.dernier_evt(p, Genre::Eveil));
+        let sort = self.dire("malediction", Scene { a: Some(p), l: Some(l), ..Default::default() });
+        let prix = self.dire("prix_magie", Scene { a: Some(p), ..Default::default() });
+        let e = self.evt(Genre::Magie, l, 56, format!("La terre maudite {}", dl(l)),
+            format!("{motif} {sort} {prix}"),
+            &[(Role::Acteur, p), (Role::Evoque, c)], &causes);
+        self.lier_maison(e, m);
+        self.lieux[l].malheur = Some(e);
+        self.exposer(p, e, 8);
+        true
+    }
+
+    pub(super) fn folie(&mut self, p: Pid) -> bool {
+        let l = self.personnes[p].lieu;
+        let pres: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && (self.proche(p, q) > 0 || self.personnes[q].maison.is_some())).collect();
+        let mut causes: Vec<Eid> = self.dernier_evt(p, Genre::Magie).into_iter().collect();
+        causes.extend(self.dernier_evt(p, Genre::Eveil));
+        self.personnes[p].raison = 55;
+        if pres.is_empty() { return false; }
+        let v = *self.alea.choix(&pres);
+        let lien = self.lien(p, v).map(|x| format!(", {x}")).unwrap_or_default();
+        let debut = self.dire("folie", Scene { a: Some(p), ..Default::default() });
+        let e = self.evt(Genre::Folie, l, 50 + self.rang(v) * 8, format!("La nuit de folie {}", dp(p)),
+            format!("{debut} {}{lien} y meurt.", tp(v)),
+            &[(Role::Acteur, p), (Role::Victime, v)], &causes);
+        if self.personnes[p].don == Don::Cache { self.personnes[p].don = Don::Connu; }
+        self.exposer(p, e, 100);
+        for q in self.parente(v) {
+            let w = match self.proche(q, v) { 3 => -70, 2 => -45, _ => continue };
+            self.retenir(q, p, w, e, format!("la mort {} dans les flammes", dp(v)));
+        }
+        let cs = self.accorder(v, "brûlé par un sort");
+        self.mourir(v, cs, e);
+        true
+    }
+
+    /// Un mage dans la bataille : la force gagnée, et le récit de ce qu'elle coûte.
+    pub(super) fn magie_de_guerre(&mut self, camp: &[Pid]) -> Option<(Pid, i32)> {
+        let q = camp.iter().copied().find(|&q| self.personnes[q].don != Don::Aucun)?;
+        if !self.alea.pct(if self.personnes[q].don == Don::Connu { 70 } else { 40 }) { return None; }
+        self.payer_le_prix(q, 6, 20);
+        self.personnes[q].don = Don::Connu;
+        Some((q, 60))
+    }
+}

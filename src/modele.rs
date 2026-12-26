@@ -1,0 +1,536 @@
+//! Les données du monde. Aucune règle ici : elles sont dans `sim/`.
+
+use crate::alea::Alea;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+pub type Pid = usize;
+pub type Eid = usize;
+pub type Lid = usize;
+pub type Mid = usize;
+pub type Fid = usize;
+pub type Cid = usize;
+/// Nombre de mois écoulés depuis l'an 0.
+pub type Date = i32;
+
+pub const MOIS: [&str; 12] = [
+    "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+    "octobre", "novembre", "décembre",
+];
+
+pub fn an(d: Date) -> i32 {
+    d.div_euclid(12)
+}
+pub fn date_txt(d: Date) -> String {
+    format!("{} {}", MOIS[d.rem_euclid(12) as usize], an(d))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Sexe {
+    F,
+    H,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Metier {
+    Noble,
+    Chevalier,
+    Pretre,
+    Marchand,
+    Artisan,
+    Paysan,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Traits {
+    pub ambition: i32,
+    pub honneur: i32,
+    pub courage: i32,
+    pub ruse: i32,
+    pub compassion: i32,
+    pub avidite: i32,
+    pub piete: i32,
+    pub armes: i32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Don {
+    /// Pas de don manifesté (mais les gènes peuvent dormir).
+    Aucun,
+    /// Éveillé et dissimulé.
+    Cache,
+    /// Éveillé et connu de tous.
+    Connu,
+}
+
+/// Ce qu'une personne garde sur le cœur. Négatif : rancune. Positif : gratitude.
+#[derive(Clone, Debug)]
+pub struct Souvenir {
+    pub cible: Pid,
+    pub poids: i32,
+    pub evt: Eid,
+    pub date: Date,
+    pub herite_de: Option<Pid>,
+    pub motif: String,
+}
+
+/// Une croyance peut être fausse. Les décisions s'appuient sur elle, jamais sur la vérité.
+#[derive(Clone, Debug)]
+pub struct Croyance {
+    pub source: Option<Pid>,
+    pub date: Date,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Sujet {
+    Meurtre { tueur: Pid, victime: Pid },
+    Batard { enfant: Pid, pere: Pid },
+    Mage { qui: Pid },
+}
+
+/// Une affirmation qui circule, vraie ou non.
+#[derive(Clone, Debug)]
+pub struct Rumeur {
+    pub sujet: Sujet,
+    pub vraie: bool,
+    pub evt: Eid,
+    pub date: Date,
+    /// Qui l'a inventée, si elle est fausse et délibérée.
+    pub auteur: Option<Pid>,
+    pub origine: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum But {
+    Pouvoir,
+    Vengeance(Pid),
+    Amour(Pid),
+    Devoir,
+    Richesse,
+    Survie,
+}
+
+pub struct Personne {
+    pub prenom: String,
+    pub famille: Fid,
+    pub sexe: Sexe,
+    pub naissance: Date,
+    pub mort: Option<Date>,
+    pub cause_mort: String,
+    pub evt_mort: Option<Eid>,
+    pub evt_naissance: Option<Eid>,
+    /// Père reconnu par tous.
+    pub pere: Option<Pid>,
+    /// Père véritable.
+    pub pere_reel: Option<Pid>,
+    pub mere: Option<Pid>,
+    pub conjoint: Option<Pid>,
+    pub unions: Vec<Pid>,
+    pub enfants: Vec<Pid>,
+    pub lieu: Lid,
+    pub metier: Metier,
+    pub maison: Option<Mid>,
+    pub traits: Traits,
+    /// Allèles du don (0, 1 ou 2). Il ne s'éveille qu'avec deux.
+    pub genes: u8,
+    pub don: Don,
+    pub raison: i32,
+    /// Années de vie brûlées par la magie.
+    pub usure: i32,
+    pub or: i64,
+    pub souvenirs: Vec<Souvenir>,
+    pub croyances: BTreeMap<Cid, Croyance>,
+    pub but: But,
+    pub amour: Option<Pid>,
+    pub evts: Vec<Eid>,
+    pub derniere_action: Date,
+    /// Ce qu'on a appris récemment, dans l'ordre : seule matière des conversations.
+    pub recents: Vec<(Cid, Date)>,
+    /// Chez qui l'on grandit en gage de paix.
+    pub otage: Option<(Mid, Eid)>,
+}
+
+pub struct Famille {
+    pub nom: String,
+    pub gens: Vec<Pid>,
+}
+
+pub struct Maison {
+    pub famille: Fid,
+    pub siege: Lid,
+    pub devise: String,
+    pub couleur: &'static str,
+    pub chef: Option<Pid>,
+    pub regent: Option<Pid>,
+    pub or: i64,
+    pub fondee: Date,
+    pub eteinte: Option<Date>,
+    pub chefs: Vec<(Pid, Date)>,
+    pub evts: Vec<Eid>,
+    pub lasse_jusqua: Date,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Terrain {
+    Plaine,
+    Vallee,
+    Cote,
+    Montagne,
+    Foret,
+}
+
+pub struct Lieu {
+    pub nom: String,
+    pub terrain: Terrain,
+    pub x: i32,
+    pub y: i32,
+    pub voisins: Vec<Lid>,
+    pub proprietaire: Mid,
+    pub fertilite: i32,
+    /// Fertilité naturelle : une terre maudite y revient lentement.
+    pub fertilite_base: i32,
+    pub peuple: i64,
+    pub grenier: i64,
+    pub or: i64,
+    pub mine: bool,
+    pub colere: i32,
+    pub malheur: Option<Eid>,
+    pub evts: Vec<Eid>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Genre {
+    Fondation,
+    Naissance,
+    Mort,
+    Mariage,
+    Amour,
+    Affront,
+    Eveil,
+    Magie,
+    Folie,
+    Meurtre,
+    Complot,
+    Duel,
+    Revelation,
+    Rumeur,
+    Proces,
+    Chantage,
+    Succession,
+    Alliance,
+    Guerre,
+    Bataille,
+    Trahison,
+    Paix,
+    Famine,
+    Peste,
+    Revolte,
+    Reconciliation,
+    Anoblissement,
+    /// Charges, impôts, arbitrages, tournois : la vie du Haut-Siège.
+    Cour,
+    Otage,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Role {
+    /// Agit : doit être vivant.
+    Acteur,
+    /// Voit la scène : doit être vivant.
+    Temoin,
+    /// Subit.
+    Victime,
+    /// Est mentionné.
+    Evoque,
+}
+
+/// Dans les textes, `{p:3}` désigne une personne, `{l:2}` un lieu, `{m:1}` une maison.
+pub struct Evenement {
+    pub date: Date,
+    pub genre: Genre,
+    pub lieu: Lid,
+    pub titre: String,
+    pub texte: String,
+    pub acteurs: Vec<(Role, Pid)>,
+    pub maisons: BTreeSet<Mid>,
+    pub causes: Vec<Eid>,
+    pub poids: i32,
+}
+
+pub struct Pacte {
+    pub a: Mid,
+    pub b: Mid,
+    pub evt: Eid,
+    pub rompu: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Enjeu {
+    Trone,
+    Terre(Lid),
+}
+
+pub struct Guerre {
+    pub nom: String,
+    pub attaque: Vec<Mid>,
+    pub defense: Vec<Mid>,
+    pub enjeu: Enjeu,
+    pub debut: Date,
+    pub evt: Eid,
+    pub score: i32,
+    pub batailles: Vec<Eid>,
+    /// On ne trahit qu'une fois par guerre.
+    pub traitres: Vec<Mid>,
+    pub finie: bool,
+}
+
+#[derive(Clone, Copy)]
+pub enum Bourse {
+    Lieu(Lid),
+    Maison(Mid),
+    Personne(Pid),
+}
+
+pub struct Config {
+    pub graine: u64,
+    pub annees: i32,
+    pub population: usize,
+}
+
+pub const AN_DEBUT: i32 = 300;
+
+pub struct Monde {
+    pub cfg: Config,
+    pub alea: Alea,
+    /// Hasard réservé aux tournures : changer un texte ne change pas l'histoire.
+    pub verbe: Alea,
+    pub dits: HashMap<&'static str, Vec<usize>>,
+    pub nb_maisons: usize,
+    pub date: Date,
+    pub personnes: Vec<Personne>,
+    pub vivants: Vec<Pid>,
+    /// Index des vivants par lieu et par maison, triés : ils évitent de relire tout le monde à chaque événement.
+    pub par_lieu: Vec<Vec<Pid>>,
+    pub par_maison: Vec<Vec<Pid>>,
+    pub idx_rumeurs: HashMap<Sujet, Cid>,
+    /// Combien de noms circulent pour le meurtre de chaque victime.
+    pub suspects: HashMap<Pid, usize>,
+    /// Enfants dont la naissance est mise en doute.
+    pub contestes: HashSet<Pid>,
+    pub familles: Vec<Famille>,
+    pub maisons: Vec<Maison>,
+    pub lieux: Vec<Lieu>,
+    pub evts: Vec<Evenement>,
+    pub rumeurs: Vec<Rumeur>,
+    pub pactes: Vec<Pacte>,
+    pub guerres: Vec<Guerre>,
+    pub trone: Mid,
+    /// Qui tient les sceaux du Haut-Siège, et depuis quand.
+    pub senechal: Option<(Pid, Date)>,
+    pub or_initial: i64,
+    /// Or sorti des mines : la seule source de monnaie nouvelle.
+    pub or_frappe: i64,
+    pub meteo: i32,
+    pub evt_meteo: Option<Eid>,
+    /// Maisons dont le chef vient de mourir, avec l'événement en cause.
+    pub a_regler: Vec<(Mid, Eid)>,
+}
+
+impl Monde {
+    pub fn vivant(&self, p: Pid) -> bool {
+        self.personnes[p].mort.is_none()
+    }
+    pub fn age(&self, p: Pid) -> i32 {
+        (self.personnes[p].mort.unwrap_or(self.date) - self.personnes[p].naissance).div_euclid(12)
+    }
+    pub fn adulte(&self, p: Pid) -> bool {
+        self.age(p) >= 18
+    }
+    pub fn femme(&self, p: Pid) -> bool {
+        self.personnes[p].sexe == Sexe::F
+    }
+    /// Accord : "né" + e.
+    pub fn e(&self, p: Pid) -> &'static str {
+        if self.femme(p) { "e" } else { "" }
+    }
+    pub fn il(&self, p: Pid) -> &'static str {
+        if self.femme(p) { "elle" } else { "il" }
+    }
+    pub fn nom(&self, p: Pid) -> String {
+        format!("{} {}", self.personnes[p].prenom, self.familles[self.personnes[p].famille].nom)
+    }
+    pub fn nom_maison(&self, m: Mid) -> &str {
+        &self.familles[self.maisons[m].famille].nom
+    }
+    pub fn active(&self, m: Mid) -> bool {
+        self.maisons[m].eteinte.is_none()
+    }
+    pub fn terres(&self, m: Mid) -> Vec<Lid> {
+        (0..self.lieux.len()).filter(|&l| self.lieux[l].proprietaire == m).collect()
+    }
+    pub fn membres(&self, m: Mid) -> Vec<Pid> {
+        self.par_maison[m].clone()
+    }
+    /// Celui qui décide : le régent s'il y en a un, sinon le chef.
+    pub fn decideur(&self, m: Mid) -> Option<Pid> {
+        self.maisons[m].regent.or(self.maisons[m].chef)
+    }
+    /// La maison à qui la personne doit obéissance.
+    pub fn suzerain(&self, p: Pid) -> Mid {
+        self.personnes[p].maison.unwrap_or(self.lieux[self.personnes[p].lieu].proprietaire)
+    }
+    pub fn solde(&self, b: Bourse) -> i64 {
+        match b {
+            Bourse::Lieu(l) => self.lieux[l].or,
+            Bourse::Maison(m) => self.maisons[m].or,
+            Bourse::Personne(p) => self.personnes[p].or,
+        }
+    }
+    fn crediter(&mut self, b: Bourse, n: i64) {
+        match b {
+            Bourse::Lieu(l) => self.lieux[l].or += n,
+            Bourse::Maison(m) => self.maisons[m].or += n,
+            Bourse::Personne(p) => self.personnes[p].or += n,
+        }
+    }
+    /// Tout l'or du jeu passe par ici : rien ne se crée, rien ne se perd.
+    pub fn payer(&mut self, de: Bourse, a: Bourse, montant: i64) -> i64 {
+        let n = montant.min(self.solde(de)).max(0);
+        self.crediter(de, -n);
+        self.crediter(a, n);
+        n
+    }
+    pub fn or_total(&self) -> i64 {
+        self.lieux.iter().map(|l| l.or).sum::<i64>()
+            + self.maisons.iter().map(|m| m.or).sum::<i64>()
+            + self.personnes.iter().map(|p| p.or).sum::<i64>()
+    }
+
+    pub fn placer(&mut self, p: Pid, l: Lid) {
+        let avant = std::mem::replace(&mut self.personnes[p].lieu, l);
+        oter(&mut self.par_lieu[avant], p);
+        mettre(&mut self.par_lieu[l], p);
+    }
+    pub fn affilier(&mut self, p: Pid, m: Option<Mid>) {
+        if let Some(a) = std::mem::replace(&mut self.personnes[p].maison, m) { oter(&mut self.par_maison[a], p); }
+        if let Some(m) = m { mettre(&mut self.par_maison[m], p); }
+    }
+
+    /// Toute la parenté vivante de p, sans relire le monde entier. Équivaut à filtrer sur `proche`.
+    pub fn parente(&self, p: Pid) -> Vec<Pid> {
+        let pa = self.parents(p);
+        let ga: Vec<Pid> = pa.iter().flat_map(|&x| self.parents(x)).collect();
+        let mut v = self.personnes[p].unions.clone();
+        let enfants = |x: &Pid| self.personnes[*x].enfants.iter().copied();
+        v.extend(&pa);
+        v.extend(&ga);
+        let fratrie: Vec<Pid> = pa.iter().flat_map(enfants).collect();
+        let oncles: Vec<Pid> = ga.iter().flat_map(enfants).collect();
+        let les_miens: Vec<Pid> = enfants(&p).collect();
+        for groupe in [&fratrie, &oncles, &les_miens] {
+            v.extend(groupe);
+            v.extend(groupe.iter().flat_map(enfants));
+        }
+        v.retain(|&x| x != p && self.vivant(x));
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
+    pub fn nobles(&self) -> Vec<Pid> {
+        let mut v: Vec<Pid> = self.par_maison.iter().flatten().copied().collect();
+        v.sort_unstable();
+        v
+    }
+
+    pub fn parents(&self, p: Pid) -> Vec<Pid> {
+        let q = &self.personnes[p];
+        q.pere.into_iter().chain(q.mere).collect()
+    }
+    /// 3 : enfant, parent ou conjoint. 2 : fratrie. 1 : cousinage proche ou grands-parents. 0 : rien.
+    pub fn proche(&self, a: Pid, b: Pid) -> i32 {
+        if a == b {
+            return 0;
+        }
+        // Appelé des millions de fois : pas d'allocation ici.
+        let deux = |x: Pid| [self.personnes[x].pere, self.personnes[x].mere];
+        let quatre = |v: [Option<Pid>; 2]| {
+            let f = |x: Option<Pid>| x.map_or([None, None], deux);
+            let ([c, d], [e, f]) = (f(v[0]), f(v[1]));
+            [c, d, e, f]
+        };
+        let commun = |u: &[Option<Pid>], v: &[Option<Pid>]| u.iter().any(|x| x.is_some() && v.contains(x));
+        let (pa, pb) = (deux(a), deux(b));
+        if self.personnes[a].unions.contains(&b) || pa.contains(&Some(b)) || pb.contains(&Some(a)) {
+            return 3;
+        }
+        if commun(&pa, &pb) {
+            return 2;
+        }
+        let (ga, gb) = (quatre(pa), quatre(pb));
+        if ga.contains(&Some(b)) || gb.contains(&Some(a)) || commun(&ga, &gb) || commun(&ga, &pb) || commun(&gb, &pa) {
+            return 1;
+        }
+        0
+    }
+
+    /// Poids d'un souvenir aujourd'hui. Il s'use, mais lentement : la moitié en quarante ans.
+    pub fn poids_actuel(&self, s: &Souvenir) -> i32 {
+        let ans = (self.date - s.date) / 12;
+        s.poids * (80 - ans).max(10) / 80
+    }
+
+    /// Ce que `a` pense de `b`, de -200 à 200.
+    pub fn opinion(&self, a: Pid, b: Pid) -> i32 {
+        if a == b {
+            return 100;
+        }
+        let (pa, pb) = (&self.personnes[a], &self.personnes[b]);
+        let mut o = match self.proche(a, b) { 3 => 45, 2 => 25, 1 => 10, _ => 0 };
+        if pa.maison.is_some() && pa.maison == pb.maison {
+            o += 10;
+        }
+        if pa.amour == Some(b) {
+            o += 60;
+        }
+        o += (pb.traits.compassion - 50) / 5 + (pb.traits.honneur - 50) / 6;
+        o -= (pa.traits.piete - pb.traits.piete).abs() / 10;
+        if pb.don == Don::Connu {
+            o -= pa.traits.piete / 4;
+        }
+        for s in &pa.souvenirs {
+            if s.cible == b {
+                o += self.poids_actuel(s);
+            } else if pb.maison.is_some() && self.personnes[s.cible].maison == pb.maison
+                && pa.maison != pb.maison
+            {
+                // La faute d'un seul rejaillit sur tout son sang.
+                o += self.poids_actuel(s) / 4;
+            }
+        }
+        o.clamp(-200, 200)
+    }
+
+    pub fn pacte(&self, a: Mid, b: Mid) -> Option<Eid> {
+        self.pactes.iter()
+            .find(|p| !p.rompu && ((p.a == a && p.b == b) || (p.a == b && p.b == a)))
+            .map(|p| p.evt)
+    }
+    pub fn en_guerre(&self, m: Mid) -> bool {
+        self.guerres.iter().any(|g| !g.finie && (g.attaque.contains(&m) || g.defense.contains(&m)))
+    }
+}
+
+pub fn oter(v: &mut Vec<Pid>, p: Pid) {
+    if let Ok(i) = v.binary_search(&p) { v.remove(i); }
+}
+pub fn mettre(v: &mut Vec<Pid>, p: Pid) {
+    if let Err(i) = v.binary_search(&p) { v.insert(i, p); }
+}
+
+/// "de Valdombre", "d'Orval".
+pub fn de(nom: &str) -> String {
+    match nom.chars().next() {
+        // "d'Yvain", mais "de Yolande".
+        Some(c) if "AEIOUYÉÈÊÂÎÔ".contains(c) && !nom.starts_with("Yo") => format!("d'{nom}"),
+        _ => format!("de {nom}"),
+    }
+}

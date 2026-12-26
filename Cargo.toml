@@ -1,0 +1,19 @@
+[package]
+name = "chronique"
+version = "0.2.0"
+edition = "2021"
+description = "Un monde médiéval simulé, raconté en markdown"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+
+[features]
+default = ["sqlite"]
+# Sans cette option, le programme n'a plus aucune dépendance.
+sqlite = ["dep:rusqlite"]
+
+[profile.release]
+opt-level = 3
+
+[profile.test]
+opt-level = 2
