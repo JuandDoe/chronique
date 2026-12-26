@@ -432,7 +432,7 @@ impl Monde {
         if !juge {
             let tc = self.personnes[c].traits;
             if t.honneur > 45 && self.age(c) < 65 && tc.armes > 25 {
-                if tc.courage < 40 && tc.armes < t.armes && self.alea.pct(50) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
+                if tc.courage < 40 && tc.armes < t.armes && self.alea.pct(75) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             } else { self.assassiner(p, c, motif, causes); }
         }
         // Rien n'a pu se faire ce mois-ci.

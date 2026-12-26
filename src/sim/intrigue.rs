@@ -201,13 +201,13 @@ impl Monde {
         // Face à face.
         if t.honneur > 50 && t.armes + t.courage > 105 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
             let tc = self.personnes[c].traits;
-            if tc.courage < 40 && tc.armes < t.armes && self.alea.pct(60) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
+            if tc.courage < 45 && tc.armes < t.armes && self.alea.pct(75) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             return true;
         }
         if !self.adulte(c) { return false; }
         // Tuer reste l'exception : il faut beaucoup de haine et peu de scrupules.
         let haine = -self.poids_actuel(s);
-        if haine < 60 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(12) {
+        if haine < 60 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(20) {
             if mp.is_none() && t.courage < 58 && self.alea.pct(35) && self.louer_des_poings(p, c, &causes) { return true; }
             return self.demander_raison(p, c, s, causes);
         }
@@ -258,8 +258,8 @@ impl Monde {
         let e = self.evt(Genre::Affront, l, 16 + self.rang(p).max(self.rang(c)) * 6, format!("{} refuse le duel", tp(c)), format!("{motif} {t}"), &[(Role::Acteur, p), (Role::Acteur, c)], &causes);
         self.reputer(c, Renom::Lache, 75, e);
         self.retenir(c, p, -26, e, "un défi lancé devant tous".into());
-        // La honte de l'autre console un peu.
-        for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids = x.poids * 2 / 3; }
+        // La honte de l'autre console à moitié.
+        for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids = x.poids / 2; }
     }
 
     pub(super) fn duel(&mut self, p: Pid, c: Pid, motif: String, mut causes: Vec<Eid>) {

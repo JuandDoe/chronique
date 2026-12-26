@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 16616846372423119552), (10, 500, 17127342690219893235), (7, 2000, 6130396779391345933)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 7074282441383094128), (10, 500, 13999142419853300315), (7, 2000, 6345497825558138859)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -425,4 +425,19 @@ fn les_betes_ont_leur_histoire() {
     eprintln!("morts, bêtes nommées, abattues, belles chasses : {v:?}");
     let s: [usize; 4] = v.iter().fold([0; 4], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     assert!((80..=600).contains(&s[0]) && s[1] >= 5 && s[2] > 80 && s[3] > 50, "{s:?}");
+}
+
+/// La neige isole des villages, le froid tue, et quelqu'un passe quand même. Le manteau s'achète.
+#[test]
+fn l_hiver_a_ses_histoires() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        let c = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
+        let couverts = w.vivants.iter().filter(|&&p| w.adulte(p) && w.personnes[p].manteau).count() * 100 / w.vivants.iter().filter(|&&p| w.adulte(p)).count();
+        [c(" du monde"), c("Le froid emporte"), c("ouvre sa porte à"), c("passe la neige pour"), c("s'enfonce dans la neige"), couverts]
+    })).collect();
+    let v: Vec<[usize; 6]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("villages isolés, morts de froid, portes ouvertes, neiges forcées, neiges fatales, manteaux sur cent : {v:?}");
+    let s: [usize; 6] = v.iter().fold([0; 6], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    assert!((1000..=4500).contains(&s[0]) && (50..=900).contains(&s[1]) && s[2] > 30 && s[3] > 5 && s[4] > 2 && (250..=800).contains(&s[5]), "{s:?}");
 }

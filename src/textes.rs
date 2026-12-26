@@ -462,6 +462,13 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "retour_dur" => &["<a> a compté les jours chez <b>. À dix-huit ans, <il> rentre, et ne dit rien de ce qu'<il> a vu.", "On rend <a> aux siens. <Il> connaît désormais chaque porte de la maison <db>, et chaque humiliation."],
         "sang_faux" => &["<a> le dit tout haut, en pleine salle : <b> n'est pas l'enfant de son père.", "« Il n'a pas ses yeux. » <a> parle de <b>, et tout le monde a entendu.", "<a> demande qu'on ouvre le registre des naissances, à la page <db>."],
         "ligue" => &["<a> n'est pas seul<e> : <qui> lèvent aussi leurs bannières contre le Haut-Siège.", "D'autres attendaient ce signal : <qui> rejoignent <a>."],
+        "succombe" => &["<a> a marché trois jours avec sa blessure. Le quatrième, <il> s'est couché<e>.", "On croyait <a> tiré<e> d'affaire. La plaie, elle, n'avait rien oublié."],
+        // L'hiver.
+        "neige_ferme" => &["Un matin, <l> n'a plus de route. La neige monte aux fenêtres.", "Le dernier marchand est parti hier. Personne d'autre ne quittera <l> avant le dégel.", "On ouvre les portes par le haut. <Al>, on compte les bûches, puis les sacs."],
+        "mort_froid" => &["On trouve <a> au matin, assis<e> près d'un feu éteint.", "<a> avait vendu son manteau. La nuit a fait le reste.", "Le bois manque <al>. <A> n'a rien demandé à personne.", "<a> s'est endormi<e> dehors. Il y a du givre sur ses cils."],
+        "feu_partage" => &["<a> entend tousser derrière la cloison, et pousse une paillasse près du feu. <b> y passe l'hiver.", "« Chez moi, il y a du bois. » <b> suit <a> sans discuter.", "<a> coupe sa couverture en deux. <b> garde la plus grande moitié."],
+        "neige_forcee" => &["<a> charge un traîneau : <b> est là-haut, et c'est <lien>. Trois jours plus tard, on entend une cloche <al>.", "Personne ne voulait essayer. <a> creuse la route à la pelle, pour <b>. Les autres suivent dans sa trace."],
+        "neige_fatale" => &["<a> part à pied rejoindre <b>, <lien>. La neige recouvre ses pas avant midi.", "« Je connais le chemin. » <a> le connaissait en été. <b> ne saura qu'au dégel."],
         // Les bêtes : <bete> vaut « les loups », « un ours », ou leur nom.
         "loups_tuent" => &["On retrouve le manteau <da> dans les ronces, et rien d'autre. Des traces, partout autour.", "<a> cherchait une brebis <al>. On n'a retrouvé que la brebis.", "Au matin, le chien rentre sans <a>. Il ne veut plus quitter le seuil."],
         "loups_mordent" => &["<A> court, tombe, court encore. <Il> referme la porte sur un museau.", "<a> passe la nuit dans un arbre, à compter les yeux au-dessous.", "<a> rentre <al> la jambe ouverte, et n'a plus de voix d'avoir crié."],

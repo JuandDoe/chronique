@@ -59,6 +59,7 @@ impl Bulle {
         let Some(j) = self.indice(q).filter(|_| self.bande.contains(&q)) else { return };
         let mut recu = vec![];
         for n in (0..self.sac.len()).rev() {
+            if self.sac[n] == Objet::Manteau { if !self.w.personnes[q].manteau { self.w.personnes[q].manteau = true; recu.push(self.sac.remove(n).nom()); } continue; }
             let c = &mut self.corps[j];
             let vieux = match self.sac[n] {
                 Objet::Arme(a) if a.vaut() > c.arme.vaut() => Objet::Arme(std::mem::replace(&mut c.arme, a)),
@@ -88,7 +89,7 @@ impl Bulle {
         // À force de partager le feu, on devient amis, ou l'on ne se supporte plus.
         for (n, &a) in self.bande.clone().iter().enumerate() { for &b in &self.bande.clone()[n + 1..] {
             let entente = self.w.opinion(a, b).min(self.w.opinion(b, a));
-            if entente > 5 && self.alea.pct(12) { if self.w.fraterniser(a, b) { let t = format!("{} et {} ne se quittent plus.", self.w.nom(a), self.w.nom(b)); self.noter(t); } }
+            if entente > 2 && self.alea.pct(15) { if self.w.fraterniser(a, b) { let t = format!("{} et {} ne se quittent plus.", self.w.nom(a), self.w.nom(b)); self.noter(t); } }
             else if entente < -8 && self.comptoir.is_none() && self.alea.pct(35) {
                 let (na, nb) = (self.w.nom(a), self.w.nom(b));
                 self.proposer(format!("{na} et {nb} en viennent aux mains"), "Ils attendent que tu tranches.".into(), vec![(format!("donner raison à {na}"), 0, Offre::Trancher(a, b)), (format!("donner raison à {nb}"), 0, Offre::Trancher(b, a)), ("les renvoyer dos à dos".into(), 0, Offre::Separer(a, b))]);

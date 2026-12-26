@@ -7,6 +7,7 @@ pub(crate) mod commerce;
 mod fiancailles;
 mod genese;
 pub(crate) mod hameau;
+pub(crate) mod hiver;
 mod intrigue;
 mod haut_siege;
 mod hors_la_loi;
@@ -129,6 +130,7 @@ impl Monde {
         self.vie_des_marches();
         self.vie_des_petites_gens();
         self.vie_des_bandes();
+        self.vie_de_l_hiver();
         self.vie_des_betes();
         self.vie_des_geoles();
         self.traquer();

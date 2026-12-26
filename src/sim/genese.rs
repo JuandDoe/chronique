@@ -76,7 +76,7 @@ impl Monde {
             self.lieux.push(Lieu {
                 nom: nom.to_string(), terrain, x, y, voisins: vec![], proprietaire: 0,
                 fertilite: f, fertilite_base: f, peuple, grenier: peuple / 2, or: peuple / 4,
-                mine: false, colere: 10, malheur: None, ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
+                mine: false, colere: 10, malheur: None, neige: None, ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
             });
         }
         for i in 0..n {
@@ -217,7 +217,7 @@ impl Monde {
         self.personnes.push(Personne {
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
-            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 4], membres: [Moignon::Entier; 4], terres: 0, cache: 0, mule: false, serment: None, venu: None,
+            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 4], membres: [Moignon::Entier; 4], terres: 0, cache: 0, mule: false, manteau: false, serment: None, venu: None,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
             croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,

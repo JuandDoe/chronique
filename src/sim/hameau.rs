@@ -75,7 +75,7 @@ impl Monde {
         self.par_lieu.push(vec![]);
         self.lieux.push(Lieu {
             nom, terrain, x, y, voisins: vec![de, vers], proprietaire, fertilite, fertilite_base: fertilite, peuple: 1, grenier: 6, or: 0,
-            mine: false, colere: 0, malheur: None, ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
+            mine: false, colere: 0, malheur: None, neige: None, ancien: None, ouvrages: vec![], evts: vec![], hameau: None,
         });
         let t = self.dire("hameau_fonde", Scene { a: Some(p), l: Some(l), mots: &[("m", tm(proprietaire))], ..Default::default() });
         let causes: Vec<Eid> = self.dernier_evt(p, Genre::Fondation).into_iter().collect();

@@ -221,7 +221,7 @@ impl Bulle {
         let n = self.w.prix_de_sa_tete(self.moi);
         if n < AFFICHE || self.w.lieux[self.lieu].hameau.is_some() { return; }
         let h = self.heure().0;
-        let chance = ((20 + n as i32).min(75) - self.w.savoir(self.moi, Savoir::Discretion) / 3).max(5) / if (7..20).contains(&h) { 1 } else { 4 };
+        let chance = ((20 + n as i32).min(75) - self.w.savoir(self.moi, Savoir::Discretion) / 3).max(5) / if (7..20).contains(&h) { 1 } else { 4 } * self.visibilite() / 100;
         if !self.alea.pct(chance) { return; }
         let e = self.w.tete_de(self.moi).map_or(0, |t| t.evt);
         self.noter("Un garde te regarde deux fois.".into());

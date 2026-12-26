@@ -25,7 +25,7 @@ impl Monde {
             // Les greniers décident.
             let plein = x.grenier * 100 / x.peuple.max(1);
             let p = (8 - plein.clamp(0, 100) * 6 / 100).max(2);
-            if recent(Genre::Famine, 12) { p + 4 } else { p }
+            p + if recent(Genre::Famine, 12) { 4 } else { 0 } + if self.isole(l) { 3 } else { 0 }
         } else {
             let loin = self.lieux.iter().filter(|y| y.hameau.is_none() && y.terrain == d.pays()).map(|y| (((y.x - x.x).pow(2) + (y.y - x.y).pow(2)) as u32).isqrt() as i64).min().unwrap_or(300);
             // Les saisons et les modes : chaque lieu, chaque année, un peu autrement.

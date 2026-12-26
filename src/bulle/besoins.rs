@@ -5,14 +5,15 @@ use super::*;
 const SAC: usize = 5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Objet { Arme(Arme), Armure(Armure) }
+pub enum Objet { Arme(Arme), Armure(Armure), Manteau }
 
 impl Objet {
-    pub fn nom(self) -> &'static str { match self { Objet::Arme(a) => a.nom(), Objet::Armure(a) => a.nom() } }
+    pub fn nom(self) -> &'static str { match self { Objet::Arme(a) => a.nom(), Objet::Armure(a) => a.nom(), Objet::Manteau => "manteau fourré" } }
     pub(super) fn prix(self) -> i64 {
         match self {
             Objet::Arme(a) => match a { Arme::Poings => 0, Arme::Gourdin => 3, Arme::Couteau => 8, Arme::Fourche => 12, Arme::Marteau => 15, Arme::Epee => 45 },
             Objet::Armure(a) => match a { Armure::Rien => 0, Armure::Cuir => 22, Armure::Mailles => 75 },
+            Objet::Manteau => crate::sim::hiver::MANTEAU,
         }
     }
 }
@@ -152,7 +153,7 @@ impl Bulle {
                 for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Arme(a).prix(), Offre::Acheter(Objet::Arme(a)))); } }
                 v.push(("travailler au soufflet, une pièce toutes les deux heures".into(), 0, Offre::Forger));
             }
-            Usage::Atelier => { v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false))); for a in [Armure::Cuir, Armure::Mailles] { if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); } } },
+            Usage::Atelier => { if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) { v.push(("acheter : un manteau fourré".into(), Objet::Manteau.prix(), Offre::Acheter(Objet::Manteau))); } v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false))); for a in [Armure::Cuir, Armure::Mailles] { if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); } } },
             Usage::Chapelle => {
                 v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner));
                 if or == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
@@ -215,9 +216,11 @@ impl Bulle {
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),
             Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),
             Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}
+            Offre::Acheter(Objet::Manteau) if self.w.personnes[moi].manteau => if !self.ranger(Objet::Manteau) { self.w.payer(ici, Bourse::Personne(moi), k.prix); self.noter("Ton sac est plein.".into()); },
+            Offre::Acheter(Objet::Manteau) => { self.w.personnes[moi].manteau = true; self.noter("Il pèse, il gratte, et il tient chaud.".into()); }
             Offre::Acheter(o) => {
                 let c = &mut self.corps[i];
-                let vieux = match o { Objet::Arme(a) => Objet::Arme(std::mem::replace(&mut c.arme, a)), Objet::Armure(a) => Objet::Armure(std::mem::replace(&mut c.armure, a)) };
+                let vieux = match o { Objet::Arme(a) => Objet::Arme(std::mem::replace(&mut c.arme, a)), Objet::Armure(a) => Objet::Armure(std::mem::replace(&mut c.armure, a)), Objet::Manteau => return };
                 self.ranger(vieux);
                 self.noter(format!("Tu portes maintenant : {}.", o.nom()));
             }

@@ -211,3 +211,13 @@ impl Monde {
         self.projets.retain(|k| k.qui != p);
     }
 }
+
+impl Monde {
+    /// p meurt de plaies dont plus personne ne répond.
+    pub(crate) fn succomber(&mut self, p: Pid, l: Lid) {
+        let t = self.dire("succombe", Scene { a: Some(p), l: Some(l), ..Default::default() });
+        let e = self.evt(Genre::Mort, l, [9, 12, 26, 44, 50][self.rang(p) as usize], format!("{} succombe à ses blessures", tp(p)), t, &[(Role::Victime, p)], &[]);
+        let cs = if self.femme(p) { "morte de ses blessures" } else { "mort de ses blessures" };
+        self.mourir(p, cs.into(), e);
+    }
+}

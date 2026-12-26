@@ -53,7 +53,7 @@ impl Bulle {
         for v in perdus { self.trepasser(v); }
         let mut avec = vec![];
         for mut c in take(&mut self.corps) {
-            if self.guide(c.qui) { (c.combat, c.cible, c.fait, c.dedans) = (Combat::paix(), None, Fait::Attend, None); c.chemin.clear(); avec.push(c); }
+            if self.guide(c.qui) { (c.combat, c.cible, c.fait, c.dedans) = (c.combat.apaise(), None, Fait::Attend, None); c.chemin.clear(); avec.push(c); }
             else { self.se_souvenir(&c); }
         }
         self.querelles.retain(|q| suiveurs.iter().any(|p| q.a.contains(p) || q.b.contains(p)));
@@ -89,6 +89,7 @@ impl Bulle {
         for _ in 0..heures {
             self.tic += HEURE - self.tic % HEURE;
             if self.tic % JOUR == 3 * HEURE { self.mois(); }
+            self.grelotter();
             for c in avec.iter_mut() { c.sante.guerir(2); }
         }
     }
@@ -210,7 +211,8 @@ impl Bulle {
             0..35 => {
                 let l = piste.unwrap_or(if self.alea.pct(50) { de } else { vers });
                 // À couvert, à quelques pas de la route.
-                let (dx, dy) = (self.alea.i32(6, 10), self.alea.i32(6, 10));
+                let loin = if self.visibilite() < 60 { 4 } else { 6 };
+                let (dx, dy) = (self.alea.i32(loin, loin + 4), self.alea.i32(loin, loin + 4));
                 self.piller(l, Some((milieu.0 + dx, milieu.1 + dy)));
             }
             35..60 => self.trouver_un_blesse(de, vers, milieu),

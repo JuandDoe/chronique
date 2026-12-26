@@ -334,7 +334,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (13, 16457248805049263518);
+    const TEMOIN: (u32, u64) = (13, 3085302652526588136);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -422,7 +422,8 @@ fn on_est_poursuivi_et_les_blessures_restent() {
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let (vers, bout) = b.plan.sorties[b.moi % b.plan.sorties.len()];
-        let q = b.corps.iter().filter(|c| c.dedans.is_none() && c.qui != b.moi && b.w.adulte(c.qui)).max_by_key(|c| (b.w.personnes[c.qui].traits.courage, c.qui)).unwrap().qui;
+        // Par gros temps, personne dehors.
+        let Some(q) = b.corps.iter().filter(|c| c.dedans.is_none() && c.qui != b.moi && b.w.adulte(c.qui)).max_by_key(|c| (b.w.personnes[c.qui].traits.courage, c.qui)).map(|c| c.qui) else { continue };
         let moi = b.moi;
         b.w.personnes[moi].traits.armes = 60;
         b.ordonner(Ordre::Attaquer(q));
@@ -479,9 +480,12 @@ fn on_travaille_on_mange_on_s_equipe() {
     assert!(commander(&mut b, Usage::Forge, "épée") && b.corps_de(moi).unwrap().arme == Arme::Epee);
     assert!(commander(&mut b, Usage::Atelier, "mailles") && b.corps_de(moi).unwrap().armure == Armure::Mailles);
     assert!(!commander(&mut b, Usage::Forge, "épée"), "on ne rachète pas ce qu'on a");
+    assert!(commander(&mut b, Usage::Atelier, "manteau") && b.w.personnes[moi].manteau);
     b.sac = vec![Objet::Arme(Arme::Marteau)];
     assert!(commander(&mut b, Usage::Atelier, "vendre") && b.sac.is_empty());
-    while b.heure().0 != 21 { b.tic(); }
+    // Des brigands passent parfois : on paie, et l'on garde de quoi dormir.
+    while b.heure().0 != 21 { if b.exigence().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
+    for m in 0..b.w.maisons.len() { let n = 20 - b.w.personnes[moi].or; b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n.max(0)); }
     let jour = b.tic / JOUR;
     assert!(commander(&mut b, Usage::Taverne, "dormir") && b.heure().0 == 7 && b.tic / JOUR == jour + 1);
     assert_eq!(b.w.or_total(), total + b.w.or_frappe - (total - b.w.or_initial));
@@ -1199,7 +1203,7 @@ fn on_passe_hors_la_loi() {
 /// On apprend en faisant : le soufflet, une leçon, puis une épée tirée de deux ballots de fer.
 #[test]
 fn un_metier_s_apprend() {
-    let fils: Vec<_> = (1..=6).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let jouer = || {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -1277,7 +1281,7 @@ fn du_grain_au_pire_moment() {
 #[test]
 fn on_passe_la_porte() {
     let (mut vus, mut coups, mut forcees, mut surpris) = (0, 0, 0, 0);
-    for g in 1..=8 {
+    for g in 1..=16 {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -1375,4 +1379,43 @@ fn les_betes_rodent_et_se_chassent() {
     let s: [u32; 7] = v.iter().fold([0; 7], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("bêtes : sur la route, au village, tuées, peaux, chutes, morts, meutes en fuite : {s:?}");
     assert!(s.iter().all(|&n| n > 0));
+}
+
+/// Le ciel change, la neige ralentit, et le froid prend ceux qui partent sans manteau. Un manteau change tout.
+#[test]
+fn l_hiver_mord() {
+    let fils: Vec<_> = (1..=16).flat_map(|g| [false, true].map(|couvert| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (mut n, mut ciels, mut or) = ([0u32; 5], std::collections::BTreeSet::new(), false);
+        for t in 0..JOUR * 18 {
+            let moi = b.moi;
+            ciels.insert(b.ciel().nom());
+            if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); or = false; }
+            else if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap_or_else(|| panic!("graine {g} tic {} {:?}", b.tic, b.journal.iter().rev().take(6).collect::<Vec<_>>())).en_combat() {
+                b.w.personnes[moi].traits.armes = 90;
+                if !or { or = true; if b.w.lieux[b.lieu].or > 20 { let l = b.lieu; b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), 14); } }
+                let manteau = b.w.personnes[moi].manteau;
+                if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
+                else if let Some(k) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|k| k.mots.contains("manteau"))).filter(|_| couvert && !manteau) { b.ordonner(Ordre::Choisir(k)); if b.w.personnes[moi].manteau { n[3] += 1; } }
+                else if couvert && !manteau && b.route.is_none() && t % 1200 == 0 && (9..17).contains(&b.heure().0) && b.w.personnes[moi].or >= 9 { let v = batiment(&b, Usage::Atelier); b.ordonner(Ordre::Entrer(v)); }
+                else if b.comptoir.is_some() || t % 1200 >= 600 || manteau || !couvert {
+                    let s = match b.route { Some((_, v)) => b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1, None => b.plan.sorties[(t / JOUR) as usize % b.plan.sorties.len()].1 };
+                    b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE));
+                }
+            }
+            b.tic();
+        }
+        let j = |m: &str| b.journal.iter().filter(|j| j.1.contains(m)).count() as u32;
+        (n[0], n[1], n[2]) = (j("ne sens plus tes doigts"), j("Juste une minute"), j("Le froid t'a pris"));
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+        for e in &w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        (couvert, n, ciels)
+    }))).collect();
+    let (mut s, mut ciels) = ([[0u32; 5]; 2], std::collections::BTreeSet::new());
+    for f in fils { let (c, n, k) = f.join().unwrap(); for i in 0..5 { s[c as usize][i] += n[i]; } ciels.extend(k); }
+    eprintln!("transi, écroulé, mort de froid, manteaux : sans {:?}, avec {:?} ; ciels : {ciels:?}", s[0], s[1]);
+    assert!(s[0][0] > 5 && s[0][1] > 0 && s[0][2] > 0 && s[1][3] > 0 && s[1][0] < s[0][0] && ciels.len() == 5);
 }

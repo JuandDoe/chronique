@@ -2,6 +2,7 @@
 
 mod betes;
 mod carte;
+mod ciel;
 mod peinture;
 mod sauvegarde;
 
@@ -139,9 +140,9 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
-        .add_systems(Startup, (preparer, betes::preparer))
+        .add_systems(Startup, (preparer, betes::preparer, ciel::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir).chain(), dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, ciel::tomber, ciel::voiler).chain(), dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
@@ -197,23 +198,25 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
 
 /// Le sol, les lampes et les écriteaux de l'endroit où l'on arrive.
 #[allow(clippy::too_many_arguments)]
-fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: ResMut<Assets<Image>>, mut vue: Local<Option<u32>>, decor: Query<Entity, With<Decor>>, mut la: ResMut<Presents>, mut cam: Single<&mut Transform, With<Camera2d>>, mut fenetre: Single<&mut Window, With<PrimaryWindow>>) {
-    if *vue == Some(p.b.scene) { return; }
-    *vue = Some(p.b.scene);
+fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: ResMut<Assets<Image>>, mut vue: Local<Option<(u32, bool)>>, decor: Query<Entity, With<Decor>>, mut la: ResMut<Presents>, mut cam: Single<&mut Transform, With<Camera2d>>, mut fenetre: Single<&mut Window, With<PrimaryWindow>>) {
+    let neige = p.b.enneige();
+    if *vue == Some((p.b.scene, neige)) { return; }
+    // Quand la neige tombe ou fond, on repeint ; on ne change pas d'endroit pour autant.
+    let ailleurs = vue.is_none_or(|v| v.0 != p.b.scene);
+    *vue = Some((p.b.scene, neige));
     for e in &decor { c.entity(e).despawn(); }
     // Les silhouettes aussi : personne ne doit glisser d'un lieu à l'autre.
-    for (_, e) in la.0.drain() { c.entity(e).despawn(); }
-    (p.choisi, p.suivre) = (None, true);
+    if ailleurs { for (_, e) in la.0.drain() { c.entity(e).despawn(); } (p.choisi, p.suivre) = (None, true); }
     let b = &p.b;
     let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
-    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
+    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige)), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
     // Les lampes, devant les portes.
     let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
     for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !matches!(t.usage, Usage::Atelier | Usage::Grenier)) {
         c.spawn((Decor, Lueur(n), Sprite { image: f.halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
     for (n, t) in b.plan.batiments.iter().enumerate() {
-        let (image, ou, taille) = peinture::couvrir(t, [m.red, m.green, m.blue]);
+        let (image, ou, taille) = peinture::couvrir(t, [m.red, m.green, m.blue], neige);
         let ou = ecran((ou.x * CASE as f32) as i32, (ou.y * CASE as f32) as i32);
         c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0))));
         // Le feu qui éclaire la pièce, une fois le toit levé.
@@ -234,7 +237,7 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
         let (ancre, ecart) = if v.x.abs() > v.y.abs() { (if v.x > 0.0 { Anchor::BOTTOM_RIGHT } else { Anchor::BOTTOM_LEFT }, Vec2::Y) } else { (if v.y > 0.0 { Anchor::TOP_LEFT } else { Anchor::BOTTOM_LEFT }, Vec2::X) };
         c.spawn((Decor, Text2d::new(format!("vers {}", b.w.lieux[l].nom)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgb(0.97, 0.92, 0.78)), ancre, Transform::from_translation((v * 0.985 + ecart * 2.6 * METRE).extend(62.0)).with_scale(Vec3::splat(0.45))));
     }
-    if let Some(k) = b.corps_de(b.mene) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
+    if let Some(k) = b.corps_de(b.mene).filter(|_| ailleurs) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
     fenetre.title = format!("Chronique — {}", b.endroit());
 }
 
@@ -553,7 +556,7 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
                 }).collect();
                 let promis: String = b.promesses().iter().map(|t| format!("\n— {t}")).collect();
                 let lignes = b.forces().map_or(String::new(), |(n, e)| format!("\nDebout : {n} avec toi, {e} en face"));
-                format!("{}\n{h} h {m:02}   {}\n{allure}{}{lignes}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
+                format!("{}\n{h} h {m:02}   {}\n{}\n{allure}{}{lignes}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), b.ciel().nom(), coffre.etat(b))
             }
             Ecrit::Menu => match (&coffre.menu, p.page) {
                 (Some(m), _) => m.clone(),

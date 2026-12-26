@@ -5,7 +5,8 @@ use super::*;
 const LECON: i64 = 6;
 
 /// Ce qu'on peut fabriquer : l'objet, avec quoi, combien, et ce qu'il faut savoir.
-const OUVRAGES: [(Objet, Denree, i64, i32); 5] = [
+const OUVRAGES: [(Objet, Denree, i64, i32); 6] = [
+    (Objet::Manteau, Denree::Fourrures, 1, 0),
     (Objet::Arme(Arme::Couteau), Denree::Fer, 1, 15), (Objet::Arme(Arme::Marteau), Denree::Fer, 1, 30), (Objet::Armure(Armure::Cuir), Denree::Fourrures, 2, 30),
     (Objet::Arme(Arme::Epee), Denree::Fer, 2, 50), (Objet::Armure(Armure::Mailles), Denree::Fer, 4, 70),
 ];
@@ -82,6 +83,7 @@ impl Bulle {
 
     /// Porte o si c'est mieux que ce qu'on a, et range l'ancien.
     fn prendre_en_main(&mut self, o: Objet) -> bool {
+        if o == Objet::Manteau && !self.w.personnes[self.moi].manteau { self.w.personnes[self.moi].manteau = true; return true; }
         let Some(i) = self.indice(self.moi) else { return false };
         let c = &mut self.corps[i];
         let vieux = match o {

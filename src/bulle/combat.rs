@@ -176,6 +176,8 @@ pub(super) struct Combat {
 
 impl Combat {
     pub(super) fn paix() -> Combat { Combat { contre: None, bete: None, mordu: None, acharne: false, contact: 0, fuit: 0, prochain: 0, frappe: None, tache: None, geste: 0, dernier: None, acheve: false, lecons: 0 } }
+    /// Le calme revient, mais on sait encore de qui viennent les plaies.
+    pub(super) fn apaise(&self) -> Combat { Combat { mordu: self.mordu, dernier: self.dernier, acheve: self.acheve, lecons: self.lecons, ..Combat::paix() } }
 }
 
 impl Corps {
@@ -542,12 +544,16 @@ impl Bulle {
 
     pub(super) fn trepasser(&mut self, v: Pid) {
         let Some(j) = self.indice(v) else { return };
-        let temoins: Vec<Pid> = self.proches(j, 18 * CASE).into_iter().filter(|&k| !self.sonne(k) && self.w.age(self.corps[k].qui) >= 12).map(|k| self.corps[k].qui).collect();
+        let temoins: Vec<Pid> = self.proches(j, 18 * self.visibilite()).into_iter().filter(|&k| !self.sonne(k) && self.w.age(self.corps[k].qui) >= 12).map(|k| self.corps[k].qui).collect();
         let c = self.corps.remove(j);
         self.depouilles.push(Depouille { qui: v, x: c.x, y: c.y, cap: c.cap, arme: c.arme });
-        // Sans coup, pas de blessure : il y a toujours quelqu'un au bout.
-        let Some(x) = c.combat.dernier else {
-            let Some((espece, meute)) = c.combat.mordu else { return };
+        // Il y a presque toujours quelqu'un au bout : un homme, une bête, ou une vieille plaie.
+        let Some(x) = c.combat.dernier.filter(|&x| self.w.vivant(x)) else {
+            let Some((espece, meute)) = c.combat.mordu else {
+                self.w.succomber(v, self.lieu);
+                let t = if v == self.moi { "Tu t'éteins doucement. Les plaies étaient trop profondes.".into() } else { format!("{} meurt de ses blessures.", self.w.nom(v)) };
+                return self.noter(t);
+            };
             self.w.tuer_par_une_bete(v, espece, Some(meute), self.lieu);
             let mort = match espece { Espece::Loup => "Les loups", Espece::Ours => "L'ours" };
             let t = if v == self.moi { format!("Tu meurs. {mort} t'{} eu{}.", if espece == Espece::Loup { "ont" } else { "a" }, self.w.e(v)) } else { format!("{} meurt de ses morsures.", self.w.nom(v)) };

@@ -206,6 +206,10 @@ pub struct Captif { pub qui: Pid, pub par: Pid, pub brigands: bool, pub mois: i3
 #[derive(Clone, Debug)]
 pub struct Bande { pub gens: Vec<Pid>, pub entre: (Lid, Lid), pub evt: Eid, pub depuis: Date }
 
+/// Le temps qu'il fait.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ciel { Clair, Pluie, Brouillard, Neige, Tempete }
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Espece { Loup, Ours }
 
@@ -268,6 +272,7 @@ pub struct Personne {
     pub terres: i64,
     pub cache: i64,
     pub mule: bool,
+    pub manteau: bool,
     /// La maison qu'il a juré de servir.
     pub serment: Option<(Mid, Eid)>,
     /// Le dernier village quitté, et ce qui l'en a fait partir.
@@ -344,6 +349,8 @@ pub struct Lieu {
     pub mine: bool,
     pub colere: i32,
     pub malheur: Option<Eid>,
+    /// Coupé du monde par la neige : jusqu'à quand, et depuis quel événement.
+    pub neige: Option<(Date, Eid)>,
     pub evts: Vec<Eid>,
     /// Bâti au bord d'une route. Les villages n'en ont pas.
     pub hameau: Option<Hameau>,
@@ -412,6 +419,7 @@ pub enum Genre {
     Projet,
     /// Loups et ours, et ceux qui les chassent.
     Betes,
+    Hiver,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

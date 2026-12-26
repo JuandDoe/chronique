@@ -99,7 +99,7 @@ impl Bulle {
             let (ici, n) = ((self.betes[k].x, self.betes[k].y), nature(self.betes[k].espece));
             if self.betes[k].morte || self.betes[k].fuit { continue; }
             let blessee = self.betes[k].vie < n.vie;
-            let portee = if blessee { 2 * n.flair } else { n.flair } * CASE;
+            let portee = if blessee { 2 * n.flair } else { n.flair } * CASE * (100 + self.visibilite()) / 200;
             // Une meute ne se jette pas toute sur le même.
             let proie = (0..self.corps.len()).filter(|&i| self.debout(i) && self.w.adulte(self.corps[i].qui) && self.plan.dans(self.case(i)).is_none())
                 .map(|i| (self.ecart(i, ici), i)).filter(|x| x.0 < portee).map(|(d, i)| { let p = self.corps[i].qui; (d + 200 * self.betes.iter().filter(|b| b.contre == Some(p)).count() as i32, p) }).min();
