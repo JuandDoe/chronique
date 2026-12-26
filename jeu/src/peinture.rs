@@ -64,7 +64,7 @@ impl Toile {
 }
 
 /// Le sol et ce qui est posé dessus, intérieurs compris. Les toits se posent par-dessus, un par un.
-pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool) -> Image {
+pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Image {
     let herbe = match terrain { Terrain::Plaine => [0.40, 0.46, 0.24], Terrain::Vallee => [0.34, 0.45, 0.25], Terrain::Cote => [0.45, 0.47, 0.31], Terrain::Montagne => [0.42, 0.43, 0.34], Terrain::Foret => [0.27, 0.37, 0.21] };
     let mut t = Toile::nue(0, 0, TAILLE, TAILLE);
     for j in 0..TAILLE { for i in 0..TAILLE {
@@ -96,8 +96,8 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool) -> Image {
         t.meler(i, j, eclairer(c, grain), 1.0);
     } }
     if plan.sol(CENTRE) == Sol::Puits { puits(&mut t); }
-    for b in &plan.batiments { ombre(&mut t, b); }
-    for b in &plan.batiments { interieur(&mut t, plan, b); }
+    for b in plan.batiments.iter().filter(|b| b.usage != Usage::Ruine) { ombre(&mut t, b); }
+    for b in &plan.batiments { interieur(&mut t, plan, b, desert || b.usage == Usage::Ruine); }
     nature(&mut t, plan, terrain, neige);
     t.image()
 }
@@ -136,9 +136,9 @@ pub fn couvrir(b: &Batiment, maison: Teinte, neige: bool) -> (Image, Vec2, Vec2)
 }
 
 /// Ce qu'on voit une fois le toit levé.
-fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment) {
+fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment, ouvert: bool) {
     let Some(p) = &b.piece else { return };
-    let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle | Usage::Forge);
+    let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine);
     let f = FIN as f32;
     for y in b.zone.y..b.zone.y + b.zone.h { for x in b.zone.x..b.zone.x + b.zone.l {
         for j in 0..FIN { for i in 0..FIN {
@@ -164,7 +164,9 @@ fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment) {
                     if (py * 3.0).fract() < 0.09 || ((px + decale) * 0.45).fract() < 0.015 { eclairer(planche, 0.72) } else { planche }
                 }
             };
-            t.meler(i, j, eclairer(c, grain), 1.0);
+            // Sans toit, l'herbe revient entre les dalles.
+            let tient = if ouvert && plan.sol((x, y)) != Sol::Mur { (bruit(px, py, 1.7) * 2.2 - 0.75).clamp(0.0, 0.92) } else { 1.0 };
+            t.meler(i, j, eclairer(c, grain), tient);
         } }
         // L'ombre des murs, au nord et à l'ouest.
         if plan.sol((x, y)) != Sol::Mur {
@@ -205,6 +207,14 @@ fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment) {
             Meuble::Enclume => { t.disque(x + 0.5, y + 0.5, 0.42, eclairer(bois, 0.8), 1.0); t.rectangle(x + 0.12, y + 0.36, 0.76, 0.28, [0.24, 0.25, 0.28], 1.0); t.rectangle(x + 0.18, y + 0.39, 0.60, 0.10, [0.52, 0.54, 0.58], 1.0); }
             Meuble::Etabli => { t.rectangle(x, y + 0.08, 1.0, 0.84, eclairer(bois, 1.05), 1.0); t.rectangle(x + 0.15, y + 0.3, 0.5, 0.07, [0.62, 0.63, 0.65], 1.0); t.rectangle(x + 0.55, y + 0.5, 0.25, 0.2, [0.55, 0.36, 0.22], 1.0); }
             Meuble::Autel => { t.rectangle(x - 0.3, y + 0.1, 1.6, 0.8, [0.72, 0.70, 0.66], 1.0); t.rectangle(x + 0.3, y + 0.1, 0.4, 0.8, [0.55, 0.16, 0.14], 1.0); for d in [-0.12, 1.12] { t.disque(x + d, y + 0.4, 0.09, [1.0, 0.85, 0.45], 1.0); } }
+            Meuble::Tombe => {
+                // Une dalle de biais, une croix effacée, de la mousse.
+                t.rectangle(x - 0.35, y - 0.55, 1.7, 2.1, [0.30, 0.29, 0.28], 1.0);
+                t.rectangle(x - 0.27, y - 0.47, 1.54, 1.94, [0.60, 0.59, 0.55], 1.0);
+                t.rectangle(x + 0.42, y - 0.25, 0.16, 1.4, [0.42, 0.41, 0.39], 1.0);
+                t.rectangle(x + 0.10, y + 0.10, 0.80, 0.16, [0.42, 0.41, 0.39], 1.0);
+                for (d, e) in [(-0.1, 1.3), (1.1, 0.9), (1.0, -0.3)] { t.disque(x + d, y + e, 0.24, [0.27, 0.37, 0.18], 0.75); }
+            }
             Meuble::Trone => { t.rectangle(x + 0.08, y + 0.04, 0.84, 0.92, [0.32, 0.20, 0.10], 1.0); t.rectangle(x + 0.20, y + 0.16, 0.60, 0.68, [0.60, 0.14, 0.14], 1.0); }
         }
     }
@@ -215,7 +225,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte, neige: bool) {
     let couleur = match b.usage {
         Usage::Logis => meler([0.52, 0.41, 0.24], [0.62, 0.50, 0.30], hachage(b.zone.x, b.zone.y)),
         Usage::Taverne => [0.56, 0.27, 0.18], Usage::Forge => [0.31, 0.32, 0.35], Usage::Atelier => [0.44, 0.31, 0.20],
-        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Camp => [0.50, 0.46, 0.34],
+        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
     };
     let couche = l >= h;
     let f = FIN as f32;

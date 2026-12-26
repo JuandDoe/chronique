@@ -150,6 +150,7 @@ impl Bulle {
         self.poser(avec, de);
         let t = Plume::new(&self.w).texte(&format!("Tu prends la route {}.", crate::sim::dl(vers)), false);
         self.noter(t);
+        self.deviner_la_ruine();
         if suiveurs.is_empty() { return self.rencontrer(de, vers); }
         let s = self.plan.sorties.iter().position(|s| s.0 == de).unwrap();
         for p in suiveurs {

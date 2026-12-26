@@ -14,7 +14,7 @@ impl Monde {
         let q = &self.personnes[p];
         let manque: i32 = q.membres.iter().map(|m| match m { Moignon::Entier => 0, Moignon::Perdu => 18, Moignon::Remplace => 7 }).sum();
         let tir = if q.jet != Jet::Rien { self.savoir(p, Savoir::Tir) / 8 } else { 0 };
-        (q.traits.armes + tir - manque).max(1)
+        (q.traits.armes + tir + self.tranchant(p) - manque).max(1)
     }
     pub(super) fn l_emporte(&mut self, a: Pid, b: Pid, appui: i32) -> bool { self.vigueur(a) + appui + self.alea.i32(0, 60) >= self.vigueur(b) + self.alea.i32(0, 60) }
 
@@ -309,7 +309,7 @@ impl Monde {
     /// L'or enterré par un mort attend qu'on se trompe de chemin.
     pub(super) fn trouver_un_tresor(&mut self) {
         if !self.alea.sur10k(120) { return; }
-        let Some(m) = (0..self.personnes.len()).rev().find(|&p| !self.vivant(p) && self.personnes[p].cache > 0 && !self.joue(p)) else { return };
+        let Some(m) = (0..self.personnes.len()).rev().find(|&p| !self.vivant(p) && self.personnes[p].cache > 0 && !self.joue(p) && !self.ruines.iter().any(|r| r.gens[0] == p)) else { return };
         let l = self.personnes[m].lieu;
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none()).collect();
         let Some(p) = self.tirer(&v) else { return };

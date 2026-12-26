@@ -217,6 +217,21 @@ pub enum Espece { Loup, Ours, Cerf }
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Jet { Rien, Arc, Arbalete }
 
+/// Ce qui reste d'une histoire finie : le fort d'une maison qui a perdu sa terre, la tombe d'un mage, le tertre d'un tué à la guerre.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Vestige { Fort(Mid), Tombeau, Tertre }
+
+/// Un lieu perdu, à l'écart d'une route. `evt` dit d'où il vient, `gens` qui y repose, `vide` qui l'a pillé et quand.
+#[derive(Clone, Debug)]
+pub struct Ruine { pub quoi: Vestige, pub entre: (Lid, Lid), pub evt: Eid, pub gens: Vec<Pid>, pub relique: Option<usize>, pub depuis: Date, pub vide: Option<(Date, Eid)> }
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Chose { Lame, Anneau }
+
+/// Un objet dont on sait à qui il fut. `main` : qui l'a sur lui, mort ou vif. `passe` : chacun de ses maîtres, et comment il l'est devenu.
+#[derive(Clone, Debug)]
+pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, pub passe: Vec<(Pid, Eid)> }
+
 /// Des bêtes qui rôdent autour d'un village. `evt` : leur dernier méfait, ou ce qu'on a tenté contre elles.
 #[derive(Clone, Debug)]
 pub struct Meute { pub id: usize, pub espece: Espece, pub nombre: i32, pub lieu: Lid, pub tues: i32, pub evt: Option<Eid>, pub nom: Option<String>, pub depuis: Date }
@@ -376,6 +391,8 @@ pub struct Hameau {
     pub entre: (Lid, Lid),
     pub maitre: Pid,
     pub fondation: Eid,
+    /// Quand le dernier est parti, s'il n'y a plus personne.
+    pub desert: Option<Eid>,
     /// Dans l'ordre où ils ont été finis.
     pub batis: Vec<Bati>,
     pub chantiers: Vec<Bati>,
@@ -426,6 +443,8 @@ pub enum Genre {
     Projet,
     /// Loups et ours, et ceux qui les chassent.
     Betes,
+    /// Les lieux perdus, et ce qu'on y trouve.
+    Ruine,
     Hiver,
     /// L'arc, les cerfs, et ceux qui n'en reviennent pas.
     Chasse,
@@ -558,6 +577,10 @@ pub struct Monde {
     pub meutes: Vec<Meute>,
     /// Combien de meutes ce monde a connues : le numéro de la prochaine.
     pub meutes_vues: usize,
+    pub ruines: Vec<Ruine>,
+    pub reliques: Vec<Relique>,
+    /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
+    pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
     pub cours: BTreeMap<(Lid, Denree), i64>,
     /// Les villages nourris cette année.

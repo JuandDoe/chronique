@@ -26,7 +26,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule,
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
-    Etudier(Pid, Savoir), Fabriquer(usize),
+    Etudier(Pid, Savoir), Fabriquer(usize), Relever,
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
@@ -125,7 +125,7 @@ impl Bulle {
         if usage == Usage::Logis { if let Some((mots, v)) = self.choix_du_logis(b) { return self.proposer("Une maison".into(), mots, v); } }
         // Celui qui est à l'intérieur tient la boutique.
         let hote = self.corps.iter().filter(|c| self.est_dans(c, b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).map(|c| c.qui).max_by_key(|&q| (matches!(self.w.personnes[q].metier, Metier::Artisan | Metier::Marchand | Metier::Pretre), q));
-        let titre = match usage { Usage::Taverne => "La taverne", Usage::Forge => "La forge", Usage::Atelier => "L'atelier", Usage::Chapelle => "La chapelle", Usage::Manoir => "Le manoir", Usage::Grenier => "Le grenier", Usage::Logis => "Une maison", Usage::Camp => "Le camp" };
+        let titre = match usage { Usage::Taverne => "La taverne", Usage::Forge => "La forge", Usage::Atelier => "L'atelier", Usage::Chapelle => "La chapelle", Usage::Manoir => "Le manoir", Usage::Grenier => "Le grenier", Usage::Logis => "Une maison", Usage::Ruine => "Des ruines", Usage::Camp => "Le camp" };
         if !self.acces(b) { return self.porte_fermee(b); }
         // Au manoir, c'est le maître qui reçoit, où qu'il soit.
         let hote = if usage == Usage::Manoir { self.w.decideur(self.w.lieux[self.lieu].proprietaire).filter(|&q| self.w.personnes[q].lieu == self.lieu) } else { hote };
@@ -167,6 +167,7 @@ impl Bulle {
             Usage::Manoir => (mots, v) = self.choix_du_manoir(),
             Usage::Grenier => mots = match self.w.lieux[self.lieu].grenier { 0 | 1 => "Vide. Même les souris sont parties.".into(), n => format!("{n} mesures de grain, au sec.") },
             Usage::Camp => v = self.choix_du_camp(),
+            Usage::Ruine => return self.devant_la_tombe(),
             Usage::Logis => {}
         }
         if matches!(usage, Usage::Forge | Usage::Atelier) { v.extend(self.ouvrages_possibles(usage)); }
@@ -207,6 +208,7 @@ impl Bulle {
             Offre::Carquois => { self.remplir_les_carquois(); self.noter("Des flèches bien droites, empennées d'oie. De quoi voir venir.".into()); }
             Offre::Manger => { self.rassasier(); self.noter("Du pain, une soupe, et le monde va mieux.".into()); }
             Offre::Dormir => self.dormir(i),
+            Offre::Relever => self.relever(),
             Offre::Aumone => { self.repas.insert(moi, self.tic - 8 * HEURE); self.noter("On te tend un pain de la veille, sans rien demander.".into()); }
             Offre::Soigner => { let s = &mut self.corps[i].sante; s.saigne = 0; s.guerir(35); self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into()); }
             Offre::Greffer(m) => { self.corps[i].sante.greffer(m); if let Some(k) = MEMBRES_PERDABLES.iter().position(|&x| x == m.nom()) { self.w.personnes[moi].membres[k] = Moignon::Remplace; } self.noter(format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" }).replace("une bras", "un bras")); }

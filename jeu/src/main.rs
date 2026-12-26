@@ -210,19 +210,21 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
     if ailleurs { for (_, e) in la.0.drain() { c.entity(e).despawn(); } (p.choisi, p.suivre) = (None, true); }
     let b = &p.b;
     let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
-    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige)), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
+    c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige, b.desert())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
     // Les lampes, devant les portes.
     let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
-    for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !matches!(t.usage, Usage::Atelier | Usage::Grenier)) {
+    for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !b.desert() && !matches!(t.usage, Usage::Atelier | Usage::Grenier | Usage::Ruine)) {
         c.spawn((Decor, Lueur(n), Sprite { image: f.halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
     for (n, t) in b.plan.batiments.iter().enumerate() {
+        let ruine = t.usage == Usage::Ruine || b.desert();
         let (image, ou, taille) = peinture::couvrir(t, [m.red, m.green, m.blue], neige);
         let ou = ecran((ou.x * CASE as f32) as i32, (ou.y * CASE as f32) as i32);
-        c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0))));
+        if !ruine { c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0)))); }
         // Le feu qui éclaire la pièce, une fois le toit levé.
-        if t.piece.is_some() { c.spawn((Decor, Foyer(n), Sprite { image: f.halo.clone(), color: Color::srgba(1.0, 1.0, 1.0, 0.3), custom_size: Some(Vec2::splat(t.zone.l.max(t.zone.h) as f32 * 1.9 * METRE)), ..default() }, Transform::from_translation(ou.extend(51.0)), Visibility::Hidden)); }
-        let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Grenier => "Grenier", Usage::Camp => "Ton camp", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
+        if t.piece.is_some() && !ruine { c.spawn((Decor, Foyer(n), Sprite { image: f.halo.clone(), color: Color::srgba(1.0, 1.0, 1.0, 0.3), custom_size: Some(Vec2::splat(t.zone.l.max(t.zone.h) as f32 * 1.9 * METRE)), ..default() }, Transform::from_translation(ou.extend(51.0)), Visibility::Hidden)); }
+        let ecriteau = b.ecriteau_de_la_ruine();
+        let nom = match t.usage { Usage::Ruine => ecriteau.as_deref().unwrap_or("Des ruines"), Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Grenier => "Grenier", Usage::Camp => "Ton camp", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
         let z = t.zone;
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
         c.spawn((Decor, Toit(n), Text2d::new(nom), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.85)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.42))));

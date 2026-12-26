@@ -27,7 +27,9 @@ impl Sol {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir, Grenier,
     /// Une tente au bord d'une route.
-    Camp }
+    Camp,
+    /// Ce qui reste d'un fort ou d'une tombe.
+    Ruine }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Zone { pub x: i32, pub y: i32, pub l: i32, pub h: i32 }
@@ -139,6 +141,7 @@ impl Plan {
                 Edifice::Maison => Usage::Logis, Edifice::Grenier => Usage::Grenier, Edifice::Forge => Usage::Forge, Edifice::Atelier => Usage::Atelier, Edifice::Taverne => Usage::Taverne, Edifice::Chapelle => Usage::Chapelle,
             };
             p.batir(usage, Zone::de(b));
+            if h.desert.is_some() { p.crouler(p.batiments.len() - 1, 22, &mut a); }
         }
         for i in 0..p.batiments.len() { p.tracer(p.batiments[i].porte); }
         p
@@ -161,8 +164,14 @@ impl Plan {
         buts.into_iter().all(|c| self.chemin((CENTRE.0, CENTRE.1 + 1), c).is_some())
     }
 
-    /// Un bout de route entre deux villages. Le même dans les deux sens.
+    /// Un bout de route entre deux villages, et ce qui se perd à côté. Le même dans les deux sens.
     pub fn route(w: &Monde, de: Lid, vers: Lid) -> Plan {
+        let mut p = Plan::grand_chemin(w, de, vers);
+        if let Some(r) = w.ruine_sur(de, vers) { p.ruiner(w, r); }
+        p
+    }
+
+    fn grand_chemin(w: &Monde, de: Lid, vers: Lid) -> Plan {
         let (l, m) = (de.min(vers), de.max(vers));
         let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ ((l as u64 + 1) << 32) ^ (m as u64 + 1) << 8);
         let (dx, dy) = (w.lieux[m].x - w.lieux[l].x, w.lieux[m].y - w.lieux[l].y);
@@ -187,10 +196,31 @@ impl Plan {
         p
     }
 
+    /// Loin de la route, derrière les arbres : des murs qui ne ferment plus rien.
+    fn ruiner(&mut self, w: &Monde, r: usize) {
+        let r = &w.ruines[r];
+        let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ r.evt as u64);
+        let ((l, h), trous) = match r.quoi { Vestige::Fort(_) => ((17, 12), 28), Vestige::Tombeau => ((7, 7), 14), Vestige::Tertre => ((9, 9), 72) };
+        let z = (0..600).find_map(|_| {
+            let z = Zone { x: a.i32(8, COTE - 9 - l), y: a.i32(8, COTE - 9 - h), l, h };
+            let c = (z.x + l / 2, z.y + h / 2);
+            ((26..=46).contains(&eloignement(c, CENTRE)) && z.large(7).cases().all(|c| self.sol(c) != Sol::Chemin) && self.praticable(c).is_some_and(|k| self.chemin(self.sorties[0].1, k).is_some())).then_some(z)
+        });
+        let Some(z) = z else { return };
+        for c in z.large(1).cases() { self.degager(c); }
+        self.batir(Usage::Ruine, z);
+        self.crouler(self.batiments.len() - 1, trous, &mut a);
+    }
+    /// Ouvre des brèches : tant de cases de mur sur cent.
+    fn crouler(&mut self, k: usize, trous: i32, a: &mut Alea) {
+        let z = self.batiments[k].zone;
+        for c in z.cases() { if self.sol(c) == Sol::Mur && a.pct(trous) { self.poser(c, Sol::Plancher); } }
+    }
+
     /// Une tente à l'écart du chemin, là où l'on peut encore venir à pied.
     pub fn camper(&mut self) {
         let z = (11..40).flat_map(|r| [(r, r), (-r, r), (r, -r), (-r, -r), (r, 0), (0, r), (-r, 0), (0, -r)]).map(|(dx, dy)| Zone { x: CENTRE.0 + dx - 2, y: CENTRE.1 + dy - 1, l: 4, h: 3 })
-            .find(|z| z.x > 6 && z.y > 6 && z.x + z.l < COTE - 6 && z.y + z.h < COTE - 6 && z.large(5).cases().all(|c| self.sol(c) != Sol::Chemin)
+            .find(|z| z.x > 6 && z.y > 6 && z.x + z.l < COTE - 6 && z.y + z.h < COTE - 6 && z.large(5).cases().all(|c| self.sol(c) != Sol::Chemin && self.dans(c).is_none())
                 && { let c = (z.x + z.l / 2, z.y + z.h / 2); self.praticable(c).is_some_and(|k| self.chemin(self.sorties[0].1, k).is_some()) });
         let Some(z) = z else { return };
         for c in z.large(2).cases() { self.degager(c); }
@@ -199,7 +229,7 @@ impl Plan {
 
     /// La même route, avec une clairière au milieu : de quoi se battre à trente.
     pub fn bataille(w: &Monde, de: Lid, vers: Lid) -> Plan {
-        let mut p = Plan::route(w, de, vers);
+        let mut p = Plan::grand_chemin(w, de, vers);
         for c in point(CENTRE).large(26).cases() { if carre(c, CENTRE) < 26 * 26 && !p.sol(c).passe() { p.poser(c, Sol::Herbe); } }
         p
     }

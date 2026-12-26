@@ -358,7 +358,7 @@ impl Bulle {
         let coup = Coup { tic: self.tic, x, y, sur: b, degats: 0, sanglant: false };
         if !inerte && !self.alea.pct(chance.clamp(12, 95)) { self.coups.push(coup); return; }
         let m = if inerte { Membre::Torse } else { self.membre_au_hasard() };
-        let (min, max, ..) = arme.coup();
+        let (min, max) = self.mordant(self.corps[i].qui, arme);
         let cuir = self.corps[j].armure.reste();
         let mut n = self.alea.i32(min, max) * (70 + self.adresse(i).max(0) * 6 / 10) / 100 * cuir / 100;
         if garde { n = n * 2 / 3; }
@@ -635,9 +635,12 @@ impl Bulle {
         let mienne = self.corps[i].arme;
         let prise = match self.indice(q) { Some(j) => &mut self.corps[j].arme, None => match self.depouilles.iter_mut().find(|d| d.qui == q) { Some(d) => &mut d.arme, None => return } };
         let trouvee = *prise;
+        let nommee = if trouvee == Arme::Epee { self.w.lame_au_cote(q).filter(|_| self.w.relique_de(a, Chose::Lame).is_none()) } else { None };
         // On garde la meilleure des deux, et l'on ne porte qu'une arme.
-        let prend = trouvee != Arme::Poings && (trouvee.coup().1 > mienne.coup().1 || q == self.moi);
+        let prend = trouvee != Arme::Poings && (trouvee.coup().1 > mienne.coup().1 || q == self.moi || nommee.is_some());
         if prend { *prise = Arme::Poings; if trouvee.coup().1 > mienne.coup().1 { self.corps[i].arme = trouvee; } }
+        let nom = nommee.map(|r| Plume::new(&self.w).texte(&self.w.nom_de_relique(r), false));
+        if let Some(r) = nommee.filter(|_| prend) { self.w.arracher_la_lame(a, q, self.lieu, r); }
         // Une cotte de mailles, cela se prend aussi.
         let porte = self.indice(q).map(|j| self.corps[j].armure).filter(|x| *x != Armure::Rien);
         let i = self.indice(a).unwrap();
@@ -666,7 +669,7 @@ impl Bulle {
         if q == self.moi && !self.sac.is_empty() { self.sac.clear(); butin.push("ton sac".into()); }
         if q == self.moi { butin.extend(self.piller_la_cargaison()); }
         let pieces = match or { 0 => String::new(), 1 => "une pièce d'or".into(), n => format!("{n} pièces d'or") };
-        let butin = [pieces, if prend { format!("{} {}", match trouvee { Arme::Epee | Arme::Fourche => "une", _ => "un" }, trouvee.nom()) } else { String::new() }].into_iter().chain(butin).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+        let butin = [pieces, if let Some(n) = nom.filter(|_| prend) { n } else if prend { format!("{} {}", match trouvee { Arme::Epee | Arme::Fourche => "une", _ => "un" }, trouvee.nom()) } else { String::new() }].into_iter().chain(butin).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
         if a == self.moi { self.noter(if butin.is_empty() { "Rien à prendre.".into() } else { format!("Tu prends {butin}.") }); }
         else if q == self.moi && !butin.is_empty() { let t = format!("{} te prend {butin}.", self.w.nom(a)); self.noter(t); }
     }

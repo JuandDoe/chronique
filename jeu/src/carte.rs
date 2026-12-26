@@ -50,6 +50,14 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
                 c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x - 80.0), top: px(if x.hameau.is_some() { v.y - 30.0 } else { v.y + 13.0 }), width: px(160), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() },
                     children![(Text::new(x.nom.clone()), lettre(16.0), encre(1.0)), (Text::new(if x.hameau.is_some() { "" } else { terrain }), lettre(11.0), encre(0.7))]));
             }
+            // Les ruines qu'on a vues : trois pierres au bord d'une route.
+            for (n, r) in b.w.ruines.iter().enumerate().filter(|(_, r)| b.ruines_vues.contains(&r.evt)) {
+                let (a, z) = (ou(r.entre.0), ou(r.entre.1));
+                let v = a.lerp(z, 0.5) + (z - a).perp().normalize_or_zero() * 18.0;
+                for (dx, dy) in [(-6.0, 3.0), (5.0, 4.0), (0.0, -5.0)] { c.spawn((rond(v + Vec2::new(dx, dy), 4.0), BackgroundColor(Color::srgb(0.42, 0.38, 0.33)))); }
+                let nom = chronique::export::Plume::new(&b.w).texte(&b.w.nom_de_ruine(n), false);
+                c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x + 13.0), top: px(v.y - 7.0), width: px(96), ..default() }, children![(Text::new(nom), lettre(11.0), encre(if r.vide.is_some() { 0.45 } else { 0.8 }))]));
+            }
             let moi = match b.route { Some((a, z)) => (ou(a) + ou(z)) / 2.0, None => ou(b.lieu) };
             c.spawn((Node { border: UiRect::all(px(4)), ..rond(moi, 20.0) }, BorderColor::all(Color::srgb(0.72, 0.20, 0.12))));
             c.spawn((Node { position_type: PositionType::Absolute, left: px(20), top: px(14), ..default() }, children![(Text::new(format!("Tu es ici : {}. La couleur dit à quelle maison est le village.   M : fermer", b.endroit())), lettre(15.0), encre(1.0))]));

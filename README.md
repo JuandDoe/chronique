@@ -105,6 +105,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **Tirer de loin.** L'arc se vend à l'atelier, l'arbalète à la forge ; on y revient aussi remplir le carquois. Un mur arrête une flèche, un arbre la gêne, et à trois pas il faut se battre autrement. Un cerf ne se rattrape pas à pied : blesse-le, puis suis le sang. Les bois sont au seigneur, et ses gardes ont des yeux.
 
+**Les lieux perdus.** À l'écart de certaines routes, des murs : le fort d'une maison qui a perdu sa terre, le tertre d'un tué à la guerre, la tombe d'un mage. On y lit une vie, on y prend une lame qui a un nom ou un anneau qui coûte des années, et l'on n'y est pas toujours seul.
+
 **Une bande.** Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. À plusieurs, on peut escorter un marchand.
 
 **Un chez-toi.** Une maison à vendre s'achète, puis des champs qui paient à la moisson. Tu peux plaire à quelqu'un, l'épouser, avoir des enfants. La vieillesse finit par venir ; ton héritier garde le toit et les terres, et on attend ses dix-huit ans s'il le faut. `L` raconte chaque vie jouée : ses faits marquants, ce qui l'a finie, et ce qui en est né.
@@ -165,6 +167,7 @@ La même carte, dans une page à garder ou à partager. Les territoires changent
 - **Petites gens.** Ils apprennent un métier, achètent un champ, vendent là où le prix est haut, se battent et volent. Leur tête est mise à prix, on les jette au cachot ou ils prennent le maquis. D'autres fondent un hameau, le bâtissent et refusent un jour l'impôt. Tout ce que le jeu te permet, ils peuvent le faire sans toi.
 - **Bêtes.** Une meute tue, se fait un nom, et finit au bout d'une battue, souvent menée par quelqu'un qu'elle a endeuillé.
 - **Chasse.** Ceux des bois se taillent un arc, braconnent et nourrissent leurs voisins les années maigres. Un seigneur pardonne, un autre fait un exemple. Et l'automne, d'une chasse entre nobles, quelqu'un ne revient pas toujours par accident.
+- **Lieux perdus.** Guerres et deuils laissent des ruines au bord des routes. Des audacieux y cherchent de l'or, certains y restent, et les lames qu'on en rapporte passent de père en fille. Un hameau que tous ont quitté perd ses toits.
 - **Hiver.** Des villages restent coupés du monde jusqu'au dégel, le grain y monte, on meurt de froid sur les cols ou on ouvre sa porte à un inconnu.
 - **Départs.** Faute de conjoint chez soi, on épouse quelqu'un du village voisin. Les jeunes sans attache gagnent les villages qui se vident, et les familles séparées s'écrivent.
 - **Fiançailles arrangées.** Deux maisons promettent leurs héritiers encore enfants, contre une dot. Les noces n'ont lieu qu'à l'âge adulte : d'ici là, une mort, une guerre, une meilleure offre ou un refus peut tout défaire.

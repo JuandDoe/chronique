@@ -18,6 +18,7 @@ mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
 mod renom;
+mod ruines;
 mod affaires;
 mod rixe;
 mod siege;
@@ -134,6 +135,7 @@ impl Monde {
         self.vie_de_l_hiver();
         self.vie_des_betes();
         self.vie_des_chasseurs();
+        self.vie_des_ruines();
         self.vie_des_geoles();
         self.traquer();
         self.trouver_un_tresor();

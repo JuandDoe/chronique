@@ -3,7 +3,7 @@
 use super::plan::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Meuble { Table, Banc, Lit, Coffre, Comptoir, Tonneau, Foyer, Enclume, Etabli, Autel, Trone }
+pub enum Meuble { Table, Banc, Lit, Coffre, Comptoir, Tonneau, Foyer, Enclume, Etabli, Autel, Trone, Tombe }
 
 impl Meuble { fn solide(self) -> bool { !matches!(self, Meuble::Banc | Meuble::Lit) } }
 
@@ -79,6 +79,8 @@ impl Plan {
             }
             Usage::Grenier => { for b in 0..fond { v.extend([(0, b, Tonneau), (large - 1, b, Tonneau)]); } }
             Usage::Camp => {}
+            Usage::Ruine if large * fond > 60 => { v.extend([(mu, fond - 1, Coffre), (0, fond - 1, Tonneau), (large - 1, 0, Table)]); p.service = loc(mu, fond - 2); }
+            Usage::Ruine => { v.push((mu, fond / 2, Tombe)); p.service = loc(mu, fond / 2 - 1); }
         }
         for (u, w, m) in v {
             let c = loc(u, w);
@@ -89,7 +91,7 @@ impl Plan {
                 if !self.tout_se_touche(z, entree, p.cellule) { self.poser(c, Sol::Plancher); continue; }
             }
             if m == Lit { p.lits.push(c); }
-            if m == Coffre { p.coffre = Some(c); }
+            if matches!(m, Coffre | Tombe) { p.coffre = Some(c); }
             p.meubles.push((c, m));
         }
         let en_cage = |c: Case| p.cellule.is_some_and(|k| (c.0 - k.fond.0).abs() <= 2 && (c.1 - k.fond.1).abs() <= 2);

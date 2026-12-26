@@ -57,7 +57,7 @@ impl Monde {
         let defense: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| (18..60).contains(&self.age(p)) && !self.joue(p) && !siens.contains(&p) && self.personnes[p].maison.is_none()
             && (gardes.contains(&p) || self.personnes[p].traits.courage > 45 && self.opinion(p, maitre) > -20)).collect();
         let sauf: Vec<Pid> = self.par_lieu[l].iter().chain(siens).copied().collect();
-        let n = (5 + 2 * repousses as usize + (defense.len() + siens.len()) / 3).min(14);
+        let n = (4 + 2 * repousses as usize + (defense.len() + siens.len()) / 4).min(14);
         let attaque = self.lever(&[m], n, &sauf);
         if attaque.len() < 3 { return None; }
         let chef = if attaque.contains(&d) { d } else { attaque[0] };

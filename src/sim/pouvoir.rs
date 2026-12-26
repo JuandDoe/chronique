@@ -146,7 +146,9 @@ impl Monde {
     /// Une terre change de maison. Celle qui la perd s'en souviendra.
     pub(super) fn ceder(&mut self, l: Lid, m: Mid, e: Eid) {
         let avant = std::mem::replace(&mut self.lieux[l].proprietaire, m);
-        if avant != m { self.lieux[l].ancien = Some((avant, e)); }
+        if avant == m { return; }
+        self.lieux[l].ancien = Some((avant, e));
+        if self.alea.pct(22) { self.laisser_un_fort(avant, l, e); }
     }
 
     fn revolte(&mut self, l: Lid, d: Pid) {

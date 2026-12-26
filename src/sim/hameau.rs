@@ -83,7 +83,7 @@ impl Monde {
         self.lier_maison(fondation, proprietaire);
         // La première cabane, au bord de la place.
         let toit = Bati { quoi: Edifice::Maison, zone: (50, 50, 7, 6), reste: 0 };
-        self.lieux[l].hameau = Some(Hameau { entre, maitre: p, fondation, batis: vec![toit], chantiers: vec![], gardes: vec![], insoumis: None, menace: None, repousses: 0 });
+        self.lieux[l].hameau = Some(Hameau { entre, maitre: p, fondation, desert: None, batis: vec![toit], chantiers: vec![], gardes: vec![], insoumis: None, menace: None, repousses: 0 });
         l
     }
 

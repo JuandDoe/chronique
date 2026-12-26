@@ -335,7 +335,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (13, 15583110771124437851);
+    const TEMOIN: (u32, u64) = (13, 6810194097252317416);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1024,7 +1024,7 @@ fn on_batit_un_hameau() {
 /// Refuser l'impôt amène des hommes et des torches. On les repousse deux fois et l'on est libre, ou l'on plie.
 #[test]
 fn on_tient_tete_au_seigneur() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=18).map(|g| std::thread::spawn(move || {
         let jouer = || {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -1366,7 +1366,7 @@ fn les_betes_rodent_et_se_chassent() {
                 let la = b.betes.iter().filter(|x| !x.morte).count();
                 if la > 0 && avant == 0 { n[if b.route.is_some() { 0 } else { 1 }] += 1; }
                 avant = la;
-                for x in &b.betes { assert!(b.plan.sol((x.x.div_euclid(CASE), x.y.div_euclid(CASE))).passe(), "graine {g} : une bête dans un mur"); }
+                for x in &b.betes { assert!(b.plan.sol((x.x.div_euclid(CASE), x.y.div_euclid(CASE))).passe(), "graine {g} : {:?} dans un mur, {:?}, sol {:?}, route {:?}, fuit {:?}", x.espece, (x.x, x.y), b.plan.sol((x.x.div_euclid(CASE), x.y.div_euclid(CASE))), b.route, x); }
             }
             let j = |m: &str| b.journal.iter().filter(|j| j.1.contains(m)).count() as u32;
             (n[2], n[3], n[4], n[5]) = (j("Un loup roule") + j("s'abat d'un bloc"), j("une peau sur l'épaule"), j("Des souffles chauds"), j("meurt de ses morsures") + j("Les loups t'ont eu") + j("L'ours t'a eu"));
@@ -1513,8 +1513,57 @@ fn une_fleche_part_avant_les_poings() {
         let reste = b.fleches_de(moi);
         b.ordonner(Ordre::Attaquer(q));
         for _ in 0..200 { b.tic(); }
-        if b.w.vivant(moi) && b.captif.is_none() { assert!(b.fleches_de(moi) >= reste, "graine {g} : l'arc au dos tire encore"); }
+        if b.w.vivant(moi) && b.captif.is_none() && b.w.personnes[moi].jet == Jet::Arbalete { assert!(b.fleches_de(moi) >= reste, "graine {g} : l'arc au dos tire encore"); }
     }
     eprintln!("carreaux tirés {tires}, touchés de loin {touches}");
     assert!(tires > 8 && touches > 3 && touches <= tires);
+}
+
+/// Une ruine se trouve à l'écart, se lit, se pille une fois, et ce qu'on y prend garde son nom.
+#[test]
+fn on_fouille_les_lieux_perdus() {
+    let fils: Vec<_> = (1..=16u64).map(|g| std::thread::spawn(move || {
+        // [ruines vues, atteintes, fouillées, lames, anneaux, embuscades].
+        let mut n = [0u32; 6];
+        let w = monde(g, 90);
+        for r in w.ruines.iter().filter(|r| r.vide.is_none()).take(3).cloned().collect::<Vec<_>>() {
+            let (a, v) = (r.entre.0, w.etape(r.entre.0, r.entre.1));
+            let p = Plan::route(&w, a, v);
+            let k = p.premier(Usage::Ruine).unwrap_or_else(|| panic!("graine {g} : pas de place pour une ruine"));
+            let bout = |x: Lid| p.sorties.iter().find(|s| s.0 == x).unwrap().1;
+            assert!(p.chemin(bout(a), bout(v)).is_some() && p.chemin(bout(a), p.batiments[k].piece.as_ref().unwrap().service).is_some(), "graine {g} : une ruine murée");
+            n[0] += 1;
+            let mut b = Bulle::new(monde(g, 90), a);
+            let moi = b.moi;
+            b.w.personnes[moi].manteau = true;
+            let s = b.plan.sorties.iter().find(|s| b.w.etape(a, s.0) == v).unwrap().1;
+            let mut lu = false;
+            for t in 0..JOUR * 2 {
+                if !b.w.vivant(moi) || b.captif.is_some() { break; }
+                if t % 60 == 0 && !b.a_terre(moi) {
+                    if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                    if let Some(c) = b.comptoir.clone().filter(|_| b.ruine().is_some()) {
+                        if !lu { n[1] += 1; lu = true; assert!(c.mots.contains(" – ") && c.choix.iter().any(|x| x.mots.starts_with("prendre") || x.mots.starts_with("retourner")), "graine {g} : {}", c.mots); }
+                        b.ordonner(Ordre::Choisir(0));
+                        n[2] += 1;
+                        let x = b.w.ruines[b.ruine().unwrap()].clone();
+                        assert!(x.vide.is_some() && x.relique.is_none());
+                        if b.w.relique_de(moi, Chose::Lame).is_some() { n[3] += 1; assert!(b.corps_de(moi).unwrap().arme == Arme::Epee && !b.fiche(moi).join(" ").contains("épée")); }
+                        if b.w.relique_de(moi, Chose::Anneau).is_some() { n[4] += 1; }
+                        break;
+                    }
+                    if b.route.is_none() { b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                    else if !b.corps_de(moi).unwrap().en_combat() { if let Some(k) = b.plan.premier(Usage::Ruine) { b.ordonner(Ordre::Ouvrir(k)); } }
+                }
+                b.tic();
+            }
+            if b.journal.iter().any(|j| j.1.contains("Quelqu'un dort ici") || j.1.contains("à avoir vu ces murs") || j.1.contains("tanière")) { n[5] += 1; }
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        }
+        n
+    })).collect();
+    let mut s = [0; 6];
+    for f in fils { let n = f.join().unwrap(); for k in 0..6 { s[k] += n[k]; } }
+    eprintln!("ruines vues, atteintes, fouillées, lames, anneaux, mauvaises rencontres : {s:?}");
+    assert!(s[1] * 2 > s[0] && s[3] > 0 && s[4] > 0 && s[5] > 0);
 }

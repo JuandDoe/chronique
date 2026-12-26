@@ -193,7 +193,14 @@ impl Bulle {
         let (bx, by) = (but.0 * CASE + 20 + (b.id * 31 % 60) as i32, but.1 * CASE + 20 + (b.id * 17 % 60) as i32);
         let (dx, dy) = (bx - b.x, by - b.y);
         let d = ((dx * dx + dy * dy) as u32).isqrt() as i32;
-        if d <= pas { (b.x, b.y) = (bx, by); b.chemin.pop(); } else { b.cap = (dx * pas / d, dy * pas / d); b.x += b.cap.0; b.y += b.cap.1; }
+        if d <= pas { (b.x, b.y) = (bx, by); b.chemin.pop(); } else {
+            b.cap = (dx * pas / d, dy * pas / d);
+            // On contourne le coin d'un arbre, on ne le traverse pas.
+            let (x, y, nx, ny) = (b.x, b.y, b.x + b.cap.0, b.y + b.cap.1);
+            let libre = |(x, y): &(i32, i32)| self.plan.sol((x.div_euclid(CASE), y.div_euclid(CASE))).passe();
+            let milieu = (x + (x.div_euclid(CASE) * CASE + 50 - x).clamp(-pas, pas), y + (y.div_euclid(CASE) * CASE + 50 - y).clamp(-pas, pas));
+            (b.x, b.y) = [(nx, ny), (nx, y), (x, ny)].into_iter().find(|c| *c != (x, y) && libre(c)).unwrap_or(milieu);
+        }
     }
 
     /// Deux bêtes ne tiennent pas au même endroit : à force de se pousser, elles font le tour de leur proie.
@@ -240,7 +247,7 @@ impl Bulle {
         if self.sonne(i) { return; }
         let Some(k) = self.bete(id).filter(|&k| !self.betes[k].fuit || self.betes[k].morte || self.betes[k].espece == Espece::Cerf) else { return self.cesser(i) };
         let (la, morte) = ((self.betes[k].x, self.betes[k].y), self.betes[k].morte);
-        let (d, (min, max, allonge, cadence)) = (self.ecart(i, la), self.corps[i].arme.coup());
+        let (d, (_, _, allonge, cadence), (min, max)) = (self.ecart(i, la), self.corps[i].arme.coup(), self.mordant(self.corps[i].qui, self.corps[i].arme));
         if !morte && self.corps[i].combat.frappe.is_none() && self.tirer(i, la, Proie::Bete(id)) { return; }
         if let Some(t) = self.corps[i].combat.frappe {
             if self.tic < t { return; }

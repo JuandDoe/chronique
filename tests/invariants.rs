@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9400751274832901478), (10, 500, 5030009128804242427), (7, 2000, 12248948744911250726)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8534946868756798965), (10, 500, 11096067688510053409), (7, 2000, 16537811595552358655)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -456,4 +456,28 @@ fn les_bois_ont_leurs_histoires() {
     let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     eprintln!("braconniers, graciés, mutilés, partages, grandes chasses, accidents, meurtres, archers sur cent, gibier : {v:?}");
     for k in 0..8 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
+}
+
+/// Les ruines naissent de l'histoire, on y va, on n'en revient pas toujours, et ce qu'on en rapporte se transmet.
+#[test]
+fn les_lieux_perdus_viennent_de_l_histoire() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        for r in &w.ruines {
+            assert!(!r.gens.is_empty() && r.gens.iter().all(|&p| !w.vivant(p)), "graine {g} : un vivant dans une tombe");
+            assert!(w.lieux[r.entre.0].voisins.contains(&r.entre.1) && w.evts[r.evt].genre == Genre::Ruine);
+            assert!(w.ruines.iter().filter(|x| x.entre == r.entre).count() == 1, "graine {g} : deux ruines sur la même route");
+        }
+        for (k, r) in w.reliques.iter().enumerate() {
+            assert!(r.passe.windows(2).all(|x| x[0].1 <= x[1].1), "graine {g} : une relique remonte le temps");
+            assert!(r.main.is_none() || r.passe.last().unwrap().0 == r.main.unwrap(), "graine {g} : la relique {k} a deux maîtres");
+            assert!(r.main.is_none() || w.ruines.iter().all(|x| x.relique != Some(k)), "graine {g} : une relique à deux endroits");
+        }
+        let n = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| e.genre == Genre::Ruine && f(e)).count();
+        [n(&|e| e.titre.starts_with("Le vieux fort")), n(&|e| e.titre.starts_with("Le tertre")), n(&|e| e.titre.starts_with("Le tombeau")), n(&|e| e.titre.contains("ne revient pas")), n(&|e| e.titre.contains("rapporte")), n(&|e| e.titre.contains("fouille")),
+            n(&|e| e.titre.starts_with("Plus personne")), w.reliques.iter().filter(|r| r.passe.len() > 2).count(), w.ruines.iter().filter(|r| r.vide.is_none()).count()]
+    })).collect();
+    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("forts, tertres, tombeaux, morts, reliques rapportées, fouilles, hameaux déserts, reliques transmises, ruines intactes : {v:?}");
+    for k in [0, 1, 2, 3, 4, 7, 8] { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
 }
