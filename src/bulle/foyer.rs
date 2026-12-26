@@ -147,6 +147,7 @@ impl Bulle {
         (self.captif, self.defaite, self.reveil) = (None, None, false);
         self.bande.clear();
         self.sac.clear();
+        self.fioles = 0;
         self.commerce.perdre();
         self.repas = BTreeMap::from([(q, self.tic)]);
         self.peupler();

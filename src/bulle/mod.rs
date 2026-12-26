@@ -11,6 +11,7 @@ pub mod betes;
 pub mod ciel;
 pub mod combat;
 pub mod commerce;
+pub mod coups_bas;
 pub mod defaites;
 pub mod don;
 pub mod foyer;
@@ -200,6 +201,9 @@ pub struct Bulle {
     pub prime: Option<Prime>,
     /// Ce qu'on a ramassé, à vendre.
     pub sac: Vec<Objet>,
+    /// Les fioles de poison qu'on garde sur soi, et les verres déjà servis.
+    pub fioles: u8,
+    verres: Vec<coups_bas::Verre>,
     pub commerce: Commerce,
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
@@ -289,7 +293,7 @@ impl Bulle {
             comptoir: None,
             labeur: None,
             prime: None,
-            sac: vec![],
+            sac: vec![], fioles: 0, verres: vec![],
             commerce: Commerce::default(),
             foyer: None,
             maisonnee: Maisonnee::default(),
@@ -397,7 +401,7 @@ impl Bulle {
         self.violence();
         self.voler_droit();
         self.vivre_en_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); self.hanter(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); self.hanter(); self.attendre_l_effet(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
@@ -677,6 +681,9 @@ impl Bulle {
                     self.poster(q),
                     self.parler_des_taches(q),
                     self.enseigner(q),
+                    self.verser(q),
+                    self.vendre_une_fiole(q),
+                    self.souffler(q),
                     (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none())
                         .then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))]),
                 ]
@@ -755,6 +762,7 @@ impl Bulle {
             v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
             if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "))); }
             if !self.commerce.cargaison.is_empty() { v.push(format!("Tu portes : {}", self.commerce.cargaison.iter().map(|(d, n)| format!("{n} {}", d.nom())).collect::<Vec<_>>().join(", "))); }
+            if self.fioles > 0 { v.push(if self.fioles == 1 { "Une fiole de poison".into() } else { format!("{} fioles de poison", self.fioles) }); }
             if self.maisonnee.vivres > 0 { v.push(format!("{} repas d'avance", self.maisonnee.vivres)); }
             if w.prix_de_sa_tete(q) > 0 { v.push(format!("Ta tête vaut {}", pieces(w.prix_de_sa_tete(q)))); }
             if self.au_travail() { v.push("Travaille".into()); }

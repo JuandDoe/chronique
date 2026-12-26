@@ -32,6 +32,55 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
             "<A> fait porter un plat de champignons aux cuisines, avec ses compliments.",
             "<A> a appris les herbes auprès d'une guérisseuse, et retenu surtout les mauvaises.",
         ],
+        // Le tueur est a, le mort b.
+        "fievre" => &["On parle d'une fièvre, et l'on enterre <B> sans poser de questions.", "Le prêtre conclut à un mauvais mal de ventre.", "Personne ne pense à sentir la coupe.", "Une fièvre, dit-on. <A> hoche la tête avec les autres."],
+        "maquiller" => &[
+            "<A> traîne le corps <db> au pied d'un mur, et lui défait une chaussure.",
+            "<A> attend que la rue soit vide, puis fait glisser <B> dans l'eau.",
+            "Une échelle couchée, un barreau brisé à coups de talon : <A> prend son temps.",
+            "<A> renverse une cruche de vin sur <B>, et laisse la cruche.",
+            "<A> pousse <B> dans l'escalier une seconde fois, pour que cela se voie.",
+        ],
+        "maquiller_cru" => &["Au matin, tout le monde parle d'une chute.", "« Ça devait arriver », dit une voisine. On n'ira pas plus loin.", "On accuse le vin, la nuit, le mauvais sort. Personne d'autre.", "Le prêtre parle d'accident, et l'on referme la terre."],
+        "maquiller_rate" => &["Mais il y a trop de sang, et pas au bon endroit.", "Mais celle qui lave le corps compte les plaies, et se tait en le regardant.", "Personne n'y croit : <B> connaissait ce chemin par cœur.", "Mais on ne tombe pas comme cela."],
+        // a veut perdre b pour la mort de v.
+        "faux_coupable" => &[
+            "Un couteau taché, sous la paillasse <db>. C'est <A> qui l'y a mis.",
+            "<A> laisse près du corps <dv> un bouton que tout le monde a vu sur <b>.",
+            "<A> n'accuse personne. <A> demande seulement où était <b>, cette nuit-là, et le demande partout.",
+            "Trois pièces à un valet, et le valet se souvient avoir vu <b> courir.",
+            "On retrouve la bourse <dv> chez <b>. <A> savait qu'on la chercherait là.",
+        ],
+        "faux_cru" => &["<a> n'en demande pas plus. Ce sera <b>.", "<a> regarde l'objet, puis la maison <db>. Tout s'emboîte trop bien.", "<a> croit enfin tenir un visage. C'est le mauvais.", "<A> jure de s'en souvenir. <B> n'y est pour rien."],
+        "faux_rate" => &["<a> n'y croit pas une seconde.", "<a> repose l'objet. « Trop facile. »", "« <B> ? Non, dit <a>. Cherche encore. »", "<a> connaît <B> depuis trop longtemps pour avaler cela."],
+        // a ment à b : x aurait tué v.
+        "mensonge" => &[
+            "« On ne t'a pas tout dit sur la mort <dv>. » <a> regarde par-dessus son épaule, puis lâche un nom : <x>.",
+            "<a> s'assoit près <db>, soupire, parle <dv>, et finit par lâcher un nom : <x>.",
+            "« Je n'ai pas de preuve. Mais demande-toi à qui cela profite. » <a> parle <dv>, puis <dx>.",
+            "<a> jure avoir vu <x> près <dv>, le dernier soir. <A> n'a rien vu du tout.",
+        ],
+        "mensonge_cru" => &["<b> ne dit rien pendant longtemps. Puis demande où dort <x>.", "<B> y croit. Tout devient simple, et tout est faux.", "Le mensonge entre comme une écharde. <B> ne l'enlèvera pas.", "<B> remercie <A>, et ne dormira plus."],
+        "mensonge_rate" => &["<b> se lève. « Sors d'ici. »", "<B> connaît les menteurs, et en a un devant les yeux.", "« On ne se sert pas de mes morts. » <B> le dira à qui voudra l'entendre.", "<B> pose deux questions, et l'histoire s'écroule."],
+        "poison_vu" => &["<A> passe la main au-dessus du verre <db>. Quelqu'un lui attrape le poignet.", "« Bois d'abord, toi », dit <b>. <A> ne boit pas.", "Un chien lape ce que <b> a renversé, et se couche. Tout le monde regarde <A>."],
+        "poison_rate" => &["<b> vomit toute la nuit, et se relève au matin, très pâle.", "<a> a mal compté les gouttes. <B> s'en tire avec trois jours de lit.", "Le vin était si mauvais que <b> n'en a bu qu'une gorgée."],
+        // a comprend ce que b a fait à v.
+        "yeux_ouverts" => &[
+            "Des années à répéter que la mort <dv> était un accident. Ce soir, <a> refait le chemin à pied, et comprend. C'était <b>.",
+            "Un ivrogne parle trop <al>. <a> pose sa coupe : la mort <dv> n'était pas un accident. C'était <b>.",
+            "<a> retrouve une chaussure <dv>, et la corde qui n'aurait pas dû être là. Un seul nom reste : <b>.",
+            "On vide un vieux puits <al>. Ce qu'on en sort raconte une autre mort <dv>, et mène <a> jusqu'à <b>.",
+        ],
+        "demasque" => &[
+            "Un valet se vante d'avoir été bien payé pour mentir. Il dit par qui : <a>. <B> n'avait rien fait.",
+            "<a> raconte l'histoire une fois de trop, et pas tout à fait la même. <B> est lavé<eb> de tout.",
+            "On retrouve la main qui avait tout inventé contre <b> : c'est celle <da>.",
+        ],
+        "demasque_tard" => &[
+            "On apprend que <a> avait tout inventé. <B> n'est plus là pour l'entendre.",
+            "Un valet avoue sur son lit de mort : <a> l'avait payé pour perdre <b>. On ne rend pas une vie.",
+            "<a> avait menti, et <b> est mort<eb> avec ce mensonge sur le nom.",
+        ],
         "lame" => &[
             "<A> attend une nuit sans lune et passe par les cuisines.",
             "<A> propose une chasse. Dans les bois, un couteau fait peu de bruit.",

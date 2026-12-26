@@ -9,7 +9,7 @@ const MINUTE: u64 = 60 * TICS_PAR_SECONDE;
 pub const ELAN: u64 = 7;
 /// Panser ou fouiller prend quatre secondes.
 const GESTE: u64 = 4 * TICS_PAR_SECONDE;
-const SANG: i32 = 1000;
+pub(super) const SANG: i32 = 1000;
 /// Ce que vaut une jambe de bois, ou un bras de fer.
 const GREFFE: i32 = 25;
 
@@ -346,6 +346,7 @@ impl Bulle {
         let b = self.corps[j].qui;
         let arme = self.arme_en_main(i, j);
         self.corps[i].degaine = arme != Arme::Poings;
+        let surprise = self.par_surprise(i, j);
         self.declarer(i, j);
         // Déclarer peut décider l'autre à fuir ou à se battre ; le coup est déjà parti.
         let inerte = self.sonne(j);
@@ -356,12 +357,13 @@ impl Bulle {
         self.apprendre_a_se_battre(j);
         let (x, y) = self.ou(j);
         let coup = Coup { tic: self.tic, x, y, sur: b, degats: 0, sanglant: false };
-        if !inerte && !self.alea.pct(chance.clamp(12, 95)) { self.coups.push(coup); return; }
-        let m = if inerte { Membre::Torse } else { self.membre_au_hasard() };
+        if !inerte && !surprise && !self.alea.pct(chance.clamp(12, 95)) { self.coups.push(coup); return; }
+        let m = if inerte || surprise { Membre::Torse } else { self.membre_au_hasard() };
         let (min, max) = self.mordant(self.corps[i].qui, arme);
         let cuir = self.corps[j].armure.reste();
         let mut n = self.alea.i32(min, max) * (70 + self.adresse(i).max(0) * 6 / 10) / 100 * cuir / 100;
         if garde { n = n * 2 / 3; }
+        if surprise { n *= if arme.tranche() { 3 } else { 2 }; self.noter(format!("{} n'a rien vu venir.", self.w.nom(b))); }
         self.blesser(i, j, m, n.max(1), arme.tranche(), inerte);
     }
 
@@ -670,7 +672,7 @@ impl Bulle {
         if q == self.moi { butin.extend(self.piller_la_cargaison()); }
         let pieces = match or { 0 => String::new(), 1 => "une pièce d'or".into(), n => format!("{n} pièces d'or") };
         let butin = [pieces, if let Some(n) = nom.filter(|_| prend) { n } else if prend { format!("{} {}", match trouvee { Arme::Epee | Arme::Fourche => "une", _ => "un" }, trouvee.nom()) } else { String::new() }].into_iter().chain(butin).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-        if a == self.moi { self.noter(if butin.is_empty() { "Rien à prendre.".into() } else { format!("Tu prends {butin}.") }); }
+        if a == self.moi { self.noter(if butin.is_empty() { "Rien à prendre.".into() } else { format!("Tu prends {butin}.") });  self.devant_le_corps(q); }
         else if q == self.moi && !butin.is_empty() { let t = format!("{} te prend {butin}.", self.w.nom(a)); self.noter(t); }
     }
 

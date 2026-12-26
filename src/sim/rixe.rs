@@ -29,7 +29,6 @@ impl Monde {
         let (genre, poids, titre) = if meurtre { (Genre::Meurtre, 38 + rang * 11, format!("Meurtre {}", dp(v))) } else { (Genre::Duel, 26 + rang * 9, format!("{} meurt en attaquant {}", tp(v), tp(x))) };
         let e = self.evt(genre, l, poids, titre, t, &acteurs, &[rixe]);
         let deuil: Vec<Pid> = self.parente(v).into_iter().filter(|&q| q != x && self.adulte(q) && self.proche(q, v) >= 2).collect();
-        let ami = self.ami_de(v, |q| q != x);
         if meurtre {
             let c = self.rumeur(Sujet::Meurtre { tueur: x, victime: v }, true, e, None, if temoins.is_empty() { "personne n'a rien vu" } else { "tout s'est passé devant témoins" }.into());
             self.apprendre(x, c, None);
@@ -46,9 +45,7 @@ impl Monde {
         let cause = self.accorder(v, if meurtre { "battu à mort" } else { "tué dans une rixe" });
         if self.vivant(x) { self.ensanglanter(x, v, e); }
         self.mourir(v, cause, e);
-        if meurtre && temoins.is_empty() {
-            if let Some(k) = deuil.iter().copied().max_by_key(|&q| (self.proche(q, v), q)).or(ami).filter(|&k| !self.joue(k)) { self.soupconner(k, v, x, e); }
-        }
+        if meurtre && temoins.is_empty() { self.laisser_un_mystere(x, v, e, false); }
     }
 
     /// a panse b, qui perdait son sang.

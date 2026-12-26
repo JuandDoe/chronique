@@ -28,6 +28,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
     Etudier(Pid, Savoir), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
+    Fiole(Option<Pid>), Verser(Pid), Maquiller(Pid), Accuser(Pid, Pid, i32), Taire, Souffler(Pid, Pid), Nommer(Pid, Pid, Pid),
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
 #[derive(Clone, Debug)]
@@ -224,7 +225,7 @@ impl Bulle {
         }
         match k.offre {
             Offre::Carquois => { self.remplir_les_carquois(); self.noter("Des flèches bien droites, empennées d'oie. De quoi voir venir.".into()); }
-            Offre::Manger => { self.rassasier(); self.noter("Du pain, une soupe, et le monde va mieux.".into()); }
+            Offre::Manger => { self.rassasier(); self.noter("Du pain, une soupe, et le monde va mieux.".into()); self.gouter(); }
             Offre::Dormir => self.dormir(i),
             Offre::Relever => self.relever(),
             Offre::Reclamer(_) | Offre::Marchander(_) | Offre::Commander(_) => self.marchander(k.offre, k.prix),
@@ -250,6 +251,7 @@ impl Bulle {
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
             Offre::Veiller(_) | Offre::Seuil(_) | Offre::Passer => self.affronter_la_peste(k.offre),
+            Offre::Fiole(_) | Offre::Verser(_) | Offre::Maquiller(_) | Offre::Accuser(..) | Offre::Taire | Offre::Souffler(..) | Offre::Nommer(..) => self.faire_un_coup_bas(k.offre, k.prix),
             Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),

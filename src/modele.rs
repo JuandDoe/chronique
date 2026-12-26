@@ -107,6 +107,23 @@ pub struct Rumeur {
     /// Qui l'a inventée, si elle est fausse et délibérée.
     pub auteur: Option<Pid>,
     pub origine: String,
+    /// Tout le monde sait maintenant que c'était un mensonge.
+    pub eventee: bool,
+}
+
+/// Un meurtre que personne n'a vu. Tant qu'il est là, on peut encore se tromper, ou comprendre.
+#[derive(Clone, Copy, Debug)]
+pub struct Mystere {
+    pub victime: Pid,
+    pub tueur: Pid,
+    /// Le meurtre, ou ce qu'on a fait depuis pour le cacher.
+    pub evt: Eid,
+    /// On croit à un accident, ou à une fièvre.
+    pub accident: bool,
+    /// Les proches ont déjà cherché un nom.
+    pub cherche: bool,
+    /// Le tueur a déjà tenté de brouiller les pistes : on ne trompe pas deux fois.
+    pub brouille: bool,
 }
 
 /// Ce que quelqu'un cherche en ce moment.
@@ -611,6 +628,7 @@ pub struct Monde {
     pub lieux: Vec<Lieu>,
     pub evts: Vec<Evenement>,
     pub rumeurs: Vec<Rumeur>,
+    pub mysteres: Vec<Mystere>,
     pub pactes: Vec<Pacte>,
     /// Les fiançailles en cours, et elles seules.
     pub promesses: Vec<Promesse>,

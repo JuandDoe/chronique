@@ -5,6 +5,7 @@ pub(crate) mod betes;
 mod departs;
 mod chasse;
 mod compagnies;
+mod coups_bas;
 pub(crate) mod commerce;
 mod fiancailles;
 mod genese;
@@ -146,6 +147,7 @@ impl Monde {
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();
+        self.vie_des_secrets();
         self.intrigues();
         self.regler_successions();
         self.colporter();
@@ -164,6 +166,10 @@ impl Monde {
         self.regler_successions();
         self.retours_d_otages();
         self.extinctions();
+        // Un malade meurt parfois d'autre chose.
+        let mut malades = std::mem::take(&mut self.malades);
+        malades.retain(|m| self.vivant(m.qui));
+        self.malades = malades;
     }
 
     pub(crate) fn evt(

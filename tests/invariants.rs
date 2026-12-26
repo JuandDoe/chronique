@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 58862033210778476), (10, 500, 7150052173516926324), (7, 2000, 10541375688130224579)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 12773337626607184567), (10, 500, 11343195735452758949), (7, 2000, 3847606354969113464)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -544,5 +544,28 @@ fn la_peste_montre_ce_que_chacun_vaut() {
     let v: Vec<[usize; 10]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     eprintln!("pestes, villages gagnés, morts, guéris veillés, fuites, abandons, routes barrées, secours, fins, toutes les morts : {v:?}");
     let s: [usize; 10] = v.iter().fold([0; 10], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
+}
+
+/// Le poison, l'accident maquillé, l'innocent accusé, la calomnie : les habitants le font seuls, et la vérité ressort parfois.
+#[test]
+fn les_secrets_finissent_par_sortir() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        w.avancer(2400);
+        for r in w.rumeurs.iter().filter(|r| r.eventee) { assert!(!r.vraie && r.auteur.is_some(), "graine {g} : une vérité démentie"); }
+        for (c, r) in w.rumeurs.iter().enumerate().filter(|(_, r)| r.eventee) { assert!(w.personnes.iter().all(|p| p.mort.is_some() || !p.croyances.contains_key(&c)), "on croit encore {}", r.origine); }
+        for m in &w.mysteres { assert!(w.personnes[m.victime].mort.is_some()); }
+        let n = |x: &str| w.evts.iter().filter(|e| e.titre.contains(x)).count();
+        let t = |x: &str| w.evts.iter().filter(|e| e.texte.contains(x)).count();
+        if g <= 2 { let pl = Plume::new(&w); for e in w.evts.iter().filter(|e| ["L'accident ", " fait accuser ", " ment à ", "n'était pas un accident", " éclate"].iter().any(|x| e.titre.contains(x))).take(12) { eprintln!("{} | {}", pl.texte(&e.titre, false), pl.texte(&e.texte, false)); } }
+        // Combien de vengeances viennent d'un mensonge ?
+        let faux: Vec<usize> = w.rumeurs.iter().filter(|r| r.auteur.is_some()).map(|r| r.evt).collect();
+        let suites = w.evts.iter().filter(|e| matches!(e.genre, Genre::Meurtre | Genre::Duel | Genre::Proces | Genre::Guerre) && e.causes.iter().any(|c| faux.contains(c))).count();
+        [n("L'accident "), n(" fait accuser "), n(" ment à "), n("n'était pas un accident"), n(" éclate"), suites, t("On parle d'une fièvre") + t("sentir la coupe") + t("Une fièvre, dit-on") + t("mauvais mal de ventre")]
+    })).collect();
+    let v: Vec<[usize; 7]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [usize; 7] = v.iter().fold([0; 7], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("accidents, faux coupables, calomnies, yeux ouverts, démasqués, sang versé pour un mensonge, fièvres : {s:?} {v:?}");
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
 }

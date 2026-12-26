@@ -65,6 +65,10 @@ Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et four
 
 `K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
 
+## Tuer sans se battre
+
+Une fiole s'achète le soir, à quelqu'un de louche, ou se tire de la belladone quand on sait soigner : au bord d'une route, `N`. Elle se vide dans un verre à la taverne, ou dans la cruche d'une maison forcée la nuit, et met des heures à agir. Le premier coup porté dans le dos, ou dans le noir, vaut trois coups. Fouille celui que tu as tué sans témoin : tu peux arranger une mauvaise chute, ou laisser de quoi accuser un autre, une seule fois. Et à celui qui pleure un mort, tu peux dire un nom, n'importe lequel. Un mensonge peut faire s'entretuer deux familles. Il peut aussi éclater, des années après.
+
 ## Les affaires des autres
 
 Parle aux gens. Ils te confient des lettres, des vengeances et des noms de meurtriers, et tout cela est vrai dans la chronique. Tu peux tenir parole, prévenir l'autre camp, vendre ton silence ou dénoncer au manoir. Là, tu peux aussi servir une maison et finir chevalier. Ou souffler sur la colère d'un village, jusqu'à la révolte.

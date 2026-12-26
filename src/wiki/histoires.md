@@ -1,6 +1,7 @@
 # Ce qui produit les histoires
 
 - **Croyances.** Chacun agit selon ce qu'il croit. Un deuil cherche un coupable et se trompe parfois ; les rumeurs passent de bouche à oreille et se déforment.
+- **Mensonges.** Un tueur rusé fait passer sa victime pour morte d'une chute ou d'une fièvre, ou glisse le couteau chez un autre. Des haineux soufflent un faux nom à ceux qui sont en deuil. On se venge, on juge, on tue pour cela, jusqu'au jour où un valet parle.
 - **Mémoire.** Un affront pèse des décennies, et les enfants héritent des rancunes de leurs parents.
 - **Causes.** Chaque événement garde ce qui l'a provoqué. Les récits sont retrouvés après coup en remontant ces liens.
 - **Rareté.** Le blé, l'or et les terres sont limités. Une mauvaise récolte peut finir en guerre.

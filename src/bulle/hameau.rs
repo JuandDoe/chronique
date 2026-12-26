@@ -17,8 +17,8 @@ impl Bulle {
         if !self.tranquille(i) || self.menace().is_some() { return self.noter("Ce n'est pas le moment.".into()); }
         if let Some((a, b)) = self.route {
             let nom = |l: Lid| self.w.lieux[l].nom.clone();
-            let maquis = self.choix_du_maquis();
-            if let (Some(_), Some(m)) = (self.mon_hameau(), maquis.clone()) { return self.proposer("Le bord de la route".into(), "Des arbres, et personne.".into(), vec![m]); }
+            let maquis: Vec<_> = self.choix_du_maquis().into_iter().chain(self.cueillir()).collect();
+            if self.mon_hameau().is_some() && !maquis.is_empty() { return self.proposer("Le bord de la route".into(), "Des arbres, et personne.".into(), maquis); }
             if let Some(l) = self.mon_hameau() { return self.noter(format!("Tu as déjà {}. C'est assez d'ouvrage pour une vie.", nom(l))); }
             if let Some(&l) = [a, b].iter().find(|&&l| self.w.lieux[l].hameau.is_some()) { return self.noter(format!("Trop près : il y a déjà {} sur cette route.", nom(l))); }
             let mut v = vec![("planter un piquet, monter une cabane, et rester : fonder un hameau".to_string(), FONDER, Offre::Fonder)];

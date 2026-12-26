@@ -339,7 +339,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (13, 13598890039748790393);
+    const TEMOIN: (u32, u64) = (14, 9256387839584325211);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1742,4 +1742,71 @@ fn la_peste_se_voit_de_pres() {
     let s: [u32; 9] = v.iter().fold([0; 9], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("croix, attrapée, guérie, morts, barrière, voyages, apportée, veillés debout, pains : {s:?} {v:?}");
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
+}
+
+/// Verser, attendre, arranger un corps, accuser un autre, mentir : tout cela sans un combat.
+#[test]
+fn on_tue_sans_se_battre() {
+    let fils: Vec<_> = (1..=24u64).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let debut = b.w.evts.len();
+        let mut n = [0i64; 12];
+        for t in 0..JOUR * 12 {
+            let moi = b.moi;
+            if !b.w.vivant(moi) { break; }
+            if t % 60 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() && !b.corps_de(moi).unwrap().occupe() {
+                if b.w.personnes[moi].or < 30 { let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 40); }
+                b.w.personnes[moi].traits.ruse = 75;
+                if g % 2 == 0 && b.fioles == 0 { b.fioles = 1; }
+                let nuit = !(5..22).contains(&b.heure().0);
+                let mort = b.depouilles.iter().map(|d| d.qui).find(|&q| b.w.mysteres.iter().any(|m| m.victime == q && m.tueur == moi && !m.brouille && !m.accident));
+                if let Some(c) = b.comptoir.clone() {
+                    let mots: &[&str] = if c.titre == "La taverne" { &["manger"] } else if g % 3 == 0 { &["arranger", "vider ta fiole", "fiole", "mentir", "forcer"] } else { &["accuse", "vider ta fiole", "mentir", "petite fiole", "forcer"] };
+                    let k = mots.iter().find_map(|m| c.choix.iter().position(|k| k.mots.contains(m)));
+                    // Un nom, quand on nous en demande un.
+                    let k = k.or_else(|| c.mots.contains("« Qui ? »").then_some(0));
+                    if let Some(k) = k { let m = &c.choix[k].mots; n[8] += m.contains("petite fiole") as i64; n[0] += m.contains("vider ta fiole") as i64; }
+                    assert!(c.choix.len() <= 9, "trop de choix : {:?}", c.choix.iter().map(|k| &k.mots).collect::<Vec<_>>());
+                    b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                }
+                else if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                else if let Some(q) = mort { b.ordonner(Ordre::Fouiller(q)); }
+                else if g % 4 == 1 && t > JOUR * 6 && (18..23).contains(&b.heure().0) && t % 300 == 0 {
+                    let q = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui)).map(|c| c.qui).nth((t / 300 % 3) as usize);
+                    if let Some(q) = q { b.ordonner(Ordre::Attaquer(q)); }
+                }
+                else if nuit && b.route.is_none() && t % 600 == 0 { let v = (t / 600) as usize % b.plan.batiments.len(); if b.plan.batiments[v].usage == Usage::Logis { b.ordonner(Ordre::Entrer(v)); } }
+                else if !nuit && t % 300 == 0 {
+                    let v = batiment(&b, Usage::Taverne);
+                    let dedans = b.pieces.contains(&v);
+                    let gens: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && c.fait != Fait::Dort).map(|c| c.qui).filter(|&q| b.w.adulte(q)).collect();
+                    if (17..22).contains(&b.heure().0) && !dedans { b.ordonner(Ordre::Entrer(v)); }
+                    else if !gens.is_empty() { let q = gens[(t / 300) as usize % gens.len()]; b.ordonner(Ordre::Parler(q)); }
+                }
+            }
+            b.tic();
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+        let moi = b.vies[0].qui;
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte);
+            if !e.acteurs.iter().any(|a| a.1 == moi) { continue; }
+            let mien = e.acteurs[0].1 == moi;
+            let a = |x: &str| (mien && e.titre.contains(x)) as i64;
+            n[1] += (mien && e.genre == Genre::Meurtre) as i64; n[2] += a("L'accident"); n[3] += a("fait accuser"); n[4] += a(" ment à "); n[5] += a("échappe à la mort");
+            n[6] += (!mien && e.titre.contains("On vient chercher")) as i64;
+            n[7] += (!mien && e.titre.contains("échappe à la mort")) as i64;
+            n[9] += (!mien && e.titre.contains(" soupçonne ")) as i64;
+        }
+        n[10] = w.mysteres.iter().filter(|m| m.tueur == moi && m.accident).count() as i64;
+        n[11] = b.journal.iter().filter(|j| j.1.contains("rien vu venir")).count() as i64;
+        n
+    })).collect();
+    let mut s = [0; 12];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..12 { s[i] += n[i]; } }
+    eprintln!("verres, morts, accidents, accusés, mensonges, ratés, justice, soupe, fioles achetées, soupçons, crus, par surprise : {s:?}");
+    for k in [0, 1, 2, 3, 4, 5, 8, 9, 10, 11] { assert!(s[k] > 0, "rien pour la colonne {k}"); }
 }

@@ -14,13 +14,13 @@ impl Monde {
             Sujet::Batard { enfant, .. } => { self.contestes.insert(enfant); }
             Sujet::Mage { .. } => {}
         }
-        self.rumeurs.push(Rumeur { sujet, vraie, evt, date: self.date, auteur, origine });
+        self.rumeurs.push(Rumeur { sujet, vraie, evt, date: self.date, auteur, origine, eventee: false });
         self.rumeurs.len() - 1
     }
 
     /// Quelqu'un apprend une chose, vraie ou fausse, et réagit selon ce qu'il croit.
     pub(super) fn apprendre(&mut self, p: Pid, c: Cid, source: Option<Pid>) {
-        if !self.vivant(p) || self.personnes[p].croyances.contains_key(&c) || self.age(p) < 8 { return; }
+        if !self.vivant(p) || self.personnes[p].croyances.contains_key(&c) || self.rumeurs[c].eventee || self.age(p) < 8 { return; }
         let date = self.date;
         self.personnes[p].croyances.insert(c, Croyance { source, date });
         self.personnes[p].recents.push((c, date));
@@ -179,6 +179,7 @@ impl Monde {
         if let Some(m) = self.personnes[p].maison {
             if self.comploter(p, m) { return true; }
         }
+        if let Some(s) = self.pire(p) { if self.calomnier(p, s.cible) { return true; } }
         self.user_des_secrets(p) || self.pardonner(p)
     }
 
@@ -201,13 +202,13 @@ impl Monde {
         // Face à face.
         if t.honneur > 50 && t.armes + t.courage > 105 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
             let tc = self.personnes[c].traits;
-            if tc.courage < 45 && tc.armes < t.armes && self.alea.pct(75) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
+            if tc.courage < 45 && tc.armes < t.armes + 10 && self.alea.pct(80) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             return true;
         }
         if !self.adulte(c) { return false; }
         // Tuer reste l'exception : il faut beaucoup de haine et peu de scrupules.
         let haine = -self.poids_actuel(s);
-        if haine < 60 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(44) {
+        if haine < 60 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(54) {
             if mp.is_none() && t.courage < 58 && self.alea.pct(35) && self.louer_des_poings(p, c, &causes) { return true; }
             return self.demander_raison(p, c, s, causes);
         }
@@ -300,7 +301,7 @@ impl Monde {
         let moyen = if ailleurs && self.solde(bourse) >= 15 { Moyen::Sbire } else if self.personnes[p].jet != Jet::Rien && self.savoir(p, Savoir::Tir) >= 25 { Moyen::Fleche } else if tp_.ruse > tp_.armes { Moyen::Poison } else { Moyen::Lame };
         if ailleurs && moyen != Moyen::Sbire && self.alea.pct(50) { return false; }
         if moyen == Moyen::Sbire { self.payer(bourse, Bourse::Lieu(l), 15); }
-        let chance = 42 + tp_.ruse / 3 - tc.ruse / 4 - self.rang(c) * 3 + if moyen == Moyen::Sbire { 6 } else { 0 } - if ailleurs { 6 } else { 0 };
+        let chance = 34 + tp_.ruse / 3 - tc.ruse / 4 - self.rang(c) * 3 + if moyen == Moyen::Sbire { 6 } else { 0 } - if ailleurs { 6 } else { 0 };
         let garde = self.ami_de(c, |x| x != p && self.personnes[x].lieu == l);
         let chance = chance - if garde.is_some() { 16 } else { 0 };
         let reussi = self.alea.pct(chance.clamp(10, 85));
@@ -349,17 +350,9 @@ impl Monde {
             }
         }
         let cs = self.accorder(c, "assassiné");
-        let proches: Vec<Pid> = {
-            let mut v: Vec<Pid> = self.parente(c).into_iter().filter(|&q| q != p && self.adulte(q) && self.proche(q, c) >= 2).collect();
-            v.sort_by_key(|&q| (-self.proche(q, c), q));
-            v
-        };
-        let ami = self.ami_de(c, |x| x != p);
         if moyen == Moyen::Lame { self.ensanglanter(p, c, e); }
         self.mourir(c, cs, e);
-        if !vu {
-            if let Some(k) = proches.first().copied().or(ami) { if self.alea.pct(70) { self.soupconner(k, c, p, e); } }
-        }
+        if !vu { self.laisser_un_mystere(p, c, e, moyen == Moyen::Poison); }
         true
     }
 

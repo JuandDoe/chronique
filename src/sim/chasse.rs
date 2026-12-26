@@ -137,6 +137,6 @@ impl Monde {
         else { for &q in &proches { self.retenir(q, p, if self.proche(q, x) == 3 { -30 } else { -16 }, e, format!("la mort {} à la chasse", dp(x))); } }
         let cs = self.accorder(x, "tué");
         self.mourir(x, format!("{cs} d'une flèche, à la chasse"), e);
-        if voulu { if let Some(k) = proches.into_iter().filter(|&k| self.vivant(k) && !self.joue(k)).max_by_key(|&q| (self.proche(q, x), q)) { self.soupconner(k, x, p, e); } }
+        if voulu { self.laisser_un_mystere(p, x, e, false); }
     }
 }
