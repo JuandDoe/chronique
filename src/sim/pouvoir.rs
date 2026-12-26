@@ -377,7 +377,7 @@ impl Monde {
         }
     }
 
-    fn combattants(&self, camp: &[Mid]) -> Vec<Pid> {
+    pub(super) fn combattants(&self, camp: &[Mid]) -> Vec<Pid> {
         // Les nobles des maisons engagées, et les chevaliers qui vivent sur leurs terres.
         let mut v: Vec<Pid> = camp.iter().flat_map(|&m| self.par_maison[m].iter().copied()).collect();
         v.extend((0..self.lieux.len()).filter(|&l| camp.contains(&self.lieux[l].proprietaire)).flat_map(|l| self.par_lieu[l].iter().copied()));
@@ -502,42 +502,47 @@ impl Monde {
 
         // Les morts.
         let (cg, cp) = if att_gagne { (ca, cd) } else { (cd, ca) };
-        let chef_tombe = |w: &mut Monde, v: Pid, tueurs: &[Pid], ennemi: Pid| {
-            let k = if tueurs.is_empty() { ennemi } else { *w.alea.choix(tueurs) };
-            let r = w.rang(v);
-            let d = w.evt(Genre::Mort, l, [6, 14, 34, 54, 66][r as usize], format!("{} tombe {}", tp(v), al(l)),
-                format!("{} meurt à la bataille {}{}.", tp(v), dl(l), if k == v { String::new() } else { format!(", de la main {}", dp(k)) }),
-                &[(Role::Victime, v), (Role::Evoque, k)], &[e]);
-            for q in w.parente(v) {
-                let p_ = match w.proche(q, v) { 3 => -58, 2 => -40, _ => continue };
-                w.retenir(q, k, p_, d, format!("la mort {} {}", dp(v), al(l)));
-                w.retenir(q, ennemi, p_ * 2 / 3, d, format!("la mort {} {}", dp(v), al(l)));
-            }
-            let cs = w.accorder(v, "tué à la bataille");
-            w.mourir(v, format!("{cs} {}", dl(l)), d);
-        };
         for (camp, ennemis, chef_e, pct) in [(&cp, &cg, chef_g, if ecart > 170 { 15 } else { 10 }), (&cg, &cp, chef_p, 5)] {
             for &v in camp.iter() {
                 if !self.vivant(v) || !self.alea.pct(70) { continue; }
                 if self.alea.pct(pct) {
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
-                    chef_tombe(self, v, &ev, chef_e);
+                    let k = if ev.is_empty() { chef_e } else { *self.alea.choix(&ev) };
+                    self.tomber_a_la_bataille(v, k, chef_e, l, e);
                 }
             }
         }
-        for (camp, pct) in [(&pc, 6), (&gc, 3)] {
-            for &m in camp.iter() {
-                for t in self.terres(m) { self.lieux[t].peuple -= self.lieux[t].peuple * pct / 100; }
-            }
-        }
-        self.lieux[l].grenier /= 2;
-        self.lieux[l].malheur = Some(e);
-        self.lieux[l].colere += 12;
+        self.ravager(l, e, &gc, &pc);
         let w = &mut self.guerres[g];
         w.attaque = att;
         w.defense = def;
         w.batailles.push(e);
         w.score += if att_gagne { 1 } else { -1 } * if ecart > 170 { 2 } else { 1 };
+    }
+
+    /// v meurt au combat, de la main de k. Les siens en voudront à k, et un peu à celui qui menait en face.
+    pub(super) fn tomber_a_la_bataille(&mut self, v: Pid, k: Pid, ennemi: Pid, l: Lid, e: Eid) {
+        let r = self.rang(v);
+        let d = self.evt(Genre::Mort, l, [6, 14, 34, 54, 66][r as usize], format!("{} tombe {}", tp(v), al(l)),
+            format!("{} meurt à la bataille {}{}.", tp(v), dl(l), if k == v { String::new() } else { format!(", de la main {}", dp(k)) }),
+            &[(Role::Victime, v), (Role::Evoque, k)], &[e]);
+        for q in self.parente(v) {
+            let p_ = match self.proche(q, v) { 3 => -58, 2 => -40, _ => continue };
+            self.retenir(q, k, p_, d, format!("la mort {} {}", dp(v), al(l)));
+            self.retenir(q, ennemi, p_ * 2 / 3, d, format!("la mort {} {}", dp(v), al(l)));
+        }
+        let cs = self.accorder(v, "tué à la bataille");
+        self.mourir(v, format!("{cs} {}", dl(l)), d);
+    }
+
+    /// Ce qu'une bataille coûte aux terres des deux camps, et à celle où l'on s'est battu.
+    pub(super) fn ravager(&mut self, l: Lid, e: Eid, gagnants: &[Mid], perdants: &[Mid]) {
+        for (camp, pct) in [(perdants, 6), (gagnants, 3)] {
+            for &m in camp { for t in self.terres(m) { self.lieux[t].peuple -= self.lieux[t].peuple * pct / 100; } }
+        }
+        self.lieux[l].grenier /= 2;
+        self.lieux[l].malheur = Some(e);
+        self.lieux[l].colere += 12;
     }
 
     fn paix(&mut self, g: usize) {

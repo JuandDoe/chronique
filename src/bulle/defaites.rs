@@ -26,6 +26,7 @@ impl Bulle {
     pub(super) fn se_reveiller(&mut self) {
         if !std::mem::take(&mut self.reveil) { return; }
         let (Some(i), d) = (self.indice(self.moi), self.defaite.take()) else { return };
+        if self.etre_pris() { return; }
         let cause = d.as_ref().map(|d| d.evt).filter(|&e| e > 0);
         let seul = !self.corps.iter().enumerate().any(|(k, c)| c.qui != self.moi && self.guide(c.qui) && !self.sonne(k));
         let village = self.route.is_none();
@@ -63,15 +64,17 @@ impl Bulle {
         for q in self.les_miens() { if let Some(k) = self.indice(q) { let s = &mut self.corps[k].sante; (s.sonne, s.saigne) = (0, 0); s.guerir(10); } }
     }
 
-    fn etre_jete_au_cachot(&mut self, d: Defaite) {
-        let m = self.w.lieux[self.lieu].proprietaire;
+    fn etre_jete_au_cachot(&mut self, d: Defaite) { self.etre_jete_au_cachot_de(self.w.lieux[self.lieu].proprietaire, Some(d)); }
+
+    pub(super) fn etre_jete_au_cachot_de(&mut self, m: Mid, d: Option<Defaite>) {
         let (siege, moi) = (self.w.maisons[m].siege, self.moi);
+        let cause = d.as_ref().map(|d| d.evt).or(self.bataille.as_ref().map(|b| b.champ.evt)).filter(|&e| e > 0);
         self.relever_les_siens();
         if self.lieu != siege || self.route.is_some() { self.etre_emmene(siege); }
         let sang = self.w.a_du_sang_sur_les_mains(moi);
         let (mois, somme) = if sang { (18, 40) } else { (4, 12) };
-        let evt = self.w.emprisonner(moi, m, siege, Some(d.evt).filter(|&e| e > 0));
-        self.captif = Some(Captivite { geole: Geole::Cachot, par: self.w.decideur(m).unwrap_or(d.par), mois, somme, evt });
+        let evt = self.w.emprisonner(moi, m, siege, cause);
+        self.captif = Some(Captivite { geole: Geole::Cachot, par: self.w.decideur(m).or(d.map(|d| d.par)).unwrap_or(moi), mois, somme, evt });
         self.garder_captif();
         let t = Plume::new(&self.w).texte(&format!("Tu te réveilles sur de la paille humide. Une grille, un rai de lumière : le cachot {}. {mois} mois, dit le geôlier.", crate::sim::dl(siege)), false);
         self.noter(t);

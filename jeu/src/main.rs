@@ -302,9 +302,9 @@ fn dessiner(
             n.rotation = droit;
             n.scale = Vec3::splat(zoom * 0.5 / t.scale.x);
             n.translation = (droit * Vec3::new(0.0, 11.0 / t.scale.x, 0.0)).with_z(60.0);
-            let teinte = if p.b.hostile(s.qui) { Color::srgb(1.0, 0.45, 0.36) } else if p.b.bande.contains(&s.qui) { Color::srgb(0.62, 0.90, 0.58) } else { Color::WHITE };
+            let teinte = if p.b.hostile(s.qui) { Color::srgb(1.0, 0.45, 0.36) } else if p.b.bande.contains(&s.qui) { Color::srgb(0.62, 0.90, 0.58) } else if p.b.camp_adverse(s.qui) == Some(false) { Color::srgb(0.55, 0.78, 1.0) } else { Color::WHITE };
             if encre.0 != teinte { encre.0 = teinte; }
-            *nv = if s.qui == p.b.moi || p.b.hostile(s.qui) || p.b.bande.contains(&s.qui) || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden };
+            *nv = if s.qui == p.b.moi || p.b.hostile(s.qui) || p.b.camp_adverse(s.qui).is_some() || p.b.bande.contains(&s.qui) || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden };
         }
         if s.qui == p.choisi.unwrap_or(p.b.mene) && !dedans { anneau.0.translation = ici.extend(5.0); la = true; }
     }
@@ -480,7 +480,8 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
                     format!("\n{}{} : {etat}", if b.mene == q { "> " } else { "" }, b.w.personnes[q].prenom)
                 }).collect();
                 let promis: String = b.promesses().iter().map(|t| format!("\n— {t}")).collect();
-                format!("{}\n{h} h {m:02}   {}\n{allure}{}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
+                let lignes = b.forces().map_or(String::new(), |(n, e)| format!("\nDebout : {n} avec toi, {e} en face"));
+                format!("{}\n{h} h {m:02}   {}\n{allure}{}{lignes}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
             }
             Ecrit::Menu => match (&coffre.menu, p.page) {
                 (Some(m), _) => m.clone(),

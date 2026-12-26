@@ -1,5 +1,6 @@
 //! Les règles du monde, mois après mois.
 
+mod bataille;
 mod fiancailles;
 mod genese;
 mod intrigue;
@@ -13,6 +14,7 @@ mod affaires;
 mod rixe;
 mod vie;
 
+pub use bataille::Champ;
 pub use genese::creer;
 
 use crate::modele::*;

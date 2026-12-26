@@ -102,22 +102,4 @@ impl Monde {
         self.personnes[p].metier = Metier::Chevalier;
         self.reputer(p, Renom::Brave, 30, e);
     }
-
-    /// p part en campagne pour la maison m, avec n compagnons. Rend vrai si sa présence a compté.
-    pub(crate) fn combattre(&mut self, p: Pid, m: Mid, n: i32) -> bool {
-        let Some(g) = self.guerres.iter().position(|g| !g.finie && (g.attaque.contains(&m) || g.defense.contains(&m))) else { return false };
-        let gagne = self.alea.pct(30 + self.personnes[p].traits.armes / 3 + 6 * n);
-        let t = self.dire(if gagne { "campagne_gagnee" } else { "campagne_perdue" }, Scene { a: Some(p), mots: &[("m", tm(m))], ..Default::default() });
-        let mut causes = vec![self.guerres[g].evt];
-        causes.extend(self.guerres[g].batailles.last());
-        let l = self.maisons[m].siege;
-        let e = self.evt(Genre::Bataille, l, if gagne { 30 } else { 22 }, format!("{} se bat pour {}", tp(p), tm(m)), t, &[(Role::Acteur, p)], &causes);
-        self.lier_maison(e, m);
-        if gagne {
-            self.guerres[g].score += if self.guerres[g].attaque.contains(&m) { 1 } else { -1 };
-            self.reputer(p, Renom::Brave, 25, e);
-            if let Some(d) = self.decideur(m) { self.retenir(d, p, 22, e, "une campagne gagnée".into()); }
-        } else if let Some(d) = self.decideur(m) { self.retenir(d, p, 8, e, "une campagne perdue ensemble".into()); }
-        gagne
-    }
 }

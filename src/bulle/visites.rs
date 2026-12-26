@@ -28,7 +28,7 @@ impl Bulle {
     }
     pub(super) fn en_visite(&self, p: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| g.gens.contains(&p)) }
     /// Vient-il avec de mauvaises intentions ?
-    pub fn hostile(&self, p: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| g.affaire != Affaire::Remercier && g.gens.contains(&p)) }
+    pub fn hostile(&self, p: Pid) -> bool { self.camp_adverse(p) == Some(true) || self.groupe.as_ref().is_some_and(|g| g.affaire != Affaire::Remercier && g.gens.contains(&p)) }
     /// Celui qui exige quelque chose du joueur, ou qui le frappe.
     pub fn menace(&self) -> Option<Pid> { self.exigence().map(|x| x.qui).or_else(|| self.corps.iter().find(|c| c.combat.contre.is_some_and(|q| self.guide(q))).map(|c| c.qui)) }
     pub(super) fn affaire_de(&self, p: Pid) -> Option<Affaire> { self.groupe.as_ref().filter(|g| g.gens.contains(&p)).map(|g| g.affaire) }

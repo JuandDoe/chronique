@@ -243,6 +243,7 @@ impl Bulle {
             for i in 0..self.corps.len() { self.saigner(i); }
             for i in 0..self.corps.len() { self.tenter_le_don(i); }
             for i in 0..self.corps.len() { if self.corps[i].qui != self.moi { self.s_emouvoir(i); } }
+            self.mener_bataille();
             self.recevoir();
         }
         if self.tic.is_multiple_of(HEURE) { for i in 0..self.corps.len() { self.guerir(i); } }
@@ -312,7 +313,7 @@ impl Bulle {
     /// On ne sort une arme que contre une arme, ou par haine. Le joueur se sert de ce qu'il a.
     fn arme_en_main(&self, i: usize, j: usize) -> Arme {
         let (a, b) = (&self.corps[i], &self.corps[j]);
-        let digne = self.guide(a.qui) || a.arme == Arme::Gourdin || b.arme != Arme::Poings && (b.qui == self.moi || b.degaine) || self.w.opinion(a.qui, b.qui) < -85;
+        let digne = self.guide(a.qui) || self.en_ligne(a.qui).is_some() || a.arme == Arme::Gourdin || b.arme != Arme::Poings && (b.qui == self.moi || b.degaine) || self.w.opinion(a.qui, b.qui) < -85;
         if digne { a.arme } else { Arme::Poings }
     }
 
@@ -439,7 +440,7 @@ impl Bulle {
         if c.combat.fuit > self.tic { return; }
         let t = self.w.personnes[c.qui].traits;
         let mal = c.sante.mal_en_point() || c.sante.bras_perdus() == 2;
-        let coeur = t.courage + t.armes / 3 + self.alea.i32(-15, 15) - if mal { 25 } else { 0 } + if self.bande.contains(&c.qui) { 20 } else { 0 };
+        let coeur = t.courage + t.armes / 3 + self.alea.i32(-15, 15) - if mal { 25 } else { 0 } + if self.en_ligne(c.qui).is_some() { 30 } else if self.bande.contains(&c.qui) { 20 } else { 0 };
         if c.sante.bras_perdus() == 2 || coeur < 28 { if a == self.moi { let t = format!("{} s'enfuit.", self.w.nom(self.corps[j].qui)); self.noter(t); } self.fuir(j); }
         else if c.combat.contre.is_none() { self.engager(j, a, false); }
     }
@@ -452,7 +453,9 @@ impl Bulle {
         (self.corps[j].combat.fuit, self.corps[j].combat.acheve) = (0, false);
         if b == self.moi { self.retenir_la_defaite(par); }
         let Some(a) = par else { return };
-        if let Some(q) = self.querelle(a, b) { let e = self.querelles[q].evt; self.w.completer_rixe(e, "rixe_chute", a, b); }
+        // D'une bataille, on ne raconte pas chaque chute.
+        if self.en_ligne(b).is_some() && !self.guide(a) && !self.guide(b) { return; }
+        if self.bataille.is_some() {} else if let Some(q) = self.querelle(a, b) { let e = self.querelles[q].evt; self.w.completer_rixe(e, "rixe_chute", a, b); }
         if self.guide(a) && !self.guide(b) { self.regler_les_comptes(b); }
         let t = if b == self.moi { format!("{} te met à terre. Tout devient noir.", self.w.nom(a)) } else { format!("{} s'effondre.", self.w.nom(b)) };
         self.noter(t);
@@ -516,6 +519,7 @@ impl Bulle {
         self.depouilles.push(Depouille { qui: v, x: c.x, y: c.y, cap: c.cap, arme: c.arme });
         // Sans coup, pas de blessure : il y a toujours quelqu'un au bout.
         let Some(x) = c.combat.dernier else { return };
+        if self.tomber_au_champ(v, x) { return; }
         let n = self.querelle(x, v).unwrap_or_else(|| { let evt = self.w.agresser(x, v); self.querelles.push(Querelle::new(self.camp(x), self.camp(v), evt)); self.querelles.len() - 1 });
         let (evt, meurtre) = (self.querelles[n].evt, self.querelles[n].a.contains(&x) || c.combat.acheve);
         let temoins: Vec<Pid> = temoins.into_iter().filter(|&q| q != x).collect();

@@ -5,6 +5,7 @@
 
 pub mod affaires;
 pub mod bande;
+pub mod bataille;
 pub mod besoins;
 pub mod combat;
 pub mod defaites;
@@ -20,6 +21,7 @@ use crate::export::{majuscule, Plume};
 use crate::modele::*;
 use affaires::*;
 use bande::*;
+use bataille::*;
 use besoins::*;
 use combat::*;
 use defaites::*;
@@ -137,6 +139,7 @@ pub struct Bulle {
     querelles: Vec<Querelle>,
     /// Ceux qui viennent trouver quelqu'un, une bande à la fois.
     groupe: Option<Groupe>,
+    bataille: Option<Bataille>,
     /// Ceux qui nous suivent, par ancienneté.
     pub bande: Vec<Pid>,
     pub escorte: Option<Escorte>,
@@ -185,7 +188,7 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], feux: vec![], depouilles: vec![], querelles: vec![], groupe: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], foyer: None, soirees: BTreeMap::new(), vies: vec![], lecon: None, missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
+        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], feux: vec![], depouilles: vec![], querelles: vec![], groupe: None, bataille: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], foyer: None, soirees: BTreeMap::new(), vies: vec![], lecon: None, missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
         b.peupler();
         b.entrer(moi, true);
         b.arriver_en_ville(true);
@@ -302,7 +305,7 @@ impl Bulle {
         self.tenir_le_foyer();
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
-            if self.habite_ici(p) || self.guide(p) || !self.tranquille(i) || self.en_visite(p) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
+            if self.habite_ici(p) || self.guide(p) || !self.tranquille(i) || self.en_visite(p) || self.en_ligne(p).is_some() || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
             self.partir(i);
         }
         if self.route.is_some() { return; }
@@ -375,7 +378,7 @@ impl Bulle {
 
     fn occuper(&mut self, i: usize) {
         let p = self.corps[i].qui;
-        if self.corps[i].pause > self.tic || !self.tranquille(i) || self.guide(p) || self.en_visite(p) { return; }
+        if self.corps[i].pause > self.tic || !self.tranquille(i) || self.guide(p) || self.en_visite(p) || self.en_ligne(p).is_some() { return; }
         if !self.habite_ici(p) { return self.partir(i); }
         self.corps[i].degaine = false;
         let (cible, fait) = self.emploi(self.corps[i].qui);

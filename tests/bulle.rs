@@ -314,7 +314,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (8, 15457104293373604347);
+    const TEMOIN: (u32, u64) = (9, 15457104293373604347);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -655,7 +655,7 @@ fn on_pese_sur_la_chronique() {
             assert!(!e.texte.contains('<') && !e.texte.contains('>'), "tournure mal remplie : {}", e.texte);
             for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
         }
-        for (mot, cle) in [("Une lettre ", "* lettres remises"), (" venge ", "* vengeances"), (" adoubé", "* adoubements"), (" fait chanter ", "* chantages"), ("soulève les esprits", "* harangues"), (" se bat pour ", "* campagnes"), (" prévient ", "* trahisons")] {
+        for (mot, cle) in [("Une lettre ", "* lettres remises"), (" venge ", "* vengeances"), (" adoubé", "* adoubements"), (" fait chanter ", "* chantages"), ("soulève les esprits", "* harangues"), (" prévient ", "* trahisons")] {
             *prises.entry(cle.into()).or_default() += w.evts[debut..].iter().filter(|e| e.titre.contains(mot)).count() as u32;
         }
         // Une révolte soufflée par le joueur le cite parmi ses causes.
@@ -668,27 +668,63 @@ fn on_pese_sur_la_chronique() {
     for k in ["* lettres remises", "* vengeances", "* chantages", "* harangues", "* révoltes nées de nous", "au service", "dénoncer"] { assert!(s.get(k).is_some_and(|&n| n > 0), "{k} : jamais vu"); }
 }
 
-/// Servir une maison en guerre change la guerre.
+/// Une vraie bataille : ceux qui y meurent sont morts, et la guerre en dépend.
 #[test]
-fn une_campagne_compte() {
-    let mut vues = 0;
-    for g in 1..=10 {
-        let mut w = monde(g, 30);
-        for _ in 0..240 { if w.guerres.iter().any(|x| !x.finie) { break; } w.avancer(1); }
-        let Some(m) = w.guerres.iter().find(|x| !x.finie).map(|x| x.attaque[0]) else { continue };
-        let l = w.maisons[m].siege;
-        if w.lieux[l].proprietaire != m { continue; }
-        let mut b = Bulle::new(w, l);
-        if !commander(&mut b, Usage::Manoir, "au service") || b.serment.is_none() { continue; }
-        b.w.personnes[b.moi].traits.armes = 100;
-        let avant: i32 = b.w.guerres.iter().map(|x| x.score.abs()).sum::<i32>();
-        let (n, or) = (b.w.evts.len(), b.w.personnes[b.moi].or);
-        if !commander(&mut b, Usage::Manoir, "battre pour la maison") { continue; }
-        vues += 1;
-        let e = b.w.evts[n..].iter().find(|e| e.titre.contains(" se bat pour ")).expect("la campagne n'est pas dans la chronique");
-        assert!(!e.causes.is_empty() && b.w.personnes[b.moi].or > or, "ni cause, ni solde ({avant})");
-    }
-    assert!(vues > 0, "aucune guerre en dix mondes");
+fn une_bataille_se_livre() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let jouer = || {
+            let mut n = [0u32; 8];
+            let mut w = monde(g, 30);
+            for _ in 0..240 { if w.guerres.iter().any(|x| !x.finie) { break; } w.avancer(1); }
+            let Some(m) = w.guerres.iter().find(|x| !x.finie).map(|x| if g % 2 == 0 { x.attaque[0] } else { x.defense[0] }) else { return (n, 0) };
+            let l = w.maisons[m].siege;
+            if w.lieux[l].proprietaire != m { return (n, 0); }
+            let mut b = Bulle::new(w, l);
+            if !commander(&mut b, Usage::Manoir, "au service") || b.serment.is_none() { return (n, 0); }
+            b.w.personnes[b.moi].traits.armes = 85;
+            let avant = b.w.evts.len();
+            if !commander(&mut b, Usage::Manoir, "te battre pour la maison") || b.forces().is_none() { return (n, 0); }
+            n[0] = 1;
+            let (moi, e) = (b.moi, b.w.evts.iter().rposition(|e| e.genre == Genre::Bataille).unwrap());
+            assert!(e >= avant && !b.w.evts[e].causes.is_empty());
+            let ennemis: Vec<Pid> = b.corps.iter().filter(|c| b.camp_adverse(c.qui) == Some(true)).map(|c| c.qui).collect();
+            let siens: Vec<Pid> = b.corps.iter().filter(|c| b.camp_adverse(c.qui) == Some(false)).map(|c| c.qui).collect();
+            assert!(ennemis.len() >= 3 && siens.len() >= 3 && siens.contains(&moi));
+            assert!(ennemis.iter().chain(&siens).all(|&p| b.w.adulte(p)), "graine {g} : un enfant dans la ligne");
+            let mut duree = 0;
+            for t in 0..JOUR / 2 {
+                if t % 60 == 0 && b.w.vivant(moi) && b.moi == moi && !b.a_terre(moi) && b.captif.is_none() {
+                    let c = b.corps_de(moi).unwrap().clone();
+                    // Une fois sur quatre, on déserte.
+                    if g % 4 == 3 && b.forces().is_some() { let s = b.plan.sorties[0].1; b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                    else if b.forces().is_some() && !c.en_combat() { if let Some(q) = b.corps.iter().filter(|k| ennemis.contains(&k.qui) && k.sante.sonne == 0).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); } }
+                }
+                b.tic();
+                if b.forces().is_some() { duree = t; }
+                if b.captif.is_some() { n[1] = 1; break; }
+            }
+            let w = &b.w;
+            assert!(b.forces().is_none(), "graine {g} : la bataille ne finit pas");
+            assert_eq!(w.or_total(), w.or_initial + w.or_frappe);
+            let v = &w.evts[avant..];
+            n[2] = v.iter().filter(|x| x.genre == Genre::Mort && x.causes == [e]).count() as u32;
+            n[3] = v.iter().filter(|x| x.genre == Genre::Meurtre && x.causes.contains(&e)).count() as u32;
+            n[4] = v.iter().any(|x| x.titre.contains("quitte le champ")) as u32;
+            n[5] = b.journal.iter().any(|j| j.1.contains("Le champ est à vous")) as u32;
+            n[6] = b.journal.iter().any(|j| j.1.contains("La ligne casse")) as u32;
+            n[7] = !w.vivant(moi) as u32;
+            for x in v { assert!(!x.texte.contains('<'), "{}", x.texte); }
+            eprintln!("graine {g} : {} contre {}, {} secondes, {n:?}", siens.len(), ennemis.len(), duree / TICS_PAR_SECONDE);
+            (n, b.empreinte())
+        };
+        let a = jouer();
+        if g < 3 { assert_eq!(a, jouer(), "mêmes ordres, même bataille"); }
+        a.0
+    })).collect();
+    let mut s = [0; 8];
+    for f in fils { let n = f.join().unwrap(); for i in 0..8 { s[i] += n[i]; } }
+    eprintln!("batailles, prisons, morts, meurtres, désertions, gagnées, perdues, nos morts : {s:?}");
+    assert!(s[0] >= 4 && s[2] > 0 && s[3] == 0 && s[4] > 0 && s[5] > 0 && s[6] > 0);
 }
 
 /// Quelqu'un qui veut un toit, des champs, une famille, et qui a de quoi.

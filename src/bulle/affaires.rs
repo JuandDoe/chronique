@@ -124,7 +124,7 @@ impl Bulle {
         let nom = w.nom_maison(m);
         match self.serment {
             Some((x, depuis)) if x == m => {
-                if w.en_guerre(m) { v.push(("partir te battre pour la maison : un mois de campagne".into(), 0, Offre::Combattre)); }
+                if w.en_guerre(m) { v.push(("partir te battre pour la maison, avec les tiens".into(), 0, Offre::Combattre)); }
                 if w.personnes[moi].metier != Metier::Chevalier && self.merite_l_epee(depuis) { v.push(("t'agenouiller, et te relever chevalier".replace("chevalier", if w.femme(moi) { "chevaleresse" } else { "chevalier" }), 0, Offre::Adouber)); }
                 v.push(("reprendre ta parole, et partir".into(), 0, Offre::Quitter));
             }
@@ -193,22 +193,6 @@ impl Bulle {
             Offre::Combattre => self.partir_en_campagne(),
             _ => {}
         }
-    }
-
-    /// Un mois de guerre. La chronique décide des batailles ; nous, d'y être.
-    fn partir_en_campagne(&mut self) {
-        let (Some((m, _)), moi) = (self.serment, self.moi) else { return };
-        let gagne = self.w.combattre(moi, m, self.bande.len() as i32);
-        for p in self.les_miens() {
-            let n = self.alea.i32(5, if gagne { 25 } else { 45 });
-            if let Some(i) = self.indice(p) { self.cesser(i); self.corps[i].sante.meurtrir(n); }
-            let a = &mut self.w.personnes[p].traits.armes;
-            *a = (*a + 4).min(100);
-        }
-        self.tic += JOUR;
-        self.rassasier();
-        self.mois();
-        self.noter(if gagne { "Un mois de boue et de fer. Ce jour-là, la ligne a tenu parce que tu y étais.".into() } else { "Un mois de boue et de fer. Vous avez reculé, et tu as porté des blessés.".into() });
     }
 
     // ---------- Chaque mois ----------

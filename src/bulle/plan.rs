@@ -121,6 +121,13 @@ impl Plan {
         p
     }
 
+    /// La même route, avec une clairière au milieu : de quoi se battre à trente.
+    pub fn bataille(w: &Monde, de: Lid, vers: Lid) -> Plan {
+        let mut p = Plan::route(w, de, vers);
+        for c in (Zone { x: CENTRE.0, y: CENTRE.1, l: 1, h: 1 }).large(26).cases() { if carre(c, CENTRE) < 26 * 26 && !p.sol(c).passe() { p.poser(c, Sol::Herbe); } }
+        p
+    }
+
     /// Les arbres et les rochers, par bosquets, là où il reste de l'herbe.
     fn planter(&mut self, a: &mut Alea, terrain: Terrain) {
         let p = self;

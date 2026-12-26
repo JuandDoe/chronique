@@ -9,6 +9,7 @@ impl Bulle {
 
     /// Le nom de l'endroit, pour l'afficher.
     pub fn endroit(&self) -> String {
+        if let Some(b) = &self.bataille { return Plume::new(&self.w).texte(&format!("Bataille {}", crate::sim::dl(b.champ.lieu)), false); }
         match self.route { None => self.w.lieux[self.lieu].nom.clone(), Some((_, vers)) => Plume::new(&self.w).texte(&format!("Route {}", crate::sim::dl(vers)), false) }
     }
     pub fn terrain(&self) -> Terrain {
@@ -32,7 +33,7 @@ impl Bulle {
     }
 
     /// Vide l'endroit qu'on quitte. Rend le corps de ceux qui voyagent, et ceux qui nous poursuivent.
-    fn quitter(&mut self) -> (Vec<Corps>, Vec<Pid>) {
+    pub(super) fn quitter(&mut self) -> (Vec<Corps>, Vec<Pid>) {
         let ici = self.ou(self.indice(self.moi).unwrap());
         let suiveurs: Vec<Pid> = (0..self.corps.len()).filter(|&k| {
             let c = &self.corps[k];
@@ -67,6 +68,7 @@ impl Bulle {
 
     /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
     pub(super) fn oublier_la_scene(&mut self) {
+        self.quitter_la_bataille();
         self.querelles.clear();
         self.depouilles.clear();
         self.coups.clear();
@@ -87,7 +89,7 @@ impl Bulle {
     }
 
     /// Pose ceux qui voyagent à quelques pas du bord, du côté de ce lieu.
-    fn poser(&mut self, avec: Vec<Corps>, cote: Lid) {
+    pub(super) fn poser(&mut self, avec: Vec<Corps>, cote: Lid) {
         let s = self.plan.sorties.iter().position(|s| s.0 == cote).unwrap_or(0);
         let c = self.pas_du_bord(s);
         for mut k in avec {
