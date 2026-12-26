@@ -551,7 +551,9 @@ impl Monde {
             self.retenir(q, ennemi, p_ * 2 / 3, d, format!("la mort {} {}", dp(v), al(l)));
         }
         let cs = self.accorder(v, "tué à la bataille");
+        self.ensanglanter(k, v, d);
         self.mourir(v, format!("{cs} {}", dl(l)), d);
+        self.prendre_sa_lame(k, v, l);
     }
 
     /// Ce qu'une bataille coûte aux terres des deux camps, et à celle où l'on s'est battu.

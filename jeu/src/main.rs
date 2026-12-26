@@ -65,7 +65,7 @@ fn options() -> Result<Options, String> {
 struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)> }
 
 #[derive(Resource)]
-struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, bois: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, halo: Handle<Image>, maisons: Vec<Color> }
+struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, dorure: Handle<ColorMaterial>, bois: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, halo: Handle<Image>, maisons: Vec<Color> }
 
 #[derive(Resource, Default)]
 struct Presents(HashMap<Pid, Entity>);
@@ -75,7 +75,7 @@ struct Presents(HashMap<Pid, Entity>);
 struct Silhouette { qui: Pid, avant: Vec2, apres: Vec2 }
 /// Les morceaux d'une silhouette qui bougent ou apparaissent quand on se bat.
 #[derive(Component, Clone, Copy, PartialEq)]
-enum Piece { Tete, Jambes, Poing, Arme, Arc, Crosse, Douleur }
+enum Piece { Tete, Jambes, Poing, Arme, Garde, Arc, Crosse, Douleur }
 /// Un chiffre qui monte au-dessus d'un coup, et le temps qu'il lui reste.
 #[derive(Component)]
 struct Chiffre(f32);
@@ -192,7 +192,7 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
     c.insert_resource(Formes {
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
         jambes: mailles.add(Capsule2d::new(0.17 * METRE, 0.55 * METRE)), lame: mailles.add(Rectangle::new(1.0, 1.0)),
-        acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), bois: teintes.add(Color::srgb(0.36, 0.22, 0.12)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
+        acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), dorure: teintes.add(Color::srgb(0.95, 0.76, 0.28)), bois: teintes.add(Color::srgb(0.36, 0.22, 0.12)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
         noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), maisons,
     });
 }
@@ -285,6 +285,8 @@ fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMu
             (Piece::Jambes, Mesh2d(f.jambes.clone()), MeshMaterial2d(tissu.clone()), Transform::from_xyz(0.0, -0.5 * METRE, -0.1), Visibility::Hidden),
             (Mesh2d(f.corps.clone()), MeshMaterial2d(tissu)),
             (Piece::Arme, Mesh2d(f.lame.clone()), MeshMaterial2d(f.acier.clone()), Transform::default(), Visibility::Hidden),
+            // Une lame qui a un nom se reconnaît à sa garde.
+            (Piece::Garde, Mesh2d(f.lame.clone()), MeshMaterial2d(f.dorure.clone()), Transform::default(), Visibility::Hidden),
             (Piece::Poing, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::default(), Visibility::Hidden),
             (Piece::Arc, Transform::default(), Visibility::Hidden, children![
                 (Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(-0.21 * METRE, 0.06 * METRE, 0.0).with_rotation(Quat::from_rotation_z(0.42)).with_scale(Vec3::new(0.46 * METRE, 0.07 * METRE, 1.0))),
@@ -334,7 +336,7 @@ fn dessiner(
                         *m = Transform { translation: Vec3::new(0.0, y * METRE, if tend { 0.25 } else { 0.12 }) + axe * Vec3::new(0.0, if croc { -0.12 * METRE } else { 0.0 }, 0.01), rotation: axe, scale: if croc { Vec3::new(0.09 * METRE, 0.62 * METRE, 1.0) } else if jet == Jet::Arbalete { Vec3::new(0.72, 0.8, 1.0) } else { Vec3::ONE } };
                         !couche && c.dedans.is_none() && if croc { jet == Jet::Arbalete } else { jet != Jet::Rien }
                     }),
-                    Piece::Poing | Piece::Arme => corps.is_some_and(|c| {
+                    Piece::Poing | Piece::Arme | Piece::Garde => corps.is_some_and(|c| {
                         // De droite à gauche, le temps d'un élan.
                         let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32);
                         let arme = if c.degaine || s.qui == p.b.moi || p.b.bande.contains(&s.qui) { c.arme } else { Arme::Poings };
@@ -342,10 +344,10 @@ fn dessiner(
                         let angle = fin.map_or(-0.5, |f| -1.3 + 2.4 * f * f);
                         let bras = 0.30 + if fin.is_some() { 0.18 } else { 0.0 };
                         let axe = Quat::from_rotation_z(angle);
-                        let poing = *piece == Piece::Poing;
-                        let loin = if poing { bras } else { bras + h * 0.35 };
-                        *m = Transform { translation: (Vec3::new(0.20, 0.0, 0.0) + axe * Vec3::new(0.0, loin, 0.0)) * METRE + Vec3::Z * if poing { 0.16 } else { 0.15 }, rotation: axe, scale: if poing { Vec3::splat(0.5) } else { Vec3::new(l * METRE, h * METRE, 1.0) } };
-                        !couche && !p.b.vise(s.qui) && if poing { c.en_combat() || arme != Arme::Poings } else { arme != Arme::Poings }
+                        let (poing, garde) = (*piece == Piece::Poing, *piece == Piece::Garde);
+                        let loin = if poing { bras } else if garde { bras + 0.10 } else { bras + h * 0.35 };
+                        *m = Transform { translation: (Vec3::new(0.20, 0.0, 0.0) + axe * Vec3::new(0.0, loin, 0.0)) * METRE + Vec3::Z * if poing { 0.16 } else if garde { 0.155 } else { 0.15 }, rotation: axe, scale: if poing { Vec3::splat(0.5) } else if garde { Vec3::new(0.34 * METRE, 0.09 * METRE, 1.0) } else { Vec3::new(l * METRE, h * METRE, 1.0) } };
+                        !couche && !p.b.vise(s.qui) && if poing { c.en_combat() || arme != Arme::Poings } else if garde { arme == Arme::Epee && p.b.w.relique_de(s.qui, Chose::Lame).is_some() } else { arme != Arme::Poings }
                     }),
                 };
                 *mv = if vu { Visibility::Inherited } else { Visibility::Hidden };
@@ -604,7 +606,7 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => match b.heritier() { Some(q) => format!("continuer avec {}{}", b.w.nom(q), if b.w.adulte(q) { "" } else { ", quand viendront ses dix-huit ans" }), None => "un autre inconnu arrive".into() } }),
             Ecrit::Parole if b.exigence().is_some() => {
                 let x = b.exigence().unwrap();
-                format!("{}\n{}\nP : donner {} pièce{} d'or.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, x.somme, if x.somme > 1 { "s" } else { "" }, x.secondes)
+                format!("{}\n{}\nP : {}.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, match x.somme { 0 => "céder".into(), 1 => "donner 1 pièce d'or".into(), n => format!("donner {n} pièces d'or") }, x.secondes)
             }
             Ecrit::Parole if b.a_terre(b.moi) => "Sans connaissance… (3 : laisser passer le temps)".into(),
             Ecrit::Parole if b.comptoir.is_some() => {

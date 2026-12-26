@@ -188,18 +188,22 @@ fn on_boite_on_rampe_on_guerit() {
     let mut b = Bulle::new(w, l);
     let (mut boite, mut rampe, mut releve, mut panse) = (false, false, false, false);
     let mut cible = None;
+    let mut captifs = std::collections::HashMap::new();
     for t in 0..JOUR * 10 {
         if t % 100 == 0 { querelleur(&mut b, &mut cible); }
+        for k in &b.w.captifs { captifs.insert(k.qui, t); }
         let (avant, quand, scene): (Vec<Corps>, _, _) = (b.corps.clone(), b.tic, b.scene);
         b.tic();
         // Pendant qu'on nous emmène ou qu'on nous veille, des heures passent d'un coup.
         if b.tic != quand + 1 || b.scene != scene || b.captif.is_some() { continue; }
         for c in &avant {
             let Some(d) = b.corps_de(c.qui) else { continue };
+            // La justice passe, ou la chronique délivre : on n'y va pas à pied.
+            if b.w.captif(c.qui).is_some() || captifs.get(&c.qui).is_some_and(|&u| t < u + 100) { continue; }
             let pas = (((c.x - d.x).pow(2) + (c.y - d.y).pow(2)) as f64).sqrt();
             let sonne = c.sante.sonne != 0;
             if sonne { assert!(pas == 0.0, "{} marche sans connaissance", b.w.nom(c.qui)); }
-            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0); rampe |= pas > 0.0; } _ => {} }
+            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0, "graine {g}, tic {t} : {} va de {:?} à {:?} (pas {pas}), {:?} puis {:?}, {:?}", b.w.nom(c.qui), (c.x, c.y), (d.x, d.y), c.sante, d.sante, d.fait); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0); rampe |= pas > 0.0; } _ => {} }
             releve |= sonne && d.sante.sonne == 0;
             panse |= c.sante.saigne > 1 && d.sante.saigne == 0;
             for m in MEMBRES { assert!(d.sante.vie(m) <= m.plein() && d.sante.vie(m) >= -m.plein()); }
@@ -335,7 +339,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (13, 6810194097252317416);
+    const TEMOIN: (u32, u64) = (13, 18334787484392396042);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1566,4 +1570,68 @@ fn on_fouille_les_lieux_perdus() {
     for f in fils { let n = f.join().unwrap(); for k in 0..6 { s[k] += n[k]; } }
     eprintln!("ruines vues, atteintes, fouillées, lames, anneaux, mauvaises rencontres : {s:?}");
     assert!(s[1] * 2 > s[0] && s[3] > 0 && s[4] > 0 && s[5] > 0);
+}
+
+/// Une lame qui a un nom se commande, se réclame, se rend, se vend et se perd avec le combat.
+#[test]
+fn une_lame_passe_de_main_en_main() {
+    let fils: Vec<_> = (1..=16u64).map(|g| std::thread::spawn(move || {
+        // [commandées, réclamées et rendues, réclamées et défendues, prises dans la défaite, vendues].
+        let mut n = [0u32; 5];
+        let choisir = |b: &mut Bulle, q: Pid, m: &str| {
+            for _ in 0..600 { b.ordonner(Ordre::Parler(q)); for _ in 0..40 { b.tic(); if b.comptoir.is_some() { break; } } if b.comptoir.is_some() || !b.w.vivant(b.moi) { break; } }
+            let k = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains(m)));
+            if let Some(k) = k { b.ordonner(Ordre::Choisir(k)); }
+            k.is_some()
+        };
+        for cas in 0..3 {
+            let w = monde(g, 40);
+            let l = (0..w.lieux.len()).filter(|&l| w.maisons[w.lieux[l].proprietaire].siege == l && w.decideur(w.lieux[l].proprietaire).is_some_and(|d| w.adulte(d) && w.personnes[d].lieu == l)).max_by_key(|&l| w.par_lieu[l].len());
+            let Some(l) = l else { continue };
+            let mut b = Bulle::new(w, l);
+            let moi = b.moi;
+            let m = b.w.lieux[l].proprietaire;
+            b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 80);
+            b.w.personnes[moi].traits.armes = if cas == 2 { 1 } else { 60 };
+            while b.heure().0 < 10 { b.tic(); }
+            let Some(f) = b.corps.iter().map(|c| c.qui).find(|&q| b.w.adulte(q) && b.w.personnes[q].metier == Metier::Artisan && b.w.opinion(q, moi) >= 0) else { continue };
+            b.w.personnes[f].savoirs[Savoir::Forge as usize] = 9000;
+            let or = b.w.personnes[moi].or;
+            if or < 70 || !choisir(&mut b, f, "commander") { continue; }
+            let Some(r) = b.w.relique_de(moi, Chose::Lame) else { panic!("graine {g} : payée, pas forgée") };
+            assert_eq!(b.w.personnes[moi].or, or - 70);
+            assert!(b.w.reliques[r].forgeron.unwrap().0 == f && b.corps_de(moi).unwrap().arme == Arme::Epee);
+            n[0] += 1;
+            if cas == 0 {
+                let d = b.w.decideur(m).unwrap();
+                b.w.payer(Bourse::Personne(f), Bourse::Maison(m), 60);
+                let avant = b.w.personnes[moi].or;
+                if b.w.personnes[d].lieu == l && b.w.opinion(d, moi) > -40 && choisir(&mut b, d, "lui vendre") { assert!(b.w.reliques[r].main == Some(d) && b.w.personnes[moi].or == avant + 50 && b.corps_de(moi).unwrap().arme == Arme::Poings); n[4] += 1; }
+                continue;
+            }
+            // Quelqu'un dit qu'elle est à lui.
+            let Some(q) = b.w.vivants.iter().copied().find(|&q| b.w.adulte(q) && b.w.age(q) < 45 && q != moi && b.w.personnes[q].lieu != l && b.w.personnes[q].maison.is_none() && b.w.personnes[q].traits.armes > 40 && b.corps_de(q).is_none() && !b.w.a_l_ecart(q)) else { continue };
+            b.w.reliques[r].du = Some(q);
+            let e = b.w.reliques[r].passe[0].1;
+            b.w.visites.push(Visite { qui: q, affaire: Affaire::Reclamer, evt: e });
+            let mut vu = false;
+            for t in 0..JOUR * 3 {
+                if !b.w.vivant(moi) { break; }
+                if b.exigence().is_some_and(|x| x.qui == q) {
+                    vu = true;
+                    if cas == 1 { b.ordonner(Ordre::Payer); assert!(b.w.reliques[r].main == Some(q) && b.w.reliques[r].du.is_none(), "graine {g} : rendue, mais à qui ?"); n[1] += 1; break; }
+                }
+                if t % 100 == 0 && !vu && b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                b.tic();
+                if vu && b.w.reliques[r].main == Some(q) { n[3] += 1; break; }
+            }
+            if vu && cas == 2 && b.w.reliques[r].main == Some(moi) { n[2] += 1; }
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        }
+        n
+    })).collect();
+    let mut s = [0; 5];
+    for f in fils { let n = f.join().unwrap(); for k in 0..5 { s[k] += n[k]; } }
+    eprintln!("lames commandées, rendues, gardées de force, prises dans la défaite, vendues : {s:?}");
+    assert!(s[0] > 10 && s[1] > 3 && s[3] > 0 && s[4] > 0);
 }

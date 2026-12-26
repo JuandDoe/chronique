@@ -75,6 +75,10 @@ impl Bulle {
                 let rate = (40 - 2 * (self.w.savoir(q, Savoir::Forge) - faut)).max(3);
                 self.pratiquer(q, Savoir::Forge, 220 + 60 * combien as i32);
                 if self.alea.pct(rate) { return self.noter(format!("Raté. Ce qui devait être {} finit au rebut.", o.nom())); }
+                // D'un maître, une épée n'est plus tout à fait une épée.
+                if o == Objet::Arme(Arme::Epee) && self.w.savoir(q, Savoir::Forge) >= crate::sim::reliques::MAITRE && self.w.relique_de(self.moi, Chose::Lame).is_none() {
+                    if let Some(r) = self.w.forger_une_lame(q, self.moi, self.lieu) { self.ceindre_les_lames(); return self.noter(format!("Tu la lèves à la lumière. Celle-là mérite un nom : {}.", self.w.nom_de_relique(r))); }
+                }
                 if !self.prendre_en_main(o) && !self.ranger(o) { return self.noter("Bien fait, mais ton sac est plein. Tu le laisses sur l'établi.".into()); }
                 self.noter(format!("C'est fini, et c'est solide : {}.", o.nom()));
             }

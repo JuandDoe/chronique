@@ -17,6 +17,7 @@ mod magie;
 mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
+pub(crate) mod reliques;
 mod renom;
 mod ruines;
 mod affaires;
@@ -136,6 +137,7 @@ impl Monde {
         self.vie_des_betes();
         self.vie_des_chasseurs();
         self.vie_des_ruines();
+        self.vie_des_reliques();
         self.vie_des_geoles();
         self.traquer();
         self.trouver_un_tresor();

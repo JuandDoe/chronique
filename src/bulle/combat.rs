@@ -373,7 +373,7 @@ impl Bulle {
         self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: tranche });
         let c = &mut self.corps[j];
         let avant = c.sante.vie[m as usize];
-        c.sante.vie[m as usize] = (avant - n).max(-m.plein());
+        c.sante.vie[m as usize] = (avant - n).max(if c.sante.perdu(m) { 0 } else { -m.plein() });
         // Une lame sur un membre déjà mort l'emporte.
         let coupe = !m.vital() && tranche && avant <= 0 && n >= 14 && !c.sante.perdu(m);
         let bois = c.sante.greffe(m);
@@ -640,7 +640,7 @@ impl Bulle {
         let prend = trouvee != Arme::Poings && (trouvee.coup().1 > mienne.coup().1 || q == self.moi || nommee.is_some());
         if prend { *prise = Arme::Poings; if trouvee.coup().1 > mienne.coup().1 { self.corps[i].arme = trouvee; } }
         let nom = nommee.map(|r| Plume::new(&self.w).texte(&self.w.nom_de_relique(r), false));
-        if let Some(r) = nommee.filter(|_| prend) { self.w.arracher_la_lame(a, q, self.lieu, r); }
+        if let Some(r) = nommee.filter(|_| prend) { self.w.arracher_la_lame(a, q, self.lieu, r, "lame_prise"); }
         // Une cotte de mailles, cela se prend aussi.
         let porte = self.indice(q).map(|j| self.corps[j].armure).filter(|x| *x != Armure::Rien);
         let i = self.indice(a).unwrap();

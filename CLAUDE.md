@@ -56,6 +56,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/ciel.rs`, `src/sim/hiver.rs`, `jeu/src/ciel.rs` | pluie, neige, brouillard, froid : le même ciel partout, calculé sans tirage (`Monde::ciel()`) |
 | `src/bulle/tir.rs`, `src/sim/chasse.rs`, `jeu/src/tir.rs` | arcs, arbalètes, flèches ; le gibier, les braconniers, les chasses des nobles |
 | `src/bulle/ruines.rs`, `src/sim/ruines.rs` | forts, tertres et tombeaux à l'écart des routes (`ruine_sur()`), hameaux déserts ; les reliques : qui les porte et qui les a portées |
+| `src/sim/reliques.rs` | les lames qui ont un nom et les anneaux : forger, prendre, réclamer, vendre. La bulle en parle dans `src/bulle/ruines.rs` |
 | `src/bulle/don.rs` | le don vu de près : feu, soins, malédiction, leçons, folie |
 | `src/bulle/foyer.rs` | la maison, les champs, le mariage, les héritiers, le récit des vies jouées |
 | `src/bulle/hameau.rs`, `src/sim/hameau.rs` | fonder et bâtir un hameau, avec ou sans joueur ; ses habitants, ses récoltes, ses ennuis. Il coupe une route en deux (`etape()`) sans figurer parmi les `voisins` des villages |

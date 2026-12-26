@@ -3,8 +3,6 @@
 use super::*;
 
 const LAMES: [&str; 27] = ["Veillenuit", "Dernier-Mot", "Tranchebrume", "Morte-Saison", "Sans-Pardon", "Grisemine", "Longue-Peine", "Brise-Serment", "Crève-Loup", "Fidèle", "Male-Heure", "Belle-Amie", "Taille-Vent", "Soif-Ancienne", "Aubépine", "Porte-Deuil", "Rougegorge", "Froidure", "Tient-Parole", "Claire-Voix", "Fauche-Marée", "Corneille", "Point-du-Jour", "Rouille-Jamais", "Sept-Hivers", "Mal-Aimée", "Vieille-Dette"];
-/// Ce qu'une lame qui a un nom ajoute au bras.
-const TRANCHANT: i32 = 8;
 
 impl Monde {
     /// La ruine qu'on trouve en marchant de a vers b. Quand un hameau coupe la route, elle est du côté du premier village.
@@ -15,24 +13,27 @@ impl Monde {
     }
     /// Ce que p porte, qui a appartenu à d'autres.
     pub fn relique_de(&self, p: Pid, c: Chose) -> Option<usize> { self.reliques.iter().position(|r| r.main == Some(p) && r.chose == c) }
-    pub(super) fn tranchant(&self, p: Pid) -> i32 { if self.relique_de(p, Chose::Lame).is_some() { TRANCHANT } else { 0 } }
     /// « Veillenuit », ou « l'anneau d'Untel ».
     pub fn nom_de_relique(&self, r: usize) -> String { let r = &self.reliques[r]; match r.chose { Chose::Lame => r.nom.clone(), Chose::Anneau => format!("l'anneau {}", dp(r.passe[0].0)) } }
     pub fn nom_de_ruine(&self, r: usize) -> String { let r = &self.ruines[r]; match r.quoi { Vestige::Fort(m) => format!("le vieux fort des {}", tm(m)), Vestige::Tombeau => format!("le tombeau {}", dp(r.gens[0])), Vestige::Tertre => format!("le tertre {}", dp(r.gens[0])) } }
 
     /// Ce que p portait passe à h, ou reste avec lui.
-    pub(super) fn leguer(&mut self, p: Pid, h: Option<Pid>, e: Eid) { if let Some(h) = h { self.passer(p, h, e, None); } }
-    /// a n'a plus ce que b porte désormais.
-    pub(crate) fn passer(&mut self, a: Pid, b: Pid, e: Eid, quoi: Option<Chose>) {
-        for r in &mut self.reliques { if r.main == Some(a) && quoi.is_none_or(|c| c == r.chose) { r.main = Some(b); r.passe.push((b, e)); } }
+    pub(super) fn leguer(&mut self, p: Pid, h: Option<Pid>, e: Eid) {
+        let Some(h) = h else { return };
+        for r in &mut self.reliques { if r.main == Some(p) { r.main = Some(h); r.passe.push((h, e)); } }
+    }
+    /// Deux lames ne portent pas le même nom. Quand il n'en reste plus, on numérote, comme les rois.
+    pub(super) fn un_nom_de_lame(&mut self) -> Option<String> {
+        let v: Vec<String> = LAMES.iter().map(|n| n.to_string()).chain(LAMES.iter().map(|n| format!("{n} la Seconde"))).collect();
+        let libre = |n: &&String| !self.reliques.iter().any(|r| r.nom == **n);
+        let v: Vec<String> = match v[..LAMES.len()].iter().filter(libre).cloned().collect::<Vec<_>>() { x if x.is_empty() => v.iter().filter(libre).cloned().collect(), x => x };
+        if v.is_empty() { None } else { Some(self.alea.choix(&v).clone()) }
     }
     /// La lame de p entre dans la mémoire des gens. Rien si p ne savait pas s'en servir.
     fn donner_un_nom(&mut self, p: Pid, e: Eid) -> Option<usize> {
         if self.personnes[p].traits.armes < 40 { return None; }
-        let v: Vec<&str> = LAMES.into_iter().filter(|n| !self.reliques.iter().any(|r| r.nom == *n)).collect();
-        if v.is_empty() { return None; }
-        let nom = self.alea.choix(&v).to_string();
-        self.reliques.push(Relique { chose: Chose::Lame, nom, main: None, passe: vec![(p, e)] });
+        let nom = self.un_nom_de_lame()?;
+        self.reliques.push(Relique { chose: Chose::Lame, nom, main: None, forgeron: None, tues: vec![], du: None, passe: vec![(p, e)] });
         Some(self.reliques.len() - 1)
     }
     /// Une route de l où rien n'est encore tombé.
@@ -82,7 +83,7 @@ impl Monde {
         let e = self.evt(Genre::Ruine, l, 30, format!("Le tombeau {}", dp(p)), t, &[(Role::Evoque, p)], &[mort]);
         let relique = match self.relique_de(p, Chose::Anneau) {
             Some(r) => { self.reliques[r].main = None; r }
-            None => { self.reliques.push(Relique { chose: Chose::Anneau, nom: String::new(), main: None, passe: vec![(p, e)] }); self.reliques.len() - 1 }
+            None => { self.reliques.push(Relique { chose: Chose::Anneau, nom: String::new(), main: None, forgeron: None, tues: vec![], du: None, passe: vec![(p, e)] }); self.reliques.len() - 1 }
         };
         self.ruines.push(Ruine { quoi: Vestige::Tombeau, entre, evt: e, gens: vec![p], relique: Some(relique), depuis: self.date, vide: None });
     }
@@ -131,7 +132,7 @@ impl Monde {
         let t = self.dire(cle, Scene { a: Some(p), b: Some(mort), l: Some(l), mots: &mots });
         let titre = match relique { Some(x) => format!("{} rapporte {}", tp(p), self.nom_de_relique(x)), None => format!("{} fouille {}", tp(p), self.nom_de_ruine(r)) };
         let e = self.evt(Genre::Ruine, l, 34, titre, t, &[(Role::Acteur, p), (Role::Evoque, mort)], &[evt]);
-        if let Some(x) = relique { let k = &mut self.reliques[x]; k.main = Some(p); k.passe.push((p, e)); }
+        if let Some(x) = relique { let d = self.reliques[x].passe.last().map(|x| x.0).filter(|&d| self.proche(p, d) == 0); let k = &mut self.reliques[x]; k.du = d; k.main = Some(p); k.passe.push((p, e)); }
         // Les mages gardent quelque chose, même morts.
         if tombeau { self.personnes[p].usure += 3; if self.personnes[p].don != Don::Aucun { self.personnes[p].raison = (self.personnes[p].raison - 12).max(0); } }
         self.ruines[r].vide = Some((self.date, e));
@@ -151,24 +152,5 @@ impl Monde {
             let e = self.evt(Genre::Ruine, l, 34, format!("Plus personne {}", al(l)), t, &[(Role::Evoque, maitre)], &causes);
             self.lieux[l].hameau.as_mut().unwrap().desert = Some(e);
         }
-    }
-}
-
-impl Monde {
-    /// La lame que portait q, même si un héritier la réclame déjà de loin.
-    pub(crate) fn lame_au_cote(&self, q: Pid) -> Option<usize> {
-        self.relique_de(q, Chose::Lame).or_else(|| { let e = self.personnes[q].evt_mort?; self.reliques.iter().position(|r| r.chose == Chose::Lame && r.passe.last().is_some_and(|x| x.1 == e) && r.passe.iter().rev().nth(1).is_some_and(|x| x.0 == q)) })
-    }
-    /// a prend à q, à terre ou mort, la lame qu'il portait. Les siens l'apprendront.
-    pub(crate) fn arracher_la_lame(&mut self, a: Pid, q: Pid, l: Lid, r: usize) {
-        let nom = self.nom_de_relique(r);
-        let causes: Vec<Eid> = self.personnes[q].evt_mort.into_iter().chain(self.reliques[r].passe.last().map(|x| x.1)).collect();
-        let t = self.dire("lame_prise", Scene { a: Some(a), b: Some(q), l: Some(l), mots: &[("x", nom.clone())] });
-        let e = self.evt(Genre::Affront, l, 24, format!("{} prend {nom} à {}", tp(a), tp(q)), t, &[(Role::Acteur, a), (if self.vivant(q) { Role::Victime } else { Role::Evoque }, q)], &causes);
-        self.retenir(q, a, -40, e, format!("{nom}, qu'on lui a prise"));
-        for x in self.parente(q) { if x != a && self.proche(x, q) >= 2 { self.retenir(x, a, -28, e, format!("{nom}, volée {}", dp(q))); } }
-        let k = &mut self.reliques[r];
-        k.main = Some(a);
-        k.passe.push((a, e));
     }
 }

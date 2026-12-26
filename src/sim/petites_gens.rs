@@ -175,7 +175,7 @@ impl Monde {
             }
             if s == Savoir::Champs || n < 55 { continue; }
             if self.alea.pct(2) { self.prendre_un_apprenti(p, s, l); }
-            if s == Savoir::Forge && self.alea.pct(1) { self.forger_une_lame(p, l); }
+            if s == Savoir::Forge && self.alea.pct(1) { self.vendre_une_epee(p, l); }
         }
     }
 
@@ -192,14 +192,14 @@ impl Monde {
         self.retenir(p, q, 12, e, "un bon apprenti".into());
     }
 
-    fn forger_une_lame(&mut self, p: Pid, l: Lid) {
+    fn vendre_une_epee(&mut self, p: Pid, l: Lid) {
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or >= LAME && self.personnes[q].traits.courage > 50).collect();
         let Some(q) = self.tirer(&v) else { return };
         self.payer(Bourse::Personne(q), Bourse::Personne(p), LAME);
         let a = &mut self.personnes[q].traits.armes;
         *a = (*a + 5).min(100);
         self.pratiquer(p, Savoir::Forge, 340);
-        let t = self.dire("lame_forgee", Scene { a: Some(p), b: Some(q), l: Some(l), ..Default::default() });
+        let t = self.dire("epee_forgee", Scene { a: Some(p), b: Some(q), l: Some(l), ..Default::default() });
         self.evt(Genre::Fondation, l, 10, format!("Une lame pour {}", tp(q)), t, &[(Role::Acteur, p), (Role::Acteur, q)], &[]);
     }
 

@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8534946868756798965), (10, 500, 11096067688510053409), (7, 2000, 16537811595552358655)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 17556073359402406521), (10, 500, 6779232850799272677), (7, 2000, 10935199334768972764)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -480,4 +480,23 @@ fn les_lieux_perdus_viennent_de_l_histoire() {
     let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     eprintln!("forts, tertres, tombeaux, morts, reliques rapportées, fouilles, hameaux déserts, reliques transmises, ruines intactes : {v:?}");
     for k in [0, 1, 2, 3, 4, 7, 8] { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
+}
+
+/// Une lame a un forgeron, des maîtres et des morts, et l'on se la dispute.
+#[test]
+fn les_lames_ont_une_histoire() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        for (k, r) in w.reliques.iter().enumerate() {
+            assert!(r.tues.iter().all(|x| w.personnes[x.0].evt_mort == Some(x.1)), "graine {g} : {} a tué un vivant", r.nom);
+            if let Some((f, e)) = r.forgeron { assert!(r.passe[0].1 == e && w.evts[e].acteurs.iter().any(|a| a.1 == f)); }
+            assert!(r.chose == Chose::Anneau || w.reliques.iter().filter(|x| x.nom == r.nom).count() == 1, "graine {g} : deux lames s'appellent {}", r.nom);
+            assert!(!w.histoire_de_relique(k).contains('<'));
+        }
+        let n = |x: &str| w.evts.iter().filter(|e| e.genre == Genre::Relique && e.titre.contains(x)).count();
+        [n(" forge "), n(" prend "), n(" reprend "), n(" rend "), n(" réclame "), n(" achète "), w.reliques.iter().map(|r| r.tues.len()).sum(), w.reliques.iter().filter(|r| r.chose == Chose::Lame).map(|r| r.passe.len()).max().unwrap_or(0)]
+    })).collect();
+    let v: Vec<[usize; 8]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("lames forgées, prises, reprises, rendues, réclamées en vain, achetées, tués, maîtres au plus : {v:?}");
+    for k in 0..7 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
 }

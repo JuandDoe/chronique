@@ -22,6 +22,7 @@ impl Bulle {
         let mots = match g.affaire {
             Affaire::Piller if g.somme == 0 => "« Pas d'or ? Alors les ballots. Pose, et recule. »".into(),
             Affaire::Piller => "« La bourse, et on se quitte bons amis. »".into(),
+            Affaire::Reclamer => format!("« {} Elle est à nous. Rends-la. »", w.relique_de(self.moi, Chose::Lame).map_or(String::new(), |r| format!("{}…", w.nom_de_relique(r)))),
             Affaire::Justice if !w.a_du_sang_sur_les_mains(self.moi) => "« On te cherche. Ce que tu dois, ou les coups. »".into(),
             Affaire::Prime => format!("« Ta tête vaut {}. Paie autant, et je ne t'ai jamais vu{}. »", pieces(w.prix_de_sa_tete(self.moi)), w.e(self.moi)),
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
@@ -52,7 +53,7 @@ impl Bulle {
         if self.guide(p) { return self.les_miens().into_iter().chain(self.escorte.map(|x| x.qui)).collect(); }
         match &self.groupe { Some(g) if g.gens.contains(&p) => g.gens.clone(), _ => vec![p] }
     }
-    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime) && g.cible == b && g.gens.contains(&a)) }
+    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime | Affaire::Reclamer) && g.cible == b && g.gens.contains(&a)) }
 
     // ---------- Arriver ----------
 
@@ -80,6 +81,8 @@ impl Bulle {
             let gardes: Vec<Pid> = self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.personnes[p].metier == Metier::Chevalier && self.w.adulte(p) && !self.guide(p) && self.libre(p)).take(3).collect();
             if !gardes.is_empty() { gens = gardes; }
         }
+        // Il venait pour une lame qu'on n'a plus.
+        if v.affaire == Affaire::Reclamer && self.w.relique_de(self.moi, Chose::Lame).is_none_or(|r| self.w.ayant_droit(r) != Some(v.qui)) { return; }
         if !self.libre(gens[0]) { return self.w.visites.push(v); }
         let l = self.w.personnes[gens[0]].lieu;
         let s = self.sortie_vers(l);
@@ -256,7 +259,7 @@ impl Bulle {
                     return Some(g);
                 }
             }
-            self.noter(match g.affaire { Affaire::Justice => format!("{nom} vient te demander des comptes."), Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)), Affaire::Prime => format!("{nom} vient pour ta tête."), _ => format!("{nom} et sa bande t'entourent.") });
+            self.noter(match g.affaire { Affaire::Justice => format!("{nom} vient te demander des comptes."), Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)), Affaire::Prime => format!("{nom} vient pour ta tête."), Affaire::Reclamer => format!("{nom} regarde ta lame avant de te regarder{}.", if self.w.femme(moi) { ", toi" } else { "" }), _ => format!("{nom} et sa bande t'entourent.") });
             self.alerte = self.tic;
             g.etat = Etat::Attend(self.tic + REPONSE);
             return Some(g);
@@ -297,6 +300,12 @@ impl Bulle {
         let Some(g) = self.groupe.clone().filter(|g| g.cible == self.moi && matches!(g.etat, Etat::Attend(_))) else { return };
         let (a, moi) = (g.gens[0], self.moi);
         if self.w.personnes[moi].or < g.somme { return self.noter(format!("Il te faudrait {} pièces d'or.", g.somme)); }
+        if g.affaire == Affaire::Reclamer {
+            self.querelles.retain(|q| q.evt != g.evt);
+            if let Some(r) = self.w.relique_de(moi, Chose::Lame) { self.rendre(a, r); }
+            self.groupe = self.clore(g);
+            return;
+        }
         let vers = if g.affaire == Affaire::Justice { Bourse::Maison(self.w.lieux[self.lieu].proprietaire) } else { Bourse::Personne(a) };
         self.w.payer(Bourse::Personne(moi), vers, g.somme);
         if g.affaire == Affaire::Venger { self.w.acheter_la_paix(a, moi, g.somme, g.evt); }

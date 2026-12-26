@@ -281,7 +281,9 @@ impl Monde {
                 self.retenir(q, g, w, e, format!("la mort {} en duel", dp(v)));
             }
             let cs = self.accorder(v, "tué en duel");
+            self.ensanglanter(g, v, e);
             self.mourir(v, cs, e);
+            self.prendre_sa_lame(g, v, l);
         } else {
             self.retenir(v, g, -30, e, "un duel perdu devant tous".into());
             let nobles_coeurs = self.personnes[g].traits.honneur > 50 && self.personnes[v].traits.honneur > 50;
@@ -353,6 +355,7 @@ impl Monde {
             v
         };
         let ami = self.ami_de(c, |x| x != p);
+        if moyen == Moyen::Lame { self.ensanglanter(p, c, e); }
         self.mourir(c, cs, e);
         if !vu {
             if let Some(k) = proches.first().copied().or(ami) { if self.alea.pct(70) { self.soupconner(k, c, p, e); } }

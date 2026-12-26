@@ -44,6 +44,7 @@ impl Monde {
             for &q in &deuil { self.retenir(q, x, if self.proche(q, v) == 3 { -50 } else { -30 }, e, format!("la mort {}", dp(v))); }
         }
         let cause = self.accorder(v, if meurtre { "battu à mort" } else { "tué dans une rixe" });
+        if self.vivant(x) { self.ensanglanter(x, v, e); }
         self.mourir(v, cause, e);
         if meurtre && temoins.is_empty() {
             if let Some(k) = deuil.iter().copied().max_by_key(|&q| (self.proche(q, v), q)).or(ami).filter(|&k| !self.joue(k)) { self.soupconner(k, v, x, e); }
@@ -88,6 +89,7 @@ impl Monde {
             Affaire::Venger => ("visite_venger", Genre::Affront, format!("{} retrouve {}", tp(a), tp(b))),
             Affaire::Justice => ("visite_justice", Genre::Proces, format!("On vient chercher {}", tp(b))),
             Affaire::Prime => ("visite_prime", Genre::Affront, format!("{} veut la tête {}", tp(a), dp(b))),
+            Affaire::Reclamer => ("visite_reclamer", Genre::Relique, format!("{} vient réclamer sa lame à {}", tp(a), tp(b))),
             Affaire::Remercier => ("visite_remercier", Genre::Reconciliation, format!("{} n'a pas oublié {}", tp(a), tp(b))),
         };
         let mut causes: Vec<Eid> = cause.into_iter().collect();

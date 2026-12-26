@@ -65,6 +65,19 @@ impl<'a> Plume<'a> {
         s
     }
 
+    /// Le nom d'une relique, avec un lien vers son histoire.
+    fn relique(&self, r: usize) -> String { let n = majuscule(&self.texte(&self.w.nom_de_relique(r), false)); format!("[[Reliques#{n}|{n}]]") }
+    fn page_reliques(&self) -> String {
+        let w = self.w;
+        let mut o = String::from("---\ntype: reliques\n---\n# Reliques\n\nLes objets dont on sait le nom, et ce qu'ils ont vu.\n");
+        for (r, q) in w.reliques.iter().enumerate() {
+            let _ = writeln!(o, "\n## {}\n\n{}. {}\n", majuscule(&self.texte(&w.nom_de_relique(r), false)), majuscule(&self.texte(&w.histoire_de_relique(r), true)), match q.main { Some(p) if w.vivant(p) => format!("{} la porte.", self.p(p)).replace("la porte", if q.chose == Chose::Lame { "la porte" } else { "le porte" }), Some(p) => format!("Perdue de vue depuis la mort {}.", self.texte(&format!("{{dp:{p}}}"), true)).replace("Perdue", if q.chose == Chose::Lame { "Perdue" } else { "Perdu" }), None => match w.ruines.iter().position(|x| x.relique == Some(r)) { Some(k) => format!("On dit qu'il faut chercher ici : {}.", self.texte(&w.nom_de_ruine(k), true)), None => "Nul ne sait où.".into() } });
+            for &(p, e) in &q.passe { let _ = writeln!(o, "- *{}* : {} ({})", an(w.evts[e].date), self.p(p), self.lien_evt(e)); }
+            for &(p, e) in &q.tues { let _ = writeln!(o, "- *{}* : tue {} ({})", an(w.evts[e].date), self.p(p), self.lien_evt(e)); }
+        }
+        o
+    }
+
     fn page_maison(&self, m: Mid) -> String { format!("Maison {}", self.w.nom_maison(m)) }
 
     /// Résout les jetons `{p:3}`, `{dl:2}`... en liens ou en texte simple.
@@ -208,7 +221,7 @@ impl<'a> Plume<'a> {
             if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
             if w.prix_de_sa_tete(p) > 0 { etat.push(format!("a sa tête mise à prix, {} pièces d'or", w.prix_de_sa_tete(p))); }
             if let Some((m, _)) = q.serment { etat.push(format!("sert les {}", self.texte(&format!("{{m:{m}}}"), true))); }
-            for r in (0..w.reliques.len()).filter(|&r| w.reliques[r].main == Some(p)) { etat.push(format!("porte {}", self.texte(&w.nom_de_relique(r), true))); }
+            for r in (0..w.reliques.len()).filter(|&r| w.reliques[r].main == Some(p)) { etat.push(format!("{} {}", if q.mort.is_none() { "porte" } else { "est parti avec" }, self.relique(r))); }
             if q.terres > 0 { etat.push(format!("possède {} champ{}", q.terres, if q.terres > 1 { "s" } else { "" })); }
         }
         if !etat.is_empty() { let _ = writeln!(o, "{}.\n", majuscule(&etat.join(", "))); }
@@ -420,7 +433,7 @@ impl<'a> Plume<'a> {
             let v = &w.evts[e];
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
-                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Betes => 26, Genre::Ruine => 32, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
+                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Betes => 26, Genre::Ruine => 32, Genre::Relique => 36, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
                 Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2
@@ -576,6 +589,7 @@ impl<'a> Plume<'a> {
             poser(format!("{d}/{}.md", self.pages_p[p]), self.page_personne(p));
         }
         for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
+        poser("Reliques.md".into(), self.page_reliques());
         poser("lieux/carte.svg".into(), self.carte());
         for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c)); }
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();

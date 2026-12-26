@@ -1,6 +1,7 @@
 //! Les lieux perdus vus de près : un vieux fort, un tombeau, un tertre, à l'écart de la route. Et ceux qui y dorment.
 
 use super::*;
+use crate::sim::reliques::{Reponse, COMMANDE, MAITRE, OCCASION};
 
 /// Ce qu'une lame qui a un nom ajoute à chaque coup.
 const FIL: i32 = 5;
@@ -92,4 +93,76 @@ impl Bulle {
             if self.corps[i].arme != Arme::Epee { let a = std::mem::replace(&mut self.corps[i].arme, Arme::Epee); if p == self.moi { self.ranger(Objet::Arme(a)); } }
         }
     }
+}
+
+// ---------- Ce qui se dit autour d'une lame ----------
+
+impl Bulle {
+    /// Ce que q et nous avons à nous dire d'une lame qui a un nom.
+    pub(super) fn parler_de_la_lame(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+        let (w, moi) = (&self.w, self.moi);
+        if !w.adulte(q) || self.guide(q) || self.route.is_some() { return None; }
+        let mut v = vec![];
+        if let Some(r) = w.relique_de(q, Chose::Lame) {
+            let nom = w.nom_de_relique(r);
+            if w.ayant_droit(r) == Some(moi) { v.push((format!("réclamer {nom} : elle est à ta famille"), 0, Offre::Reclamer(q))); }
+            else if w.relique_de(moi, Chose::Lame).is_none() && w.personnes[q].maison.is_none() && w.opinion(q, moi) >= 0 { v.push((format!("acheter {nom}"), OCCASION, Offre::Marchander(q))); }
+        } else if let Some(r) = w.relique_de(moi, Chose::Lame) {
+            let nom = w.nom_de_relique(r);
+            if w.ayant_droit(r) == Some(q) { v.push((format!("lui rendre {nom}"), 0, Offre::Marchander(q))); }
+            else if w.personnes[q].maison.is_some_and(|m| w.decideur(m) == Some(q) && w.maisons[m].or >= OCCASION) { v.push((format!("lui vendre {nom}, pour {}", pieces(OCCASION)), 0, Offre::Marchander(q))); }
+        } else if w.personnes[q].metier == Metier::Artisan && w.savoir(q, Savoir::Forge) >= MAITRE && w.opinion(q, moi) >= 0 {
+            v.push(("lui commander une épée qui n'ait pas sa pareille".into(), COMMANDE, Offre::Commander(q)));
+        }
+        (!v.is_empty()).then_some(v)
+    }
+
+    pub(super) fn marchander(&mut self, o: Offre, prix: i64) {
+        let (l, moi) = (self.lieu, self.moi);
+        let lame = |b: &Bulle, p: Pid| b.w.relique_de(p, Chose::Lame);
+        match o {
+            Offre::Reclamer(q) => {
+                let Some(r) = lame(self, q) else { return };
+                let rep = self.w.reclamer(moi, q, r, l);
+                self.parole = Some((q, match rep { Reponse::Rend => "« Je savais que quelqu'un viendrait. Tiens. »", Reponse::Vend => "« Pour rien ? Non. Pour ça, oui. »", Reponse::Refuse => "« Viens la prendre. »" }.into(), self.tic));
+                if rep != Reponse::Refuse { self.deposer(q); self.ceindre_les_lames(); }
+            }
+            Offre::Marchander(q) => {
+                // Le prix est déjà passé au comptoir : on le rend avant de compter pour de bon.
+                self.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), prix);
+                if let Some(r) = lame(self, q) {
+                    self.w.acheter_la_lame(moi, q, r, l, Bourse::Personne(moi));
+                    self.deposer(q);
+                    self.ceindre_les_lames();
+                    return self.noter(format!("{} est à toi.", self.w.nom_de_relique(r)));
+                }
+                let Some(r) = lame(self, moi) else { return };
+                if self.w.ayant_droit(r) == Some(q) { return self.rendre(q, r); }
+                let Some(m) = self.w.personnes[q].maison else { return };
+                self.w.acheter_la_lame(q, moi, r, l, Bourse::Maison(m));
+                self.deposer(moi);
+                self.ceindre(q);
+                self.noter(format!("Tu vends {}. Ta ceinture est légère.", self.w.nom_de_relique(r)));
+            }
+            Offre::Commander(q) => {
+                self.w.payer(Bourse::Lieu(l), Bourse::Personne(q), prix);
+                let Some(r) = self.w.forger_une_lame(q, moi, l) else { return };
+                self.ceindre_les_lames();
+                self.noter(format!("Des jours de marteau. Puis {} te la tend, et te dit son nom : {}.", self.w.nom(q), self.w.nom_de_relique(r)));
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn rendre(&mut self, a: Pid, r: usize) {
+        let (moi, l) = (self.moi, self.lieu);
+        self.w.rendre_la_lame(moi, a, r, l, false);
+        self.deposer(moi);
+        self.ceindre(a);
+        self.parole = Some((a, "« Merci. Elle a une place, chez nous, au-dessus du feu. »".into(), self.tic));
+        self.noter(format!("Tu rends {}.", self.w.nom_de_relique(r)));
+    }
+    /// Celui qui l'a donnée reprend ce qu'il avait avant.
+    fn deposer(&mut self, p: Pid) { if let Some(i) = self.indice(p) { self.corps[i].arme = if p == self.moi { Arme::Poings } else { Arme::de(self.w.personnes[p].metier) }; } }
+    fn ceindre(&mut self, p: Pid) { if let Some(i) = self.indice(p) { self.corps[i].arme = Arme::Epee; } }
 }

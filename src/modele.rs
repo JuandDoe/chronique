@@ -190,7 +190,9 @@ pub struct Projet {
 
 /// Ce qui amène quelqu'un devant une autre personne, dans la bulle.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Affaire { Piller, Venger, Justice, Remercier, Prime }
+pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
+    /// Reprendre une lame de famille.
+    Reclamer }
 
 /// Une tête mise à prix.
 #[derive(Clone, Copy, Debug)]
@@ -230,7 +232,9 @@ pub enum Chose { Lame, Anneau }
 
 /// Un objet dont on sait à qui il fut. `main` : qui l'a sur lui, mort ou vif. `passe` : chacun de ses maîtres, et comment il l'est devenu.
 #[derive(Clone, Debug)]
-pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, pub passe: Vec<(Pid, Eid)> }
+pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, pub passe: Vec<(Pid, Eid)>, pub forgeron: Option<(Pid, Eid)>, pub tues: Vec<(Pid, Eid)>,
+    /// À qui on l'a prise, tant que les siens la réclament.
+    pub du: Option<Pid> }
 
 /// Des bêtes qui rôdent autour d'un village. `evt` : leur dernier méfait, ou ce qu'on a tenté contre elles.
 #[derive(Clone, Debug)]
@@ -445,6 +449,8 @@ pub enum Genre {
     Betes,
     /// Les lieux perdus, et ce qu'on y trouve.
     Ruine,
+    /// Les objets qui ont un nom.
+    Relique,
     Hiver,
     /// L'arc, les cerfs, et ceux qui n'en reviennent pas.
     Chasse,
