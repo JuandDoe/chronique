@@ -456,7 +456,7 @@ let glisse = null; const doigts = new Map();
 function cadrer() {
   const r = $("#scene").getBoundingClientRect(), dpr = devicePixelRatio || 1, entier = !fit || vue.z <= fit * 1.05;
   W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr;
-  fit = Math.min(W / (large - 60), H / (haut - 60));
+  fit = Math.min(W / (large - 60), H / (haut - 20));
   if (entier || mois < 0) vue = { x: x0 + large / 2, y: y0 + haut / 2, z: fit };
   friser();
 }
