@@ -16,7 +16,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`.
 3. **Un mort n'agit pas**, et une cause précède toujours son effet. Chaque événement cite ses causes : c'est le cœur du projet.
 4. **Index justes** : déplacer par `placer()`, changer de maison par `affilier()`.
-5. **Mariages, amours et liaisons à partir de 18 ans.**
+5. **Mariages, amours et liaisons à partir de 18 ans.** Dans la bulle, personne ne frappe un enfant.
 6. **Le moteur (`modele`, `sim`, `bulle`, `textes`, `alea`, `noms`) n'utilise que la bibliothèque standard.** Bevy reste dans `jeu/`, qui n'affiche que l'image et transmet les ordres : aucune règle n'y entre.
 7. Les textes d'événements désignent les entités par jetons : `{p:3}` personne, `{f:3}` prénom, `{dp:3}` « de + nom », `{l:}` `{al:}` `{dl:}` lieu, `{m:}` maison.
 8. **Le mode vivant n'efface que ce qu'il a écrit**, et ne touche plus à `.obsidian/` après la création.
@@ -39,6 +39,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/haut_siege.rs` | charges, arbitrages, tournois, otages |
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
+| `src/sim/rixe.rs` | ce que la chronique retient de ces coups |
 | `src/bulle/plan.rs` | le plan d'un village et la recherche de chemin |
 | `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol) |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |

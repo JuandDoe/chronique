@@ -358,7 +358,7 @@ impl Monde {
     }
 
     /// Le deuil cherche un coupable. Il ne trouve pas toujours le bon.
-    fn soupconner(&mut self, k: Pid, victime: Pid, tueur: Pid, e: Eid) {
+    pub(super) fn soupconner(&mut self, k: Pid, victime: Pid, tueur: Pid, e: Eid) {
         let l = self.personnes[victime].lieu;
         let mut m: Option<(i32, Pid)> = None;
         let mut candidats = self.nobles();

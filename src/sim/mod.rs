@@ -9,6 +9,7 @@ mod magie;
 mod pouvoir;
 pub(crate) mod projets;
 mod renom;
+mod rixe;
 mod vie;
 
 pub use genese::creer;

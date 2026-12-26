@@ -315,6 +315,8 @@ impl Monde {
         let p = self.roturier(age);
         self.placer(p, l);
         self.personnes[p].metier = Metier::Paysan;
+        // Un inconnu n'a jamais appris à se battre. Cela viendra, à force de coups.
+        self.personnes[p].traits.armes = 15;
         self.joueur = Some(p);
         p
     }

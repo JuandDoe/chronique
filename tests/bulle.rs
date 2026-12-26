@@ -1,6 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
 
-use chronique::{bulle::{plan::*, *}, modele::*, sim, vivant::empreinte};
+use chronique::{bulle::{combat::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 
 fn monde(graine: u64, annees: i32) -> Monde {
     let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
@@ -81,4 +81,110 @@ fn personne_ne_choisit_a_la_place_du_joueur() {
         assert!(q.unions.is_empty() && q.amour.is_none() && q.maison.is_none() && q.liens.is_empty() && q.desseins.is_empty() && q.enfants.is_empty());
         assert!(!w.evts.iter().any(|e| e.acteurs.iter().any(|a| a.0 == Role::Acteur && a.1 == p) && !matches!(e.genre, Genre::Proces)), "graine {g}");
     }
+}
+
+/// Quelqu'un qui cherche les ennuis : il frappe le plus proche, se panse, fouille, et revient s'il meurt.
+fn querelleur(b: &mut Bulle, cible: &mut Option<Pid>) {
+    let moi = b.moi;
+    if !b.w.vivant(moi) { *cible = None; return b.ordonner(Ordre::Renaitre); }
+    let c = b.corps_de(moi).unwrap().clone();
+    if b.a_terre(moi) || c.en_combat() || c.occupe() { return; }
+    if c.sante.saigne > 0 { return b.ordonner(Ordre::Panser(moi)); }
+    if let Some(q) = cible.take().filter(|&q| b.a_terre(q)) { return b.ordonner(if q % 2 == 0 { Ordre::Fouiller(q) } else { Ordre::Attaquer(q) }); }
+    *cible = b.corps.iter().filter(|k| k.qui != moi && k.dedans.is_none() && b.w.adulte(k.qui)).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui);
+    if let Some(q) = *cible { b.ordonner(Ordre::Attaquer(q)); }
+}
+
+#[test]
+fn la_violence_respecte_les_lois_du_monde() {
+    let fils: Vec<_> = (1..=6).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (debut, mut cible, mut chutes) = (b.w.evts.len(), None, 0);
+        for t in 0..JOUR * 8 {
+            if t % 100 == 0 { querelleur(&mut b, &mut cible); }
+            // Un peu d'aide, sinon il ne gagne jamais.
+            if t % JOUR == 1 && b.w.vivant(b.moi) { let moi = b.moi; b.w.personnes[moi].traits.armes = 95; }
+            let avant = b.a_terre(b.moi);
+            b.tic();
+            chutes += (!avant && b.a_terre(b.moi)) as u32;
+            for c in &b.corps {
+                assert!(b.plan.sol((c.x.div_euclid(CASE), c.y.div_euclid(CASE))).passe(), "{} est dans un mur", b.w.nom(c.qui));
+                assert!(b.w.adulte(c.qui) || c.touche == 0, "graine {g} : {} est un enfant", b.w.nom(c.qui));
+            }
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : de l'or est né ou s'est perdu");
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i), "graine {g} : une cause vient après son effet");
+            for &(r, p) in &e.acteurs {
+                if matches!(r, Role::Acteur | Role::Temoin) { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); }
+            }
+        }
+        let rixes = w.evts[debut..].iter().filter(|e| e.genre == Genre::Affront && e.titre.contains("frappe")).count();
+        let morts = w.evts[debut..].iter().filter(|e| e.texte.contains("rixe") || e.genre == Genre::Meurtre && e.causes.iter().any(|&c| w.evts[c].titre.contains("frappe"))).count();
+        (rixes, morts, chutes)
+    })).collect();
+    let (mut rixes, mut morts, mut chutes) = (0, 0, 0);
+    for f in fils { let r = f.join().unwrap(); rixes += r.0; morts += r.1; chutes += r.2; }
+    assert!(rixes > 30 && morts > 0 && chutes > 10, "{rixes} rixes, {morts} meurtres, {chutes} chutes");
+}
+
+#[test]
+fn une_bagarre_se_rejoue() {
+    let jouer = || {
+        let w = monde(5, 20);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let mut cible = None;
+        for t in 0..JOUR * 2 { if t % 100 == 0 { querelleur(&mut b, &mut cible); } b.tic(); }
+        b
+    };
+    let mut a = jouer();
+    // Les seuls ordres enregistrés suffisent à refaire la partie.
+    let w = monde(5, 20);
+    let l = peuple(&w);
+    let mut b = Bulle::new(w, l);
+    for (t, o) in a.ordres.clone() { while b.tic < t { b.tic(); } b.ordonner(o); }
+    while b.tic < a.tic { b.tic(); }
+    assert_eq!(a.journal, b.journal);
+    assert_eq!(empreinte(&a.w), empreinte(&b.w));
+    // Mort ou vif, on peut toujours revenir une fois mort, et jamais avant.
+    let moi = a.moi;
+    let vivant = a.w.vivant(moi);
+    a.ordonner(Ordre::Renaitre);
+    assert_eq!(a.moi == moi, vivant);
+}
+
+/// Les blessures changent ce qu'on peut faire, et une plaie pansée ne tue plus.
+#[test]
+fn on_boite_on_rampe_on_guerit() {
+    let fils: Vec<_> = (1..=8).map(|g| std::thread::spawn(move || {
+    let w = monde(g, 40);
+    let l = peuple(&w);
+    let mut b = Bulle::new(w, l);
+    let (mut boite, mut rampe, mut releve, mut panse) = (false, false, false, false);
+    let mut cible = None;
+    for t in 0..JOUR * 10 {
+        if t % 100 == 0 { querelleur(&mut b, &mut cible); }
+        let avant: Vec<Corps> = b.corps.clone();
+        b.tic();
+        for c in &avant {
+            let Some(d) = b.corps_de(c.qui) else { continue };
+            let pas = (((c.x - d.x).pow(2) + (c.y - d.y).pow(2)) as f64).sqrt();
+            let sonne = c.sante.sonne != 0;
+            if sonne { assert!(pas == 0.0, "{} marche sans connaissance", b.w.nom(c.qui)); }
+            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0); rampe |= pas > 0.0; } _ => {} }
+            releve |= sonne && d.sante.sonne == 0;
+            panse |= c.sante.saigne > 1 && d.sante.saigne == 0;
+            for m in MEMBRES { assert!(d.sante.vie(m) <= m.plein() && d.sante.vie(m) >= -m.plein()); }
+        }
+    }
+    [boite, rampe, releve, panse]
+    })).collect();
+    let vus = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 4], |a, v| std::array::from_fn(|i| a[i] + v[i] as u32));
+    let [boite, rampe, releve, panse] = vus.map(|n| n > 0);
+    eprintln!("mondes où l'on boite, rampe, se relève, se panse : {vus:?}");
+    assert!(boite && rampe && releve && panse, "boite {boite}, rampe {rampe}, relevé {releve}, pansé {panse}");
 }

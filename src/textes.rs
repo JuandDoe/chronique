@@ -83,6 +83,33 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
             "C'est long et laid. À la fin, seul le souffle <dA> s'entend encore.",
             "<A> gagne, et ne semble pas s'en réjouir.",
         ],
+        "rixe" => &[
+            "<a> s'en prend à <b>, <al>, devant tout le monde.",
+            "Un mot de trop, <al>, et <a> frappe <b>.",
+            "<a> ne dit rien. <Il> marche droit sur <b> et frappe.",
+            "On s'écarte. <a> vient de lever la main sur <b>.",
+        ],
+        // Ici, a l'emporte sur b.
+        "rixe_chute" => &[
+            "<B> s'effondre, et <A> ne regarde pas en arrière.",
+            "<B> reste à terre.",
+            "<A> laisse <B> pour mort<eb>.",
+        ],
+        "rixe_meurtre" => &[
+            "<b> meurt <al>, sous les coups <da>.",
+            "<b> ne se relève pas. C'est <a> qui a frappé.",
+            "Le sang <db> sèche sur la terre <dl>. <a> a tué.",
+        ],
+        "rixe_defense" => &[
+            "<b> avait commencé. <a> a fini.",
+            "<b> cherchait la bagarre, et meurt <al> de la main <da>.",
+            "<a> n'a fait que se défendre. <b> en est mort<eb>.",
+        ],
+        "secours" => &[
+            "<b> se vidait de son sang, <al>. <a> déchire sa chemise et serre les plaies.",
+            "<a> s'agenouille près <db> et arrête le sang.",
+            "Tout le monde regardait <b> mourir. <a> s'est penché<e>.",
+        ],
         "duel_vie" => &[
             "<A> l'emporte et laisse la vie à <B>.",
             "<A> pose la pointe sur le cou <db>, puis la retire.",

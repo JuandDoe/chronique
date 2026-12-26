@@ -3,8 +3,8 @@
 mod peinture;
 
 use bevy::{camera::ScalingMode, input::mouse::AccumulatedMouseScroll, prelude::*, render::view::screenshot::{save_to_disk, Screenshot}, sprite::Anchor, window::PrimaryWindow};
-use chronique::{bulle::{plan::{Usage, COTE}, *}, export::couleurs, modele::*, sim};
-use std::collections::HashMap;
+use chronique::{bulle::{combat::*, plan::{Usage, COTE}, *}, export::couleurs, modele::*, sim};
+use std::collections::{HashMap, VecDeque};
 
 /// Un peu plus grands que nature : on doit les reconnaître de loin.
 const CARRURE: f32 = 1.5;
@@ -44,7 +44,7 @@ fn options() -> Result<Options, String> {
 struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, photo: Option<(String, f32)> }
 
 #[derive(Resource)]
-struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, maisons: Vec<Color> }
+struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, maisons: Vec<Color> }
 
 #[derive(Resource, Default)]
 struct Presents(HashMap<Pid, Entity>);
@@ -52,6 +52,15 @@ struct Presents(HashMap<Pid, Entity>);
 /// Où était quelqu'un au tic d'avant, et où il est : on dessine entre les deux.
 #[derive(Component)]
 struct Silhouette { qui: Pid, avant: Vec2, apres: Vec2 }
+/// Les morceaux d'une silhouette qui bougent ou apparaissent quand on se bat.
+#[derive(Component, Clone, Copy, PartialEq)]
+enum Piece { Tete, Jambes, Poing, Arme, Douleur }
+/// Un chiffre qui monte au-dessus d'un coup, et le temps qu'il lui reste.
+#[derive(Component)]
+struct Chiffre(f32);
+/// Une jauge du corps : un membre, ou le sang après le dernier.
+#[derive(Component)]
+struct Jauge(usize);
 #[derive(Component)]
 struct Anneau;
 #[derive(Component)]
@@ -89,7 +98,7 @@ fn main() {
         .init_resource::<Survol>()
         .add_systems(Startup, preparer)
         .add_systems(FixedUpdate, avancer)
-        .add_systems(Update, (clavier, souris, peupler, dessiner, camera, eclairer, ecrire, photographier).chain())
+        .add_systems(Update, (souris, clavier, peupler, dessiner, frapper, camera, eclairer, ecrire, jauger, photographier).chain())
         .run();
 }
 
@@ -117,6 +126,15 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut images: ResMut<Assets<Imag
     let cadre = |n: Node| Node { position_type: PositionType::Absolute, padding: UiRect::axes(px(14), px(10)), border_radius: BorderRadius::all(px(6)), ..n };
     c.spawn((cadre(Node { top: px(14), left: px(14), ..default() }), fond, children![(Ecrit::Temps, Text::new(""), lettre(20.0), encre)]));
     c.spawn((cadre(Node { top: px(14), right: px(14), max_width: px(320), ..default() }), fond, children![(Ecrit::Fiche, Text::new(""), lettre(16.0), encre)]));
+    c.spawn((cadre(Node { bottom: px(14), right: px(14), flex_direction: FlexDirection::Column, ..default() }), fond)).with_children(|c| {
+        for k in 0..=MEMBRES.len() {
+            let nom = MEMBRES.get(k).map_or("sang", |m| m.nom());
+            c.spawn((Node { align_items: AlignItems::Center, column_gap: px(10), margin: UiRect::top(px(1)), ..default() }, children![
+                (Text::new(nom), lettre(13.0), encre, Node { width: px(96), ..default() }),
+                (Node { width: px(150), height: px(7), ..default() }, BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.10)), children![(Jauge(k), Node { width: percent(100), height: percent(100), ..default() }, BackgroundColor(Color::WHITE))]),
+            ]));
+        }
+    });
     c.spawn((cadre(Node { bottom: px(14), left: px(14), max_width: px(460), ..default() }), fond, children![(Ecrit::Journal, Text::new(""), lettre(14.0), encre)]));
     c.spawn((Node { position_type: PositionType::Absolute, bottom: px(90), width: percent(100), justify_content: JustifyContent::Center, ..default() },
         children![(Node { max_width: px(620), padding: UiRect::axes(px(18), px(12)), border_radius: BorderRadius::all(px(6)), ..default() }, fond, children![(Ecrit::Parole, Text::new(""), lettre(19.0), encre)])]));
@@ -124,13 +142,19 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut images: ResMut<Assets<Imag
     let peaux = [(0.93, 0.76, 0.62), (0.85, 0.65, 0.50), (0.72, 0.52, 0.38), (0.55, 0.38, 0.27)].map(|(r, v, b)| teintes.add(Color::srgb(r, v, b))).to_vec();
     c.insert_resource(Formes {
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
+        jambes: mailles.add(Capsule2d::new(0.17 * METRE, 0.55 * METRE)), lame: mailles.add(Rectangle::new(1.0, 1.0)),
+        acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
         noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, maisons,
     });
 }
 
 fn avancer(mut p: ResMut<Partie>, mut gens: Query<&mut Silhouette>) {
-    if p.pause || !p.b.w.vivant(p.b.moi) { for mut s in &mut gens { s.avant = s.apres; } return; }
-    for _ in 0..VITESSES[p.vitesse] { p.b.tic(); }
+    if p.pause { for mut s in &mut gens { s.avant = s.apres; } return; }
+    for _ in 0..VITESSES[p.vitesse] {
+        p.b.tic();
+        // Un coup reçu ramène à la vitesse normale : on ne meurt pas en accéléré.
+        if p.vitesse > 0 && !p.b.a_terre(p.b.moi) && p.b.corps_de(p.b.moi).is_some_and(|c| c.touche == p.b.tic) { p.vitesse = 0; break; }
+    }
     for mut s in &mut gens {
         let Some(c) = p.b.corps_de(s.qui) else { continue };
         s.avant = s.apres;
@@ -151,39 +175,68 @@ fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
 
 /// Une silhouette par personne présente, ni plus ni moins.
 fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>) {
-    la.0.retain(|&q, e| { let reste = p.b.corps_de(q).is_some(); if !reste { c.entity(*e).despawn(); } reste });
-    for k in &p.b.corps {
-        if la.0.contains_key(&k.qui) { continue; }
-        let couleur = habit(&p.b.w, k.qui, p.b.moi, &f.maisons);
+    let ici = |q: Pid| p.b.corps_de(q).is_some() || p.b.depouilles.iter().any(|d| d.qui == q);
+    la.0.retain(|&q, e| { let reste = ici(q); if !reste { c.entity(*e).despawn(); } reste });
+    for (qui, x, y) in p.b.corps.iter().map(|k| (k.qui, k.x, k.y)).chain(p.b.depouilles.iter().map(|d| (d.qui, d.x, d.y))) {
+        if la.0.contains_key(&qui) { continue; }
+        let couleur = habit(&p.b.w, qui, p.b.moi, &f.maisons);
         let cle = u32::from_le_bytes(couleur.to_srgba().to_u8_array());
         let tissu = f.habits.entry(cle).or_insert_with(|| teintes.add(couleur)).clone();
-        let v = ecran(k.x, k.y);
-        let e = c.spawn((Silhouette { qui: k.qui, avant: v, apres: v }, Transform::from_translation(v.extend(10.0)), Visibility::Inherited, children![
+        let v = ecran(x, y);
+        let e = c.spawn((Silhouette { qui, avant: v, apres: v }, Transform::from_translation(v.extend(10.0)), Visibility::Inherited, children![
             (Mesh2d(f.ombre.clone()), MeshMaterial2d(f.noir.clone()), Transform::from_xyz(1.5, -2.0, -0.2)),
+            (Piece::Jambes, Mesh2d(f.jambes.clone()), MeshMaterial2d(tissu.clone()), Transform::from_xyz(0.0, -0.5 * METRE, -0.1), Visibility::Hidden),
             (Mesh2d(f.corps.clone()), MeshMaterial2d(tissu)),
-            (Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[k.qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
-            (Nom, Text2d::new(p.b.w.personnes[k.qui].prenom.clone()), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
+            (Piece::Arme, Mesh2d(f.lame.clone()), MeshMaterial2d(f.acier.clone()), Transform::default(), Visibility::Hidden),
+            (Piece::Poing, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::default(), Visibility::Hidden),
+            (Piece::Douleur, Mesh2d(f.corps.clone()), MeshMaterial2d(f.rouge.clone()), Transform::from_xyz(0.0, 0.0, 0.3), Visibility::Hidden),
+            (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
+            (Nom, Text2d::new(p.b.w.personnes[qui].prenom.clone()), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
         ])).id();
-        la.0.insert(k.qui, e);
+        la.0.insert(qui, e);
     }
 }
 
 #[allow(clippy::type_complexity)]
 fn dessiner(
     p: Res<Partie>, temps: Res<Time<Fixed>>, mut gens: Query<(&Silhouette, &mut Transform, &mut Visibility, &Children)>,
-    mut noms: Query<(&mut Transform, &mut Visibility), (With<Nom>, Without<Silhouette>)>, mut anneau: Single<(&mut Transform, &mut Visibility), (With<Anneau>, Without<Silhouette>, Without<Nom>)>,
+    mut noms: Query<(&mut Transform, &mut Visibility), (With<Nom>, Without<Silhouette>, Without<Piece>)>, mut pieces: Query<(&Piece, &mut Transform, &mut Visibility), Without<Silhouette>>, mut anneau: Single<(&mut Transform, &mut Visibility), (With<Anneau>, Without<Silhouette>, Without<Nom>, Without<Piece>)>,
     vue: Single<&Projection, With<Camera2d>>, survol: Res<Survol>,
 ) {
     let zoom = if let Projection::Orthographic(o) = *vue { o.scale } else { 1.0 };
     let mut la = false;
     for (s, mut t, mut v, enfants) in &mut gens {
-        let Some(c) = p.b.corps_de(s.qui) else { continue };
+        let corps = p.b.corps_de(s.qui);
+        let (cap, dedans) = match corps { Some(c) => (c.cap, c.dedans.is_some()), None => (p.b.depouilles.iter().find(|d| d.qui == s.qui).map_or((0, 0), |d| d.cap), false) };
+        let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2) || p.b.a_terre(s.qui);
         let ici = s.avant.lerp(s.apres, temps.overstep_fraction());
-        t.translation = ici.extend(10.0);
-        if c.cap != (0, 0) { t.rotation = t.rotation.slerp(Quat::from_rotation_z((-c.cap.1 as f32).atan2(c.cap.0 as f32) - std::f32::consts::FRAC_PI_2), 0.2); }
+        t.translation = ici.extend(if couche { 9.0 } else { 10.0 });
+        if cap != (0, 0) { t.rotation = t.rotation.slerp(Quat::from_rotation_z((-cap.1 as f32).atan2(cap.0 as f32) - std::f32::consts::FRAC_PI_2), 0.2); }
         t.scale = Vec3::splat(CARRURE * (0.55 + 0.45 * (p.b.w.age(s.qui).min(17) as f32 / 17.0)));
-        *v = if c.dedans.is_some() { Visibility::Hidden } else { Visibility::Inherited };
+        *v = if dedans { Visibility::Hidden } else { Visibility::Inherited };
         for e in enfants.iter() {
+            if let Ok((piece, mut m, mut mv)) = pieces.get_mut(e) {
+                let vu = match piece {
+                    Piece::Tete => { m.translation.y = if couche { 0.36 * METRE } else { 0.6 }; true }
+                    Piece::Jambes => couche,
+                    Piece::Douleur => corps.is_some_and(|c| c.touche > 0 && p.b.tic - c.touche < 4),
+                    Piece::Poing | Piece::Arme => corps.is_some_and(|c| {
+                        // De droite à gauche, le temps d'un élan.
+                        let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32);
+                        let arme = if c.degaine || s.qui == p.b.moi { c.arme } else { Arme::Poings };
+                        let (l, h) = match arme { Arme::Poings => (0.0, 0.0), Arme::Couteau => (0.08, 0.38), Arme::Marteau => (0.20, 0.55), Arme::Fourche => (0.09, 1.25), Arme::Epee => (0.10, 0.95) };
+                        let angle = fin.map_or(-0.5, |f| -1.3 + 2.4 * f * f);
+                        let bras = 0.30 + if fin.is_some() { 0.18 } else { 0.0 };
+                        let axe = Quat::from_rotation_z(angle);
+                        let poing = *piece == Piece::Poing;
+                        let loin = if poing { bras } else { bras + h * 0.35 };
+                        *m = Transform { translation: (Vec3::new(0.20, 0.0, 0.0) + axe * Vec3::new(0.0, loin, 0.0)) * METRE + Vec3::Z * if poing { 0.16 } else { 0.15 }, rotation: axe, scale: if poing { Vec3::splat(0.5) } else { Vec3::new(l * METRE, h * METRE, 1.0) } };
+                        !couche && if poing { c.en_combat() || arme != Arme::Poings } else { arme != Arme::Poings }
+                    }),
+                };
+                *mv = if vu { Visibility::Inherited } else { Visibility::Hidden };
+                continue;
+            }
             let Ok((mut n, mut nv)) = noms.get_mut(e) else { continue };
             // Le nom reste droit et lisible, quel que soit le zoom.
             let droit = t.rotation.inverse();
@@ -192,9 +245,43 @@ fn dessiner(
             n.translation = (droit * Vec3::new(0.0, 11.0 / t.scale.x, 0.0)).with_z(60.0);
             *nv = if s.qui == p.b.moi || p.choisi == Some(s.qui) || survol.0 == Some(s.qui) { Visibility::Inherited } else { Visibility::Hidden };
         }
-        if s.qui == p.choisi.unwrap_or(p.b.moi) && c.dedans.is_none() { anneau.0.translation = ici.extend(5.0); la = true; }
+        if s.qui == p.choisi.unwrap_or(p.b.moi) && !dedans { anneau.0.translation = ici.extend(5.0); la = true; }
     }
     *anneau.1 = if la { Visibility::Inherited } else { Visibility::Hidden };
+}
+
+/// Les chiffres et les taches que laissent les coups.
+fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vue: Single<&Projection, With<Camera2d>>, mut vu: Local<u64>, mut taches: Local<VecDeque<Entity>>, mut chiffres: Query<(Entity, &mut Chiffre, &mut Transform, &mut TextColor)>) {
+    let zoom = if let Projection::Orthographic(o) = *vue { o.scale } else { 1.0 };
+    for (e, mut n, mut t, mut k) in &mut chiffres {
+        n.0 -= temps.delta_secs();
+        if n.0 <= 0.0 { c.entity(e).despawn(); continue; }
+        t.translation.y += 14.0 * temps.delta_secs();
+        k.0.set_alpha((n.0 * 2.0).min(1.0));
+    }
+    for k in p.b.coups.iter().filter(|k| k.tic > *vu) {
+        let v = ecran(k.x, k.y);
+        let (mot, couleur) = if k.degats == 0 { ("paré".into(), Color::srgb(0.80, 0.82, 0.86)) } else if k.sur == p.b.moi { (k.degats.to_string(), Color::srgb(1.0, 0.42, 0.34)) } else { (k.degats.to_string(), Color::srgb(1.0, 0.86, 0.50)) };
+        let taille = if k.degats >= 20 { 38.0 } else { 26.0 };
+        c.spawn((Chiffre(0.9), Text2d::new(mot), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(taille), ..default() }, TextColor(couleur), Transform::from_translation((v + Vec2::new((k.tic % 7) as f32 - 3.0, 14.0)).extend(61.0)).with_scale(Vec3::splat(zoom * 0.95))));
+        if k.degats >= 12 || k.sanglant && k.degats > 0 {
+            let ici = v + Vec2::new((k.tic * 37 % 17) as f32 - 8.0, (k.tic * 53 % 17) as f32 - 8.0);
+            let r = 0.4 + k.degats as f32 / 40.0 * if k.sanglant { 1.3 } else { 0.6 };
+            taches.push_back(c.spawn((Mesh2d(f.ombre.clone()), MeshMaterial2d(f.sang.clone()), Transform::from_translation(ici.extend(1.0 + (k.tic % 100) as f32 * 0.001)).with_scale(Vec3::splat(r)).with_rotation(Quat::from_rotation_z(k.tic as f32)))).id());
+            if taches.len() > 200 && let Some(e) = taches.pop_front() { c.entity(e).despawn(); }
+        }
+    }
+    *vu = p.b.tic;
+}
+
+/// Ton corps, toujours sous les yeux : du vert au rouge ; vides quand le membre ne sert plus.
+fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundColor)>) {
+    let s = p.b.corps_de(p.b.moi).map(|c| &c.sante);
+    for (j, mut n, mut f) in &mut jauges {
+        let part = s.map_or(0.0, |s| match MEMBRES.get(j.0) { Some(&m) => s.vie(m) as f32 / m.plein() as f32, None => s.sang as f32 / 1000.0 }).clamp(0.0, 1.0);
+        n.width = percent(part * 100.0);
+        f.0 = if j.0 == MEMBRES.len() { Color::srgb(0.72, 0.16, 0.14) } else { Color::srgb(0.85 - 0.40 * part, 0.30 + 0.38 * part, 0.28) };
+    }
 }
 
 /// Qui est sous le curseur.
@@ -204,22 +291,31 @@ struct Survol(Option<Pid>);
 fn souris(mut p: ResMut<Partie>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>) {
     survol.0 = None;
     let Some(v) = fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok()) else { return };
-    survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_some_and(|c| c.dedans.is_none())).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
+    survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none())).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
     if boutons.just_pressed(MouseButton::Right) {
         match survol.0.filter(|&q| q != p.b.moi) {
-            Some(q) => { p.choisi = Some(q); p.b.ordonner(Ordre::Parler(q)); }
+            Some(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
             None => { let (x, y) = terrain(v); p.b.ordonner(Ordre::Aller(x, y)); }
         }
     }
 }
 
-fn clavier(mut p: ResMut<Partie>, t: Res<ButtonInput<KeyCode>>) {
+fn clavier(mut p: ResMut<Partie>, survol: Res<Survol>, t: Res<ButtonInput<KeyCode>>) {
     if t.just_pressed(KeyCode::Space) { p.pause = !p.pause; }
     for (i, k) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].into_iter().enumerate() { if t.just_pressed(k) { p.vitesse = i; p.pause = false; } }
     if t.just_pressed(KeyCode::KeyC) { p.suivre = true; }
     if t.just_pressed(KeyCode::Escape) { p.choisi = None; }
     if t.just_pressed(KeyCode::KeyX) { p.b.ordonner(Ordre::Arreter); }
+    if !p.b.w.vivant(p.b.moi) { if t.just_pressed(KeyCode::KeyR) { p.b.ordonner(Ordre::Renaitre); (p.choisi, p.suivre, p.vitesse) = (None, true, 0); } return; }
+    // Sur la personne sous le curseur, sinon sur celle qu'on regarde. Panser sans personne, c'est se panser.
+    let moi = p.b.moi;
+    let vise = survol.0.or(p.choisi).filter(|&q| q != moi);
+    if t.just_pressed(KeyCode::KeyG) { let g = p.b.corps_de(moi).is_some_and(|c| c.garde); p.b.ordonner(Ordre::Garde(!g)); }
+    if t.just_pressed(KeyCode::KeyB) { p.b.ordonner(Ordre::Panser(vise.unwrap_or(moi))); }
+    if let Some(q) = vise {
+        for (k, o) in [(KeyCode::KeyF, Ordre::Attaquer(q)), (KeyCode::KeyE, Ordre::Fouiller(q))] { if t.just_pressed(k) { p.choisi = Some(q); p.b.ordonner(o); } }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -246,6 +342,8 @@ fn eclairer(p: Res<Partie>, mut nuit: Single<&mut Sprite, With<Nuit>>, mut lueur
     // Un peu d'or au lever et au coucher.
     let or = (1.0 - (noir - 0.35).abs() / 0.35).clamp(0.0, 1.0);
     nuit.color = Color::srgba(0.03 + 0.45 * or, 0.05 + 0.18 * or, 0.16, noir * 0.78 + or * 0.04);
+    // Sans connaissance, on ne voit presque plus rien.
+    if p.b.a_terre(p.b.moi) || !p.b.w.vivant(p.b.moi) { nuit.color = Color::srgba(0.07, 0.01, 0.02, 0.72); }
     for mut v in &mut lueurs { *v = if noir > 0.5 { Visibility::Inherited } else { Visibility::Hidden }; }
 }
 
@@ -259,16 +357,25 @@ fn ecrire(p: Res<Partie>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Loc
         let neuf = match e {
             Ecrit::Temps => {
                 let (h, m) = b.heure();
-                let allure = if !b.w.vivant(b.moi) { "Tu es mort" } else if p.pause { "En pause" } else { ["Vitesse 1", "Vitesse 2", "Vitesse 3"][p.vitesse] };
+                let allure = if p.pause { "En pause" } else { ["Vitesse 1", "Vitesse 2", "Vitesse 3"][p.vitesse] };
                 format!("{}\n{h} h {m:02}   {}\n{allure}", b.w.lieux[b.lieu].nom, date_txt(b.w.date + 1))
             }
-            Ecrit::Fiche if relire => b.fiche(p.choisi.filter(|&q| b.corps_de(q).is_some()).unwrap_or(b.moi)).join("\n"),
+            Ecrit::Fiche if relire => {
+                let q = p.choisi.unwrap_or(b.moi);
+                let mut v = b.fiche(q);
+                if q != b.moi && b.w.vivant(b.moi) {
+                    v.push(if !b.w.vivant(q) { "\nE : fouiller" } else if b.a_terre(q) { "\nB : panser   E : fouiller   F : achever" } else { "\nF : attaquer   B : panser" }.into());
+                } else if b.corps_de(q).is_some_and(|c| c.garde) { v.push("En garde".into()); }
+                v.join("\n")
+            }
             Ecrit::Fiche => continue,
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder. Espace : pause. 1 2 3 : vitesse.", v.join("\n"))
+                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde.\nEspace : pause. 1 2 3 : vitesse.", v.join("\n"))
             }
+            Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : un autre inconnu arrive.", b.w.nom(b.moi), b.w.e(b.moi)),
+            Ecrit::Parole if b.a_terre(b.moi) => "Sans connaissance… (3 : laisser passer le temps)".into(),
             Ecrit::Parole => b.parole.as_ref().filter(|x| b.tic - x.2 < 7 * TICS_PAR_SECONDE * VITESSES[p.vitesse] as u64).map_or(String::new(), |x| format!("{}\n{}", b.w.nom(x.0), x.1)),
         };
         if let Ok(mut v) = cadres.get_mut(parent.parent()) { *v = if neuf.is_empty() { Visibility::Hidden } else { Visibility::Inherited }; }

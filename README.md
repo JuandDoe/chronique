@@ -61,9 +61,14 @@ Un village vu de dessus, où tu es un inconnu parmi ses vrais habitants. La prem
 | clic droit | aller, ou parler à quelqu'un |
 | clic gauche | regarder quelqu'un |
 | `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
+| `F` | attaquer la personne visée, ou l'achever si elle est à terre |
+| `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre |
+| `G`, `X` | se mettre en garde, tout arrêter |
 | Espace, `1` `2` `3` | pause, vitesse |
 
-Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village. Pour l'instant, on marche et on écoute ; rien n'est sauvegardé.
+**Se battre.** Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient : rancunes, soupçons, vengeances. Après ta mort, `R` fait arriver un autre inconnu dans le même monde.
+
+Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village. On ne peut pas encore quitter le village, et rien n'est sauvegardé.
 
 ## Voir la carte
 
