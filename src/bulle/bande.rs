@@ -59,6 +59,7 @@ impl Bulle {
         let Some(j) = self.indice(q).filter(|_| self.bande.contains(&q)) else { return };
         let mut recu = vec![];
         for n in (0..self.sac.len()).rev() {
+            if let Objet::Jet(x) = self.sac[n] { if x > self.jet_de(q) { let vieux = self.prendre_un_jet(q, x); recu.push(self.sac.remove(n).nom()); self.ranger(Objet::Jet(vieux)); } continue; }
             if self.sac[n] == Objet::Manteau { if !self.w.personnes[q].manteau { self.w.personnes[q].manteau = true; recu.push(self.sac.remove(n).nom()); } continue; }
             let c = &mut self.corps[j];
             let vieux = match self.sac[n] {

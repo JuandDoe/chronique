@@ -3,6 +3,7 @@
 mod betes;
 mod carte;
 mod ciel;
+mod tir;
 mod peinture;
 mod sauvegarde;
 
@@ -64,7 +65,7 @@ fn options() -> Result<Options, String> {
 struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)> }
 
 #[derive(Resource)]
-struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, halo: Handle<Image>, maisons: Vec<Color> }
+struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, bois: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, halo: Handle<Image>, maisons: Vec<Color> }
 
 #[derive(Resource, Default)]
 struct Presents(HashMap<Pid, Entity>);
@@ -74,7 +75,7 @@ struct Presents(HashMap<Pid, Entity>);
 struct Silhouette { qui: Pid, avant: Vec2, apres: Vec2 }
 /// Les morceaux d'une silhouette qui bougent ou apparaissent quand on se bat.
 #[derive(Component, Clone, Copy, PartialEq)]
-enum Piece { Tete, Jambes, Poing, Arme, Douleur }
+enum Piece { Tete, Jambes, Poing, Arme, Arc, Crosse, Douleur }
 /// Un chiffre qui monte au-dessus d'un coup, et le temps qu'il lui reste.
 #[derive(Component)]
 struct Chiffre(f32);
@@ -113,7 +114,7 @@ const TOUCHES: &str = "LES TOUCHES
 
 Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs.
 Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
-F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   B : panser.   E : fouiller, ou équiper un des tiens.
+F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   Y : l'arc au dos, ou en main.   B : panser.   E : fouiller, ou équiper un des tiens.
 K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
 N : bâtir. Au bord d'une route, un hameau ou un camp ; chez toi, l'agrandir.
@@ -140,9 +141,9 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
-        .add_systems(Startup, (preparer, betes::preparer, ciel::preparer))
+        .add_systems(Startup, (preparer, betes::preparer, ciel::preparer, tir::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, ciel::tomber, ciel::voiler).chain(), dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, tir::voler, ciel::tomber, ciel::voiler).chain(), dessiner, decouvrir, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
@@ -191,7 +192,7 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
     c.insert_resource(Formes {
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
         jambes: mailles.add(Capsule2d::new(0.17 * METRE, 0.55 * METRE)), lame: mailles.add(Rectangle::new(1.0, 1.0)),
-        acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
+        acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), bois: teintes.add(Color::srgb(0.36, 0.22, 0.12)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
         noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), maisons,
     });
 }
@@ -283,6 +284,12 @@ fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMu
             (Mesh2d(f.corps.clone()), MeshMaterial2d(tissu)),
             (Piece::Arme, Mesh2d(f.lame.clone()), MeshMaterial2d(f.acier.clone()), Transform::default(), Visibility::Hidden),
             (Piece::Poing, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::default(), Visibility::Hidden),
+            (Piece::Arc, Transform::default(), Visibility::Hidden, children![
+                (Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(-0.21 * METRE, 0.06 * METRE, 0.0).with_rotation(Quat::from_rotation_z(0.42)).with_scale(Vec3::new(0.46 * METRE, 0.07 * METRE, 1.0))),
+                (Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.21 * METRE, 0.06 * METRE, 0.0).with_rotation(Quat::from_rotation_z(-0.42)).with_scale(Vec3::new(0.46 * METRE, 0.07 * METRE, 1.0))),
+                (Mesh2d(f.lame.clone()), MeshMaterial2d(f.acier.clone()), Transform::from_xyz(0.0, -0.03 * METRE, 0.0).with_scale(Vec3::new(0.82 * METRE, 0.025 * METRE, 1.0)))
+            ]),
+            (Piece::Crosse, Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::default(), Visibility::Hidden),
             (Piece::Douleur, Mesh2d(f.corps.clone()), MeshMaterial2d(f.rouge.clone()), Transform::from_xyz(0.0, 0.0, 0.3), Visibility::Hidden),
             (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
             (Nom, Text2d::new(p.b.w.personnes[qui].prenom.clone()), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
@@ -315,6 +322,16 @@ fn dessiner(
                     Piece::Tete => { m.translation.y = if couche { 0.36 * METRE } else { 0.6 }; true }
                     Piece::Jambes => couche,
                     Piece::Douleur => corps.is_some_and(|c| c.touche > 0 && p.b.tic - c.touche < 4),
+                    Piece::Arc | Piece::Crosse => corps.is_some_and(|c| {
+                        let jet = p.b.w.personnes[s.qui].jet;
+                        // Tendu devant soi, ou en travers du dos.
+                        let tend = p.b.vise(s.qui);
+                        let axe = Quat::from_rotation_z(if tend { 0.0 } else { 0.55 });
+                        let y = if tend { 0.46 } else { -0.16 };
+                        let croc = *piece == Piece::Crosse;
+                        *m = Transform { translation: Vec3::new(0.0, y * METRE, if tend { 0.25 } else { 0.12 }) + axe * Vec3::new(0.0, if croc { -0.12 * METRE } else { 0.0 }, 0.01), rotation: axe, scale: if croc { Vec3::new(0.09 * METRE, 0.62 * METRE, 1.0) } else if jet == Jet::Arbalete { Vec3::new(0.72, 0.8, 1.0) } else { Vec3::ONE } };
+                        !couche && c.dedans.is_none() && if croc { jet == Jet::Arbalete } else { jet != Jet::Rien }
+                    }),
                     Piece::Poing | Piece::Arme => corps.is_some_and(|c| {
                         // De droite à gauche, le temps d'un élan.
                         let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32);
@@ -326,7 +343,7 @@ fn dessiner(
                         let poing = *piece == Piece::Poing;
                         let loin = if poing { bras } else { bras + h * 0.35 };
                         *m = Transform { translation: (Vec3::new(0.20, 0.0, 0.0) + axe * Vec3::new(0.0, loin, 0.0)) * METRE + Vec3::Z * if poing { 0.16 } else { 0.15 }, rotation: axe, scale: if poing { Vec3::splat(0.5) } else { Vec3::new(l * METRE, h * METRE, 1.0) } };
-                        !couche && if poing { c.en_combat() || arme != Arme::Poings } else { arme != Arme::Poings }
+                        !couche && !p.b.vise(s.qui) && if poing { c.en_combat() || arme != Arme::Poings } else { arme != Arme::Poings }
                     }),
                 };
                 *mv = if vu { Visibility::Inherited } else { Visibility::Hidden };
@@ -496,6 +513,7 @@ fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: R
     if t.just_pressed(KeyCode::KeyN) { p.b.ordonner(Ordre::Batir); }
     if t.just_pressed(KeyCode::KeyP) { p.b.ordonner(Ordre::Payer); }
     if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }
+    if t.just_pressed(KeyCode::KeyY) { let d = p.b.au_dos.contains(&moi); p.b.ordonner(Ordre::AuDos(!d)); }
     if t.just_pressed(KeyCode::KeyG) { let g = p.b.corps_de(moi).is_some_and(|c| c.garde); p.b.ordonner(Ordre::Garde(!g)); }
     if t.just_pressed(KeyCode::KeyB) { p.b.ordonner(Ordre::Panser(vise.unwrap_or(moi))); }
     // Sans viser personne, on frappe celui qui nous menace ou nous attaque.

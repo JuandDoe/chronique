@@ -13,7 +13,8 @@ impl Monde {
     pub(crate) fn vigueur(&self, p: Pid) -> i32 {
         let q = &self.personnes[p];
         let manque: i32 = q.membres.iter().map(|m| match m { Moignon::Entier => 0, Moignon::Perdu => 18, Moignon::Remplace => 7 }).sum();
-        (q.traits.armes - manque).max(1)
+        let tir = if q.jet != Jet::Rien { self.savoir(p, Savoir::Tir) / 8 } else { 0 };
+        (q.traits.armes + tir - manque).max(1)
     }
     pub(super) fn l_emporte(&mut self, a: Pid, b: Pid, appui: i32) -> bool { self.vigueur(a) + appui + self.alea.i32(0, 60) >= self.vigueur(b) + self.alea.i32(0, 60) }
 

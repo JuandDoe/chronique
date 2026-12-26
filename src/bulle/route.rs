@@ -74,6 +74,7 @@ impl Bulle {
         self.querelles.clear();
         self.depouilles.clear();
         self.betes.clear();
+        self.fleches.clear();
         self.coups.clear();
         (self.groupe, self.interlocuteur) = (None, None);
         self.tiennent.clear();
@@ -216,7 +217,7 @@ impl Bulle {
                 self.piller(l, Some((milieu.0 + dx, milieu.1 + dy)));
             }
             35..60 => self.trouver_un_blesse(de, vers, milieu),
-            _ => {}
+            _ => { let l = if self.alea.pct(50) { de } else { vers }; self.croiser_des_cerfs(l, milieu) }
         }
     }
 

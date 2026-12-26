@@ -8,9 +8,9 @@ const RENOMMEE: i32 = 2;
 pub(crate) const HURE: i64 = 25;
 
 impl Espece {
-    pub fn nom(self) -> &'static str { match self { Espece::Loup => "loup", Espece::Ours => "ours" } }
+    pub fn nom(self) -> &'static str { match self { Espece::Loup => "loup", Espece::Ours => "ours", Espece::Cerf => "cerf" } }
     /// Ce qu'une bête de plus ajoute à la meute.
-    fn force(self) -> i32 { match self { Espece::Loup => 9, Espece::Ours => 45 } }
+    fn force(self) -> i32 { match self { Espece::Loup => 9, Espece::Ours => 45, Espece::Cerf => 0 } }
 }
 
 impl Monde {
@@ -18,7 +18,7 @@ impl Monde {
     fn sauvage(&self, l: Lid) -> bool { matches!(self.lieux[l].terrain, Terrain::Foret | Terrain::Montagne) }
     pub fn meute(&self, id: usize) -> Option<&Meute> { self.meutes.iter().find(|m| m.id == id) }
     /// « les loups », « l'ours », ou le nom qu'on a fini par leur donner.
-    pub fn nom_de_meute(&self, m: &Meute) -> String { m.nom.clone().unwrap_or(match m.espece { Espece::Loup if m.nombre > 1 => "les loups", Espece::Loup => "un loup", Espece::Ours => "un ours" }.into()) }
+    pub fn nom_de_meute(&self, m: &Meute) -> String { m.nom.clone().unwrap_or(match m.espece { Espece::Loup if m.nombre > 1 => "les loups", Espece::Loup => "un loup", _ => "un ours" }.into()) }
 
     /// Chaque mois : les bêtes naissent, errent, ont faim, et l'on finit par leur répondre.
     pub(super) fn vie_des_betes(&mut self) {
@@ -38,7 +38,7 @@ impl Monde {
                 if !v.is_empty() { self.meutes[k].lieu = *self.alea.choix(&v); }
             }
             let m = &self.meutes[k];
-            let faim = match (m.espece, hiver) { (Espece::Loup, true) => 380, (Espece::Loup, false) => 60, (Espece::Ours, true) => 25, (Espece::Ours, false) => 130 };
+            let faim = match (m.espece, hiver) { (Espece::Loup, true) => 380, (Espece::Loup, false) => 60, (_, true) => 25, (_, false) => 130 };
             let (evt, vieille) = (m.evt, m.nom.is_none() && self.date - m.depuis > 24);
             if self.alea.sur10k(faim) { self.attaquer_un_berger(id); }
             else if evt.is_some_and(|e| self.date - self.evts[e].date < 24) && self.alea.pct(7) { self.battue(id); }
@@ -57,7 +57,7 @@ impl Monde {
         let mots = [("bete", self.nom_de_meute(&m))];
         let (tient, sort) = (self.vigueur(p) + self.alea.i32(0, 60) >= 22 + m.nombre * m.espece.force() / 2 + self.alea.i32(0, 60), self.alea.i32(0, 99));
         if !tient && sort < 40 { self.tuer_par_une_bete(p, m.espece, Some(id), l); return; }
-        let cle = match (m.espece, tient) { (Espece::Loup, true) => "loups_tenus", (Espece::Loup, false) => "loups_mordent", (Espece::Ours, true) => "ours_tenu", (Espece::Ours, false) => "ours_griffe" };
+        let cle = match (m.espece, tient) { (Espece::Loup, true) => "loups_tenus", (Espece::Loup, false) => "loups_mordent", (_, true) => "ours_tenu", (_, false) => "ours_griffe" };
         let mut t = self.dire(cle, Scene { a: Some(p), l: Some(l), mots: &mots, ..Default::default() });
         let entiers: Vec<usize> = (0..4).filter(|&k| self.personnes[p].membres[k] == Moignon::Entier).collect();
         if !tient && sort > 78 && entiers.len() > 2 {
@@ -86,7 +86,7 @@ impl Monde {
     pub(crate) fn tuer_par_une_bete(&mut self, v: Pid, espece: Espece, id: Option<usize>, l: Lid) -> Eid {
         let m = id.and_then(|i| self.meute(i)).cloned();
         let causes: Vec<Eid> = m.as_ref().and_then(|m| m.evt).into_iter().collect();
-        let nom = m.as_ref().map_or(match espece { Espece::Loup => "les loups", Espece::Ours => "un ours" }.into(), |m| self.nom_de_meute(m));
+        let nom = m.as_ref().map_or(match espece { Espece::Loup => "les loups", _ => "un ours" }.into(), |m| self.nom_de_meute(m));
         let t = self.dire(if espece == Espece::Loup { "loups_tuent" } else { "ours_tue" }, Scene { a: Some(v), l: Some(l), mots: &[("bete", nom)], ..Default::default() });
         let cs = self.accorder(v, if espece == Espece::Loup { "tué par les loups" } else { "tué par un ours" });
         let e = self.evt(Genre::Mort, l, [9, 11, 24, 44, 50][self.rang(v) as usize], if espece == Espece::Loup { format!("Les loups tuent {}", tp(v)) } else { format!("Un ours tue {}", tp(v)) }, t, &[(Role::Victime, v)], &causes);
@@ -95,7 +95,7 @@ impl Monde {
         self.meutes[k].tues += 1;
         self.meutes[k].evt = Some(e);
         if self.meutes[k].tues < RENOMMEE || self.meutes[k].nom.is_some() { return e; }
-        let noms: &[&str] = match espece { Espece::Loup => &["la Grise", "la Boiteuse", "la Borgne", "la Veuve", "la Faucheuse", "la Pâle"], Espece::Ours => &["Brise-Porte", "le Vieux", "Trois-Griffes", "le Fendu", "Croque-Berger"] };
+        let noms: &[&str] = match espece { Espece::Loup => &["la Grise", "la Boiteuse", "la Borgne", "la Veuve", "la Faucheuse", "la Pâle"], _ => &["Brise-Porte", "le Vieux", "Trois-Griffes", "le Fendu", "Croque-Berger"] };
         let nom = (*self.alea.choix(noms)).to_string();
         let t = self.dire("bete_nommee", Scene { l: Some(l), mots: &[("nom", nom.clone()), ("bete", if espece == Espece::Loup { "la louve" } else { "l'ours" }.into())], ..Default::default() });
         let n = self.evt(Genre::Betes, l, 26, format!("On l'appelle {nom}"), t, &[], &[e]);

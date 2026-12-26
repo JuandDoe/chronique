@@ -5,7 +5,8 @@ use super::*;
 const LECON: i64 = 6;
 
 /// Ce qu'on peut fabriquer : l'objet, avec quoi, combien, et ce qu'il faut savoir.
-const OUVRAGES: [(Objet, Denree, i64, i32); 6] = [
+const OUVRAGES: [(Objet, Denree, i64, i32); 8] = [
+    (Objet::Jet(Jet::Arc), Denree::Fourrures, 1, 20), (Objet::Jet(Jet::Arbalete), Denree::Fer, 2, 45),
     (Objet::Manteau, Denree::Fourrures, 1, 0),
     (Objet::Arme(Arme::Couteau), Denree::Fer, 1, 15), (Objet::Arme(Arme::Marteau), Denree::Fer, 1, 30), (Objet::Armure(Armure::Cuir), Denree::Fourrures, 2, 30),
     (Objet::Arme(Arme::Epee), Denree::Fer, 2, 50), (Objet::Armure(Armure::Mailles), Denree::Fer, 4, 70),
@@ -43,7 +44,7 @@ impl Bulle {
     pub(super) fn enseigner(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
         let (w, moi) = (&self.w, self.moi);
         if !w.adulte(q) || self.route.is_some() || !(7..16).contains(&self.heure().0) || w.opinion(q, moi) < 0 { return None; }
-        let s = match w.personnes[q].metier { Metier::Artisan => Savoir::Forge, Metier::Pretre => Savoir::Soins, Metier::Paysan => Savoir::Champs, _ => return None };
+        let s = match w.personnes[q].metier { Metier::Artisan => Savoir::Forge, Metier::Pretre => Savoir::Soins, _ if w.personnes[q].jet != Jet::Rien && w.savoir(q, Savoir::Tir) >= 30 => Savoir::Tir, Metier::Paysan => Savoir::Champs, _ => return None };
         (w.savoir(q, s) > w.savoir(moi, s) + 5).then(|| vec![(format!("passer la journée à apprendre : {}", s.nom()), LECON, Offre::Etudier(q, s))])
     }
 
@@ -84,6 +85,7 @@ impl Bulle {
     /// Porte o si c'est mieux que ce qu'on a, et range l'ancien.
     fn prendre_en_main(&mut self, o: Objet) -> bool {
         if o == Objet::Manteau && !self.w.personnes[self.moi].manteau { self.w.personnes[self.moi].manteau = true; return true; }
+        if let Objet::Jet(j) = o { if self.jet_de(self.moi) >= j { return false; } let vieux = self.prendre_un_jet(self.moi, j); self.ranger(Objet::Jet(vieux)); return true; }
         let Some(i) = self.indice(self.moi) else { return false };
         let c = &mut self.corps[i];
         let vieux = match o {

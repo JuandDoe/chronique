@@ -3,7 +3,7 @@
 use super::*;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Moyen { Poison, Lame, Sbire }
+enum Moyen { Poison, Lame, Sbire, Fleche }
 
 impl Monde {
     pub(super) fn rumeur(&mut self, sujet: Sujet, vraie: bool, evt: Eid, auteur: Option<Pid>, origine: String) -> Cid {
@@ -295,7 +295,7 @@ impl Monde {
         let (tp_, tc) = (self.personnes[p].traits, self.personnes[c].traits);
         let ailleurs = self.personnes[p].lieu != l;
         let bourse = match self.personnes[p].maison { Some(m) if self.decideur(m) == Some(p) => Bourse::Maison(m), _ => Bourse::Personne(p) };
-        let moyen = if ailleurs && self.solde(bourse) >= 15 { Moyen::Sbire } else if tp_.ruse > tp_.armes { Moyen::Poison } else { Moyen::Lame };
+        let moyen = if ailleurs && self.solde(bourse) >= 15 { Moyen::Sbire } else if self.personnes[p].jet != Jet::Rien && self.savoir(p, Savoir::Tir) >= 25 { Moyen::Fleche } else if tp_.ruse > tp_.armes { Moyen::Poison } else { Moyen::Lame };
         if ailleurs && moyen != Moyen::Sbire && self.alea.pct(50) { return false; }
         if moyen == Moyen::Sbire { self.payer(bourse, Bourse::Lieu(l), 15); }
         let chance = 42 + tp_.ruse / 3 - tc.ruse / 4 - self.rang(c) * 3 + if moyen == Moyen::Sbire { 6 } else { 0 } - if ailleurs { 6 } else { 0 };
@@ -304,7 +304,7 @@ impl Monde {
         let reussi = self.alea.pct(chance.clamp(10, 85));
         let rang = self.rang(c);
         let sc = || Scene { a: Some(p), b: Some(c), l: Some(l), mots: &[] };
-        let comment = self.dire(match moyen { Moyen::Poison => "poison", Moyen::Lame => "lame", Moyen::Sbire => "sbire" }, sc());
+        let comment = self.dire(match moyen { Moyen::Poison => "poison", Moyen::Lame => "lame", Moyen::Sbire => "sbire", Moyen::Fleche => "fleche" }, sc());
         let ouverture = self.ambiance(l);
         let suite = self.dire(if reussi { "succes" } else { "echec" }, sc());
         let texte = format!("{ouverture}{motif} {comment} {suite}");

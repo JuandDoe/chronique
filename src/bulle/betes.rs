@@ -18,6 +18,8 @@ pub struct Bete {
     pub touche: u64,
     pub elan: Option<u64>,
     contre: Option<Pid>,
+    /// Celui dont la flèche est restée dedans : un cerf touché perd son sang en courant.
+    par: Option<Pid>,
     chemin: Vec<Case>,
     prochain: u64,
     fuit: bool,
@@ -30,18 +32,21 @@ fn nature(e: Espece) -> Nature {
         // Un loup court plus vite que nous. Fuir à découvert ne sert à rien.
         Espece::Loup => Nature { vie: 55, crocs: (7, 15), pas: 17, cadence: 26, flair: 20 },
         Espece::Ours => Nature { vie: 190, crocs: (18, 34), pas: 15, cadence: 36, flair: 8 },
+        Espece::Cerf => Nature { vie: 34, crocs: (0, 0), pas: 23, cadence: 0, flair: 10 },
     }
 }
 const ALLONGE: i32 = 150;
 /// Dépecer prend six secondes.
 const DEPECER: u64 = 6 * TICS_PAR_SECONDE;
 
+impl Bete { pub(super) fn court(&self) -> bool { !self.chemin.is_empty() } }
+
 impl Bulle {
     fn bete(&self, id: usize) -> Option<usize> { self.betes.iter().position(|b| b.id == id) }
     /// La bête debout la plus proche, si elle est assez près pour compter.
     pub fn bete_proche(&self) -> Option<usize> {
         let i = self.indice(self.mene)?;
-        self.betes.iter().filter(|b| !b.fuit || b.morte).map(|b| (b.morte, self.ecart(i, (b.x, b.y)), b.id)).filter(|x| x.1 < if x.0 { 6 } else { 25 } * CASE).min().map(|x| x.2)
+        self.betes.iter().filter(|b| !b.fuit || b.morte || b.espece == Espece::Cerf && b.vie < nature(b.espece).vie).map(|b| (b.morte, self.ecart(i, (b.x, b.y)), b.id)).filter(|x| x.1 < if x.0 { 6 } else { 25 } * CASE).min().map(|x| x.2)
     }
     /// Quelque chose nous regarde comme un repas.
     pub(super) fn bete_aux_trousses(&self) -> bool { self.betes.iter().any(|b| !b.morte && b.contre.is_some_and(|q| self.guide(q))) }
@@ -52,7 +57,7 @@ impl Bulle {
     pub(super) fn croiser_des_betes(&mut self, de: Lid, vers: Lid, c: Case) -> bool {
         let Some(m) = self.w.meutes.iter().find(|m| m.lieu == de || m.lieu == vers).cloned() else { return false };
         let hiver = self.w.hiver();
-        let chance = match (m.espece, hiver) { (Espece::Loup, true) => 45, (Espece::Loup, false) => 20, (Espece::Ours, true) => 4, (Espece::Ours, false) => 25 };
+        let chance = match (m.espece, hiver) { (Espece::Loup, true) => 45, (Espece::Loup, false) => 20, (Espece::Ours, true) => 4, (Espece::Ours, false) => 25, _ => 0 };
         if !self.alea.pct(chance) { return false; }
         let (dx, dy) = (self.alea.i32(9, 14), self.alea.i32(9, 14));
         let (dx, dy) = (if self.alea.pct(50) { dx } else { -dx }, if self.alea.pct(50) { dy } else { -dy });
@@ -62,13 +67,13 @@ impl Bulle {
         true
     }
 
-    fn lacher(&mut self, m: &Meute, c: Case) {
+    pub(super) fn lacher(&mut self, m: &Meute, c: Case) {
         let base = self.betes.iter().map(|b| b.id + 1).max().unwrap_or(0);
         for k in 0..m.nombre.min(5) {
             let c = self.plan.praticable((c.0 + k % 3 * 2, c.1 + k / 3 * 2)).unwrap_or(CENTRE);
-            self.betes.push(Bete { id: base + k as usize, espece: m.espece, meute: m.id, x: c.0 * CASE + 50, y: c.1 * CASE + 50, cap: (0, 1), vie: nature(m.espece).vie, morte: false, touche: 0, elan: None, contre: None, chemin: vec![], prochain: 0, fuit: false });
+            self.betes.push(Bete { id: base + k as usize, espece: m.espece, meute: m.id, x: c.0 * CASE + 50, y: c.1 * CASE + 50, cap: (0, 1), vie: nature(m.espece).vie, morte: false, touche: 0, elan: None, contre: None, par: None, chemin: vec![], prochain: 0, fuit: false });
         }
-        self.alerte = self.tic;
+        if m.espece != Espece::Cerf { self.alerte = self.tic; }
     }
 
     /// Les nuits d'hiver, elles viennent jusqu'aux portes. Une palissade les arrête.
@@ -87,7 +92,7 @@ impl Bulle {
 
     pub(super) fn vivre_en_betes(&mut self) {
         if self.betes.is_empty() { return; }
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.flairer(); self.s_alarmer(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.flairer(); self.s_alarmer(); self.se_vider(); }
         for k in 0..self.betes.len() { if !self.betes[k].morte { self.courir(k); self.encercler(k); } }
         let au_bord = |b: &Bete| { let (x, y) = (b.x / CASE, b.y / CASE); x <= 1 || y <= 1 || x >= COTE - 2 || y >= COTE - 2 };
         self.betes.retain(|b| b.morte || !(b.fuit && (b.chemin.is_empty() || au_bord(b))));
@@ -98,6 +103,7 @@ impl Bulle {
         for k in 0..self.betes.len() {
             let (ici, n) = ((self.betes[k].x, self.betes[k].y), nature(self.betes[k].espece));
             if self.betes[k].morte || self.betes[k].fuit { continue; }
+            if self.betes[k].espece == Espece::Cerf { self.brouter(k); continue; }
             let blessee = self.betes[k].vie < n.vie;
             let portee = if blessee { 2 * n.flair } else { n.flair } * CASE * (100 + self.visibilite()) / 200;
             // Une meute ne se jette pas toute sur le même.
@@ -108,6 +114,23 @@ impl Bulle {
             // Plus personne debout : elles ont ce qu'elles voulaient.
             if avait && proie.is_none() { self.detaler(k); }
         }
+    }
+
+    fn se_vider(&mut self) {
+        for k in (0..self.betes.len()).rev() { if let (false, Some(p)) = (self.betes[k].morte, self.betes[k].par) { self.atteindre_une_bete(p, k, 2); } }
+    }
+
+    /// Un cerf lève la tête, écoute, et s'en va avant qu'on arrive. Un pas léger l'approche de plus près.
+    fn brouter(&mut self, k: usize) {
+        let ici = (self.betes[k].x, self.betes[k].y);
+        let flair = nature(Espece::Cerf).flair * CASE * (100 + self.visibilite()) / 200;
+        let peur = (0..self.corps.len()).any(|i| { let c = &self.corps[i]; c.dedans.is_none() && self.ecart(i, ici) < flair * (100 - self.w.savoir(c.qui, Savoir::Discretion) / 2) / if c.chemin.is_empty() { 130 } else { 100 } });
+        if peur { for o in 0..self.betes.len() { if self.betes[o].espece == Espece::Cerf && !self.betes[o].morte && !self.betes[o].fuit { self.detaler(o); } } return; }
+        if !self.betes[k].chemin.is_empty() || !self.alea.pct(12) { return; }
+        let c = (ici.0.div_euclid(CASE) + self.alea.i32(-3, 3), ici.1.div_euclid(CASE) + self.alea.i32(-3, 3));
+        let mut v = self.plan.praticable(c).and_then(|c| self.plan.chemin((ici.0.div_euclid(CASE), ici.1.div_euclid(CASE)), c)).unwrap_or_default();
+        v.reverse();
+        self.betes[k].chemin = v;
     }
 
     /// Ceux qui voient venir la bête font front, ou détalent.
@@ -161,13 +184,16 @@ impl Bulle {
                 self.betes[k].chemin = v;
             }
         }
+        let b = &self.betes[k];
+        // Touché, un cerf court encore, mais plus assez vite.
+        let pas = match (b.espece == Espece::Cerf, b.fuit) { (true, false) => 5, (true, true) if b.vie < n.vie => 12, _ => n.pas };
         let b = &mut self.betes[k];
         let Some(&but) = b.chemin.last() else { return };
         // Chacune dans son couloir : elles ne se marchent pas dessus.
         let (bx, by) = (but.0 * CASE + 20 + (b.id * 31 % 60) as i32, but.1 * CASE + 20 + (b.id * 17 % 60) as i32);
         let (dx, dy) = (bx - b.x, by - b.y);
         let d = ((dx * dx + dy * dy) as u32).isqrt() as i32;
-        if d <= n.pas { (b.x, b.y) = (bx, by); b.chemin.pop(); } else { b.cap = (dx * n.pas / d, dy * n.pas / d); b.x += b.cap.0; b.y += b.cap.1; }
+        if d <= pas { (b.x, b.y) = (bx, by); b.chemin.pop(); } else { b.cap = (dx * pas / d, dy * pas / d); b.x += b.cap.0; b.y += b.cap.1; }
     }
 
     /// Deux bêtes ne tiennent pas au même endroit : à force de se pousser, elles font le tour de leur proie.
@@ -212,9 +238,10 @@ impl Bulle {
 
     pub(super) fn lutter_contre_une_bete(&mut self, i: usize, id: usize) {
         if self.sonne(i) { return; }
-        let Some(k) = self.bete(id).filter(|&k| !self.betes[k].fuit || self.betes[k].morte) else { return self.cesser(i) };
+        let Some(k) = self.bete(id).filter(|&k| !self.betes[k].fuit || self.betes[k].morte || self.betes[k].espece == Espece::Cerf) else { return self.cesser(i) };
         let (la, morte) = ((self.betes[k].x, self.betes[k].y), self.betes[k].morte);
         let (d, (min, max, allonge, cadence)) = (self.ecart(i, la), self.corps[i].arme.coup());
+        if !morte && self.corps[i].combat.frappe.is_none() && self.tirer(i, la, Proie::Bete(id)) { return; }
         if let Some(t) = self.corps[i].combat.frappe {
             if self.tic < t { return; }
             self.corps[i].combat.frappe = None;
@@ -257,18 +284,22 @@ impl Bulle {
         self.coups.push(Coup { tic: self.tic, x: b.x, y: b.y, sur: usize::MAX, degats: n, sanglant: n > 0 });
         if n == 0 { return; }
         (b.vie, b.touche) = (b.vie - n, self.tic);
-        if b.contre.is_none() && !b.fuit { b.contre = Some(p); }
-        if b.vie > 0 { return; }
+        let cerf = b.espece == Espece::Cerf;
+        if b.contre.is_none() && !b.fuit && !cerf { b.contre = Some(p); }
+        if cerf { b.par = Some(p); }
+        if b.vie > 0 { if cerf && !b.fuit { self.detaler(k); } return; }
         (b.morte, b.elan, b.contre) = (true, None, None);
         b.chemin.clear();
+        let ou = (b.x, b.y);
         let (meute, espece) = (b.meute, b.espece);
+        if cerf { for o in 0..self.betes.len() { if !self.betes[o].morte && !self.betes[o].fuit { self.detaler(o); } } return self.abattre_un_cerf(p, ou); }
         let nom = self.w.meute(meute).and_then(|m| m.nom.clone());
         let fin = self.w.abattre(p, meute, self.lieu);
         if let (Some(_), Some(n)) = (fin, nom) {
             let t = format!("{} est mort{}. On en parlera longtemps.", majuscule(&n), if espece == Espece::Loup { "e" } else { "" });
             self.noter(t);
             self.hure = true;
-        } else if self.guide(p) { self.noter(match espece { Espece::Loup => "Un loup roule dans la poussière.", Espece::Ours => "L'ours s'abat d'un bloc. Le sol a tremblé." }.into()); }
+        } else if self.guide(p) { self.noter(match espece { Espece::Loup => "Un loup roule dans la poussière.", _ => "L'ours s'abat d'un bloc. Le sol a tremblé." }.into()); }
         // La moitié par terre, les autres ont compris.
         let (debout, tous) = (self.betes.iter().filter(|b| !b.morte && !b.fuit).count(), self.betes.len());
         if debout > 0 && debout * 2 <= tous { for k in 0..self.betes.len() { if !self.betes[k].morte && !self.betes[k].fuit { self.detaler(k); } } self.noter("Les autres se fondent dans les arbres.".into()); }

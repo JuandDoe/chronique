@@ -211,7 +211,11 @@ pub struct Bande { pub gens: Vec<Pid>, pub entre: (Lid, Lid), pub evt: Eid, pub 
 pub enum Ciel { Clair, Pluie, Brouillard, Neige, Tempete }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Espece { Loup, Ours }
+pub enum Espece { Loup, Ours, Cerf }
+
+/// Ce qui tue de loin.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Jet { Rien, Arc, Arbalete }
 
 /// Des bêtes qui rôdent autour d'un village. `evt` : leur dernier méfait, ou ce qu'on a tenté contre elles.
 #[derive(Clone, Debug)]
@@ -236,11 +240,11 @@ pub struct Visite {
 
 /// Ce qui s'apprend en le faisant.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Savoir { Forge, Soins, Champs, Discretion }
+pub enum Savoir { Forge, Soins, Champs, Discretion, Tir }
 
 impl Savoir {
-    pub const TOUS: [Savoir; 4] = [Savoir::Forge, Savoir::Soins, Savoir::Champs, Savoir::Discretion];
-    pub fn nom(self) -> &'static str { match self { Savoir::Forge => "forge", Savoir::Soins => "soins", Savoir::Champs => "champs", Savoir::Discretion => "discrétion" } }
+    pub const TOUS: [Savoir; 5] = [Savoir::Forge, Savoir::Soins, Savoir::Champs, Savoir::Discretion, Savoir::Tir];
+    pub fn nom(self) -> &'static str { match self { Savoir::Forge => "forge", Savoir::Soins => "soins", Savoir::Champs => "champs", Savoir::Discretion => "discrétion", Savoir::Tir => "tir" } }
 }
 
 pub struct Personne {
@@ -265,7 +269,7 @@ pub struct Personne {
     pub maison: Option<Mid>,
     pub traits: Traits,
     /// La pratique de chaque savoir, en centièmes, en plus de ce que donne le métier.
-    pub savoirs: [i32; 4],
+    pub savoirs: [i32; 5],
     /// Les bras puis les jambes, dans l'ordre de `MEMBRES_PERDABLES`.
     pub membres: [Moignon; 4],
     /// Les champs à son nom, et l'or enterré que personne d'autre ne connaît.
@@ -273,6 +277,7 @@ pub struct Personne {
     pub cache: i64,
     pub mule: bool,
     pub manteau: bool,
+    pub jet: Jet,
     /// La maison qu'il a juré de servir.
     pub serment: Option<(Mid, Eid)>,
     /// Le dernier village quitté, et ce qui l'en a fait partir.
@@ -345,6 +350,8 @@ pub struct Lieu {
     pub fertilite_base: i32,
     pub peuple: i64,
     pub grenier: i64,
+    /// Ce qui court dans les bois alentour, sur cent.
+    pub gibier: i32,
     pub or: i64,
     pub mine: bool,
     pub colere: i32,
@@ -420,6 +427,8 @@ pub enum Genre {
     /// Loups et ours, et ceux qui les chassent.
     Betes,
     Hiver,
+    /// L'arc, les cerfs, et ceux qui n'en reviennent pas.
+    Chasse,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

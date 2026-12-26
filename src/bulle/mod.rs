@@ -23,6 +23,7 @@ pub mod interieur;
 pub mod pieces;
 mod route;
 pub mod siege;
+pub mod tir;
 pub mod visites;
 
 use crate::alea::Alea;
@@ -39,6 +40,7 @@ use defaites::*;
 use foyer::*;
 use hors_la_loi::*;
 use plan::*;
+use tir::*;
 use std::collections::BTreeMap;
 use visites::*;
 
@@ -65,6 +67,8 @@ pub enum Ordre {
     Fouiller(Pid),
     /// Parer plus, frapper moins.
     Garde(bool),
+    /// Vrai : l'arc reste au dos. Faux : on s'en sert.
+    AuDos(bool),
     /// Donner ce qu'on exige de nous.
     Payer,
     /// Proposer à quelqu'un de nous suivre. À celui qui nous suit déjà : le laisser partir.
@@ -157,6 +161,12 @@ pub struct Bulle {
     pub feux: Vec<(u64, (i32, i32))>,
     pub depouilles: Vec<Depouille>,
     pub betes: Vec<Bete>,
+    /// Les flèches en l'air, et celles qui viennent de se planter.
+    pub fleches: Vec<Fleche>,
+    /// Ce qu'il reste dans les carquois entamés.
+    carquois: BTreeMap<Pid, i32>,
+    /// Ceux des nôtres qui gardent leur arc au dos.
+    pub au_dos: Vec<Pid>,
     /// On porte la tête d'une bête célèbre.
     hure: bool,
     querelles: Vec<Querelle>,
@@ -223,7 +233,7 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], feux: vec![], depouilles: vec![], betes: vec![], hure: false, querelles: vec![], groupe: None, bataille: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, approche: Approche::Parler, camp: None, forces: vec![], pieces: vec![], entree: None, coffre: None, interlocuteur: None, repas: BTreeMap::new(), froid: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], commerce: Commerce::default(), foyer: None, soirees: BTreeMap::new(), vies: vec![], lecon: None, missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
+        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], feux: vec![], depouilles: vec![], betes: vec![], fleches: vec![], carquois: BTreeMap::new(), au_dos: vec![], hure: false, querelles: vec![], groupe: None, bataille: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, approche: Approche::Parler, camp: None, forces: vec![], pieces: vec![], entree: None, coffre: None, interlocuteur: None, repas: BTreeMap::new(), froid: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], commerce: Commerce::default(), foyer: None, soirees: BTreeMap::new(), vies: vec![], lecon: None, missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
         b.peupler();
         b.entrer(moi, true);
         b.arriver_en_ville(true);
@@ -281,6 +291,7 @@ impl Bulle {
         let qui = if matches!(o, Ordre::Parler(_) | Ordre::Detrousser(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Ouvrir(_) | Ordre::Travailler | Ordre::Batir) { self.moi } else { self.mene };
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if let Ordre::Garde(g) = o { self.corps[i].garde = g; return; }
+        if let Ordre::AuDos(d) = o { self.au_dos.retain(|&q| q != qui); if d { self.au_dos.push(qui); } self.corps[i].combat.vise = None; return; }
         if qui == self.moi { (self.interlocuteur, self.seuil, self.comptoir, self.labeur, self.coffre) = (None, None, None, None, None); self.corps[i].dedans = None; } else { self.tiennent.retain(|&q| q != qui); if matches!(o, Ordre::Aller(..)) { self.tiennent.push(qui); } }
         self.cesser(i);
         match o {
@@ -310,6 +321,7 @@ impl Bulle {
         self.reveler();
         self.accompagner();
         self.violence();
+        self.voler_droit();
         self.vivre_en_betes();
         if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); }
         self.aborder();
@@ -317,7 +329,7 @@ impl Bulle {
         self.devant_le_coffre();
         self.mener_la_mule();
         self.suer();
-        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.avoir_froid(); self.roder(); self.montrer_la_hure(); }
+        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.avoir_froid(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1 && !self.guide(self.corps[i].qui))).map(|i| self.corps[i].qui).collect();
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
@@ -340,6 +352,8 @@ impl Bulle {
         self.sentir_le_don(don);
         self.w.penser_au_joueur();
         self.enterrer();
+        let miens = self.les_miens();
+        self.carquois.retain(|q, _| miens.contains(q));
         let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || v.lieu == self.lieu && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
         if !nouvelles.is_empty() {
             let pl = Plume::new(&self.w);
@@ -604,6 +618,7 @@ impl Bulle {
         v.extend(self.savoirs_de(q));
         match self.transi(q) { 0 => {} 1 => v.push(format!("Transi{e}")), _ => v.push(format!("Gelé{e}")) }
         if w.personnes[q].manteau { v.push("Un manteau".into()); }
+        if x.jet != Jet::Rien { let n = self.fleches_de(q); v.push(format!("{}, {}{}", majuscule(x.jet.nom()), match n { 0 => "plus une flèche".into(), 1 => "une flèche".into(), n => format!("{n} flèches") }, if self.au_dos.contains(&q) { ", au dos" } else { "" })); }
         match self.faim(q) { 0 => {} 1 => v.push("A faim".into()), _ => v.push(format!("Affamé{e}")) }
         if q != self.moi { v.extend(self.corps_de(q).and_then(|c| c.sante.plaies())); }
         if let Some(m) = self.corps_de(q).map(|c| c.sante.marques()).filter(|m| !m.is_empty()) { v.push(majuscule(&m)); }

@@ -162,10 +162,12 @@ pub(super) struct Combat {
     /// Continue de frapper même à terre.
     acharne: bool,
     /// Le dernier tic où l'adversaire était à portée.
-    contact: u64,
+    pub contact: u64,
     pub fuit: u64,
     pub prochain: u64,
     pub frappe: Option<u64>,
+    /// Le tic où la flèche partira.
+    pub vise: Option<u64>,
     pub tache: Option<Tache>,
     pub geste: u64,
     /// Le dernier à l'avoir blessé, et s'il a frappé quelqu'un à terre.
@@ -175,7 +177,7 @@ pub(super) struct Combat {
 }
 
 impl Combat {
-    pub(super) fn paix() -> Combat { Combat { contre: None, bete: None, mordu: None, acharne: false, contact: 0, fuit: 0, prochain: 0, frappe: None, tache: None, geste: 0, dernier: None, acheve: false, lecons: 0 } }
+    pub(super) fn paix() -> Combat { Combat { contre: None, bete: None, mordu: None, acharne: false, contact: 0, fuit: 0, prochain: 0, frappe: None, vise: None, tache: None, geste: 0, dernier: None, acheve: false, lecons: 0 } }
     /// Le calme revient, mais on sait encore de qui viennent les plaies.
     pub(super) fn apaise(&self) -> Combat { Combat { mordu: self.mordu, dernier: self.dernier, acheve: self.acheve, lecons: self.lecons, ..Combat::paix() } }
 }
@@ -223,7 +225,7 @@ impl Bulle {
     /// Un ordre du joueur interrompt tout ce qu'il faisait.
     pub(super) fn cesser(&mut self, i: usize) {
         let c = &mut self.corps[i].combat;
-        (c.contre, c.bete, c.tache, c.frappe, c.geste) = (None, None, None, None, 0);
+        (c.contre, c.bete, c.tache, c.frappe, c.vise, c.geste) = (None, None, None, None, None, 0);
         self.corps[i].cible = None;
         self.corps[i].chemin.clear();
     }
@@ -283,6 +285,7 @@ impl Bulle {
         let ici = self.ou(j);
         let (_, _, allonge, cadence) = self.arme_en_main(i, j).coup();
         let d = self.ecart(i, ici);
+        if self.corps[i].combat.frappe.is_none() && self.serieux(i, j) && self.tirer(i, ici, Proie::Homme(q)) { return; }
         if let Some(t) = self.corps[i].combat.frappe {
             if self.tic < t { return; }
             self.corps[i].combat.frappe = None;
@@ -326,10 +329,10 @@ impl Bulle {
     }
 
     /// On ne sort une arme que contre une arme, ou par haine. Le joueur se sert de ce qu'il a.
-    fn arme_en_main(&self, i: usize, j: usize) -> Arme {
+    fn arme_en_main(&self, i: usize, j: usize) -> Arme { if self.serieux(i, j) { self.corps[i].arme } else { Arme::Poings } }
+    fn serieux(&self, i: usize, j: usize) -> bool {
         let (a, b) = (&self.corps[i], &self.corps[j]);
-        let digne = self.guide(a.qui) || self.en_ligne(a.qui).is_some() || a.arme == Arme::Gourdin || b.arme != Arme::Poings && (b.qui == self.moi || b.degaine) || self.w.opinion(a.qui, b.qui) < -85;
-        if digne { a.arme } else { Arme::Poings }
+        self.guide(a.qui) || self.en_ligne(a.qui).is_some() || a.arme == Arme::Gourdin || b.arme != Arme::Poings && (b.qui == self.moi || b.degaine) || self.w.opinion(a.qui, b.qui) < -85
     }
 
     /// L'adresse aux armes, une fois comptés les blessures et l'âge.
@@ -555,7 +558,7 @@ impl Bulle {
                 return self.noter(t);
             };
             self.w.tuer_par_une_bete(v, espece, Some(meute), self.lieu);
-            let mort = match espece { Espece::Loup => "Les loups", Espece::Ours => "L'ours" };
+            let mort = match espece { Espece::Loup => "Les loups", _ => "L'ours" };
             let t = if v == self.moi { format!("Tu meurs. {mort} t'{} eu{}.", if espece == Espece::Loup { "ont" } else { "a" }, self.w.e(v)) } else { format!("{} meurt de ses morsures.", self.w.nom(v)) };
             return self.noter(t);
         };
@@ -651,6 +654,14 @@ impl Bulle {
                 match self.indice(q) { Some(j) => self.corps[j].arme = Arme::Poings, None => if let Some(d) = self.depouilles.iter_mut().find(|d| d.qui == q) { d.arme = Arme::Poings; } }
                 butin.push(format!("{} {}", if matches!(trouvee, Arme::Epee | Arme::Fourche) { "une" } else { "un" }, trouvee.nom()));
             }
+        }
+        // L'arc d'un autre se décroche aussi, avec ce qui reste de flèches.
+        let jet = self.jet_de(q);
+        if jet != Jet::Rien {
+            let mieux = jet > self.jet_de(a);
+            if mieux { let vieux = self.prendre_un_jet(a, jet); if a == self.moi { self.ranger(Objet::Jet(vieux)); } }
+            if mieux || a == self.moi && self.ranger(Objet::Jet(jet)) { self.w.personnes[q].jet = Jet::Rien; butin.push(format!("{} {}", if jet == Jet::Arc { "un" } else { "une" }, jet.nom())); }
+            if self.guide(a) && self.jet_de(a) != Jet::Rien { let n = self.fleches_de(a); self.carquois.insert(a, (n + 8).min(CARQUOIS)); }
         }
         if q == self.moi && !self.sac.is_empty() { self.sac.clear(); butin.push("ton sac".into()); }
         if q == self.moi { butin.extend(self.piller_la_cargaison()); }

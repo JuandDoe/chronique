@@ -3,6 +3,7 @@
 mod bataille;
 pub(crate) mod betes;
 mod departs;
+mod chasse;
 pub(crate) mod commerce;
 mod fiancailles;
 mod genese;
@@ -132,6 +133,7 @@ impl Monde {
         self.vie_des_bandes();
         self.vie_de_l_hiver();
         self.vie_des_betes();
+        self.vie_des_chasseurs();
         self.vie_des_geoles();
         self.traquer();
         self.trouver_un_tresor();

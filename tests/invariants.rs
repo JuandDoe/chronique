@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 7074282441383094128), (10, 500, 13999142419853300315), (7, 2000, 6345497825558138859)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9400751274832901478), (10, 500, 5030009128804242427), (7, 2000, 12248948744911250726)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -440,4 +440,20 @@ fn l_hiver_a_ses_histoires() {
     eprintln!("villages isolés, morts de froid, portes ouvertes, neiges forcées, neiges fatales, manteaux sur cent : {v:?}");
     let s: [usize; 6] = v.iter().fold([0; 6], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     assert!((1000..=4500).contains(&s[0]) && (50..=900).contains(&s[1]) && s[2] > 30 && s[3] > 5 && s[4] > 2 && (250..=800).contains(&s[5]), "{s:?}");
+}
+
+/// On se taille un arc, on braconne, on partage, et tous ne reviennent pas de la chasse.
+#[test]
+fn les_bois_ont_leurs_histoires() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        let n = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| f(e)).count();
+        let adultes: Vec<Pid> = w.vivants.iter().copied().filter(|&p| w.adulte(p)).collect();
+        [n(&|e| e.titre.contains("braconne")), n(&|e| e.titre.contains("ferme les yeux")), n(&|e| e.titre.contains("fait un exemple")), n(&|e| e.titre.contains("nourrit ses voisins")), n(&|e| e.titre.contains("Grande chasse")),
+            n(&|e| e.titre.contains("ne revient pas de la chasse") && e.genre == Genre::Chasse), n(&|e| e.titre.contains("ne revient pas de la chasse") && e.genre == Genre::Meurtre), adultes.iter().filter(|&&p| w.personnes[p].jet != Jet::Rien).count() * 100 / adultes.len(),
+            w.lieux.iter().map(|l| l.gibier as usize).sum::<usize>() / w.lieux.len()]
+    })).collect();
+    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    eprintln!("braconniers, graciés, mutilés, partages, grandes chasses, accidents, meurtres, archers sur cent, gibier : {v:?}");
+    for k in 0..8 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
 }
