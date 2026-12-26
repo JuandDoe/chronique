@@ -607,6 +607,7 @@ impl Bulle {
             }
         }
         if q == self.moi && !self.sac.is_empty() { self.sac.clear(); butin.push("ton sac".into()); }
+        if q == self.moi { butin.extend(self.piller_la_cargaison()); }
         let pieces = match or { 0 => String::new(), 1 => "une pièce d'or".into(), n => format!("{n} pièces d'or") };
         let butin = [pieces, if prend { format!("{} {}", match trouvee { Arme::Epee | Arme::Fourche => "une", _ => "un" }, trouvee.nom()) } else { String::new() }].into_iter().chain(butin).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
         if a == self.moi { self.noter(if butin.is_empty() { "Rien à prendre.".into() } else { format!("Tu prends {butin}.") }); }

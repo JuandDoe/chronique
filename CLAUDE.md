@@ -42,6 +42,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/affaires.rs`, `src/sim/affaires.rs` | lettres, vengeances confiées, secrets, serments : la scène, et ce que la chronique en retient |
 | `src/bulle/bande.rs` | ceux qui nous suivent : recruter, équiper, disputes, vieux comptes, escortes |
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
+| `src/bulle/commerce.rs` | les denrées, leurs prix, la charge et la mule |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |

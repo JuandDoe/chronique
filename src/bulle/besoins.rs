@@ -24,6 +24,7 @@ impl Objet {
 pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
+    Marche(bool), Charger(Denree), Ceder(Denree), Mule,
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
@@ -148,7 +149,7 @@ impl Bulle {
                 for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Arme(a).prix(), Offre::Acheter(Objet::Arme(a)))); } }
                 v.push(("travailler au soufflet, une pièce toutes les deux heures".into(), 0, Offre::Forger));
             }
-            Usage::Atelier => for a in [Armure::Cuir, Armure::Mailles] { if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); } },
+            Usage::Atelier => { v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false))); for a in [Armure::Cuir, Armure::Mailles] { if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); } } },
             Usage::Chapelle => {
                 v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner));
                 if or == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
@@ -200,6 +201,7 @@ impl Bulle {
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
             Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
             Offre::Foudroyer(_) | Offre::Refermer(_) | Offre::Rendre(..) | Offre::Maudire => self.user_du_don(k.offre),
+            Offre::Marche(_) | Offre::Charger(_) | Offre::Ceder(_) | Offre::Mule => self.commercer(k.offre, k.prix),
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
             Offre::Loger(q) => self.loger(q, k.prix),

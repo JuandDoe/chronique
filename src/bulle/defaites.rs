@@ -70,6 +70,7 @@ impl Bulle {
         let (siege, moi) = (self.w.maisons[m].siege, self.moi);
         let cause = d.as_ref().map(|d| d.evt).or(self.bataille.as_ref().map(|b| b.champ.evt)).filter(|&e| e > 0);
         self.relever_les_siens();
+        self.commerce.perdre();
         if self.lieu != siege || self.route.is_some() { self.etre_emmene(siege); }
         let sang = self.w.a_du_sang_sur_les_mains(moi);
         let (mois, somme) = if sang { (18, 40) } else { (4, 12) };
@@ -83,6 +84,7 @@ impl Bulle {
     fn etre_enleve(&mut self, d: Defaite) {
         let chez = self.w.personnes[d.par].lieu;
         self.relever_les_siens();
+        self.commerce.perdre();
         self.groupe = None;
         if self.route.is_none() {
             let Some(vers) = self.plan.sorties.iter().map(|s| s.0).min_by_key(|&l| (l != chez, l)) else { return };

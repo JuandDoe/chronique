@@ -64,6 +64,16 @@ impl Monde {
         if let Some(d) = self.decideur(m) { if attiser { if self.alea.pct(50) { self.retenir(d, p, -35, e, "des mots contre sa maison".into()); } } else { self.retenir(d, p, 20, e, "une révolte évitée".into()); } }
     }
 
+    /// p a vendu du grain là où il n'y en avait plus.
+    pub(crate) fn nourrir(&mut self, p: Pid, l: Lid) {
+        let causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 24).into_iter().collect();
+        let t = self.dire("nourrir", Scene { a: Some(p), l: Some(l), ..Default::default() });
+        let e = self.evt(Genre::Reconciliation, l, 26, format!("{} apporte du grain {}", tp(p), al(l)), t, &[(Role::Acteur, p)], &causes);
+        self.lieux[l].colere = (self.lieux[l].colere - 12).max(0);
+        self.reputer(p, Renom::Juste, 30, e);
+        for q in self.par_lieu[l].clone() { if q != p && self.adulte(q) && self.alea.pct(40) { self.retenir(q, p, 22, e, "du grain au pire moment".into()); } }
+    }
+
     // ---------- S'établir ----------
 
     pub(crate) fn s_installer(&mut self, p: Pid, l: Lid) {

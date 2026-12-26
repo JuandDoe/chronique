@@ -84,6 +84,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **La route.** Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
 
+**Le commerce.** Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et fourrures. Le prix dépend du pays, de la distance, des guerres, des pestes et de ce qui reste vraiment dans les greniers ; trop vendre au même endroit le fait tomber. On porte peu sur le dos, une mule porte douze ballots, mais elle ralentit et se voit de loin. Battu, tu perds tout. Du grain vendu à un village affamé le nourrit pour de bon, et il s'en souvient.
+
 **Les affaires des autres.** Parle aux gens. Ils te confient des lettres, des vengeances et des noms de meurtriers, et tout cela est vrai dans la chronique. Tu peux tenir parole, prévenir l'autre camp, vendre ton silence ou dénoncer au manoir. Là, tu peux aussi servir une maison et finir chevalier. Ou souffler sur la colère d'un village, jusqu'à la révolte.
 
 **Le don.** Quelques habitants du royaume le portent, et le cachent. Il brûle, referme les plaies, rend un bras perdu ou tue une terre, et chaque fois il prend des années de vie et un peu de raison. À bout, une nuit de folie peut emporter quelqu'un. Qui te voit faire le dira : on te craindra, et un dévot finira par te dénoncer. Tu peux chercher un mage pour qu'il te soigne ou t'apprenne à te tenir, le livrer au seigneur, ou naître avec le don en reprenant la vie d'un héritier.

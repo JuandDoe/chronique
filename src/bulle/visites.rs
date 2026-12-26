@@ -20,6 +20,7 @@ impl Bulle {
         let Etat::Attend(t) = g.etat else { return None };
         let w = &self.w;
         let mots = match g.affaire {
+            Affaire::Piller if g.somme == 0 => "« Pas d'or ? Alors les ballots. Pose, et recule. »".into(),
             Affaire::Piller => "« La bourse, et on se quitte bons amis. »".into(),
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
             _ => match w.pire_contre(g.gens[0], self.moi) { Some(s) => format!("« Tu te souviens ? {}. Moi, je n'ai jamais oublié. »", majuscule(&Plume::new(w).texte(&s.motif, false))), None => "« Toi et moi, on a un compte à régler. »".into() },
@@ -209,7 +210,7 @@ impl Bulle {
         if g.cible == moi {
             if g.affaire == Affaire::Piller {
                 g.somme = self.w.personnes[moi].or;
-                if g.somme == 0 {
+                if g.somme == 0 && self.commerce.cargaison.is_empty() {
                     self.parole = Some((a, "« Rien ? Garde ta misère, on trouvera mieux. »".into(), self.tic));
                     self.querelles.pop();
                     g.cible = match self.proie(&[moi]) { Some(q) => q, None => return self.clore(g) };
@@ -261,6 +262,7 @@ impl Bulle {
         self.w.payer(Bourse::Personne(moi), vers, g.somme);
         if g.affaire == Affaire::Venger { self.w.acheter_la_paix(a, moi, g.somme, g.evt); }
         self.querelles.retain(|q| q.evt != g.evt);
+        if g.somme == 0 { if let Some(t) = self.piller_la_cargaison() { self.noter(format!("Ils emportent {t}.")); } self.groupe = self.clore(g); return; }
         self.noter(format!("Tu paies {} pièce{} d'or.", g.somme, if g.somme > 1 { "s" } else { "" }));
         self.groupe = self.clore(g);
     }

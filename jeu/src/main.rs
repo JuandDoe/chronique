@@ -84,6 +84,11 @@ struct Eclat(f32);
 struct Jauge(usize);
 #[derive(Component)]
 struct Anneau;
+/// La mule, et les ballots sur son dos.
+#[derive(Component)]
+struct Mule;
+#[derive(Component)]
+struct Ballots;
 #[derive(Component)]
 struct Nom;
 #[derive(Component)]
@@ -130,7 +135,7 @@ fn main() {
         .init_resource::<Survol>()
         .add_systems(Startup, preparer)
         .add_systems(FixedUpdate, avancer)
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, dessiner, mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
@@ -143,6 +148,15 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
     c.spawn((Nuit, Sprite::from_color(Color::NONE, Vec2::splat(COTE as f32 * METRE * 3.0)), Transform::from_xyz(0.0, 0.0, 50.0)));
     let police = polices.add(Font::from_bytes(include_bytes!("../assets/NotoSerif-Regular.ttf").to_vec()));
     c.spawn((Anneau, Mesh2d(mailles.add(Annulus::new(0.74 * METRE, 0.84 * METRE))), MeshMaterial2d(teintes.add(Color::srgb(0.95, 0.80, 0.42))), Transform::from_xyz(0.0, 0.0, 5.0)));
+
+    let robe = teintes.add(Color::srgb(0.42, 0.33, 0.26));
+    let (tete, oreille, ballot) = (mailles.add(Ellipse::new(0.15 * METRE, 0.30 * METRE)), mailles.add(Ellipse::new(0.05 * METRE, 0.16 * METRE)), mailles.add(Rectangle::new(0.34 * METRE, 0.62 * METRE)));
+    let toile = teintes.add(Color::srgb(0.74, 0.66, 0.48));
+    c.spawn((Mule, Mesh2d(mailles.add(Capsule2d::new(0.27 * METRE, 0.80 * METRE))), MeshMaterial2d(robe.clone()), Transform::from_xyz(0.0, 0.0, 9.5), Visibility::Hidden)).with_children(|c| {
+        c.spawn((Mesh2d(tete), MeshMaterial2d(robe.clone()), Transform::from_xyz(0.0, 0.88 * METRE, 0.1)));
+        for x in [-0.13, 0.13] { c.spawn((Mesh2d(oreille.clone()), MeshMaterial2d(robe.clone()), Transform::from_xyz(x * METRE, 0.72 * METRE, 0.2).with_rotation(Quat::from_rotation_z(-x * 3.0)))); }
+        for x in [-0.30, 0.30] { c.spawn((Ballots, Mesh2d(ballot.clone()), MeshMaterial2d(toile.clone()), Transform::from_xyz(x * METRE, -0.05 * METRE, 0.3))); }
+    });
 
     let encre = TextColor(Color::srgb(0.93, 0.90, 0.83));
     let fond = BackgroundColor(Color::srgba(0.07, 0.08, 0.10, 0.80));
@@ -316,6 +330,22 @@ fn dessiner(
         if s.qui == p.choisi.unwrap_or(p.b.mene) && !dedans { anneau.0.translation = ici.extend(5.0); la = true; }
     }
     *anneau.1 = if la { Visibility::Inherited } else { Visibility::Hidden };
+}
+
+/// La mule regarde vers nous, et n'arrive jamais tout à fait.
+fn mener(p: Res<Partie>, temps: Res<Time>, mut mule: Single<(&mut Transform, &mut Visibility), With<Mule>>, mut ballots: Query<&mut Visibility, (With<Ballots>, Without<Mule>)>) {
+    let Some((x, y)) = p.b.commerce.ou_est_la_mule() else { *mule.1 = Visibility::Hidden; return };
+    let (la, cachee) = (ecran(x, y), *mule.1 == Visibility::Hidden);
+    let t = &mut mule.0;
+    let ici = t.translation.truncate();
+    let loin = ici.distance(la) > 6.0 * METRE || cachee;
+    t.translation = if loin { la } else { ici.lerp(la, (8.0 * temps.delta_secs()).min(1.0)) }.extend(9.5);
+    if let Some(c) = p.b.corps_de(p.b.moi) {
+        let v = ecran(c.x, c.y) - t.translation.truncate();
+        if v.length() > 0.4 * METRE { t.rotation = t.rotation.slerp(Quat::from_rotation_z(v.y.atan2(v.x) - std::f32::consts::FRAC_PI_2), 0.15); }
+    }
+    *mule.1 = Visibility::Inherited;
+    for mut b in &mut ballots { *b = if p.b.commerce.charge() > 0 { Visibility::Inherited } else { Visibility::Hidden }; }
 }
 
 /// Les chiffres et les taches que laissent les coups.

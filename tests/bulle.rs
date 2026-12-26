@@ -1,6 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
 
-use chronique::{bulle::{affaires::*, besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
+use chronique::{bulle::{affaires::*, besoins::*, combat::*, commerce::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 
 fn monde(graine: u64, annees: i32) -> Monde {
     let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
@@ -1034,4 +1034,66 @@ fn on_tient_tete_au_seigneur() {
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..8 { s[i] += n[i]; } }
     eprintln!("assauts vécus, assauts en tout, brûlés, libres, refus, morts, gardes, joueur vivant : {s:?}");
     assert!(s[0] >= 3 && s[1] > s[0] && s[2] > 0 && s[3] > 0 && s[4] > 0 && s[5] > 0 && s[6] > 0);
+}
+
+/// Acheter où c'est commun, vendre où ça manque. On en vit, sans s'enrichir d'un coup, et l'or ne naît pas du commerce.
+#[test]
+fn on_vit_du_commerce() {
+    let fils: Vec<_> = (1..=8).map(|g| std::thread::spawn(move || {
+        let jouer = || {
+            let w = monde(g, 40);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            let moi = b.moi;
+            for m in 0..b.w.maisons.len() { if b.w.personnes[moi].or < 80 { b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 40); } }
+            let depart = b.w.personnes[moi].or;
+            // Un marchand prudent : l'épée au côté, la maille sur le dos.
+            { let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap(); (c.arme, c.armure) = (Arme::Epee, Armure::Mailles); }
+            let (mut n, mut achete) = ([0i64; 6], std::collections::BTreeMap::new());
+            for t in 0..JOUR * 40 {
+                if t % 60 == 0 && b.w.vivant(moi) && !captif(&mut b) && !b.a_terre(moi) {
+                    let c = b.corps_de(moi).unwrap().clone();
+                    if c.en_combat() || c.occupe() {}
+                    else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
+                    else if let Some(q) = b.menace() { b.w.personnes[moi].traits.armes = 90; b.ordonner(Ordre::Attaquer(q)); }
+                    else if b.route.is_some() { let v = b.route.unwrap().1; let s = b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1; b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                    else if let Some(c) = b.comptoir.clone() {
+                        // Le meilleur gain chez les voisins.
+                        let gain = Denree::TOUTES.iter().flat_map(|&d| b.plan.sorties.iter().map(move |s| (s.0, d))).map(|(v, d)| (b.cours(v, d) - b.cours(b.lieu, d) - 1, d)).max_by_key(|x| (x.0, x.1)).filter(|x| x.0 >= 2).map(|x| x.1);
+                        let or = b.w.personnes[moi].or;
+                        let trouve = |m: &str| c.choix.iter().position(|k| k.prix <= or && k.mots.contains(m));
+                        let ici = b.lieu;
+                        let k = if b.faim(moi) > 0 && trouve("manger").is_some() { trouve("manger") }
+                            else if let Some(k) = trouve("ce que tu portes").filter(|_| achete.keys().any(|k: &(Lid, Denree)| k.0 != ici)) { Some(k) }
+                            else if c.choix.iter().any(|k| k.mots.starts_with("vendre d")) { n[1] += 1; if b.commerce.charge() == 1 { achete.clear(); } c.choix.iter().position(|k| k.mots.starts_with("vendre d")) }
+                            else if let Some(k) = trouve("mule").filter(|_| or > 60) { Some(k) }
+                            else if let Some(d) = gain.filter(|_| b.commerce.charge() < b.portage() && or > 15 && c.titre.starts_with("Le marché")) { let k = trouve(&format!("acheter {} {}", if d == Denree::Fourrures { "des" } else { "du" }, d.nom())); if k.is_some() { achete.insert((ici, d), ()); n[0] += 1; } k }
+                            else { trouve("ce qui s'achète et se vend") };
+                        b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                    }
+                    else if t % 1200 == 0 && b.heure().0 >= 18 && b.plan.batiments.iter().any(|x| x.usage == Usage::Taverne) { let v = batiment(&b, Usage::Taverne); b.ordonner(Ordre::Entrer(v)); }
+                    else if t % 600 == 0 && (9..12).contains(&b.heure().0) && b.plan.batiments.iter().any(|x| x.usage == Usage::Atelier) { let v = batiment(&b, Usage::Atelier); b.ordonner(Ordre::Entrer(v)); }
+                    else if t % 600 == 0 && (12..15).contains(&b.heure().0) {
+                        let porte: Vec<_> = b.commerce.cargaison.keys().copied().collect();
+                        let s = b.plan.sorties.iter().max_by_key(|s| (porte.iter().map(|&d| b.cours(s.0, d)).max().unwrap_or(0), s.0)).unwrap().1;
+                        b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE));
+                    }
+                }
+                b.tic();
+                n[5] = n[5].max(b.w.personnes[moi].or - depart);
+                assert!(b.commerce.charge() >= 0 && b.w.lieux.iter().all(|x| x.grenier >= 0));
+            }
+            let w = &b.w;
+            assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+            n[2] = w.personnes[moi].or - depart; n[3] = w.evts.iter().filter(|e| e.titre.contains("apporte du grain")).count() as i64; n[4] = b.commerce.mule as i64;
+            (n, b.empreinte())
+        };
+        let a = jouer();
+        if g < 3 { assert_eq!(a, jouer(), "mêmes ordres, mêmes affaires"); }
+        a.0
+    })).collect();
+    let mut s = [0; 6];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..6 { s[i] += n[i]; } }
+    eprintln!("achats, ventes, gain, villages nourris, mules, au mieux : {s:?}");
+    assert!(s[0] > 100 && s[1] > 100 && s[3] > 0 && s[4] > 0 && s[5] > 100);
 }

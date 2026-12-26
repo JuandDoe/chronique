@@ -188,7 +188,9 @@ impl Bulle {
         }
         let milieu = trajet[trajet.len() / 2];
         let piste = self.sur_la_piste();
-        match if piste.is_some() { 0 } else { self.alea.entre(0, if self.escorte.is_some() { 60 } else { 99 }) } {
+        // Une mule chargée se voit de loin.
+        let tentant = if self.commerce.charge() >= 6 { 62 } else { 99 };
+        match if piste.is_some() { 0 } else { self.alea.entre(0, if self.escorte.is_some() { 60 } else { tentant }) } {
             0..35 => {
                 let l = piste.unwrap_or(if self.alea.pct(50) { de } else { vers });
                 // À couvert, à quelques pas de la route.

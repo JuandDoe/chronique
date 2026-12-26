@@ -154,6 +154,7 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "accueillir" => &["<a> pose ses paquets <al>, regarde les murs neufs, et reste.", "Une charrette de plus <al> : <a> vient y tenter sa chance."],
         "hameau_quitte" => &["<a> charge sa charrette sans dire au revoir. <Al>, un toit reste vide.", "<a> en a assez <dl>, et reprend la route."],
         "hameau_pille" => &["Pas de murs, pas de gardes. <a> repart <dl> avec <n> pièces d'or.", "Ils sont venus de nuit, <a> en tête. Au matin, il manque <n> pièces d'or <al>."],
+        "nourrir" => &["Les greniers sonnaient creux <al>. <a> arrive avec des sacs, et l'on fait du pain le soir même.", "On ne demandera pas à <a> d'où vient ce grain. <Al>, on mange."],
         "refus_impot" => &["Le collecteur des <m> repart <dl> les mains vides. <a> n'a même pas haussé la voix.", "« Dites-leur que c'est fini. » <a> referme la barrière. Les <m> compteront, et la somme ne tombera pas juste."],
         "soumission" => &["<a> compte l'or sur la table, pièce après pièce. Les <m> daignent oublier.", "<Al>, on paie de nouveau. <a> n'a regardé personne en signant."],
         "menace_assaut" => &["<a> a cessé d'écrire. On ferre des chevaux, on aiguise des lames, et la route mène <al>.", "« Un hameau. Un seul. » <a> fait compter les hommes, et les torches."],
