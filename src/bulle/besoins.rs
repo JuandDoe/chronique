@@ -1,0 +1,283 @@
+//! Manger, dormir, gagner son pain : les comptoirs, le travail, les primes.
+
+use super::*;
+
+const SAC: usize = 5;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Objet { Arme(Arme), Armure(Armure) }
+
+impl Objet {
+    pub fn nom(self) -> &'static str { match self { Objet::Arme(a) => a.nom(), Objet::Armure(a) => a.nom() } }
+    fn prix(self) -> i64 {
+        match self {
+            Objet::Arme(a) => match a { Arme::Poings => 0, Arme::Gourdin => 3, Arme::Couteau => 8, Arme::Fourche => 12, Arme::Marteau => 15, Arme::Epee => 45 },
+            Objet::Armure(a) => match a { Armure::Rien => 0, Armure::Cuir => 22, Armure::Mailles => 75 },
+        }
+    }
+    /// Un marchand ne donne que le tiers.
+    fn reprise(self) -> i64 { (self.prix() / 3).max(1) }
+}
+
+/// Ce qu'on peut choisir à un comptoir.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher }
+
+#[derive(Clone, Debug)]
+pub struct Choix { pub mots: String, pub prix: i64, pub(super) offre: Offre }
+
+/// Des choix numérotés, tant qu'on reste devant.
+#[derive(Clone, Debug)]
+pub struct Comptoir { pub titre: String, pub mots: String, pub choix: Vec<Choix> }
+
+/// Un travail à la journée : dans un champ, ou à la forge. `fait` compte les tics déjà donnés.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Labeur { champ: Option<usize>, fait: u64 }
+
+/// Des brigands à chasser d'une route.
+#[derive(Clone, Copy, Debug)]
+pub struct Prime { pub de: Lid, pub vers: Lid, pub somme: i64, pub faite: Option<Eid> }
+
+pub(super) fn pieces(n: i64) -> String { match n { 0 => "rien".into(), 1 => "1 pièce".into(), n => format!("{n} pièces") } }
+
+impl Bulle {
+    // ---------- La faim ----------
+
+    /// 0 : le ventre plein. 1 : faim. 2 : affamé, on perd ses forces. 3 : on tombe.
+    pub fn faim(&self, p: Pid) -> u8 {
+        let Some(&t) = self.repas.get(&p) else { return 0 };
+        match self.tic.saturating_sub(t) / HEURE { 0..22 => 0, 22..46 => 1, 46..90 => 2, _ => 3 }
+    }
+
+    /// À chaque heure : la faim rattrape ceux qu'on dirige.
+    pub(super) fn avoir_faim(&mut self) {
+        let moi = self.moi;
+        if let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i) && self.faim(moi) == 3) {
+            // Personne ne meurt de faim ici : il se trouve toujours quelqu'un pour un quignon. Mais on y perd une journée.
+            self.repas.insert(moi, self.tic - 26 * HEURE);
+            self.corps[i].dedans = None;
+            self.s_evanouir(i, "Le ventre vide depuis des jours, tu t'écroules.");
+            return;
+        }
+        if let Some(q) = self.compagnon.filter(|&q| self.faim(q) == 3 && self.indice(q).is_some_and(|i| self.tranquille(i))) {
+            let t = format!("{} ne se bat pas le ventre vide, et s'en va.", self.w.nom(q));
+            self.noter(t);
+            self.repas.remove(&q);
+            (self.compagnon, self.mene) = (None, moi);
+        }
+        for q in self.compagnon.into_iter().chain([moi]) {
+            let t = self.tic - self.repas.get(&q).copied().unwrap_or(self.tic);
+            if t / HEURE == 22 { self.noter(if q == moi { "Tu as faim.".into() } else { format!("{} a faim.", self.w.nom(q)) }); }
+            if t / HEURE == 46 { self.noter(if q == moi { "La faim te coupe les jambes. Il faut manger.".into() } else { format!("{} tient à peine debout, faute de manger.", self.w.nom(q)) }); }
+        }
+    }
+
+    pub(super) fn rassasier(&mut self) {
+        let tic = self.tic;
+        for q in self.compagnon.into_iter().chain([self.moi]) { self.repas.insert(q, tic); }
+    }
+
+    /// Le pain vaut ce que valent les greniers.
+    fn pain(&self) -> i64 {
+        let l = &self.w.lieux[self.lieu];
+        if l.malheur.is_some_and(|e| self.w.evts[e].genre == Genre::Famine && self.w.date - self.w.evts[e].date < 12) { 3 } else if l.grenier * 4 < l.peuple { 2 } else { 1 }
+    }
+
+    // ---------- Les comptoirs ----------
+
+    pub(super) fn aller_au_comptoir(&mut self, i: usize, b: usize) {
+        let Some(t) = self.plan.batiments.get(b) else { return };
+        let porte = t.porte;
+        self.seuil = Some(b);
+        self.diriger(i, porte);
+    }
+
+    /// Arrivé devant la porte, on voit ce qui s'y propose. Dès qu'on s'éloigne, c'est fini.
+    pub(super) fn tenir_comptoir(&mut self) {
+        let Some(i) = self.indice(self.moi) else { (self.seuil, self.comptoir) = (None, None); return };
+        let c = &self.corps[i];
+        if self.comptoir.is_some() && (!self.tranquille(i) || self.menace().is_some()) { self.comptoir = None; }
+        let Some(b) = self.seuil.filter(|_| c.chemin.is_empty()) else { return };
+        self.seuil = None;
+        if carre(self.case(i), self.plan.batiments[b].porte) <= 2 { self.ouvrir_comptoir(b); }
+    }
+
+    fn ouvrir_comptoir(&mut self, b: usize) {
+        let (usage, h) = (self.plan.batiments[b].usage, self.heure().0);
+        // Celui qui est à l'intérieur tient la boutique.
+        let hote = self.corps.iter().filter(|c| c.dedans == Some(b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).map(|c| c.qui).max_by_key(|&q| (matches!(self.w.personnes[q].metier, Metier::Artisan | Metier::Marchand | Metier::Pretre), q));
+        let titre = match usage { Usage::Taverne => "La taverne", Usage::Forge => "La forge", Usage::Atelier => "L'atelier", Usage::Chapelle => "La chapelle", Usage::Manoir => "Le manoir", Usage::Logis => "Une maison" };
+        let ouvert = match usage { Usage::Chapelle => true, Usage::Taverne => h >= 6, Usage::Forge | Usage::Atelier => (7..20).contains(&h), _ => false };
+        if !ouvert { return self.noter(if matches!(usage, Usage::Logis | Usage::Manoir) { "Tu frappes. Personne n'ouvre à un inconnu.".into() } else { format!("{titre} est fermée à cette heure.").replace("L'atelier est fermée", "L'atelier est fermé") }); }
+        if let Some(q) = hote.filter(|&q| usage != Usage::Chapelle && self.w.opinion(q, self.moi) <= -40) {
+            self.parole = Some((q, "« Pas pour toi. Va-t'en. »".into(), self.tic));
+            return;
+        }
+        let or = self.w.personnes[self.moi].or;
+        let bouches = 1 + self.compagnon.is_some() as i64;
+        let mut v: Vec<(String, i64, Offre)> = vec![];
+        let mut mots = String::new();
+        match usage {
+            Usage::Taverne => {
+                let pain = self.pain();
+                if pain > 1 { mots = "Le pain est cher : les greniers sont bas.".into(); }
+                v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
+                v.push(("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir));
+                match self.prime {
+                    Some(p) if p.faite.is_some() && p.de == self.lieu => v.push((format!("toucher ta prime : {}", pieces(p.somme)), 0, Offre::Toucher)),
+                    Some(p) => { let t = Plume::new(&self.w).texte(&format!("Tu as promis de chasser les brigands de la route {}.", crate::sim::dl(p.vers)), false); mots = format!("{mots} {t}").trim().into(); }
+                    None => if let Some(l) = self.route_infestee() { v.push((Plume::new(&self.w).texte(&format!("chasser les brigands de la route {}, pour {}", crate::sim::dl(l), pieces(self.prix_d_une_prime())), false), 0, Offre::Prime(l))); },
+                }
+            }
+            Usage::Forge => {
+                for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Arme(a).prix(), Offre::Acheter(Objet::Arme(a)))); } }
+                v.push(("travailler au soufflet, une pièce toutes les deux heures".into(), 0, Offre::Forger));
+            }
+            Usage::Atelier => for a in [Armure::Cuir, Armure::Mailles] { if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); } },
+            Usage::Chapelle => {
+                v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner));
+                if or == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
+            }
+            _ => {}
+        }
+        if matches!(usage, Usage::Forge | Usage::Atelier) && !self.sac.is_empty() {
+            let n: i64 = self.sac.iter().map(|o| o.reprise()).sum();
+            v.push((format!("vendre ton butin ({}) pour {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "), pieces(n)), 0, Offre::Vendre));
+        }
+        self.proposer(match hote { Some(q) => format!("{titre} : {}", self.w.nom(q)), None => titre.into() }, mots, v);
+    }
+
+    pub(super) fn proposer(&mut self, titre: String, mots: String, v: Vec<(String, i64, Offre)>) {
+        self.parole = None;
+        self.comptoir = Some(Comptoir { titre, mots, choix: v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect() });
+    }
+
+    fn arme_de(&self, p: Pid) -> Arme { self.corps_de(p).map_or(Arme::Poings, |c| c.arme) }
+    fn armure_de(&self, p: Pid) -> Armure { self.corps_de(p).map_or(Armure::Rien, |c| c.armure) }
+
+    pub(super) fn choisir(&mut self, n: usize) {
+        let Some(k) = self.comptoir.as_ref().and_then(|c| c.choix.get(n)).cloned() else { return };
+        let (moi, ici) = (self.moi, Bourse::Lieu(self.lieu));
+        let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i)) else { return };
+        if self.w.personnes[moi].or < k.prix { return self.noter(format!("Il te faudrait {}.", pieces(k.prix))); }
+        self.comptoir = None;
+        if k.offre == Offre::Soigner && self.corps[i].sante.intacte() { return self.noter("Tu n'as pas une égratignure.".into()); }
+        self.w.payer(Bourse::Personne(moi), ici, k.prix);
+        match k.offre {
+            Offre::Manger => { self.rassasier(); self.noter("Du pain, une soupe, et le monde va mieux.".into()); }
+            Offre::Dormir => self.dormir(i),
+            Offre::Aumone => { self.repas.insert(moi, self.tic - 8 * HEURE); self.noter("On te tend un pain de la veille, sans rien demander.".into()); }
+            Offre::Soigner => { let s = &mut self.corps[i].sante; s.saigne = 0; s.guerir(35); self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into()); }
+            Offre::Acheter(o) => {
+                let c = &mut self.corps[i];
+                let vieux = match o { Objet::Arme(a) => Objet::Arme(std::mem::replace(&mut c.arme, a)), Objet::Armure(a) => Objet::Armure(std::mem::replace(&mut c.armure, a)) };
+                self.ranger(vieux);
+                self.noter(format!("Tu portes maintenant : {}.", o.nom()));
+            }
+            Offre::Vendre => {
+                let mut n = 0;
+                for o in std::mem::take(&mut self.sac) { n += self.w.payer(ici, Bourse::Personne(moi), o.reprise()); }
+                self.noter(format!("Tu vends ton butin : {}.", pieces(n)));
+            }
+            Offre::Forger => self.travailler(i, true),
+            Offre::Prime(vers) => {
+                self.prime = Some(Prime { de: self.lieu, vers, somme: self.prix_d_une_prime(), faite: None });
+                self.noter(Plume::new(&self.w).texte(&format!("Tu promets de nettoyer la route {}. Reviens {} pour la prime.", crate::sim::dl(vers), crate::sim::al(self.lieu)), false));
+            }
+            Offre::Toucher => if let Some(Prime { vers, somme, faite: Some(e), .. }) = self.prime.take() {
+                let n = self.w.payer(ici, Bourse::Personne(moi), somme);
+                self.w.nettoyer_la_route(moi, self.lieu, vers, e);
+                self.noter(format!("On te compte {} sur la table. Les gens te regardent autrement.", pieces(n)));
+            },
+        }
+    }
+
+    /// Met un objet dans le sac, s'il vaut quelque chose et s'il reste de la place.
+    pub(super) fn ranger(&mut self, o: Objet) -> bool {
+        let place = o.prix() > 0 && self.sac.len() < SAC;
+        if place { self.sac.push(o); }
+        place
+    }
+
+    /// Une nuit derrière une porte. Le monde continue, tic après tic, mais personne ne vient nous y chercher.
+    pub(super) fn dormir(&mut self, i: usize) {
+        let b = self.plan.batiments.iter().position(|b| carre(b.porte, self.case(i)) <= 2);
+        let gens: Vec<Pid> = self.compagnon.into_iter().chain([self.moi]).collect();
+        for &p in &gens { if let Some(k) = self.indice(p) { self.cesser(k); self.corps[k].dedans = b; } }
+        for _ in 0..JOUR {
+            self.tic();
+            for &p in &gens { if let Some(k) = self.indice(p) { self.corps[k].dedans = b; if self.tic.is_multiple_of(HEURE) { self.corps[k].sante.guerir(4); } } }
+            if self.tic % JOUR == 7 * HEURE || self.indice(self.moi).is_none() { break; }
+        }
+        for &p in &gens { if let Some(k) = self.indice(p) { self.corps[k].dedans = None; } }
+        self.noter("Tu as dormi. Le jour se lève.".into());
+    }
+
+    // ---------- Travailler ----------
+
+    /// Louer ses bras : au champ le plus proche, ou à la forge.
+    pub(super) fn travailler(&mut self, i: usize, forge: bool) {
+        if !(6..20).contains(&self.heure().0) { return self.noter("Il fait nuit. On n'embauche qu'au matin, de six heures à vingt heures.".into()); }
+        if self.corps[i].sante.bras_perdus() == 2 { return self.noter("Avec quels bras ?".into()); }
+        if forge {
+            let b = self.plan.premier(Usage::Forge);
+            let patron = b.and_then(|b| self.corps.iter().find(|c| c.dedans == Some(b) && self.w.personnes[c.qui].metier == Metier::Artisan).map(|c| c.qui));
+            if let Some(q) = patron.filter(|&q| self.w.opinion(q, self.moi) < 0) { self.parole = Some((q, "« Je ne te connais pas assez pour te laisser près du feu. »".into(), self.tic)); return; }
+            self.labeur = Some(Labeur { champ: None, fait: 0 });
+            self.corps[i].dedans = b;
+            return self.noter("Tu actionnes le soufflet.".into());
+        }
+        let ici = self.case(i);
+        let Some(k) = (0..self.plan.champs.len()).min_by_key(|&k| { let z = self.plan.champs[k]; (carre((z.x + z.l / 2, z.y + z.h / 2), ici), k) }) else { return self.noter("Il n'y a pas de champ par ici.".into()) };
+        self.labeur = Some(Labeur { champ: Some(k), fait: 0 });
+        self.noter(match self.w.date.rem_euclid(12) { 6..=8 => "C'est la moisson : une pièce toutes les deux heures.", 10 | 11 | 0 | 1 => "L'hiver, on répare et on coupe du bois : une pièce toutes les quatre heures.", _ => "Tu loues tes bras : une pièce toutes les trois heures." }.into());
+        let c = self.au_hasard(self.plan.champs[k]);
+        self.diriger(i, c);
+    }
+
+    pub fn au_travail(&self) -> bool { self.labeur.is_some() }
+
+    pub(super) fn suer(&mut self) {
+        let Some(mut t) = self.labeur else { return };
+        let Some(i) = self.indice(self.moi).filter(|&i| self.tranquille(i) && self.menace().is_none()) else { self.labeur = None; return };
+        if !(6..20).contains(&self.heure().0) { self.labeur = None; self.corps[i].dedans = None; return self.noter("La journée est finie.".into()); }
+        let duree = match t.champ {
+            None => 2,
+            Some(k) => {
+                if !self.plan.champs[k].contient(self.case(i)) && !self.corps[i].chemin.is_empty() { return; }
+                if self.tic.is_multiple_of(9 * TICS_PAR_SECONDE) { let c = self.au_hasard(self.plan.champs[k]); self.diriger(i, c); }
+                match self.w.date.rem_euclid(12) { 6..=8 => 2, 10 | 11 | 0 | 1 => 4, _ => 3 }
+            }
+        };
+        t.fait += 1;
+        self.labeur = Some(t);
+        if !t.fait.is_multiple_of(duree * HEURE) { return; }
+        if self.w.lieux[self.lieu].or <= 5 || self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(self.moi), 1) == 0 {
+            (self.labeur, self.corps[i].dedans) = (None, None);
+            return self.noter("Le village n'a plus de quoi te payer.".into());
+        }
+        self.noter("On te donne une pièce.".into());
+    }
+
+    // ---------- Les primes ----------
+
+    fn prix_d_une_prime(&self) -> i64 { (self.w.lieux[self.lieu].or / 12).clamp(8, 18) }
+
+    /// Une route dont on se plaint ce mois-ci, et d'où des brigands peuvent vraiment venir.
+    fn route_infestee(&self) -> Option<Lid> {
+        let v = &self.plan.sorties;
+        if self.w.lieux[self.lieu].or < 40 || v.is_empty() || (self.w.date as usize / 2 + self.lieu) % 3 == 0 { return None; }
+        let l = v[(self.w.date as usize / 2 + self.lieu * 5) % v.len()].0;
+        (self.brigands(l).len() >= 2).then_some(l)
+    }
+    /// La route où l'on marche est-elle celle qu'on a promis de nettoyer ?
+    pub(super) fn sur_la_piste(&self) -> Option<Lid> {
+        let (p, (a, b)) = (self.prime.filter(|p| p.faite.is_none())?, self.route?);
+        ((p.de, p.vers) == (a, b) || (p.vers, p.de) == (a, b)).then_some(p.vers)
+    }
+    pub(super) fn bande_defaite(&mut self, e: Eid) {
+        if self.sur_la_piste().is_none() { return; }
+        if let Some(p) = &mut self.prime { p.faite = Some(e); }
+        self.noter("La route est libre. Ta prime t'attend à la taverne.".into());
+    }
+}

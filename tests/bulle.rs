@@ -1,6 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
 
-use chronique::{bulle::{combat::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
+use chronique::{bulle::{besoins::*, combat::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 
 fn monde(graine: u64, annees: i32) -> Monde {
     let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
@@ -302,7 +302,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (2, 7503212372147456027);
+    const TEMOIN: (u32, u64) = (3, 9656938098179043274);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -405,4 +405,76 @@ fn on_est_poursuivi_et_les_blessures_restent() {
     }
     eprintln!("poursuites {poursuites}, retrouvés {retrouves}");
     assert!(poursuites > 0 && retrouves > 0);
+}
+
+fn batiment(b: &Bulle, u: Usage) -> usize { b.plan.batiments.iter().position(|x| x.usage == u).unwrap() }
+/// Marche jusqu'à ce bâtiment, puis prend le premier choix qui contient ces mots.
+fn commander(b: &mut Bulle, u: Usage, mots: &str) -> bool {
+    b.ordonner(Ordre::Entrer(batiment(b, u)));
+    for _ in 0..3000 { b.tic(); if b.comptoir.is_some() { break; } }
+    let k = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|k| k.mots.contains(mots)));
+    if let Some(k) = k { b.ordonner(Ordre::Choisir(k)); }
+    k.is_some()
+}
+
+#[test]
+fn on_travaille_on_mange_on_s_equipe() {
+    let w = monde(10, 50);
+    let l = peuple(&w);
+    let mut b = Bulle::new(w, l);
+    let moi = b.moi;
+    let total = b.w.or_total();
+    let avant = b.w.personnes[moi].or;
+    b.ordonner(Ordre::Travailler);
+    for _ in 0..5000 { b.tic(); }
+    assert!(b.w.personnes[moi].or > avant, "dix heures de travail n'ont rien rapporté");
+    // Un jour sans manger se sent, deux affaiblissent, quatre font tomber sans tuer.
+    let mut vus = [false; 3];
+    let mut tombe = false;
+    for _ in 0..JOUR * 4 { b.tic(); if b.faim(moi) < 3 { vus[b.faim(moi) as usize] = true; } tombe |= b.a_terre(moi); }
+    assert!(vus == [true; 3] && tombe && b.w.vivant(moi));
+    while b.a_terre(moi) || b.heure().0 != 9 { b.tic(); }
+    // Tout s'achète avec l'or des autres : rien ne se crée.
+    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+    b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 200);
+    assert!(commander(&mut b, Usage::Taverne, "manger") && b.faim(moi) == 0);
+    assert!(commander(&mut b, Usage::Forge, "épée") && b.corps_de(moi).unwrap().arme == Arme::Epee);
+    assert!(commander(&mut b, Usage::Atelier, "mailles") && b.corps_de(moi).unwrap().armure == Armure::Mailles);
+    assert!(!commander(&mut b, Usage::Forge, "épée"), "on ne rachète pas ce qu'on a");
+    b.sac = vec![Objet::Arme(Arme::Marteau)];
+    assert!(commander(&mut b, Usage::Atelier, "vendre") && b.sac.is_empty());
+    while b.heure().0 != 21 { b.tic(); }
+    let jour = b.tic / JOUR;
+    assert!(commander(&mut b, Usage::Taverne, "dormir") && b.heure().0 == 7 && b.tic / JOUR == jour + 1);
+    assert_eq!(b.w.or_total(), total + b.w.or_frappe - (total - b.w.or_initial));
+}
+
+/// Une prime se gagne : la bande est vraiment sur la route, et la victoire se raconte.
+#[test]
+fn une_prime_se_merite() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        for _ in 0..8 { if b.heure().0 < 9 { while b.heure().0 != 9 { b.tic(); } } if commander(&mut b, Usage::Taverne, "chasser") { break; } b.ordonner(Ordre::Arreter); while b.heure().0 != 7 { b.tic(); } while b.heure().0 != 9 { b.tic(); } }
+        let Some(p) = b.prime else { return (0, 0) };
+        for t in 0..JOUR * 3 {
+            let moi = b.moi;
+            if !b.w.vivant(moi) { return (1, 0); }
+            b.w.personnes[moi].traits.armes = 100;
+            if t % 100 == 0 && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() {
+                let ennemi = b.corps.iter().find(|c| b.hostile(c.qui) && !b.a_terre(c.qui)).map(|c| c.qui);
+                let faite = b.prime.is_some_and(|p| p.faite.is_some());
+                let but = match b.route { Some(_) => if faite { p.de } else { p.vers }, None => p.vers };
+                if faite && b.route.is_none() { if b.lieu != p.de { return (1, 0); } while b.heure().0 != 9 { b.tic(); } let ok = commander(&mut b, Usage::Taverne, "prime"); assert!(ok && b.prime.is_none()); assert!(b.w.evts.iter().any(|e| e.titre.contains("chasse les brigands") && !e.causes.is_empty())); return (1, 1); }
+                let c = b.plan.sorties.iter().find(|s| s.0 == but).map(|s| s.1);
+                b.ordonner(match (ennemi, c) { (Some(q), _) => Ordre::Attaquer(q), (_, Some(c)) => Ordre::Aller(c.0 * CASE, c.1 * CASE), _ => Ordre::Arreter });
+            }
+            b.tic();
+        }
+        (1, 0)
+    })).collect();
+    let r = fils.into_iter().map(|f| f.join().unwrap()).fold((0, 0), |a, x| (a.0 + x.0, a.1 + x.1));
+    eprintln!("primes acceptées et touchées : {r:?}");
+    assert!(r.0 > 3 && r.1 > 0, "{r:?}");
 }

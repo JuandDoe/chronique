@@ -64,11 +64,15 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | `F` | attaquer la personne visée, ou l'achever si elle est à terre |
 | `R` | proposer à quelqu'un de te suivre ; `Tab` passe de toi à lui |
 | `P` | payer ce qu'on exige de toi |
+| clic droit sur un bâtiment | voir ce qui s'y propose ; les chiffres choisissent |
+| `V` | louer tes bras au champ le plus proche |
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre |
 | `G`, `X` | se mettre en garde, tout arrêter |
 | `M` | la carte du royaume |
 | Espace, `1` `2` `3` | pause, vitesse |
+
+**Survivre.** Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Les champs paient selon la saison : de quoi vivre, pas de quoi s'équiper. Pour cela, il y a les primes de la taverne contre les brigands des routes.
 
 **Se battre.** Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Après ta mort, `R` te fait reprendre la vie de ton compagnon, ou celle d'un autre inconnu dans le même monde.
 

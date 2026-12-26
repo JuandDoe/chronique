@@ -33,9 +33,22 @@ impl Arme {
     fn coup(self) -> (i32, i32, i32, u64) {
         match self { Arme::Poings => (8, 15, 150, 22), Arme::Gourdin => (11, 19, 165, 27), Arme::Couteau => (12, 22, 150, 22), Arme::Marteau => (17, 30, 165, 32), Arme::Fourche => (15, 26, 210, 32), Arme::Epee => (24, 40, 190, 28) }
     }
+    pub(super) fn vaut(self) -> i32 { self.coup().1 }
     /// Une lame fait saigner, le reste assomme.
     fn tranche(self) -> bool { matches!(self, Arme::Couteau | Arme::Fourche | Arme::Epee) }
     pub(super) fn de(m: Metier) -> Arme { match m { Metier::Chevalier | Metier::Noble => Arme::Epee, Metier::Artisan => Arme::Marteau, Metier::Paysan => Arme::Fourche, Metier::Marchand => Arme::Couteau, Metier::Pretre => Arme::Poings } }
+}
+
+/// Ce qui prend les coups à notre place.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Armure { Rien, Cuir, Mailles }
+
+impl Armure {
+    pub fn nom(self) -> &'static str { match self { Armure::Rien => "sans armure", Armure::Cuir => "gilet de cuir", Armure::Mailles => "cotte de mailles" } }
+    /// Ce qui passe d'un coup, sur cent.
+    fn reste(self) -> i32 { match self { Armure::Rien => 100, Armure::Cuir => 83, Armure::Mailles => 65 } }
+    pub(super) fn vaut(self) -> i32 { 100 - self.reste() }
+    pub(super) fn de(m: Metier) -> Armure { match m { Metier::Chevalier => Armure::Mailles, Metier::Noble => Armure::Cuir, _ => Armure::Rien } }
 }
 
 /// L'état d'un corps. Un membre à zéro ne sert plus ; la tête ou le torse à zéro, on s'effondre.
@@ -276,7 +289,7 @@ impl Bulle {
     fn adresse(&self, i: usize) -> i32 {
         let c = &self.corps[i];
         let a = self.w.personnes[c.qui].traits.armes * (100 - 30 * c.sante.bras_perdus() as i32 - 20 * (c.sante.jambes_perdues() > 0) as i32) / 100;
-        a - (self.w.age(c.qui) - 55).clamp(0, 30)
+        a * if self.faim(c.qui) >= 2 { 70 } else { 100 } / 100 - (self.w.age(c.qui) - 55).clamp(0, 30)
     }
 
     fn frapper(&mut self, i: usize, j: usize) {
@@ -296,7 +309,7 @@ impl Bulle {
         if !inerte && !self.alea.pct(chance.clamp(12, 95)) { self.coups.push(coup); return; }
         let m = if inerte { Membre::Torse } else { match self.alea.i32(0, 99) { 0..10 => Membre::Tete, 10..40 => Membre::Torse, 40..54 => Membre::BrasG, 54..68 => Membre::BrasD, 68..84 => Membre::JambeG, _ => Membre::JambeD } };
         let (min, max, ..) = arme.coup();
-        let cuir = match self.w.personnes[b].metier { Metier::Chevalier => 65, Metier::Noble => 85, _ => 100 };
+        let cuir = self.corps[j].armure.reste();
         let mut n = self.alea.i32(min, max) * (70 + self.adresse(i).max(0) * 6 / 10) / 100 * cuir / 100;
         if garde { n = n * 2 / 3; }
         let n = n.max(1);
@@ -392,6 +405,9 @@ impl Bulle {
         self.noter(t);
     }
 
+    /// Tombe sans que personne l'ait touché.
+    pub(super) fn s_evanouir(&mut self, i: usize, mots: &str) { self.tomber(i, None); self.noter(mots.into()); }
+
     /// L'autre est à terre. La plupart en restent là ; la haine achève, l'avidité fouille.
     fn triompher(&mut self, i: usize, j: usize) {
         let (a, b) = (self.corps[i].qui, self.corps[j].qui);
@@ -426,6 +442,7 @@ impl Bulle {
     fn guerir(&mut self, i: usize) {
         // Rien ne se referme tant qu'on se bat.
         if self.corps[i].touche + MINUTE / 2 > self.tic && self.corps[i].touche > 0 { return; }
+        if self.faim(self.corps[i].qui) >= 2 { return; }
         let n = if self.corps[i].chemin.is_empty() && !self.corps[i].en_combat() { 5 } else { 2 };
         self.corps[i].sante.guerir(n);
     }
@@ -513,8 +530,26 @@ impl Bulle {
         // On garde la meilleure des deux, et l'on ne porte qu'une arme.
         let prend = trouvee != Arme::Poings && (trouvee.coup().1 > mienne.coup().1 || q == self.moi);
         if prend { *prise = Arme::Poings; if trouvee.coup().1 > mienne.coup().1 { self.corps[i].arme = trouvee; } }
+        // Une cotte de mailles, cela se prend aussi.
+        let porte = self.indice(q).map(|j| self.corps[j].armure).filter(|x| *x != Armure::Rien);
+        let i = self.indice(a).unwrap();
+        let mut butin = vec![];
+        if let Some(x) = porte {
+            let vieille = self.corps[i].armure;
+            let garde = if x.vaut() > vieille.vaut() { self.corps[i].armure = x; if a == self.moi { self.ranger(Objet::Armure(vieille)); } true } else { a == self.moi && self.ranger(Objet::Armure(x)) };
+            if garde { let j = self.indice(q).unwrap(); self.corps[j].armure = Armure::Rien; butin.push(format!("un{} {}", if x == Armure::Mailles { "e" } else { "" }, x.nom())); }
+        }
+        // Ce qu'on ne porte pas se revend.
+        if a == self.moi {
+            if prend && trouvee.vaut() > mienne.vaut() { self.ranger(Objet::Arme(mienne)); }
+            else if !prend && trouvee != Arme::Poings && self.ranger(Objet::Arme(trouvee)) {
+                match self.indice(q) { Some(j) => self.corps[j].arme = Arme::Poings, None => if let Some(d) = self.depouilles.iter_mut().find(|d| d.qui == q) { d.arme = Arme::Poings; } }
+                butin.push(format!("{} {}", if matches!(trouvee, Arme::Epee | Arme::Fourche) { "une" } else { "un" }, trouvee.nom()));
+            }
+        }
+        if q == self.moi && !self.sac.is_empty() { self.sac.clear(); butin.push("ton sac".into()); }
         let pieces = match or { 0 => String::new(), 1 => "une pièce d'or".into(), n => format!("{n} pièces d'or") };
-        let butin = [pieces, if prend { format!("{} {}", match trouvee { Arme::Epee | Arme::Fourche => "une", _ => "un" }, trouvee.nom()) } else { String::new() }].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" et ");
+        let butin = [pieces, if prend { format!("{} {}", match trouvee { Arme::Epee | Arme::Fourche => "une", _ => "un" }, trouvee.nom()) } else { String::new() }].into_iter().chain(butin).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
         if a == self.moi { self.noter(if butin.is_empty() { "Rien à prendre.".into() } else { format!("Tu prends {butin}.") }); }
         else if q == self.moi && !butin.is_empty() { let t = format!("{} te prend {butin}.", self.w.nom(a)); self.noter(t); }
     }

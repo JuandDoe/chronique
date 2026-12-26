@@ -39,6 +39,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/haut_siege.rs` | charges, arbitrages, tournois, otages |
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
 | `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; le compagnon ; laisser passer le temps |

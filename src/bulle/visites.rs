@@ -139,9 +139,9 @@ impl Bulle {
 
     fn mener_visite(&mut self, mut g: Groupe) -> Option<Groupe> {
         let valides: Vec<usize> = g.gens.iter().filter_map(|&p| self.indice(p)).filter(|&i| !self.sonne(i) && self.corps[i].fait != Fait::Fuit).collect();
-        if valides.is_empty() || self.tic > g.fin && g.etat == Etat::Vient { return self.clore(g); }
+        if valides.is_empty() || self.tic > g.fin && g.etat == Etat::Vient { if g.affaire == Affaire::Piller && valides.is_empty() { self.bande_defaite(g.evt); } return self.clore(g); }
         // Quand la moitié est tombée, les autres n'insistent pas.
-        if g.affaire == Affaire::Piller && valides.len() * 2 <= g.gens.len() && g.etat == Etat::SeBat { for i in valides { self.fuir(i); } return self.clore(g); }
+        if g.affaire == Affaire::Piller && valides.len() * 2 <= g.gens.len() && g.etat == Etat::SeBat { for i in valides { self.fuir(i); } self.bande_defaite(g.evt); return self.clore(g); }
         let chef = valides[0];
         let but = self.indice(g.cible).filter(|&j| self.debout(j));
         let frappe = valides.iter().any(|&i| self.corps[i].en_combat());
@@ -274,6 +274,7 @@ impl Bulle {
         self.w.payer(Bourse::Personne(moi), Bourse::Personne(q), prix);
         self.w.accompagner(q, moi, self.lieu);
         self.compagnon = Some(q);
+        self.repas.insert(q, self.tic);
         self.tient = false;
         let t = format!("{} te suit désormais.", self.w.nom(q));
         self.noter(t);
@@ -285,6 +286,7 @@ impl Bulle {
 
     pub(super) fn congedier(&mut self) {
         let Some(q) = self.compagnon.take() else { return };
+        self.repas.remove(&q);
         self.mene = self.moi;
         let t = format!("{} reprend sa vie.", self.w.nom(q));
         self.noter(t);
@@ -352,6 +354,8 @@ impl Bulle {
         self.querelles.clear();
         self.coups.clear();
         self.absents.clear();
+        self.rassasier();
+        (self.seuil, self.comptoir, self.labeur) = (None, None, None);
         let w = &self.w;
         self.corps.retain(|c| w.personnes[c.qui].lieu == self.lieu);
         for i in 0..self.corps.len() {

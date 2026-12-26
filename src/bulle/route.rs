@@ -61,7 +61,7 @@ impl Bulle {
 
     /// Ses blessures et son arme l'attendent, pour quand on le reverra.
     pub(super) fn se_souvenir(&mut self, c: &Corps) {
-        if !c.sante.intacte() || c.arme != Arme::de(self.w.personnes[c.qui].metier) { self.absents.insert(c.qui, (self.tic, c.sante.clone(), c.arme)); }
+        if !c.sante.intacte() || c.arme != Arme::de(self.w.personnes[c.qui].metier) || c.armure != Armure::de(self.w.personnes[c.qui].metier) { self.absents.insert(c.qui, (self.tic, c.sante.clone(), c.arme, c.armure)); }
     }
 
     /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
@@ -70,6 +70,7 @@ impl Bulle {
         self.depouilles.clear();
         self.coups.clear();
         (self.groupe, self.interlocuteur, self.tient) = (None, None, false);
+        (self.seuil, self.comptoir, self.labeur) = (None, None, None);
     }
 
     /// Les heures de marche qu'on ne montre pas. La nuit de la chronique peut tomber en chemin.
@@ -159,9 +160,10 @@ impl Bulle {
             self.partir(i);
         }
         let milieu = trajet[trajet.len() / 2];
-        match self.alea.entre(0, 99) {
+        let piste = self.sur_la_piste();
+        match if piste.is_some() { 0 } else { self.alea.entre(0, 99) } {
             0..35 => {
-                let l = if self.alea.pct(50) { de } else { vers };
+                let l = piste.unwrap_or(if self.alea.pct(50) { de } else { vers });
                 // À couvert, à quelques pas de la route.
                 let (dx, dy) = (self.alea.i32(6, 10), self.alea.i32(6, 10));
                 self.piller(l, Some((milieu.0 + dx, milieu.1 + dy)));

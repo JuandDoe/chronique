@@ -11,7 +11,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 2;
+pub const REGLES: u32 = 3;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 
@@ -41,6 +41,7 @@ impl Ordre {
             Ordre::Aller(x, y) => format!("aller {x} {y}"),
             Ordre::Parler(q) => format!("parler {q}"), Ordre::Attaquer(q) => format!("attaquer {q}"), Ordre::Panser(q) => format!("panser {q}"),
             Ordre::Fouiller(q) => format!("fouiller {q}"), Ordre::Engager(q) => format!("engager {q}"), Ordre::Mener(q) => format!("mener {q}"),
+            Ordre::Entrer(b) => format!("entrer {b}"), Ordre::Choisir(n) => format!("choisir {n}"), Ordre::Travailler => "travailler".into(),
             Ordre::Garde(g) => format!("garde {}", g as u8),
             Ordre::Arreter => "arreter".into(), Ordre::Payer => "payer".into(), Ordre::Attendre => "attendre".into(), Ordre::Renaitre => "renaitre".into(),
         }
@@ -51,6 +52,7 @@ impl Ordre {
             ["aller", x, y] => Ordre::Aller(x.parse().ok()?, y.parse().ok()?),
             ["parler", q] => Ordre::Parler(pid(q)?), ["attaquer", q] => Ordre::Attaquer(pid(q)?), ["panser", q] => Ordre::Panser(pid(q)?),
             ["fouiller", q] => Ordre::Fouiller(pid(q)?), ["engager", q] => Ordre::Engager(pid(q)?), ["mener", q] => Ordre::Mener(pid(q)?),
+            ["entrer", b] => Ordre::Entrer(pid(b)?), ["choisir", n] => Ordre::Choisir(pid(n)?), ["travailler"] => Ordre::Travailler,
             ["garde", g] => Ordre::Garde(*g == "1"),
             ["arreter"] => Ordre::Arreter, ["payer"] => Ordre::Payer, ["attendre"] => Ordre::Attendre, ["renaitre"] => Ordre::Renaitre,
             _ => return None,

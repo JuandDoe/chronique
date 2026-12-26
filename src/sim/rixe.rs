@@ -119,6 +119,14 @@ impl Monde {
 
     // ---------- Les compagnons ----------
 
+    /// a rapporte la preuve que la route est libre, et touche sa prime.
+    pub(crate) fn nettoyer_la_route(&mut self, a: Pid, l: Lid, vers: Lid, bande: Eid) {
+        let t = self.dire("prime", Scene { a: Some(a), l: Some(l), mots: &[("vers", dl(vers))], ..Default::default() });
+        let e = self.evt(Genre::Duel, l, 20, format!("{} chasse les brigands de la route {}", tp(a), dl(vers)), t, &[(Role::Acteur, a)], &[bande]);
+        self.reputer(a, Renom::Brave, 25, e);
+        for q in self.par_lieu[l].clone() { if self.adulte(q) && self.alea.pct(30) { self.retenir(q, a, 12, e, "une route plus sûre".into()); } }
+    }
+
     /// Ce que b doit à a, s'il lui doit quelque chose.
     pub(crate) fn dette(&self, b: Pid, a: Pid) -> Option<Eid> { self.personnes[b].souvenirs.iter().filter(|s| s.cible == a && self.poids_actuel(s) >= 30).max_by_key(|s| s.poids).map(|s| s.evt) }
 

@@ -3,6 +3,7 @@
 //! Tout y est en nombres entiers et se joue par tics. Une journée vécue ici vaut un mois dans la chronique,
 //! qui avance chaque nuit à trois heures. Mêmes ordres aux mêmes tics, même monde.
 
+pub mod besoins;
 pub mod combat;
 pub mod partie;
 pub mod plan;
@@ -12,6 +13,7 @@ pub mod visites;
 use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
 use crate::modele::*;
+use besoins::*;
 use combat::*;
 use plan::*;
 use std::collections::BTreeMap;
@@ -44,6 +46,12 @@ pub enum Ordre {
     Engager(Pid),
     /// Les ordres suivants vont à cette personne : soi-même, ou son compagnon.
     Mener(Pid),
+    /// Aller à la porte de ce bâtiment, voir ce qui s'y propose.
+    Entrer(usize),
+    /// Prendre ce choix du comptoir, à partir de zéro.
+    Choisir(usize),
+    /// Louer ses bras au champ le plus proche.
+    Travailler,
     /// Laisser passer une année, sauf si quelqu'un vient nous trouver.
     Attendre,
     /// Après la mort : reprendre la vie du compagnon, ou celle d'un autre inconnu.
@@ -75,6 +83,7 @@ pub struct Corps {
     mots: usize,
     pub sante: Sante,
     pub arme: Arme,
+    pub armure: Armure,
     /// L'arme est sortie.
     pub degaine: bool,
     /// Le joueur se tient en garde.
@@ -93,7 +102,7 @@ pub struct Bulle {
     /// Change à chaque fois qu'on change d'endroit.
     pub scene: u32,
     /// Les blessures et les armes de ceux qu'on a laissés, et quand.
-    absents: BTreeMap<Pid, (u64, Sante, Arme)>,
+    absents: BTreeMap<Pid, (u64, Sante, Arme, Armure)>,
     pub plan: Plan,
     /// Triés par personne.
     pub corps: Vec<Corps>,
@@ -120,6 +129,15 @@ pub struct Bulle {
     pub alerte: u64,
     propose: bool,
     interlocuteur: Option<Pid>,
+    /// Le tic du dernier repas, pour ceux qu'on dirige.
+    repas: BTreeMap<Pid, u64>,
+    /// Le bâtiment vers lequel on marche, puis ce qu'on y propose.
+    seuil: Option<usize>,
+    pub comptoir: Option<Comptoir>,
+    labeur: Option<Labeur>,
+    pub prime: Option<Prime>,
+    /// Ce qu'on a ramassé, à vendre.
+    pub sac: Vec<Objet>,
     alea: Alea,
 }
 
@@ -129,7 +147,7 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, compagnon: None, mene: moi, tient: false, alerte: 0, propose: false, interlocuteur: None, alea };
+        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, compagnon: None, mene: moi, tient: false, alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], alea };
         b.peupler();
         b.entrer(moi, true);
         b.arriver_en_ville();
@@ -143,6 +161,8 @@ impl Bulle {
         let c = (bout.0 + (CENTRE.0 - bout.0) * 3 / 5, bout.1 + (CENTRE.1 - bout.1) * 3 / 5);
         (self.corps[i].x, self.corps[i].y) = Self::repere(moi, c);
         self.corps[i].arme = Arme::Poings;
+        self.repas = BTreeMap::from([(moi, self.tic)]);
+        (self.prime, self.sac, self.comptoir, self.labeur) = (None, vec![], None, None);
         let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
         let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
         self.noter(t);
@@ -168,11 +188,12 @@ impl Bulle {
         if let Ordre::Mener(q) = o { if self.guide(q) { self.mene = q; } return; }
         if o == Ordre::Payer { return self.payer(); }
         if o == Ordre::Attendre { return self.laisser_passer(); }
+        if let Ordre::Choisir(n) = o { return self.choisir(n); }
         // On parle toujours soi-même.
-        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Engager(_)) { self.moi } else { self.mene };
+        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Travailler) { self.moi } else { self.mene };
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if let Ordre::Garde(g) = o { self.corps[i].garde = g; return; }
-        if qui == self.moi { self.interlocuteur = None; } else { self.tient = matches!(o, Ordre::Aller(..)); }
+        if qui == self.moi { (self.interlocuteur, self.seuil, self.comptoir, self.labeur) = (None, None, None, None); self.corps[i].dedans = None; } else { self.tient = matches!(o, Ordre::Aller(..)); }
         self.cesser(i);
         match o {
             Ordre::Aller(x, y) => if let Some(c) = self.plan.praticable((x.div_euclid(CASE), y.div_euclid(CASE))) { self.diriger(i, c); },
@@ -180,6 +201,8 @@ impl Bulle {
             Ordre::Engager(q) => if self.compagnon == Some(q) { self.congedier(); } else if q != self.moi && self.indice(q).is_some() { (self.interlocuteur, self.propose) = (Some(q), true); },
             Ordre::Attaquer(q) => self.attaquer(i, q),
             Ordre::Panser(q) => self.entreprendre(i, Tache::Panser(q)),
+            Ordre::Entrer(b) => self.aller_au_comptoir(i, b),
+            Ordre::Travailler => self.travailler(i, false),
             Ordre::Fouiller(q) => if q != qui { self.entreprendre(i, Tache::Fouiller(q)); },
             _ => {}
         }
@@ -195,6 +218,9 @@ impl Bulle {
         self.accompagner();
         self.violence();
         self.aborder();
+        self.tenir_comptoir();
+        self.suer();
+        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); }
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1)).map(|i| self.corps[i].qui).collect();
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
@@ -241,11 +267,11 @@ impl Bulle {
         let i = self.corps.partition_point(|k| k.qui < p);
         let dedans = (!par_la_route).then(|| self.logis(p));
         // Les blessures d'hier n'ont pas disparu parce qu'on regardait ailleurs.
-        let (sante, arme) = match self.absents.remove(&p) {
-            Some((t, mut s, a)) if self.tic - t < 3 * JOUR => { if self.tic > t { s.saigne = 0; } s.guerir(((self.tic - t) / HEURE) as i32 * 5); (s, a) }
-            _ => (Sante::neuve(), Arme::de(self.w.personnes[p].metier)),
+        let (sante, arme, armure) = match self.absents.remove(&p) {
+            Some((t, mut s, a, b)) if self.tic - t < 3 * JOUR => { if self.tic > t { s.saigne = 0; } s.guerir(((self.tic - t) / HEURE) as i32 * 5); (s, a, b) }
+            _ => (Sante::neuve(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
         };
-        self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, degaine: false, garde: false, touche: 0, combat: Combat::paix() });
+        self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, armure, degaine: false, garde: false, touche: 0, combat: Combat::paix() });
     }
 
     /// Une famille, un toit. Les nobles vivent au manoir.
@@ -336,7 +362,7 @@ impl Bulle {
     fn marcher(&mut self, i: usize) {
         if self.sonne(i) { return; }
         let (moi, tic) = (self.moi, self.tic);
-        let pas = ({ let c = &self.corps[i]; let a = self.w.age(c.qui); if c.qui == moi || c.fait == Fait::Suit { 16 } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) { 15 } else if a > 60 { 7 } else { 9 + (c.qui % 3) as i32 } } * self.corps[i].sante.allure() / 100).max(2);
+        let pas = ({ let c = &self.corps[i]; let a = self.w.age(c.qui); if c.qui == moi || c.fait == Fait::Suit { 16 } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) { 15 } else if a > 60 { 7 } else { 9 + (c.qui % 3) as i32 } } * self.corps[i].sante.allure() / if self.faim(self.corps[i].qui) >= 2 { 125 } else { 100 }).max(2);
         let c = &mut self.corps[i];
         if c.pause > tic { return; }
         let Some(&but) = c.chemin.last() else { return self.arriver(i) };
@@ -434,10 +460,16 @@ impl Bulle {
         let mut v = vec![w.nom(q) + &x.renom.map_or(String::new(), |r| format!(", dit{e} {}", r.surnom(w.femme(q))))];
         let a = w.age(q);
         v.push(format!("{}, {a} an{}", majuscule(if a < 13 { "enfant" } else { pl.metier(q) }), if a > 1 { "s" } else { "" }));
-        if let Some(c) = self.corps_de(q).filter(|_| w.adulte(q)) { v.push(format!("Armes {}, {}", x.traits.armes, c.arme.nom())); }
+        if let Some(c) = self.corps_de(q).filter(|_| w.adulte(q)) { v.push(format!("Armes {}, {}", x.traits.armes, c.arme.nom())); if c.armure != Armure::Rien { v.push(majuscule(c.armure.nom())); } }
+        match self.faim(q) { 0 => {} 1 => v.push("A faim".into()), _ => v.push(format!("Affamé{e}")) }
         if q != self.moi { v.extend(self.corps_de(q).and_then(|c| c.sante.plaies())); }
         if !w.vivant(q) { v.push(format!("Mort{e}, {}", x.cause_mort)); return v; }
-        if q == self.moi { v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") }); return v; }
+        if q == self.moi {
+            v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
+            if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "))); }
+            if self.au_travail() { v.push("Travaille".into()); }
+            return v;
+        }
         if let Some(m) = x.maison { v.push(format!("Maison {}{}", w.nom_maison(m), if w.maisons[m].chef == Some(q) { ", à sa tête" } else { "" })); }
         if let Some(c) = x.conjoint { v.push(format!("Marié{e} à {}", w.nom(c))); }
         if let Some(c) = self.corps_de(q) {

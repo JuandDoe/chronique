@@ -172,6 +172,12 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
     for t in b.plan.batiments.iter().filter(|t| t.usage != Usage::Atelier) {
         c.spawn((Decor, Lueur, Sprite { image: halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
+    for t in &b.plan.batiments {
+        let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Logis => continue };
+        let z = t.zone;
+        let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
+        c.spawn((Decor, Text2d::new(nom), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.85)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.42))));
+    }
     for &(l, bout) in &b.plan.sorties {
         let v = milieu(bout);
         // À côté du chemin, tourné vers l'intérieur.
@@ -334,7 +340,11 @@ fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>
     if boutons.just_pressed(MouseButton::Right) {
         match survol.0.filter(|&q| q != p.b.mene) {
             Some(q) if p.b.mene == p.b.moi || !p.b.w.vivant(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
-            _ => { let (x, y) = terrain(v); p.b.ordonner(Ordre::Aller(x, y)); }
+            _ => {
+                let (x, y) = terrain(v);
+                let toit = p.b.plan.batiments.iter().position(|b| b.zone.contient((x.div_euclid(CASE), y.div_euclid(CASE))));
+                p.b.ordonner(match toit { Some(b) => Ordre::Entrer(b), None => Ordre::Aller(x, y) });
+            }
         }
     }
 }
@@ -342,7 +352,11 @@ fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>
 fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: Res<ButtonInput<KeyCode>>) {
     if coffre.menu.is_some() || coffre.vient_de_fermer { return; }
     if t.just_pressed(KeyCode::Space) { p.pause = !p.pause; }
-    for (i, k) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].into_iter().enumerate() { if t.just_pressed(k) { p.vitesse = i; p.pause = false; } }
+    // Devant un comptoir, les chiffres choisissent ; sinon, ils règlent la vitesse.
+    const CHIFFRES: [KeyCode; 9] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
+    if let Some(n) = p.b.comptoir.as_ref().map(|c| c.choix.len()) {
+        if let Some(i) = CHIFFRES.into_iter().take(n).position(|k| t.just_pressed(k)) { p.b.ordonner(Ordre::Choisir(i)); return; }
+    } else { for (i, k) in CHIFFRES.into_iter().take(3).enumerate() { if t.just_pressed(k) { p.vitesse = i; p.pause = false; } } }
     if t.just_pressed(KeyCode::KeyC) { p.suivre = true; }
     if t.just_pressed(KeyCode::Escape) { p.choisi = None; }
     if t.just_pressed(KeyCode::KeyX) { p.b.ordonner(Ordre::Arreter); }
@@ -351,6 +365,7 @@ fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: R
     let moi = p.b.mene;
     let vise = survol.0.or(p.choisi).filter(|&q| q != moi);
     if t.just_pressed(KeyCode::Tab) && let Some(q) = p.b.compagnon { let autre = if moi == q { p.b.moi } else { q }; p.b.ordonner(Ordre::Mener(autre)); (p.choisi, p.suivre) = (None, true); }
+    if t.just_pressed(KeyCode::KeyV) { p.b.ordonner(Ordre::Travailler); }
     if t.just_pressed(KeyCode::KeyP) { p.b.ordonner(Ordre::Payer); }
     if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }
     if t.just_pressed(KeyCode::KeyG) { let g = p.b.corps_de(moi).is_some_and(|c| c.garde); p.b.ordonner(Ordre::Garde(!g)); }
@@ -418,7 +433,7 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\nClic droit : aller, parler. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nT : laisser passer une année. Tab : toi ou ton compagnon.\nM : carte du royaume. Un bout de route mène ailleurs.\nEspace : pause. 1 2 3 : vitesse. F9 : parties.", v.join("\n"))
+                format!("{}\n\nClic droit : aller, parler, entrer. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nV : travailler. T : laisser passer une année. Tab : toi ou ton compagnon.\nM : carte du royaume. Un bout de route mène ailleurs.\nEspace : pause. 1 2 3 : vitesse. F9 : parties.", v.join("\n"))
             }
             Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.compagnon.filter(|&q| b.w.vivant(q)) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => "un autre inconnu arrive".into() }),
             Ecrit::Parole if b.exigence().is_some() => {
@@ -426,6 +441,12 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
                 format!("{}\n{}\nP : donner {} pièce{} d'or.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, x.somme, if x.somme > 1 { "s" } else { "" }, x.secondes)
             }
             Ecrit::Parole if b.a_terre(b.moi) => "Sans connaissance… (3 : laisser passer le temps)".into(),
+            Ecrit::Parole if b.comptoir.is_some() => {
+                let c = b.comptoir.as_ref().unwrap();
+                let or = b.w.personnes[b.moi].or;
+                let lignes: Vec<String> = c.choix.iter().enumerate().map(|(i, k)| format!("{} : {}{}", i + 1, k.mots, match k.prix { 0 => String::new(), n => format!("   ({n} pièce{}{})", if n > 1 { "s" } else { "" }, if n > or { ", trop cher" } else { "" }) })).collect();
+                format!("{}\n{}{}{}", c.titre, c.mots, if c.mots.is_empty() { "" } else { "\n" }, if lignes.is_empty() { "Rien pour toi ici.".into() } else { lignes.join("\n") })
+            }
             Ecrit::Parole => b.parole.as_ref().filter(|x| b.tic - x.2 < 7 * TICS_PAR_SECONDE * VITESSES[p.vitesse] as u64).map_or(String::new(), |x| format!("{}\n{}", b.w.nom(x.0), x.1)),
         };
         if let Ok(mut v) = cadres.get_mut(parent.parent()) { *v = if neuf.is_empty() { Visibility::Hidden } else { Visibility::Inherited }; }
