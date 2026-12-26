@@ -1,0 +1,165 @@
+//! Le sol du village, peint une fois pour toutes dans une seule image.
+
+use bevy::{asset::RenderAssetUsages, prelude::*, render::render_resource::{Extent3d, TextureDimension, TextureFormat}};
+use chronique::{bulle::plan::*, modele::Terrain};
+
+/// Pixels par mètre dans l'image.
+const FIN: i32 = 16;
+const TAILLE: i32 = COTE * FIN;
+type Teinte = [f32; 3];
+
+fn hachage(x: i32, y: i32) -> f32 {
+    let mut n = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
+    n = (n ^ (n >> 15)).wrapping_mul(0x2C1B_3C6D);
+    n = (n ^ (n >> 12)).wrapping_mul(0x297A_2D39);
+    ((n ^ (n >> 15)) & 0xFFFF) as f32 / 65535.0
+}
+
+/// Un bruit doux, entre 0 et 1. `pas` est la taille des taches.
+fn bruit(x: f32, y: f32, pas: f32) -> f32 {
+    let (x, y) = (x / pas, y / pas);
+    let (i, j) = (x.floor(), y.floor());
+    let doux = |t: f32| t * t * (3.0 - 2.0 * t);
+    let (u, v) = (doux(x - i), doux(y - j));
+    let h = |a, b| hachage(i as i32 + a, j as i32 + b);
+    let (haut, bas) = (h(0, 0) + (h(1, 0) - h(0, 0)) * u, h(0, 1) + (h(1, 1) - h(0, 1)) * u);
+    haut + (bas - haut) * v
+}
+
+fn meler(a: Teinte, b: Teinte, t: f32) -> Teinte { [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0)) }
+fn eclairer(a: Teinte, k: f32) -> Teinte { a.map(|c| c * k) }
+
+struct Toile(Vec<Teinte>);
+
+impl Toile {
+    fn meler(&mut self, x: i32, y: i32, c: Teinte, t: f32) {
+        if (0..TAILLE).contains(&x) && (0..TAILLE).contains(&y) { let p = &mut self.0[(y * TAILLE + x) as usize]; *p = meler(*p, c, t); }
+    }
+    /// Un disque aux bords doux, en mètres.
+    fn disque(&mut self, x: f32, y: f32, r: f32, c: Teinte, t: f32) {
+        let f = FIN as f32;
+        let (cx, cy, r) = (x * f, y * f, r * f);
+        for j in (cy - r) as i32..=(cy + r) as i32 { for i in (cx - r) as i32..=(cx + r) as i32 {
+            let d = ((i as f32 - cx).powi(2) + (j as f32 - cy).powi(2)).sqrt();
+            self.meler(i, j, c, t * ((r - d) / 1.5).clamp(0.0, 1.0));
+        } }
+    }
+    fn rectangle(&mut self, x: f32, y: f32, l: f32, h: f32, c: Teinte, t: f32) {
+        let f = FIN as f32;
+        for j in (y * f) as i32..((y + h) * f) as i32 { for i in (x * f) as i32..((x + l) * f) as i32 { self.meler(i, j, c, t); } }
+    }
+}
+
+pub fn peindre(plan: &Plan, terrain: Terrain, maison: Teinte) -> Image {
+    let herbe = match terrain { Terrain::Plaine => [0.40, 0.46, 0.24], Terrain::Vallee => [0.34, 0.45, 0.25], Terrain::Cote => [0.45, 0.47, 0.31], Terrain::Montagne => [0.42, 0.43, 0.34], Terrain::Foret => [0.27, 0.37, 0.21] };
+    let mut t = Toile(vec![[0.0; 3]; (TAILLE * TAILLE) as usize]);
+    for j in 0..TAILLE { for i in 0..TAILLE {
+        let (x, y) = (i as f32 / FIN as f32, j as f32 / FIN as f32);
+        // On regarde le sol un peu à côté : les bords des chemins cessent d'être des carrés.
+        let (dx, dy) = (bruit(x, y, 0.9) - 0.5, bruit(x + 77.0, y, 0.9) - 0.5);
+        let sol = plan.sol(((x + dx * 1.3).clamp(0.0, COTE as f32 - 1.0) as i32, (y + dy * 1.3).clamp(0.0, COTE as f32 - 1.0) as i32));
+        let grain = 0.9 + 0.2 * hachage(i, j) * 0.5 + 0.12 * (bruit(x, y, 0.35) - 0.5);
+        let vert = meler(eclairer(herbe, 0.88), eclairer(herbe, 1.16), bruit(x, y, 7.0) * 0.65 + bruit(x, y, 1.6) * 0.35);
+        let c = match sol {
+            Sol::Chemin => meler([0.47, 0.39, 0.28], [0.56, 0.47, 0.34], bruit(x, y, 1.2)),
+            Sol::Place | Sol::Puits => {
+                // Des pavés, usés par endroits.
+                let decale = if (y * 2.0) as i32 % 2 == 0 { 0.0 } else { 0.35 };
+                let joint = (y * 2.0).fract() < 0.14 || ((x + decale) * 1.45).fract() < 0.1;
+                let pave = meler([0.50, 0.47, 0.41], [0.60, 0.56, 0.48], hachage(((x + decale) * 1.45) as i32, (y * 2.0) as i32));
+                if joint { eclairer(pave, 0.8) } else { pave }
+            }
+            Sol::Champ => { let sillon = (y * std::f32::consts::TAU / 0.9).sin() * 0.5 + 0.5; meler([0.38, 0.29, 0.18], [0.66, 0.57, 0.27], sillon * (0.55 + 0.45 * bruit(x, y, 4.0))) }
+            _ => vert,
+        };
+        t.0[(j * TAILLE + i) as usize] = eclairer(c, grain);
+    } }
+    puits(&mut t);
+    for b in &plan.batiments { ombre(&mut t, b); }
+    for b in &plan.batiments { toit(&mut t, b, maison); }
+    nature(&mut t, plan, terrain);
+    let data = t.0.iter().flat_map(|c| [c[0], c[1], c[2], 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8)).collect();
+    Image::new(Extent3d { width: TAILLE as u32, height: TAILLE as u32, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD)
+}
+
+/// Une lueur ronde qui s'éteint doucement.
+pub fn halo() -> Image {
+    const N: i32 = 128;
+    let data = (0..N * N).flat_map(|i| {
+        let (x, y) = ((i % N) as f32 / N as f32 * 2.0 - 1.0, (i / N) as f32 / N as f32 * 2.0 - 1.0);
+        let k = (1.0 - (x * x + y * y).sqrt()).max(0.0);
+        [255, 184, 92, (k * k * 165.0) as u8]
+    }).collect();
+    Image::new(Extent3d { width: N as u32, height: N as u32, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD)
+}
+
+fn puits(t: &mut Toile) {
+    let (x, y) = (CENTRE.0 as f32 + 0.5, CENTRE.1 as f32 + 0.5);
+    t.disque(x + 0.3, y + 0.35, 1.0, [0.0; 3], 0.35);
+    t.disque(x, y, 0.85, [0.62, 0.60, 0.56], 1.0);
+    t.disque(x, y, 0.55, [0.09, 0.14, 0.18], 1.0);
+    t.rectangle(x - 0.9, y - 0.07, 1.8, 0.14, [0.30, 0.21, 0.13], 1.0);
+}
+
+fn ombre(t: &mut Toile, b: &Batiment) {
+    let z = b.zone;
+    for k in 0..5 { let d = 0.25 * k as f32; t.rectangle(z.x as f32 + d, z.y as f32 + d, z.l as f32, z.h as f32, [0.05, 0.05, 0.08], 0.2); }
+}
+
+fn toit(t: &mut Toile, b: &Batiment, maison: Teinte) {
+    let (x, y, l, h) = (b.zone.x as f32, b.zone.y as f32, b.zone.l as f32, b.zone.h as f32);
+    let couleur = match b.usage {
+        Usage::Logis => meler([0.52, 0.41, 0.24], [0.62, 0.50, 0.30], hachage(b.zone.x, b.zone.y)),
+        Usage::Taverne => [0.56, 0.27, 0.18], Usage::Forge => [0.31, 0.32, 0.35], Usage::Atelier => [0.44, 0.31, 0.20],
+        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45],
+    };
+    let couche = l >= h;
+    let f = FIN as f32;
+    for j in 0..(h * f) as i32 { for i in 0..(l * f) as i32 {
+        let (u, v) = (i as f32 / f, j as f32 / f);
+        let (travers, long, large) = if couche { (v, u, h) } else { (u, v, l) };
+        // Le soleil vient du nord-ouest : un pan clair, un pan sombre.
+        let pan = if travers < large / 2.0 { 1.12 } else { 0.78 };
+        let rang = (travers * 2.6).fract();
+        let tuile = 0.90 + 0.12 * rang + 0.10 * hachage((long * 3.0) as i32 + b.zone.x * 31, (travers * 2.6) as i32 + b.zone.y * 17);
+        let faite = (travers - large / 2.0).abs() < 0.13;
+        let bord = u < 0.14 || v < 0.14 || u > l - 0.14 || v > h - 0.14;
+        let k = if faite { 1.3 } else if bord { 0.6 } else { pan * tuile };
+        t.meler((x * f) as i32 + i, (y * f) as i32 + j, eclairer(couleur, k), 1.0);
+    } }
+    match b.usage {
+        Usage::Chapelle => { let (cx, cy) = (x + l / 2.0, y + h / 2.0); t.rectangle(cx - 0.13, cy - 1.1, 0.26, 2.2, [0.90, 0.86, 0.70], 1.0); t.rectangle(cx - 0.7, cy - 0.5, 1.4, 0.26, [0.90, 0.86, 0.70], 1.0); }
+        Usage::Manoir => for (tx, ty) in [(x, y), (x + l, y), (x, y + h), (x + l, y + h)] {
+            t.disque(tx + 0.35, ty + 0.35, 2.1, [0.0; 3], 0.3);
+            t.disque(tx, ty, 2.0, [0.58, 0.56, 0.53], 1.0);
+            t.disque(tx, ty, 1.55, maison, 1.0);
+            t.disque(tx - 0.3, ty - 0.3, 0.7, eclairer(maison, 1.35), 0.6);
+        },
+        Usage::Forge | Usage::Taverne => { t.rectangle(x + l * 0.72, y + h * 0.2, 0.9, 0.9, [0.24, 0.22, 0.21], 1.0); t.rectangle(x + l * 0.72 + 0.2, y + h * 0.2 + 0.2, 0.5, 0.5, [0.05, 0.05, 0.05], 1.0); }
+        _ => {}
+    }
+    // Le seuil.
+    let (px, py) = b.porte;
+    let (sx, sy) = (px.clamp(b.zone.x, b.zone.x + b.zone.l - 1) as f32, py.clamp(b.zone.y, b.zone.y + b.zone.h - 1) as f32);
+    let (ox, oy) = ((px as f32 - sx) * 0.42, (py as f32 - sy) * 0.42);
+    t.rectangle(sx + 0.12 + ox, sy + 0.12 + oy, 0.76, 0.76, [0.20, 0.13, 0.08], 1.0);
+}
+
+fn nature(t: &mut Toile, plan: &Plan, terrain: Terrain) {
+    let feuille = if terrain == Terrain::Montagne { [0.17, 0.29, 0.20] } else { [0.21, 0.33, 0.14] };
+    for passe in 0..2 { for y in 0..COTE { for x in 0..COTE {
+        let (h, k) = (hachage(x + 9, y), hachage(x, y + 5));
+        let (cx, cy) = (x as f32 + 0.5 + (h - 0.5) * 0.4, y as f32 + 0.5 + (k - 0.5) * 0.4);
+        match (plan.sol((x, y)), passe) {
+            (Sol::Arbre, 0) => t.disque(cx + 0.45, cy + 0.5, 1.15 + h * 0.3, [0.03, 0.05, 0.03], 0.35),
+            (Sol::Arbre, _) => {
+                let r = 1.0 + h * 0.35;
+                t.disque(cx, cy, r, eclairer(feuille, 0.75 + k * 0.4), 1.0);
+                for n in 0..5 { let a = n as f32 * 1.3 + h * 6.0; t.disque(cx + a.cos() * r * 0.4 - 0.12, cy + a.sin() * r * 0.4 - 0.14, r * 0.42, eclairer(feuille, 1.0 + k * 0.45), 0.55); }
+            }
+            (Sol::Rocher, 0) => t.disque(cx + 0.2, cy + 0.25, 0.6, [0.0; 3], 0.3),
+            (Sol::Rocher, _) => { t.disque(cx, cy, 0.42 + h * 0.2, [0.45, 0.45, 0.43], 1.0); t.disque(cx - 0.12, cy - 0.14, 0.25, [0.62, 0.61, 0.58], 0.8); }
+            _ => {}
+        }
+    } } }
+}

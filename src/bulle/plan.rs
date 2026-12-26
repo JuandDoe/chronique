@@ -1,0 +1,170 @@
+//! Le plan d'un lieu, au mètre près : rues, maisons, champs, arbres. Le même lieu donne toujours le même plan.
+
+use crate::alea::Alea;
+use crate::modele::*;
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+/// Le côté du plan, en cases d'un mètre.
+pub const COTE: i32 = 120;
+pub const CENTRE: (i32, i32) = (COTE / 2, COTE / 2);
+/// Le demi-côté de la grand-place.
+const PLACE: i32 = 8;
+pub type Case = (i32, i32);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits }
+
+impl Sol {
+    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits) }
+    /// On suit les chemins, et on évite de piétiner les semis.
+    fn peine(self) -> i32 { match self { Sol::Chemin | Sol::Place => 10, Sol::Champ => 20, _ => 15 } }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir }
+
+#[derive(Clone, Copy, Debug)]
+pub struct Zone { pub x: i32, pub y: i32, pub l: i32, pub h: i32 }
+
+impl Zone {
+    fn cases(self) -> impl Iterator<Item = Case> { (self.y..self.y + self.h).flat_map(move |y| (self.x..self.x + self.l).map(move |x| (x, y))) }
+    fn large(self, n: i32) -> Zone { Zone { x: self.x - n, y: self.y - n, l: self.l + 2 * n, h: self.h + 2 * n } }
+    pub fn contient(self, (x, y): Case) -> bool { (self.x..self.x + self.l).contains(&x) && (self.y..self.y + self.h).contains(&y) }
+}
+
+#[derive(Clone, Debug)]
+pub struct Batiment {
+    pub usage: Usage,
+    pub zone: Zone,
+    /// La case devant la porte.
+    pub porte: Case,
+}
+
+pub struct Plan {
+    sols: Vec<Sol>,
+    pub batiments: Vec<Batiment>,
+    pub champs: Vec<Zone>,
+    pub place: Zone,
+    /// Les routes vers les lieux voisins, et la case où elles quittent le plan.
+    pub sorties: Vec<(Lid, Case)>,
+}
+
+impl Plan {
+    pub fn new(w: &Monde, l: Lid) -> Plan {
+        // Un hasard à part : dessiner un village ne change pas l'histoire.
+        let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9).wrapping_add(l as u64 + 1));
+        let (cx, cy) = CENTRE;
+        let place = Zone { x: cx - PLACE, y: cy - PLACE, l: 2 * PLACE + 1, h: 2 * PLACE + 1 };
+        let mut p = Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], batiments: vec![], champs: vec![], place, sorties: vec![] };
+        for &v in &w.lieux[l].voisins {
+            let (dx, dy) = (w.lieux[v].x - w.lieux[l].x, w.lieux[v].y - w.lieux[l].y);
+            let bout = if dx.abs() >= dy.abs() { (if dx > 0 { COTE - 1 } else { 0 }, cy) } else { (cx, if dy > 0 { COTE - 1 } else { 0 }) };
+            for x in bout.0.min(cx)..=bout.0.max(cx) { for y in bout.1.min(cy)..=bout.1.max(cy) {
+                for d in -1..=1 { let c = if bout.1 == cy { (x, y + d) } else { (x + d, y) }; p.poser(c, Sol::Chemin); }
+            } }
+            p.sorties.push((v, bout));
+        }
+        for c in place.cases() { p.poser(c, Sol::Place); }
+        p.poser(CENTRE, Sol::Puits);
+
+        let siege = w.maisons[w.lieux[l].proprietaire].siege == l;
+        let mut voulus = vec![(Usage::Chapelle, 8, 12), (Usage::Taverne, 11, 8), (Usage::Forge, 8, 6), (Usage::Atelier, 8, 7)];
+        if siege { voulus.insert(0, (Usage::Manoir, 18, 12)); }
+        for _ in 0..14 { voulus.push((Usage::Logis, a.i32(6, 8), a.i32(5, 7))); }
+        for (usage, l, h) in voulus {
+            let (l, h) = if usage != Usage::Manoir && a.pct(40) { (h, l) } else { (l, h) };
+            if let Some(zone) = p.chercher(&mut a, l, h, 12, 2) { p.batir(usage, zone); }
+        }
+        // Chaque porte use son chemin jusqu'à la place.
+        for i in 0..p.batiments.len() { p.tracer(p.batiments[i].porte); }
+        for _ in 0..4 {
+            let (l, h) = (a.i32(16, 24), a.i32(12, 18));
+            let Some(z) = p.chercher(&mut a, l, h, 26, 1) else { continue };
+            for c in z.cases() { p.poser(c, Sol::Champ); }
+            let coin = [(z.x - 1, z.y + z.h / 2), (z.x + z.l, z.y + z.h / 2), (z.x + z.l / 2, z.y - 1), (z.x + z.l / 2, z.y + z.h)]
+                .into_iter().min_by_key(|&c| eloignement(c, CENTRE)).unwrap();
+            p.tracer(coin);
+            p.champs.push(z);
+        }
+        let (arbres, rochers) = match w.lieux[l].terrain { Terrain::Foret => (900, 10), Terrain::Montagne => (260, 220), Terrain::Vallee => (260, 15), Terrain::Plaine => (130, 8), Terrain::Cote => (90, 60) };
+        for (n, sol) in [(arbres, Sol::Arbre), (rochers, Sol::Rocher)] {
+            for _ in 0..n / 6 {
+                let (x, y) = (a.i32(0, COTE - 1), a.i32(0, COTE - 1));
+                for _ in 0..6 {
+                    let c = (x + a.i32(-6, 6), y + a.i32(-6, 6));
+                    let libre = Zone { x: c.0, y: c.1, l: 1, h: 1 }.large(1).cases().all(|k| !p.dedans(k) || matches!(p.sol(k), Sol::Herbe | Sol::Arbre | Sol::Rocher));
+                    if p.dedans(c) && libre { p.poser(c, sol); }
+                }
+            }
+        }
+        p
+    }
+
+    pub fn dedans(&self, (x, y): Case) -> bool { (0..COTE).contains(&x) && (0..COTE).contains(&y) }
+    pub fn sol(&self, c: Case) -> Sol { if self.dedans(c) { self.sols[(c.1 * COTE + c.0) as usize] } else { Sol::Mur } }
+    fn poser(&mut self, c: Case, s: Sol) { if self.dedans(c) { self.sols[(c.1 * COTE + c.0) as usize] = s; } }
+
+    /// Une place libre, de plus en plus loin du centre.
+    fn chercher(&self, a: &mut Alea, l: i32, h: i32, pres: i32, marge: i32) -> Option<Zone> {
+        (0..900).find_map(|i| {
+            let r = (pres + i / 14).min(COTE / 2 - 4);
+            let z = Zone { x: CENTRE.0 + a.i32(-r, r) - l / 2, y: CENTRE.1 + a.i32(-r, r) - h / 2, l, h };
+            let loin = eloignement((z.x + l / 2, z.y + h / 2), CENTRE) >= pres;
+            (loin && z.x > 3 && z.y > 3 && z.x + l < COTE - 3 && z.y + h < COTE - 3 && z.large(marge).cases().all(|c| self.sol(c) == Sol::Herbe)).then_some(z)
+        })
+    }
+
+    fn batir(&mut self, usage: Usage, z: Zone) {
+        for c in z.cases() { self.poser(c, Sol::Mur); }
+        let (mx, my) = (z.x + z.l / 2, z.y + z.h / 2);
+        let porte = [(mx, z.y - 1), (mx, z.y + z.h), (z.x - 1, my), (z.x + z.l, my)].into_iter().min_by_key(|&c| eloignement(c, CENTRE)).unwrap();
+        self.poser(porte, Sol::Chemin);
+        self.batiments.push(Batiment { usage, zone: z, porte });
+    }
+
+    fn tracer(&mut self, de: Case) {
+        let au_puits = (CENTRE.0, CENTRE.1 + 1);
+        for c in self.chemin(de, au_puits).unwrap_or_default() { if self.sol(c) == Sol::Herbe { self.poser(c, Sol::Chemin); } }
+    }
+
+    pub fn premier(&self, u: Usage) -> Option<usize> { self.batiments.iter().position(|b| b.usage == u) }
+
+    /// La case praticable la plus proche, si l'on vise un mur.
+    pub fn praticable(&self, c: Case) -> Option<Case> {
+        let c = (c.0.clamp(0, COTE - 1), c.1.clamp(0, COTE - 1));
+        (0..12).find_map(|r| Zone { x: c.0, y: c.1, l: 1, h: 1 }.large(r).cases().filter(|&k| self.sol(k).passe()).min_by_key(|&k| (carre(k, c), k)))
+    }
+
+    /// Le plus court chemin, case par case, sans la case de départ. À égalité, toujours le même.
+    pub fn chemin(&self, de: Case, vers: Case) -> Option<Vec<Case>> {
+        if !self.sol(vers).passe() || !self.dedans(de) { return None; }
+        let id = |c: Case| (c.1 * COTE + c.0) as usize;
+        let reste = |c: Case| { let (x, y) = ((c.0 - vers.0).abs(), (c.1 - vers.1).abs()); 10 * x.max(y) + 4 * x.min(y) };
+        let mut cout = vec![i32::MAX; self.sols.len()];
+        let mut avant = vec![usize::MAX; self.sols.len()];
+        let mut file = BinaryHeap::from([Reverse((reste(de), id(de)))]);
+        cout[id(de)] = 0;
+        while let Some(Reverse((f, i))) = file.pop() {
+            let c = (i as i32 % COTE, i as i32 / COTE);
+            if c == vers {
+                let (mut v, mut k) = (vec![], i);
+                while k != id(de) { v.push((k as i32 % COTE, k as i32 / COTE)); k = avant[k]; }
+                v.reverse();
+                return Some(v);
+            }
+            if f > cout[i] + reste(c) { continue; }
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let n = (c.0 + dx, c.1 + dy);
+                // On ne coupe pas les coins des murs.
+                if !self.sol(n).passe() || dx != 0 && dy != 0 && !(self.sol((c.0 + dx, c.1)).passe() && self.sol((c.0, c.1 + dy)).passe()) { continue; }
+                let g = cout[i] + self.sol(n).peine() * if dx != 0 && dy != 0 { 14 } else { 10 } / 10;
+                if g < cout[id(n)] { cout[id(n)] = g; avant[id(n)] = i; file.push(Reverse((g + reste(n), id(n)))); }
+            }
+        }
+        None
+    }
+}
+
+pub fn carre(a: Case, b: Case) -> i32 { (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2) }
+fn eloignement(a: Case, b: Case) -> i32 { (a.0 - b.0).abs().max((a.1 - b.1).abs()) }

@@ -33,7 +33,7 @@ impl Monde {
             self.lieux[l].malheur = Some(e);
             if l != l0 { self.lieux[l].evts.push(e); }
             for p in self.par_lieu[l].clone() {
-                if !self.alea.pct(11) || self.tenter_guerison(p) { continue; }
+                if self.joue(p) || !self.alea.pct(11) || self.tenter_guerison(p) { continue; }
                 let cs = self.accorder(p, "emporté par la peste");
                 let r = self.rang(p);
                 let d = self.evt(Genre::Mort, l, [3, 5, 18, 38, 46][r as usize], format!("La peste emporte {}", tp(p)), format!("{} meurt de la peste {}.", tp(p), al(l)), &[(Role::Victime, p)], &[e]);
@@ -79,7 +79,7 @@ impl Monde {
                 self.lier_maison(e, m);
                 self.lieux[l].malheur = Some(e);
                 for p in self.par_lieu[l].clone() {
-                    if self.personnes[p].maison.is_none() && self.personnes[p].or < 3 && self.alea.pct(9) {
+                    if self.personnes[p].maison.is_none() && !self.joue(p) && self.personnes[p].or < 3 && self.alea.pct(9) {
                         let d = self.evt(Genre::Mort, l, 7, format!("{} meurt de faim", tp(p)), format!("{} meurt de faim {}.", tp(p), al(l)), &[(Role::Victime, p)], &[e]);
                         let cs = self.accorder(p, "mort");
                         self.mourir(p, format!("{cs} de faim"), d);
@@ -142,7 +142,7 @@ impl Monde {
     fn revolte(&mut self, l: Lid, d: Pid) {
         let m = self.lieux[l].proprietaire;
         let mut causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 60).into_iter().collect();
-        let meneur = self.par_lieu[l].iter().copied().filter(|&p| self.personnes[p].maison.is_none() && self.adulte(p))
+        let meneur = self.par_lieu[l].iter().copied().filter(|&p| self.personnes[p].maison.is_none() && self.adulte(p) && !self.joue(p))
             .max_by_key(|&p| (self.personnes[p].traits.courage + self.personnes[p].traits.ambition, p));
         let Some(q) = meneur else { return };
         if let Some(s) = self.pire_contre(q, d) { causes.push(s.evt); }

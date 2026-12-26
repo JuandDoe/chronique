@@ -17,9 +17,10 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 3. **Un mort n'agit pas**, et une cause précède toujours son effet. Chaque événement cite ses causes : c'est le cœur du projet.
 4. **Index justes** : déplacer par `placer()`, changer de maison par `affilier()`.
 5. **Mariages, amours et liaisons à partir de 18 ans.**
-6. **Le moteur (`modele`, `sim`, `textes`, `alea`, `noms`) n'utilise que la bibliothèque standard.**
+6. **Le moteur (`modele`, `sim`, `bulle`, `textes`, `alea`, `noms`) n'utilise que la bibliothèque standard.** Bevy reste dans `jeu/`, qui n'affiche que l'image et transmet les ordres : aucune règle n'y entre.
 7. Les textes d'événements désignent les entités par jetons : `{p:3}` personne, `{f:3}` prénom, `{dp:3}` « de + nom », `{l:}` `{al:}` `{dl:}` lieu, `{m:}` maison.
 8. **Le mode vivant n'efface que ce qu'il a écrit**, et ne touche plus à `.obsidian/` après la création.
+9. **La bulle compte en nombres entiers**, et tout ce que fait le joueur passe par `Bulle::ordonner()` : mêmes ordres aux mêmes tics, même partie. La chronique ne choisit jamais à la place de `joueur`.
 
 ## Où est quoi
 
@@ -37,6 +38,9 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
 | `src/sim/haut_siege.rs` | charges, arbitrages, tournois, otages |
 | `src/sim/magie.rs` | le don et son prix |
+| `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/bulle/plan.rs` | le plan d'un village et la recherche de chemin |
+| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol) |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
 | `src/export.rs` | les pages markdown, la recherche des récits |
 | `src/vivant.rs` | le mode vivant : tenir le dossier à jour, reprendre |
@@ -47,7 +51,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 ## Travailler
 
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
-- Avant chaque commit : `cargo test --release`.
+- Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
 - Une fonctionnalité et sa ligne de README vont dans le même commit. Le README reste court : on remplace plutôt qu'on n'ajoute.
 - Supprimer ce qui ne sert plus. Demander à l'utilisateur avant d'ajouter une dépendance.
 - Ne pas lancer `cargo fmt` : le code a un style compact, qu'il réécrirait en grande partie.

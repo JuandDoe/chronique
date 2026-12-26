@@ -19,7 +19,7 @@ impl Monde {
 
     /// Un lien naît, s'il reste de la place dans les deux cœurs.
     pub(super) fn nouer(&mut self, a: Pid, b: Pid, ami: bool, cle: &'static str, causes: Vec<Eid>) -> bool {
-        let place = |x: Pid| self.vivant(x) && self.adulte(x) && self.personnes[x].liens.iter().filter(|k| k.ami == ami).count() < if ami { 3 } else { 1 };
+        let place = |x: Pid| self.vivant(x) && !self.joue(x) && self.adulte(x) && self.personnes[x].liens.iter().filter(|k| k.ami == ami).count() < if ami { 3 } else { 1 };
         if a == b || !place(a) || !place(b) || self.lien_avec(a, b).is_some() || self.proche(a, b) > 1 { return false; }
         let l = self.personnes[b].lieu;
         let t = self.dire(cle, Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });

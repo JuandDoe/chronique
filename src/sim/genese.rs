@@ -9,7 +9,7 @@ pub fn creer(cfg: Config) -> Monde {
         verbe: Alea::new(cfg.graine ^ 0x7E47E5), dits: Default::default(), nb_maisons: 5,
         cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
-        maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![], promesses: vec![], projets: vec![],
+        maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![], joueur: None, promesses: vec![], projets: vec![],
         guerres: vec![], trone: 0, senechal: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],
     };
@@ -306,6 +306,16 @@ impl Monde {
         let p = self.adulte_neuf(f, s, age, l, metier, None);
         let don = self.alea.entre(0, 6);
         self.payer(Bourse::Lieu(l), Bourse::Personne(p), don);
+        p
+    }
+
+    /// Un inconnu arrive dans ce lieu, et le joueur décidera pour lui.
+    pub fn incarner(&mut self, l: Lid) -> Pid {
+        let age = self.alea.i32(20, 28);
+        let p = self.roturier(age);
+        self.placer(p, l);
+        self.personnes[p].metier = Metier::Paysan;
+        self.joueur = Some(p);
         p
     }
 

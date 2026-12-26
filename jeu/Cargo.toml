@@ -1,0 +1,20 @@
+[package]
+name = "jeu"
+version = "0.1.0"
+edition = "2024"
+description = "Vivre dans un monde de Chronique, vu de dessus"
+
+# Un programme à part : Chronique se compile et se teste sans Bevy.
+[workspace]
+
+[dependencies]
+bevy = { version = "0.20", default-features = false, features = ["2d", "ui"] }
+chronique = { path = "..", default-features = false }
+
+# Notre code se recompile vite, Bevy et le moteur tournent vite.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false

@@ -5,6 +5,7 @@ use super::*;
 impl Monde {
     pub(super) fn mortalite(&mut self) {
         for p in self.vivants.clone() {
+            if self.joue(p) { continue; }
             let a = self.age(p) + self.personnes[p].usure;
             let risque = match a {
                 i32::MIN..=0 => 80,
@@ -168,7 +169,7 @@ impl Monde {
 
     pub(super) fn mariages(&mut self) {
         for p in self.vivants.clone() {
-            if !self.vivant(p) || self.personnes[p].conjoint.is_some() || self.promis(p).is_some() { continue; }
+            if !self.vivant(p) || self.joue(p) || self.personnes[p].conjoint.is_some() || self.promis(p).is_some() { continue; }
             let age = self.age(p);
             if !(18..=if self.femme(p) { 38 } else { 50 }).contains(&age) { continue; }
             if !self.alea.pct(if self.personnes[p].maison.is_some() { 7 } else { 4 }) { continue; }
@@ -179,7 +180,7 @@ impl Monde {
                     let l = self.personnes[p].lieu;
                     let cand: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| {
                         let y = &self.personnes[q];
-                        y.lieu == l && y.sexe != sexe && y.maison.is_none() && y.conjoint.is_none()
+                        y.lieu == l && !self.joue(q) && y.sexe != sexe && y.maison.is_none() && y.conjoint.is_none()
                             && (18..=45).contains(&self.age(q)) && self.proche(p, q) == 0
                     }).collect();
                     let aime = self.personnes[p].amour.filter(|a| cand.contains(a));
@@ -215,7 +216,7 @@ impl Monde {
         let mut meilleurs: Vec<(i32, Pid)> = vec![];
         for q in self.vivants.clone() {
             let y = &self.personnes[q];
-            if y.sexe == sexe || y.conjoint.is_some() || !(18..=if self.femme(q) { 38 } else { 50 }).contains(&self.age(q))
+            if y.sexe == sexe || self.joue(q) || y.conjoint.is_some() || !(18..=if self.femme(q) { 38 } else { 50 }).contains(&self.age(q))
                 || self.proche(p, q) > 0 || self.promis(q).is_some() || self.reserve(q) { continue; }
             let score = match y.maison {
                 Some(n) if n != m => {
@@ -306,7 +307,7 @@ impl Monde {
 
     pub(super) fn amours(&mut self) {
         for p in self.vivants.clone() {
-            if !self.adulte(p) || self.age(p) > 55 || !self.vivant(p) { continue; }
+            if !self.adulte(p) || self.age(p) > 55 || !self.vivant(p) || self.joue(p) { continue; }
             if let Some(a) = self.personnes[p].amour {
                 if !self.vivant(a) {
                     if self.alea.pct(4) { self.personnes[p].amour = None; }
@@ -316,7 +317,7 @@ impl Monde {
             if !self.alea.sur10k(if self.personnes[p].maison.is_some() { 60 } else { 12 }) { continue; }
             let l = self.personnes[p].lieu;
             let meme = self.alea.pct(5);
-            let cand: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.personnes[q].lieu == l
+            let cand: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && !self.joue(q) && self.personnes[q].lieu == l
                 && self.adulte(q) && (self.age(q) - self.age(p)).abs() < 14 && self.proche(p, q) == 0
                 && (self.personnes[q].sexe == self.personnes[p].sexe) == meme).collect();
             if cand.is_empty() { continue; }
@@ -502,7 +503,7 @@ impl Monde {
 
     fn anoblir(&mut self, ancienne: Mid, fin: Eid) {
         let l = self.maisons[ancienne].siege;
-        let elu = self.vivants.iter().copied().filter(|&p| self.personnes[p].maison.is_none() && (22..50).contains(&self.age(p))
+        let elu = self.vivants.iter().copied().filter(|&p| self.personnes[p].maison.is_none() && !self.joue(p) && (22..50).contains(&self.age(p))
             && !self.maisons.iter().any(|m| m.eteinte.is_none() && m.famille == self.personnes[p].famille))
             .max_by_key(|&p| {
                 let t = self.personnes[p].traits;

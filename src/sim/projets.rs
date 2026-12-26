@@ -38,7 +38,7 @@ impl Monde {
 
     pub(super) fn vie_des_projets(&mut self) {
         for p in self.vivants.clone() {
-            if (p as i32 + self.date) % 12 == 6 && self.adulte(p) && self.projet_de(p).is_none() { self.concevoir(p); }
+            if (p as i32 + self.date) % 12 == 6 && self.adulte(p) && !self.joue(p) && self.projet_de(p).is_none() { self.concevoir(p); }
         }
         let mut i = 0;
         while i < self.projets.len() {
@@ -240,7 +240,7 @@ impl Monde {
     /// Le porteur est mort ou n'a plus le pouvoir : quelqu'un reprend, ou personne.
     fn heriter(&mut self, mut k: Projet) -> Option<Projet> {
         let a = k.qui;
-        let libre = |w: &Monde, x: Pid| w.vivant(x) && w.adulte(x) && w.projet_de(x).is_none() && k.cible != Some(x);
+        let libre = |w: &Monde, x: Pid| w.vivant(x) && !w.joue(x) && w.adulte(x) && w.projet_de(x).is_none() && k.cible != Some(x);
         let suivant = match k.but {
             Dessein::Venger(v) => self.personnes[v].enfants.iter().chain(&self.personnes[a].enfants).copied()
                 .find(|&x| libre(self, x) && self.vrai_meurtre(v).is_none_or(|(t, _)| t != x) && k.cible.is_some_and(|c| self.vivant(c) && self.proche(x, c) < 3)),

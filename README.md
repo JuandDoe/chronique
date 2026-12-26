@@ -47,6 +47,24 @@ Relancer la même commande reprend où l'on s'était arrêté, même après un `
 - **Tes notes** : écris-les dans tes propres fichiers. Le programme n'y touche pas, mais il réécrit ses pages à lui dès qu'elles changent.
 - **Changer de version** : un monde vivant ne se reprend qu'avec la version du programme qui l'a créé, car d'autres règles donneraient une autre histoire. Le programme refuse alors sans rien toucher.
 
+## Entrer dans le monde (prototype)
+
+```sh
+cd jeu
+cargo run -- --graine 10
+```
+
+Un village vu de dessus, où tu es un inconnu parmi ses vrais habitants. La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
+
+| Commande | Effet |
+|---|---|
+| clic droit | aller, ou parler à quelqu'un |
+| clic gauche | regarder quelqu'un |
+| `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
+| Espace, `1` `2` `3` | pause, vitesse |
+
+Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village. Pour l'instant, on marche et on écoute ; rien n'est sauvegardé.
+
 ## Voir la carte
 
 - **En direct** : la carte animée du mode vivant, ci-dessus.

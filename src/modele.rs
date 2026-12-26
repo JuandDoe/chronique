@@ -436,6 +436,8 @@ pub struct Monde {
     pub trone: Mid,
     /// Qui tient les sceaux du Haut-Siège, et depuis quand.
     pub senechal: Option<(Pid, Date)>,
+    /// La personne que le joueur incarne : ses choix ne se tirent pas au sort.
+    pub joueur: Option<Pid>,
     pub or_initial: i64,
     /// Or sorti des mines : la seule source de monnaie nouvelle.
     pub or_frappe: i64,
@@ -448,6 +450,9 @@ pub struct Monde {
 impl Monde {
     pub fn vivant(&self, p: Pid) -> bool {
         self.personnes[p].mort.is_none()
+    }
+    pub fn joue(&self, p: Pid) -> bool {
+        self.joueur == Some(p)
     }
     pub fn age(&self, p: Pid) -> i32 {
         (self.personnes[p].mort.unwrap_or(self.date) - self.personnes[p].naissance).div_euclid(12)

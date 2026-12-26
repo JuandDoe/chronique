@@ -149,7 +149,7 @@ impl Monde {
 
     pub(super) fn intrigues(&mut self) {
         for p in self.vivants.clone() {
-            if !self.vivant(p) || !self.adulte(p) { continue; }
+            if !self.vivant(p) || !self.adulte(p) || self.joue(p) { continue; }
             if (p as i32 + self.date) % 12 == 0 { self.personnes[p].but = self.choisir_but(p); }
             let n = if self.personnes[p].maison.is_some() { 7 } else { 2 };
             if self.date - self.personnes[p].derniere_action < 18 || !self.alea.pct(n) { continue; }
