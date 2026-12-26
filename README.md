@@ -78,6 +78,7 @@ La même carte, dans une page à garder ou à partager. Les territoires changent
 - **Rareté.** Le blé, l'or et les terres sont limités. Une mauvaise récolte peut finir en guerre.
 - **Politique.** Le Haut-Siège nomme, taxe et tranche les disputes, et chaque décision fait un déçu. La vengeance passe d'abord par la justice, l'or ou l'humiliation ; le meurtre demande beaucoup de haine et peu de scrupules.
 - **Réputation.** À force d'actes publics, on devient le Juste, la Parjure, le Lâche… Ce nom suit quelqu'un toute sa vie et change la façon dont les autres le traitent. Seuls des actes contraires l'effacent.
+- **Amitiés et rivalités.** Un ami apaise une rancune, plaide au procès ou sent venir le piège. Des rivaux s'affrontent sans se tuer, et finissent par s'estimer ou par s'en vouloir.
 - **Fiançailles arrangées.** Deux maisons promettent leurs héritiers encore enfants, contre une dot. Les noces n'ont lieu qu'à l'âge adulte : d'ici là, une mort, une guerre, une meilleure offre ou un refus peut tout défaire.
 - **Otages.** Après une défaite, un enfant grandit chez le vainqueur. Il en revient attaché, ou plein de haine.
 - **Magie.** Il faut deux allèles pour que le don s'éveille : il saute donc des générations. Chaque sort coûte des années de vie ou de la raison.

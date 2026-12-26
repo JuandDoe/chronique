@@ -31,6 +31,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/vie.rs` | naissances, mariages, amours, successions |
 | `src/sim/fiancailles.rs` | promesses de mariage, dots, ruptures |
 | `src/sim/renom.rs` | la réputation : actes publics et surnoms |
+| `src/sim/liens.rs` | amitiés et rivalités |
 | `src/sim/intrigue.rs` | rumeurs, vengeances, meurtres, procès, chantages |
 | `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
 | `src/sim/haut_siege.rs` | charges, arbitrages, tournois, otages |

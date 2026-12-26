@@ -50,6 +50,12 @@ fn verifier(w: &Monde) {
             assert!(k.source.is_none_or(|s| s != i));
         }
     }
+    // Un lien existe des deux côtés.
+    for &p in &w.vivants {
+        for k in &w.personnes[p].liens {
+            assert!(!w.vivant(k.avec) || w.personnes[k.avec].liens.iter().any(|x| x.avec == p && x.ami == k.ami), "graine {g} : lien à sens unique");
+        }
+    }
     // Une promesse unit deux maisons vivantes, et ne devient un mariage qu'entre adultes.
     for k in &w.promesses {
         assert!(w.vivant(k.a) && w.vivant(k.b) && w.personnes[k.a].conjoint.is_none() && w.personnes[k.b].conjoint.is_none());
@@ -275,7 +281,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 18133382706997732025), (10, 500, 16324472315188974358), (7, 2000, 2929965557119015786)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 16226166845245418969), (10, 500, 13561536897373980301), (7, 2000, 10101134595549026607)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -288,6 +294,7 @@ fn le_monde_reste_equilibre() {
     for (genre, min, max) in [
         (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 22),
         (Genre::Duel, 15, 50), (Genre::Magie, 7, 30), (Genre::Famine, 12, 45),
+        (Genre::Amitie, 130, 450), (Genre::Rivalite, 60, 250),
     ] {
         let n = mondes.iter().flat_map(|w| &w.evts).filter(|e| e.genre == genre).count() as f64 / 12.0;
         println!("{genre:?} : {n:.1}");

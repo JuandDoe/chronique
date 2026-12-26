@@ -28,7 +28,7 @@ impl Monde {
         match sujet {
             Sujet::Meurtre { tueur, victime } => {
                 if p == tueur || p == victime { return; }
-                let mut w = match self.proche(p, victime) { 3 => -95, 2 => -72, 1 => -42, _ => if self.opinion(p, victime) > 25 { -25 } else { -6 } };
+                let mut w = match self.proche(p, victime) { 3 => -95, 2 => -72, 1 => -42, _ => if self.lien_avec(p, victime).is_some_and(|k| k.ami) { -60 } else if self.opinion(p, victime) > 25 { -25 } else { -6 } };
                 if self.opinion(p, victime) < -30 { w /= 3; }
                 if self.proche(p, tueur) == 3 { w /= 3; }
                 // Un meurtrier manque moins à ceux qui savent ce qu'il a fait.
@@ -118,6 +118,7 @@ impl Monde {
             let (Some(ma), Some(mb)) = (self.personnes[a].maison, self.personnes[b].maison) else { continue };
             if ma != mb && self.guerres.iter().any(|g| !g.finie && (g.attaque.contains(&ma) && g.defense.contains(&mb) || g.attaque.contains(&mb) && g.defense.contains(&ma))) { continue; }
             self.confier(a, b);
+            if ma != mb && self.alea.pct(12) { self.rencontrer(a, b); }
         }
     }
 
@@ -281,6 +282,8 @@ impl Monde {
             self.mourir(v, cs, e);
         } else {
             self.retenir(v, g, -30, e, "un duel perdu devant tous".into());
+            let nobles_coeurs = self.personnes[g].traits.honneur > 50 && self.personnes[v].traits.honneur > 50;
+            if self.alea.pct(50) { self.nouer(v, g, nobles_coeurs, if nobles_coeurs { "ami_duel" } else { "rival_duel" }, vec![e]); }
         }
     }
 
@@ -293,6 +296,8 @@ impl Monde {
         if ailleurs && moyen != Moyen::Sbire && self.alea.pct(50) { return false; }
         if moyen == Moyen::Sbire { self.payer(bourse, Bourse::Lieu(l), 15); }
         let chance = 42 + tp_.ruse / 3 - tc.ruse / 4 - self.rang(c) * 3 + if moyen == Moyen::Sbire { 6 } else { 0 } - if ailleurs { 6 } else { 0 };
+        let garde = self.ami_de(c, |x| x != p && self.personnes[x].lieu == l);
+        let chance = chance - if garde.is_some() { 16 } else { 0 };
         let reussi = self.alea.pct(chance.clamp(10, 85));
         let rang = self.rang(c);
         let sc = || Scene { a: Some(p), b: Some(c), l: Some(l), mots: &[] };
@@ -303,6 +308,13 @@ impl Monde {
         if !reussi {
             let e = self.evt(Genre::Complot, l, 24 + rang * 8, format!("{} échappe à la mort", tp(c)),
                 texte, &[(Role::Acteur, p), (Role::Victime, c)], &causes);
+            if let Some(x) = garde {
+                let t = self.dire("ami_garde", Scene { a: Some(x), b: Some(c), ..Default::default() });
+                self.evts[e].texte.push_str(&format!(" {t}"));
+                self.evts[e].acteurs.push((Role::Temoin, x));
+                self.personnes[x].evts.push(e);
+                self.retenir(c, x, 50, e, "une vie sauvée".into());
+            }
             if self.alea.pct(65 - tp_.ruse / 4) {
                 let d = self.dire("decouvert", sc());
                 self.evts[e].texte.push_str(&format!(" {d}"));
@@ -337,9 +349,10 @@ impl Monde {
             v.sort_by_key(|&q| (-self.proche(q, c), q));
             v
         };
+        let ami = self.ami_de(c, |x| x != p);
         self.mourir(c, cs, e);
         if !vu {
-            if let Some(&k) = proches.first() { if self.alea.pct(70) { self.soupconner(k, c, p, e); } }
+            if let Some(k) = proches.first().copied().or(ami) { if self.alea.pct(70) { self.soupconner(k, c, p, e); } }
         }
         true
     }
@@ -489,7 +502,7 @@ impl Monde {
     }
 
     /// Le suzerain tranche selon ce qu'il croit et qui il aime.
-    fn juger(&mut self, accuse: Pid, plaignant: Pid, severite: i32, pourquoi: &str, causes: Vec<Eid>) {
+    fn juger(&mut self, accuse: Pid, plaignant: Pid, severite: i32, pourquoi: &str, mut causes: Vec<Eid>) {
         let m = self.suzerain(accuse);
         let chef = self.decideur(m) == Some(accuse);
         let juge = if chef { if m == self.trone { None } else { self.decideur(self.trone) } } else { self.decideur(m) };
@@ -498,6 +511,7 @@ impl Monde {
         let tj = self.personnes[j].traits;
         let mut s = self.opinion(j, accuse) - self.opinion(j, plaignant) / 2 + tj.compassion / 3 + self.alea.i32(-15, 15) - severite;
         if pourquoi.contains("sorcellerie") { s -= tj.piete / 3; }
+        if let Some((poids, e)) = self.plaider(accuse, j, plaignant, &causes) { s += poids; causes.push(e); }
         let l = self.personnes[j].lieu;
         let rang = self.rang(accuse);
         if chef {

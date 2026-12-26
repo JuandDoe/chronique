@@ -204,6 +204,10 @@ impl<'a> Plume<'a> {
         for (t, x) in [("Père", q.pere), ("Mère", q.mere)] { if let Some(x) = x { let _ = writeln!(o, "- {t} : {}", self.p(x)); } }
         if !q.unions.is_empty() { let _ = writeln!(o, "- Union : {}", q.unions.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
         if let Some(k) = w.promis(p) { let _ = writeln!(o, "- Promis{e} à : {}, depuis {}", self.p(if k.a == p { k.b } else { k.a }), an(w.evts[k.evt].date)); }
+        for (nom, ami) in [("Amis", true), ("Rivaux", false)] {
+            let v: Vec<String> = q.liens.iter().filter(|k| k.ami == ami).map(|k| self.p(k.avec)).collect();
+            if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
+        }
         if !q.enfants.is_empty() { let _ = writeln!(o, "- Enfants : {}", q.enfants.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
 
         if q.mort.is_none() && w.adulte(p) {
@@ -380,7 +384,7 @@ impl<'a> Plume<'a> {
             let v = &w.evts[e];
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
-                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
+                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Amitie | Genre::Rivalite => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
                 Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2

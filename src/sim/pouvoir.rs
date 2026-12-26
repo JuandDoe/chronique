@@ -469,6 +469,9 @@ impl Monde {
                 for x in ca.iter().chain(&cd) { if *x != q { self.apprendre(*x, c, None); } }
             }
         }
+        // Frères d'armes, d'une maison à l'autre.
+        let allie = gc.iter().skip(1).find_map(|&m| self.decideur(m)).filter(|&x| traitre.is_none_or(|z| z.1 != x));
+        if let (Some(x), Some(y)) = (mg, allie) { if self.alea.pct(50) { self.nouer(x, y, true, "ami_bataille", vec![e]); } }
         // La trahison devient un événement à part : elle aura ses propres suites.
         if let Some((a, x, chef, ennemi, _)) = traitre {
             let sm = self.decideur(gc[0]).and_then(|z| self.personnes[z].maison).filter(|&z| z != a);

@@ -4,6 +4,7 @@ mod fiancailles;
 mod genese;
 mod intrigue;
 mod haut_siege;
+mod liens;
 mod magie;
 mod pouvoir;
 mod renom;
@@ -47,6 +48,12 @@ impl Monde {
             met(il, self.il(p).into());
             met(il2, if self.femme(p) { "Elle" } else { "Il" }.into());
             met(e, self.e(p).into());
+        }
+        if let (Some(a), Some(b)) = (s.a, s.b) {
+            let elles = self.femme(a) && self.femme(b);
+            met("ils", if elles { "elles" } else { "ils" }.into());
+            met("Ils", if elles { "Elles" } else { "Ils" }.into());
+            met("es", if elles { "es" } else { "s" }.into());
         }
         if let Some(l) = s.l {
             met("l", tl(l));
@@ -100,6 +107,7 @@ impl Monde {
         self.suivre_promesses();
         self.mariages();
         self.amours();
+        self.vie_des_liens();
         self.intrigues();
         self.regler_successions();
         self.colporter();

@@ -149,6 +149,16 @@ impl Renom {
     }
 }
 
+/// Un ami, ou un rival. Le lien existe toujours des deux côtés.
+#[derive(Clone)]
+pub struct Lien {
+    pub avec: Pid,
+    pub ami: bool,
+    /// Ce qui l'a fait naître, puis la dernière manche entre rivaux.
+    pub evt: Eid,
+    pub victoires: i32,
+}
+
 pub struct Personne {
     pub prenom: String,
     pub famille: Fid,
@@ -184,6 +194,7 @@ pub struct Personne {
     /// Les actes publics dont on se souvient, et le surnom qu'ils ont fini par donner.
     pub actes: Vec<(Renom, i32, Eid)>,
     pub renom: Option<Renom>,
+    pub liens: Vec<Lien>,
     pub evts: Vec<Eid>,
     pub derniere_action: Date,
     /// Ce qu'on a appris récemment, dans l'ordre : seule matière des conversations.
@@ -273,6 +284,8 @@ pub enum Genre {
     Otage,
     Fiancailles,
     Renom,
+    Amitie,
+    Rivalite,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -547,6 +560,7 @@ impl Monde {
         let proche = self.proche(a, b);
         let mut o = match proche { 3 => 45, 2 => 25, 1 => 10, _ => 0 };
         // Les siens savent à quoi s'en tenir ; les autres écoutent ce qu'on dit.
+        if let Some(k) = pa.liens.iter().find(|k| k.avec == b) { o += if k.ami { 40 } else { -22 }; }
         if proche < 3 { o += pb.renom.map_or(0, |r| r.regard(&pa.traits)); }
         if pa.maison.is_some() && pa.maison == pb.maison {
             o += 10;

@@ -112,6 +112,7 @@ impl Monde {
         } else {
             self.reputer(g, Renom::Brave, 25, e);
             self.retenir(s, g, 22, e, "un combat loyal".into());
+            if self.alea.pct(45) { self.nouer(s, g, false, "rival_tournoi", vec![e]); }
         }
     }
 
@@ -149,7 +150,10 @@ impl Monde {
             let doux = self.personnes[h].traits.compassion + self.alea.i32(-25, 25) > 52;
             let txt = self.dire(if doux { "retour_doux" } else { "retour_dur" }, Scene { a: Some(x), b: Some(h), ..Default::default() });
             let e = self.evt(Genre::Otage, l, 34, format!("Le retour {}", dp(x)), txt, &[(Role::Acteur, x), (Role::Evoque, h)], &[e0]);
-            if doux { self.retenir(x, h, 62, e, "une enfance sous son toit".into()); } else { self.retenir(x, h, -72, e, "les années d'otage".into()); }
+            if doux { self.retenir(x, h, 62, e, "une enfance sous son toit".into());
+                let foyer = self.personnes[h].enfants.iter().copied().filter(|&c| self.vivant(c)).min_by_key(|&c| ((self.age(c) - self.age(x)).abs(), c));
+                if let Some(c) = foyer { self.nouer(x, c, true, "ami_otage", vec![e]); }
+            } else { self.retenir(x, h, -72, e, "les années d'otage".into()); }
         }
     }
 }

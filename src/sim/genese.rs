@@ -219,7 +219,7 @@ impl Monde {
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
             unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
-            croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, evts: vec![],
+            croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,
         });
         let p = self.personnes.len() - 1;

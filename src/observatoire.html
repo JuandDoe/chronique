@@ -136,9 +136,9 @@ function accueillir(s) {
   s.maisons.forEach((m, i) => { M[i] = m; });
   clair = M.map(m => nuance(m.c, 0.45));
   const neufs = [];
-  for (const [id, nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom] of s.gens) {
+  for (const [id, nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom, liens] of s.gens) {
     if (!G[id]) { G[id] = { id, evts: [], enfants: [] }; cles[id] = simple(nom); neufs.push(id); }
-    Object.assign(G[id], { nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom });
+    Object.assign(G[id], { nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom, liens });
   }
   for (const id of neufs) for (const x of new Set([G[id].pere, G[id].mere])) if (x >= 0) G[x].enfants.push(id);
   for (const [d, genre, lieu, poids, titre, texte, qui, causes] of s.evts) {
@@ -471,7 +471,8 @@ function panneau(force) {
   } else {
     const p = G[suivi], vecu = p.evts.filter(i => i < bas).reverse(), m = val(p.maison, mois), c = val(p.conj, mois), mort = p.mort !== null && p.mort <= mois, la = p.lieu[0][0] <= mois;
     const b = val(p.but, mois), nom = val(p.renom, mois), age = an((mort ? p.mort : mois) - p.ne);
-    cle = ["p", suivi, vecu.length, nom, m, c, b, mort, la, age, val(p.lieu, mois)].join();
+    const liens = mort ? [] : val(p.liens, mois) || [];
+    cle = ["p", suivi, vecu.length, nom, liens.join(":"), m, c, b, mort, la, age, val(p.lieu, mois)].join();
     if (!force && cle === dernierPanneau) return;
     const e = p.f ? "e" : "";
     const buts = { p: "Veut le pouvoir.", d: "Veut faire son devoir.", r: "Veut s'enrichir.", s: "Veut que personne ne découvre son don." };
@@ -483,6 +484,7 @@ function panneau(force) {
       fait(mort ? "Dernier lieu" : "Vit à", L[val(p.lieu, mois)].n);
       if (p.pere >= 0 || p.mere >= 0) fait("Parents", ...noms([p.pere, p.mere].filter(x => x >= 0)));
       if (c >= 0 && !mort) fait("Marié" + e + " à", lienGens(c));
+      for (const [k, ami] of [["Amis", 1], ["Rival", 0]]) { const v = liens.filter(x => x[1] === ami).map(x => x[0]); if (v.length) fait(k, ...noms(v)); }
       const enf = p.enfants.filter(x => G[x].ne <= mois); if (enf.length) fait("Enfants", ...noms(enf));
     }
     noeuds = [bouton("lien", () => suivre(null), "Revenir au monde"), el("h2", {}, p.nom + (nom ? ", dit" + e + " " + nom : "")),
