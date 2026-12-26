@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 11506628744037734601), (10, 500, 8373338821440480184), (7, 2000, 12966864276152445319)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 926872596638522627), (10, 500, 4904900988470851053), (7, 2000, 7838814920475661458)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -331,6 +331,19 @@ fn tout_ce_que_permet_le_jeu_arrive_sans_joueur() {
         " au cachot ", " échappe à {", " rachète la liberté ", " prend le maquis", " fait fortune", " apporte du grain ", "Une lettre ", " entre en apprentissage ", "Une lame pour ", " remet {", " achète un champ",
         " se fait tailler ", " entre au service ", " adoubé", " soulève les esprits ", " calme les esprits ", " appelle le feu ", " soigne {", " quitte le champ de bataille", "L'or {"] {
         assert!(titres.iter().any(|x| x.contains(t)), "en 2400 ans, jamais « {t} »");
+    }
+}
+
+/// Un village peut décliner, mais le pays ne se vide pas par endroits, et l'on se marie d'un village à l'autre.
+#[test]
+fn les_villages_gardent_du_monde() {
+    let mondes: Vec<Monde> = (1..=12).map(|g| monde(g, 200, 500)).collect();
+    let vides: usize = mondes.iter().map(|w| (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none() && w.par_lieu[l].is_empty()).count()).sum();
+    assert!(vides <= 12, "{vides} villages sans personne, en 12 mondes");
+    for w in &mondes {
+        assert!(w.vivants.len() < 650, "graine {} : {} personnes suivies au lieu de 500", w.cfg.graine, w.vivants.len());
+        let partis: Vec<Pid> = w.vivants.iter().copied().filter(|&p| w.personnes[p].venu.is_some()).collect();
+        assert!(partis.iter().any(|&p| w.evts[w.personnes[p].venu.unwrap().1].genre == Genre::Mariage) && partis.iter().any(|&p| w.evts[w.personnes[p].venu.unwrap().1].genre == Genre::Fondation));
     }
 }
 

@@ -1,6 +1,7 @@
 //! Les règles du monde, mois après mois.
 
 mod bataille;
+mod departs;
 pub(crate) mod commerce;
 mod fiancailles;
 mod genese;
@@ -121,6 +122,7 @@ impl Monde {
         self.vie_des_liens();
         self.vie_des_projets();
         if self.date.rem_euclid(12) == 3 { self.essaimer(); }
+        if self.date.rem_euclid(12) == 2 { self.repeupler(); }
         self.vie_des_hameaux();
         self.regler_successions();
         self.vie_des_marches();

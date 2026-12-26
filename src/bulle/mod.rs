@@ -361,7 +361,7 @@ impl Bulle {
 
     /// Apparaît sur la route, ou chez lui pour un nouveau-né.
     fn entrer(&mut self, p: Pid, par_la_route: bool) {
-        let c = if par_la_route { self.plan.sorties[p % self.plan.sorties.len()].1 } else { let b = self.logis(p); self.place_dans(b, p, Fait::Attend) };
+        let c = if par_la_route { let s = self.w.arrive_depuis(p, 1).map_or(p % self.plan.sorties.len(), |de| self.sortie_vers(de)); self.plan.sorties[s].1 } else { let b = self.logis(p); self.place_dans(b, p, Fait::Attend) };
         let i = self.corps.partition_point(|k| k.qui < p);
         let dedans = (!par_la_route).then(|| self.logis(p));
         // Les blessures d'hier n'ont pas disparu parce qu'on regardait ailleurs.
@@ -561,6 +561,7 @@ impl Bulle {
         };
         let mut v = vec![salut];
         if self.bande.contains(&q) { v = self.propos_de_route(q); }
+        if let Some(l) = w.arrive_depuis(q, 60) { v.push(format!("« J'ai vécu {}, avant. On s'habitue. »", pl.texte(&crate::sim::al(l), false))); }
         // On ne confie ses rancunes qu'à quelqu'un qu'on ne déteste pas.
         if w.opinion(q, self.moi) > -15 {
             if let Some(s) = x.souvenirs.iter().filter(|s| w.vivant(s.cible) && s.cible != self.moi && w.poids_actuel(s) <= -25).min_by_key(|s| w.poids_actuel(s)) {
@@ -601,6 +602,7 @@ impl Bulle {
             return v;
         }
         if let Some(m) = x.maison { v.push(format!("Maison {}{}", w.nom_maison(m), if w.maisons[m].chef == Some(q) { ", à sa tête" } else { "" })); }
+        if let Some(l) = w.arrive_depuis(q, 120) { v.push(pl.texte(&format!("Arrivé{e} {}", crate::sim::dl(l)), false)); }
         if let Some(c) = x.conjoint { v.push(format!("Marié{e} à {}", w.nom(c))); }
         if let Some(c) = self.corps_de(q) {
             if c.sante.sonne != 0 { v.push("Sans connaissance".into()); return v; }

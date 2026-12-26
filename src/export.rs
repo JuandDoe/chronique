@@ -215,6 +215,7 @@ impl<'a> Plume<'a> {
         o.push_str("## Famille\n\n");
         if let Some(m) = q.maison { let _ = writeln!(o, "- Maison : [[{}|{}]]", self.page_maison(m), w.nom_maison(m)); }
         let _ = writeln!(o, "- Vit{} : {}", if q.mort.is_some() { " (dernier lieu)" } else { "" }, self.texte(&format!("{{l:{}}}", q.lieu), true));
+        if let Some((l, e)) = q.venu { let _ = writeln!(o, "- A quitté : {}, en {}", self.texte(&format!("{{l:{l}}}"), true), an(w.evts[e].date)); }
         for (t, x) in [("Père", q.pere), ("Mère", q.mere)] { if let Some(x) = x { let _ = writeln!(o, "- {t} : {}", self.p(x)); } }
         if !q.unions.is_empty() { let _ = writeln!(o, "- Union : {}", q.unions.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
         if let Some(k) = w.promis(p) { let _ = writeln!(o, "- Promis{e} à : {}, depuis {}", self.p(if k.a == p { k.b } else { k.a }), an(w.evts[k.evt].date)); }

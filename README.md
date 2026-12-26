@@ -157,6 +157,7 @@ La même carte, dans une page à garder ou à partager. Les territoires changent
 - **Amitiés et rivalités.** Un ami apaise une rancune, plaide au procès ou sent venir le piège. Des rivaux s'affrontent sans se tuer, et finissent par s'estimer ou par s'en vouloir.
 - **Projets.** Reprendre une terre perdue, marier son enfant au Haut-Siège, venger un parent, bâtir un pont : trois étapes, des années, des échecs. Un ami aide, un rival sabote, et un héritier peut reprendre.
 - **Petites gens.** Ils apprennent un métier, achètent un champ, vendent là où le prix est haut, se battent et volent. Leur tête est mise à prix, on les jette au cachot ou ils prennent le maquis. D'autres fondent un hameau, le bâtissent et refusent un jour l'impôt. Tout ce que le jeu te permet, ils peuvent le faire sans toi.
+- **Départs.** Faute de conjoint chez soi, on épouse quelqu'un du village voisin. Les jeunes sans attache gagnent les villages qui se vident, et les familles séparées s'écrivent.
 - **Fiançailles arrangées.** Deux maisons promettent leurs héritiers encore enfants, contre une dot. Les noces n'ont lieu qu'à l'âge adulte : d'ici là, une mort, une guerre, une meilleure offre ou un refus peut tout défaire.
 - **Otages.** Après une défaite, un enfant grandit chez le vainqueur. Il en revient attaché, ou plein de haine.
 - **Magie.** Il faut deux allèles pour que le don s'éveille : il saute donc des générations. Chaque sort coûte des années de vie ou de la raison.

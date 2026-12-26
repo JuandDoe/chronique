@@ -48,7 +48,7 @@ impl Monde {
     pub(super) fn vie_des_liens(&mut self) {
         for p in self.vivants.clone() {
             if !self.adulte(p) || self.personnes[p].maison.is_none() && self.personnes[p].metier != Metier::Chevalier { continue; }
-            if self.alea.sur10k(60) {
+            if self.alea.sur10k(32) {
                 let l = self.personnes[p].lieu;
                 let q = *self.alea.choix(&self.par_lieu[l]);
                 if self.personnes[q].maison.is_some() || self.personnes[q].metier == Metier::Chevalier { self.rencontrer(p, q); }
