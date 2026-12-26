@@ -163,7 +163,7 @@ impl Monde {
         // La raison d'un mage peut céder.
         if self.personnes[p].raison < 35 && self.alea.pct(45) { return self.folie(p); }
 
-        if let Some(s) = self.pire(p) {
+        if let Some(s) = self.pire(p).filter(|s| !self.poursuit(p, s.cible)) {
             let envie = -self.poids_actuel(&s) + t.courage / 3 + t.ruse / 6 - t.compassion / 3 - t.piete / 6;
             if envie > self.alea.i32(50, 125) && self.venger(p, &s) { return true; }
         }
@@ -250,7 +250,7 @@ impl Monde {
         true
     }
 
-    fn refuser_le_duel(&mut self, p: Pid, c: Pid, motif: String, causes: Vec<Eid>) {
+    pub(super) fn refuser_le_duel(&mut self, p: Pid, c: Pid, motif: String, causes: Vec<Eid>) {
         let l = self.personnes[c].lieu;
         let t = self.dire("duel_refuse", Scene { a: Some(p), b: Some(c), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Affront, l, 16 + self.rang(p).max(self.rang(c)) * 6, format!("{} refuse le duel", tp(c)), format!("{motif} {t}"), &[(Role::Acteur, p), (Role::Acteur, c)], &causes);
@@ -260,7 +260,7 @@ impl Monde {
         for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids = x.poids * 2 / 3; }
     }
 
-    fn duel(&mut self, p: Pid, c: Pid, motif: String, mut causes: Vec<Eid>) {
+    pub(super) fn duel(&mut self, p: Pid, c: Pid, motif: String, mut causes: Vec<Eid>) {
         let l = self.personnes[c].lieu;
         let (a, b) = (self.personnes[p].traits.armes + self.alea.i32(0, 60), self.personnes[c].traits.armes + self.alea.i32(0, 60));
         let (g, v) = if a >= b { (p, c) } else { (c, p) };

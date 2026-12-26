@@ -133,6 +133,12 @@ impl Monde {
         }
     }
 
+    /// Une terre change de maison. Celle qui la perd s'en souviendra.
+    pub(super) fn ceder(&mut self, l: Lid, m: Mid, e: Eid) {
+        let avant = std::mem::replace(&mut self.lieux[l].proprietaire, m);
+        if avant != m { self.lieux[l].ancien = Some((avant, e)); }
+    }
+
     fn revolte(&mut self, l: Lid, d: Pid) {
         let m = self.lieux[l].proprietaire;
         let mut causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 60).into_iter().collect();
@@ -145,12 +151,12 @@ impl Monde {
         let voisin = self.lieux[l].voisins.iter().map(|&v| self.lieux[v].proprietaire).filter(|&x| x != m && self.active(x) && self.decideur(x).is_some()).min_by_key(|&x| (self.terres(x).len(), x));
         let gagne = !siege && self.alea.i32(0, 100) + self.personnes[q].traits.armes / 3 > 45 + self.personnes[d].traits.courage / 3;
         if let (true, Some(v)) = (gagne, voisin) {
-            self.lieux[l].proprietaire = v;
             let dv = self.decideur(v).unwrap();
             let txt = self.dire("bascule", Scene { a: Some(q), l: Some(l), mots: &[("m", tm(v)), ("n", tm(m))], ..Default::default() });
             let e = self.evt(Genre::Revolte, l, 58, format!("{} change de maître", tl(l)),
                 format!("Assez d'impôts et de ventres creux. {txt}"),
                 &[(Role::Acteur, q), (Role::Evoque, d), (Role::Evoque, dv)], &causes);
+            self.ceder(l, v, e);
             self.retenir(d, dv, -58, e, format!("la perte {}", dl(l)));
         } else {
             let mort = self.alea.pct(60);
@@ -269,7 +275,7 @@ impl Monde {
         true
     }
 
-    fn declarer(&mut self, m: Mid, n: Mid, d: Pid, enjeu: Enjeu, causes: Vec<Eid>, raison: String) {
+    pub(super) fn declarer(&mut self, m: Mid, n: Mid, d: Pid, enjeu: Enjeu, causes: Vec<Eid>, raison: String) {
         let c = self.decideur(n).unwrap();
         let (l, but) = match enjeu { Enjeu::Trone => (self.maisons[n].siege, "le Haut-Siège".to_string()), Enjeu::Terre(l) => (l, tl(l)) };
         let nom = match enjeu { Enjeu::Trone => format!("guerre du Haut-Siège de {}", an(self.date)), Enjeu::Terre(l) => format!("guerre {} de {}", dl(l), an(self.date)) };
@@ -549,6 +555,7 @@ impl Monde {
         }
         let (v, p, cv, cp) = if score > 0 { (a, d, ca, cd) } else { (d, a, cd, ca) };
         let tribut = self.payer(Bourse::Maison(p), Bourse::Maison(v), self.maisons[p].or / 2);
+        let mut cedee = None;
         let mut perte = "la défaite".to_string();
         let mut poids = 44;
         let clause = match enjeu {
@@ -559,8 +566,8 @@ impl Monde {
                 format!("Le Haut-Siège passe des {} aux {}", tm(d), tm(a))
             }
             Enjeu::Terre(t) if score > 0 && self.lieux[t].proprietaire == d && self.maisons[d].siege != t => {
-                self.lieux[t].proprietaire = a;
                 self.lieux[t].colere = 45;
+                cedee = Some(t);
                 poids = 58;
                 perte = format!("la perte {}", dl(t));
                 format!("{} passe aux {}", tl(t), tm(a))
@@ -569,6 +576,7 @@ impl Monde {
         };
         let titre = if poids == 88 { format!("{} prend le Haut-Siège", tp(cv)) } else { format!("Paix dictée par les {}", tm(v)) };
         let e = self.evt(Genre::Paix, l, poids, titre, format!("{clause}. {} s'agenouille devant {}. *({nom})*", tp(cp), tp(cv)), &[(Role::Acteur, cv), (Role::Acteur, cp)], &causes);
+        if let Some(t) = cedee { self.ceder(t, a, e); }
         if self.alea.pct(65) { self.livrer_otage(p, v, e); } else { self.promesse_de_paix(p, v, e); }
         let w = if poids == 88 { -80 } else { -52 };
         for q in self.membres(p) {

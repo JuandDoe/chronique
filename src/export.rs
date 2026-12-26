@@ -217,6 +217,7 @@ impl<'a> Plume<'a> {
                 But::Richesse => "S'enrichir.".into(), But::Survie => "Que personne ne découvre son don.".into(),
             };
             let _ = writeln!(o, "\n## Ce qui l'anime\n\n{b}");
+            if let Some(k) = w.projet_de(p) { let _ = writeln!(o, "\n{}", self.projet(k)); }
         }
         let mut evts = q.evts.clone();
         evts.sort_unstable();
@@ -257,6 +258,12 @@ impl<'a> Plume<'a> {
         }
         let _ = fin;
         o
+    }
+
+    fn projet(&self, k: &Projet) -> String {
+        let pas: String = (0..3).map(|i| if i < k.etape { '●' } else { '○' }).collect();
+        format!("**Projet** : {} depuis {}. Étapes : {pas}{}. {}", self.texte(&crate::sim::projets::intention(k.but), true), an(k.debut),
+            match k.echecs { 0 => String::new(), 1 => ", 1 échec".into(), n => format!(", {n} échecs") }, self.lien_evt(k.evt))
     }
 
     fn page_evt(&self, e: Eid) -> String {
@@ -354,6 +361,7 @@ impl<'a> Plume<'a> {
         let _ = writeln!(o, "Terre des {}. {} habitants, {} mesures de blé en réserve.{}{}\n", self.texte(&format!("{{m:{}}}", q.proprietaire), true), q.peuple, q.grenier,
             if q.mine { " On y creuse l'or." } else { "" }, if q.colere > 50 { " La colère gronde." } else { "" });
         let _ = writeln!(o, "Voisins : {}\n", q.voisins.iter().map(|&v| format!("[[{}]]", w.lieux[v].nom)).collect::<Vec<_>>().join(", "));
+        if !q.ouvrages.is_empty() { let _ = writeln!(o, "On y voit {}.\n", q.ouvrages.iter().map(|&i| crate::sim::projets::OUVRAGES[i].0).collect::<Vec<_>>().join(", ")); }
         o.push_str("## Visages\n\n");
         for &p in w.vivants.iter().filter(|&&p| w.personnes[p].lieu == l && w.age(p) >= 14) { let _ = writeln!(o, "- {}, {}", self.p(p), self.metier(p)); }
         o.push_str("\n## Histoire\n\n");
@@ -384,7 +392,7 @@ impl<'a> Plume<'a> {
             let v = &w.evts[e];
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
-                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Amitie | Genre::Rivalite => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
+                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
                 Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2
@@ -603,6 +611,11 @@ impl<'a> Plume<'a> {
         if !mortes.is_empty() { let _ = writeln!(o, "\nÉteintes : {}", mortes.join(", ")); }
         let faux = w.rumeurs.iter().filter(|r| !r.vraie).count();
         let _ = writeln!(o, "\n## En chiffres\n\n- {} guerres, {} batailles, {} trahisons\n- {} meurtres, {} duels, {} procès\n- {} fiançailles arrangées, {} encore en cours\n- {} éveils du don\n- {} rumeurs, dont {faux} fausses\n", c(Genre::Guerre), c(Genre::Bataille), c(Genre::Trahison), c(Genre::Meurtre), c(Genre::Duel), c(Genre::Proces), w.evts.iter().filter(|e| e.genre == Genre::Fiancailles && e.titre.starts_with("Fian")).count(), w.promesses.len(), c(Genre::Eveil), w.rumeurs.len());
+        if !w.projets.is_empty() {
+            o.push_str("## Projets en cours\n\n");
+            for k in &w.projets { let _ = writeln!(o, "- {} : {}", self.p(k.qui), self.projet(k).replacen("**Projet** : ", "", 1)); }
+            o.push('\n');
+        }
         o.push_str("## Comment lire\n\nSur chaque événement, « Pourquoi » remonte aux causes et « Ce qui en a découlé » descend vers les suites. Sur chaque personne, les encadrés rouges repliés contiennent ce que les autres ignorent.\n");
         o
     }

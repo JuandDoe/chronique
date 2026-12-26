@@ -80,9 +80,9 @@ impl Monde {
         let (Some(a), Some(b)) = (self.decideur(n), self.decideur(m)) else { return };
         let garde = self.opinion(roi, a) + 10 + self.alea.i32(-15, 15) >= self.opinion(roi, b);
         let (gm, pm, g, p) = if garde { (n, m, a, b) } else { (m, n, b, a) };
-        self.lieux[l].proprietaire = gm;
         let txt = self.dire("arbitrage", Scene { a: Some(roi), b: Some(g), l: Some(l), mots: &[("m", tm(gm)), ("n", tm(pm))] });
         let e = self.evt(Genre::Cour, l, 38, format!("Le Haut-Siège tranche le sort {}", dl(l)), txt, &[(Role::Acteur, roi), (Role::Acteur, g), (Role::Evoque, p)], &[]);
+        self.ceder(l, gm, e);
         self.reputer(roi, Renom::Juste, 30, e);
         self.retenir(g, roi, 36, e, "un jugement favorable".into());
         self.retenir(p, roi, -46, e, format!("le jugement {}", dl(l)));

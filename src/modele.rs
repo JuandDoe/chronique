@@ -159,6 +159,35 @@ pub struct Lien {
     pub victoires: i32,
 }
 
+/// Ce qu'on peut poursuivre pendant des années.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Dessein {
+    /// Reprendre une terre perdue par sa maison.
+    Terre(Lid),
+    /// Marier cet enfant, adulte, dans la maison qui tient le Haut-Siège.
+    HautSiege(Pid),
+    /// Venger ce parent assassiné.
+    Venger(Pid),
+    /// Bâtir ici un des `OUVRAGES`.
+    Batir(Lid, usize),
+}
+
+/// Un projet en cours. Il finit après trois étapes, trois échecs, ou quand son but disparaît.
+#[derive(Clone)]
+pub struct Projet {
+    pub qui: Pid,
+    pub maison: Option<Mid>,
+    pub but: Dessein,
+    /// Contre qui, pour une vengeance ; avec qui, pour un mariage.
+    pub cible: Option<Pid>,
+    pub etape: u8,
+    pub echecs: u8,
+    /// Le dernier pas, que le suivant citera.
+    pub evt: Eid,
+    pub debut: Date,
+    pub prochain: Date,
+}
+
 pub struct Personne {
     pub prenom: String,
     pub famille: Fid,
@@ -195,6 +224,8 @@ pub struct Personne {
     pub actes: Vec<(Renom, i32, Eid)>,
     pub renom: Option<Renom>,
     pub liens: Vec<Lien>,
+    /// Tout ce qu'on a entrepris : on ne s'y remet pas deux fois.
+    pub desseins: Vec<Dessein>,
     pub evts: Vec<Eid>,
     pub derniere_action: Date,
     /// Ce qu'on a appris récemment, dans l'ordre : seule matière des conversations.
@@ -238,6 +269,9 @@ pub struct Lieu {
     pub y: i32,
     pub voisins: Vec<Lid>,
     pub proprietaire: Mid,
+    /// La maison qui l'a perdue en dernier, et comment.
+    pub ancien: Option<(Mid, Eid)>,
+    pub ouvrages: Vec<usize>,
     pub fertilite: i32,
     /// Fertilité naturelle : une terre maudite y revient lentement.
     pub fertilite_base: i32,
@@ -286,6 +320,7 @@ pub enum Genre {
     Renom,
     Amitie,
     Rivalite,
+    Projet,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -395,6 +430,8 @@ pub struct Monde {
     pub pactes: Vec<Pacte>,
     /// Les fiançailles en cours, et elles seules.
     pub promesses: Vec<Promesse>,
+    /// Les projets en cours, un par personne au plus.
+    pub projets: Vec<Projet>,
     pub guerres: Vec<Guerre>,
     pub trone: Mid,
     /// Qui tient les sceaux du Haut-Siège, et depuis quand.

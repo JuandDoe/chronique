@@ -210,12 +210,13 @@ impl Monde {
                 return;
             }
         }
+        if self.reserve(p) { return; }
         let sexe = self.personnes[p].sexe;
         let mut meilleurs: Vec<(i32, Pid)> = vec![];
         for q in self.vivants.clone() {
             let y = &self.personnes[q];
             if y.sexe == sexe || y.conjoint.is_some() || !(18..=if self.femme(q) { 38 } else { 50 }).contains(&self.age(q))
-                || self.proche(p, q) > 0 || self.promis(q).is_some() { continue; }
+                || self.proche(p, q) > 0 || self.promis(q).is_some() || self.reserve(q) { continue; }
             let score = match y.maison {
                 Some(n) if n != m => {
                     let Some(dn) = self.decideur(n) else { continue };

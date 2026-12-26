@@ -25,6 +25,8 @@ struct Vie {
     but: Suivi<(char, Option<Pid>)>,
     renom: Suivi<Option<Renom>>,
     liens: Suivi<Vec<(Pid, bool)>>,
+    /// But, étapes franchies, échecs.
+    projet: Suivi<Option<(Dessein, u8, u8)>>,
 }
 
 #[derive(Default)]
@@ -57,6 +59,7 @@ impl Observatoire {
 
     fn regarder(&mut self, w: &Monde) {
         let d = w.date;
+        let projets: std::collections::BTreeMap<Pid, _> = w.projets.iter().map(|k| (k.qui, (k.but, k.etape, k.echecs))).collect();
         self.terres.resize_with(w.lieux.len(), Vec::new);
         let connus = self.vies.len();
         self.vies.resize_with(w.personnes.len(), Vie::default);
@@ -67,6 +70,7 @@ impl Observatoire {
             noter(&mut v.conjoint, d, q.conjoint);
             noter(&mut v.renom, d, q.renom);
             noter(&mut v.liens, d, q.liens.iter().map(|k| (k.avec, k.ami)).collect());
+            noter(&mut v.projet, d, projets.get(&p).copied());
             if w.adulte(p) {
                 noter(&mut v.but, d, match q.but {
                     But::Pouvoir => ('p', None), But::Vengeance(x) => ('v', Some(x)), But::Amour(x) => ('a', Some(x)),
@@ -118,15 +122,16 @@ impl Observatoire {
         let change = |i: usize| {
             let v = &self.vies[i];
             fn neuf<T>(s: &Suivi<T>, d: Date) -> bool { s.last().is_some_and(|x| x.0 > d) }
-            neuf(&v.lieu, depuis) || neuf(&v.maison, depuis) || neuf(&v.conjoint, depuis) || neuf(&v.but, depuis) || neuf(&v.renom, depuis) || neuf(&v.liens, depuis) || w.personnes[i].mort.is_some_and(|m| m > depuis)
+            neuf(&v.lieu, depuis) || neuf(&v.maison, depuis) || neuf(&v.conjoint, depuis) || neuf(&v.but, depuis) || neuf(&v.renom, depuis) || neuf(&v.liens, depuis) || neuf(&v.projet, depuis) || w.personnes[i].mort.is_some_and(|m| m > depuis)
         };
         let _ = write!(o, ",\"gens\":{}", liste((0..w.personnes.len()).filter(|&i| change(i)), |i| {
             let (p, v) = (&w.personnes[i], &self.vies[i]);
-            format!("[{i},{},{},{},{},{},{},{},{},{},{},{},{},{},{}]", texte(&w.nom(i)), w.femme(i) as u8, p.naissance, date(p.mort), texte(&pl.texte(&p.cause_mort, false)),
+            format!("[{i},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}]", texte(&w.nom(i)), w.femme(i) as u8, p.naissance, date(p.mort), texte(&pl.texte(&p.cause_mort, false)),
                 texte(pl.metier(i)), id(p.pere), id(p.mere), suivi(&v.lieu, |l| l.to_string()), suivi(&v.maison, |m| id(*m)), suivi(&v.conjoint, |c| id(*c)),
                 suivi(&v.but, |(k, x)| format!("[\"{k}\",{}]", id(*x))),
                 suivi(&v.renom, |r| texte(r.map_or("", |r| r.surnom(w.femme(i))))),
-                suivi(&v.liens, |k| liste(k, |(q, ami)| format!("[{q},{}]", *ami as u8))))
+                suivi(&v.liens, |k| liste(k, |(q, ami)| format!("[{q},{}]", *ami as u8))),
+                suivi(&v.projet, |k| k.map_or("0".into(), |(but, etape, echecs)| format!("[{},{etape},{echecs}]", texte(&crate::export::majuscule(&pl.texte(&crate::sim::projets::intention(but), false)))))))
         }));
         let _ = write!(o, ",\"evts\":{}", liste(deja..w.evts.len(), |i| {
             let e = &w.evts[i];

@@ -9,7 +9,7 @@ pub fn creer(cfg: Config) -> Monde {
         verbe: Alea::new(cfg.graine ^ 0x7E47E5), dits: Default::default(), nb_maisons: 5,
         cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
-        maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![], promesses: vec![],
+        maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![], promesses: vec![], projets: vec![],
         guerres: vec![], trone: 0, senechal: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],
     };
@@ -76,7 +76,7 @@ impl Monde {
             self.lieux.push(Lieu {
                 nom: nom.to_string(), terrain, x, y, voisins: vec![], proprietaire: 0,
                 fertilite: f, fertilite_base: f, peuple, grenier: peuple / 2, or: peuple / 4,
-                mine: false, colere: 10, malheur: None, evts: vec![],
+                mine: false, colere: 10, malheur: None, ancien: None, ouvrages: vec![], evts: vec![],
             });
         }
         for i in 0..n {
@@ -219,7 +219,7 @@ impl Monde {
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
             unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
-            croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], evts: vec![],
+            croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,
         });
         let p = self.personnes.len() - 1;

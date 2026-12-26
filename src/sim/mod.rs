@@ -7,6 +7,7 @@ mod haut_siege;
 mod liens;
 mod magie;
 mod pouvoir;
+pub(crate) mod projets;
 mod renom;
 mod vie;
 
@@ -108,6 +109,8 @@ impl Monde {
         self.mariages();
         self.amours();
         self.vie_des_liens();
+        self.vie_des_projets();
+        self.regler_successions();
         self.intrigues();
         self.regler_successions();
         self.colporter();

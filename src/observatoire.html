@@ -136,9 +136,9 @@ function accueillir(s) {
   s.maisons.forEach((m, i) => { M[i] = m; });
   clair = M.map(m => nuance(m.c, 0.45));
   const neufs = [];
-  for (const [id, nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom, liens] of s.gens) {
+  for (const [id, nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom, liens, projet] of s.gens) {
     if (!G[id]) { G[id] = { id, evts: [], enfants: [] }; cles[id] = simple(nom); neufs.push(id); }
-    Object.assign(G[id], { nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom, liens });
+    Object.assign(G[id], { nom, f, ne, mort, cause, metier, pere, mere, lieu, maison, conj, but, renom, liens, projet });
   }
   for (const id of neufs) for (const x of new Set([G[id].pere, G[id].mere])) if (x >= 0) G[x].enfants.push(id);
   for (const [d, genre, lieu, poids, titre, texte, qui, causes] of s.evts) {
@@ -458,7 +458,8 @@ function panneau(force) {
     const terres = M.map(() => 0); proprio.forEach(m => terres[m]++);
     const trone = val(D.trone, mois);
     const conflits = D.guerres.filter(g => g.d <= mois && (g.f === null || g.f > mois));
-    cle = [fil[0]?.id, trone, conflits.length, ...vives.map(m => terres[m] + ":" + chefDe(m, mois))].join();
+    const projets = G.filter(p => p.projet.length > 1 && vit(p, mois) && val(p.projet, mois)).map(p => [p, val(p.projet, mois)]).sort((a, b) => b[1][1] - a[1][1] || a[0].id - b[0].id);
+    cle = [fil[0]?.id, projets.map(x => x[0].id + ":" + x[1]).join(), trone, conflits.length, ...vives.map(m => terres[m] + ":" + chefDe(m, mois))].join();
     if (!force && cle === dernierPanneau) return;
     vives.sort((a, b) => (b === trone) - (a === trone) || terres[b] - terres[a]);
     noeuds = [el("h3", {}, "Les maisons"), ...vives.slice(0, 14).map(m => {
@@ -467,12 +468,14 @@ function panneau(force) {
         el("span", { className: "sourd" }, terres[m] + (terres[m] > 1 ? " terres" : " terre")), c === undefined ? null : lienGens(c));
     }), vives.length > 14 ? el("div", { className: "sourd" }, "et " + (vives.length - 14) + " autres") : null,
     ...(conflits.length ? [el("h3", {}, conflits.length > 1 ? "Guerres en cours" : "Guerre en cours"), ...conflits.map(g => { const c = val(g.c, mois) || g.c[0][1]; const n = v => v.map(m => M[m].n).join(", "); return el("div", {}, n(c[0]) + " contre " + n(c[1])); })] : []),
+    ...(projets.length ? [el("h3", {}, "Projets en cours"), ...projets.slice(0, 8).map(([p, k]) => el("div", { className: "projet" }, lienGens(p.id), " : " + k[0][0].toLowerCase() + k[0].slice(1) + " ", el("span", { className: "sourd" }, "●".repeat(k[1]) + "○".repeat(Math.max(0, 3 - k[1])))))] : []),
     el("h3", {}, "Ce qui vient d'arriver"), ...(fil.length ? fil.map(carteEvt) : [el("p", { className: "sourd" }, "Rien de marquant encore. Laisse filer quelques mois.")])];
   } else {
     const p = G[suivi], vecu = p.evts.filter(i => i < bas).reverse(), m = val(p.maison, mois), c = val(p.conj, mois), mort = p.mort !== null && p.mort <= mois, la = p.lieu[0][0] <= mois;
     const b = val(p.but, mois), nom = val(p.renom, mois), age = an((mort ? p.mort : mois) - p.ne);
+    const projet = mort ? 0 : val(p.projet, mois);
     const liens = mort ? [] : val(p.liens, mois) || [];
-    cle = ["p", suivi, vecu.length, nom, liens.join(":"), m, c, b, mort, la, age, val(p.lieu, mois)].join();
+    cle = ["p", suivi, vecu.length, nom, liens.join(":"), projet, m, c, b, mort, la, age, val(p.lieu, mois)].join();
     if (!force && cle === dernierPanneau) return;
     const e = p.f ? "e" : "";
     const buts = { p: "Veut le pouvoir.", d: "Veut faire son devoir.", r: "Veut s'enrichir.", s: "Veut que personne ne découvre son don." };
@@ -485,6 +488,7 @@ function panneau(force) {
       if (p.pere >= 0 || p.mere >= 0) fait("Parents", ...noms([p.pere, p.mere].filter(x => x >= 0)));
       if (c >= 0 && !mort) fait("Marié" + e + " à", lienGens(c));
       for (const [k, ami] of [["Amis", 1], ["Rival", 0]]) { const v = liens.filter(x => x[1] === ami).map(x => x[0]); if (v.length) fait(k, ...noms(v)); }
+      if (projet) fait("Projet", projet[0] + " ", el("span", { title: projet[1] + " étape(s) sur 3" }, "●".repeat(projet[1]) + "○".repeat(Math.max(0, 3 - projet[1]))), projet[2] ? ", " + projet[2] + (projet[2] > 1 ? " échecs" : " échec") : "");
       const enf = p.enfants.filter(x => G[x].ne <= mois); if (enf.length) fait("Enfants", ...noms(enf));
     }
     noeuds = [bouton("lien", () => suivre(null), "Revenir au monde"), el("h2", {}, p.nom + (nom ? ", dit" + e + " " + nom : "")),
