@@ -1,0 +1,5 @@
+{
+  "ltex.enabled": false,
+  "files.watcherExclude": { "**/monde-*/**": true, "**/target/**": true },
+  "search.exclude": { "**/monde-*": true, "**/observatoire-*.html": true }
+}
