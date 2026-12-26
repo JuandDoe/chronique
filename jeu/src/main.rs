@@ -353,7 +353,12 @@ fn decouvrir(p: Res<Partie>, mut toits: Query<(&Toit, &mut Visibility), Without<
 /// La mule regarde vers nous, et n'arrive jamais tout à fait.
 fn mener(p: Res<Partie>, temps: Res<Time>, mut mule: Single<(&mut Transform, &mut Visibility), With<Mule>>, mut ballots: Query<&mut Visibility, (With<Ballots>, Without<Mule>)>) {
     let Some((x, y)) = p.b.commerce.ou_est_la_mule() else { *mule.1 = Visibility::Hidden; return };
-    let (la, cachee) = (ecran(x, y), *mule.1 == Visibility::Hidden);
+    let (mut la, cachee) = (ecran(x, y), *mule.1 == Visibility::Hidden);
+    // À l'arrêt, elle se tient à côté, pas sur nos pieds.
+    if let Some(c) = p.b.corps_de(p.b.moi) {
+        let (moi, pres) = (ecran(c.x, c.y), 1.3 * METRE);
+        if la.distance(moi) < pres { la = moi + (la - moi).try_normalize().unwrap_or(Vec2::new(0.9, -0.44)) * pres; }
+    }
     let t = &mut mule.0;
     let ici = t.translation.truncate();
     let loin = ici.distance(la) > 6.0 * METRE || cachee;
