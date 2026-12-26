@@ -1,3 +1,5 @@
+//! La création du monde, et l'arrivée du joueur.
+
 use super::*;
 use crate::alea::Alea;
 use crate::noms;

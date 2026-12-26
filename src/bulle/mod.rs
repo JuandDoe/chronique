@@ -138,6 +138,7 @@ pub struct Corps {
     combat: Combat,
 }
 
+/// Un lieu, ceux qui s'y trouvent, et le monde entier derrière.
 pub struct Bulle {
     pub w: Monde,
     /// Le village où l'on est, ou le dernier traversé.
@@ -337,6 +338,7 @@ impl Bulle {
     fn indice(&self, p: Pid) -> Option<usize> { self.corps.binary_search_by_key(&p, |c| c.qui).ok() }
     fn noter(&mut self, t: String) { self.journal.push((self.tic, t)); }
 
+    /// La seule porte d'entrée du joueur : l'ordre est noté avec son tic, puis suivi.
     pub fn ordonner(&mut self, o: Ordre) {
         self.ordres.push((self.tic, o));
         if o == Ordre::Renaitre && !self.w.vivant(self.moi) {
@@ -382,6 +384,7 @@ impl Bulle {
         }
     }
 
+    /// Un vingtième de seconde.
     pub fn tic(&mut self) {
         self.tic += 1;
         if self.tic % JOUR == 3 * HEURE { self.mois(); }

@@ -13,6 +13,7 @@ const SEUIL_PAGE: i32 = 20;
 /// Chemin relatif au dossier du monde, et contenu.
 pub type Pages = BTreeMap<String, String>;
 
+/// Ce qui transforme les jetons d'un texte en noms, avec ou sans liens.
 pub struct Plume<'a> {
     w: &'a Monde,
     index: std::cell::OnceCell<Index>,

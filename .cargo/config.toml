@@ -1,0 +1,3 @@
+[alias]
+# Le wiki du projet, règles internes comprises, dans le navigateur.
+wiki = "doc --no-deps --document-private-items --open"

@@ -1,6 +1,6 @@
 # Chronique
 
-Un monde médiéval avec magie qui vit tout seul, en Rust, et se raconte dans un dossier markdown ouvert avec Obsidian. Le [README](README.md) décrit l'usage ; ce fichier dit comment travailler sur le code.
+Un monde médiéval avec magie qui vit tout seul, en Rust, et se raconte dans un dossier markdown ouvert avec Obsidian. Le [README](README.md) dit comment lancer, le wiki (`cargo wiki`) comment jouer et comment ça marche ; ce fichier dit comment travailler sur le code.
 
 Parle français avec l'utilisateur. Donne des commandes complètes à copier (Linux) et explique Git et GitHub simplement.
 
@@ -78,12 +78,14 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/observatoire.rs`, `.html` | la carte : `.rs` note ce qui change chaque mois, `.html` l'affiche, en direct ou dans un fichier |
 | `src/serveur.rs` | le serveur local de la carte en direct ; `Jeu`, dans `main.rs`, lui répond |
 | `src/base.rs` | l'export SQLite |
+| `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
 ## Travailler
 
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
-- Une fonctionnalité et sa ligne de README vont dans le même commit. Le README reste court : on remplace plutôt qu'on n'ajoute.
+- Une fonctionnalité et sa documentation vont dans le même commit : `src/wiki/jouer.md` pour le joueur, `src/wiki/histoires.md` pour les habitants. Le README ne change que si la façon de lancer change. Partout, on remplace plutôt qu'on n'ajoute.
+- Une règle qui surprend s'explique dans une page de `src/wiki/`, avec un exemple que `cargo test` exécute. `cargo wiki` ouvre le tout.
 - Supprimer ce qui ne sert plus. Demander à l'utilisateur avant d'ajouter une dépendance.
 - Ne pas lancer `cargo fmt` : le code a un style compact, qu'il réécrirait en grande partie.
 - Pas de ligne de plus de 300 caractères, sauf dans `textes.rs`. `cargo clippy` ne doit rien signaler de nouveau.
