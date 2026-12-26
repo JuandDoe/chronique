@@ -8,6 +8,7 @@ pub mod bande;
 pub mod besoins;
 pub mod combat;
 pub mod defaites;
+pub mod foyer;
 pub mod partie;
 pub mod plan;
 mod route;
@@ -21,6 +22,7 @@ use bande::*;
 use besoins::*;
 use combat::*;
 use defaites::*;
+use foyer::*;
 use plan::*;
 use std::collections::BTreeMap;
 use visites::*;
@@ -150,6 +152,12 @@ pub struct Bulle {
     pub prime: Option<Prime>,
     /// Ce qu'on a ramassé, à vendre.
     pub sac: Vec<Objet>,
+    /// Où l'on vit, s'il y a un tel endroit.
+    pub foyer: Option<Foyer>,
+    /// La dernière soirée passée avec quelqu'un.
+    soirees: BTreeMap<Pid, Date>,
+    /// Toutes les vies jouées dans ce monde, la dernière en cours.
+    pub vies: Vec<Vie>,
     /// Ce qu'on a promis à d'autres.
     pub missions: Vec<Mission>,
     /// La maison qu'on sert, et depuis quand.
@@ -170,20 +178,23 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
+        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], foyer: None, soirees: BTreeMap::new(), vies: vec![], missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
         b.peupler();
         b.entrer(moi, true);
-        b.arriver_en_ville();
+        b.arriver_en_ville(true);
         b
     }
 
     /// Le joueur entre par la route, déjà presque au bout.
-    fn arriver_en_ville(&mut self) {
+    fn arriver_en_ville(&mut self, inconnu: bool) {
         let moi = self.moi;
+        self.vies.push(Vie { qui: moi, debut: self.w.date });
         let (i, bout) = (self.indice(moi).unwrap(), self.plan.sorties[moi % self.plan.sorties.len()].1);
         let c = (bout.0 + (CENTRE.0 - bout.0) * 3 / 5, bout.1 + (CENTRE.1 - bout.1) * 3 / 5);
         (self.corps[i].x, self.corps[i].y) = Self::repere(moi, c);
+        if !inconnu { return; }
         self.corps[i].arme = Arme::Poings;
+        (self.foyer, self.soirees) = (None, BTreeMap::new());
         self.repas = BTreeMap::from([(moi, self.tic)]);
         (self.prime, self.sac, self.comptoir, self.labeur) = (None, vec![], None, None);
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
@@ -203,13 +214,14 @@ impl Bulle {
         self.ordres.push((self.tic, o));
         if o == Ordre::Renaitre && !self.w.vivant(self.moi) {
             self.parole = None;
-            if self.succeder() { return; }
+            if self.succeder() || self.heriter() { return; }
             self.moi = self.w.incarner(self.lieu);
             self.mene = self.moi;
             // Mort en chemin, on recommence au dernier village.
             if self.route.is_some() { self.oublier_la_scene(); self.peupler(); }
             self.entrer(self.moi, true);
-            return self.arriver_en_ville();
+            self.arriver_en_ville(true);
+            return;
         }
         if self.captif.is_some() { if let Ordre::Choisir(n) = o { self.choisir(n); } return; }
         if let Ordre::Mener(q) = o { if q == self.moi || self.bande.contains(&q) { self.mene = q; self.tiennent.retain(|&p| p != q); } return; }
@@ -277,6 +289,7 @@ impl Bulle {
         self.compter_les_siens();
         self.compter_la_peine();
         self.tenir_ses_promesses();
+        self.tenir_le_foyer();
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
             if self.habite_ici(p) || self.guide(p) || !self.tranquille(i) || self.en_visite(p) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
@@ -310,6 +323,7 @@ impl Bulle {
 
     /// Une famille, un toit. Les nobles vivent au manoir.
     fn logis(&self, p: Pid) -> usize {
+        if let Some(b) = self.sous_notre_toit(p) { return b; }
         let q = &self.w.personnes[p];
         if q.maison.is_some() { if let Some(m) = self.plan.premier(Usage::Manoir) { return m; } }
         let ici = |x: &Pid| self.w.vivant(*x) && self.w.personnes[*x].lieu == self.lieu;
@@ -447,7 +461,9 @@ impl Bulle {
                 self.corps[j].mots += 1;
                 let n = self.corps[j].mots - 1;
                 let t = self.tenir_parole(q).unwrap_or_else(|| self.dire(q, n));
-                if let Some((mots, choix)) = self.demander(q, n) { return self.proposer(self.w.nom(q), format!("{t}\n{mots}"), choix); }
+                let mut demande = self.demander(q, n);
+                if let Some(v) = self.courtiser(q) { demande.get_or_insert_default().1.extend(v); }
+                if let Some((mots, choix)) = demande { return self.proposer(self.w.nom(q), format!("{t}\n{mots}"), choix); }
                 t
             }
         };

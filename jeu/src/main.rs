@@ -59,7 +59,7 @@ fn options() -> Result<Options, String> {
 }
 
 #[derive(Resource)]
-struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, photo: Option<(String, f32)> }
+struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)> }
 
 #[derive(Resource)]
 struct Formes { corps: Handle<Mesh>, tete: Handle<Mesh>, ombre: Handle<Mesh>, jambes: Handle<Mesh>, lame: Handle<Mesh>, acier: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, sang: Handle<ColorMaterial>, noir: Handle<ColorMaterial>, peaux: Vec<Handle<ColorMaterial>>, habits: HashMap<u32, Handle<ColorMaterial>>, police: Handle<Font>, maisons: Vec<Color> }
@@ -90,6 +90,22 @@ struct Lueur;
 /// Ce qui tient à l'endroit où l'on est, et disparaît quand on en change.
 #[derive(Component)]
 struct Decor;
+/// Ce qu'on lit au milieu de l'écran, le monde arrêté.
+#[derive(Clone, Copy)]
+enum Page { Aide, Vie(usize) }
+
+const TOUCHES: &str = "LES TOUCHES
+
+Clic droit : aller, parler, entrer. Un bout de route mène ailleurs.
+Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
+F : attaquer.   G : garde.   B : panser.   E : fouiller, ou équiper un des tiens.
+R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
+V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
+M : la carte.   L : le récit de ta vie.   F9 : les parties.
+Espace : pause.   1 2 3 : vitesse.   C : revenir sur toi.   Molette : zoom.
+
+Une maison vide s'achète : va frapper à sa porte.";
+
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
 
@@ -103,7 +119,7 @@ fn main() {
         .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: "Chronique".into(), resolution: (1440, 900).into(), ..default() }), ..default() }))
         .insert_resource(ClearColor(Color::srgb(0.10, 0.12, 0.09)))
         .insert_resource(Time::<Fixed>::from_hz(TICS_PAR_SECONDE as f64))
-        .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, photo: o.photo.map(|f| (f, o.apres as f32)) })
+        .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo: o.photo.map(|f| (f, o.apres as f32)) })
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
@@ -172,8 +188,8 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
     for t in b.plan.batiments.iter().filter(|t| t.usage != Usage::Atelier) {
         c.spawn((Decor, Lueur, Sprite { image: halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
-    for t in &b.plan.batiments {
-        let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Logis => continue };
+    for (n, t) in b.plan.batiments.iter().enumerate() {
+        let nom = match t.usage { Usage::Taverne => "Taverne", Usage::Forge => "Forge", Usage::Atelier => "Atelier", Usage::Chapelle => "Chapelle", Usage::Manoir => "Manoir", Usage::Logis if b.chez_nous() == Some(n) => "Chez toi", Usage::Logis if b.a_vendre(n) => "À vendre", Usage::Logis => continue };
         let z = t.zone;
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
         c.spawn((Decor, Text2d::new(nom), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.85)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.42))));
@@ -189,7 +205,7 @@ fn planter(mut c: Commands, mut p: ResMut<Partie>, f: Res<Formes>, mut images: R
 }
 
 fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut gens: Query<&mut Silhouette>) {
-    if p.pause || coffre.menu.is_some() { for mut s in &mut gens { s.avant = s.apres; } return; }
+    if p.pause || p.page.is_some() || coffre.menu.is_some() { for mut s in &mut gens { s.avant = s.apres; } return; }
     for _ in 0..VITESSES[p.vitesse] {
         p.b.tic();
         // Un coup reçu ou une visite ramène à la vitesse normale : on ne meurt pas en accéléré.
@@ -333,7 +349,7 @@ struct Survol(Option<Pid>);
 
 fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>) {
     survol.0 = None;
-    if coffre.menu.is_some() { return; }
+    if coffre.menu.is_some() || p.page.is_some() { return; }
     let Some(v) = fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok()) else { return };
     survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none())).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
@@ -351,6 +367,17 @@ fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>
 
 fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: Res<ButtonInput<KeyCode>>) {
     if coffre.menu.is_some() || coffre.vient_de_fermer { return; }
+    // Une page ouverte arrête le monde, et ne laisse passer que ses propres touches.
+    if let Some(page) = p.page {
+        if let Page::Vie(n) = page {
+            if t.just_pressed(KeyCode::ArrowLeft) { p.page = Some(Page::Vie(n.saturating_sub(1))); }
+            if t.just_pressed(KeyCode::ArrowRight) { p.page = Some(Page::Vie((n + 1).min(p.b.vies.len() - 1))); }
+        }
+        if [KeyCode::Escape, KeyCode::Space, KeyCode::KeyL, KeyCode::F1].into_iter().any(|k| t.just_pressed(k)) { p.page = None; }
+        return;
+    }
+    if t.just_pressed(KeyCode::F1) { p.page = Some(Page::Aide); return; }
+    if t.just_pressed(KeyCode::KeyL) { p.page = Some(Page::Vie(p.b.vies.len() - 1)); return; }
     if t.just_pressed(KeyCode::Space) { p.pause = !p.pause; }
     // Devant un comptoir, les chiffres choisissent ; sinon, ils règlent la vitesse.
     const CHIFFRES: [KeyCode; 9] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
@@ -389,9 +416,11 @@ fn camera(mut p: ResMut<Partie>, t: Res<ButtonInput<KeyCode>>, molette: Res<Accu
     if molette.delta.y != 0.0 { o.scale = (o.scale * 0.88f32.powf(molette.delta.y.clamp(-2.0, 2.0))).clamp(0.12, 1.3); }
     // Les touches se lisent par leur place : ZQSD sur un clavier français, WASD ailleurs.
     let axe = |a, b, c, d| (t.pressed(a) || t.pressed(b)) as i32 as f32 - (t.pressed(c) || t.pressed(d)) as i32 as f32;
-    let v = Vec2::new(axe(KeyCode::KeyD, KeyCode::ArrowRight, KeyCode::KeyA, KeyCode::ArrowLeft), axe(KeyCode::KeyW, KeyCode::ArrowUp, KeyCode::KeyS, KeyCode::ArrowDown));
+    let v = if p.page.is_some() { Vec2::ZERO } else { Vec2::new(axe(KeyCode::KeyD, KeyCode::ArrowRight, KeyCode::KeyA, KeyCode::ArrowLeft), axe(KeyCode::KeyW, KeyCode::ArrowUp, KeyCode::KeyS, KeyCode::ArrowDown)) };
     if v != Vec2::ZERO { p.suivre = false; c.translation += (v.normalize() * 900.0 * o.scale * temps.delta_secs()).extend(0.0); }
-    if p.suivre && let Some(s) = gens.iter().find(|s| s.qui == p.b.mene) { let z = c.translation.z; c.translation.smooth_nudge(&s.apres.extend(z), 4.0, temps.delta_secs()); }
+    // Celui qui est à l'intérieur n'a pas de silhouette, mais il est bien quelque part.
+    let ou = gens.iter().find(|s| s.qui == p.b.mene).map(|s| s.apres).or(p.b.corps_de(p.b.mene).map(|k| ecran(k.x, k.y)));
+    if p.suivre && let Some(v) = ou { let z = c.translation.z; c.translation.smooth_nudge(&v.extend(z), 4.0, temps.delta_secs()); }
     // On ne regarde pas au-delà du plan, tant qu'il est plus grand que la fenêtre.
     let marge = (Vec2::splat(COTE as f32 * METRE) - Vec2::new(fenetre.width(), fenetre.height()) * o.scale).max(Vec2::ZERO) / 2.0;
     let v = c.translation.truncate().clamp(-marge, marge);
@@ -410,7 +439,7 @@ fn eclairer(p: Res<Partie>, mut nuit: Single<&mut Sprite, With<Nuit>>, mut lueur
     for mut v in &mut lueurs { *v = if noir > 0.5 { Visibility::Inherited } else { Visibility::Hidden }; }
 }
 
-fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Local<Option<Option<Pid>>>, mut textes: Query<(&Ecrit, &mut Text, &ChildOf)>, mut cadres: Query<&mut Visibility>) {
+fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Local<f32>, mut vu: Local<Option<Option<Pid>>>, mut lue: Local<Option<usize>>, mut textes: Query<(&Ecrit, &mut Text, &ChildOf)>, mut cadres: Query<&mut Visibility>) {
     // La fiche se relit quatre fois par seconde, ou dès qu'on choisit quelqu'un d'autre.
     *attente -= temps.delta_secs();
     let relire = *attente <= 0.0 || *vu != Some(p.choisi);
@@ -429,7 +458,14 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
                 let promis: String = b.promesses().iter().map(|t| format!("\n— {t}")).collect();
                 format!("{}\n{h} h {m:02}   {}\n{allure}{}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
             }
-            Ecrit::Menu => coffre.menu.clone().unwrap_or_default(),
+            Ecrit::Menu => match (&coffre.menu, p.page) {
+                (Some(m), _) => m.clone(),
+                (_, Some(Page::Aide)) => TOUCHES.into(),
+                // Relu quand on tourne la page, pas à chaque image.
+                (_, Some(Page::Vie(n))) if *lue != Some(n) || t.0.is_empty() => { *lue = Some(n); format!("{}\n{}L : fermer", b.recit(n), if b.vies.len() > 1 { format!("Vie {} sur {}, flèches gauche et droite.   ", n + 1, b.vies.len()) } else { String::new() }) }
+                (_, Some(Page::Vie(_))) => continue,
+                _ => String::new(),
+            },
             Ecrit::Fiche if relire => {
                 let q = p.choisi.unwrap_or(b.mene);
                 let mut v = b.fiche(q);
@@ -443,9 +479,9 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\nClic droit : aller, parler, entrer. Clic gauche : regarder.\nF : attaquer. B : panser. E : fouiller. G : garde. R : recruter.\nV : travailler. T : laisser passer une année. Tab : toi, puis chacun des tiens. H : qu'ils attendent ou te suivent.\nM : carte du royaume. Un bout de route mène ailleurs.\nEspace : pause. 1 2 3 : vitesse. F9 : parties.", v.join("\n"))
+                format!("{}\n\nClic droit : aller, parler, entrer.   F1 : toutes les touches", v.join("\n"))
             }
-            Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nR : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => "un autre inconnu arrive".into() }),
+            Ecrit::Parole if !b.w.vivant(b.moi) => format!("{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.", b.w.nom(b.moi), b.w.e(b.moi), match b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()) { Some(q) => format!("continuer avec {}", b.w.nom(q)), None => match b.heritier() { Some(q) => format!("continuer avec {}{}", b.w.nom(q), if b.w.adulte(q) { "" } else { ", quand viendront ses dix-huit ans" }), None => "un autre inconnu arrive".into() } }),
             Ecrit::Parole if b.exigence().is_some() => {
                 let x = b.exigence().unwrap();
                 format!("{}\n{}\nP : donner {} pièce{} d'or.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, x.somme, if x.somme > 1 { "s" } else { "" }, x.secondes)

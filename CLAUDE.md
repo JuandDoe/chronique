@@ -44,6 +44,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
+| `src/bulle/foyer.rs` | la maison, les champs, le mariage, les héritiers, le récit des vies jouées |
 | `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; laisser passer le temps |
 | `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |

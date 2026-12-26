@@ -22,7 +22,8 @@ impl Objet {
 /// Ce qu'on peut choisir à un comptoir.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
-    Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre }
+    Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
+    Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid) }
 
 #[derive(Clone, Debug)]
 pub struct Choix { pub mots: String, pub prix: i64, pub(super) offre: Offre }
@@ -107,6 +108,7 @@ impl Bulle {
 
     fn ouvrir_comptoir(&mut self, b: usize) {
         let (usage, h) = (self.plan.batiments[b].usage, self.heure().0);
+        if usage == Usage::Logis { if let Some((mots, v)) = self.choix_du_logis(b) { return self.proposer("Une maison".into(), mots, v); } }
         // Celui qui est à l'intérieur tient la boutique.
         let hote = self.corps.iter().filter(|c| c.dedans == Some(b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).map(|c| c.qui).max_by_key(|&q| (matches!(self.w.personnes[q].metier, Metier::Artisan | Metier::Marchand | Metier::Pretre), q));
         let titre = match usage { Usage::Taverne => "La taverne", Usage::Forge => "La forge", Usage::Atelier => "L'atelier", Usage::Chapelle => "La chapelle", Usage::Manoir => "Le manoir", Usage::Logis => "Une maison" };
@@ -187,6 +189,7 @@ impl Bulle {
             Offre::Greffer(m) => { self.corps[i].sante.greffer(m); self.noter(format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" }).replace("une bras", "un bras")); }
             Offre::Escorter(x) => self.promettre_d_escorter(x),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
+            Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
             Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),
             Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}
             Offre::Acheter(o) => {

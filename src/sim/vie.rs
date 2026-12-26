@@ -5,7 +5,8 @@ use super::*;
 impl Monde {
     pub(super) fn mortalite(&mut self) {
         for p in self.vivants.clone() {
-            if self.joue(p) { continue; }
+            // Le joueur ne meurt pas de maladie dans son dos ; la vieillesse, elle, ne prévient personne.
+            if self.joue(p) && self.age(p) < 60 { continue; }
             let a = self.age(p) + self.personnes[p].usure;
             let risque = match a {
                 i32::MIN..=0 => 80,
@@ -103,7 +104,7 @@ impl Monde {
         let cible = self.cfg.population as i32;
         for p in self.vivants.clone() {
             if !self.femme(p) || !(18..=43).contains(&self.age(p)) || !self.vivant(p) { continue; }
-            let mari = self.personnes[p].conjoint;
+            let mari = self.personnes[p].conjoint.filter(|&h| !self.femme(h));
             let amant = self.personnes[p].amour.filter(|&a| self.vivant(a) && !self.femme(a)
                 && Some(a) != mari && self.personnes[a].amour == Some(p)
                 && self.personnes[a].lieu == self.personnes[p].lieu
@@ -152,7 +153,7 @@ impl Monde {
                 self.apprendre(reel, c, Some(p));
             }
             // Mourir en couches.
-            if self.alea.sur10k(110) {
+            if self.alea.sur10k(110) && !self.joue(p) {
                 let d = self.evt(Genre::Mort, l, if maison.is_some() { 24 } else { 5 }, format!("{} meurt en couches", tp(p)),
                     format!("{} ne survit pas à la naissance {}.", tp(p), dp(e)), &[(Role::Victime, p), (Role::Evoque, e)], &[ev]);
                 self.mourir(p, "morte en couches".into(), d);

@@ -24,7 +24,7 @@ impl Bulle {
         if x.maison.is_some() { return "« Me mettre à ton service ? Tu as de l'esprit. »".into(); }
         if w.age(q) > 60 { return "« À mon âge ? Mes jambes ne suivraient pas. »".into(); }
         if let Some(&o) = self.bande.iter().find(|&&o| w.opinion(q, o) <= -40) { return format!("« Marcher à côté {} ? Jamais. »", de(&w.nom(o))); }
-        let prix = if w.dette(q, moi).is_some() && op > 0 { 0 } else {
+        let prix = if w.dette(q, moi).is_some() && op > 0 || x.conjoint == Some(moi) { 0 } else {
             if op < -10 { return "« Avec toi ? Plutôt crever. »".into(); }
             if x.enfants.iter().any(|&e| w.vivant(e) && w.age(e) < 14) { return "« J'ai des petits à nourrir. Trouve quelqu'un d'autre. »".into(); }
             if x.traits.courage < 35 { return "« Moi ? Non. Je tiens à ma peau. »".into(); }
@@ -211,12 +211,16 @@ impl Bulle {
     pub(super) fn succeder(&mut self) -> bool {
         let Some(q) = self.bande.iter().copied().find(|&q| self.w.vivant(q) && self.indice(q).is_some()) else { return false };
         let ancien = format!("{} est mort{}", self.w.nom(self.moi), self.w.e(self.moi));
+        let famille = self.heritier().is_some_and(|h| h != q);
         let repas = self.repas.get(&q).copied().unwrap_or(self.tic);
         self.quitter_la_bande(q);
         self.w.devenir(q);
         (self.moi, self.mene) = (q, q);
         (self.captif, self.defaite, self.reveil, self.comptoir, self.labeur) = (None, None, false, None, None);
         self.repas.insert(q, repas);
+        self.vies.push(Vie { qui: q, debut: self.w.date });
+        // Le toit revient à la famille, s'il en reste une.
+        if famille { (self.foyer, self.soirees) = (None, BTreeMap::new()); }
         let t = format!("Tu es {}, maintenant. {ancien}, et tu étais là.", self.w.nom(q));
         self.noter(t);
         true

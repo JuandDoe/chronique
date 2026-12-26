@@ -62,6 +62,29 @@ impl Monde {
         if let Some(d) = self.decideur(m) { if attiser { if self.alea.pct(50) { self.retenir(d, p, -35, e, "des mots contre sa maison".into()); } } else { self.retenir(d, p, 20, e, "une révolte évitée".into()); } }
     }
 
+    // ---------- S'établir ----------
+
+    pub(crate) fn s_installer(&mut self, p: Pid, l: Lid) {
+        let t = self.dire("s_installer", Scene { a: Some(p), l: Some(l), ..Default::default() });
+        self.evt(Genre::Fondation, l, 14, format!("{} s'installe {}", tp(p), al(l)), t, &[(Role::Acteur, p)], &[]);
+    }
+    /// Une soirée entre deux adultes. Rend vrai si elle s'est bien passée.
+    pub(crate) fn passer_la_soiree(&mut self, p: Pid, q: Pid, l: Lid) -> bool {
+        let (a, b) = (self.personnes[p].traits, self.personnes[q].traits);
+        let ecart = ((a.compassion - b.compassion).abs() + (a.courage - b.courage).abs() + (a.piete - b.piete).abs()) / 6;
+        let bien = self.alea.pct(85 - ecart);
+        let t = self.dire(if bien { "soiree" } else { "soiree_ratee" }, Scene { a: Some(p), b: Some(q), l: Some(l), ..Default::default() });
+        let e = self.evt(Genre::Amour, l, 6, format!("Une soirée pour {} et {}", tp(p), tp(q)), t, &[(Role::Acteur, p), (Role::Acteur, q)], &[]);
+        self.retenir(q, p, if bien { 14 } else { 2 }, e, "une soirée à parler".into());
+        bien
+    }
+    pub(crate) fn epouser(&mut self, p: Pid, q: Pid) {
+        let causes: Vec<Eid> = self.personnes[q].souvenirs.iter().filter(|s| s.cible == p && s.poids > 0).map(|s| s.evt).collect();
+        let e = self.celebrer(p, q, None, causes);
+        self.evts[e].poids = 20;
+        self.retenir(q, p, 25, e, "un oui devant tout le village".into());
+    }
+
     pub(crate) fn servir(&mut self, p: Pid, m: Mid, l: Lid) {
         let t = self.dire("serment", Scene { a: Some(p), l: Some(l), mots: &[("m", tm(m))], ..Default::default() });
         let e = self.evt(Genre::Alliance, l, 12, format!("{} entre au service de {}", tp(p), tm(m)), t, &[(Role::Acteur, p)], &[]);

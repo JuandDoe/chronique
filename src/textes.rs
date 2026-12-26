@@ -148,6 +148,9 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "adoube" => &["Trois coups du plat de l'épée. <a>, arrivé<e> sans rien, se relève sous les vivats de <m>.", "<m> manquait de lames sûres. <a> passe la nuit en prière, et le matin dans l'armure."],
         "campagne_gagnee" => &["Pour <m>, <a> tient un pont que tout le monde croyait perdu.", "<a> remonte la ligne en criant, et la ligne suit. <m> gagne un mois."],
         "campagne_perdue" => &["<m> recule. <a> est parmi les derniers à lâcher le terrain.", "La boue, la pluie, et trop de monde en face. <a> revient, ce qui est déjà beaucoup."],
+        "s_installer" => &["<a> achète une maison vide <al>, et balaie trois ans de poussière.", "Une fumée de plus <al> : <a> a trouvé où poser son sac."],
+        "soiree" => &["<a> et <b> ont parlé jusqu'à ce que les bougies meurent.", "On a vu <a> et <b> rire <al>, un peu trop fort pour l'heure."],
+        "soiree_ratee" => &["<a> et <b> ont beaucoup parlé du temps qu'il fait.", "<b> a regardé la porte plus souvent que <a>."],
         "secours" => &[
             "<b> se vidait de son sang, <al>. <a> déchire sa chemise et serre les plaies.",
             "<a> s'agenouille près <db> et arrête le sang.",

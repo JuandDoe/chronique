@@ -314,7 +314,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (6, 15457104293373604347);
+    const TEMOIN: (u32, u64) = (7, 15457104293373604347);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -689,4 +689,83 @@ fn une_campagne_compte() {
         assert!(!e.causes.is_empty() && b.w.personnes[b.moi].or > or, "ni cause, ni solde ({avant})");
     }
     assert!(vues > 0, "aucune guerre en dix mondes");
+}
+
+/// Quelqu'un qui veut un toit, des champs, une famille, et qui a de quoi.
+fn casanier(b: &mut Bulle, t: u64) {
+    let moi = b.moi;
+    if !b.w.vivant(moi) { return b.ordonner(Ordre::Renaitre); }
+    if captif(b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() || b.corps_de(moi).unwrap().occupe() { return; }
+    if let Some(q) = b.menace() { return b.ordonner(Ordre::Attaquer(q)); }
+    if b.route.is_some() { let c = b.plan.sorties[0].1; return b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE)); }
+    let or = b.w.personnes[moi].or;
+    if let Some(c) = b.comptoir.clone() {
+        let mots = ["acheter cette maison", "acheter un champ", "en mariage", "soirée ensemble", "manger", "cuisiner", "dormir"];
+        let k = mots.iter().filter(|m| !["manger", "cuisiner"].contains(m) || b.faim(moi) > 0).find_map(|m| c.choix.iter().position(|k| k.prix <= or && k.mots.contains(m)));
+        return b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+    }
+    let h = b.heure().0;
+    if t % 1500 == 0 && (b.foyer.is_none() || b.faim(moi) > 0 || h > 20) {
+        let v: Vec<usize> = (0..b.plan.batiments.len()).filter(|&k| b.plan.batiments[k].usage == Usage::Logis).collect();
+        let k = b.foyer.and(b.chez_nous()).unwrap_or(v[(t / 1500) as usize % v.len()]);
+        return b.ordonner(Ordre::Entrer(k));
+    }
+    if t % 300 == 0 && b.w.personnes[moi].conjoint.is_none() && (9..20).contains(&h) {
+        let libre = |p: Pid| p != moi && b.w.adulte(p) && b.w.personnes[p].conjoint.is_none() && b.w.personnes[p].maison.is_none() && b.w.femme(p) != b.w.femme(moi) && b.w.opinion(p, moi) > -5 && b.w.age(p) < 38;
+        if let Some(q) = b.corps.iter().filter(|c| c.dedans.is_none() && libre(c.qui)).map(|c| c.qui).max_by_key(|&q| (b.w.opinion(q, moi), (q as u64 * 7 + t / 3000) % 13)) { b.ordonner(Ordre::Parler(q)); }
+    }
+}
+
+#[test]
+fn on_fonde_un_foyer_et_il_continue() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let jouer = |jours: u64| {
+            let w = monde(g, 40);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            // De quoi s'établir, pris au village : l'or ne naît pas ici.
+            b.w.personnes[b.moi].or += 100;
+            b.w.lieux[l].or -= 100;
+            let mut n = [0u32; 5];
+            let mut t = 0;
+            while t < JOUR * jours {
+                if t % 100 == 0 { casanier(&mut b, t); }
+                b.tic();
+                t += 1;
+            }
+            let x = &b.w.personnes[b.moi];
+            n[0] = b.foyer.is_some() as u32;
+            n[1] = b.foyer.is_some_and(|f| f.terres > 0) as u32;
+            n[2] = x.conjoint.is_some() as u32;
+            // Des années passent, la famille grandit.
+            b.w.avancer(12 * 8);
+            let x = &b.w.personnes[b.moi];
+            n[3] = x.enfants.len() as u32;
+            if let Some(&u) = x.unions.first() { let e = b.w.evts.iter().find(|e| e.genre == Genre::Mariage && e.acteurs.iter().any(|a| a.1 == u) && e.acteurs.iter().any(|a| a.1 == b.moi)).unwrap(); for p in [b.moi, u] { assert!(e.date - b.w.personnes[p].naissance >= 18 * 12, "graine {g} : marié trop jeune"); } }
+            let (heritier, foyer) = (b.heritier(), b.foyer.map(|f| (f.lieu, f.terres)));
+            // Le grand âge finit par l'emporter.
+            b.w.personnes[b.moi].naissance -= 70 * 12;
+            for _ in 0..200 { if b.w.vivant(b.moi) { b.w.avancer(1); } }
+            assert!(!b.w.vivant(b.moi), "graine {g} : le joueur ne vieillit pas");
+            let heritier = b.heritier().or(heritier);
+            b.ordonner(Ordre::Renaitre);
+            if b.w.vivant(heritier.unwrap_or(0)) && heritier.is_some() && b.bande.is_empty() && b.moi == heritier.unwrap() {
+                n[4] = 1;
+                assert!(b.w.adulte(b.moi), "graine {g} : on ne joue pas un enfant");
+                assert_eq!(b.foyer.map(|f| (f.lieu, f.terres)), foyer, "graine {g} : le toit se transmet");
+            }
+            for _ in 0..JOUR { b.tic(); }
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe, "graine {g} : l'or");
+            assert!(b.vies.len() >= 2);
+            for v in 0..b.vies.len() { let r = b.recit(v); assert!(r.starts_with("LA VIE") && !r.contains('{') && !r.contains('<'), "graine {g} : {r}"); }
+            (n, b.recit(0), empreinte(&b.w))
+        };
+        let a = jouer(20);
+        if g == 1 { assert_eq!(a.2, jouer(20).2, "mêmes ordres, même famille"); }
+        a
+    })).collect();
+    let mut s = [0; 5];
+    for (g, f) in fils.into_iter().enumerate() { let (n, r, _) = f.join().unwrap(); for i in 0..5 { s[i] += n[i]; } if g < 3 { eprintln!("graine {} {n:?}\n{r}", g + 1); } }
+    eprintln!("graines : maisons, terres, mariages, enfants, héritages : {s:?}");
+    assert!(s.iter().all(|&n| n > 0));
 }
