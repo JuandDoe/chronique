@@ -13,7 +13,7 @@ impl Monde {
     }
 
     /// Un acte public compte. À force, il donne un nom.
-    pub(super) fn reputer(&mut self, p: Pid, r: Renom, points: i32, acte: Eid) {
+    pub(crate) fn reputer(&mut self, p: Pid, r: Renom, points: i32, acte: Eid) {
         if !self.vivant(p) || !self.adulte(p) { return; }
         self.personnes[p].actes.push((r, points, acte));
         let ancien = self.personnes[p].renom;

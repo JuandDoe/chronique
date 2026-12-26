@@ -38,7 +38,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/projets.rs` | les projets de plusieurs années et leurs étapes |
 | `src/sim/intrigue.rs` | rumeurs, vengeances, meurtres, procès, chantages |
 | `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
-| `src/sim/haut_siege.rs` | charges, arbitrages, tournois, otages |
+| `src/sim/haut_siege.rs` | charges, arbitrages, otages |
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
 | `src/bulle/affaires.rs`, `src/sim/affaires.rs` | lettres, vengeances confiées, secrets, serments : la scène, et ce que la chronique en retient |
@@ -52,6 +52,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/coups_bas.rs`, `src/sim/coups_bas.rs` | poison, corps maquillés, innocents accusés, mensonges (`Mystere`, `Rumeur.eventee`) ; la vérité qui ressort |
 | `src/bulle/hors_la_loi.rs`, `src/sim/hors_la_loi.rs` | détrousser, forcer une porte, le camp ; têtes à prix, geôles, bandes, chasseurs de primes |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
+| `src/bulle/duels.rs`, `src/sim/duels.rs` | le gant, le premier sang, la mort dans les règles ; les tournois (`Tournoi`), la triche, les paris |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |
 | `src/bulle/betes.rs`, `src/sim/betes.rs`, `jeu/src/betes.rs` | loups et ours : les mêmes meutes dans la chronique, dans la bulle et à l'écran |

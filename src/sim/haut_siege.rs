@@ -1,4 +1,4 @@
-//! La vie du Haut-Siège : charges, impôts, arbitrages, tournois et otages. La politique sans le sang, ou presque.
+//! La vie du Haut-Siège : charges, impôts, arbitrages et otages. La politique sans le sang, ou presque.
 
 use super::*;
 
@@ -17,7 +17,7 @@ impl Monde {
         let mut x = self.alea.i32(0, poids.iter().sum::<i32>() - 1);
         for (i, p) in poids.into_iter().enumerate() {
             if x < p {
-                match i { 0 => self.nommer_senechal(roi), 1 => self.impot_nouveau(roi), 2 => self.arbitrer(roi), _ => self.tournoi(roi) }
+                match i { 0 => self.nommer_senechal(roi), 1 => self.impot_nouveau(roi), 2 => self.arbitrer(roi), _ => self.annoncer_un_tournoi(roi) }
                 return;
             }
             x -= p;
@@ -87,33 +87,6 @@ impl Monde {
         self.retenir(g, roi, 36, e, "un jugement favorable".into());
         self.retenir(p, roi, -46, e, format!("le jugement {}", dl(l)));
         self.retenir(p, g, -48, e, format!("la dispute {}", dl(l)));
-    }
-
-    fn tournoi(&mut self, roi: Pid) {
-        let l = self.maisons[self.trone].siege;
-        let mut joutes: Vec<(i32, Pid)> = vec![];
-        for p in self.nobles() {
-            if (18..52).contains(&self.age(p)) && self.personnes[p].traits.armes > 40 { let s = self.personnes[p].traits.armes + self.alea.i32(0, 50); joutes.push((s, p)); }
-        }
-        joutes.sort_unstable_by(|a, b| b.cmp(a));
-        let [(_, g), (_, s), ..] = joutes[..] else { return };
-        self.payer(Bourse::Maison(self.trone), Bourse::Personne(g), 12);
-        let mut txt = self.dire("tournoi", Scene { a: Some(roi), b: Some(g), l: Some(l), ..Default::default() });
-        let mortel = self.alea.pct(12) && s != roi;
-        if mortel { txt.push_str(&format!(" En finale, la lance éclate, et {} ne se relève pas.", tp(s))); }
-        let e = self.evt(Genre::Cour, l, if mortel { 44 } else { 24 }, format!("Tournoi {}", al(l)), txt, &[(Role::Acteur, roi), (Role::Acteur, g), (Role::Evoque, s)], &[]);
-        if mortel {
-            for q in self.parente(s) {
-                let w = match self.proche(q, s) { 3 => -52, 2 => -36, _ => continue };
-                self.retenir(q, g, w, e, format!("la mort {} au tournoi", dp(s)));
-            }
-            let c = self.accorder(s, "tué");
-            self.mourir(s, format!("{c} dans un tournoi"), e);
-        } else {
-            self.reputer(g, Renom::Brave, 25, e);
-            self.retenir(s, g, 22, e, "un combat loyal".into());
-            if self.alea.pct(45) { self.nouer(s, g, false, "rival_tournoi", vec![e]); }
-        }
     }
 
     // ---------- Otages ----------

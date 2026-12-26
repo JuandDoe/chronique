@@ -133,7 +133,7 @@ impl Bulle {
     /// Un mage qui se bat finit par s'en servir, surtout s'il n'a plus rien à cacher.
     pub(super) fn tenter_le_don(&mut self, i: usize) {
         let (a, Some(q)) = (self.corps[i].qui, self.corps[i].combat.contre) else { return };
-        if !self.mage(a) || a == self.moi || !self.w.adulte(a) || self.w.personnes[a].raison < 25 || self.sonne(i) { return; }
+        if !self.mage(a) || a == self.moi || self.en_lice() || !self.w.adulte(a) || self.w.personnes[a].raison < 25 || self.sonne(i) { return; }
         let connu = self.w.personnes[a].don == Don::Connu;
         if !connu && !self.corps[i].sante.mal_en_point() || !self.alea.pct(if connu { 7 } else { 12 }) { return; }
         let Some(j) = self.indice(q).filter(|&j| self.debout(j) && self.ecart(i, self.ou(j)) <= PORTEE_DU_FEU) else { return };

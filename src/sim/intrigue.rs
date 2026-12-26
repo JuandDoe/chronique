@@ -198,7 +198,7 @@ impl Monde {
         if let Some(r) = accus {
             if t.honneur > 48 && t.ruse < 65 && self.alea.pct(60) { return self.proces(p, c, r, causes); }
         }
-        if self.joue(c) { self.aller_trouver(p, Affaire::Venger, s.evt); return true; }
+        if self.joue(c) { let a = if t.honneur > 50 && t.armes + t.courage > 105 { Affaire::Defi } else { Affaire::Venger }; self.aller_trouver(p, a, s.evt); return true; }
         // Face à face.
         if t.honneur > 50 && t.armes + t.courage > 105 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
             let tc = self.personnes[c].traits;
@@ -217,7 +217,7 @@ impl Monde {
         true
     }
 
-    fn motif_de(&mut self, p: Pid, s: &Souvenir) -> String {
+    pub(super) fn motif_de(&mut self, p: Pid, s: &Souvenir) -> String {
         let ans = (self.date - self.evts[s.evt].date) / 12;
         let mut mots = vec![("m", s.motif.clone())];
         if let Some(h) = s.herite_de {
@@ -253,44 +253,7 @@ impl Monde {
         true
     }
 
-    pub(super) fn refuser_le_duel(&mut self, p: Pid, c: Pid, motif: String, causes: Vec<Eid>) {
-        let l = self.personnes[c].lieu;
-        let t = self.dire("duel_refuse", Scene { a: Some(p), b: Some(c), l: Some(l), ..Default::default() });
-        let e = self.evt(Genre::Affront, l, 16 + self.rang(p).max(self.rang(c)) * 6, format!("{} refuse le duel", tp(c)), format!("{motif} {t}"), &[(Role::Acteur, p), (Role::Acteur, c)], &causes);
-        self.reputer(c, Renom::Lache, 75, e);
-        self.retenir(c, p, -26, e, "un défi lancé devant tous".into());
-        // La honte de l'autre console à moitié.
-        for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids /= 2; }
-    }
 
-    pub(super) fn duel(&mut self, p: Pid, c: Pid, motif: String, mut causes: Vec<Eid>) {
-        let l = self.personnes[c].lieu;
-        let (a, b) = (self.vigueur(p) + self.alea.i32(0, 60), self.vigueur(c) + self.alea.i32(0, 60));
-        let (g, v) = if a >= b { (p, c) } else { (c, p) };
-        let mortel = self.alea.pct(65);
-        causes.dedup();
-        let poids = 26 + self.rang(p).max(self.rang(c)) * 9;
-        let defi = self.dire("duel", Scene { a: Some(p), b: Some(c), l: Some(l), ..Default::default() });
-        let fin = self.dire(if mortel { "duel_mort" } else { "duel_vie" }, Scene { a: Some(g), b: Some(v), l: Some(l), ..Default::default() });
-        let e = self.evt(Genre::Duel, l, if mortel { poids } else { poids - 14 }, if mortel { format!("{} tue {} en duel", tp(g), tp(v)) } else { format!("Duel {} et {}", dp(p), dp(c)) },
-            format!("{motif} {defi} {fin}"),
-            &[(Role::Acteur, p), (Role::Acteur, c)], &causes);
-        for x in [p, c] { if x != v || !mortel { self.reputer(x, Renom::Brave, if x == p { 30 } else { 20 }, e); } }
-        if mortel {
-            for q in self.parente(v) {
-                let w = match self.proche(q, v) { 3 => -62, 2 => -42, _ => continue };
-                self.retenir(q, g, w, e, format!("la mort {} en duel", dp(v)));
-            }
-            let cs = self.accorder(v, "tué en duel");
-            self.ensanglanter(g, v, e);
-            self.mourir(v, cs, e);
-            self.prendre_sa_lame(g, v, l);
-        } else {
-            self.retenir(v, g, -30, e, "un duel perdu devant tous".into());
-            let nobles_coeurs = self.personnes[g].traits.honneur > 50 && self.personnes[v].traits.honneur > 50;
-            if self.alea.pct(50) { self.nouer(v, g, nobles_coeurs, if nobles_coeurs { "ami_duel" } else { "rival_duel" }, vec![e]); }
-        }
-    }
 
     pub(super) fn assassiner(&mut self, p: Pid, c: Pid, motif: String, causes: Vec<Eid>) -> bool {
         if self.joue(c) { self.aller_trouver(p, Affaire::Venger, causes.last().copied().unwrap_or(0)); return true; }

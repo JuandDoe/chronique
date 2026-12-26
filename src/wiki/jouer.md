@@ -41,6 +41,12 @@ Forge, soins, champs, discrétion : on progresse en le faisant, ou en payant une
 
 Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Un membre frappé une fois de trop est perdu pour de bon, à moins de t'en faire tailler un de bois ou de fer. Après ta mort, `R` te fait reprendre la vie d'un compagnon présent, d'un héritier, ou d'un autre inconnu dans le même monde.
 
+## Dans les règles
+
+Parle à quelqu'un qui a une arme et défie-le devant tous : au premier sang, pour dix pièces, ou à mort. Il peut refuser, et on en rira. Dans le cercle, personne ne s'en mêle, et tuer n'est pas un meurtre. Celui que tu tiens à tes pieds, tu peux le laisser vivre. Si c'est toi qu'on défie, ramasse le gant ou porte ta honte.
+
+Le Haut-Siège annonce ses tournois trois mois à l'avance, et toutes les tavernes en parlent. Le mois venu, inscris-toi au manoir : trois adversaires, trois touches chacun. On parie à la taverne, on paie l'écuyer d'en face si l'on n'a pas peur d'être chassé, et l'on tend la main au vaincu, ou pas. Un héritier couché dans la boue ne l'oubliera jamais.
+
 ## Perdre
 
 Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.

@@ -29,6 +29,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Etudier(Pid, Savoir), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Fiole(Option<Pid>), Verser(Pid), Maquiller(Pid), Accuser(Pid, Pid, i32), Taire, Souffler(Pid, Pid), Nommer(Pid, Pid, Pid),
+    Provoquer(Pid), Croiser(Pid, bool, i64), Ramasser(Pid, bool), Decliner, Epargner(Pid), Achever(Pid), Lice, Jouter(bool), Sortir, Saluer(Pid, Eid, bool), Parier(Pid, i64),
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
 #[derive(Clone, Debug)]
@@ -158,6 +159,9 @@ impl Bulle {
                 v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
                 v.push(("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir));
                 if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
+                let (t, paris) = self.parler_du_tournoi();
+                if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
+                v.extend(paris);
                 match self.prime {
                     Some(p) if p.faite.is_some() && p.de == self.lieu => v.push((format!("toucher ta prime : {}", pieces(p.somme)), 0, Offre::Toucher)),
                     Some(p) => { let t = Plume::new(&self.w).texte(&format!("Tu as promis de chasser les brigands de la route {}.", crate::sim::dl(p.vers)), false); mots = format!("{mots} {t}").trim().into(); }
@@ -252,6 +256,8 @@ impl Bulle {
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
             Offre::Veiller(_) | Offre::Seuil(_) | Offre::Passer => self.affronter_la_peste(k.offre),
             Offre::Fiole(_) | Offre::Verser(_) | Offre::Maquiller(_) | Offre::Accuser(..) | Offre::Taire | Offre::Souffler(..) | Offre::Nommer(..) => self.faire_un_coup_bas(k.offre, k.prix),
+            Offre::Provoquer(_) | Offre::Croiser(..) | Offre::Ramasser(..) | Offre::Decliner | Offre::Epargner(_) | Offre::Achever(_) => self.tenir_son_rang(k.offre),
+            Offre::Lice | Offre::Jouter(_) | Offre::Sortir | Offre::Saluer(..) | Offre::Parier(..) => self.tenir_son_rang(k.offre),
             Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),

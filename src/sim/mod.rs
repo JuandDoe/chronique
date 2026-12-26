@@ -3,6 +3,7 @@
 mod bataille;
 pub(crate) mod betes;
 mod departs;
+mod duels;
 mod chasse;
 mod compagnies;
 mod coups_bas;
@@ -147,6 +148,7 @@ impl Monde {
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();
+        self.vie_du_tournoi();
         self.vie_des_secrets();
         self.intrigues();
         self.regler_successions();
@@ -166,10 +168,13 @@ impl Monde {
         self.regler_successions();
         self.retours_d_otages();
         self.extinctions();
-        // Un malade meurt parfois d'autre chose.
+        // Un malade meurt parfois d'autre chose, et l'on ne cherche pas un mort.
         let mut malades = std::mem::take(&mut self.malades);
         malades.retain(|m| self.vivant(m.qui));
         self.malades = malades;
+        let mut tetes = std::mem::take(&mut self.tetes);
+        tetes.retain(|t| self.vivant(t.qui));
+        self.tetes = tetes;
     }
 
     pub(crate) fn evt(
@@ -259,7 +264,7 @@ impl Monde {
         }
     }
 
-    pub(crate) fn rang(&self, p: Pid) -> i32 {
+    pub fn rang(&self, p: Pid) -> i32 {
         match self.personnes[p].maison {
             Some(m) if self.maisons[m].chef == Some(p) => if m == self.trone { 4 } else { 3 },
             Some(_) => 2,

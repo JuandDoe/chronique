@@ -61,7 +61,7 @@ impl Bulle {
     /// Une fois par seconde : quelqu'un vient-il, et où en est-il ?
     pub(super) fn recevoir(&mut self) {
         if let Some(g) = self.groupe.take() { self.groupe = self.mener_visite(g); return; }
-        if self.route.is_some() || self.captif.is_some() { return; }
+        if self.route.is_some() || self.captif.is_some() || self.duel.is_some() || self.lice.is_some() { return; }
         let h = self.heure().0;
         let pret = self.w.vivant(self.moi) && self.indice(self.moi).is_some_and(|i| self.debout(i) && self.tranquille(i));
         if !(9..18).contains(&h) || !pret { return; }
@@ -242,6 +242,11 @@ impl Bulle {
             self.parole = Some((a, format!("« Je te dois la vie, ou presque. {don} »"), self.tic));
             self.noter(format!("{nom} est venu{} te remercier.", self.w.e(a)));
             self.corps[chef].pause = self.tic + 25 * TICS_PAR_SECONDE;
+            return self.clore(g);
+        }
+        if g.affaire == Affaire::Defi {
+            self.recevoir_le_gant(a, g.evt);
+            self.corps[chef].pause = self.tic + 30 * TICS_PAR_SECONDE;
             return self.clore(g);
         }
         // Venir menacer, c'est déjà commencer : se défendre ne sera pas un crime.

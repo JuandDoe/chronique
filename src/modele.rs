@@ -220,7 +220,13 @@ pub struct Projet {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Reprendre une lame de famille.
-    Reclamer }
+    Reclamer,
+    /// Jeter son gant.
+    Defi }
+
+/// Une lice au Haut-Siège, ouverte pendant le mois `quand`.
+#[derive(Clone, Copy, Debug)]
+pub struct Tournoi { pub lieu: Lid, pub quand: Date, pub evt: Eid }
 
 /// Une tête mise à prix.
 #[derive(Clone, Copy, Debug)]
@@ -636,6 +642,9 @@ pub struct Monde {
     pub projets: Vec<Projet>,
     pub guerres: Vec<Guerre>,
     pub trone: Mid,
+    /// Le tournoi qu'on prépare, puis celui qu'on a gagné en dernier : quand, qui, où c'est écrit.
+    pub tournoi: Option<Tournoi>,
+    pub palmares: Option<(Date, Pid, Eid)>,
     /// Qui tient les sceaux du Haut-Siège, et depuis quand.
     pub senechal: Option<(Pid, Date)>,
     /// La personne que le joueur incarne : ses choix ne se tirent pas au sort.

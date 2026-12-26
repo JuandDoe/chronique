@@ -300,7 +300,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 12773337626607184567), (10, 500, 11343195735452758949), (7, 2000, 3847606354969113464)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1864779686011816553), (10, 500, 7708886335933020360), (7, 2000, 8634751830347357926)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -567,5 +567,22 @@ fn les_secrets_finissent_par_sortir() {
     let v: Vec<[usize; 7]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     let s: [usize; 7] = v.iter().fold([0; 7], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("accidents, faux coupables, calomnies, yeux ouverts, démasqués, sang versé pour un mensonge, fièvres : {s:?} {v:?}");
+    for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
+}
+
+/// La lice vit sans joueur : on l'annonce, on y triche, on y humilie, on y parie.
+#[test]
+fn la_lice_a_ses_tricheurs() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        w.avancer(2400);
+        for e in w.evts.iter().filter(|e| e.titre.starts_with("Tournoi ")) { assert!(e.causes.iter().any(|&c| w.evts[c].titre.contains("On prépare un tournoi") && w.evts[c].date < e.date), "un tournoi que personne n'avait annoncé"); }
+        let n = |x: &str| w.evts.iter().filter(|e| e.titre.contains(x)).count();
+        let triches = ["sangle", "limée", "un écuyer, et"].iter().map(|x| w.evts.iter().filter(|e| e.titre.starts_with("Tournoi ") && e.texte.contains(x)).count()).sum();
+        [n("On prépare un tournoi"), n("Tournoi "), triches, n("dans la lice"), n("Un pari perdu"), w.evts.iter().filter(|e| e.genre == Genre::Duel).count()]
+    })).collect();
+    let v: Vec<[usize; 6]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [usize; 6] = v.iter().fold([0; 6], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("annoncés, tenus, triches, humiliés, paris, duels : {s:?} {v:?}");
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
 }

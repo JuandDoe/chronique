@@ -14,6 +14,7 @@ pub mod commerce;
 pub mod coups_bas;
 pub mod defaites;
 pub mod don;
+mod duels;
 pub mod foyer;
 pub mod hameau;
 pub mod metiers;
@@ -204,6 +205,14 @@ pub struct Bulle {
     /// Les fioles de poison qu'on garde sur soi, et les verres déjà servis.
     pub fioles: u8,
     verres: Vec<coups_bas::Verre>,
+    duel: Option<duels::Duel>,
+    lice: Option<duels::Lice>,
+    /// Le tournoi d'où l'on nous a chassé.
+    exclu: Option<Eid>,
+    /// Le gant jeté devant nous : par qui, pourquoi, jusqu'à quand il attend.
+    gant: Option<(Pid, Eid, u64)>,
+    /// Sur qui l'on a misé, et à combien contre un.
+    pari: Option<(Pid, i64)>,
     pub commerce: Commerce,
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
@@ -293,7 +302,7 @@ impl Bulle {
             comptoir: None,
             labeur: None,
             prime: None,
-            sac: vec![], fioles: 0, verres: vec![],
+            sac: vec![], fioles: 0, verres: vec![], duel: None, lice: None, exclu: None, gant: None, pari: None,
             commerce: Commerce::default(),
             foyer: None,
             maisonnee: Maisonnee::default(),
@@ -401,7 +410,7 @@ impl Bulle {
         self.violence();
         self.voler_droit();
         self.vivre_en_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); self.hanter(); self.attendre_l_effet(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); self.hanter(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
@@ -447,6 +456,7 @@ impl Bulle {
         self.tenir_ses_promesses();
         self.tenir_le_foyer();
         self.toucher_sa_part();
+        self.toucher_son_pari();
         self.oublier_les_cours();
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
@@ -681,6 +691,7 @@ impl Bulle {
                     self.poster(q),
                     self.parler_des_taches(q),
                     self.enseigner(q),
+                    self.provoquer(q),
                     self.verser(q),
                     self.vendre_une_fiole(q),
                     self.souffler(q),

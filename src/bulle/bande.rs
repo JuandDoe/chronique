@@ -203,6 +203,7 @@ impl Bulle {
         let Some(j) = self.indice(moi) else { return };
         let miens = self.les_miens();
         // Ils attendent le premier coup : on ne commence pas une guerre sur un malentendu.
+        if self.duel.is_some() { return; }
         let attaques: Vec<Pid> = miens.iter().filter_map(|&p| self.corps_de(p)?.combat.contre).chain(self.corps.iter().filter(|c| c.combat.contre.is_some_and(|q| self.guide(q))).map(|c| c.qui)).collect();
         let ennemis: Vec<Pid> = attaques.into_iter().filter(|&e| !self.guide(e) && miens.iter().any(|&p| self.querelle(p, e).is_some_and(|n| self.querelles[n].vue)) && self.indice(e).is_some_and(|k| self.debout(k))).collect();
         let suite: Vec<Pid> = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).collect();

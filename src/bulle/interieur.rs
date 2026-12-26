@@ -57,8 +57,9 @@ impl Bulle {
         let Some(&but) = self.corps[i].chemin.last() else { return false };
         if self.plan.sol(but) != Sol::Porte || !self.guide(self.corps[i].qui) { return false; }
         let Some(b) = self.plan.dans(but).filter(|&b| self.plan.dans(self.case(i)) != Some(b) && !self.acces(b)) else { return false };
-        self.corps[i].chemin.clear();
-        if self.corps[i].qui == self.moi { self.porte_fermee(b); }
+        // On ne poursuit pas quelqu'un à travers une porte close.
+        self.cesser(i);
+        if self.corps[i].qui == self.moi { self.interlocuteur = None; self.porte_fermee(b); }
         true
     }
 

@@ -160,7 +160,7 @@ pub(super) struct Combat {
     pub bete: Option<usize>,
     mordu: Option<(Espece, usize)>,
     /// Continue de frapper même à terre.
-    acharne: bool,
+    pub(super) acharne: bool,
     /// Le dernier tic où l'adversaire était à portée.
     pub contact: u64,
     pub fuit: u64,
@@ -364,7 +364,8 @@ impl Bulle {
         let mut n = self.alea.i32(min, max) * (70 + self.adresse(i).max(0) * 6 / 10) / 100 * cuir / 100;
         if garde { n = n * 2 / 3; }
         if surprise { n *= if arme.tranche() { 3 } else { 2 }; self.noter(format!("{} n'a rien vu venir.", self.w.nom(b))); }
-        self.blesser(i, j, m, n.max(1), arme.tranche(), inerte);
+        let lice = self.en_lice();
+        self.blesser(i, j, m, if lice { (n / 2).max(1) } else { n.max(1) }, arme.tranche() && !lice, inerte);
     }
 
     pub(super) fn membre_au_hasard(&mut self) -> Membre { match self.alea.i32(0, 99) { 0..10 => Membre::Tete, 10..40 => Membre::Torse, 40..54 => Membre::BrasG, 54..68 => Membre::BrasD, 68..84 => Membre::JambeG, _ => Membre::JambeD } }
@@ -398,6 +399,7 @@ impl Bulle {
                 self.noter(t);
             }
         }
+        if self.duellistes(a, b) { return self.compter_les_touches(a, b, n); }
         self.reagir(j, a);
     }
 
@@ -464,7 +466,7 @@ impl Bulle {
 
     /// Celui qui prend un coup rend les coups, ou s'enfuit.
     fn reagir(&mut self, j: usize, a: Pid) {
-        if self.sonne(j) { return; }
+        if self.sonne(j) || self.en_duel(self.corps[j].qui) { return; }
         let c = &self.corps[j];
         if c.qui == self.moi {
             // Sans autre ordre, on se défend.
@@ -501,7 +503,7 @@ impl Bulle {
     /// L'autre est à terre. La plupart en restent là ; la haine achève, l'avidité fouille.
     fn triompher(&mut self, i: usize, j: usize) {
         let (a, b) = (self.corps[i].qui, self.corps[j].qui);
-        if self.guide(a) { return; }
+        if self.guide(a) || self.duellistes(a, b) { return; }
         if self.vient_se_servir(a, b) { return self.entreprendre(i, Tache::Fouiller(b)); }
         let w = &self.w;
         let t = w.personnes[a].traits;
@@ -564,6 +566,7 @@ impl Bulle {
             let t = if v == self.moi { format!("Tu meurs. {mort} t'{} eu{}.", if espece == Espece::Loup { "ont" } else { "a" }, self.w.e(v)) } else { format!("{} meurt de ses morsures.", self.w.nom(v)) };
             return self.noter(t);
         };
+        if self.mourir_en_duel(v, x) { return; }
         if self.tomber_au_champ(v, x) { return; }
         let n = self.querelle(x, v).unwrap_or_else(|| { let evt = self.w.agresser(x, v); self.querelles.push(Querelle::new(self.camp(x), self.camp(v), evt)); self.querelles.len() - 1 });
         let (evt, meurtre) = (self.querelles[n].evt, self.querelles[n].a.contains(&x) || c.combat.acheve);

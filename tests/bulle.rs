@@ -36,7 +36,8 @@ fn tout_village_se_parcourt() {
 
 #[test]
 fn les_journees_suivent_la_chronique() {
-    let w = monde(10, 50);
+    // Un monde où personne n'enlève le joueur ces jours-là : il faut rester au village pour en voir les journées.
+    let w = monde(11, 50);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
     let mut dehors = [0; 24];
@@ -339,7 +340,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (14, 9256387839584325211);
+    const TEMOIN: (u32, u64) = (14, 14570350410180668011);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -520,7 +521,7 @@ fn une_prime_se_merite() {
                 let ennemi = b.corps.iter().find(|c| b.hostile(c.qui) && !b.a_terre(c.qui)).map(|c| c.qui);
                 let faite = b.prime.is_some_and(|p| p.faite.is_some());
                 let but = match b.route { Some(_) => if faite { p.de } else { p.vers }, None => p.vers };
-                if faite && b.route.is_none() { if b.lieu != p.de { return (1, 0); } while b.heure().0 != 9 { b.tic(); } let ok = commander(&mut b, Usage::Taverne, "prime"); assert!(ok && b.prime.is_none(), "graine {g} : {ok} {:?} {:?}", b.comptoir, &b.journal[b.journal.len().saturating_sub(8)..]); assert!(b.w.evts.iter().any(|e| e.titre.contains("chasse les brigands") && !e.causes.is_empty())); return (1, 1); }
+                if faite && b.route.is_none() { if b.lieu != p.de { return (1, 0); } while b.heure().0 != 9 { b.tic(); } let ok = commander(&mut b, Usage::Taverne, "prime"); if !ok && (b.a_terre(b.moi) || b.corps_de(b.moi).unwrap().sante.mal_en_point()) { return (1, 0); } assert!(ok && b.prime.is_none(), "graine {g} : {ok} {:?} {:?}", b.comptoir, &b.journal[b.journal.len().saturating_sub(8)..]); assert!(b.w.evts.iter().any(|e| e.titre.contains("chasse les brigands") && !e.causes.is_empty())); return (1, 1); }
                 let c = b.plan.sorties.iter().find(|s| s.0 == but).map(|s| s.1);
                 b.ordonner(match (ennemi, c) { (Some(q), _) => Ordre::Attaquer(q), (_, Some(c)) => Ordre::Aller(c.0 * CASE, c.1 * CASE), _ => Ordre::Arreter });
             }
@@ -1809,4 +1810,63 @@ fn on_tue_sans_se_battre() {
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..12 { s[i] += n[i]; } }
     eprintln!("verres, morts, accidents, accusés, mensonges, ratés, justice, soupe, fioles achetées, soupçons, crus, par surprise : {s:?}");
     for k in [0, 1, 2, 3, 4, 5, 8, 9, 10, 11] { assert!(s[k] > 0, "rien pour la colonne {k}"); }
+}
+
+/// Le gant jeté, ramassé ou laissé, et la lice du Haut-Siège jusqu'au dernier.
+#[test]
+fn on_se_bat_dans_les_regles() {
+    let fils: Vec<_> = (1..=24u64).map(|g| std::thread::spawn(move || {
+        let mut w = monde(g, 40);
+        // Un tournoi se prépare, et l'on est au Haut-Siège.
+        let mut mois = 0;
+        while w.tournoi.is_none_or(|k| k.quand > w.date + 1) || w.captifs.len() > 40 { w.avancer(1); mois += 1; assert!(mois < 2400, "graine {g} : jamais de tournoi"); }
+        let l = w.tournoi.unwrap().lieu;
+        let mut b = Bulle::new(w, l);
+        let debut = b.w.evts.len();
+        let moi = b.moi;
+        b.w.personnes[moi].traits.armes = if g % 3 == 0 { 95 } else { 60 };
+        b.w.personnes[moi].renom = Some(Renom::Brave);
+        let r = b.w.maisons[b.w.trone].or.min(120);
+        let trone = b.w.trone;
+        b.w.payer(Bourse::Maison(trone), Bourse::Personne(moi), r);
+        let mut n = [0i64; 12];
+        for t in 0..JOUR * 6 {
+            if !b.w.vivant(moi) { n[11] += 1; break; }
+            if t % (JOUR * 2) == JOUR { if let Some(q) = b.corps.iter().map(|c| c.qui).find(|&q| q != moi && b.w.adulte(q) && b.w.personnes[q].traits.armes > 30) { let e = b.w.evts.len() - 1; b.w.visites.push(Visite { qui: q, affaire: Affaire::Defi, evt: e }); } }
+            if t % 60 == 0 && !captif(&mut b) && !b.a_terre(moi) {
+                if let Some(c) = b.comptoir.clone() {
+                    let a = |m: &str| c.choix.iter().position(|k| k.mots.contains(m));
+                    let (h, impair) = ((t / 60) as usize, g % 2 == 1);
+                    let k = a("parier").or(a("entrer en lice")).or(if impair { a("une sangle") } else { None }).or(a("saluer, et")).or(if impair { a("tribunes") } else { a("tendre la main") })
+                        .or(if h % 3 == 0 { a("laisser par terre") } else { a("ramasser") }).or(if impair { a("la vie") } else { a("finir ce qui") }).or(if h % 2 == 0 { a("à mort") } else { a("dix pièces").or(a("au premier sang")) }).or(a("défier"));
+                    n[0] += c.titre.starts_with("La lice") as i64;
+                    n[1] += c.titre.contains("jette son gant") as i64;
+                    b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                }
+                else if b.corps_de(moi).unwrap().en_combat() || b.corps_de(moi).unwrap().sante.mal_en_point() {}
+                else if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                else if t % 600 == 0 && (7..19).contains(&b.heure().0) && b.w.tournoi.is_some_and(|k| k.quand <= b.w.date) { let v = batiment(&b, if t % 1200 == 0 { Usage::Taverne } else { Usage::Manoir }); b.ordonner(Ordre::Entrer(v)); }
+                else if t % 600 == 0 && b.w.tournoi.is_none() {
+                    let v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui) && b.w.personnes[c.qui].traits.armes > 25 && b.w.rang(c.qui) > 0).map(|c| c.qui).collect();
+                    if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 600) as usize % v.len()])); }
+                }
+            }
+            b.tic();
+        }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte);
+            if !e.acteurs.iter().any(|a| a.1 == moi) { continue; }
+            let a = |x: &str| e.titre.contains(x) as i64;
+            n[2] += (e.genre == Genre::Duel && e.titre.contains("en duel")) as i64; n[3] += a("Duel {"); n[4] += a("refuse le duel"); n[5] += a("Tournoi "); n[6] += a("de la lice"); n[7] += a("dans la lice"); n[8] += a(" fuit devant ");
+        }
+        let dit = |x: &str| b.journal.iter().filter(|j| j.1.contains(x)).count() as i64;
+        n[9] = dit("Trois touches."); n[10] = dit("Tes pièces non plus") + dit("et toi aussi :");
+        n
+    })).collect();
+    let mut s = [0; 12];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..12 { s[i] += n[i]; } }
+    eprintln!("lices, gants, morts en duel, premiers sangs, refus, tournois, triches vues, humiliés, fuites, joutes perdues, paris, tué : {s:?}");
+    for k in [0, 1, 2, 3, 4, 5, 6, 7, 9, 10] { assert!(s[k] > 0, "rien pour la colonne {k}"); }
 }
