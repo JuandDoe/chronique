@@ -119,7 +119,6 @@ footer { grid-column: 1; background: var(--fond); border-top: 1px solid var(--tr
 const D = JSON.parse(document.getElementById("donnees").textContent);
 const $ = s => document.querySelector(s);
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const TEINTES = ["#c8553d", "#3f7cac", "#d9a441", "#5a9367", "#8e6bbf", "#d17a9f", "#4bb3b0", "#a3b14b", "#b0744a", "#8a9bb0", "#e08a3c", "#6f6fd0"];
 const ECLATS = { Bataille: ["#ff6b4a", 46, "Bataille"], Meurtre: ["#ffffff", 26, "Meurtre"], Duel: ["#ffd9a0", 20, "Duel"], Magie: ["#b79cff", 34, "Magie"], Eveil: ["#b79cff", 22], Folie: ["#b79cff", 40], Revolte: ["#ffb347", 34, "Révolte"], Fiancailles: ["#f7a8c4", 18], Mariage: ["#f7a8c4", 18, "Mariage"], Trahison: ["#ff6b4a", 26], Succession: ["#e9c46a", 30] };
 const FIL = 26, GRAND = 58;
 const an = d => Math.floor(d / 12);
@@ -137,15 +136,7 @@ const val = (s, d) => s[rang(s, d)]?.[1];
 function jusque(d) { let a = 0, b = E.length; while (a < b) { const m = (a + b) >> 1; if (E[m].d <= d) a = m + 1; else b = m; } return a; }
 const vit = (p, d) => p.lieu[0][0] <= d && (p.mort === null || d < p.mort);
 
-// Chaque maison prend la teinte la moins portée par celles qui vivent en même temps qu'elle.
 const M = D.maisons;
-M.forEach((m, i) => {
-  const pris = TEINTES.map(() => 0);
-  for (let j = 0; j < i; j++) if (M[j].f === null || M[j].f > m.d) pris[M[j].k]++;
-  const moins = Math.min(...pris);
-  m.k = pris.indexOf(moins);
-  m.c = nuance(TEINTES[m.k], [0, 0.22, -0.22, 0.4, -0.38][moins % 5]);
-});
 function rvb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
 function nuance(h, x) { const c = x > 0 ? 255 : 0; return "#" + rvb(h).map(v => Math.round(v + (c - v) * Math.abs(x)).toString(16).padStart(2, "0")).join(""); }
 const clair = M.map(m => nuance(m.c, 0.45));

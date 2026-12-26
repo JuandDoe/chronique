@@ -2,7 +2,7 @@
 //!
 //! On regarde le monde chaque mois, de l'extérieur, et on ne note que ce qui change. Les règles n'en savent rien.
 
-use crate::export::Plume;
+use crate::export::{couleurs, Plume};
 use crate::modele::*;
 use crate::sim;
 use std::fmt::Write as _;
@@ -93,14 +93,15 @@ impl Observatoire {
     fn json(&self) -> String {
         let w = &self.w;
         let pl = Plume::new(w);
+        let teintes = couleurs(w);
         let id = |x: Option<usize>| x.map_or("-1".into(), |v| v.to_string());
         let date = |x: Option<Date>| x.map_or("null".into(), |v| v.to_string());
         let mut o = format!("{{\"graine\":\"{}\",\"debut\":{},\"fin\":{}", w.cfg.graine, AN_DEBUT * 12, w.date);
         let _ = write!(o, ",\"trone\":{}", suivi(&self.trone, |m| m.to_string()));
         let _ = write!(o, ",\"lieux\":{}", liste(w.lieux.iter().enumerate(), |(i, l)| format!("{{\"n\":{},\"x\":{},\"y\":{},\"t\":\"{:?}\",\"v\":{:?},\"p\":{}}}",
             texte(&l.nom), l.x, l.y, l.terrain, l.voisins, suivi(&self.terres[i], |m| m.to_string()))));
-        let _ = write!(o, ",\"maisons\":{}", liste(w.maisons.iter().enumerate(), |(i, m)| format!("{{\"n\":{},\"devise\":{},\"s\":{},\"d\":{},\"f\":{},\"chefs\":{}}}",
-            texte(w.nom_maison(i)), texte(&m.devise), m.siege, m.fondee, date(m.eteinte), liste(&m.chefs, |(p, d)| format!("[{d},{p}]")))));
+        let _ = write!(o, ",\"maisons\":{}", liste(w.maisons.iter().enumerate(), |(i, m)| format!("{{\"n\":{},\"c\":\"{}\",\"s\":{},\"d\":{},\"f\":{},\"chefs\":{}}}",
+            texte(w.nom_maison(i)), teintes[i], m.siege, m.fondee, date(m.eteinte), liste(&m.chefs, |(p, d)| format!("[{d},{p}]")))));
         let _ = write!(o, ",\"guerres\":{}", liste(w.guerres.iter().zip(&self.guerres), |(g, (camps, fin))| format!("{{\"n\":{},\"d\":{},\"f\":{},\"c\":{}}}",
             texte(&g.nom), g.debut, date(*fin), suivi(camps, |c| format!("{c:?}")))));
         // Des tableaux plutôt que des objets : il y en a des milliers.

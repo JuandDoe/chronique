@@ -485,6 +485,7 @@ impl<'a> Plume<'a> {
 
     fn carte(&self) -> String {
         let w = self.w;
+        let teintes = couleurs(w);
         let xx = w.lieux.iter().map(|l| l.x).max().unwrap() + 90;
         let y0 = w.lieux.iter().map(|l| l.y).max().unwrap() + 80;
         let mut y = y0;
@@ -496,13 +497,13 @@ impl<'a> Plume<'a> {
             let m = &w.maisons[l.proprietaire];
             let s = m.siege == i;
             let r = if s { 19 } else { 11 };
-            let _ = write!(o, "<circle cx=\"{}\" cy=\"{}\" r=\"{r}\" fill=\"{}\" stroke=\"#2b2118\" stroke-width=\"{}\"/>", l.x, l.y, m.couleur, if s { 3 } else { 1 });
+            let _ = write!(o, "<circle cx=\"{}\" cy=\"{}\" r=\"{r}\" fill=\"{}\" stroke=\"#2b2118\" stroke-width=\"{}\"/>", l.x, l.y, teintes[l.proprietaire], if s { 3 } else { 1 });
             let _ = write!(o, "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"16\" fill=\"#2b2118\">{}</text>", l.x, l.y + r + 17, l.nom);
         }
         let mut x = 30;
         for m in (0..w.maisons.len()).filter(|&m| w.active(m)) {
             let n = format!("{}{}", w.nom_maison(m), if m == w.trone { " (Haut-Siège)" } else { "" });
-            let _ = write!(o, "<circle cx=\"{}\" cy=\"{}\" r=\"8\" fill=\"{}\"/><text x=\"{}\" y=\"{}\" font-size=\"16\" fill=\"#2b2118\">{n}</text>", x, y, w.maisons[m].couleur, x + 14, y + 6);
+            let _ = write!(o, "<circle cx=\"{}\" cy=\"{}\" r=\"8\" fill=\"{}\"/><text x=\"{}\" y=\"{}\" font-size=\"16\" fill=\"#2b2118\">{n}</text>", x, y, teintes[m], x + 14, y + 6);
             x += 48 + n.chars().count() as i32 * 8;
             if x > xx - 180 { x = 30; y += 30; }
         }
@@ -603,6 +604,25 @@ impl<'a> Plume<'a> {
 }
 
 fn page_rumeur(c: Cid) -> String { format!("Rumeur {:04}", c + 1) }
+
+/// La couleur de chaque maison, la même sur toutes les cartes. Une maison prend la teinte la moins portée
+/// par celles qui vivent en même temps qu'elle, et la garde. Au-delà de douze, on éclaircit ou on fonce.
+pub fn couleurs(w: &Monde) -> Vec<String> {
+    const TEINTES: [[u8; 3]; 12] = [
+        [0xc8, 0x55, 0x3d], [0x3f, 0x7c, 0xac], [0xd9, 0xa4, 0x41], [0x5a, 0x93, 0x67], [0x8e, 0x6b, 0xbf], [0xd1, 0x7a, 0x9f],
+        [0x4b, 0xb3, 0xb0], [0xa3, 0xb1, 0x4b], [0xb0, 0x74, 0x4a], [0x8a, 0x9b, 0xb0], [0xe0, 0x8a, 0x3c], [0x6f, 0x6f, 0xd0],
+    ];
+    let mut choix: Vec<usize> = vec![];
+    w.maisons.iter().enumerate().map(|(i, m)| {
+        let mut pris = [0; TEINTES.len()];
+        for j in 0..i { if w.maisons[j].eteinte.is_none_or(|f| f > m.fondee) { pris[choix[j]] += 1; } }
+        let k = (0..TEINTES.len()).min_by_key(|&k| pris[k]).unwrap();
+        choix.push(k);
+        let nuance = [0, 22, -22, 40, -38][pris[k] % 5];
+        let [r, v, b] = TEINTES[k].map(|c| { let c = c as i32; c + (if nuance > 0 { 255 - c } else { c }) * nuance / 100 });
+        format!("#{r:02x}{v:02x}{b:02x}")
+    }).collect()
+}
 
 /// Couleurs du graphe Obsidian : un réglage de départ, que le lecteur peut ensuite changer.
 pub fn graphe() -> String {

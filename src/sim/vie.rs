@@ -514,11 +514,10 @@ impl Monde {
             if !self.maisons.iter().any(|m| m.eteinte.is_none() && m.famille == self.personnes[x].famille) { break x; }
         });
         let devises = ["Partis de rien", "Le nom se gagne", "Hier la boue", "Ce que nos mains ont pris", "Nul ne nous l'a donné"];
-        let couleurs = ["#2a9d8f", "#bc4749", "#577590", "#a98467", "#7b2cbf", "#6a994e"];
         let dv = *self.alea.choix(&devises);
-        let libre: Vec<&'static str> = couleurs.iter().copied().filter(|c| !self.maisons.iter().any(|m| m.eteinte.is_none() && m.couleur == *c)).collect();
-        let cl = if libre.is_empty() { *self.alea.choix(&couleurs) } else { *self.alea.choix(&libre) };
-        let m = self.ajouter_maison(self.personnes[p].famille, l, dv, cl);
+        // Un tirage qui ne sert plus. L'ôter décalerait tout le hasard qui suit, donc l'histoire.
+        self.alea.brut();
+        let m = self.ajouter_maison(self.personnes[p].famille, l, dv);
         let or = self.maisons[ancienne].or;
         self.payer(Bourse::Maison(ancienne), Bourse::Maison(m), or);
         for t in self.terres(ancienne) { self.lieux[t].proprietaire = m; }

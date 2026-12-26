@@ -42,7 +42,11 @@ Relancer la même commande reprend où l'on s'était arrêté, même après un `
 - **Tes notes** : écris-les dans tes propres fichiers. Le programme n'y touche pas, mais il réécrit ses pages à lui dès qu'elles changent.
 - **Changer de version** : un monde vivant ne se reprend qu'avec la version du programme qui l'a créé, car d'autres règles donneraient une autre histoire. Le programme refuse alors sans rien toucher.
 
-## L'observatoire
+## Voir la carte
+
+Dans Obsidian, la carte du monde est en haut de `Accueil.md`, et suit le temps en mode vivant. Pour la voir s'animer, il y a l'observatoire. Chaque maison porte la même couleur sur les deux.
+
+### L'observatoire
 
 ```sh
 cargo run --release -- observer --graine 10

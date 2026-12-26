@@ -95,9 +95,9 @@ impl Monde {
         }
     }
 
-    pub(super) fn ajouter_maison(&mut self, famille: Fid, siege: Lid, devise: &str, couleur: &'static str) -> Mid {
+    pub(super) fn ajouter_maison(&mut self, famille: Fid, siege: Lid, devise: &str) -> Mid {
         self.maisons.push(Maison {
-            famille, siege, devise: devise.into(), couleur, chef: None, regent: None, or: 0,
+            famille, siege, devise: devise.into(), chef: None, regent: None, or: 0,
             fondee: self.date, eteinte: None, chefs: vec![], evts: vec![], lasse_jusqua: 0,
         });
         self.par_maison.push(vec![]);
@@ -124,9 +124,9 @@ impl Monde {
         for &s in &sieges {
             let k = self.alea.entre(0, dispo.len() as i64 - 1) as usize;
             let i = dispo.remove(k);
-            let (_, devise, couleur) = noms::MAISONS[i % noms::MAISONS.len()];
+            let (_, devise) = noms::MAISONS[i % noms::MAISONS.len()];
             self.familles.push(Famille { nom: noms[i].clone(), gens: vec![] });
-            let m = self.ajouter_maison(self.familles.len() - 1, s, devise, couleur);
+            let m = self.ajouter_maison(self.familles.len() - 1, s, devise);
             self.lieux[s].proprietaire = m;
             self.lieux[s].colere = 0;
             self.maisons[m].or = self.alea.entre(250, 500);

@@ -158,7 +158,6 @@ pub struct Maison {
     pub famille: Fid,
     pub siege: Lid,
     pub devise: String,
-    pub couleur: &'static str,
     pub chef: Option<Pid>,
     pub regent: Option<Pid>,
     pub or: i64,

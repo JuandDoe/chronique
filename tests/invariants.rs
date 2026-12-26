@@ -2,7 +2,7 @@
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::Plume, modele::*, observatoire::{self, Observatoire}, sim, vivant::{empreinte, Vivant}};
+use chronique::{export::{couleurs, Plume}, modele::*, observatoire::{self, Observatoire}, sim, vivant::{empreinte, Vivant}};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -311,6 +311,11 @@ fn l_observatoire_regarde_sans_toucher() {
     assert!(o.terres.iter().any(|t| t.len() > 1), "aucune terre n'a changé de main");
     assert_eq!(o.trone.last().unwrap().1, o.w.trone);
     let page = o.page();
+    // Les deux cartes parlent des mêmes couleurs, et les maisons vivantes ne se confondent pas.
+    let (teintes, svg) = (couleurs(&o.w), Plume::new(&o.w).pages()["lieux/carte.svg"].clone());
+    let vives: Vec<&String> = (0..teintes.len()).filter(|&m| o.w.active(m)).map(|m| &teintes[m]).collect();
+    assert_eq!(vives.iter().collect::<HashSet<_>>().len(), vives.len());
+    assert!(vives.iter().all(|c| page.contains(*c) && svg.contains(*c)));
     let json = page.split_once("application/json\">").unwrap().1.split_once("</script>").unwrap().0;
     assert!(json.starts_with('{') && json.ends_with('}') && !json.contains('<') && !json.contains("{p:"), "données mal protégées");
     assert_eq!(page, Observatoire::observer(Config { graine: 10, annees: 200, population: 500 }).page());
