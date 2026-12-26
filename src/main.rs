@@ -1,6 +1,6 @@
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::Plume, modele::*, sim, vivant::Vivant};
+use chronique::{export::Plume, modele::*, observatoire::{self, Observatoire}, sim, vivant::Vivant};
 use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::sync::mpsc::{channel, RecvTimeoutError};
@@ -8,15 +8,17 @@ use std::time::{Duration, Instant};
 
 const AIDE: &str = "Usage : chronique [options]          raconte une histoire entière d'un coup
         chronique vivre [options]    fait vivre le monde en direct, ou le reprend
+        chronique observer [options] une page web : la carte qui vit et le temps qui défile
 
   --graine N        même graine, même monde (défaut : 1)
   --annees N        durée de l'histoire (défaut : 200)
   --population N    personnes suivies en même temps (défaut : 500)
-  --sortie DOSSIER  dossier à créer (défaut : monde-<graine>, ou monde-<graine>-vivant)
+  --sortie CHEMIN   où écrire (défaut : monde-<graine>, monde-<graine>-vivant
+                    ou observatoire-<graine>.html)
   --sans-fichiers   simule sans rien écrire, pour mesurer la vitesse
   --recits N        affiche N récits dans le terminal
 
-« vivre » n'accepte que --graine, --population et --sortie.";
+« vivre » n'accepte que --graine, --population et --sortie ; « observer » accepte aussi --annees.";
 
 const TOUCHES: &str = "Tape une commande, puis Entrée :
   (rien)  pause ou reprise
@@ -114,15 +116,16 @@ fn vivre(dossier: &Path, graine: u64, population: Option<usize>) {
 fn main() {
     let mut cfg = Config { graine: 1, annees: 200, population: 500 };
     let (mut sortie, mut ecrire, mut recits) = (None, true, 0usize);
-    let (mut population, mut hors_vivre) = (None, None);
+    let mut population = None;
+    let mut donnees = vec![];
     let mut a = std::env::args().skip(1).peekable();
-    let vivant = a.next_if(|x| x == "vivre").is_some();
+    let commande = a.next_if(|x| x == "vivre" || x == "observer").unwrap_or_default();
     while let Some(x) = a.next() {
         let mut val = || a.next().unwrap_or_else(|| erreur(&format!("Il manque une valeur après {x}.")));
         fn nb<T: std::str::FromStr>(s: String) -> T {
             s.parse().unwrap_or_else(|_| erreur(&format!("« {s} » n'est pas un nombre valide.")))
         }
-        if matches!(x.as_str(), "--annees" | "--recits" | "--sans-fichiers") { hors_vivre = Some(x.clone()); }
+        donnees.push(x.clone());
         match x.as_str() {
             "--graine" => cfg.graine = nb(val()),
             "--annees" => cfg.annees = nb(val()),
@@ -136,8 +139,17 @@ fn main() {
     }
     if !(1..=5000).contains(&cfg.annees) { erreur("--annees doit être entre 1 et 5000."); }
     if !(100..=200_000).contains(&cfg.population) { erreur("--population doit être entre 100 et 200000."); }
-    if vivant {
-        if let Some(x) = hors_vivre { erreur(&format!("{x} n'a pas de sens avec « vivre ».")); }
+    let hors_sujet: &[&str] = match commande.as_str() { "vivre" => &["--annees", "--recits", "--sans-fichiers"], "observer" => &["--recits", "--sans-fichiers"], _ => &[] };
+    if let Some(x) = donnees.iter().find(|x| hors_sujet.contains(&x.as_str())) { erreur(&format!("{x} n'a pas de sens avec « {commande} ».")); }
+    if commande == "observer" {
+        let f = sortie.unwrap_or_else(|| PathBuf::from(format!("observatoire-{}.html", cfg.graine)));
+        observatoire::libre(&f).unwrap_or_else(|e| stop(e));
+        let annees = cfg.annees;
+        let n = Observatoire::observer(cfg).ecrire(&f).unwrap_or_else(|e| stop(e));
+        println!("{annees} ans d'histoire dans « {} » ({:.1} Mo). Ouvre ce fichier dans ton navigateur :\n\n  xdg-open \"{}\"", f.display(), n as f32 / 1e6, f.display());
+        return;
+    }
+    if commande == "vivre" {
         vivre(&sortie.unwrap_or_else(|| PathBuf::from(format!("monde-{}-vivant", cfg.graine))), cfg.graine, population);
         return;
     }

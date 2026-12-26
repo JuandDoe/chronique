@@ -163,7 +163,7 @@ impl<'a> Plume<'a> {
         self.texte(&t, true)
     }
 
-    fn metier(&self, p: Pid) -> &'static str {
+    pub fn metier(&self, p: Pid) -> &'static str {
         let f = self.w.femme(p);
         match (self.w.personnes[p].metier, f) {
             (Metier::Noble, _) => "noble",

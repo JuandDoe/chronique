@@ -2,7 +2,7 @@
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::Plume, modele::*, sim, vivant::{empreinte, Vivant}};
+use chronique::{export::Plume, modele::*, observatoire::{self, Observatoire}, sim, vivant::{empreinte, Vivant}};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -301,4 +301,24 @@ fn le_readme_connait_toutes_les_options() {
     assert!(options.len() >= 6, "options introuvables dans l'aide");
     let oubliees: Vec<_> = options.iter().filter(|o| !readme.contains(**o)).collect();
     assert!(oubliees.is_empty(), "options absentes du README : {oubliees:?}");
+}
+
+#[test]
+fn l_observatoire_regarde_sans_toucher() {
+    let o = Observatoire::observer(Config { graine: 10, annees: 200, population: 500 });
+    assert_eq!(empreinte(&o.w), empreinte(&monde(10, 200, 500)), "observer a changé l'histoire");
+    for (l, t) in o.w.lieux.iter().zip(&o.terres) { assert_eq!(t.last().unwrap().1, l.proprietaire); }
+    assert!(o.terres.iter().any(|t| t.len() > 1), "aucune terre n'a changé de main");
+    assert_eq!(o.trone.last().unwrap().1, o.w.trone);
+    let page = o.page();
+    let json = page.split_once("application/json\">").unwrap().1.split_once("</script>").unwrap().0;
+    assert!(json.starts_with('{') && json.ends_with('}') && !json.contains('<') && !json.contains("{p:"), "données mal protégées");
+    assert_eq!(page, Observatoire::observer(Config { graine: 10, annees: 200, population: 500 }).page());
+    // On remplace un observatoire, jamais le fichier de quelqu'un d'autre.
+    let f = essai("observatoire");
+    std::fs::write(&f, "à moi").unwrap();
+    assert!(o.ecrire(&f).is_err() && std::fs::read_to_string(&f).unwrap() == "à moi");
+    std::fs::remove_file(&f).unwrap();
+    assert!(o.ecrire(&f).is_ok() && observatoire::libre(&f).is_ok() && o.ecrire(&f).is_ok());
+    std::fs::remove_file(&f).unwrap();
 }

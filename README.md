@@ -18,7 +18,7 @@ Le dossier `monde-10` apparaît. Dans Obsidian : « Ouvrir un dossier comme coff
 | `--graine N` | même graine, même monde |
 | `--annees N` | durée de l'histoire (200) |
 | `--population N` | personnes suivies en même temps (500) |
-| `--sortie DOSSIER` | où écrire ; le programme refuse d'écraser un dossier existant |
+| `--sortie CHEMIN` | où écrire ; le programme refuse d'écraser un dossier existant |
 | `--recits N` | affiche N récits dans le terminal |
 | `--sans-fichiers` | simule sans rien écrire |
 
@@ -41,6 +41,21 @@ Relancer la même commande reprend où l'on s'était arrêté, même après un `
 
 - **Tes notes** : écris-les dans tes propres fichiers. Le programme n'y touche pas, mais il réécrit ses pages à lui dès qu'elles changent.
 - **Changer de version** : un monde vivant ne se reprend qu'avec la version du programme qui l'a créé, car d'autres règles donneraient une autre histoire. Le programme refuse alors sans rien toucher.
+
+## L'observatoire
+
+```sh
+cargo run --release -- observer --graine 10
+xdg-open observatoire-10.html
+```
+
+Une page à ouvrir dans le navigateur, sans connexion : la carte vit, les territoires changent de couleur, les batailles s'allument, et le temps défile dans les deux sens.
+
+- **Suivre quelqu'un** : clique sur un point de la carte ou sur un nom, ou cherche-le. Le panneau raconte sa vie jusqu'à la date affichée.
+- **Comprendre** : clique sur un événement pour le lire et remonter à ses causes.
+- **Se déplacer** : molette pour zoomer, glisser pour bouger. Espace met en pause, `N` et `P` sautent au grand événement suivant ou précédent.
+
+`--annees`, `--population` et `--sortie` fonctionnent aussi. Relancer la commande remplace la page.
 
 ## Ce qui produit les histoires
 
