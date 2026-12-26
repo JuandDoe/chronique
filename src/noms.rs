@@ -1,3 +1,5 @@
+//! Les noms de gens, de lieux et de maisons, et de quoi en fabriquer.
+
 pub const HOMMES: &[&str] = &[
     "Aldric", "Aubin", "Baudouin", "Bertrand", "Corentin", "Eudes", "Enguerrand", "Foulques",
     "Gauvain", "Geoffroy", "Gontran", "Guilhem", "Hugues", "Isambard", "Josselin", "Lothaire",

@@ -27,7 +27,14 @@ impl Bulle {
     pub(super) fn deviner_la_ruine(&mut self) {
         let Some(r) = self.ruine() else { return };
         if !self.ruines_vues.insert(self.w.ruines[r].evt) { return; }
-        self.noter(match self.w.ruines[r].quoi { Vestige::Tertre => "À l'écart de la route, un cercle de pierres dans l'herbe haute.", Vestige::Tombeau => "Loin du chemin, quelque chose de gris entre les arbres.", Vestige::Fort(_) => "Au-dessus des fourrés, un pan de mur. Plus personne n'y allume de feu." }.into());
+        self.noter(
+            match self.w.ruines[r].quoi {
+                Vestige::Tertre => "À l'écart de la route, un cercle de pierres dans l'herbe haute.",
+                Vestige::Tombeau => "Loin du chemin, quelque chose de gris entre les arbres.",
+                Vestige::Fort(_) => "Au-dessus des fourrés, un pan de mur. Plus personne n'y allume de feu.",
+            }
+            .into(),
+        );
     }
 
     /// Une fois par seconde. Une ruine n'est pas toujours vide.

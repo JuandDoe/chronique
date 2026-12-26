@@ -11,6 +11,11 @@ description = "Vivre dans un monde de Chronique, vu de dessus"
 bevy = { version = "0.20", default-features = false, features = ["2d", "ui"] }
 chronique = { path = "..", default-features = false }
 
+[lints.clippy]
+# Un système de Bevy demande tout ce qu'il touche en argument.
+too_many_arguments = "allow"
+type_complexity = "allow"
+
 # Notre code se recompile vite, Bevy et le moteur tournent vite.
 [profile.dev]
 opt-level = 1

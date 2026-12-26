@@ -27,10 +27,10 @@ impl Monde {
             let p = (8 - plein.clamp(0, 100) * 6 / 100).max(2);
             p + if recent(Genre::Famine, 12) { 4 } else { 0 } + if self.isole(l) { 3 } else { 0 }
         } else {
-            let loin = self.lieux.iter().filter(|y| y.hameau.is_none() && y.terrain == d.pays()).map(|y| (((y.x - x.x).pow(2) + (y.y - x.y).pow(2)) as u32).isqrt() as i64).min().unwrap_or(300);
+            let loin = x.loin[d as usize].get_or_init(|| self.lieux.iter().filter(|y| y.hameau.is_none() && y.terrain == d.pays()).map(|y| (((y.x - x.x).pow(2) + (y.y - x.y).pow(2)) as u32).isqrt() as i64).min().unwrap_or(300));
             // Les saisons et les modes : chaque lieu, chaque année, un peu autrement.
             let mode = ((self.date / 12) as i64 * 7 + l as i64 * 13 + d as i64 * 5) % 5 * 5 - 10;
-            d.base() * (60 + (loin / 4).min(80) + mode) / 100
+            d.base() * (60 + (*loin / 4).min(80) + mode) / 100
         };
         if d == Denree::Fer && self.en_guerre(x.proprietaire) { p += 4; }
         if d == Denree::Sel && recent(Genre::Peste, 18) { p += 4; }
@@ -88,7 +88,25 @@ impl Monde {
             self.personnes[p].mule = true;
         }
         // Sur une route qu'on dit mauvaise, on ne part pas seul.
-        let garde = self.bande_sur(l, v).is_some().then(|| self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].maison.is_none() && self.personnes[q].traits.courage > 55 && self.vigueur(q) > 45 && self.opinion(q, p) > -10).max_by_key(|&q| (self.opinion(q, p), q))).flatten().filter(|_| self.personnes[p].or >= 15);
+        let garde = self
+            .bande_sur(l, v)
+            .is_some()
+            .then(|| {
+                self.par_lieu[l]
+                    .iter()
+                    .copied()
+                    .filter(|&q| {
+                        q != p
+                            && self.disponible(q)
+                            && self.personnes[q].maison.is_none()
+                            && self.personnes[q].traits.courage > 55
+                            && self.vigueur(q) > 45
+                            && self.opinion(q, p) > -10
+                    })
+                    .max_by_key(|&q| (self.opinion(q, p), q))
+            })
+            .flatten()
+            .filter(|_| self.personnes[p].or >= 15);
         if let Some(q) = garde { self.payer(Bourse::Personne(p), Bourse::Personne(q), 4); }
         let place = 4 + if self.personnes[p].mule { 12 } else { 0 };
         let mut n = 0;

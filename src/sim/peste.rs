@@ -118,7 +118,22 @@ impl Monde {
     /// Partir avant que cela frappe à sa porte. Certains laissent quelqu'un derrière eux, d'autres emportent le mal.
     fn fuir_la_peste(&mut self, f: Fleau) {
         let l = f.lieu;
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && !self.malade(p) && q.maison.is_none() && q.serment.is_none() && self.compagnie_de(p).is_none() && !self.est_garde(p) && !matches!(q.metier, Metier::Pretre | Metier::Chevalier) && q.traits.courage < 48 && !self.lieux[l].hameau.as_ref().is_some_and(|h| h.maitre == p) }).collect();
+        let v: Vec<Pid> = self.par_lieu[l]
+            .iter()
+            .copied()
+            .filter(|&p| {
+                let q = &self.personnes[p];
+                self.disponible(p)
+                    && !self.malade(p)
+                    && q.maison.is_none()
+                    && q.serment.is_none()
+                    && self.compagnie_de(p).is_none()
+                    && !self.est_garde(p)
+                    && !matches!(q.metier, Metier::Pretre | Metier::Chevalier)
+                    && q.traits.courage < 48
+                    && !self.lieux[l].hameau.as_ref().is_some_and(|h| h.maitre == p)
+            })
+            .collect();
         for p in v {
             if !self.vivant(p) || self.personnes[p].lieu != l { continue; }
             // La maladie est déjà dans la maison : c'est là qu'on part, ou qu'on reste pour de bon.
@@ -137,7 +152,15 @@ impl Monde {
             let mut acteurs = vec![(Role::Acteur, p)];
             acteurs.extend(laisse.map(|c| (Role::Evoque, c)));
             let e = self.evt(Genre::Peste, l, if laisse.is_some() { 22 } else { 10 }, match laisse { Some(c) => format!("{} fuit la peste et laisse {}", tp(p), tp(c)), None => format!("{} fuit la peste", tp(p)) }, t, &acteurs, &[f.evt]);
-            if let Some(c) = laisse { self.retenir(c, p, -70, e, "un lit de fièvre, et personne à côté".into()); for x in self.parente(c) { if x != p && self.proche(x, c) >= 2 { self.retenir(x, p, -40, e, format!("{} laissé{} seul{} avec la fièvre", tp(c), self.e(c), self.e(c))); } } self.reputer(p, Renom::Lache, 35, e); }
+            if let Some(c) = laisse {
+                self.retenir(c, p, -70, e, "un lit de fièvre, et personne à côté".into());
+                for x in self.parente(c) {
+                    if x != p && self.proche(x, c) >= 2 {
+                        self.retenir(x, p, -40, e, format!("{} laissé{} seul{} avec la fièvre", tp(c), self.e(c), self.e(c)));
+                    }
+                }
+                self.reputer(p, Renom::Lache, 35, e);
+            }
             self.demenager(p, vers);
             if let Some(c) = conjoint.filter(|_| laisse.is_none()) { self.demenager(c, vers); }
             if self.alea.pct(16) { self.tomber_malade(p, l); self.apporter_la_peste(p, vers, true); }

@@ -236,7 +236,10 @@ impl Bulle {
                 let peau = self.alea.pct(15 + adresse / 2) && self.commerce.charge() < self.portage();
                 if peau { *self.commerce.cargaison.entry(Denree::Fourrures).or_insert(0) += 1; }
                 self.noter(format!("{nom} rapporte {}. Vous avez {} repas d'avance.", if peau { "un chevreuil, et sa peau" } else { "deux lièvres et des perdrix" }, self.maisonnee.vivres));
-                if !self.w.peut_chasser(self.moi, l) && self.route.is_none() && self.alea.pct((6 - self.w.savoir(q, Savoir::Discretion) / 12).max(1)) { self.w.prendre_un_braconnier(self.moi, l); self.noter(format!("Un garde a suivi {nom} depuis les bois, et compte les plumes. C'est toi qu'on vient voir.")); }
+                if !self.w.peut_chasser(self.moi, l) && self.route.is_none() && self.alea.pct((6 - self.w.savoir(q, Savoir::Discretion) / 12).max(1)) {
+                    self.w.prendre_un_braconnier(self.moi, l);
+                    self.noter(format!("Un garde a suivi {nom} depuis les bois, et compte les plumes. C'est toi qu'on vient voir."));
+                }
             }
             Emploi::Forger => { let t = self.marteler(q); if let Some(t) = t { self.noter(t); } }
             Emploi::Peiner => {

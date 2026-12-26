@@ -495,7 +495,7 @@ impl Monde {
             let l = self.maisons[m].siege;
             self.maisons[m].eteinte = Some(self.date);
             let fin = self.evt(Genre::Fondation, l, 72, format!("Fin de la maison {}", tm(m)),
-                format!("Plus personne ne porte le nom {}. La maison s'éteint, et ses terres n'ont plus de maître.", format!("{{dm:{m}}}")), &[], &derniere.into_iter().collect::<Vec<_>>());
+                format!("Plus personne ne porte le nom {{dm:{m}}}. La maison s'éteint, et ses terres n'ont plus de maître."), &[], &derniere.into_iter().collect::<Vec<_>>());
             self.lier_maison(fin, m);
             for g in &mut self.guerres {
                 if !g.finie && (g.attaque.first() == Some(&m) || g.defense.first() == Some(&m)) { g.finie = true; }

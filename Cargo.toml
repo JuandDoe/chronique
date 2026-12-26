@@ -13,6 +13,12 @@ default = ["sqlite"]
 # Sans cette option, le programme n'a plus aucune dépendance.
 sqlite = ["dep:rusqlite"]
 
+[lints.clippy]
+# Des plages qui se recouvrent se lisent dans l'ordre, comme une journée.
+match_overlapping_arm = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"
+
 [profile.release]
 opt-level = 3
 

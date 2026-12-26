@@ -262,7 +262,13 @@ impl Bulle {
                     return Some(g);
                 }
             }
-            self.noter(match g.affaire { Affaire::Justice => format!("{nom} vient te demander des comptes."), Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)), Affaire::Prime => format!("{nom} vient pour ta tête."), Affaire::Reclamer => format!("{nom} regarde ta lame avant de te regarder{}.", if self.w.femme(moi) { ", toi" } else { "" }), _ => format!("{nom} et sa bande t'entourent.") });
+            self.noter(match g.affaire {
+                Affaire::Justice => format!("{nom} vient te demander des comptes."),
+                Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)),
+                Affaire::Prime => format!("{nom} vient pour ta tête."),
+                Affaire::Reclamer => format!("{nom} regarde ta lame avant de te regarder{}.", if self.w.femme(moi) { ", toi" } else { "" }),
+                _ => format!("{nom} et sa bande t'entourent."),
+            });
             self.alerte = self.tic;
             g.etat = Etat::Attend(self.tic + REPONSE);
             return Some(g);

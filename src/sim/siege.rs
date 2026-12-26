@@ -5,7 +5,20 @@ use super::*;
 /// Les assauts à repousser avant qu'un seigneur renonce.
 const TENACITE: u32 = 2;
 
-impl Edifice { fn defini(self) -> &'static str { match self { Edifice::Maison => "une maison", Edifice::Champ => "un champ", Edifice::Grenier => "le grenier", Edifice::Forge => "la forge", Edifice::Atelier => "l'atelier", Edifice::Taverne => "la taverne", Edifice::Chapelle => "la chapelle", Edifice::Palissade => "la palissade" } } }
+impl Edifice {
+    fn defini(self) -> &'static str {
+        match self {
+            Edifice::Maison => "une maison",
+            Edifice::Champ => "un champ",
+            Edifice::Grenier => "le grenier",
+            Edifice::Forge => "la forge",
+            Edifice::Atelier => "l'atelier",
+            Edifice::Taverne => "la taverne",
+            Edifice::Chapelle => "la chapelle",
+            Edifice::Palissade => "la palissade",
+        }
+    }
+}
 
 impl Monde {
     fn h(&self, l: Lid) -> &Hameau { self.lieux[l].hameau.as_ref().unwrap() }

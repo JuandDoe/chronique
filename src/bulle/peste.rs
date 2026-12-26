@@ -45,7 +45,20 @@ impl Bulle {
                 self.pratiquer(moi, Savoir::Soins, 160);
                 let (nom, forces) = (self.w.nom(p), self.w.forces_de(p));
                 let e = self.w.e(p);
-                self.noter(match forces { 100.. => format!("La fièvre tombe pendant que tu changes l'eau. {nom} te regarde comme s'il faisait jour."), 60.. => format!("{nom} a bu un peu de bouillon. C'est mieux qu'hier."), _ => format!("{nom} ne t'a pas reconnu{}. Tu as changé les linges, et ouvert la fenêtre.", if e.is_empty() && !self.w.femme(moi) { "" } else if self.w.femme(moi) { "e" } else { "" }) });
+                self.noter(match forces {
+                    100.. => format!("La fièvre tombe pendant que tu changes l'eau. {nom} te regarde comme s'il faisait jour."),
+                    60.. => format!("{nom} a bu un peu de bouillon. C'est mieux qu'hier."),
+                    _ => format!(
+                        "{nom} ne t'a pas reconnu{}. Tu as changé les linges, et ouvert la fenêtre.",
+                        if e.is_empty() && !self.w.femme(moi) {
+                            ""
+                        } else if self.w.femme(moi) {
+                            "e"
+                        } else {
+                            ""
+                        }
+                    ),
+                });
                 if forces >= 100 { self.w.sortir_du_lit(p); }
             }
             Offre::Seuil(b) => {
@@ -127,7 +140,13 @@ impl Bulle {
         if self.peste() { return self.noter(if self.barree() { "Des hommes te laissent entrer en reculant. « Dans l'autre sens, ce ne sera pas pareil. » Il y a des croix à la chaux sur les portes." } else { "Pas un chien dans la rue. Il y a des croix à la chaux sur les portes." }.into()); }
         for p in self.les_miens() {
             if !self.w.malade(p) || !self.alea.pct(60) { continue; }
-            if self.w.apporter_la_peste(p, l, true) { self.noter(if p == self.moi { "Tu tousses en passant la première maison. Une femme te regarde, et rappelle ses enfants. C'est toi qui l'as amenée ici.".into() } else { format!("{} tousse en passant la première maison. On sait déjà qui l'aura amenée ici.", self.w.nom(p)) }); }
+            if self.w.apporter_la_peste(p, l, true) {
+                self.noter(if p == self.moi {
+                    "Tu tousses en passant la première maison. Une femme te regarde, et rappelle ses enfants. C'est toi qui l'as amenée ici.".into()
+                } else {
+                    format!("{} tousse en passant la première maison. On sait déjà qui l'aura amenée ici.", self.w.nom(p))
+                });
+            }
             return;
         }
     }

@@ -1,0 +1,139 @@
+# Jouer
+
+
+```sh
+cd jeu
+cargo run -- --graine 10
+```
+
+Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
+
+## Les touches
+
+| Commande | Effet |
+|---|---|
+| clic droit | aller, ou parler à quelqu'un |
+| clic gauche | regarder quelqu'un |
+| `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
+| `F` | attaquer la personne visée, ou l'achever si elle est à terre |
+| `K` | détrousser la personne visée |
+| `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour, `H` leur dit d'attendre ou de suivre |
+| `P` | payer ce qu'on exige de toi |
+| clic droit sur un bâtiment | y entrer, et voir ce qui s'y propose ; les chiffres choisissent. Dedans, sur un coffre : l'ouvrir |
+| `V` | louer tes bras au champ le plus proche |
+| `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
+| `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
+| `J` | appeler le don, si tu le portes |
+| `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
+| `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
+| `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
+| Espace, `1` `2` `3` | pause, vitesse |
+
+## Survivre
+
+Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Les champs paient selon la saison : de quoi vivre, pas de quoi s'équiper. Pour cela, il y a les primes de la taverne contre les brigands des routes.
+
+## Apprendre
+
+Forge, soins, champs, discrétion : on progresse en le faisant, ou en payant une journée auprès de quelqu'un qui sait. Un bon forgeron tire une épée de deux ballots de fer, un bon soigneur remet la bande sur pied plus vite, un bon paysan gagne mieux et fait mieux rendre son hameau, et une porte cède sans bruit à qui a l'habitude. Tes compagnons ont leurs savoirs, et les mettent à ton service.
+
+## Se battre
+
+Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Un membre frappé une fois de trop est perdu pour de bon, à moins de t'en faire tailler un de bois ou de fer. Après ta mort, `R` te fait reprendre la vie d'un compagnon présent, d'un héritier, ou d'un autre inconnu dans le même monde.
+
+## Perdre
+
+Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.
+
+## Ce qui revient te chercher
+
+Un parent de ta victime peut mettre des années à se préparer, puis se présenter devant toi. Quelqu'un que tu as sauvé peut refaire la route pour te remercier. Des brigands, de vrais habitants des villages voisins, viennent prendre des bourses, la tienne ou celle des autres : paie, bats-toi, ou défends quelqu'un qui s'en souviendra.
+
+## La route
+
+Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
+
+## Sous les toits
+
+Le toit se lève sur la pièce où tu entres. À la taverne, on s'attable, on boit, et parfois on se bat. La nuit, les portes se ferment et les gens dorment : force-en une, va jusqu'au coffre, et prie pour que personne ne se réveille. Au cachot, il y a une grille, un geôlier, et une porte au bout de la salle.
+
+## Le commerce
+
+Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et fourrures. Le prix dépend du pays, de la distance, des guerres, des pestes et de ce qui reste vraiment dans les greniers ; trop vendre au même endroit le fait tomber. On porte peu sur le dos, une mule porte douze ballots, mais elle ralentit et se voit de loin. Battu, tu perds tout. Du grain vendu à un village affamé le nourrit pour de bon, et il s'en souvient.
+
+## Hors la loi
+
+`K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
+
+## Les affaires des autres
+
+Parle aux gens. Ils te confient des lettres, des vengeances et des noms de meurtriers, et tout cela est vrai dans la chronique. Tu peux tenir parole, prévenir l'autre camp, vendre ton silence ou dénoncer au manoir. Là, tu peux aussi servir une maison et finir chevalier. Ou souffler sur la colère d'un village, jusqu'à la révolte.
+
+## Le don
+
+Quelques habitants du royaume le portent, et le cachent. Il brûle, referme les plaies, rend un bras perdu ou tue une terre, et chaque fois il prend des années de vie et un peu de raison. À bout, une nuit de folie peut emporter quelqu'un. Qui te voit faire le dira : on te craindra, et un dévot finira par te dénoncer. Tu peux chercher un mage pour qu'il te soigne ou t'apprenne à te tenir, le livrer au seigneur, ou naître avec le don en reprenant la vie d'un héritier.
+
+## La guerre
+
+Au service d'une maison en guerre, tu peux rejoindre sa ligne avec ta bande. En face, ce sont de vrais nobles, de vrais chevaliers et des paysans levés dans les villages. Rien n'est joué d'avance : la ligne qui casse perd, les morts sont morts, et la guerre suit. Vaincu, tu risques le cachot ennemi ; parti avant la fin, tu es un déserteur.
+
+## Le ciel
+
+Il pleut, le brouillard cache les brigands autant que toi, et l'hiver la neige ferme des villages entiers. Dehors sans manteau, le froid te prend les jambes, puis la vie : marche, trouve un toit ou reste près des tiens. Un manteau s'achète à l'atelier, ou se coud avec une fourrure.
+
+## La peste
+
+Des croix à la chaux sur les portes, des rues vides, parfois une charrette en travers de la route. Tu peux veiller les malades, laisser du pain sur le seuil, payer pour sortir ou attendre la nuit. Tu peux aussi l'attraper : un lit et du pain te sauvent souvent, marcher te tue, et le prochain village saura qui l'a amenée.
+
+## Les bêtes
+
+Loups et ours rôdent autour des bois ; l'hiver, les loups viennent gratter aux portes. Clic droit ou `F` pour marcher dessus, puis encore pour dépecer : de quoi manger, et une peau à vendre. Celles qui ont trop tué portent un nom, et leur tête vaut de l'or.
+
+## Tirer de loin
+
+L'arc se vend à l'atelier, l'arbalète à la forge ; on y revient aussi remplir le carquois. Un mur arrête une flèche, un arbre la gêne, et à trois pas il faut se battre autrement. Un cerf ne se rattrape pas à pied : blesse-le, puis suis le sang. Les bois sont au seigneur, et ses gardes ont des yeux.
+
+## Les lieux perdus
+
+À l'écart de certaines routes, des murs : le fort d'une maison qui a perdu sa terre, le tertre d'un tué à la guerre, la tombe d'un mage. On y lit une vie, on y prend une lame qui a un nom ou un anneau qui coûte des années, et l'on n'y est pas toujours seul.
+
+## Les lames qui ont un nom
+
+On en trouve dans les ruines, un maître forgeron en fait sur commande, et l'on peut finir par forger la sienne. Elle frappe plus fort, garde le compte de ses morts et de ses maîtres, et les tiens en héritent. Mais une famille s'en souvient aussi : on viendra peut-être te la réclamer. Rends-la, vends-la, ou bats-toi.
+
+## Une bande
+
+Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. Parle à l'un d'eux pour lui confier une tâche, une fois pour toutes : monter la garde et siffler quand on vient, chasser de quoi nourrir tout le monde, forger avec ton fer, soigner, louer ses bras. Si tu as une maison, il peut aussi la tenir pendant que tu voyages. À plusieurs, on peut escorter un marchand.
+
+## Un chez-toi
+
+Une maison à vendre s'achète, puis des champs qui paient à la moisson. Tu peux plaire à quelqu'un, l'épouser, avoir des enfants. La vieillesse finit par venir ; ton héritier garde le toit et les terres, et on attend ses dix-huit ans s'il le faut. `L` raconte chaque vie jouée : ses faits marquants, ce qui l'a finie, et ce qui en est né.
+
+## Un hameau
+
+Au bord d'une route entre deux villages, soixante pièces suffisent pour planter un piquet. Tu poses chaque bâtiment où tu veux, tu y travailles avec `V`, et tes habitants avancent sans toi. Offre un toit à ceux que tu croises, ils viendront avec les leurs. Un champ demande deux paires de bras ; le grain en trop, la taverne et les ateliers remplissent la caisse, dont une part te revient à la moisson. Le hameau est un vrai lieu de la chronique : le seigneur voisin y prend l'impôt, la famine et les guerres y passent, on s'y marie, et sans palissade on le pille. Il reste à ton héritier.
+
+## Tenir tête
+
+Chez toi, tu peux cesser de payer l'impôt. Le seigneur prévient, puis envoie des hommes avec des torches. Confie la garde de la route à tes habitants : la forge les arme, l'atelier les protège. Si l'assaut passe, on te pille, des toits brûlent et tu plies. Repousse-le deux fois, et le hameau ne doit plus rien à personne.
+
+## Le temps
+
+Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village.
+
+## Sauvegardes
+
+La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. `cargo run` reprend la dernière partie ; `F9` ouvre la liste.
+
+| Pour | Touche | Ou au lancement |
+|---|---|---|
+| recommencer, sans perdre l'ancienne partie | `F9` puis `N` | `--nouvelle` |
+| sauver tout de suite | `F5` | |
+| couper ou remettre la sauvegarde automatique | `F8` | `--sans-auto`, pour une fois |
+| exporter | `F6`, dans le sous-dossier `exports` | `--exporter ma-vie.partie` |
+| importer | déposer le fichier dans le dossier que montre `F9` | `--importer ma-vie.partie` |
+
+Pour lire une partie dans Obsidian, avec sa carte et le récit de tes vies, depuis la racine du projet : `cargo run --release -- raconter ma-vie.partie`. La partie n'est que lue.
+
+Le fichier ne contient que tes ordres : le jeu rejoue tout à la reprise, soit une dizaine de secondes pour cent journées. Une partie ne se reprend donc qu'avec les règles qui l'ont vue naître ; sinon, le jeu la refuse sans y toucher.
+

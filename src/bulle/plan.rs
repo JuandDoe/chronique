@@ -158,11 +158,29 @@ impl Plan {
             && z.large(1).cases().all(|c| !self.sorties.iter().any(|s| if s.1.1 == cy { (c.1 - cy).abs() <= 1 } else { (c.0 - cx).abs() <= 1 }))
     }
 
+    /// Toutes les cases où l'on peut aller depuis celle-ci, sans couper les coins.
+    fn atteint(&self, de: Case) -> Vec<bool> {
+        let mut vu = vec![false; self.sols.len()];
+        if !self.dedans(de) { return vu; }
+        let mut file = vec![de];
+        vu[(de.1 * COTE + de.0) as usize] = self.sol(de).passe();
+        while let Some(c) = file.pop() {
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let n = (c.0 + dx, c.1 + dy);
+                if !self.sol(n).passe() || dx != 0 && dy != 0 && !(self.sol((c.0 + dx, c.1)).passe() && self.sol((c.0, c.1 + dy)).passe()) { continue; }
+                let k = (n.1 * COTE + n.0) as usize;
+                if !vu[k] { vu[k] = true; file.push(n); }
+            }
+        }
+        vu
+    }
+
     /// Du puits, atteint-on chaque porte, chaque champ et chaque bout de route ?
     pub fn ouvert(&self) -> bool {
         let mut buts: Vec<Case> = self.batiments.iter().map(|b| b.porte).chain(self.sorties.iter().map(|s| s.1)).collect();
         buts.extend(self.champs.iter().map(|z| (z.x + z.l / 2, z.y + z.h / 2)));
-        buts.into_iter().all(|c| self.chemin((CENTRE.0, CENTRE.1 + 1), c).is_some())
+        let vu = self.atteint((CENTRE.0, CENTRE.1 + 1));
+        buts.into_iter().all(|c| self.dedans(c) && vu[(c.1 * COTE + c.0) as usize])
     }
 
     /// Un bout de route entre deux villages, et ce qui se perd à côté. Le même dans les deux sens.

@@ -1,3 +1,5 @@
+//! La ligne de commande : raconter une histoire, la faire vivre, en montrer la carte.
+
 #[cfg(feature = "sqlite")]
 use chronique::base;
 use chronique::{bulle::partie::relire, export::Plume, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande, Question}, sim, vivant::Vivant};

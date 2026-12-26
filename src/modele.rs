@@ -3,11 +3,17 @@
 use crate::alea::Alea;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+/// Une personne : sa place dans `Monde::personnes`.
 pub type Pid = usize;
+/// Un événement : sa place dans `Monde::evts`. Plus petit veut dire plus ancien.
 pub type Eid = usize;
+/// Un lieu : sa place dans `Monde::lieux`.
 pub type Lid = usize;
+/// Une maison noble : sa place dans `Monde::maisons`.
 pub type Mid = usize;
+/// Une famille : sa place dans `Monde::familles`.
 pub type Fid = usize;
+/// Une rumeur : sa place dans `Monde::rumeurs`.
 pub type Cid = usize;
 /// Nombre de mois écoulés depuis l'an 0.
 pub type Date = i32;
@@ -30,6 +36,7 @@ pub enum Sexe {
     H,
 }
 
+/// Ce que quelqu'un fait de ses journées.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Metier {
     Noble,
@@ -40,6 +47,7 @@ pub enum Metier {
     Paysan,
 }
 
+/// Le caractère, de 1 à 100. Il pèse sur chaque décision. Seules les `armes` progressent, en se battant.
 #[derive(Clone, Copy, Debug)]
 pub struct Traits {
     pub ambition: i32,
@@ -52,6 +60,7 @@ pub struct Traits {
     pub armes: i32,
 }
 
+/// Le don de magie, vu par les autres.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Don {
     /// Pas de don manifesté (mais les gènes peuvent dormir).
@@ -80,6 +89,7 @@ pub struct Croyance {
     pub date: Date,
 }
 
+/// Ce dont on parle à voix basse.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Sujet {
     Meurtre { tueur: Pid, victime: Pid },
@@ -99,6 +109,7 @@ pub struct Rumeur {
     pub origine: String,
 }
 
+/// Ce que quelqu'un cherche en ce moment.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum But {
     Pouvoir,
@@ -288,6 +299,7 @@ impl Savoir {
     pub fn nom(self) -> &'static str { match self { Savoir::Forge => "forge", Savoir::Soins => "soins", Savoir::Champs => "champs", Savoir::Discretion => "discrétion", Savoir::Tir => "tir" } }
 }
 
+/// Quelqu'un, vivant ou mort. On n'efface personne : la chronique en a encore besoin.
 pub struct Personne {
     pub prenom: String,
     pub famille: Fid,
@@ -348,11 +360,13 @@ pub struct Personne {
     pub otage: Option<(Mid, Eid)>,
 }
 
+/// Les gens du commun qui portent le même nom.
 pub struct Famille {
     pub nom: String,
     pub gens: Vec<Pid>,
 }
 
+/// Une maison noble : son chef, son or, sa devise.
 pub struct Maison {
     pub famille: Fid,
     pub siege: Lid,
@@ -376,7 +390,10 @@ pub enum Terrain {
     Foret,
 }
 
+/// Un village ou un hameau.
 pub struct Lieu {
+    /// La distance au pays de chaque denrée, calculée une fois : les villages ne bougent pas.
+    pub loin: [std::sync::OnceLock<i64>; 5],
     pub nom: String,
     pub terrain: Terrain,
     pub x: i32,
@@ -480,6 +497,7 @@ pub enum Genre {
     Chasse,
 }
 
+/// La place de quelqu'un dans un événement.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Role {
     /// Agit : doit être vivant.
@@ -505,6 +523,7 @@ pub struct Evenement {
     pub poids: i32,
 }
 
+/// Une alliance entre deux maisons.
 pub struct Pacte {
     pub a: Mid,
     pub b: Mid,
@@ -523,12 +542,14 @@ pub struct Promesse {
     pub evt: Eid,
 }
 
+/// Pourquoi on fait la guerre.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Enjeu {
     Trone,
     Terre(Lid),
 }
 
+/// Une guerre, ses deux camps et ses batailles.
 pub struct Guerre {
     pub nom: String,
     pub attaque: Vec<Mid>,
@@ -543,6 +564,7 @@ pub struct Guerre {
     pub finie: bool,
 }
 
+/// Là où l'or peut se trouver. Voir [la page sur l'or](crate::wiki::or).
 #[derive(Clone, Copy)]
 pub enum Bourse {
     Lieu(Lid),
@@ -552,14 +574,17 @@ pub enum Bourse {
     Cache(Pid),
 }
 
+/// Ce qui suffit à refaire un monde à l'identique.
 pub struct Config {
     pub graine: u64,
     pub annees: i32,
     pub population: usize,
 }
 
+/// L'année où commence l'histoire.
 pub const AN_DEBUT: i32 = 300;
 
+/// Tout ce qui existe. Les règles sont dans [`sim`](crate::sim) et [`bulle`](crate::bulle).
 pub struct Monde {
     pub cfg: Config,
     pub alea: Alea,

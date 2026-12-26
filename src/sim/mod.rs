@@ -166,7 +166,6 @@ impl Monde {
         self.extinctions();
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn evt(
         &mut self, genre: Genre, lieu: Lid, poids: i32, titre: String, texte: String,
         acteurs: &[(Role, Pid)], causes: &[Eid],

@@ -95,7 +95,15 @@ impl Bulle {
             if entente >= 0 && self.alea.pct(22) { if self.w.fraterniser(a, b) { let t = format!("{} et {} ne se quittent plus.", self.w.nom(a), self.w.nom(b)); self.noter(t); } }
             else if entente < -8 && self.comptoir.is_none() && self.alea.pct(35) {
                 let (na, nb) = (self.w.nom(a), self.w.nom(b));
-                self.proposer(format!("{na} et {nb} en viennent aux mains"), "Ils attendent que tu tranches.".into(), vec![(format!("donner raison à {na}"), 0, Offre::Trancher(a, b)), (format!("donner raison à {nb}"), 0, Offre::Trancher(b, a)), ("les renvoyer dos à dos".into(), 0, Offre::Separer(a, b))]);
+                self.proposer(
+                    format!("{na} et {nb} en viennent aux mains"),
+                    "Ils attendent que tu tranches.".into(),
+                    vec![
+                        (format!("donner raison à {na}"), 0, Offre::Trancher(a, b)),
+                        (format!("donner raison à {nb}"), 0, Offre::Trancher(b, a)),
+                        ("les renvoyer dos à dos".into(), 0, Offre::Separer(a, b)),
+                    ],
+                );
             }
         } }
     }
@@ -138,7 +146,20 @@ impl Bulle {
 
     /// En arrivant quelque part : l'un des nôtres y a-t-il un ennemi ?
     pub(super) fn reconnaitre(&mut self) {
-        let trouve = self.bande.iter().find_map(|&q| self.corps.iter().filter(|c| self.habite_ici(c.qui) && !self.guide(c.qui) && self.w.adulte(c.qui) && self.w.proche(q, c.qui) < 2 && self.w.pire_contre(q, c.qui).is_some_and(|s| self.w.poids_actuel(&s) <= -40)).map(|c| c.qui).next().map(|x| (q, x)));
+        let trouve = self.bande.iter().find_map(|&q| {
+            self.corps
+                .iter()
+                .filter(|c| {
+                    self.habite_ici(c.qui)
+                        && !self.guide(c.qui)
+                        && self.w.adulte(c.qui)
+                        && self.w.proche(q, c.qui) < 2
+                        && self.w.pire_contre(q, c.qui).is_some_and(|s| self.w.poids_actuel(&s) <= -40)
+                })
+                .map(|c| c.qui)
+                .next()
+                .map(|x| (q, x))
+        });
         let Some((q, x)) = trouve else { return };
         let motif = self.w.pire_contre(q, x).map_or(String::new(), |s| majuscule(&Plume::new(&self.w).texte(&s.motif, false)));
         let (n, m) = (self.w.nom(q), self.w.nom(x));
@@ -233,10 +254,24 @@ impl Bulle {
 
     /// Un marchand d'ici qui a de quoi payer, et peur de la route.
     pub(super) fn marchand_inquiet(&self) -> Option<Escorte> {
-        if self.escorte.is_some() || (self.w.date as usize + self.lieu) % 2 == 0 { return None; }
+        if self.escorte.is_some() || (self.w.date as usize + self.lieu).is_multiple_of(2) { return None; }
         let v = &self.plan.sorties;
         let vers = v[(self.w.date as usize + self.lieu * 3) % v.len()].0;
-        let q = self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.personnes[p].metier == Metier::Marchand && self.w.adulte(p) && self.w.age(p) < 65 && self.w.personnes[p].maison.is_none() && self.w.personnes[p].or >= 6 && !self.guide(p) && !self.en_visite(p) && self.w.opinion(p, self.moi) > -20 && self.indice(p).is_some_and(|i| self.tranquille(i) && !self.corps[i].sante.mal_en_point())).max_by_key(|&p| (self.w.personnes[p].or, p))?;
+        let q = self.w.par_lieu[self.lieu]
+            .iter()
+            .copied()
+            .filter(|&p| {
+                self.w.personnes[p].metier == Metier::Marchand
+                    && self.w.adulte(p)
+                    && self.w.age(p) < 65
+                    && self.w.personnes[p].maison.is_none()
+                    && self.w.personnes[p].or >= 6
+                    && !self.guide(p)
+                    && !self.en_visite(p)
+                    && self.w.opinion(p, self.moi) > -20
+                    && self.indice(p).is_some_and(|i| self.tranquille(i) && !self.corps[i].sante.mal_en_point())
+            })
+            .max_by_key(|&p| (self.w.personnes[p].or, p))?;
         Some(Escorte { qui: q, de: self.lieu, vers, somme: (self.w.personnes[q].or / 2).min(12) })
     }
 

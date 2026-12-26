@@ -1,6 +1,6 @@
 # Chronique
 
-Un monde médiéval avec magie qui vit tout seul, en Rust, et se raconte dans un dossier markdown ouvert avec Obsidian. Le [README](README.md) décrit l'usage ; ce fichier dit comment travailler sur le code.
+Un monde médiéval avec magie qui vit tout seul, en Rust, et se raconte dans un dossier markdown ouvert avec Obsidian. Le [README](README.md) dit comment lancer, le wiki (`cargo wiki`) comment jouer et comment ça marche ; ce fichier dit comment travailler sur le code.
 
 Parle français avec l'utilisateur. Donne des commandes complètes à copier (Linux) et explique Git et GitHub simplement.
 
@@ -70,20 +70,24 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/pieces.rs` | l'intérieur des bâtiments : murs, meubles, coffres, lits, cage |
 | `src/bulle/interieur.rs` | qui est dedans et ce qu'on en voit, les portes fermées, les coffres, les dormeurs, l'évasion |
 | `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
-| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
+| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
+| `src/alea.rs` | le hasard, reproductible |
 | `src/export.rs` | les pages markdown, la recherche des récits |
 | `src/vivant.rs` | le mode vivant : tenir le dossier à jour, reprendre |
 | `src/observatoire.rs`, `.html` | la carte : `.rs` note ce qui change chaque mois, `.html` l'affiche, en direct ou dans un fichier |
 | `src/serveur.rs` | le serveur local de la carte en direct ; `Jeu`, dans `main.rs`, lui répond |
 | `src/base.rs` | l'export SQLite |
+| `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
 ## Travailler
 
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
-- Une fonctionnalité et sa ligne de README vont dans le même commit. Le README reste court : on remplace plutôt qu'on n'ajoute.
+- Une fonctionnalité et sa documentation vont dans le même commit : `src/wiki/jouer.md` pour le joueur, `src/wiki/histoires.md` pour les habitants. Le README ne change que si la façon de lancer change. Partout, on remplace plutôt qu'on n'ajoute.
+- Une règle qui surprend s'explique dans une page de `src/wiki/`, avec un exemple que `cargo test` exécute. `cargo wiki` ouvre le tout.
 - Supprimer ce qui ne sert plus. Demander à l'utilisateur avant d'ajouter une dépendance.
 - Ne pas lancer `cargo fmt` : le code a un style compact, qu'il réécrirait en grande partie.
+- Pas de ligne de plus de 300 caractères, sauf dans `textes.rs`. `cargo clippy` ne doit rien signaler de nouveau.
 
 **Changer l'histoire est permis, jamais par accident.** Si le test des empreintes échoue après un changement voulu : recopier les nouvelles empreintes, augmenter la version dans `Cargo.toml` et prévenir l'utilisateur. Augmenter aussi la version si le nom ou le dossier des pages change, car les mondes vivants en cours en dépendent. Pour la bulle, c'est `REGLES`, dans `src/bulle/partie.rs` : un test le rappelle, et les parties sauvegardées en dépendent.

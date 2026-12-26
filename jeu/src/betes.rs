@@ -9,11 +9,33 @@ pub struct Fauve { pub id: usize, avant: Vec2, pub apres: Vec2, morte: bool }
 pub struct Plaie;
 
 #[derive(Resource)]
-pub struct Peaux { rond: Handle<Mesh>, loup: Handle<ColorMaterial>, dos: Handle<ColorMaterial>, ours: Handle<ColorMaterial>, echine: Handle<ColorMaterial>, cerf: Handle<ColorMaterial>, croupe: Handle<ColorMaterial>, bois: Handle<ColorMaterial>, rouge: Handle<ColorMaterial>, noir: Handle<ColorMaterial> }
+pub struct Peaux {
+    rond: Handle<Mesh>,
+    loup: Handle<ColorMaterial>,
+    dos: Handle<ColorMaterial>,
+    ours: Handle<ColorMaterial>,
+    echine: Handle<ColorMaterial>,
+    cerf: Handle<ColorMaterial>,
+    croupe: Handle<ColorMaterial>,
+    bois: Handle<ColorMaterial>,
+    rouge: Handle<ColorMaterial>,
+    noir: Handle<ColorMaterial>,
+}
 
 pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>, mut teintes: ResMut<Assets<ColorMaterial>>) {
     let mut t = |r, v, b, a| teintes.add(Color::srgba(r, v, b, a));
-    c.insert_resource(Peaux { rond: mailles.add(Circle::new(0.5)), loup: t(0.40, 0.41, 0.43, 1.0), dos: t(0.24, 0.25, 0.28, 1.0), ours: t(0.30, 0.20, 0.13, 1.0), echine: t(0.20, 0.13, 0.08, 1.0), cerf: t(0.55, 0.36, 0.20, 1.0), croupe: t(0.90, 0.84, 0.72, 1.0), bois: t(0.80, 0.70, 0.52, 1.0), rouge: t(0.85, 0.10, 0.08, 0.6), noir: t(0.0, 0.0, 0.0, 0.30) });
+    c.insert_resource(Peaux {
+        rond: mailles.add(Circle::new(0.5)),
+        loup: t(0.40, 0.41, 0.43, 1.0),
+        dos: t(0.24, 0.25, 0.28, 1.0),
+        ours: t(0.30, 0.20, 0.13, 1.0),
+        echine: t(0.20, 0.13, 0.08, 1.0),
+        cerf: t(0.55, 0.36, 0.20, 1.0),
+        croupe: t(0.90, 0.84, 0.72, 1.0),
+        bois: t(0.80, 0.70, 0.52, 1.0),
+        rouge: t(0.85, 0.10, 0.08, 0.6),
+        noir: t(0.0, 0.0, 0.0, 0.30),
+    });
 }
 
 /// Une silhouette par bête, dressée et retirée avec elle.

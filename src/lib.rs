@@ -1,3 +1,5 @@
+#![doc = include_str!("wiki/accueil.md")]
+
 pub mod alea;
 #[cfg(feature = "sqlite")]
 pub mod base;
@@ -10,3 +12,21 @@ pub mod serveur;
 pub mod sim;
 pub mod textes;
 pub mod vivant;
+/// Les pages du wiki. Elles n'existent que dans la documentation : le programme ne les contient pas.
+#[cfg(doc)]
+pub mod wiki {
+    #[doc = include_str!("wiki/jouer.md")]
+    pub mod jouer {}
+    #[doc = include_str!("wiki/regarder.md")]
+    pub mod regarder {}
+    #[doc = include_str!("wiki/histoires.md")]
+    pub mod histoires {}
+    #[doc = include_str!("wiki/causes.md")]
+    pub mod causes {}
+    #[doc = include_str!("wiki/or.md")]
+    pub mod or {}
+    #[doc = include_str!("wiki/hasard.md")]
+    pub mod hasard {}
+    #[doc = include_str!("wiki/passage.md")]
+    pub mod passage {}
+}

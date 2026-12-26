@@ -174,7 +174,17 @@ impl Bulle {
         let mut suites: BTreeSet<Eid> = siens.iter().copied().chain(x.evt_mort).collect();
         for e in suites.first().copied().unwrap_or(w.evts.len())..w.evts.len() { if w.evts[e].causes.iter().any(|c| suites.contains(c)) { suites.insert(e); } }
         let nes: Vec<Eid> = suites.into_iter().filter(|e| !x.evts.contains(e)).collect();
-        let mut t = format!("LA VIE {}{}\n{} – {}, {}\n", de(&w.nom(v.qui)).to_uppercase(), x.renom.map_or(String::new(), |r| format!(", {}", r.surnom(w.femme(v.qui)))), majuscule(pl.metier(v.qui)), match w.age(v.qui) { 1 => "1 an".into(), a => format!("{a} ans") }, if an(v.debut) == an(fin) { format!("en l'an {}", an(fin)) } else { format!("de l'an {} à l'an {}", an(v.debut), an(fin)) });
+        let mut t = format!(
+            "LA VIE {}{}\n{} – {}, {}\n",
+            de(&w.nom(v.qui)).to_uppercase(),
+            x.renom.map_or(String::new(), |r| format!(", {}", r.surnom(w.femme(v.qui)))),
+            majuscule(pl.metier(v.qui)),
+            match w.age(v.qui) {
+                1 => "1 an".into(),
+                a => format!("{a} ans"),
+            },
+            if an(v.debut) == an(fin) { format!("en l'an {}", an(fin)) } else { format!("de l'an {} à l'an {}", an(v.debut), an(fin)) }
+        );
         let faits = choisir(siens, 10);
         if faits.is_empty() { t += "\nPersonne n'a rien retenu de cette vie. Pas encore.\n"; } else { t += "\n"; for e in faits { t += &(ligne(e) + "\n"); } }
         if let Some(e) = x.evt_mort {

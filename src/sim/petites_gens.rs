@@ -40,7 +40,20 @@ impl Monde {
     fn commettre_des_crimes(&mut self) {
         for l in 0..self.lieux.len() {
             if self.lieux[l].hameau.is_some() || !self.alea.sur10k(if self.a_faim(l) { 170 } else { 80 }) { continue; }
-            let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && self.age(p) < 50 && q.maison.is_none() && q.or < 8 && q.traits.honneur < 42 && q.traits.ruse.max(q.traits.courage) > 50 && !matches!(q.metier, Metier::Pretre | Metier::Chevalier) }).collect();
+            let v: Vec<Pid> = self.par_lieu[l]
+                .iter()
+                .copied()
+                .filter(|&p| {
+                    let q = &self.personnes[p];
+                    self.disponible(p)
+                        && self.age(p) < 50
+                        && q.maison.is_none()
+                        && q.or < 8
+                        && q.traits.honneur < 42
+                        && q.traits.ruse.max(q.traits.courage) > 50
+                        && !matches!(q.metier, Metier::Pretre | Metier::Chevalier)
+                })
+                .collect();
             let Some(p) = self.tirer(&v) else { continue };
             if self.personnes[p].traits.courage > self.personnes[p].traits.ruse { self.tendre_la_main(p, l); } else { self.forcer_une_porte(p, l); }
         }
@@ -243,7 +256,20 @@ impl Monde {
         for l in 0..self.lieux.len() {
             if self.lieux[l].colere < 45 || !self.alea.pct(3) { continue; }
             let attiser = self.alea.pct(55);
-            let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let t = self.personnes[p].traits; self.disponible(p) && self.personnes[p].maison.is_none() && if attiser { t.courage > 58 && t.ambition > 45 } else { t.compassion > 58 && (self.personnes[p].metier == Metier::Pretre || t.honneur > 58) } }).collect();
+            let v: Vec<Pid> = self.par_lieu[l]
+                .iter()
+                .copied()
+                .filter(|&p| {
+                    let t = self.personnes[p].traits;
+                    self.disponible(p)
+                        && self.personnes[p].maison.is_none()
+                        && if attiser {
+                            t.courage > 58 && t.ambition > 45
+                        } else {
+                            t.compassion > 58 && (self.personnes[p].metier == Metier::Pretre || t.honneur > 58)
+                        }
+                })
+                .collect();
             if let Some(p) = self.tirer(&v) { self.haranguer(p, l, attiser); }
         }
     }

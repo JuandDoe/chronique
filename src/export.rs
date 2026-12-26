@@ -13,12 +13,14 @@ const SEUIL_PAGE: i32 = 20;
 /// Chemin relatif au dossier du monde, et contenu.
 pub type Pages = BTreeMap<String, String>;
 
+/// Ce qui transforme les jetons d'un texte en noms, avec ou sans liens.
 pub struct Plume<'a> {
     w: &'a Monde,
-    pages_p: Vec<String>,
-    pages_e: Vec<Option<String>>,
-    suites: Vec<Vec<Eid>>,
+    index: std::cell::OnceCell<Index>,
 }
+
+/// Le nom des pages et les suites de chaque événement. Relire toute la chronique coûte cher : on ne le fait que si un lien en a besoin.
+struct Index { p: Vec<String>, e: Vec<Option<String>>, suites: Vec<Vec<Eid>> }
 
 pub fn majuscule(s: &str) -> String {
     let mut c = s.chars();
@@ -42,7 +44,10 @@ fn article(nom: &str, prep: &str) -> (String, String) {
 }
 
 impl<'a> Plume<'a> {
-    pub fn new(w: &'a Monde) -> Self {
+    pub fn new(w: &'a Monde) -> Self { Plume { w, index: std::cell::OnceCell::new() } }
+    fn index(&self) -> &Index { self.index.get_or_init(|| self.indexer()) }
+    fn indexer(&self) -> Index {
+        let w = self.w;
         let mut vus = HashSet::new();
         let mut unique = |base: String| {
             let mut n = base.clone();
@@ -53,16 +58,15 @@ impl<'a> Plume<'a> {
         };
         for l in &w.lieux { unique(l.nom.clone()); }
         for m in 0..w.maisons.len() { unique(format!("Maison {}", w.nom_maison(m))); }
-        let pages_p = (0..w.personnes.len()).map(|p| unique(format!("{} {}", w.nom(p), an(w.personnes[p].naissance)))).collect();
-        let mut s = Plume { w, pages_p, pages_e: vec![], suites: vec![vec![]; w.evts.len()] };
-        let pages: Vec<Option<String>> = (0..w.evts.len()).map(|e| {
-            (w.evts[e].poids >= SEUIL_PAGE).then(|| unique(nom_fichier(&format!("{} {}", an(w.evts[e].date), majuscule(&s.texte(&w.evts[e].titre, false))))))
+        let p: Vec<String> = (0..w.personnes.len()).map(|p| unique(format!("{} {}", w.nom(p), an(w.personnes[p].naissance)))).collect();
+        let mut suites = vec![vec![]; w.evts.len()];
+        let pages_e: Vec<Option<String>> = (0..w.evts.len()).map(|e| {
+            (w.evts[e].poids >= SEUIL_PAGE).then(|| unique(nom_fichier(&format!("{} {}", an(w.evts[e].date), majuscule(&self.texte(&w.evts[e].titre, false))))))
         }).collect();
-        s.pages_e = pages;
         for (i, e) in w.evts.iter().enumerate() {
-            for &c in &e.causes { s.suites[c].push(i); }
+            for &c in &e.causes { suites[c].push(i); }
         }
-        s
+        Index { p, e: pages_e, suites }
     }
 
     /// Le nom d'une relique, avec un lien vers son histoire.
@@ -71,7 +75,21 @@ impl<'a> Plume<'a> {
         let w = self.w;
         let mut o = String::from("---\ntype: reliques\n---\n# Reliques\n\nLes objets dont on sait le nom, et ce qu'ils ont vu.\n");
         for (r, q) in w.reliques.iter().enumerate() {
-            let _ = writeln!(o, "\n## {}\n\n{}. {}\n", majuscule(&self.texte(&w.nom_de_relique(r), false)), majuscule(&self.texte(&w.histoire_de_relique(r), true)), match q.main { Some(p) if w.vivant(p) => format!("{} la porte.", self.p(p)).replace("la porte", if q.chose == Chose::Lame { "la porte" } else { "le porte" }), Some(p) => format!("Perdue de vue depuis la mort {}.", self.texte(&format!("{{dp:{p}}}"), true)).replace("Perdue", if q.chose == Chose::Lame { "Perdue" } else { "Perdu" }), None => match w.ruines.iter().position(|x| x.relique == Some(r)) { Some(k) => format!("On dit qu'il faut chercher ici : {}.", self.texte(&w.nom_de_ruine(k), true)), None => "Nul ne sait où.".into() } });
+            let _ = writeln!(
+                o,
+                "\n## {}\n\n{}. {}\n",
+                majuscule(&self.texte(&w.nom_de_relique(r), false)),
+                majuscule(&self.texte(&w.histoire_de_relique(r), true)),
+                match q.main {
+                    Some(p) if w.vivant(p) => format!("{} la porte.", self.p(p)).replace("la porte", if q.chose == Chose::Lame { "la porte" } else { "le porte" }),
+                    Some(p) => format!("Perdue de vue depuis la mort {}.", self.texte(&format!("{{dp:{p}}}"), true))
+                        .replace("Perdue", if q.chose == Chose::Lame { "Perdue" } else { "Perdu" }),
+                    None => match w.ruines.iter().position(|x| x.relique == Some(r)) {
+                        Some(k) => format!("On dit qu'il faut chercher ici : {}.", self.texte(&w.nom_de_ruine(k), true)),
+                        None => "Nul ne sait où.".into(),
+                    },
+                }
+            );
             for &(p, e) in &q.passe { let _ = writeln!(o, "- *{}* : {} ({})", an(w.evts[e].date), self.p(p), self.lien_evt(e)); }
             for &(p, e) in &q.tues { let _ = writeln!(o, "- *{}* : tue {} ({})", an(w.evts[e].date), self.p(p), self.lien_evt(e)); }
         }
@@ -89,21 +107,23 @@ impl<'a> Plume<'a> {
             let f = i + r[i..].find('}').expect("jeton fermé");
             let (k, n) = r[i + 1..f].split_once(':').expect("jeton valide");
             let n: usize = n.parse().expect("identifiant");
+            // Sans liens, pas besoin de savoir comment les pages s'appellent.
+            let page = |n: usize| if liens { self.index().p[n].as_str() } else { "" };
             let l = |page: &str, nom: &str| if !liens { nom.to_string() } else if page == nom { format!("[[{page}]]") } else { format!("[[{page}|{nom}]]") };
             match k {
-                "p" => o.push_str(&l(&self.pages_p[n], &self.w.nom(n))),
-                "f" => o.push_str(&l(&self.pages_p[n], &self.w.personnes[n].prenom)),
+                "p" => o.push_str(&l(page(n), &self.w.nom(n))),
+                "f" => o.push_str(&l(page(n), &self.w.personnes[n].prenom)),
                 "df" => {
                     let nom = &self.w.personnes[n].prenom;
                     let d = de(nom);
                     o.push_str(&d[..d.len() - nom.len()]);
-                    o.push_str(&l(&self.pages_p[n], nom));
+                    o.push_str(&l(page(n), nom));
                 }
                 "dp" => {
                     let nom = self.w.nom(n);
                     let d = de(&nom);
                     o.push_str(&d[..d.len() - nom.len()]);
-                    o.push_str(&l(&self.pages_p[n], &nom));
+                    o.push_str(&l(page(n), &nom));
                 }
                 "l" => {
                     let nom = &self.w.lieux[n].nom;
@@ -138,7 +158,7 @@ impl<'a> Plume<'a> {
 
     fn lien_evt(&self, e: Eid) -> String {
         let t = self.titre(e);
-        match &self.pages_e[e] {
+        match &self.index().e[e] {
             Some(p) => format!("[[{p}|{t}]]"),
             None => format!("[[{} Annales#^e{e}|{t}]]", an(self.w.evts[e].date)),
         }
@@ -152,7 +172,7 @@ impl<'a> Plume<'a> {
         let v = [
             (t.ambition, format!("dévoré{e} d'ambition"), "sans ambition".to_string()),
             (t.honneur, "esclave de sa parole".into(), "sans parole".into()),
-            (t.courage, if f { "intrépide" } else { "intrépide" }.into(), if f { "craintive" } else { "craintif" }.into()),
+            (t.courage, "intrépide".into(), if f { "craintive" } else { "craintif" }.into()),
             (t.ruse, format!("rusé{e}"), if f { "naïve" } else { "naïf" }.into()),
             (t.compassion, "de grand cœur".into(), if f { "froide" } else { "froid" }.into()),
             (t.avidite, "avide".into(), if f { "désintéressée" } else { "désintéressé" }.into()),
@@ -219,7 +239,14 @@ impl<'a> Plume<'a> {
         if q.mort.is_none() {
             if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
             if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
-            if let Some(c) = w.compagnie_de(p) { let e = c.gens.iter().find(|g| g.0 == p).unwrap().1; etat.push(if c.gens[0].0 == p { format!("mène une compagnie sur les routes, avec {}", c.gens[1..].iter().map(|g| self.p(g.0)).collect::<Vec<_>>().join(", ")) } else { format!("{} dans la compagnie {}", e.verbe(), self.texte(&format!("{{dp:{}}}", c.gens[0].0), true)) }); }
+            if let Some(c) = w.compagnie_de(p) {
+                let e = c.gens.iter().find(|g| g.0 == p).unwrap().1;
+                etat.push(if c.gens[0].0 == p {
+                    format!("mène une compagnie sur les routes, avec {}", c.gens[1..].iter().map(|g| self.p(g.0)).collect::<Vec<_>>().join(", "))
+                } else {
+                    format!("{} dans la compagnie {}", e.verbe(), self.texte(&format!("{{dp:{}}}", c.gens[0].0), true))
+                });
+            }
             if w.prix_de_sa_tete(p) > 0 { etat.push(format!("a sa tête mise à prix, {} pièces d'or", w.prix_de_sa_tete(p))); }
             if let Some((m, _)) = q.serment { etat.push(format!("sert les {}", self.texte(&format!("{{m:{m}}}"), true))); }
             for r in (0..w.reliques.len()).filter(|&r| w.reliques[r].main == Some(p)) { etat.push(format!("{} {}", if q.mort.is_none() { "porte" } else { "est parti avec" }, self.relique(r))); }
@@ -314,7 +341,7 @@ impl<'a> Plume<'a> {
             let mut vus = BTreeSet::new();
             self.arbre(&mut o, e, 0, &mut vus);
         }
-        let s = &self.suites[e];
+        let s = &self.index().suites[e];
         if !s.is_empty() {
             o.push_str("\n## Ce qui en a découlé\n\n");
             for &x in s.iter().take(25) {
@@ -434,7 +461,14 @@ impl<'a> Plume<'a> {
             let v = &w.evts[e];
             let b = match v.genre {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
-                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34, Genre::Renom => 30, Genre::Betes => 26, Genre::Ruine => 32, Genre::Relique => 36, Genre::Compagnie => 30, Genre::Amitie | Genre::Rivalite | Genre::Projet => 40, Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
+                Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34,
+                Genre::Renom => 30,
+                Genre::Betes => 26,
+                Genre::Ruine => 32,
+                Genre::Relique => 36,
+                Genre::Compagnie => 30,
+                Genre::Amitie | Genre::Rivalite | Genre::Projet => 40,
+                Genre::Rumeur | Genre::Proces | Genre::Affront | Genre::Amour | Genre::Revolte => 32,
                 Genre::Guerre | Genre::Paix | Genre::Chantage | Genre::Reconciliation | Genre::Fiancailles => 24, _ => 8,
             };
             b + v.poids / 2
@@ -587,7 +621,7 @@ impl<'a> Plume<'a> {
         }
         for p in 0..w.personnes.len() {
             let d = match w.personnes[p].maison { Some(m) => format!("maisons/{}/membres", w.nom_maison(m)), None => "personnages".into() };
-            poser(format!("{d}/{}.md", self.pages_p[p]), self.page_personne(p));
+            poser(format!("{d}/{}.md", self.index().p[p]), self.page_personne(p));
         }
         for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
         poser("Reliques.md".into(), self.page_reliques());
@@ -596,12 +630,12 @@ impl<'a> Plume<'a> {
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();
         for e in 0..w.evts.len() {
             annees.entry(an(w.evts[e].date)).or_default().push(e);
-            if let Some(p) = &self.pages_e[e] { poser(format!("evenements/{}/{p}.md", an(w.evts[e].date)), self.page_evt(e)); }
+            if let Some(p) = &self.index().e[e] { poser(format!("evenements/{}/{p}.md", an(w.evts[e].date)), self.page_evt(e)); }
         }
         for (a, v) in &annees {
             let mut t = format!("---\ntype: annales\nan: {a}\n---\n# L'an {a}\n\n");
             for &e in v {
-                match &self.pages_e[e] {
+                match &self.index().e[e] {
                     Some(_) => { let _ = writeln!(t, "- *{}* : **{}**\n", date_txt(w.evts[e].date), self.lien_evt(e)); }
                     None => {
                         let _ = write!(t, "- *{}* : {}", date_txt(w.evts[e].date), self.texte(&w.evts[e].texte, true));
@@ -653,7 +687,20 @@ impl<'a> Plume<'a> {
         let mortes: Vec<String> = (0..w.maisons.len()).filter(|&m| !w.active(m)).map(|m| format!("[[{}|{}]]", self.page_maison(m), w.nom_maison(m))).collect();
         if !mortes.is_empty() { let _ = writeln!(o, "\nÉteintes : {}", mortes.join(", ")); }
         let faux = w.rumeurs.iter().filter(|r| !r.vraie).count();
-        let _ = writeln!(o, "\n## En chiffres\n\n- {} guerres, {} batailles, {} trahisons\n- {} meurtres, {} duels, {} procès\n- {} fiançailles arrangées, {} encore en cours\n- {} éveils du don\n- {} rumeurs, dont {faux} fausses\n", c(Genre::Guerre), c(Genre::Bataille), c(Genre::Trahison), c(Genre::Meurtre), c(Genre::Duel), c(Genre::Proces), w.evts.iter().filter(|e| e.genre == Genre::Fiancailles && e.titre.starts_with("Fian")).count(), w.promesses.len(), c(Genre::Eveil), w.rumeurs.len());
+        let _ = writeln!(
+            o,
+            "\n## En chiffres\n\n- {} guerres, {} batailles, {} trahisons\n- {} meurtres, {} duels, {} procès\n- {} fiançailles arrangées, {} encore en cours\n- {} éveils du don\n- {} rumeurs, dont {faux} fausses\n",
+            c(Genre::Guerre),
+            c(Genre::Bataille),
+            c(Genre::Trahison),
+            c(Genre::Meurtre),
+            c(Genre::Duel),
+            c(Genre::Proces),
+            w.evts.iter().filter(|e| e.genre == Genre::Fiancailles && e.titre.starts_with("Fian")).count(),
+            w.promesses.len(),
+            c(Genre::Eveil),
+            w.rumeurs.len()
+        );
         if !w.projets.is_empty() {
             o.push_str("## Projets en cours\n\n");
             for k in &w.projets { let _ = writeln!(o, "- {} : {}", self.p(k.qui), self.projet(k).replacen("**Projet** : ", "", 1)); }

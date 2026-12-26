@@ -1,5 +1,6 @@
 //! Générateur pseudo-aléatoire maison (xoshiro256**) : même graine, même monde, sur toute machine.
 
+/// Une suite de nombres, toujours la même pour une même graine. Voir [la page sur le hasard](crate::wiki::hasard).
 pub struct Alea {
     s: [u64; 4],
 }
@@ -44,6 +45,7 @@ impl Alea {
         self.entre(0, 9999) < n as i64
     }
 
+    /// Vrai avec une probabilité de n sur cent.
     pub fn pct(&mut self, n: i32) -> bool {
         self.sur10k(n * 100)
     }
@@ -53,6 +55,7 @@ impl Alea {
         ((self.i32(0, 100) + self.i32(0, 100) + self.i32(0, 100)) / 3).clamp(1, 100)
     }
 
+    /// Un élément au hasard. La liste ne doit pas être vide.
     pub fn choix<'a, T>(&mut self, v: &'a [T]) -> &'a T {
         let i = self.entre(0, v.len() as i64 - 1) as usize;
         &v[i]

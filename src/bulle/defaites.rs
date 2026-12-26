@@ -42,8 +42,8 @@ impl Bulle {
             if d.affaire == Some(Affaire::Prime) { self.w.livrer(d.par, self.moi, self.lieu, cause); }
             if matches!(d.affaire, Some(Affaire::Justice | Affaire::Prime)) || village && d.commence && self.alea.pct(70) { return self.etre_jete_au_cachot(d); }
         }
-        if seul && self.alea.pct(70) {
-            if village {
+        if seul && self.alea.pct(70)
+            && village {
                 // Quelqu'un de bon, qui ne nous en veut pas, et qui habite ici.
                 let bon = self.corps.iter().filter(|c| c.qui != self.moi && self.habite_ici(c.qui) && c.sante.sonne == 0 && self.w.adulte(c.qui) && self.w.personnes[c.qui].maison.is_none() && self.w.personnes[c.qui].traits.compassion > 50 && self.w.opinion(c.qui, self.moi) > -10)
                     .map(|c| c.qui).max_by_key(|&q| (self.w.opinion(q, self.moi), q));
@@ -61,7 +61,6 @@ impl Bulle {
                     return;
                 }
             }
-        }
         self.noter("Tu rouvres les yeux.".into());
     }
 

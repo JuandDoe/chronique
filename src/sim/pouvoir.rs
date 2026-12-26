@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// Celui qui change de camp la veille d'une bataille : pour qui il se battait, et à qui il se vend.
+#[derive(Clone, Copy)]
+struct Traitre { maison: Mid, qui: Pid, chef: Pid, ennemi: Pid, camp: usize }
+
 impl Monde {
     pub(super) fn meteo_annuelle(&mut self) {
         // Les mauvaises années vont souvent par deux.
@@ -388,19 +392,8 @@ impl Monde {
         let l = *self.alea.choix(&lieux);
         let (da, dd) = (self.decideur(att[0]).unwrap(), self.decideur(def[0]).unwrap());
 
-        // La trahison se décide la veille.
-        let mut traitre = None;
-        for (camp, chef, ennemi) in [(0, da, dd), (1, dd, da)] {
-            let liste = if camp == 0 { att.clone() } else { def.clone() };
-            for &a in liste.iter().skip(1) {
-                if self.guerres[g].traitres.contains(&a) { continue; }
-                let Some(x) = self.decideur(a) else { continue };
-                let t = self.personnes[x].traits;
-                let tente = -self.opinion(x, chef) + t.avidite / 3 + t.ruse / 4 - t.honneur * 2 / 3 + self.alea.i32(0, 55);
-                if traitre.is_none() && tente > 38 { traitre = Some((a, x, chef, ennemi, camp)); }
-            }
-        }
-        if let Some((a, _, _, _, camp)) = traitre {
+        let traitre = self.trahir_la_veille(g, [&att, &def], [da, dd]);
+        if let Some(Traitre { maison: a, camp, .. }) = traitre {
             self.guerres[g].traitres.push(a);
             if camp == 0 { att.retain(|&x| x != a); def.push(a); } else { def.retain(|&x| x != a); att.push(a); }
         }
@@ -435,7 +428,7 @@ impl Monde {
             if !ac.iter().any(|a| a.1 == q) { ac.push((Role::Acteur, q)); }
             causes.extend(self.dernier_evt(q, Genre::Eveil));
         }
-        if let Some((a, x, _, _, _)) = traitre {
+        if let Some(Traitre { maison: a, qui: x, .. }) = traitre {
             let t = self.dire("defection", Scene { a: Some(x), mots: &[("m", tm(a))], ..Default::default() });
             txt.push_str(&format!(" {t}"));
             if !ac.iter().any(|a| a.1 == x) { ac.push((Role::Acteur, x)); }
@@ -462,34 +455,62 @@ impl Monde {
             }
         }
         // Frères d'armes, d'une maison à l'autre.
-        let allie = gc.iter().skip(1).find_map(|&m| self.decideur(m)).filter(|&x| traitre.is_none_or(|z| z.1 != x));
+        let allie = gc.iter().skip(1).find_map(|&m| self.decideur(m)).filter(|&x| traitre.is_none_or(|z| z.qui != x));
         if let (Some(x), Some(y)) = (mg, allie) { if self.alea.pct(50) { self.nouer(x, y, true, "ami_bataille", vec![e]); } }
         // La trahison devient un événement à part : elle aura ses propres suites.
-        if let Some((a, x, chef, ennemi, _)) = traitre {
-            let sm = self.decideur(gc[0]).and_then(|z| self.personnes[z].maison).filter(|&z| z != a);
-            let prix = sm.map_or(0, |z| self.payer(Bourse::Maison(z), Bourse::Maison(a), 50));
-            let mut cs = vec![guerre];
-            cs.extend(self.pire_contre(x, chef).map(|s| s.evt));
-            let ma_ = self.personnes[chef].maison.unwrap();
-            if let Some(i) = self.pactes.iter().position(|p| !p.rompu && (p.a == a && p.b == ma_ || p.b == a && p.a == ma_)) {
-                self.pactes[i].rompu = true;
-                cs.push(self.pactes[i].evt);
-            }
-            let grief = self.pire_contre(x, chef).map(|s| format!(" Il restait, entre eux, {}.", s.motif)).unwrap_or_default();
-            let t = self.dire("trahison", Scene { a: Some(x), b: Some(chef), l: Some(l), mots: &[("c", tp(ennemi)), ("dc", dp(ennemi))] });
-            let t = self.evt(Genre::Trahison, l, 74, format!("La trahison {}", dp(x)),
-                format!("{t}{}{grief}", if prix > 0 { format!(" Prix convenu : {prix} pièces d'or.") } else { String::new() }),
-                &[(Role::Acteur, x), (Role::Victime, chef)], &cs);
-            self.evts[e].causes.retain(|&c| c != t);
-            for q in self.membres(ma_) { self.retenir(q, x, -84, t, format!("la trahison {}", dl(l))); }
-            self.reputer(x, Renom::Parjure, 110, t);
-            self.retenir(ennemi, x, 25, t, "un retournement utile".into());
-        }
-
-        // Les morts.
+        if let Some(t) = traitre { self.se_vendre(t, gc[0], guerre, l, e); }
         let (cg, cp) = if att_gagne { (ca, cd) } else { (cd, ca) };
-        let chef_de = |c: &Vec<Pid>| if std::ptr::eq(c, &cp) { chef_p } else { chef_g };
-        for (camp, ennemis, chef_e, pct) in [(&cp, &cg, chef_g, if ecart > 170 { 15 } else { 10 }), (&cg, &cp, chef_p, 5)] {
+        self.compter_les_morts([&cg, &cp], [chef_g, chef_p], ecart, l, e);
+        self.ravager(l, e, &gc, &pc);
+        let w = &mut self.guerres[g];
+        w.attaque = att;
+        w.defense = def;
+        w.batailles.push(e);
+        w.score += if att_gagne { 1 } else { -1 } * if ecart > 170 { 2 } else { 1 };
+    }
+
+    /// Un allié de second rang change-t-il de camp cette nuit ? Un seul, au plus.
+    fn trahir_la_veille(&mut self, g: usize, camps: [&[Mid]; 2], chefs: [Pid; 2]) -> Option<Traitre> {
+        let mut traitre = None;
+        for camp in 0..2 {
+            let (chef, ennemi) = (chefs[camp], chefs[1 - camp]);
+            for &a in camps[camp].iter().skip(1) {
+                if self.guerres[g].traitres.contains(&a) { continue; }
+                let Some(x) = self.decideur(a) else { continue };
+                let t = self.personnes[x].traits;
+                let tente = -self.opinion(x, chef) + t.avidite / 3 + t.ruse / 4 - t.honneur * 2 / 3 + self.alea.i32(0, 55);
+                if traitre.is_none() && tente > 38 { traitre = Some(Traitre { maison: a, qui: x, chef, ennemi, camp }); }
+            }
+        }
+        traitre
+    }
+
+    /// Le traître touche son prix, rompt son pacte, et personne ne l'oublie.
+    fn se_vendre(&mut self, t: Traitre, gagnant: Mid, guerre: Eid, l: Lid, e: Eid) {
+        let Traitre { maison: a, qui: x, chef, ennemi, .. } = t;
+        let sm = self.decideur(gagnant).and_then(|z| self.personnes[z].maison).filter(|&z| z != a);
+        let prix = sm.map_or(0, |z| self.payer(Bourse::Maison(z), Bourse::Maison(a), 50));
+        let mut cs = vec![guerre];
+        cs.extend(self.pire_contre(x, chef).map(|s| s.evt));
+        let ma_ = self.personnes[chef].maison.unwrap();
+        if let Some(i) = self.pactes.iter().position(|p| !p.rompu && (p.a == a && p.b == ma_ || p.b == a && p.a == ma_)) {
+            self.pactes[i].rompu = true;
+            cs.push(self.pactes[i].evt);
+        }
+        let grief = self.pire_contre(x, chef).map(|s| format!(" Il restait, entre eux, {}.", s.motif)).unwrap_or_default();
+        let t = self.dire("trahison", Scene { a: Some(x), b: Some(chef), l: Some(l), mots: &[("c", tp(ennemi)), ("dc", dp(ennemi))] });
+        let t = self.evt(Genre::Trahison, l, 74, format!("La trahison {}", dp(x)),
+            format!("{t}{}{grief}", if prix > 0 { format!(" Prix convenu : {prix} pièces d'or.") } else { String::new() }),
+            &[(Role::Acteur, x), (Role::Victime, chef)], &cs);
+        self.evts[e].causes.retain(|&c| c != t);
+        for q in self.membres(ma_) { self.retenir(q, x, -84, t, format!("la trahison {}", dl(l))); }
+        self.reputer(x, Renom::Parjure, 110, t);
+        self.retenir(ennemi, x, 25, t, "un retournement utile".into());
+    }
+
+    /// Les vainqueurs d'abord, dans les deux listes. Ceux d'en face tuent, estropient ou font fuir.
+    fn compter_les_morts(&mut self, [cg, cp]: [&Vec<Pid>; 2], [chef_g, chef_p]: [Pid; 2], ecart: i32, l: Lid, e: Eid) {
+        for (camp, ennemis, chef, chef_e, pct) in [(cp, cg, chef_p, chef_g, if ecart > 170 { 15 } else { 10 }), (cg, cp, chef_g, chef_p, 5)] {
             for &v in camp.iter() {
                 if !self.vivant(v) || !self.alea.pct(70) { continue; }
                 if self.alea.pct(pct) {
@@ -501,16 +522,10 @@ impl Monde {
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
                     if let Some(k) = self.tirer(&ev) { self.estropier(k, v, e); if !self.evts[e].acteurs.iter().any(|a| a.1 == v) { self.evts[e].acteurs.push((Role::Evoque, v)); self.personnes[v].evts.push(e); } }
                 } else if self.rang(v) < 2 && self.personnes[v].traits.courage < 38 && self.alea.pct(9) {
-                    self.deserter(v, l, e, chef_de(camp), camp);
+                    self.deserter(v, l, e, chef, camp);
                 }
             }
         }
-        self.ravager(l, e, &gc, &pc);
-        let w = &mut self.guerres[g];
-        w.attaque = att;
-        w.defense = def;
-        w.batailles.push(e);
-        w.score += if att_gagne { 1 } else { -1 } * if ecart > 170 { 2 } else { 1 };
     }
 
     /// v meurt au combat, de la main de k. Les siens en voudront à k, et un peu à celui qui menait en face.

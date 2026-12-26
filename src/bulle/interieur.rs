@@ -18,7 +18,16 @@ impl Bulle {
     }
     pub(super) fn porte_fermee(&mut self, b: usize) {
         let u = self.plan.batiments[b].usage;
-        self.porte_close(b, match u { Usage::Logis => "Tu frappes. Personne n'ouvre à un inconnu.".into(), Usage::Atelier => "L'atelier est fermé à cette heure.".into(), Usage::Manoir => "Le manoir est fermé à cette heure.".into(), Usage::Forge => "La forge est fermée à cette heure.".into(), _ => "La taverne est fermée à cette heure.".into() });
+        self.porte_close(
+            b,
+            match u {
+                Usage::Logis => "Tu frappes. Personne n'ouvre à un inconnu.".into(),
+                Usage::Atelier => "L'atelier est fermé à cette heure.".into(),
+                Usage::Manoir => "Le manoir est fermé à cette heure.".into(),
+                Usage::Forge => "La forge est fermée à cette heure.".into(),
+                _ => "La taverne est fermée à cette heure.".into(),
+            },
+        );
     }
 
     /// Une case de ce bâtiment pour p : un lit s'il dort, sinon un coin libre.
