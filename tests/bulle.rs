@@ -306,6 +306,12 @@ fn une_partie_se_sauve_et_se_reprend() {
     let copie = importer(&ailleurs, &d, &mut |_| ()).unwrap();
     assert!(copie != importer(&ailleurs, &d, &mut |_| ()).unwrap());
     assert_eq!(Partie::reprendre(&copie, &mut |_| ()).unwrap().1.empreinte(), c.empreinte());
+    // Relire donne la même histoire et sa carte, même pendant qu'on y joue, sans toucher au fichier.
+    let (ouverte, texte) = (Partie::reprendre(&copie, &mut |_| ()).unwrap(), std::fs::read_to_string(&copie).unwrap());
+    let (r, o) = relire(&copie, &mut |_| ()).unwrap();
+    assert!(r.empreinte() == ouverte.1.empreinte() && std::fs::read_to_string(&copie).unwrap() == texte);
+    assert_eq!((o.terres[0][0].0, o.terres.len()), (AN_DEBUT * 12, r.w.lieux.len()));
+    drop(ouverte);
     let v = parties(&d);
     assert!(v.len() == 3 && v.iter().all(|x| x.1 == depart));
     // La même graine recommence à côté.

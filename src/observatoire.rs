@@ -57,7 +57,8 @@ impl Observatoire {
         }
     }
 
-    fn regarder(&mut self, w: &Monde) {
+    /// Note ce qui a changé depuis la dernière fois.
+    pub fn regarder(&mut self, w: &Monde) {
         let d = w.date;
         let projets: std::collections::BTreeMap<Pid, _> = w.projets.iter().map(|k| (k.qui, (k.but, k.etape, k.echecs))).collect();
         self.terres.resize_with(w.lieux.len(), Vec::new);

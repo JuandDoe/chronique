@@ -119,6 +119,8 @@ Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance
 | exporter | `F6`, dans le sous-dossier `exports` | `--exporter ma-vie.partie` |
 | importer | déposer le fichier dans le dossier que montre `F9` | `--importer ma-vie.partie` |
 
+Pour lire une partie dans Obsidian, avec sa carte et le récit de tes vies, depuis la racine du projet : `cargo run --release -- raconter ma-vie.partie`. La partie n'est que lue.
+
 Le fichier ne contient que tes ordres : le jeu rejoue tout à la reprise, soit une dizaine de secondes pour cent journées. Une partie ne se reprend donc qu'avec les règles qui l'ont vue naître ; sinon, le jeu la refuse sans y toucher.
 
 ## Voir la carte
