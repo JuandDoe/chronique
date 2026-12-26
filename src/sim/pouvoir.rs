@@ -385,7 +385,7 @@ impl Monde {
         v.dedup();
         v.into_iter().filter(|&p| {
             let q = &self.personnes[p];
-            (18..62).contains(&self.age(p)) && camp.contains(&self.suzerain(p))
+            !self.joue(p) && (18..62).contains(&self.age(p)) && camp.contains(&self.suzerain(p))
                 && (q.metier == Metier::Chevalier || q.maison.is_some() && (q.traits.armes > 48 || self.rang(p) >= 3) || q.don == Don::Connu && q.maison.is_some())
         }).collect()
     }

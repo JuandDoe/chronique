@@ -146,6 +146,7 @@ impl Bulle {
 
     /// Un ennemi est tombé sous nos coups : ceux des nôtres qui le haïssaient nous en savent gré.
     pub(super) fn regler_les_comptes(&mut self, x: Pid) {
+        self.accomplir(x);
         for q in self.bande.clone() {
             let Some(s) = self.w.pire_contre(q, x).filter(|s| self.w.poids_actuel(s) <= -40) else { continue };
             self.w.retenir(q, self.moi, 35, s.evt, "un vieux compte réglé ensemble".into());

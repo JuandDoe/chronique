@@ -82,6 +82,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 
 **La route.** Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
 
+**Les affaires des autres.** Parle aux gens. Ils te confient des lettres, des vengeances et des noms de meurtriers, et tout cela est vrai dans la chronique. Tu peux tenir parole, prévenir l'autre camp, vendre ton silence ou dénoncer au manoir. Là, tu peux aussi servir une maison, faire basculer ses guerres et finir chevalier. Ou souffler sur la colère d'un village, jusqu'à la révolte.
+
 **Une bande.** Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. À plusieurs, on peut escorter un marchand.
 
 Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village.

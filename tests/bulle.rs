@@ -1,6 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
 
-use chronique::{bulle::{besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
+use chronique::{bulle::{affaires::*, besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 
 fn monde(graine: u64, annees: i32) -> Monde {
     let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
@@ -58,13 +58,15 @@ fn memes_ordres_meme_partie() {
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let q = b.corps.iter().find(|c| c.qui != b.moi && c.dedans.is_none()).unwrap().qui;
+        let mut parle = false;
         for t in 0..JOUR + JOUR / 2 {
             if t == 50 { b.ordonner(Ordre::Aller(60 * CASE, 58 * CASE)); }
             if t == 900 { b.ordonner(Ordre::Parler(q)); }
             b.tic();
+            parle |= b.parole.as_ref().is_some_and(|p| p.0 == q) || b.comptoir.as_ref().is_some_and(|c| c.titre == b.w.nom(q));
         }
         let ou: Vec<(Pid, i32, i32)> = b.corps.iter().map(|c| (c.qui, c.x, c.y)).collect();
-        assert!(b.parole.as_ref().is_some_and(|p| p.0 == q), "on n'a pas pu lui parler");
+        assert!(parle, "on n'a pas pu lui parler");
         (ou, b.journal, b.parole, empreinte(&b.w))
     };
     assert_eq!(jouer(), jouer());
@@ -312,7 +314,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (5, 15457104293373604347);
+    const TEMOIN: (u32, u64) = (6, 15457104293373604347);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -596,4 +598,95 @@ fn une_bande_a_sa_vie() {
     let s: [u32; 7] = v.iter().fold([0; 7], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("bandes (la plus grande), escortes, payées, disputes, vieux comptes, morts, amitiés : {:?} {s:?}", v.iter().map(|v| v[0]).collect::<Vec<_>>());
     assert!(v.iter().any(|v| v[0] >= 3) && s.iter().all(|&n| n > 0));
+}
+
+/// Le prochain village sur le chemin le plus court.
+fn vers(w: &Monde, de: Lid, a: Lid) -> Lid {
+    let mut d = vec![usize::MAX; w.lieux.len()];
+    let mut file = std::collections::VecDeque::from([a]);
+    d[a] = 0;
+    while let Some(l) = file.pop_front() { for &v in &w.lieux[l].voisins { if d[v] == usize::MAX { d[v] = d[l] + 1; file.push_back(v); } } }
+    w.lieux[de].voisins.iter().copied().min_by_key(|&v| (d[v], v)).unwrap()
+}
+
+/// Quelqu'un qui parle à tout le monde, accepte tout, et tient parole.
+fn aventurier(b: &mut Bulle, t: u64, prises: &mut std::collections::BTreeMap<String, u32>) {
+    let moi = b.moi;
+    if !b.w.vivant(moi) { return b.ordonner(Ordre::Renaitre); }
+    if captif(b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() || b.corps_de(moi).unwrap().occupe() { return; }
+    b.w.personnes[moi].traits.armes = 90;
+    if b.corps_de(moi).unwrap().sante.saigne > 0 { return b.ordonner(Ordre::Panser(moi)); }
+    if let Some(q) = b.menace() { return b.ordonner(Ordre::Attaquer(q)); }
+    let h = b.heure().0;
+    if let Some(c) = b.comptoir.clone() {
+        let or = b.w.personnes[moi].or;
+        let mots = ["agenouiller", "dénoncer", "battre pour la maison", "au service", "monnayer", "promettre", "porter la lettre", "retenir ce nom", "braises", "manger"];
+        let k = mots.iter().filter(|m| **m != "manger" || b.faim(moi) > 0).find_map(|m| c.choix.iter().position(|k| k.prix <= or && k.mots.contains(m)).map(|k| (k, m.to_string())));
+        return match k { Some((k, m)) => { *prises.entry(m).or_default() += 1; b.ordonner(Ordre::Choisir(k)) } None => b.ordonner(Ordre::Arreter) };
+    }
+    let but = b.missions.iter().find(|_| true).copied();
+    let l = but.map(|m| b.w.personnes[if m.faite.is_some() { m.de } else { m.vers }].lieu);
+    if b.route.is_some() || l.is_some_and(|l| l != b.lieu) || t % 24000 > 20000 {
+        let s = match b.route { Some((_, v)) => v, None => l.filter(|&l| l != b.lieu).map_or(b.plan.sorties[(t / 24000) as usize % b.plan.sorties.len()].0, |l| vers(&b.w, b.lieu, l)) };
+        let c = b.plan.sorties.iter().find(|x| x.0 == s).unwrap().1;
+        return b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
+    }
+    if let Some(m) = but {
+        let q = if m.faite.is_some() { m.de } else { m.vers };
+        if b.corps_de(q).is_some_and(|c| c.dedans.is_none()) && (9..18).contains(&h) { if t % 300 == 0 { b.ordonner(if m.quoi == Demande::Venger && m.faite.is_none() { Ordre::Attaquer(q) } else { Ordre::Parler(q) }); } return; }
+    }
+    if t % 2500 == 0 && (8..20).contains(&h) { if let Some(m) = b.plan.batiments.iter().position(|x| x.usage == Usage::Manoir) { return b.ordonner(Ordre::Entrer(m)); } }
+    if t % 5000 == 0 && b.faim(moi) > 0 { let v = batiment(b, Usage::Taverne); return b.ordonner(Ordre::Entrer(v)); }
+    if t % 400 == 0 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui)).map(|k| k.qui).nth((t / 400 % 12) as usize) { b.ordonner(Ordre::Parler(q)); } }
+}
+
+#[test]
+fn on_pese_sur_la_chronique() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 45);
+        let l = if g % 2 == 0 { peuple(&w) } else { w.maisons[w.lieux[0].proprietaire].siege };
+        let mut b = Bulle::new(w, l);
+        let (debut, mut prises) = (b.w.evts.len(), std::collections::BTreeMap::new());
+        for t in 0..JOUR * 25 { if t % 100 == 0 { aventurier(&mut b, t, &mut prises); } b.tic(); }
+        let w = &b.w;
+        assert_eq!(w.or_total(), w.or_initial + w.or_frappe);
+        for (i, e) in w.evts.iter().enumerate().skip(debut) {
+            assert!(e.causes.iter().all(|&c| c < i), "graine {g} : « {} »", e.titre);
+            assert!(!e.texte.contains('<') && !e.texte.contains('>'), "tournure mal remplie : {}", e.texte);
+            for &(r, p) in &e.acteurs { if r == Role::Acteur { assert!(w.personnes[p].evt_mort.is_none_or(|m| m >= i), "graine {g} : un mort agit dans « {} »", e.titre); } }
+        }
+        for (mot, cle) in [("Une lettre ", "* lettres remises"), (" venge ", "* vengeances"), (" adoubé", "* adoubements"), (" fait chanter ", "* chantages"), ("soulève les esprits", "* harangues"), (" se bat pour ", "* campagnes"), (" prévient ", "* trahisons")] {
+            *prises.entry(cle.into()).or_default() += w.evts[debut..].iter().filter(|e| e.titre.contains(mot)).count() as u32;
+        }
+        // Une révolte soufflée par le joueur le cite parmi ses causes.
+        *prises.entry("* révoltes nées de nous".into()).or_default() += w.evts[debut..].iter().filter(|e| e.genre == Genre::Revolte && e.causes.iter().any(|&c| w.evts[c].titre.contains("soulève les esprits"))).count() as u32;
+        prises
+    })).collect();
+    let mut s = std::collections::BTreeMap::<String, u32>::new();
+    for f in fils { for (k, n) in f.join().unwrap() { *s.entry(k).or_default() += n; } }
+    eprintln!("ce qu'on a choisi, et ce qui en reste : {s:?}");
+    for k in ["* lettres remises", "* vengeances", "* chantages", "* harangues", "* révoltes nées de nous", "au service", "dénoncer"] { assert!(s.get(k).is_some_and(|&n| n > 0), "{k} : jamais vu"); }
+}
+
+/// Servir une maison en guerre change la guerre.
+#[test]
+fn une_campagne_compte() {
+    let mut vues = 0;
+    for g in 1..=10 {
+        let mut w = monde(g, 30);
+        for _ in 0..240 { if w.guerres.iter().any(|x| !x.finie) { break; } w.avancer(1); }
+        let Some(m) = w.guerres.iter().find(|x| !x.finie).map(|x| x.attaque[0]) else { continue };
+        let l = w.maisons[m].siege;
+        if w.lieux[l].proprietaire != m { continue; }
+        let mut b = Bulle::new(w, l);
+        if !commander(&mut b, Usage::Manoir, "au service") || b.serment.is_none() { continue; }
+        b.w.personnes[b.moi].traits.armes = 100;
+        let avant: i32 = b.w.guerres.iter().map(|x| x.score.abs()).sum::<i32>();
+        let (n, or) = (b.w.evts.len(), b.w.personnes[b.moi].or);
+        if !commander(&mut b, Usage::Manoir, "battre pour la maison") { continue; }
+        vues += 1;
+        let e = b.w.evts[n..].iter().find(|e| e.titre.contains(" se bat pour ")).expect("la campagne n'est pas dans la chronique");
+        assert!(!e.causes.is_empty() && b.w.personnes[b.moi].or > or, "ni cause, ni solde ({avant})");
+    }
+    assert!(vues > 0, "aucune guerre en dix mondes");
 }

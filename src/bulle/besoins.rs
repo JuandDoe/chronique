@@ -21,7 +21,8 @@ impl Objet {
 
 /// Ce qu'on peut choisir à un comptoir.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte) }
+pub(super) enum Offre { Manger, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
+    Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre }
 
 #[derive(Clone, Debug)]
 pub struct Choix { pub mots: String, pub prix: i64, pub(super) offre: Offre }
@@ -109,8 +110,10 @@ impl Bulle {
         // Celui qui est à l'intérieur tient la boutique.
         let hote = self.corps.iter().filter(|c| c.dedans == Some(b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).map(|c| c.qui).max_by_key(|&q| (matches!(self.w.personnes[q].metier, Metier::Artisan | Metier::Marchand | Metier::Pretre), q));
         let titre = match usage { Usage::Taverne => "La taverne", Usage::Forge => "La forge", Usage::Atelier => "L'atelier", Usage::Chapelle => "La chapelle", Usage::Manoir => "Le manoir", Usage::Logis => "Une maison" };
-        let ouvert = match usage { Usage::Chapelle => true, Usage::Taverne => h >= 6, Usage::Forge | Usage::Atelier => (7..20).contains(&h), _ => false };
-        if !ouvert { return self.noter(if matches!(usage, Usage::Logis | Usage::Manoir) { "Tu frappes. Personne n'ouvre à un inconnu.".into() } else { format!("{titre} est fermée à cette heure.").replace("L'atelier est fermée", "L'atelier est fermé") }); }
+        let ouvert = match usage { Usage::Chapelle => true, Usage::Taverne => h >= 6, Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false };
+        if !ouvert { return self.noter(match usage { Usage::Logis => "Tu frappes. Personne n'ouvre à un inconnu.".into(), Usage::Atelier | Usage::Manoir => format!("{titre} est fermé à cette heure."), _ => format!("{titre} est fermée à cette heure.") }); }
+        // Au manoir, c'est le maître qui reçoit, où qu'il soit.
+        let hote = if usage == Usage::Manoir { self.w.decideur(self.w.lieux[self.lieu].proprietaire).filter(|&q| self.w.personnes[q].lieu == self.lieu) } else { hote };
         if let Some(q) = hote.filter(|&q| usage != Usage::Chapelle && self.w.opinion(q, self.moi) <= -40) {
             self.parole = Some((q, "« Pas pour toi. Va-t'en. »".into(), self.tic));
             return;
@@ -141,7 +144,8 @@ impl Bulle {
                 v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner));
                 if or == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
             }
-            _ => {}
+            Usage::Manoir => (mots, v) = self.choix_du_manoir(),
+            Usage::Logis => {}
         }
         // Le bois à l'atelier, le fer à la forge.
         if let Some(s) = self.corps_de(self.moi).map(|c| c.sante.clone()) {
@@ -183,6 +187,7 @@ impl Bulle {
             Offre::Greffer(m) => { self.corps[i].sante.greffer(m); self.noter(format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" }).replace("une bras", "un bras")); }
             Offre::Escorter(x) => self.promettre_d_escorter(x),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
+            Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),
             Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}
             Offre::Acheter(o) => {
                 let c = &mut self.corps[i];

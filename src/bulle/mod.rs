@@ -3,6 +3,7 @@
 //! Tout y est en nombres entiers et se joue par tics. Une journée vécue ici vaut un mois dans la chronique,
 //! qui avance chaque nuit à trois heures. Mêmes ordres aux mêmes tics, même monde.
 
+pub mod affaires;
 pub mod bande;
 pub mod besoins;
 pub mod combat;
@@ -15,6 +16,7 @@ pub mod visites;
 use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
 use crate::modele::*;
+use affaires::*;
 use bande::*;
 use besoins::*;
 use combat::*;
@@ -148,6 +150,12 @@ pub struct Bulle {
     pub prime: Option<Prime>,
     /// Ce qu'on a ramassé, à vendre.
     pub sac: Vec<Objet>,
+    /// Ce qu'on a promis à d'autres.
+    pub missions: Vec<Mission>,
+    /// La maison qu'on sert, et depuis quand.
+    pub serment: Option<(Mid, Date)>,
+    /// La dernière fois qu'on a parlé à la foule.
+    harangue: Option<Date>,
     /// Le joueur n'est plus libre de ses pas.
     pub captif: Option<Captivite>,
     defaite: Option<Defaite>,
@@ -162,7 +170,7 @@ impl Bulle {
         let moi = w.incarner(lieu);
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], captif: None, defaite: None, reveil: false, alea };
+        let mut b = Bulle { w, lieu, route: None, scene: 0, absents: BTreeMap::new(), plan, corps: vec![], moi, tic: 8 * HEURE, journal: vec![], parole: None, ordres: vec![], coups: vec![], depouilles: vec![], querelles: vec![], groupe: None, bande: vec![], escorte: None, mene: moi, tiennent: vec![], alerte: 0, propose: false, interlocuteur: None, repas: BTreeMap::new(), seuil: None, comptoir: None, labeur: None, prime: None, sac: vec![], missions: vec![], serment: None, harangue: None, captif: None, defaite: None, reveil: false, alea };
         b.peupler();
         b.entrer(moi, true);
         b.arriver_en_ville();
@@ -180,6 +188,7 @@ impl Bulle {
         (self.prime, self.sac, self.comptoir, self.labeur) = (None, vec![], None, None);
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
         (self.bande, self.tiennent) = (vec![], vec![]);
+        (self.missions, self.serment, self.harangue) = (vec![], None, None);
         let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
         let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
         self.noter(t);
@@ -267,6 +276,7 @@ impl Bulle {
         self.corps.retain(|c| w.vivant(c.qui));
         self.compter_les_siens();
         self.compter_la_peine();
+        self.tenir_ses_promesses();
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
             if self.habite_ici(p) || self.guide(p) || !self.tranquille(i) || self.en_visite(p) || matches!(self.corps[i].cible, Some(Cible::Sortie(_))) { continue; }
@@ -435,7 +445,10 @@ impl Bulle {
             self.corps[j].pause = self.tic + 5 * TICS_PAR_SECONDE;
             if self.propose { self.negocier(q) } else {
                 self.corps[j].mots += 1;
-                self.dire(q, self.corps[j].mots - 1)
+                let n = self.corps[j].mots - 1;
+                let t = self.tenir_parole(q).unwrap_or_else(|| self.dire(q, n));
+                if let Some((mots, choix)) = self.demander(q, n) { return self.proposer(self.w.nom(q), format!("{t}\n{mots}"), choix); }
+                t
             }
         };
         self.parole = Some((q, t, self.tic));

@@ -9,6 +9,7 @@ mod magie;
 mod pouvoir;
 pub(crate) mod projets;
 mod renom;
+mod affaires;
 mod rixe;
 mod vie;
 

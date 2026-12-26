@@ -426,7 +426,8 @@ fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente: Lo
                     let etat = if b.a_terre(q) { "à terre" } else if c.sante.saigne > 0 { "saigne" } else if c.sante.mal_en_point() { "mal en point" } else if c.en_combat() { "se bat" } else if b.faim(q) > 0 { "a faim" } else if b.tiennent.contains(&q) { "attend" } else { "te suit" };
                     format!("\n{}{} : {etat}", if b.mene == q { "> " } else { "" }, b.w.personnes[q].prenom)
                 }).collect();
-                format!("{}\n{h} h {m:02}   {}\n{allure}{}{siens}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
+                let promis: String = b.promesses().iter().map(|t| format!("\n— {t}")).collect();
+                format!("{}\n{h} h {m:02}   {}\n{allure}{}{siens}{promis}", b.endroit(), date_txt(b.w.date + 1), coffre.etat(b))
             }
             Ecrit::Menu => coffre.menu.clone().unwrap_or_default(),
             Ecrit::Fiche if relire => {
