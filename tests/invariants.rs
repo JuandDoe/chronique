@@ -2,7 +2,7 @@
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::Plume, modele::*, sim, vivant::Vivant};
+use chronique::{export::Plume, modele::*, sim, vivant::{empreinte, Vivant}};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -257,4 +257,40 @@ fn un_dossier_etranger_n_est_pas_touche() {
     std::fs::write(&etat, t.replace("empreinte=", "empreinte=1")).unwrap();
     assert!(Vivant::ouvrir(&d, 10, None).is_err(), "d'autres règles");
     std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// L'empreinte de quelques mondes de 200 ans. Si ce test échoue, l'histoire ou ses textes ont changé.
+/// Involontaire : c'est un bug. Voulu : recopier les nouvelles empreintes ici, augmenter la version
+/// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
+#[test]
+fn l_histoire_n_a_pas_change_par_accident() {
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1429821602687851714), (10, 500, 11782972689765725467), (7, 2000, 13130804322490866471)];
+    let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
+    assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
+}
+
+/// Des fourchettes larges : elles laissent régler le monde, et n'arrêtent que les dérives.
+#[test]
+fn le_monde_reste_equilibre() {
+    let mondes: Vec<Monde> = (1..=12).map(|g| monde(g, 200, 500)).collect();
+    let mut derives = vec![];
+    for (genre, min, max) in [
+        (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 22),
+        (Genre::Duel, 15, 50), (Genre::Magie, 7, 30), (Genre::Famine, 12, 45),
+    ] {
+        let n = mondes.iter().flat_map(|w| &w.evts).filter(|e| e.genre == genre).count() as f64 / 12.0;
+        println!("{genre:?} : {n:.1}");
+        if n < min as f64 || n > max as f64 { derives.push(format!("{genre:?} : {n:.1} par monde, attendu entre {min} et {max}")); }
+    }
+    assert!(derives.is_empty(), "le monde dérive : {derives:?}");
+}
+
+#[test]
+fn le_readme_connait_toutes_les_options() {
+    let (code, readme) = (include_str!("../src/main.rs"), include_str!("../README.md"));
+    let aide = code.split_once("const AIDE").unwrap().1.split_once("\";").unwrap().0;
+    let options: HashSet<&str> = aide.split(|c: char| !c.is_alphanumeric() && c != '-').filter(|m| m.starts_with("--")).collect();
+    assert!(options.len() >= 6, "options introuvables dans l'aide");
+    let oubliees: Vec<_> = options.iter().filter(|o| !readme.contains(**o)).collect();
+    assert!(oubliees.is_empty(), "options absentes du README : {oubliees:?}");
 }

@@ -42,8 +42,6 @@ Relancer la même commande reprend où l'on s'était arrêté, même après un `
 - **Tes notes** : écris-les dans tes propres fichiers. Le programme n'y touche pas, mais il réécrit ses pages à lui dès qu'elles changent.
 - **Changer de version** : un monde vivant ne se reprend qu'avec la version du programme qui l'a créé, car d'autres règles donneraient une autre histoire. Le programme refuse alors sans rien toucher.
 
-`cargo test` vérifie les lois du monde : aucun mort n'agit, l'or ne vient que des mines, toute cause précède son effet, les parents ont l'âge de l'être, aucun lien n'est cassé, une même graine redonne le même monde, et un monde vécu par à-coups est le même que d'une traite.
-
 ## Ce qui produit les histoires
 
 - **Croyances.** Chacun agit selon ce qu'il croit. Un deuil cherche un coupable et se trompe parfois ; les rumeurs passent de bouche à oreille et se déforment.
@@ -53,21 +51,6 @@ Relancer la même commande reprend où l'on s'était arrêté, même après un `
 - **Politique.** Le Haut-Siège nomme, taxe et tranche les disputes, et chaque décision fait un déçu. La vengeance passe d'abord par la justice, l'or ou l'humiliation ; le meurtre demande beaucoup de haine et peu de scrupules.
 - **Otages.** Après une défaite, un enfant grandit chez le vainqueur. Il en revient attaché, ou plein de haine.
 - **Magie.** Il faut deux allèles pour que le don s'éveille : il saute donc des générations. Chaque sort coûte des années de vie ou de la raison.
-
-## Où toucher quoi
-
-| Fichier | Contenu |
-|---|---|
-| `src/modele.rs` | les données, et `opinion()`, qui décide de ce que chacun pense des autres |
-| `src/sim/vie.rs` | naissances, mariages, amours, successions |
-| `src/sim/intrigue.rs` | rumeurs, vengeances, meurtres, procès, chantages |
-| `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
-| `src/sim/magie.rs` | le don et son prix |
-| `src/sim/haut_siege.rs` | charges, impôts, arbitrages, tournois, otages |
-| `src/textes.rs` | toutes les tournures ; on peut les réécrire sans changer l'histoire |
-| `src/noms.rs` | prénoms, maisons, devises, lieux |
-| `src/export.rs` | les pages markdown et la recherche des récits |
-| `src/vivant.rs` | le mode vivant : avancer, tenir le dossier à jour, reprendre |
 
 ## Interroger le monde
 
@@ -87,3 +70,7 @@ WHERE p.mort IS NULL AND s.poids < -60 ORDER BY s.poids;
 - Une seule unité de calcul travaille. Un monde de 20 000 personnes demande des dizaines de secondes, et son dossier contient des centaines de milliers de fichiers.
 
 `cargo build --release --no-default-features` compile sans SQLite, donc sans aucune dépendance externe.
+
+## Modifier le programme
+
+`cargo test --release` vérifie les lois du monde : aucun mort n'agit, l'or ne vient que des mines, aucun lien n'est cassé, une même graine redonne le même monde. L'architecture et les règles à respecter sont dans [CLAUDE.md](CLAUDE.md).

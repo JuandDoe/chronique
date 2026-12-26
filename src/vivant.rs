@@ -45,7 +45,7 @@ impl Etat {
 }
 
 /// Un résumé de tout ce qui s'est passé : si les règles ont changé, il change aussi.
-fn empreinte(w: &Monde) -> u64 {
+pub fn empreinte(w: &Monde) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     let mut mele = |t: &[u8]| for &b in t { h = (h ^ b as u64).wrapping_mul(0x100_0000_01b3); };
     for e in &w.evts {

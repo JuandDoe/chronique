@@ -1,0 +1,49 @@
+# Chronique
+
+Un monde médiéval avec magie qui vit tout seul, en Rust, et se raconte dans un dossier markdown ouvert avec Obsidian. Le [README](README.md) décrit l'usage ; ce fichier dit comment travailler sur le code.
+
+Parle français avec l'utilisateur. Donne des commandes complètes à copier (Linux) et explique Git et GitHub simplement.
+
+## Décisions prises
+
+- L'état vit en mémoire. Le markdown est une sortie, SQLite une copie optionnelle.
+- La magie est rare, héréditaire et coûteuse.
+- Pas de LLM dans le moteur. Ne pas le reproposer.
+
+## Règles à ne pas casser
+
+1. **Même graine, même monde.** Tout hasard passe par `alea` (l'histoire) ou `verbe` (les tournures). L'ordre d'une `HashMap` ne doit jamais influencer un résultat.
+2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`.
+3. **Un mort n'agit pas**, et une cause précède toujours son effet. Chaque événement cite ses causes : c'est le cœur du projet.
+4. **Index justes** : déplacer par `placer()`, changer de maison par `affilier()`.
+5. **Mariages, amours et liaisons à partir de 18 ans.**
+6. **Le moteur (`modele`, `sim`, `textes`, `alea`, `noms`) n'utilise que la bibliothèque standard.**
+7. Les textes d'événements désignent les entités par jetons : `{p:3}` personne, `{f:3}` prénom, `{dp:3}` « de + nom », `{l:}` `{al:}` `{dl:}` lieu, `{m:}` maison.
+8. **Le mode vivant n'efface que ce qu'il a écrit**, et ne touche plus à `.obsidian/` après la création.
+
+## Où est quoi
+
+| Fichier | Rôle |
+|---|---|
+| `src/modele.rs` | les données, `opinion()`, `payer()`, les index |
+| `src/sim/mod.rs` | la boucle : `avancer()`, `mois()`, `evt()`, `dire()` |
+| `src/sim/genese.rs` | la création du monde |
+| `src/sim/vie.rs` | naissances, mariages, amours, successions |
+| `src/sim/intrigue.rs` | rumeurs, vengeances, meurtres, procès, chantages |
+| `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
+| `src/sim/haut_siege.rs` | charges, arbitrages, tournois, otages |
+| `src/sim/magie.rs` | le don et son prix |
+| `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
+| `src/export.rs` | les pages markdown, la recherche des récits |
+| `src/vivant.rs` | le mode vivant : tenir le dossier à jour, reprendre |
+| `src/base.rs` | l'export SQLite |
+
+## Travailler
+
+- Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
+- Avant chaque commit : `cargo test --release`.
+- Une fonctionnalité et sa ligne de README vont dans le même commit. Le README reste court : on remplace plutôt qu'on n'ajoute.
+- Supprimer ce qui ne sert plus. Demander à l'utilisateur avant d'ajouter une dépendance.
+- Ne pas lancer `cargo fmt` : le code a un style compact, qu'il réécrirait en grande partie.
+
+**Changer l'histoire est permis, jamais par accident.** Si le test des empreintes échoue après un changement voulu : recopier les nouvelles empreintes, augmenter la version dans `Cargo.toml` et prévenir l'utilisateur. Augmenter aussi la version si le nom ou le dossier des pages change, car les mondes vivants en cours en dépendent.
