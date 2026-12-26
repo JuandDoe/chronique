@@ -305,7 +305,10 @@ pub struct Monde {
     pub verbe: Alea,
     pub dits: HashMap<&'static str, Vec<usize>>,
     pub nb_maisons: usize,
+    /// Le dernier mois joué.
     pub date: Date,
+    /// Combien de mois ont été joués depuis la création.
+    pub joues: i32,
     pub personnes: Vec<Personne>,
     pub vivants: Vec<Pid>,
     /// Index des vivants par lieu et par maison, triés : ils évitent de relire tout le monde à chaque événement.

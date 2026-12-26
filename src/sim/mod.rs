@@ -78,12 +78,16 @@ impl Monde {
     }
 
     pub fn simuler(&mut self) {
-        let fin = (AN_DEBUT + self.cfg.annees) * 12;
-        while self.date < fin {
+        self.avancer(self.cfg.annees * 12 - self.joues);
+    }
+
+    /// Joue `n` mois de plus. Avancer en dix fois ou d'un coup donne le même monde.
+    pub fn avancer(&mut self, n: i32) {
+        for _ in 0..n {
+            self.date = AN_DEBUT * 12 + self.joues;
             self.mois();
-            self.date += 1;
+            self.joues += 1;
         }
-        self.date = fin - 1;
     }
 
     fn mois(&mut self) {

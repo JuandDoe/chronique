@@ -22,7 +22,27 @@ Le dossier `monde-10` apparaît. Dans Obsidian : « Ouvrir un dossier comme coff
 | `--recits N` | affiche N récits dans le terminal |
 | `--sans-fichiers` | simule sans rien écrire |
 
-`cargo test` vérifie les lois du monde : aucun mort n'agit, l'or ne vient que des mines, toute cause précède son effet, les parents ont l'âge de l'être, aucun lien n'est cassé, et une même graine redonne le même monde.
+## Faire vivre le monde en direct
+
+```sh
+cargo run --release -- vivre --graine 10
+```
+
+Le dossier `monde-10-vivant` apparaît et change au fil des mois. Dans Obsidian, ouvre-le comme coffre et garde `En direct.md` sous les yeux. Dans le terminal, tape une commande puis Entrée :
+
+| Commande | Effet |
+|---|---|
+| Entrée seule | pause ou reprise |
+| `+` / `-` | plus vite / moins vite (au départ : un mois toutes les 5 secondes) |
+| `10` | sauter 10 ans d'un coup |
+| `q` | quitter |
+
+Relancer la même commande reprend où l'on s'était arrêté, même après un `Ctrl+C`. La vitesse, elle, revient à sa valeur de départ. `monde.db` n'est refaite qu'aux pauses et en quittant avec `q`.
+
+- **Tes notes** : écris-les dans tes propres fichiers. Le programme n'y touche pas, mais il réécrit ses pages à lui dès qu'elles changent.
+- **Changer de version** : un monde vivant ne se reprend qu'avec la version du programme qui l'a créé, car d'autres règles donneraient une autre histoire. Le programme refuse alors sans rien toucher.
+
+`cargo test` vérifie les lois du monde : aucun mort n'agit, l'or ne vient que des mines, toute cause précède son effet, les parents ont l'âge de l'être, aucun lien n'est cassé, une même graine redonne le même monde, et un monde vécu par à-coups est le même que d'une traite.
 
 ## Ce qui produit les histoires
 
@@ -47,6 +67,7 @@ Le dossier `monde-10` apparaît. Dans Obsidian : « Ouvrir un dossier comme coff
 | `src/textes.rs` | toutes les tournures ; on peut les réécrire sans changer l'histoire |
 | `src/noms.rs` | prénoms, maisons, devises, lieux |
 | `src/export.rs` | les pages markdown et la recherche des récits |
+| `src/vivant.rs` | le mode vivant : avancer, tenir le dossier à jour, reprendre |
 
 ## Interroger le monde
 
@@ -61,7 +82,7 @@ WHERE p.mort IS NULL AND s.poids < -60 ORDER BY s.poids;
 
 ## Limites de cette version
 
-- La chronique est écrite à la fin. On ne peut pas encore mettre en pause ni reprendre un monde.
+- En mode vivant, les récits sont recalculés à chaque pas : ils peuvent changer de numéro ou disparaître pendant qu'on les lit.
 - Les textes restent des tournures choisies au hasard, sans deux fois la même de suite. Ils varient, ils n'inventent pas.
 - Une seule unité de calcul travaille. Un monde de 20 000 personnes demande des dizaines de secondes, et son dossier contient des centaines de milliers de fichiers.
 

@@ -7,7 +7,7 @@ pub fn creer(cfg: Config) -> Monde {
     let alea = Alea::new(cfg.graine);
     let mut w = Monde {
         verbe: Alea::new(cfg.graine ^ 0x7E47E5), dits: Default::default(), nb_maisons: 5,
-        cfg, alea, date: AN_DEBUT * 12, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
+        cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
         maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], pactes: vec![],
         guerres: vec![], trone: 0, senechal: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,

@@ -10,6 +10,9 @@ use std::path::Path;
 /// En dessous de ce poids, un événement vit dans les annales de l'année plutôt que dans sa propre page.
 const SEUIL_PAGE: i32 = 20;
 
+/// Chemin relatif au dossier du monde, et contenu.
+pub type Pages = BTreeMap<String, String>;
+
 pub struct Plume<'a> {
     w: &'a Monde,
     pages_p: Vec<String>,
@@ -500,29 +503,37 @@ impl<'a> Plume<'a> {
         (o + "</svg>\n").replace("XX", &xx.to_string()).replace("YY", &(y + 30).to_string())
     }
 
+    /// Écrit tout le monde d'un coup dans un dossier neuf.
     pub fn ecrire(&self, dossier: &Path) -> io::Result<usize> {
-        let w = self.w;
-        let mut n = 0;
-        let mut poser = |chemin: String, t: String| -> io::Result<()> {
+        let mut pages = self.pages();
+        pages.insert(".obsidian/graph.json".into(), graphe());
+        for (chemin, t) in &pages {
             let f = dossier.join(chemin);
             fs::create_dir_all(f.parent().unwrap())?;
-            n += 1;
-            fs::write(f, t)
-        };
+            fs::write(f, t)?;
+        }
+        Ok(pages.len())
+    }
+
+    /// Toutes les pages, chemin et contenu, telles que le monde les raconte à cet instant.
+    pub fn pages(&self) -> Pages {
+        let w = self.w;
+        let mut pages = Pages::new();
+        let mut poser = |chemin: String, t: String| { pages.insert(chemin, t); };
         for m in 0..w.maisons.len() {
-            poser(format!("maisons/{}/{}.md", w.nom_maison(m), self.page_maison(m)), self.page_maison_txt(m))?;
+            poser(format!("maisons/{}/{}.md", w.nom_maison(m), self.page_maison(m)), self.page_maison_txt(m));
         }
         for p in 0..w.personnes.len() {
             let d = match w.personnes[p].maison { Some(m) => format!("maisons/{}/membres", w.nom_maison(m)), None => "personnages".into() };
-            poser(format!("{d}/{}.md", self.pages_p[p]), self.page_personne(p))?;
+            poser(format!("{d}/{}.md", self.pages_p[p]), self.page_personne(p));
         }
-        for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l))?; }
-        poser("lieux/carte.svg".into(), self.carte())?;
-        for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c))?; }
+        for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
+        poser("lieux/carte.svg".into(), self.carte());
+        for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c)); }
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();
         for e in 0..w.evts.len() {
             annees.entry(an(w.evts[e].date)).or_default().push(e);
-            if let Some(p) = &self.pages_e[e] { poser(format!("evenements/{}/{p}.md", an(w.evts[e].date)), self.page_evt(e))?; }
+            if let Some(p) = &self.pages_e[e] { poser(format!("evenements/{}/{p}.md", an(w.evts[e].date)), self.page_evt(e)); }
         }
         for (a, v) in &annees {
             let mut t = format!("---\ntype: annales\nan: {a}\n---\n# L'an {a}\n\n");
@@ -535,7 +546,7 @@ impl<'a> Plume<'a> {
                     }
                 }
             }
-            poser(format!("evenements/{a}/{a} Annales.md"), t)?;
+            poser(format!("evenements/{a}/{a} Annales.md"), t);
         }
         let recits = self.recits(15);
         let titres = self.titres(&recits);
@@ -544,14 +555,27 @@ impl<'a> Plume<'a> {
             let t = nom_fichier(&format!("Récit {:02} - {}", i + 1, titres[i]));
             let (a, b) = (an(w.evts[r[0]].date), an(w.evts[*r.last().unwrap()].date));
             let _ = writeln!(idx, "{}. [[{t}|{}]] ({a} – {b})", i + 1, titres[i]);
-            poser(format!("recits/{t}.md"), format!("---\ntype: récit\n---\n# {}\n\n*De {a} à {b}. Chaque épisode est une conséquence du précédent.*\n\n{}", titres[i], self.recit_txt(r, true)))?;
+            poser(format!("recits/{t}.md"), format!("---\ntype: récit\n---\n# {}\n\n*De {a} à {b}. Chaque épisode est une conséquence du précédent.*\n\n{}", titres[i], self.recit_txt(r, true)));
         }
-        poser("Accueil.md".into(), self.accueil(&idx))?;
-        // Couleurs du graphe Obsidian.
-        let g = [("path:maisons", 0xB56576), ("path:personnages", 0x8D99AE), ("path:evenements", 0xE09F3E), ("path:rumeurs", 0x9B5DE5), ("path:lieux", 0x4F772D), ("path:recits", 0xD62828)]
-            .iter().map(|(q, c)| format!("{{\"query\":\"{q}\",\"color\":{{\"a\":1,\"rgb\":{c}}}}}")).collect::<Vec<_>>().join(",");
-        poser(".obsidian/graph.json".into(), format!("{{\"showOrphans\":false,\"colorGroups\":[{g}]}}"))?;
-        Ok(n)
+        poser("Accueil.md".into(), self.accueil(&idx));
+        pages
+    }
+
+    /// Les derniers événements marquants, le plus récent en tête : la page à garder ouverte en mode vivant.
+    pub fn en_direct(&self) -> String {
+        let w = self.w;
+        let mut o = format!("# En direct\n\n**{}** · {} vivants · [[Accueil]] · [[{} Annales|les annales de l'année]]\n", majuscule(&date_txt(w.date)), w.vivants.len(), an(w.date));
+        let mut avant = None;
+        for e in (0..w.evts.len()).rev().filter(|&e| w.evts[e].poids >= SEUIL_PAGE).take(25) {
+            let v = &w.evts[e];
+            if avant != Some(v.date) { let _ = writeln!(o, "\n## {}", majuscule(&date_txt(v.date))); }
+            avant = Some(v.date);
+            let _ = writeln!(o, "\n**{}**\n\n{}", self.lien_evt(e), self.texte(&v.texte, true));
+            if let Some(&c) = v.causes.iter().max_by_key(|&&c| (w.evts[c].poids, c)) {
+                let _ = writeln!(o, "\n*Pourquoi : {} ({})*", self.lien_evt(c), an(w.evts[c].date));
+            }
+        }
+        o
     }
 
     fn accueil(&self, recits: &str) -> String {
@@ -573,3 +597,10 @@ impl<'a> Plume<'a> {
 }
 
 fn page_rumeur(c: Cid) -> String { format!("Rumeur {:04}", c + 1) }
+
+/// Couleurs du graphe Obsidian : un réglage de départ, que le lecteur peut ensuite changer.
+pub fn graphe() -> String {
+    let g = [("path:maisons", 0xB56576), ("path:personnages", 0x8D99AE), ("path:evenements", 0xE09F3E), ("path:rumeurs", 0x9B5DE5), ("path:lieux", 0x4F772D), ("path:recits", 0xD62828)]
+        .iter().map(|(q, c)| format!("{{\"query\":\"{q}\",\"color\":{{\"a\":1,\"rgb\":{c}}}}}")).collect::<Vec<_>>().join(",");
+    format!("{{\"showOrphans\":false,\"colorGroups\":[{g}]}}")
+}

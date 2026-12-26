@@ -2,8 +2,8 @@
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{export::Plume, modele::*, sim};
-use std::collections::{HashMap, HashSet};
+use chronique::{export::Plume, modele::*, sim, vivant::Vivant};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 fn monde(graine: u64, annees: i32, population: usize) -> Monde {
@@ -102,10 +102,14 @@ fn meme_graine_meme_monde_et_liens_valides() {
     std::fs::remove_dir_all(&base_).unwrap();
     assert!(contenus[0] == contenus[1], "la même graine a donné deux mondes différents");
 
-    let pages: HashMap<String, &String> = contenus[0].iter().map(|(p, t)| (p.file_stem().unwrap().to_str().unwrap().to_string(), t)).collect();
-    assert_eq!(pages.len(), contenus[0].len(), "deux pages portent le même nom");
+    liens_valides(&contenus[0]);
+}
+
+fn liens_valides(contenu: &HashMap<PathBuf, String>) {
+    let pages: HashMap<String, &String> = contenu.iter().map(|(p, t)| (p.file_stem().unwrap().to_str().unwrap().to_string(), t)).collect();
+    assert_eq!(pages.len(), contenu.len(), "deux pages portent le même nom");
     let mut casses = HashSet::new();
-    for t in contenus[0].values() {
+    for t in contenu.values() {
         assert!(!t.contains("{p:") && !t.contains("{l:"), "jeton non résolu");
         for x in t.split("[[").skip(1) {
             let cible = x.split("]]").next().unwrap().split('|').next().unwrap();
@@ -130,4 +134,127 @@ fn les_maisons_meurent_et_renaissent() {
         let _ = Plume::new(&w).recits(5);
     }
     assert!(eteintes > 0, "aucune extinction : la règle n'est pas éprouvée");
+}
+
+/// Tout ce que le programme a écrit sur le disque, hors réglages, base et dossier privé.
+fn disque(d: &Path) -> BTreeMap<String, String> {
+    let mut v = vec![];
+    fichiers(d, &mut v);
+    v.into_iter().map(|p| (p.strip_prefix(d).unwrap().to_str().unwrap().to_string(), p))
+        .filter(|(c, _)| !c.starts_with('.') && c != "monde.db")
+        .map(|(c, p)| (c, std::fs::read_to_string(p).unwrap())).collect()
+}
+
+fn attendu(w: &Monde) -> BTreeMap<String, String> {
+    let pl = Plume::new(w);
+    let mut p = pl.pages();
+    p.insert("En direct.md".into(), pl.en_direct());
+    p
+}
+
+fn essai(nom: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("chronique-{nom}-{}", std::process::id()))
+}
+
+#[test]
+fn vivre_par_a_coups_donne_le_meme_monde() {
+    let d = essai("vivant");
+    let mut v = Vivant::ouvrir(&d, 10, None).unwrap();
+    std::fs::write(d.join(".obsidian/graph.json"), "mes réglages").unwrap();
+    std::fs::write(d.join("Mes notes.md"), "à moi").unwrap();
+    let mut k = 0;
+    while v.w.joues < 2400 {
+        // Mois par mois d'abord, puis des pas irréguliers.
+        let n = if k < 36 { 1 } else { [1, 7, 12, 1, 40, 3][k % 6] };
+        v.avancer(n.min(2400 - v.w.joues)).unwrap();
+        k += 1;
+        if k % 10 == 0 || v.w.joues == 2400 {
+            if k % 20 == 0 {
+                #[cfg(feature = "sqlite")]
+                v.base().unwrap();
+                drop(v);
+                v = Vivant::ouvrir(&d, 10, None).unwrap();
+            }
+            let mut vu = disque(&d);
+            assert_eq!(vu.remove("Mes notes.md").as_deref(), Some("à moi"));
+            assert!(vu == attendu(&v.w), "au mois {}, le dossier ne dit pas ce que dit le monde", v.w.joues);
+            liens_valides(&vu.into_iter().map(|(c, t)| (c.into(), t)).collect());
+        }
+    }
+    assert_eq!(std::fs::read_to_string(d.join(".obsidian/graph.json")).unwrap(), "mes réglages");
+    let mut vu = disque(&d);
+    vu.remove("Mes notes.md");
+    vu.remove("En direct.md");
+    assert!(vu == Plume::new(&monde(10, 200, 500)).pages(), "vivre 200 ans n'a pas donné les pages de 200 ans d'un coup");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn les_noms_de_pages_ne_bougent_pas() {
+    for g in 1..=6 {
+        let mut w = sim::creer(Config { graine: g, annees: 0, population: 500 });
+        let mut avant: HashSet<String> = HashSet::new();
+        for _ in 0..40 {
+            w.avancer(60);
+            // Une page peut changer de dossier, pas de nom. Seuls les récits sont recalculés.
+            let noms: HashSet<String> = Plume::new(&w).pages().into_keys().filter(|c| !c.starts_with("recits/")).map(|c| c.rsplit('/').next().unwrap().to_string()).collect();
+            assert!(avant.is_subset(&noms), "graine {g} : pages renommées {:?}", avant.difference(&noms).collect::<Vec<_>>());
+            avant = noms;
+        }
+    }
+}
+
+#[test]
+fn une_coupure_en_plein_pas_se_repare() {
+    for part in [0, 1, 2] {
+        let d = essai(&format!("coupure{part}"));
+        let mut v = Vivant::ouvrir(&d, 10, None).unwrap();
+        v.avancer(1200).unwrap();
+        drop(v);
+        // On refait à la main ce que laisse une coupure : l'état vise plus loin, une partie des pages est écrite.
+        let etat = d.join(".chronique/etat");
+        let t = std::fs::read_to_string(&etat).unwrap();
+        assert!(t.contains("vise=1200\n"));
+        std::fs::write(&etat, t.replace("vise=1200\n", "vise=1320\n")).unwrap();
+        std::fs::write(d.join(".chronique/tmp"), "une moitié de pa").unwrap();
+        let mut w = sim::creer(Config { graine: 10, annees: 0, population: 500 });
+        w.avancer(1320);
+        let (avant, apres) = (disque(&d), attendu(&w));
+        for (i, (c, t)) in apres.iter().enumerate() {
+            if i % 2 < part {
+                std::fs::create_dir_all(d.join(c).parent().unwrap()).unwrap();
+                std::fs::write(d.join(c), t).unwrap();
+            }
+        }
+        if part == 2 { if let Some(c) = avant.keys().find(|c| !apres.contains_key(*c)) { std::fs::remove_file(d.join(c)).unwrap(); } }
+        let v = Vivant::ouvrir(&d, 10, None).unwrap();
+        assert_eq!(v.w.joues, 1320);
+        assert!(disque(&d) == apres, "la coupure a laissé des traces (cas {part})");
+        drop(v);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}
+
+#[test]
+fn un_dossier_etranger_n_est_pas_touche() {
+    let d = essai("etranger");
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(d.join("journal.md"), "à moi").unwrap();
+    assert!(Vivant::ouvrir(&d, 10, None).is_err());
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+    std::fs::remove_file(d.join("journal.md")).unwrap();
+    let mut v = Vivant::ouvrir(&d, 10, None).unwrap();
+    assert!(Vivant::ouvrir(&d, 10, None).is_err(), "deux programmes sur le même dossier");
+    // Une note du lecteur qui porte le nom d'une page à venir est gardée.
+    std::fs::write(d.join("Accueil.md"), "à moi").unwrap();
+    v.avancer(1).unwrap();
+    assert_eq!(std::fs::read_to_string(d.join("Accueil (note gardée 1).md")).unwrap(), "à moi");
+    drop(v);
+    assert!(Vivant::ouvrir(&d, 11, None).is_err(), "une autre graine");
+    assert!(Vivant::ouvrir(&d, 10, Some(900)).is_err(), "une autre population");
+    let etat = d.join(".chronique/etat");
+    let t = std::fs::read_to_string(&etat).unwrap();
+    std::fs::write(&etat, t.replace("empreinte=", "empreinte=1")).unwrap();
+    assert!(Vivant::ouvrir(&d, 10, None).is_err(), "d'autres règles");
+    std::fs::remove_dir_all(&d).unwrap();
 }
