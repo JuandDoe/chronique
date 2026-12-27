@@ -34,6 +34,7 @@ Cette page est l'entrée du wiki. Il vient du code et se reconstruit avec `cargo
 | [`alea`], [`noms`], [`textes`] | le hasard, les noms, les tournures |
 | [`export`], [`vivant`] | le dossier Obsidian, écrit d'un coup ou tenu à jour |
 | [`observatoire`], [`serveur`] | la carte animée, en direct ou dans un fichier |
+| [`terminal`] | couleurs, cadres et ornements du terminal |
 | `base` | l'export SQLite, en option |
 
 # En quatre lignes

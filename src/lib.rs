@@ -10,6 +10,7 @@ pub mod noms;
 pub mod observatoire;
 pub mod serveur;
 pub mod sim;
+pub mod terminal;
 pub mod textes;
 pub mod vivant;
 /// Les pages du wiki. Elles n'existent que dans la documentation : le programme ne les contient pas.

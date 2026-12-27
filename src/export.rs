@@ -1,6 +1,7 @@
 //! La chronique : un dossier markdown à ouvrir dans Obsidian.
 
 use crate::modele::*;
+use crate::terminal::Terminal;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -21,6 +22,10 @@ pub struct Plume<'a> {
 
 /// Le nom des pages et les suites de chaque événement. Relire toute la chronique coûte cher : on ne le fait que si un lien en a besoin.
 struct Index { p: Vec<String>, e: Vec<Option<String>>, suites: Vec<Vec<Eid>> }
+
+/// Ce que désigne un jeton : on l'habille en lien dans le dossier, en couleur dans le terminal.
+#[derive(Clone, Copy)]
+enum SorteNom { Personne, Lieu, Maison }
 
 pub fn majuscule(s: &str) -> String {
     let mut c = s.chars();
@@ -113,8 +118,8 @@ impl<'a> Plume<'a> {
 
     fn page_maison(&self, m: Mid) -> String { format!("Maison {}", self.w.nom_maison(m)) }
 
-    /// Résout les jetons `{p:3}`, `{dl:2}`... en liens ou en texte simple.
-    pub fn texte(&self, t: &str, liens: bool) -> String {
+    /// Résout les jetons `{p:3}`, `{dl:2}`... en texte, chaque sorte de nom passant par `rendre`.
+    fn resoudre<R: FnMut(SorteNom, usize, &str) -> String>(&self, t: &str, mut rendre: R) -> String {
         let mut o = String::new();
         let mut r = t;
         while let Some(i) = r.find('{') {
@@ -122,50 +127,86 @@ impl<'a> Plume<'a> {
             let f = i + r[i..].find('}').expect("jeton fermé");
             let (k, n) = r[i + 1..f].split_once(':').expect("jeton valide");
             let n: usize = n.parse().expect("identifiant");
-            // Sans liens, pas besoin de savoir comment les pages s'appellent.
-            let page = |n: usize| if liens { self.index().p[n].as_str() } else { "" };
-            let l = |page: &str, nom: &str| if !liens { nom.to_string() } else if page == nom { format!("[[{page}]]") } else { format!("[[{page}|{nom}]]") };
             match k {
-                "p" => o.push_str(&l(page(n), &self.w.nom(n))),
-                "f" => o.push_str(&l(page(n), &self.w.personnes[n].prenom)),
+                "p" => { let nom = self.w.nom(n); o.push_str(&rendre(SorteNom::Personne, n, &nom)); }
+                "f" => { let nom = &self.w.personnes[n].prenom; o.push_str(&rendre(SorteNom::Personne, n, nom)); }
                 "df" => {
                     let nom = &self.w.personnes[n].prenom;
                     let d = de(nom);
                     o.push_str(&d[..d.len() - nom.len()]);
-                    o.push_str(&l(page(n), nom));
+                    o.push_str(&rendre(SorteNom::Personne, n, nom));
                 }
                 "dp" => {
                     let nom = self.w.nom(n);
                     let d = de(&nom);
                     o.push_str(&d[..d.len() - nom.len()]);
-                    o.push_str(&l(page(n), &nom));
+                    o.push_str(&rendre(SorteNom::Personne, n, &nom));
                 }
                 "l" => {
                     let nom = &self.w.lieux[n].nom;
                     let debut = o.is_empty() || o.ends_with(". ");
                     match nom.split_once(' ').filter(|x| !debut && (x.0 == "Les" || x.0 == "La")) {
-                        Some((a, r)) => { o.push_str(&a.to_lowercase()); o.push(' '); o.push_str(&l(nom, r)); }
-                        None => o.push_str(&l(nom, nom)),
+                        Some((a, r)) => { o.push_str(&a.to_lowercase()); o.push(' '); o.push_str(&rendre(SorteNom::Lieu, n, r)); }
+                        None => o.push_str(&rendre(SorteNom::Lieu, n, nom)),
                     }
                 }
                 "al" | "dl" => {
                     let (mut a, nom) = article(&self.w.lieux[n].nom, if k == "al" { "à" } else { "de" });
                     if o.is_empty() || o.ends_with(". ") { a = majuscule(&a); }
                     o.push_str(&a);
-                    o.push_str(&l(&self.w.lieux[n].nom, &nom));
+                    o.push_str(&rendre(SorteNom::Lieu, n, &nom));
                 }
-                "m" => o.push_str(&l(&self.page_maison(n), self.w.nom_maison(n))),
+                "m" => { let nom = self.w.nom_maison(n); o.push_str(&rendre(SorteNom::Maison, n, nom)); }
                 "dm" => {
                     let nom = self.w.nom_maison(n);
                     let d = de(nom);
                     o.push_str(&d[..d.len() - nom.len()]);
-                    o.push_str(&l(&self.page_maison(n), nom));
+                    o.push_str(&rendre(SorteNom::Maison, n, nom));
                 }
                 _ => panic!("jeton inconnu : {k}"),
             }
             r = &r[f + 1..];
         }
         o.push_str(r);
+        o
+    }
+
+    /// Résout les jetons `{p:3}`, `{dl:2}`... en liens ou en texte simple.
+    pub fn texte(&self, t: &str, liens: bool) -> String {
+        self.resoudre(t, |sorte, n, nom| {
+            if !liens { return nom.to_string(); }
+            // Sans liens, pas besoin de savoir comment les pages s'appellent.
+            let page = match sorte {
+                SorteNom::Personne => self.index().p[n].clone(),
+                SorteNom::Lieu => self.w.lieux[n].nom.clone(),
+                SorteNom::Maison => self.page_maison(n),
+            };
+            if page == nom { format!("[[{page}]]") } else { format!("[[{page}|{nom}]]") }
+        })
+    }
+
+    /// Résout les jetons comme `texte`, mais en couleurs pour le terminal, sans les astérisques du markdown.
+    pub fn texte_console(&self, t: &str, terminal: &Terminal) -> String {
+        let brut = self.resoudre(t, |sorte, _, nom| match sorte {
+            SorteNom::Personne => terminal.personne(nom),
+            SorteNom::Lieu => terminal.lieu(nom),
+            SorteNom::Maison => terminal.maison(nom),
+        });
+        let mut o = String::new();
+        let mut reste = brut.as_str();
+        while let Some(i) = reste.find('*') {
+            o.push_str(&reste[..i]);
+            let apres = &reste[i + 1..];
+            match apres.find('*') {
+                Some(f) => {
+                    let note = crate::terminal::sans_style(&apres[..f]);
+                    o.push_str(&terminal.discret_italique(&note));
+                    reste = &apres[f + 1..];
+                }
+                None => { o.push('*'); reste = apres; }
+            }
+        }
+        o.push_str(reste);
         o
     }
 
@@ -569,7 +610,7 @@ impl<'a> Plume<'a> {
     }
 
     /// Un titre par récit, tiré de son épisode le plus marquant, sans répéter la même formule.
-    fn titres(&self, rs: &[Vec<Eid>]) -> Vec<String> {
+    pub fn titres(&self, rs: &[Vec<Eid>]) -> Vec<String> {
         let mut vus = BTreeSet::new();
         let mut genres: Vec<Genre> = vec![];
         rs.iter().enumerate().map(|(i, r)| {
@@ -597,15 +638,21 @@ impl<'a> Plume<'a> {
         }).collect()
     }
 
-    /// Les visages d'un récit : qui ils sont, et combien de fois ils y passent.
-    fn distribution(&self, r: &[Eid], liens: bool) -> String {
+    /// Ceux qui reviennent dans le récit : leur nom, leurs passages, et la date du premier.
+    fn visages(&self, r: &[Eid]) -> Vec<(Pid, usize, Date)> {
         let w = self.w;
         let mut n: BTreeMap<Pid, (usize, Date)> = BTreeMap::new();
         for &e in r { for &(_, p) in &w.evts[e].acteurs { n.entry(p).or_insert((0, w.evts[e].date)).0 += 1; } }
         let mut v: Vec<(usize, Pid, Date)> = n.into_iter().map(|(p, (k, d))| (k, p, d)).filter(|x| x.0 >= 2).collect();
         v.sort_by_key(|x| (std::cmp::Reverse(x.0), x.1));
+        v.into_iter().take(6).map(|(k, p, d)| (p, k, d)).collect()
+    }
+
+    /// Les visages d'un récit : qui ils sont, et combien de fois ils y passent.
+    fn distribution(&self, r: &[Eid], liens: bool) -> String {
+        let w = self.w;
         let mut o = String::new();
-        for (_, p, d) in v.into_iter().take(6) {
+        for (p, _, d) in self.visages(r) {
             let q = &w.personnes[p];
             let age = (d - q.naissance) / 12;
             let quoi = match q.maison { Some(m) => format!("des {}", self.texte(&format!("{{m:{m}}}"), liens)), None => self.metier(p).into() };
@@ -625,6 +672,51 @@ impl<'a> Plume<'a> {
             let saut = avant.map(|a| (v.date - a) / 12).filter(|&x| x >= 2).map(|x| if x >= 25 { format!(", une génération plus tard ({x} ans)") } else { format!(", {x} ans plus tard") }).unwrap_or_default();
             let t = if liens { self.lien_evt(e) } else { self.titre(e) };
             let _ = writeln!(o, "### {}{saut} — {t}\n\n{}\n", majuscule(&date_txt(v.date)), self.texte(&v.texte, liens));
+            avant = Some(v.date);
+        }
+        o
+    }
+
+    /// Le même récit, mis en page pour le terminal : couleurs, cadres, filets et texte replié.
+    pub fn recit_console(&self, r: &[Eid], titre: &str, numero: usize, terminal: &Terminal) -> String {
+        if r.is_empty() { return String::new(); }
+        let w = self.w;
+        let mut o = String::new();
+        let (debut, fin) = (w.evts[r[0]].date, w.evts[*r.last().unwrap()].date);
+        let episodes = if r.len() > 1 { "épisodes" } else { "épisode" };
+        let periode = if an(debut) == an(fin) {
+            format!("En {} · {} {episodes}", an(debut), r.len())
+        } else {
+            format!("De {} à {} · {} {episodes}", date_txt(debut), date_txt(fin), r.len())
+        };
+        let t = terminal;
+        let entete = vec![t.titre(titre), t.discret_italique(&periode)];
+        o.push_str(&t.panneau(&format!("{} Récit {numero}", t.symbole()), &entete));
+        o.push('\n');
+        let visages = self.visages(r);
+        if !visages.is_empty() {
+            o.push_str(&t.filet("LES VISAGES"));
+            o.push('\n');
+            for (p, _, d) in visages {
+                let q = &w.personnes[p];
+                let age = (d - q.naissance) / 12;
+                let quoi = match q.maison { Some(m) => format!("des {}", t.maison(w.nom_maison(m))), None => self.metier(p).into() };
+                let ligne = format!("{} {}, {}, {}.", t.marque(), t.personne(&w.nom(p)), t.discret(&format!("{age} ans")), quoi);
+                o.push_str(&sous(t, &ligne, "  "));
+                o.push_str(&sous(t, &t.italique(&self.caractere(p)), "    "));
+            }
+            o.push('\n');
+        }
+        let mut avant: Option<Date> = None;
+        for &e in r {
+            let v = &w.evts[e];
+            let saut = avant.map(|a| (v.date - a) / 12).filter(|&x| x >= 2).map(|x| if x >= 25 { format!("une génération plus tard ({x} ans)") } else { format!("{x} ans plus tard") });
+            let mut ligne = format!("{} {}", t.marque_genre(v.genre), t.date(&majuscule(&date_txt(v.date))));
+            if let Some(s) = saut { ligne.push_str(&format!(" {} {}", t.discret("·"), t.discret_italique(&s))); }
+            ligne.push_str(&format!(" {} {}", t.discret("—"), t.titre(&self.titre(e))));
+            o.push_str(&sous(t, &ligne, "  "));
+            o.push_str(&sous(t, &self.texte_console(&v.texte, t), "    "));
+            o.push('\n');
             avant = Some(v.date);
         }
         o
@@ -770,6 +862,14 @@ impl<'a> Plume<'a> {
         o.push_str("## Comment lire\n\nSur chaque événement, « Pourquoi » remonte aux causes et « Ce qui en a découlé » descend vers les suites. Sur chaque personne, les encadrés rouges repliés contiennent ce que les autres ignorent.\n");
         o
     }
+}
+
+/// Replie un texte sous un retrait, ligne par ligne.
+fn sous(t: &Terminal, texte: &str, retrait: &str) -> String {
+    let largeur = t.largeur().saturating_sub(retrait.chars().count()).max(1);
+    let mut o = String::new();
+    for l in t.envelopper(texte, largeur) { o.push_str(retrait); o.push_str(&l); o.push('\n'); }
+    o
 }
 
 fn page_rumeur(c: Cid) -> String { format!("Rumeur {:04}", c + 1) }

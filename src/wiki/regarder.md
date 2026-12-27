@@ -53,6 +53,19 @@ JOIN maisons m ON m.chef = c.id
 WHERE p.mort IS NULL AND s.poids < -60 ORDER BY s.poids;
 ```
 
+## Dans le terminal
+
+Quand tu lances une histoire ou que tu la regardes en direct, le texte s'habille selon le terminal : couleurs, cadres, filets, récits repliés à la largeur de la fenêtre. Les gens sont en gras, les lieux en vert, les maisons en bleu, et la couleur d'une marque dit le genre de l'événement.
+
+Rien ne casse quand le terminal ne suit pas :
+
+- si la sortie est redirigée ou capturée, tout reste en texte simple, sans code d'échappement ;
+- `NO_COLOR=1` ou `CLICOLOR=0` enlève les couleurs (les cadres restent) ;
+- `TERM=dumb` enlève couleurs et ornements ;
+- `CLICOLOR_FORCE=1` force couleurs et ornements même vers un fichier ou un pager, par exemple `CLICOLOR_FORCE=1 cargo run --release -- --graine 10 --annees 20 --population 100 --sans-fichiers --recits 3 | less -R`.
+
+Tout est fait avec la bibliothèque standard de Rust, sans dépendance supplémentaire. Sur Windows, le mode ANSI du terminal est activé s'il le permet ; sinon le texte reste simple.
+
 ## Limites
 
 - En mode vivant, les récits sont recalculés à chaque pas : ils peuvent changer de numéro ou disparaître pendant qu'on les lit.
