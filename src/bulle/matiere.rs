@@ -32,14 +32,17 @@ impl Bulle {
     /// Une vieille lame se refond, à moitié.
     pub(super) fn refondre(&mut self, o: Objet) { if let Some((d, n)) = o.etoffe() { self.w.remiser(self.lieu, d, n / 2); } }
 
-    /// Ce qui manque ici, et ce qu'on en dit.
+    /// Ce qui manque ici, ce qu'on en dit, et à la taverne, comment on vit.
     pub(super) fn parler_du_manque(&self, usage: Usage) -> String {
         let quoi: &[Denree] = match usage { Usage::Forge => &[Denree::Fer], Usage::Atelier => &[Denree::Fourrures, Denree::Drap], Usage::Taverne => &[Denree::Sel], _ => return String::new() };
         let pl = Plume::new(&self.w);
-        quoi.iter().filter_map(|&d| self.w.penurie(self.lieu, d).map(|e| (d, e))).map(|(d, e)| {
+        let us: Vec<&str> = Usance::TOUTES.into_iter().map(|u| (u, self.w.coutume(self.lieu, u))).filter(|x| x.1 != 0).map(|(u, c)| u.dit(c)).collect();
+        let usages = if usage == Usage::Taverne && !us.is_empty() { format!("Ici, {}.", us.join(" ; ")) } else { String::new() };
+        let manque = quoi.iter().filter_map(|&d| self.w.penurie(self.lieu, d).map(|e| (d, e))).map(|(d, e)| {
             let cause = self.w.evts[e].causes.first().map_or(String::new(), |&c| format!(" On dit que tout vient de là : {}.", pl.titre(c)));
             format!("Plus {} depuis l'an {}.{cause}", match d { Denree::Fourrures => "de fourrures".into(), d => format!("de {}", d.nom()) }, an(self.w.evts[e].date))
-        }).collect::<Vec<_>>().join(" ")
+        }).collect::<Vec<_>>().join(" ");
+        [usages, manque].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
     }
 
     // ---------- Couper une route ----------

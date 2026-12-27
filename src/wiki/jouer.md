@@ -67,6 +67,12 @@ Parle à quelqu'un qui a une arme et défie-le devant tous : au premier sang, po
 
 Le Haut-Siège annonce ses tournois trois mois à l'avance, et toutes les tavernes en parlent. Le mois venu, inscris-toi au manoir : trois adversaires, trois touches chacun. On parie à la taverne, on paie l'écuyer d'en face si l'on n'a pas peur d'être chassé, et l'on tend la main au vaincu, ou pas. Un héritier couché dans la boue ne l'oubliera jamais.
 
+## Les usages
+
+Tous les villages ne jugent pas pareil, et la taverne te le dira. Ici, refuser un gant te suit toute ta vie ; là, tuer en duel mène devant le juge. Ici, un mort se rachète en or ; là, la corde vient vite. L'étranger mange à table, ou paie plus cher tant qu'il n'a pas de toit. À ta mort, tes enfants partagent, ou l'aîné prend tout.
+
+Ce que tu fais compte : un mage qui soigne ou qui brûle, un duel de trop, une charrette quand on n'y croyait plus. Un seigneur peut changer un usage d'un mot, et on le lui fera sentir. [Le détail](crate::wiki::usages).
+
 ## Perdre
 
 Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.
