@@ -319,6 +319,16 @@ impl Emploi {
 pub struct Compagnie { pub gens: Vec<(Pid, Emploi)>, pub evt: Eid, pub depuis: Date, pub faits: u32,
     /// Elle s'est déjà battue pour de l'or.
     pub lames: bool }
+/// Ce qu'une chanson fait de celui qu'elle raconte.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ton { Gloire, Honte, Larmes }
+/// En quoi elle ment : sur le nombre, sur l'endroit (voici le vrai), ou sur la personne (voici la vraie).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ecart { Nombre, Lieu(Lid), Autre(Pid) }
+/// Un fait arrivé pour de bon, et ce qu'on en chante. `connue` : les villages où on la sait, le premier d'abord.
+#[derive(Clone, Debug)]
+pub struct Chanson { pub sur: Pid, pub fait: Eid, pub ton: Ton, pub titre: String, pub couplets: Vec<String>, pub ecart: Ecart, pub auteur: Pid, pub client: Option<Pid>, pub evt: Eid,
+    pub connue: Vec<Lid>, pub depuis: Date, pub oubliee: Option<Date> }
 /// Des lames louées à une maison, le temps d'une guerre. `compagnie` : son événement fondateur ; rien, c'est la bande du joueur.
 #[derive(Clone, Copy, Debug)]
 pub struct Contrat { pub chef: Pid, pub compagnie: Option<Eid>, pub pour: Mid, pub solde: i64, pub evt: Eid,
@@ -627,6 +637,8 @@ pub enum Genre {
     Foi,
     /// Les compagnies qui se louent, et ce qu'elles prennent quand on ne les paie plus.
     Mercenaire,
+    /// Ce que l'on chante, et ce que cela change.
+    Chanson,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -801,6 +813,9 @@ pub struct Monde {
     /// Les prêches qui courent, avec ceux qui les suivent.
     pub heresies: Vec<Heresie>,
     pub contrats: Vec<Contrat>,
+    /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.
+    pub menestrels: Vec<Pid>,
+    pub chansons: Vec<Chanson>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

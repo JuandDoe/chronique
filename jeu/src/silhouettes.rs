@@ -7,6 +7,7 @@ fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
     if w.pelerins.iter().any(|k| k.qui == p) { return Color::srgb(0.36, 0.31, 0.27); }
     // Un masque cache l'habit de tous les jours.
     match w.masque_de(p).map(|m| m.tenue) { Some(Tenue::Pelerin) => return Color::srgb(0.36, 0.31, 0.27), Some(Tenue::Couleurs(m)) => return maisons.get(m).copied().unwrap_or(Color::WHITE), None => {} }
+    if p != moi && w.est_menestrel(p) { return Color::srgb(0.70, 0.40, 0.16); }
     let base = if p == moi { Color::srgb(0.88, 0.84, 0.74) } else if let Some(m) = q.maison { maisons.get(m).copied().unwrap_or(Color::WHITE) } else {
         match q.metier {
             _ if w.est_garde(p) => Color::srgb(0.42, 0.50, 0.58),
@@ -54,6 +55,13 @@ pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: R
             (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
             (Nom, Text2d::new(nom_affiche(&p.b, qui)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
         ])).id();
+        // Une vielle dans le dos.
+        if p.b.w.est_menestrel(qui) {
+            c.entity(e).with_children(|c| {
+                c.spawn((Mesh2d(f.tete.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(-0.08 * METRE, -0.16 * METRE, 0.12).with_scale(Vec3::new(1.0, 1.25, 1.0))));
+                c.spawn((Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.14 * METRE, 0.12 * METRE, 0.13).with_rotation(Quat::from_rotation_z(-0.66)).with_scale(Vec3::new(0.07 * METRE, 0.5 * METRE, 1.0))));
+            });
+        }
         // Ceux qu'une maison paie portent son écharpe.
         if let Some(m) = p.b.w.employeur(qui) {
             let teinte = f.maisons.get(m).copied().unwrap_or(Color::WHITE);

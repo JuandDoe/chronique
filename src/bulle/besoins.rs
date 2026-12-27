@@ -35,6 +35,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Emprunter(Pid, i64, bool), Preter(Pid, i64), Financer(Mid), Rembourser(Eid), Delai(Eid), Effacer(Eid), Exiger(Eid), Saisir(Eid), Absoudre(Eid),
     Asile(Pid), Intercession, Prier(Voeu), Abjurer, Croire(Pid), Precher(Pid), Livrer(Pid),
     Louer(Mid), Retourner(Mid), Rompre, Sac, Butin(Lid, Eid, bool), Fidele(Pid),
+    Refrain(usize), Composer(Pid, Option<Pid>), Silence,
     Torche(usize), Seaux(usize), Flammes(Pid), Sauver(usize, bool), Charpente,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
@@ -170,11 +171,14 @@ impl Bulle {
                 let (t, paris) = self.parler_du_tournoi();
                 if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
                 v.extend(paris);
+                let (t, vielle) = self.choix_de_la_vielle();
+                if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
                 match self.prime {
                     Some(p) if p.faite.is_some() && p.de == self.lieu => v.push((format!("toucher ta prime : {}", pieces(p.somme)), 0, Offre::Toucher)),
                     Some(p) => { let t = Plume::new(&self.w).texte(&format!("Tu as promis de chasser les brigands de la route {}.", crate::sim::dl(p.vers)), false); mots = format!("{mots} {t}").trim().into(); }
                     None => if let Some(l) = self.route_infestee() { v.push((Plume::new(&self.w).texte(&format!("chasser les brigands de la route {}, pour {}", crate::sim::dl(l), pieces(self.prix_d_une_prime())), false), 0, Offre::Prime(l))); },
                 }
+                v.extend(vielle);
             }
             Usage::Forge => {
                 for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Arme(a).prix(), Offre::Acheter(Objet::Arme(a)))); } }
@@ -284,6 +288,7 @@ impl Bulle {
             Offre::Emprunter(..) | Offre::Preter(..) | Offre::Financer(_) | Offre::Rembourser(_) | Offre::Delai(_) | Offre::Effacer(_) | Offre::Exiger(_) | Offre::Saisir(_) | Offre::Absoudre(_) => self.compter(k.offre),
             Offre::Asile(_) | Offre::Intercession | Offre::Prier(_) | Offre::Abjurer | Offre::Croire(_) | Offre::Precher(_) | Offre::Livrer(_) => self.vivre_sa_foi(k.offre),
             Offre::Louer(_) | Offre::Retourner(_) | Offre::Rompre | Offre::Sac | Offre::Butin(..) | Offre::Fidele(_) => self.vendre_ses_lames(k.offre),
+            Offre::Refrain(_) | Offre::Composer(..) | Offre::Silence => self.chanter(k.offre, k.prix),
             Offre::Torche(_) | Offre::Seaux(_) | Offre::Flammes(_) | Offre::Sauver(..) | Offre::Charpente => self.jouer_avec_le_feu(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),

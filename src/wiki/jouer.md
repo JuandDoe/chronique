@@ -107,6 +107,10 @@ Tant que le masque tient, tes crimes et les rancunes vont au faux nom, et les ve
 
 Mais ceux qui t'ont connu te dévisagent, surtout si tu leur parles, et les gens d'une maison connaissent leurs gens. L'un se taira ; l'autre criera ton nom, et tout ce qu'a fait le faux sera à toi d'un coup. Ôté à l'écart, le masque emporte ses crimes avec lui. D'autres que toi vivent sous un faux nom : si tu les reconnais, tu peux le crier, ou leur promettre le silence.
 
+## Les chansons
+
+À la taverne, on chante ce qui est arrivé, en plus grand, ailleurs, ou à la gloire du mauvais homme. Quelques-uns vont de village en village avec une vielle dans le dos : pour douze pièces, l'un d'eux chante ton plus haut fait, ou fait rire de quelqu'un qui te hait. L'air voyage sans toi. Là où on le connaît, des gens que tu n'as jamais vus ont déjà un avis sur ton compte, et celui dont on rit finit par demander qui a payé.
+
 ## Tuer sans se battre
 
 Une fiole s'achète le soir, à quelqu'un de louche, ou se tire de la belladone quand on sait soigner : au bord d'une route, `N`. Elle se vide dans un verre à la taverne, ou dans la cruche d'une maison forcée la nuit, et met des heures à agir. Le premier coup porté dans le dos, ou dans le noir, vaut trois coups. Fouille celui que tu as tué sans témoin : tu peux arranger une mauvaise chute, ou laisser de quoi accuser un autre, une seule fois. Et à celui qui pleure un mort, tu peux dire un nom, n'importe lequel. Un mensonge peut faire s'entretuer deux familles. Il peut aussi éclater, des années après.

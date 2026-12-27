@@ -96,6 +96,21 @@ impl<'a> Plume<'a> {
         o
     }
 
+    /// Chaque chanson, et ce qui s'est vraiment passé.
+    fn page_chansons(&self) -> String {
+        let w = self.w;
+        let mut o = String::from("---\ntype: chansons\n---\n# Chansons\n\nCe qu'on chante dans les tavernes, et ce qui est vraiment arrivé.\n");
+        for c in &w.chansons {
+            let couplets: Vec<String> = c.couplets.iter().map(|t| format!("> {}", self.texte(t, false).replace(" / ", "  \n> "))).collect();
+            let _ = writeln!(o, "\n## {}\n\n{}\n", majuscule(&self.texte(&c.titre, false)), couplets.join("\n>\n"));
+            let _ = writeln!(o, "- **En vérité** : {} ({}){}", self.lien_evt(c.fait), an(w.evts[c.fait].date), match c.ecart {
+                Ecart::Nombre => String::new(), Ecart::Lieu(l) => format!(", et c'était {}", self.texte(&format!("{{al:{l}}}"), true)), Ecart::Autre(p) => format!(", et c'était {}", self.p(p)) });
+            let _ = writeln!(o, "- **De** {}, {}{}", self.p(c.auteur), an(c.depuis), c.client.map_or(String::new(), |p| format!(", pour l'or {}", self.texte(&format!("{{dp:{p}}}"), true))));
+            let _ = writeln!(o, "- **Où l'on sait l'air** : {}{}", c.connue.iter().map(|l| self.texte(&format!("{{l:{l}}}"), true)).collect::<Vec<_>>().join(", "), c.oubliee.map_or(String::new(), |d| format!(". Plus personne ne la chante depuis {}", an(d))));
+        }
+        o
+    }
+
     fn page_maison(&self, m: Mid) -> String { format!("Maison {}", self.w.nom_maison(m)) }
 
     /// Résout les jetons `{p:3}`, `{dl:2}`... en liens ou en texte simple.
@@ -629,6 +644,7 @@ impl<'a> Plume<'a> {
         }
         for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
         poser("Reliques.md".into(), self.page_reliques());
+        poser("Chansons.md".into(), self.page_chansons());
         poser("lieux/carte.svg".into(), self.carte());
         for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c)); }
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();

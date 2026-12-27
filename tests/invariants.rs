@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 11619415629323128793), (10, 500, 3797715848648381286), (7, 2000, 9763967198953588793)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8307423665069734273), (10, 500, 4015751800519088729), (7, 2000, 17989954776467443249)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -746,5 +746,30 @@ fn des_lames_se_louent() {
     let mut s = [0; 7];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
     eprintln!("contrats, finis, retournés, butins, sacs, repoussés, chefs tués à la bataille : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Une chanson part d'un fait, le déforme, court les villages, et survit à ceux qu'elle raconte.
+#[test]
+fn on_chante_ce_qui_est_arrive() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for c in &w.chansons {
+            assert!(c.fait < c.evt && w.evts[c.evt].causes.contains(&c.fait), "graine {g} : une chanson sur rien");
+            assert!(!c.connue.is_empty() && !c.couplets.is_empty() && !c.couplets.iter().any(|x| x.contains('<')) && !c.titre.contains('<'), "graine {g} : {}", c.titre);
+            let mut v = c.connue.clone(); v.sort_unstable(); v.dedup();
+            assert_eq!(v.len(), c.connue.len(), "graine {g} : apprise deux fois");
+            if let Ecart::Lieu(l) = c.ecart { assert_eq!(l, w.evts[c.fait].lieu); }
+        }
+        for &p in &w.menestrels { assert!(w.vivant(p) && w.personnes[p].maison.is_none()); }
+        let n = |f: &dyn Fn(&Chanson) -> bool| w.chansons.iter().filter(|c| f(c)).count();
+        let t = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Chanson && e.titre.contains(t)).count();
+        [t(" prend une vielle"), w.chansons.len(), n(&|c| c.ton == Ton::Honte), n(&|c| c.ton == Ton::Larmes), n(&|c| c.client.is_some()), n(&|c| c.client.is_some() && c.ton == Ton::Honte), n(&|c| matches!(c.ecart, Ecart::Autre(_))), n(&|c| c.connue.len() >= 5),
+            t("On casse la vielle"), t("On chante encore"), n(&|c| c.oubliee.is_some()), w.personnes.iter().flat_map(|p| &p.actes).filter(|a| w.evts[a.2].genre == Genre::Chanson).count()]
+    })).collect();
+    let mut s = [0; 12];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
+    eprintln!("ménestrels, chansons, honte, larmes, payées, contre quelqu'un, mal attribuées, connues loin, vielles cassées, survivent, oubliées, renoms touchés : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

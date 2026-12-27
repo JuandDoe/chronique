@@ -9,6 +9,7 @@ pub mod bande;
 pub mod bataille;
 pub mod besoins;
 pub mod betes;
+mod chansons;
 pub mod ciel;
 pub mod combat;
 pub mod commerce;
@@ -739,6 +740,7 @@ impl Bulle {
                     self.parler_de_la_lame(q),
                     self.parler_d_argent(q),
                     self.parler_de_foi(q),
+                    self.parler_de_chansons(q),
                     self.courtiser(q),
                     self.parler_du_don(q),
                     self.inviter(q),

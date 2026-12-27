@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (15, 15614549494742597653);
+    const TEMOIN: (u32, u64) = (15, 6024911005336222626);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -2568,5 +2568,73 @@ fn on_se_loue_au_plus_offrant() {
     let mut s = [0; 11];
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..11 { s[i] += n[i]; } }
     eprintln!("bande, contrat, retourné, fidèle, bataille, butin, retenus, payé sur le village, écharpe rendue, écorcheurs, à sac : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On paie pour son nom, on l'entend au fond d'une taverne, et ce n'est pas comme cela que c'est arrivé.
+#[test]
+fn on_entend_chanter_son_nom() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let mut w = monde(g, 60);
+        w.avancer(4);
+        let commun = |w: &Monde, q: Pid| w.adulte(q) && w.age(q) < 60 && w.personnes[q].maison.is_none() && !matches!(w.personnes[q].metier, Metier::Pretre | Metier::Marchand) && !w.a_l_ecart(q) && w.compagnie_de(q).is_none();
+        let l = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).max_by_key(|&l| (w.par_lieu[l].iter().filter(|&&q| commun(&w, q)).count(), l)).unwrap();
+        let mut b = Bulle::new(w, l);
+        let (moi, mut n) = (b.moi, [0i64; 6]);
+        let gens: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && commun(&b.w, q) && b.corps_de(q).is_some()).collect();
+        if gens.len() < 3 { return n; }
+        let (chanteur, ennemi, date) = (gens[0], gens[1], b.w.date);
+        b.w.menestrels = vec![chanteur];
+        b.w.chansons.clear();
+        // Deux faits : le nôtre, et celui de quelqu'un qui nous en veut.
+        for q in [moi, ennemi] {
+            let e = b.w.evts.len();
+            b.w.evts.push(Evenement { date, genre: Genre::Affront, lieu: l, titre: format!("{{p:{q}}} fait parler"), texte: "Cela arrive.".into(), acteurs: vec![(Role::Acteur, q)], maisons: Default::default(), causes: vec![], poids: 90 });
+            b.w.personnes[q].evts.push(e);
+        }
+        b.w.personnes[ennemi].souvenirs.push(Souvenir { cible: moi, poids: -90, evt: 0, date, herite_de: None, motif: "un vieux tort".into() });
+        let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+        b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 60);
+        let faire = |b: &mut Bulle, geste: Ordre, mot: &str| { for t in 0..JOUR / 2 {
+            if !b.w.vivant(moi) || b.captif.is_some() { return false; }
+            if t % 30 == 0 && !b.a_terre(moi) { match b.comptoir.clone() {
+                Some(c) => { let x = c.choix.iter().position(|x| x.mots.contains(mot)); b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir)); if x.is_some() { return true; } }
+                None if b.menace().is_some() => b.ordonner(Ordre::Payer),
+                None => b.ordonner(geste),
+            } }
+            b.tic();
+        } false };
+        while b.heure().0 != 8 { b.tic(); }
+        let avant = b.w.personnes[chanteur].or;
+        if faire(&mut b, Ordre::Parler(chanteur), "qu'on chante ton nom") {
+            n[0] = 1;
+            let c = b.w.chansons.last().unwrap();
+            assert!(c.sur == moi && c.client == Some(moi) && c.ton == Ton::Gloire && c.connue == [l] && b.w.personnes[chanteur].or > avant, "graine {g}");
+            let v = batiment(&b, Usage::Taverne);
+            if faire(&mut b, Ordre::Entrer(v), "écouter «") {
+                n[1] = 1;
+                let c = b.comptoir.as_ref().unwrap();
+                assert!(c.mots.lines().count() >= 8 && c.mots.contains("Personne ne te demande") && !c.mots.contains(['{', '<']), "graine {g} : {}", c.mots);
+                if g == 1 { eprintln!("{}\n{}", c.titre, c.mots); }
+                b.ordonner(Ordre::Choisir(0));
+            }
+        }
+        while b.heure().0 != 9 { b.tic(); }
+        if b.w.vivant(moi) && b.corps_de(chanteur).is_some() && faire(&mut b, Ordre::Parler(chanteur), "qu'on rie") {
+            n[2] = 1;
+            let c = b.w.chansons.last().unwrap().clone();
+            assert!(c.ton == Ton::Honte && c.client == Some(moi) && c.sur != moi, "graine {g}");
+            n[3] = b.w.personnes[c.sur].souvenirs.iter().any(|s| s.cible == chanteur && s.evt == c.evt) as i64;
+        }
+        for _ in 0..JOUR * 12 { b.tic(); if !b.w.vivant(moi) { break; } if b.tic % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } }
+        n[4] = b.w.chansons.iter().any(|c| c.sur == moi && c.connue.len() > 1) as i64;
+        n[5] = b.w.vivants.iter().any(|&q| b.w.personnes[q].souvenirs.iter().any(|s| s.cible == moi && s.motif == "une chanson sur son compte")) as i64;
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        for e in &b.w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        n
+    })).collect();
+    let mut s = [0; 6];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..6 { s[i] += n[i]; } }
+    eprintln!("payée, entendue, contre quelqu'un, il l'apprend, partie ailleurs, on nous en parle : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
