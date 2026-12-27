@@ -8,7 +8,7 @@ description = "Vivre dans un monde de Chronique, vu de dessus"
 [workspace]
 
 [dependencies]
-bevy = { version = "0.20", default-features = false, features = ["2d", "ui"] }
+bevy = { version = "0.20", default-features = false, features = ["2d", "ui", "bevy_pbr"] }
 chronique = { path = "..", default-features = false }
 
 [lints.clippy]
