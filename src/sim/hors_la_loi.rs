@@ -209,7 +209,9 @@ impl Monde {
     }
     fn rejoindre(&mut self, p: Pid, bande: Eid) {
         let Some(b) = self.bandes.iter().find(|b| b.evt == bande) else { return };
-        let (chef, l) = (b.gens[0], self.personnes[p].lieu);
+        // Son chef a pu mourir ce mois-ci : on suit le premier encore debout.
+        let Some(chef) = b.gens.iter().copied().find(|&q| self.vivant(q)) else { return };
+        let l = self.personnes[p].lieu;
         self.accompagner(p, chef, l);
         if let Some(b) = self.bandes.iter_mut().find(|b| b.evt == bande) { b.gens.push(p); }
     }

@@ -33,7 +33,7 @@ impl Bulle {
         let w = &self.w;
         let q = &w.personnes[p];
         let nous = p == self.moi || self.maisonnee.restes.contains(&p) || q.conjoint == Some(self.moi) || !w.adulte(p) && (q.pere == Some(self.moi) || q.mere == Some(self.moi));
-        if nous { self.chez_nous() } else { None }
+        if nous { self.chez_nous().filter(|&b| !self.brule(b)) } else { None }
     }
 
     /// Deux des maisons où personne ne dort sont à vendre, à qui n'en a pas.

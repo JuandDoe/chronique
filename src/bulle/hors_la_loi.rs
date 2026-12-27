@@ -73,7 +73,7 @@ impl Bulle {
     pub(super) fn porte_close(&mut self, b: usize, mots: String) {
         let nuit = !(5..22).contains(&self.heure().0);
         if !nuit { return self.noter(mots); }
-        self.proposer("Une porte close".into(), "Pas une lumière. Un chien, loin.".into(), vec![("forcer la porte, sans bruit".into(), 0, Offre::Forcer(b))]);
+        self.proposer("Une porte close".into(), "Pas une lumière. Un chien, loin.".into(), [Some(("forcer la porte, sans bruit".into(), 0, Offre::Forcer(b))), self.torche(b)].into_iter().flatten().collect());
     }
 
     pub(super) fn chez(&self, b: usize) -> &'static str { match self.plan.batiments[b].usage { Usage::Manoir => "au manoir", Usage::Taverne => "à la taverne", Usage::Forge => "à la forge", Usage::Atelier => "à l'atelier", _ => "dans une maison" } }

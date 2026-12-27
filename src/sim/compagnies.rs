@@ -85,7 +85,8 @@ impl Monde {
                 if let Some(c) = self.compagnies.iter_mut().find(|c| c.evt == evt) { c.gens.retain(|g| g.0 != y); }
             }
         }
-        if c.gens.len() < COMPAGNIE && self.alea.pct(10) {
+        // Un mois de chasse ou de garde peut coûter son chef à la compagnie.
+        if self.vivant(chef) && c.gens.len() < COMPAGNIE && self.alea.pct(10) {
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.sans_attache(p) && self.personnes[p].traits.courage > 45 && c.gens.iter().all(|g| self.opinion(p, g.0) > -10)).collect();
             if let Some(q) = self.tirer(&v) {
                 let pris: Vec<Emploi> = c.gens.iter().map(|g| g.1).collect();

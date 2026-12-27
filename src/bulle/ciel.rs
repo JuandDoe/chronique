@@ -48,7 +48,7 @@ impl Bulle {
             let n = self.morsure(p, bouge);
             // Au village, ou près des siens, on jette une couverture sur celui qui est tombé.
             let veille = self.sonne(i) && (self.route.is_none() || self.proches(i, 4 * CASE).iter().any(|&k| !self.sonne(k)));
-            let apres = if self.a_l_abri(i) { avant - 5 } else if n == 0 { avant - 1 } else if veille { avant - 3 } else { avant + n }.max(0);
+            let apres = if self.a_l_abri(i) || self.pres_du_feu(i) { avant - 5 } else if n == 0 { avant - 1 } else if veille { avant - 3 } else { avant + n }.max(0);
             self.froid.insert(p, apres);
             let (moi, nom) = (p == self.moi, self.w.personnes[p].prenom.clone());
             if avant < TRANSI && apres >= TRANSI { self.noter(if moi { "Tu ne sens plus tes doigts. Il te faut un toit, ou un feu.".into() } else { format!("{nom} claque des dents.") }); }

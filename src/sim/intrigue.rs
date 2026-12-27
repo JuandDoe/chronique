@@ -211,6 +211,7 @@ impl Monde {
         // Tuer reste l'exception : il faut beaucoup de haine et peu de scrupules.
         let haine = -self.poids_actuel(s);
         if haine < 60 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(54) {
+            if mp.is_none() && t.courage < 62 && self.alea.pct(22) && self.se_venger_par_le_feu(p, c, &causes) { return true; }
             if mp.is_none() && t.courage < 58 && self.alea.pct(35) && self.louer_des_poings(p, c, &causes) { return true; }
             return self.demander_raison(p, c, s, causes);
         }

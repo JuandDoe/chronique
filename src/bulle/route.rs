@@ -79,6 +79,7 @@ impl Bulle {
 
     /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
     pub(super) fn oublier_la_scene(&mut self) {
+        self.abandonner_le_feu();
         self.quitter_le_cercle(true);
         self.gant = None;
         self.quitter_la_bataille();

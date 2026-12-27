@@ -317,6 +317,13 @@ pub struct Masque { pub qui: Pid, pub tenue: Tenue, pub nom: String, pub evt: Ei
     /// Ceux qui en veulent au faux nom : combien, depuis quoi, pourquoi.
     pub dettes: Vec<(Pid, i32, Eid, String)> }
 
+/// Un toit parti en fumée : celui de ce foyer, et de ceux qui y dormaient. `reste` : les mois qu'il faut pour le relever.
+#[derive(Clone, Debug)]
+pub struct Brulis { pub lieu: Lid, pub foyer: Pid, pub gens: Vec<Pid>, pub evt: Eid, pub reste: i32 }
+/// Un feu que la chronique a décidé là où se tient le joueur : la bulle le fera prendre. `par` : qui l'a mis, et si on l'a vu.
+#[derive(Clone, Debug)]
+pub struct Etincelle { pub chez: Pid, pub par: Option<(Pid, bool)>, pub causes: Vec<Eid> }
+
 /// Les bêtes qui vivent avec nous.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Betail { Cheval, Chien }
@@ -566,6 +573,8 @@ pub enum Genre {
     Projet,
     /// Les faux noms, et ceux qui s'y sont trompés.
     Masque,
+    /// Les toits qui brûlent, ceux qui les allument et ceux qui y courent.
+    Feu,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -731,6 +740,8 @@ pub struct Monde {
     pub reliques: Vec<Relique>,
     pub animaux: Vec<Animal>,
     pub masques: Vec<Masque>,
+    pub brulis: Vec<Brulis>,
+    pub etincelles: Vec<Etincelle>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

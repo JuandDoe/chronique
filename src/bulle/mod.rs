@@ -16,6 +16,7 @@ pub mod coups_bas;
 pub mod defaites;
 pub mod don;
 mod duels;
+pub mod feu;
 mod masques;
 pub mod foyer;
 pub mod hameau;
@@ -47,6 +48,7 @@ use betes::*;
 use combat::*;
 use commerce::*;
 use defaites::*;
+use feu::*;
 use foyer::*;
 use hors_la_loi::*;
 use plan::*;
@@ -115,10 +117,10 @@ pub enum Ordre {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Cible { Batiment(usize), Champ(usize), Chantier(usize), Place, Sortie(usize) }
+enum Cible { Batiment(usize), Feu(usize), Champ(usize), Chantier(usize), Place, Sortie(usize) }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Fait { Dort, Travaille, Mange, Boit, Prie, Flane, Joue, Garde, Part, Attend, SeBat, Fuit, SeRemet, Suit, Vient }
+pub enum Fait { Dort, Travaille, Mange, Boit, Prie, Flane, Joue, Garde, Part, Attend, SeBat, Fuit, SeRemet, Suit, Vient, Seaux }
 
 /// Un vrai habitant, présent ici en chair et en os.
 #[derive(Clone, Debug)]
@@ -175,6 +177,9 @@ pub struct Bulle {
     pub coups: Vec<Coup>,
     /// Où le feu vient de tomber, et quand.
     pub feux: Vec<(u64, (i32, i32))>,
+    /// Les toits qui brûlent en ce moment, et celui devant lequel on passe des seaux.
+    pub brasiers: Vec<Brasier>,
+    seaux: Option<usize>,
     pub depouilles: Vec<Depouille>,
     pub betes: Vec<Bete>,
     /// Les flèches en l'air, et celles qui viennent de se planter.
@@ -293,6 +298,8 @@ impl Bulle {
             ordres: vec![],
             coups: vec![],
             feux: vec![],
+            brasiers: vec![],
+            seaux: None,
             depouilles: vec![],
             betes: vec![],
             fleches: vec![],
@@ -405,7 +412,7 @@ impl Bulle {
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if let Ordre::Garde(g) = o { self.corps[i].garde = g; return; }
         if let Ordre::AuDos(d) = o { self.au_dos.retain(|&q| q != qui); if d { self.au_dos.push(qui); } self.corps[i].combat.vise = None; return; }
-        if qui == self.moi { (self.interlocuteur, self.seuil, self.comptoir, self.labeur, self.coffre) = (None, None, None, None, None); self.corps[i].dedans = None; } else { self.tiennent.retain(|&q| q != qui); if matches!(o, Ordre::Aller(..)) { self.tiennent.push(qui); } }
+        if qui == self.moi { self.seaux = None; (self.interlocuteur, self.seuil, self.comptoir, self.labeur, self.coffre) = (None, None, None, None, None); self.corps[i].dedans = None; } else { self.tiennent.retain(|&q| q != qui); if matches!(o, Ordre::Aller(..)) { self.tiennent.push(qui); } }
         self.cesser(i);
         match o {
             Ordre::Aller(x, y) => if let Some(c) = self.plan.praticable((x.div_euclid(CASE), y.div_euclid(CASE))) { self.diriger(i, c); },
@@ -427,7 +434,7 @@ impl Bulle {
     /// Un vingtième de seconde.
     pub fn tic(&mut self) {
         self.tic += 1;
-        if self.tic % JOUR == 3 * HEURE { self.mois(); }
+        if self.tic % JOUR == 3 * HEURE { self.mois(); self.feux_de_la_nuit(); }
         for i in 0..self.corps.len() {
             if self.corps[i].qui != self.moi && (self.tic + i as u64 * 7).is_multiple_of(TICS_PAR_SECONDE) { self.occuper(i); }
             self.marcher(i);
@@ -438,7 +445,7 @@ impl Bulle {
         self.voler_droit();
         self.vivre_en_betes();
         self.vivre_avec_les_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); self.hanter(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
@@ -526,13 +533,13 @@ impl Bulle {
         if let Some(b) = self.sous_notre_toit(p) { return b; }
         let q = &self.w.personnes[p];
         if q.maison.is_some() || self.w.lieux[self.lieu].maitre() == Some(p) { if let Some(m) = self.plan.premier(Usage::Manoir) { return m; } }
-        let ici = |x: &Pid| self.w.vivant(*x) && self.w.personnes[*x].lieu == self.lieu;
-        let tete = |x: Pid| self.w.personnes[x].conjoint.filter(ici).map_or(x, |c| c.min(x));
-        let foyer = if self.w.adulte(p) { tete(p) } else { q.mere.filter(ici).or(q.pere.filter(ici)).map_or(p, tete) };
-        let mut toits: Vec<usize> = (0..self.plan.batiments.len()).filter(|&i| self.plan.batiments[i].usage == Usage::Logis).collect();
+        let foyer = self.w.foyer_de(p);
+        let mut toits = self.toits();
         // Dans un hameau, la première cabane est à nous.
         if toits.len() > 1 && self.w.lieux[self.lieu].hameau.is_some() { if let Some(n) = self.chez_nous() { toits.retain(|&b| b != n); } }
-        toits[foyer % toits.len()]
+        // Sans toit, on dort chez les voisins.
+        let k = foyer % toits.len();
+        (0..toits.len()).map(|n| toits[(k + n) % toits.len()]).find(|&b| !self.brule(b)).unwrap_or(toits[k])
     }
 
     // ---------- Les journées ----------
@@ -545,6 +552,7 @@ impl Bulle {
         let logis = Cible::Batiment(self.logis(p));
         let chez = |u: Usage| self.plan.premier(u).map_or(Cible::Place, Cible::Batiment);
         let age = self.w.age(p);
+        if let Some(x) = self.appele_par_le_feu(p) { return x; }
         // Par gros temps, chacun chez soi.
         if self.ciel() == Ciel::Tempete && !self.w.est_garde(p) { return (logis, if (6 * 60..22 * 60).contains(&m) { Fait::Mange } else { Fait::Dort }); }
         if self.w.malade(p) { return (logis, Fait::SeRemet); }
@@ -614,6 +622,7 @@ impl Bulle {
             // Celui qui garde la route s'arrête à la barrière.
             Cible::Sortie(s) if self.corps[i].fait == Fait::Garde => { let b = self.plan.sorties[s].1; let c = (CENTRE.0 + (b.0 - CENTRE.0) * 2 / 3, CENTRE.1 + (b.1 - CENTRE.1) * 2 / 3); self.plan.praticable((c.0 + self.alea.i32(-2, 2), c.1 + self.alea.i32(-2, 2))).unwrap_or(CENTRE) }
             Cible::Sortie(s) => self.plan.sorties[s].1,
+            Cible::Feu(b) => self.autour_du_feu(b),
             Cible::Place => self.au_hasard(self.plan.place),
             Cible::Champ(k) => self.au_hasard(self.plan.champs[k]),
             Cible::Chantier(k) => self.au_hasard(self.plan.chantiers[k].1),
@@ -647,7 +656,7 @@ impl Bulle {
             let a = self.w.age(c.qui);
             if let Some(n) = selle { n } else if c.qui == moi || c.fait == Fait::Suit {
                 if self.commerce.mule { 14 } else { 16 }
-            } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) {
+            } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit | Fait::Seaux) {
                 15
             } else if a > 60 {
                 7
@@ -833,6 +842,7 @@ impl Bulle {
                 (Fait::Dort, true) => "Dort", (Fait::Dort, _) => "Rentre dormir", (Fait::Travaille, _) => "Travaille", (Fait::Mange, true) => "Mange", (Fait::Mange, _) => "Rentre manger",
                 (Fait::Boit, true) => "Boit à la taverne", (Fait::Boit, _) => "Va à la taverne", (Fait::Prie, true) => "Prie", (Fait::Prie, _) => "Va prier", (Fait::Flane, _) => "Flâne",
                 (Fait::Joue, _) => "Joue", (Fait::Garde, _) => "Monte la garde", (Fait::Part, _) => if self.route.is_some() { "Voyage" } else { "Quitte le village" }, (Fait::Attend, _) => "Attend",
+                (Fait::Seaux, _) => "Passe des seaux",
                 (Fait::Suit, _) => "Te suit", (Fait::Vient, _) => "Cherche quelqu'un", (Fait::SeBat, _) => "Se bat", (Fait::Fuit, true) => "Se cache", (Fait::Fuit, _) => "S'enfuit", (Fait::SeRemet, true) => "Se remet de ses blessures", (Fait::SeRemet, _) => "Rentre se soigner",
             }.into());
         }

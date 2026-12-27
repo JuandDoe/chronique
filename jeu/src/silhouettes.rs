@@ -47,6 +47,8 @@ pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: R
                 (Mesh2d(f.lame.clone()), MeshMaterial2d(f.acier.clone()), Transform::from_xyz(0.0, -0.03 * METRE, 0.0).with_scale(Vec3::new(0.82 * METRE, 0.025 * METRE, 1.0)))
             ]),
             (Piece::Crosse, Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::default(), Visibility::Hidden),
+            (Piece::Seau, Mesh2d(f.tete.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.44 * METRE, 0.10 * METRE, 0.15), Visibility::Hidden),
+            (Piece::Seau, Mesh2d(f.tete.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(-0.44 * METRE, 0.10 * METRE, 0.15), Visibility::Hidden),
             (Piece::Douleur, Mesh2d(f.corps.clone()), MeshMaterial2d(f.rouge.clone()), Transform::from_xyz(0.0, 0.0, 0.3), Visibility::Hidden),
             (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
             (Nom, Text2d::new(nom_affiche(&p.b, qui)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
@@ -79,6 +81,7 @@ pub fn dessiner(
                 let vu = match piece {
                     Piece::Tete => { m.translation.y = if couche { 0.36 * METRE } else { 0.6 }; true }
                     Piece::Jambes => couche,
+                    Piece::Seau => !couche && p.b.au_seau(s.qui),
                     Piece::Douleur => corps.is_some_and(|c| c.touche > 0 && p.b.tic - c.touche < 4),
                     Piece::Arc | Piece::Crosse => corps.is_some_and(|c| {
                         let jet = p.b.w.personnes[s.qui].jet;

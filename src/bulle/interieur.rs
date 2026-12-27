@@ -14,7 +14,7 @@ impl Bulle {
     }
     /// Peut-on passer cette porte sans la forcer ?
     pub(super) fn acces(&self, b: usize) -> bool {
-        self.captif.is_some() || self.desert() || self.pieces.contains(&b) || self.entree == Some((self.scene, b)) || self.chez_nous() == Some(b) || self.route.is_none() && self.mon_hameau() == Some(self.lieu) || self.ouvert(self.plan.batiments[b].usage)
+        self.captif.is_some() || self.desert() || self.en_feu(b) || self.brule(b) || self.pieces.contains(&b) || self.entree == Some((self.scene, b)) || self.chez_nous() == Some(b) || self.route.is_none() && self.mon_hameau() == Some(self.lieu) || self.ouvert(self.plan.batiments[b].usage)
     }
     pub(super) fn porte_fermee(&mut self, b: usize) {
         let u = self.plan.batiments[b].usage;

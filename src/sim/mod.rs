@@ -9,6 +9,7 @@ mod chasse;
 mod compagnies;
 mod coups_bas;
 pub(crate) mod commerce;
+mod feu;
 mod fiancailles;
 mod genese;
 pub(crate) mod hameau;
@@ -152,6 +153,7 @@ impl Monde {
         self.vie_des_animaux();
         self.vie_des_geoles();
         self.vie_des_masques();
+        self.vie_du_feu();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

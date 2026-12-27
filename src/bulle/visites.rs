@@ -351,12 +351,13 @@ impl Bulle {
         let calme = self.groupe.is_none() && !self.bete_aux_trousses() && self.indice(self.moi).is_some_and(|i| self.tranquille(i)) && !self.corps.iter().any(|c| c.combat.contre.is_some_and(|q| self.guide(q)));
         if self.route.is_some() { return self.noter("Pas en pleine route.".into()); }
         if self.les_miens().iter().any(|&p| self.w.malade(p)) { return self.noter("Pas avec cette fièvre. Il faut d'abord en finir, dans un sens ou dans l'autre.".into()); }
-        if !calme || self.captif.is_some() { return self.noter("Ce n'est pas le moment.".into()); }
+        if !calme || self.captif.is_some() || !self.brasiers.is_empty() { return self.noter("Ce n'est pas le moment.".into()); }
         self.escorte = None;
         let (moi, mut mois, mut or) = (self.moi, 0, 0);
         while mois < 12 && self.w.vivant(moi) && (self.w.visites.is_empty() || mois == 0) && (self.menace_du_seigneur().is_none() || mois == 0) {
             self.tic += JOUR;
             self.mois();
+            for f in std::mem::take(&mut self.w.etincelles) { self.w.feu_au_loin(f); }
             self.passer_un_mois_de_travail();
             if self.peste() && self.alea.pct(12) { self.attraper(moi, "Un matin, tu ne te lèves pas. C'est la peste."); if self.w.malade(moi) { mois += 1; break; } }
             mois += 1;

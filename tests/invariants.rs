@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 5903537702977597962), (10, 500, 809749655905099724), (7, 2000, 17331509821446398378)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1892485550914020897), (10, 500, 5584684972673878830), (7, 2000, 273334376577203682)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -668,5 +668,24 @@ fn on_vit_sous_un_faux_nom() {
     let mut s = [0; 6];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..6 { s[i] += v[i]; } }
     eprintln!("noms changés, démasqués, reconnus en silence, noms repris, crimes sous d'autres couleurs, masqués : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Des toits brûlent, par accident ou par vengeance. On y court, on y reste, on se trompe de coupable, et l'on rebâtit.
+#[test]
+fn le_feu_prend_et_l_on_rebatit() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        assert!(w.etincelles.is_empty(), "un feu attend un joueur qui n'existe pas");
+        for b in &w.brulis { assert!(w.evts[b.evt].genre == Genre::Feu && w.lieux[b.lieu].hameau.is_none() && !b.gens.is_empty(), "graine {g}"); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
+        let m = |c: &[&str]| w.evts.iter().filter(|e| e.genre == Genre::Feu && c.iter().any(|c| e.texte.contains(c))).count();
+        [n("Le feu chez "), n(" met le feu chez "), n(" des flammes"), w.personnes.iter().filter(|p| p.cause_mort.ends_with("dans les flammes")).count(), n(" du feu"), n(" quitte ses cendres"), n("Un toit neuf pour "),
+            m(&["jusqu'à l'aube", "la paille à temps", "Tout le puits"]), m(&["a sauté la rue", "De chaume en chaume"]), w.evts.iter().filter(|e| e.texte.contains("pour incendie")).count()]
+    })).collect();
+    let mut s = [0; 10];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    eprintln!("feux, incendiaires vus, sauvés, morts, accusés, partis, toits relevés, éteints, plusieurs toits, procès : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

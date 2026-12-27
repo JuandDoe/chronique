@@ -118,6 +118,17 @@ pub fn halo() -> Image {
     Image::new(Extent3d { width: N as u32, height: N as u32, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD)
 }
 
+/// Une bouffée ronde et blanche, qu'on teinte en flamme ou en fumée.
+pub fn souffle() -> Image {
+    const N: i32 = 32;
+    let data = (0..N * N).flat_map(|i| {
+        let (x, y) = ((i % N) as f32 / N as f32 * 2.0 - 1.0, (i / N) as f32 / N as f32 * 2.0 - 1.0);
+        let k = (1.0 - (x * x + y * y)).max(0.0);
+        [255, 255, 255, (k * k * 255.0) as u8]
+    }).collect();
+    Image::new(Extent3d { width: N as u32, height: N as u32, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD)
+}
+
 fn puits(t: &mut Toile) {
     let (x, y) = (CENTRE.0 as f32 + 0.5, CENTRE.1 as f32 + 0.5);
     t.disque(x + 0.3, y + 0.35, 1.0, [0.0; 3], 0.35);

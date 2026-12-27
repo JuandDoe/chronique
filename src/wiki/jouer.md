@@ -79,6 +79,12 @@ Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et four
 
 `K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
 
+## Le feu
+
+La nuit, devant une porte close, tu peux glisser une torche sous le chaume. Le feu prend lentement, puis d'un coup, et saute parfois au toit voisin ; la pluie et la neige le freinent, la tempête l'emporte. Si l'on t'a vu, ta tête est mise à prix. Sinon, on cherche un coupable, et ce n'est pas toujours toi.
+
+Clic droit sur une maison qui brûle : passer des seaux, entrer chercher ceux qui manquent, sortir le coffre pour le rendre ou pour toi. Plus tu attends, plus tu risques de ne pas ressortir. On n'oublie ni celui qui est entré, ni celui qui est reparti par-derrière. Ta propre maison peut brûler : il en reste les murs, et des poutres à racheter.
+
 ## Se faire passer pour un autre
 
 L'artisan vend un habit de pèlerin et coud des manteaux aux couleurs de la maison du lieu ; ceux qu'on fouille à terre laissent parfois les leurs. `O` te donne une autre allure et un autre nom. Change-toi sans témoin : qui te regarde faire saura. Tes amis et ta famille ne s'y trompent jamais.

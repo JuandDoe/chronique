@@ -5,6 +5,7 @@ mod betes;
 mod carte;
 mod ciel;
 mod commandes;
+mod feu;
 mod tir;
 mod panneaux;
 mod peinture;
@@ -99,7 +100,7 @@ struct Presents(HashMap<Pid, Entity>);
 struct Silhouette { qui: Pid, avant: Vec2, apres: Vec2 }
 /// Les morceaux d'une silhouette qui bougent ou apparaissent quand on se bat.
 #[derive(Component, Clone, Copy, PartialEq)]
-enum Piece { Tete, Jambes, Poing, Arme, Garde, Arc, Crosse, Douleur }
+enum Piece { Tete, Jambes, Poing, Arme, Garde, Arc, Crosse, Seau, Douleur }
 /// Un chiffre qui monte au-dessus d'un coup, et le temps qu'il lui reste.
 #[derive(Component)]
 struct Chiffre(f32);
@@ -154,10 +155,10 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
-        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, tir::preparer))
+        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, tir::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
         .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, animaux::amener, animaux::trotter, tir::voler,
-            ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+            ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();
@@ -245,6 +246,7 @@ fn planter(
         let ou = ecran((ou.x * CASE as f32) as i32, (ou.y * CASE as f32) as i32);
         if !ruine { c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0)))); }
         if t.usage == Usage::Logis && !ruine {
+            feu::noircir(&mut c, n, ou, Vec2::new(t.zone.l as f32, t.zone.h as f32) * METRE);
             let porte = milieu(t.porte);
             let la = porte + (ou - porte).normalize_or_zero() * 1.5 * METRE;
             for a in [0.8, -0.75] { c.spawn((Decor, Marque::Croix(n), Sprite { color: Color::srgba(0.95, 0.95, 0.90, 0.92), custom_size: Some(Vec2::new(2.1, 0.30) * METRE), ..default() }, Transform::from_translation(la.extend(21.0)).with_rotation(Quat::from_rotation_z(a)), Visibility::Hidden)); }
@@ -346,7 +348,7 @@ fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut gens: Query<&mut Silh
 /// Le toit se lève sur les pièces où se tient l'un des nôtres.
 fn decouvrir(p: Res<Partie>, mut toits: Query<(&Toit, &mut Visibility), Without<Foyer>>, mut foyers: Query<(&Foyer, &mut Visibility), Without<Toit>>) {
     let nuit = !(7..19).contains(&p.b.heure().0);
-    for (t, mut v) in &mut toits { let n = if p.b.pieces.contains(&t.0) { Visibility::Hidden } else { Visibility::Inherited }; if *v != n { *v = n; } }
+    for (t, mut v) in &mut toits { let n = if p.b.pieces.contains(&t.0) || p.b.brule(t.0) { Visibility::Hidden } else { Visibility::Inherited }; if *v != n { *v = n; } }
     for (t, mut v) in &mut foyers { let n = if nuit && p.b.pieces.contains(&t.0) { Visibility::Inherited } else { Visibility::Hidden }; if *v != n { *v = n; } }
 }
 
