@@ -102,7 +102,7 @@ impl Monde {
     /// Ils remontent tous ensemble, les pioches à la main.
     fn remonter_en_armes(&mut self, p: Pid, gens: &[Pid], l: Lid) {
         let gardes: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| self.disponible(q) && (self.personnes[q].metier == Metier::Chevalier || self.est_garde(q))).collect();
-        let eux: i32 = 30 + gardes.iter().map(|&q| self.vigueur(q) / 2).sum::<i32>();
+        let eux: i32 = 55 + gardes.iter().map(|&q| self.vigueur(q) / 2).sum::<i32>();
         let nous: i32 = gens.iter().map(|&q| self.vigueur(q) / 2).sum();
         let e = self.lever_le_bagne(p, gens, l);
         if nous + self.alea.i32(0, 60) >= eux + self.alea.i32(0, 40) {

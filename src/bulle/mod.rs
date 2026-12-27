@@ -28,6 +28,7 @@ mod foyer;
 pub mod hameau;
 pub mod mercenaires;
 pub mod metiers;
+mod jeux;
 mod mine;
 pub mod partie;
 pub mod peste;
@@ -274,6 +275,10 @@ pub struct Bulle {
     noye: Option<fleuve::Noye>,
     /// Qui est tombé aujourd'hui, devant qui, et la dernière fois qu'on a tendu la main à son ennemi.
     chutes: Vec<(Pid, Pid, Eid)>,
+    tapis: Option<jeux::Tapis>,
+    bras: Option<jeux::Bras>,
+    des_plombes: bool,
+    interdit_de_table: Option<(Lid, Date)>,
     main_tendue: Option<Date>,
     /// Au fond de la mine : ceux qui remonteront avec nous, et le soulèvement en cours.
     complices: Vec<Pid>,
@@ -364,6 +369,10 @@ impl Bulle {
             soirees: BTreeMap::new(),
             noye: None,
             chutes: vec![],
+            tapis: None,
+            bras: None,
+            des_plombes: false,
+            interdit_de_table: None,
             main_tendue: None,
             complices: vec![],
             leve: None,

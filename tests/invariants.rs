@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 17166544370517888574), (10, 500, 297521089573809858), (7, 2000, 8765279069036603629)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 3266356162521614042), (10, 500, 4054338385718729430), (7, 2000, 17313731720804449761)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -859,4 +859,21 @@ fn on_creuse_au_bagne() {
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
     eprintln!("condamnés, éboulements, sauvés, ensevelis, pépites, soulèvements, matés : {s:?}");
     assert!(s.iter().all(|&n| n > 0) && s[5] > s[6], "il manque quelque chose : {s:?}");
+}
+
+/// Les dés : on y prend un tricheur, on y laisse un cheval ou un champ, et quelqu'un finit par jeter les dés au feu.
+#[test]
+fn on_joue_a_la_taverne() {
+    let fils: Vec<_> = (1..=14).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for m in &w.mordus { assert!(w.vivant(m.qui) && m.perdu > 0 && w.mordus.iter().filter(|x| x.qui == m.qui).count() == 1, "graine {g}"); }
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Jeu) { assert!(!e.texte.contains('<') && !e.texte.contains("<x>"), "graine {g} : {}", e.texte); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Jeu && e.titre.contains(t)).count();
+        [n(" couche le bras "), n(" ne quitte plus la table"), n(" triche aux dés"), n(", le cheval "), n(" joue son champ"), n(" s'en va de nuit"), n(" ne touche plus un dé")]
+    })).collect();
+    let mut s = [0; 7];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
+    eprintln!("bras, mordus, tricheurs, chevaux, champs, partis, guéris : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

@@ -26,6 +26,7 @@ mod hors_la_loi;
 mod liens;
 mod magie;
 mod mercenaires;
+mod jeux;
 mod mine;
 pub(crate) mod masques;
 pub(crate) mod peste;
@@ -170,6 +171,7 @@ impl Monde {
         self.vie_du_fleuve();
         self.vie_des_ennemis();
         self.vie_des_mines();
+        self.vie_des_jeux();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

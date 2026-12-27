@@ -412,6 +412,10 @@ pub struct Crue { pub lieu: Lid, pub evt: Eid, pub jusque: Date }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Galerie { pub lieu: Lid, pub peril: i32, pub hargne: i32 }
 
+/// Quelqu'un qui ne sait plus se lever de table. `gagnant` : celui qui lui a pris le dernier coup.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Mordu { pub qui: Pid, pub perdu: i64, pub gagnant: Pid, pub evt: Eid }
+
 /// Quelqu'un que les coups ont lié à un autre. `qui` cherche `cible`, s'entraîne, et revient en `quand`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Ennemi { pub qui: Pid, pub cible: Pid,
@@ -682,6 +686,8 @@ pub enum Genre {
     Ennemi,
     /// Les forçats, les éboulements, et ceux qui remontent.
     Mine,
+    /// Les dés, les bras de fer, et ce qu'on y laisse.
+    Jeu,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -870,6 +876,7 @@ pub struct Monde {
     /// Ceux qui ont juré de retrouver quelqu'un, un par personne au plus.
     pub ennemis: Vec<Ennemi>,
     pub galeries: Vec<Galerie>,
+    pub mordus: Vec<Mordu>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

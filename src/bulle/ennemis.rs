@@ -22,7 +22,7 @@ impl Bulle {
             if compte {
                 self.w.croiser(g, d, e);
                 if panse && self.w.ennemi_de(autre).is_some() && self.alea.pct(60) { self.se_reconnaitre(autre, e); }
-            } else if d == autre && !panse && self.w.personnes[d].traits.courage > 45 && self.alea.pct(28) && self.w.jurer(d, g, e) {
+            } else if d == autre && !panse && self.w.personnes[d].traits.courage > 45 && self.alea.pct(45) && self.w.jurer(d, g, e) {
                 self.noter(format!("{} s'est relevé{}. On dit qu'{} a juré quelque chose, en crachant du sang.", self.w.nom(d), self.w.e(d), self.w.il(d)));
             }
         }

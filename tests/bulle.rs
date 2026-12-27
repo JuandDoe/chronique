@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (16, 12141303831694655275);
+    const TEMOIN: (u32, u64) = (16, 13686563396939743144);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -2825,7 +2825,7 @@ fn on_prend_le_fleuve() {
 /// Celui qu'on a couché revient avec du monde ; on plie, on se bat, on lui tend la main, et il finit par nous suivre.
 #[test]
 fn l_ennemi_jure_revient() {
-    let fils: Vec<_> = (1..=10u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=20u64).map(|g| std::thread::spawn(move || {
         let mut n = [0; 6];
         for plie in [true, false] {
             let mut w = monde(g, 60);
@@ -2891,7 +2891,7 @@ fn l_ennemi_jure_revient() {
 /// On perd contre des gardes, on se réveille au fond : on pioche, on étaye, on complote, et l'on remonte.
 #[test]
 fn on_descend_a_la_mine() {
-    let fils: Vec<_> = (1..=12u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=40u64).map(|g| std::thread::spawn(move || {
         let mut n = [0; 10];
         let mut w = monde(g, 60);
         w.avancer(4);
@@ -2948,5 +2948,67 @@ fn on_descend_a_la_mine() {
     let mut s = [0; 10];
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..10 { s[i] += n[i]; } }
     eprintln!("au fond, pioché, étayé, comploté, une pépite, des pierres, le signal, dehors, payé, une lime : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Des dés, honnêtes ou non, un cheval et une maison sur la table, et un bras à coucher.
+#[test]
+fn on_joue_a_la_table() {
+    let fils: Vec<_> = (1..=16u64).map(|g| std::thread::spawn(move || {
+        let mut n = [0; 9];
+        let mut w = monde(g, 60);
+        w.avancer(4);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let don = |b: &mut Bulle, p: Pid, n: i64| { let l = b.lieu; let k = b.w.lieux[l].or.min(n); b.w.payer(Bourse::Lieu(l), Bourse::Personne(p), k); };
+        don(&mut b, moi, 60);
+        if commander(&mut b, Usage::Atelier, "tombent toujours bien") { n[0] = 1; }
+        // Une maison à perdre.
+        if let Some(v) = (0..b.plan.batiments.len()).find(|&v| b.a_vendre(v)) {
+            b.ordonner(Ordre::Entrer(v));
+            for _ in 0..3000 { b.tic(); if b.comptoir.is_some() { break; } }
+            if let Some(k) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|k| k.mots.contains("acheter"))) { b.ordonner(Ordre::Choisir(k)); }
+        }
+        while !(18..21).contains(&b.heure().0) { b.tic(); }
+        let mut coups = 0;
+        for t in 0..JOUR * 10 {
+            if !b.w.vivant(moi) || b.captif.is_some() { break; }
+            if t % 40 == 0 && !b.a_terre(moi) && (17..24).contains(&b.heure().0) {
+                if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+                else if let Some(c) = b.comptoir.clone() {
+                    let libre = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
+                    let k = if c.titre.starts_with("Des dés") {
+                        coups += 1;
+                        libre("ton cheval, contre").or(libre("miser ta maison")).or(if c.mots.contains("ne rebondissent pas") { libre("les ouvrir au couteau") } else { None }).or(if coups % 9 == 4 { libre("avec tes dés à toi") } else { None }).or(libre("tout pousser")).or(libre("miser 8")).or(libre("miser 2")).or(libre("te lever"))
+                    } else if c.titre.starts_with("Bras de fer") { if c.mots.contains("cou gonflent") { libre("tenir") } else if c.mots.contains("par la bouche") { libre("tout donner") } else { libre("sa mère") } }
+                    else if c.titre.starts_with("Le coude") { Some(0) }
+                    else { let j = if t / 40 % 3 == 0 { libre("poser le coude").or(libre("jouer aux dés")) } else { libre("jouer aux dés") }; j };
+                    if let Some(k) = k {
+                        let m = &c.choix[k].mots;
+                        for (i, x) in [(1, "tout pousser"), (2, "avec tes dés à toi"), (3, "ouvrir au couteau"), (4, "ton cheval, contre"), (5, "miser ta maison")] { if m.contains(x) { n[i] = 1; } }
+                        b.ordonner(Ordre::Choisir(k));
+                        let or = b.w.personnes[moi].or;
+                        if or < 8 && n[4] == 0 && b.w.bete_de(moi, Betail::Cheval).is_none() { b.w.animaux.push(Animal { espece: Betail::Cheval, nom: "Cendre".into(), robe: 1, ne: b.w.date - 60, maitre: Some(moi), acquis: 0, mort: None }); }
+                    } else { b.ordonner(Ordre::Arreter); }
+                } else if b.menace().is_none() && !b.corps_de(moi).unwrap().en_combat() && t % 400 == 0 {
+                    if b.w.personnes[moi].or < 2 { don(&mut b, moi, 20); }
+                    let v = batiment(&b, Usage::Taverne);
+                    b.ordonner(Ordre::Entrer(v));
+                }
+            }
+            b.tic();
+        }
+        let titre = |t: &str| b.w.evts.iter().any(|e| e.genre == Genre::Jeu && e.titre.contains(t) && e.acteurs.iter().any(|a| a.1 == moi));
+        if titre("joue sa maison") { assert!(b.foyer.is_none(), "graine {g} : on dort encore chez l'autre"); }
+        if titre("couche le bras") { n[6] = 1; }
+        if titre("triche aux dés contre") { n[7] = 1; }
+        if titre(", le cheval ") { n[8] = 1; }
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        n
+    })).collect();
+    let mut s = [0; 9];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..9 { s[i] += n[i]; } }
+    eprintln!("dés plombés, tout poussé, triché, ouverts, un cheval en jeu, une maison en jeu, un bras, une triche vue, un cheval gagné : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

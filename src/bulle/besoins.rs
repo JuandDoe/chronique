@@ -27,6 +27,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
     Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid), Main(Pid),
+    Plomb, Table(Pid), Jeter(Pid, i64, bool), Bride(Pid, bool), Toit(Pid), Dessous(Pid), Debout, Coude(Pid), Serrer(Pid, i64), Pousser(u8),
     Piocher, Etayer, Botte(bool), Comploter(Pid), Signal, Degager(Pid), Reculer, Descendre, Lime(Pid),
     Former(Pid, Matiere), Entrainer, Leguer(Pid), Escrime(Pid), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
@@ -175,6 +176,7 @@ impl Bulle {
                 let (t, paris) = self.parler_du_tournoi();
                 if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
                 v.extend(paris);
+                v.extend(self.choix_de_la_table(b));
                 let (t, vielle) = self.choix_de_la_vielle();
                 if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
                 match self.prime {
@@ -196,6 +198,7 @@ impl Bulle {
                 if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) { v.push(("acheter : un manteau fourré".into(), Objet::Manteau.prix(), Offre::Acheter(Objet::Manteau))); }
                 v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
                 v.extend(self.vestiaire());
+                v.extend(self.des_a_vendre());
                 for a in [Armure::Cuir, Armure::Mailles] {
                     if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); }
                 }
@@ -284,6 +287,7 @@ impl Bulle {
             Offre::Embarquer(..) | Offre::Barque | Offre::Ramer | Offre::Chaine => self.aller_sur_l_eau(k.offre, k.prix),
             Offre::Plonger(q) => self.plonger(q),
             Offre::Main(q) => self.tendre_la_main(q),
+            Offre::Plomb | Offre::Table(_) | Offre::Jeter(..) | Offre::Bride(..) | Offre::Toit(_) | Offre::Dessous(_) | Offre::Debout | Offre::Coude(_) | Offre::Serrer(..) | Offre::Pousser(_) => self.jouer_son_or(k.offre),
             Offre::Descendre | Offre::Lime(_) => self.descendre(k.offre),
             Offre::Piocher | Offre::Etayer | Offre::Botte(_) | Offre::Comploter(_) | Offre::Signal | Offre::Degager(_) | Offre::Reculer => self.trimer(k.offre),
             Offre::Former(..) | Offre::Entrainer | Offre::Leguer(_) | Offre::Escrime(_) => self.transmettre_ou_apprendre(k.offre, k.prix),

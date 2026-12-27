@@ -107,6 +107,12 @@ Parle bas aux autres, un par un. Certains te vendront pour une double ration. Qu
 
 On descend aussi de son plein gré, pour la paye, ou pour glisser une lime à quelqu'un.
 
+## Les dés
+
+À la taverne, on joue ce qu'on a : des pièces, puis un cheval, puis une maison. Les autres aussi. L'atelier vend sous le comptoir des dés qui tombent bien ; chaque coup de plus, on te regarde un peu mieux les mains. Certains trichent aussi. Écoute rouler leurs dés, et ouvre-les au couteau si tu es sûr de toi.
+
+Au bras de fer, regarde son visage plutôt que son bras.
+
 ## La foi
 
 Ta tête a un prix ? À la chapelle, demande asile. Tant que tu restes près de l'autel, les gardes, les chasseurs de primes et les vengeurs s'arrêtent au seuil, puis s'en vont. Les brigands, eux, entrent. Le prêtre peut aussi plaider ta grâce : il faut de l'or, et un seigneur qui veuille bien l'entendre.

@@ -50,7 +50,7 @@ impl Bulle {
     // ---------- Être là ----------
 
     /// Chaque bête suit son maître dans ce qu'on voit : on ajoute celles qui manquent, on retire les autres.
-    fn rassembler(&mut self) {
+    pub(super) fn rassembler(&mut self) {
         let w = &self.w;
         let mut v = std::mem::take(&mut self.troupeau);
         v.retain(|b| w.animaux[b.animal].mort.is_none() && w.animaux[b.animal].maitre == Some(b.maitre) && (self.indice(b.maitre).is_some() || self.depouilles.iter().any(|d| d.qui == b.maitre)));
