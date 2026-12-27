@@ -15,6 +15,7 @@ mod tir;
 mod verre;
 mod panneaux;
 mod peinture;
+mod pixel;
 mod sauvegarde;
 mod silhouettes;
 
@@ -44,11 +45,14 @@ Sans option, reprend la dernière partie jouée, ou en commence une.
   --importer F   ajoute cette partie aux tiennes, et la reprend
   --sans-auto    pas de sauvegarde automatique cette fois-ci
   --parties D    le dossier des parties
+  --rendu R    simple (défaut) ou pixel : le même jeu, en volume et en gros pixels ; demande une carte graphique
   --photo F    prend une image après trois secondes (ou --apres N), puis quitte
-  --heure N    laisse passer les heures avant de commencer";
+  --heure N    laisse passer les heures avant de commencer
+  --mois N     avec --photo, le mois de l'image (défaut : 1, janvier)";
 
 #[derive(Default)]
-struct Options { graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64> }
+struct Options { graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
+    mois: Option<u64>, pixel: bool }
 
 fn options() -> Result<Options, String> {
     let mut o = Options { apres: 3, ..default() };
@@ -66,7 +70,9 @@ fn options() -> Result<Options, String> {
             "--importer" => o.importer = Some(suite()?.into()),
             "--parties" => o.parties = Some(suite()?.into()),
             "--heure" => o.heure = Some(nombre(suite()?)? % 24),
+            "--mois" => o.mois = Some(nombre(suite()?)?.clamp(1, 12)),
             "--lieu" => o.lieu = Some(suite()?),
+            "--rendu" => o.pixel = match suite()?.as_str() { "pixel" => true, "simple" => false, r => return Err(format!("Rendu inconnu : {r}. Il y a : simple, pixel.")) },
             "--apres" => o.apres = nombre(suite()?)?,
             "--photo" => o.photo = Some(suite()?),
             _ => return Err(format!("Option inconnue : {k}")),
@@ -113,6 +119,9 @@ struct Chiffre(f32);
 /// Le feu du don, et le temps qu'il lui reste.
 #[derive(Component)]
 struct Eclat(f32);
+/// Une tache au sol : du sang, ou de la cendre.
+#[derive(Component)]
+struct Tache(bool);
 /// Une jauge du corps : un membre, ou le sang après le dernier.
 #[derive(Component)]
 struct Jauge(usize);
@@ -153,20 +162,22 @@ fn terrain(v: Vec2) -> (i32, i32) { let m = COTE * CASE / 2; let k = CASE as f32
 fn main() {
     let o = options().unwrap_or_else(|e| { eprintln!("{e}\n\n{AIDE}"); std::process::exit(2) });
     let (b, coffre) = ouvrir(&o).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: "Chronique".into(), resolution: (1440, 900).into(), ..default() }), ..default() }))
+    let mut jeu = App::new();
+    jeu.add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: "Chronique".into(), resolution: (1440, 900).into(), ..default() }), ..default() }))
         .insert_resource(ClearColor(Color::srgb(0.10, 0.12, 0.09)))
         .insert_resource(Time::<Fixed>::from_hz(TICS_PAR_SECONDE as f64))
         .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo: o.photo.map(|f| (f, o.apres as f32)) })
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
+        .init_resource::<Relief>()
         .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
         .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller),
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
-        .add_systems(Last, tenir_a_jour)
-        .run();
+        .add_systems(Last, tenir_a_jour);
+    if o.pixel { jeu.add_plugins(pixel::Pixel); }
+    jeu.run();
     relancer();
 }
 
@@ -413,7 +424,7 @@ fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vu
         if k.degats >= 12 || k.sanglant && k.degats > 0 {
             let ici = v + Vec2::new((k.tic * 37 % 17) as f32 - 8.0, (k.tic * 53 % 17) as f32 - 8.0);
             let r = 0.4 + k.degats as f32 / 40.0 * if k.sanglant { 1.3 } else { 0.6 };
-            taches.push_back(c.spawn((Mesh2d(f.ombre.clone()), MeshMaterial2d(f.sang.clone()), Transform::from_translation(ici.extend(1.0 + (k.tic % 100) as f32 * 0.001)).with_scale(Vec3::splat(r)).with_rotation(Quat::from_rotation_z(k.tic as f32)))).id());
+            taches.push_back(c.spawn((Tache(true), Mesh2d(f.ombre.clone()), MeshMaterial2d(f.sang.clone()), Transform::from_translation(ici.extend(1.0 + (k.tic % 100) as f32 * 0.001)).with_scale(Vec3::splat(r)).with_rotation(Quat::from_rotation_z(k.tic as f32)))).id());
             if taches.len() > 200 && let Some(e) = taches.pop_front() { c.entity(e).despawn(); }
         }
     }
@@ -423,7 +434,7 @@ fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vu
         for (r, k, t) in [(7.0, Color::linear_rgba(2.0, 0.5, 0.15, 1.0), 0.8), (4.0, Color::linear_rgba(2.0, 1.4, 0.5, 1.0), 0.6), (2.6, Color::linear_rgba(3.0, 3.0, 3.0, 1.0), 0.45)] {
             c.spawn((Eclat(t), Sprite { image: f.halo.clone(), color: k, custom_size: Some(Vec2::splat(r * 2.0 * METRE)), ..default() }, Transform::from_translation(v.extend(60.0 - r / 10.0))));
         }
-        taches.push_back(c.spawn((Mesh2d(f.ombre.clone()), MeshMaterial2d(f.noir.clone()), Transform::from_translation(v.extend(1.2)).with_scale(Vec3::splat(3.0)))).id());
+        taches.push_back(c.spawn((Tache(false), Mesh2d(f.ombre.clone()), MeshMaterial2d(f.noir.clone()), Transform::from_translation(v.extend(1.2)).with_scale(Vec3::splat(3.0)))).id());
     }
     *vu = p.b.tic;
 }

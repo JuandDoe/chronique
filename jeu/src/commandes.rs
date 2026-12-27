@@ -6,19 +6,33 @@ use super::*;
 #[derive(Resource, Default)]
 pub struct Survol(pub Option<Pid>);
 
-pub fn souris(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform)>, gens: Query<&Silhouette>, fauves: Query<&betes::Fauve>) {
+/// Ce que la vue donne de hauteur aux choses. Vu d'aplomb, rien ne dépasse ; de biais, viser une tête ou un toit doit marcher aussi.
+/// `biais` : de combien un mètre de haut monte à l'écran, en mètres de sol. `toit` : le bâtiment sous le curseur, et un point de son sol.
+#[derive(Resource)]
+pub struct Relief { pub biais: f32, pub toit: fn(&Bulle, Vec2) -> Option<Vec2> }
+impl Default for Relief { fn default() -> Self { Relief { biais: 0.0, toit: |_, _| None } } }
+impl Relief {
+    /// La distance du curseur à quelqu'un debout, des pieds à la tête.
+    fn ecart(&self, pieds: Vec2, haut: f32, v: Vec2) -> f32 { let h = (v.y - pieds.y).clamp(0.0, haut * self.biais * METRE); v.distance(pieds + Vec2::Y * h) }
+}
+
+pub fn souris(relief: Res<Relief>, mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, gens: Query<&Silhouette>,
+    fauves: Query<&betes::Fauve>) {
     survol.0 = None;
     if coffre.menu.is_some() || p.page.is_some() { return; }
     let Some(v) = fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok()) else { return };
-    survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none() && !p.b.cache((c.x, c.y)))).map(|s| (s.apres.distance(v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
+    // Un toit cache ce qui est derrière lui.
+    let toit = (relief.toit)(&p.b, v);
+    let vu = |ou: Vec2| toit.is_none_or(|t| ou.y < t.y);
+    survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none() && !p.b.cache((c.x, c.y)))).filter(|s| vu(s.apres)).map(|s| (relief.ecart(s.apres, 2.0, v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
     if boutons.just_pressed(MouseButton::Right) {
-        let fauve = fauves.iter().map(|k| (k.apres.distance(v), k.id)).filter(|x| x.0 < 1.1 * METRE).min_by(|a, b| a.0.total_cmp(&b.0));
+        let fauve = fauves.iter().filter(|k| vu(k.apres)).map(|k| (relief.ecart(k.apres, 1.0, v), k.id)).filter(|x| x.0 < 1.1 * METRE).min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, id)) = fauve.filter(|_| survol.0.is_none()) { p.b.ordonner(Ordre::Traquer(id)); return; }
         match survol.0.filter(|&q| q != p.b.mene) {
             Some(q) if p.b.mene == p.b.moi || !p.b.w.vivant(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
             _ => {
-                let (x, y) = terrain(v);
+                let (x, y) = terrain(toit.unwrap_or(v));
                 let c = (x.div_euclid(CASE), y.div_euclid(CASE));
                 // Dehors, on clique sur un toit ; dedans, sur le sol, le coffre ou le comptoir.
                 let ordre = match p.b.plan.dans(c) {

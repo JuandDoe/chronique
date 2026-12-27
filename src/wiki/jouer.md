@@ -8,6 +8,12 @@ cargo run -- --graine 10
 
 Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
 
+Avec `--rendu pixel`, le même jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent avec l'heure, torches, brume et reflets. Il demande une carte graphique. Les parties sont les mêmes d'un rendu à l'autre.
+
+```sh
+cargo run --release -- --rendu pixel
+```
+
 ## Les touches
 
 | Commande | Effet |
