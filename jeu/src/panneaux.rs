@@ -13,7 +13,7 @@ N : la terre. Au bord d'une route, un hameau ou un camp ; chez toi, bâtir ou go
 U : monter à cheval, ou en descendre. De loin, tu siffles le tien ; près de celui d'un autre, tu le voles.
 O : changer d'habit et de nom, si tu as de quoi ; encore, reprendre les tiens.
 J : le don, si tu le portes. Chaque fois, il te prend des années.
-M : la carte.   L : le récit de ta vie.   F9 : les parties.
+M : la carte.   L : le récit de ta vie.   I : ce que tu as entendu sur les morts.   F9 : les parties.
 Espace : pause.   1 2 3 : vitesse.   C : revenir sur toi.   Molette : zoom.
 
 Une maison vide s'achète : va frapper à sa porte.";
@@ -69,6 +69,7 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
             Ecrit::Menu => match (&coffre.menu, p.page) {
                 (Some(m), _) => m.clone(),
                 (_, Some(Page::Aide)) => TOUCHES.into(),
+                (_, Some(Page::Carnet)) => format!("{}\nI : fermer", b.carnet()),
                 // Relu quand on tourne la page, pas à chaque image.
                 (_, Some(Page::Vie(n))) if *lue != Some(n) || t.0.is_empty() => { *lue = Some(n); format!("{}\n{}L : fermer", b.recit(n), if b.vies.len() > 1 { format!("Vie {} sur {}, flèches gauche et droite.   ", n + 1, b.vies.len()) } else { String::new() }) }
                 (_, Some(Page::Vie(_))) => continue,

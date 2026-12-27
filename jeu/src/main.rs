@@ -6,6 +6,7 @@ mod betes;
 mod carte;
 mod ciel;
 mod commandes;
+mod enquete;
 mod feu;
 mod foire;
 mod guilde;
@@ -156,7 +157,7 @@ struct Foyer(usize);
 enum Marque { Croix(usize), Barriere }
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
 #[derive(Clone, Copy)]
-enum Page { Aide, Vie(usize) }
+enum Page { Aide, Vie(usize), Carnet }
 
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
@@ -178,7 +179,7 @@ fn main() {
         .init_resource::<Relief>()
         .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller),
+        .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller, enquete::poser, enquete::vaciller),
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);
     if o.pixel { jeu.add_plugins(pixel::Pixel); }

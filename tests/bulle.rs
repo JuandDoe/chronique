@@ -359,7 +359,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (17, 16949356119027212570);
+    const TEMOIN: (u32, u64) = (17, 197035108772670279);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -461,7 +461,9 @@ fn on_est_poursuivi_et_les_blessures_restent() {
         let ici = b.plan.sorties.iter().find(|s| s.0 == l).unwrap().1;
         for t in 0..3000 { if t % 40 == 0 { b.ordonner(Ordre::Aller(ici.0 * CASE, ici.1 * CASE)); } b.tic(); if b.route.is_none() { break; } }
         if b.route.is_some() || !b.w.vivant(q) { continue; }
-        let (apres, heures) = (&b.corps_de(q).unwrap().sante, ((b.tic - quand) / (JOUR / 24)) as i32);
+        // Une nuit a passé : on part, on se cache, on est pris.
+        let Some(c) = b.corps_de(q) else { assert!(b.w.personnes[q].lieu != l || b.w.dans_les_bois(q) || b.w.captif(q).is_some(), "graine {g} : le blessé a disparu"); continue };
+        let (apres, heures) = (&c.sante, ((b.tic - quand) / (JOUR / 24)) as i32);
         for m in MEMBRES { assert!(apres.vie(m) <= avant.vie(m) + 5 * heures + 10, "graine {g} : {avant:?} devient {apres:?} en {heures} h"); }
         retrouves += 1;
     }
@@ -1180,7 +1182,7 @@ fn on_vit_du_commerce() {
 /// Détrousser, forcer des portes, se cacher : on en vit, mais on finit par avoir un prix, et par rencontrer ceux qui le lisent.
 #[test]
 fn on_passe_hors_la_loi() {
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=36).map(|g| std::thread::spawn(move || {
         let jouer = || {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -3688,4 +3690,55 @@ fn on_reprend_la_vie_d_un_autre() {
     b.ordonner(Ordre::Incarner(s.qui));
     assert!(b.moi == s.qui && b.vies.len() == 2 && b.corps_de(s.qui).is_some());
     for _ in 0..JOUR { b.tic(); }
+}
+
+/// Un mort que personne n'explique : on fouille l'herbe, on interroge, on insiste, on confronte, on donne un nom. Et quand c'est nous, on nous interroge.
+#[test]
+fn on_cherche_qui_a_tue() {
+    let fils: Vec<_> = (1..=40).map(|g| std::thread::spawn(move || {
+        let mut n = [0; 9];
+        for coupable in [false, true] {
+            let w = monde(g, 40);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            let moi = b.moi;
+            let nous = b.w.par_lieu[l].iter().copied().filter(|&p| p != moi && b.w.adulte(p) && b.w.personnes[p].maison.is_none()).collect::<Vec<_>>();
+            // Une victime que quelqu'un pleure ici, et un tueur qui avait une raison.
+            let Some((v, k)) = nous.iter().flat_map(|&v| nous.iter().map(move |&k| (v, k))).find(|&(v, k)| b.w.proche(k, v) == 3 && b.w.personnes[k].traits.ruse > 38) else { continue };
+            let tueur = if coupable { Some(moi) } else { nous.iter().copied().find(|&t| t != v && t != k && b.w.proche(t, v) < 2) };
+            let Some(t) = tueur else { continue };
+            b.w.tuer_sans_temoin(t, v);
+            for _ in 0..JOUR { b.tic(); }
+            if !b.w.vivant(moi) || b.lieu != l { continue; }
+            if !coupable { assert!(b.traces.iter().any(|x| x.victime == v) || b.w.mysteres.iter().all(|m| m.victime != v), "graine {g} : pas de trace"); }
+            let trace = b.traces.iter().find(|x| x.victime == v).copied();
+            let mut dits = 0;
+            for tour in 0..60 * TICS_PAR_SECONDE * 12 {
+                b.tic();
+                if !b.w.vivant(moi) { break; }
+                if let Some(c) = b.comptoir.clone() {
+                    let veut = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
+                    if veut("rien vu").is_some() { n[7] += 1; let i = if g % 2 == 0 { veut("que c'est toi") } else { Some(c.choix.len().saturating_sub(2).min(1)) }.unwrap_or(0); n[8] += c.choix[i].mots.contains("c'est toi") as usize; b.ordonner(Ordre::Choisir(i)); continue; }
+                    let ordre = ["chercher dans l'herbe", "demander comment", "en face ce qu'on", "demander ce qu'on sait", "insister"].iter().enumerate().find_map(|(k, m)| veut(m).map(|i| (k, i)));
+                    if let Some(i) = veut("lui donner un nom").filter(|_| dits > 9) { n[6] += 1; b.ordonner(Ordre::Choisir(i)); continue; }
+                    if let Some((k, i)) = ordre { n[k] += 1; dits += (k >= 2) as usize; b.ordonner(Ordre::Choisir(i)); continue; }
+                }
+                if tour % 90 == 0 {
+                    if let (Some(x), true) = (trace, tour < 900) { b.ordonner(Ordre::Aller(x.x, x.y)); continue; }
+                    // Le proche d'abord, puis chacun à son tour.
+                    let gens: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.age(c.qui) >= 12).map(|c| c.qui).collect();
+                    if !gens.is_empty() { let q = if (tour / 90) % 3 == 1 && gens.contains(&k) { k } else { gens[(tour / 90) as usize % gens.len()] }; b.ordonner(Ordre::Parler(q)); }
+                }
+            }
+            let carnet = b.carnet();
+            assert!(!carnet.contains('{') && !carnet.contains('<'), "graine {g} : {carnet}");
+            if g % 9 == 3 && !coupable { eprintln!("{carnet}"); }
+            n[5] += b.w.enquetes.iter().any(|x| x.qui == moi && x.indices.iter().any(|d| d.de.is_some() && d.de == d.contre)) as usize;
+        }
+        n
+    })).collect();
+    let mut s = [0; 9];
+    for f in fils { let v = f.join().unwrap(); for i in 0..9 { s[i] += v[i]; } }
+    eprintln!("herbe, ouvertes, en face, questions, insister, aveux, noms donnés, interrogé, avoué : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

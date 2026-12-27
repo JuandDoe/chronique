@@ -180,9 +180,10 @@ impl Monde {
             } else {
                 if !m.cherche { m.cherche = true; if let Some(k) = self.qui_cherche(m.tueur, m.victime) {
                     if let Some(c) = self.chien_sur_la_piste(k, &m).filter(|_| self.alea.pct(60)) { self.remonter_la_piste(k, c, &m); continue; }
-                    if self.alea.pct(70) { self.soupconner(k, m.victime, m.tueur, m.evt); } } }
+                    if self.disponible(k) && self.personnes[k].traits.ruse > 38 && self.alea.pct(60) { self.enqueter(k, &m, m.evt); }
+                    else if self.alea.pct(70) { self.soupconner(k, m.victime, m.tueur, m.evt); } } }
                 // Le joueur peut encore glisser une preuve, ou suivre une piste, quelque temps après.
-                if self.joueur.is_none() || age > 6 { continue; }
+                if self.joueur.is_none() || age > enquetes::FROID { continue; }
             }
             self.mysteres.push(m);
         }

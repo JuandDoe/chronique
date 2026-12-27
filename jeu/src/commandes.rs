@@ -55,10 +55,11 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
             if t.just_pressed(KeyCode::ArrowLeft) { p.page = Some(Page::Vie(n.saturating_sub(1))); }
             if t.just_pressed(KeyCode::ArrowRight) { p.page = Some(Page::Vie((n + 1).min(p.b.vies.len() - 1))); }
         }
-        if [KeyCode::Escape, KeyCode::Space, KeyCode::KeyL, KeyCode::F1].into_iter().any(|k| t.just_pressed(k)) { p.page = None; }
+        if [KeyCode::Escape, KeyCode::Space, KeyCode::KeyL, KeyCode::KeyI, KeyCode::F1].into_iter().any(|k| t.just_pressed(k)) { p.page = None; }
         return;
     }
     if t.just_pressed(KeyCode::F1) { p.page = Some(Page::Aide); return; }
+    if t.just_pressed(KeyCode::KeyI) { p.page = Some(Page::Carnet); return; }
     if t.just_pressed(KeyCode::KeyL) { p.page = Some(Page::Vie(p.b.vies.len() - 1)); return; }
     if t.just_pressed(KeyCode::Space) { p.pause = !p.pause; }
     // Devant un comptoir, les chiffres choisissent ; sinon, ils règlent la vitesse.

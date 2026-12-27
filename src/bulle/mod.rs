@@ -19,6 +19,7 @@ pub mod defaites;
 pub mod don;
 mod destins;
 mod dettes;
+mod enquetes;
 mod ennemis;
 mod duels;
 pub mod feu;
@@ -65,6 +66,7 @@ use betes::*;
 use combat::*;
 use commerce::*;
 use defaites::*;
+use enquetes::*;
 use feu::*;
 use foyer::*;
 use hors_la_loi::*;
@@ -203,6 +205,9 @@ pub struct Bulle {
     dernier_voeu: Option<Date>,
     preches: Vec<(Pid, Date)>,
     pub depouilles: Vec<Depouille>,
+    /// Là où l'on a trouvé des morts que personne n'explique.
+    pub traces: Vec<Trace>,
+    depositions: Vec<Deposition>,
     pub betes: Vec<Bete>,
     /// Les flèches en l'air, et celles qui viennent de se planter.
     pub fleches: Vec<Fleche>,
@@ -370,6 +375,8 @@ impl Bulle {
             dernier_voeu: None,
             preches: vec![],
             depouilles: vec![],
+            traces: vec![],
+            depositions: vec![],
             betes: vec![],
             fleches: vec![],
             carquois: BTreeMap::new(),
@@ -465,6 +472,7 @@ impl Bulle {
     /// Ce que l'on avait à la vie d'avant ne suit pas.
     fn tout_laisser(&mut self) {
         let moi = self.moi;
+        self.depositions.clear();
         (self.foyer, self.soirees) = (None, BTreeMap::new());
         self.maisonnee = Maisonnee::default();
         self.repas = BTreeMap::from([(moi, self.tic)]);
@@ -546,7 +554,7 @@ impl Bulle {
         self.voler_droit();
         self.vivre_en_betes();
         self.vivre_avec_les_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.fouler_le_verre(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.fouler_le_verre(); self.attendre_l_effet(); self.devant_une_trace(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
@@ -583,6 +591,7 @@ impl Bulle {
         self.sentir_le_don(don);
         self.penser_aux_enfants();
         self.w.penser_au_joueur();
+        self.poser_les_traces();
         self.ruminer();
         self.enterrer();
         let miens = self.les_miens();
@@ -861,6 +870,7 @@ impl Bulle {
                     self.parler_aux_chandelles(q),
                     self.souffler(q),
                     self.faire_sentir(q),
+                    self.parler_des_morts(q),
                     self.percer(q),
                     (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none())
                         .then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))]),

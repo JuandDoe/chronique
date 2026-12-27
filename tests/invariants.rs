@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 16771144121822343496), (10, 500, 17769515787178119732), (7, 2000, 16291324986982883007)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9392134628493259411), (10, 500, 9437398283869224860), (7, 2000, 10995982998894193215)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1068,4 +1068,28 @@ fn des_vies_attendent_quelqu_un() {
     for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
     eprintln!("forçats, ruinés, endettés, mages, déserteurs, orphelins, traqués, sur 60 mondes : {s:?}");
     assert!(s.iter().all(|&n| n >= 2), "il manque un destin : {s:?}");
+}
+
+/// On frappe aux portes, on nous ment, on se trompe de nom ; et parfois les enfants d'un pendu reprennent tout depuis le début.
+#[test]
+fn on_enquete_et_l_on_se_trompe() {
+    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        let mut n = [0; 7];
+        for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Enquete) {
+            assert!(!e.texte.contains('<') && !e.causes.is_empty() && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
+            for (k, t) in [" veut savoir ", " interroge ", " ne saura pas "].iter().enumerate() { n[k] += e.titre.contains(t) as usize; }
+            if e.titre.contains(" accuse ") {
+                n[if e.texte.contains("C'est juste") { 3 } else { 4 }] += 1;
+                n[5] += w.evts.iter().any(|x| x.genre == Genre::Proces && x.causes.contains(&i)) as usize;
+                if g < 4 { let pl = chronique::export::Plume::new(w); eprintln!("{} — {}", pl.titre(i), pl.texte(&e.texte, false)); }
+            }
+            n[6] += e.titre.contains(" ne croit pas ") as usize;
+        }
+        n
+    })).collect();
+    let mut s = [0; 7];
+    for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
+    eprintln!("ouvertes, portes, vaines, justes, fausses, procès, reprises, en 6000 ans : {s:?}");
+    assert!(s.iter().all(|&n| n > 0) && s[3] > s[4] / 2, "il manque quelque chose : {s:?}");
 }

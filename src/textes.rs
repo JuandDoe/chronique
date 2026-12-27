@@ -65,6 +65,60 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "poison_vu" => &["<A> passe la main au-dessus du verre <db>. Quelqu'un lui attrape le poignet.", "« Bois d'abord, toi », dit <b>. <A> ne boit pas.", "Un chien lape ce que <b> a renversé, et se couche. Tout le monde regarde <A>."],
         "poison_rate" => &["<b> vomit toute la nuit, et se relève au matin, très pâle.", "<a> a mal compté les gouttes. <B> s'en tire avec trois jours de lit.", "Le vin était si mauvais que <b> n'en a bu qu'une gorgée."],
         // a comprend ce que b a fait à v.
+        "enquete_ouvre" => &[
+            "On a lavé le corps, on a prié, on a bu. <a> n'a pas bu. Quelqu'un <al> sait qui a tué <lien>.",
+            "<a> compte les portes de la rue, et décide de frapper à toutes.",
+            "« Personne n'a rien vu ? » <a> pose la question une fois. Puis à chacun, séparément.",
+            "<a> retourne là où l'on a trouvé <b>, s'accroupit, et regarde l'herbe un long moment.",
+        ],
+        "enquete_reprise" => &[
+            "<a> n'a jamais cru que <b> avait tué <v>. Maintenant que <ilb> n'est plus là pour le dire, <il> va le prouver.",
+            "On a eu un coupable, et on a dormi. Pas <a>. <B> n'était pas de cette race-là.",
+            "<a> refait le compte des témoins contre <b>, un par un. Il y en a un qui regarde ailleurs.",
+        ],
+        "enquete_nomme" => &[
+            "<qui>. <a> n'écoute plus la suite : c'est <b>.",
+            "<a> pose les paroles bout à bout, comme des planches. Elles mènent toutes chez <b>. <qui>.",
+            "Il y a ce qu'on lui a dit, et ce qu'on lui a tu. <a> lève la tête : <b> a tué <v>. <qui>.",
+        ],
+        "enquete_vaine" => &[
+            "<a> a frappé partout. On lui a offert à boire, on lui a parlé du temps. Rien sur <b>.",
+            "Un matin, <a> ne pose plus la question. Tout le monde <al> fait semblant de ne pas l'avoir remarqué.",
+            "<a> aura vu tous les visages du village d'assez près pour savoir qu'un seul ment. Pas lequel.",
+        ],
+        "enquete_chose" => &[
+            "Dans l'herbe, un bouton de corne qui n'est pas au mort. On n'en porte pas deux pareils : <b>.",
+            "Un pas dans la boue séchée, le talon usé d'un côté. <B> marche comme cela.",
+            "Accroché aux ronces, un bout de laine. La couleur du manteau <db>.",
+        ],
+        "temoin_nomme" => &[
+            "« Il faisait nuit. Mais une démarche, ça se reconnaît : c'était <b>. »",
+            "« J'ai vu <b> passer, vite, et sans lanterne. Je n'ai rien demandé. »",
+            "« <B> se lavait les mains à la fontaine, ce soir-là. Longtemps. »",
+            "« Je n'aime pas dire ces choses. Va voir <b>. »",
+        ],
+        "temoin_grief" => &[
+            "« Moi, je dormais. Mais entre <b> et <v>, il y avait <m>. Tout le monde le sait. »",
+            "« Qui voulait sa mort ? <B> ne s'en cachait pas. <m>, tu n'as qu'à demander. »",
+            "« Je n'ai rien vu. J'ai entendu <b> jurer contre <v>, par contre. Plus d'une fois. »",
+        ],
+        "temoin_couvre" => &[
+            "« Rien vu. » C'est venu avant la fin de la question.",
+            "« Pourquoi tu me demandes ça, à moi ? » <a> cherche quelque chose des yeux, et ne le trouve pas.",
+            "« Les morts sont morts. » <a> range un outil qui était déjà rangé.",
+        ],
+        "temoin_rien" => &[
+            "« Je dormais avant la cloche. Demande aux voisins. »",
+            "« Je voudrais bien t'aider. Vraiment. »",
+            "« Un chien a aboyé. C'est tout ce que j'ai. »",
+            "« Pauvre <v>. Non, je ne sais rien. »",
+        ],
+        "enquete_avoue" => &[
+            "<a> s'assoit. « Oui. » Puis, plus bas : « Pour <m>. Tu aurais fait quoi, toi ? »",
+            "« Tu as mis le temps », dit <a>. <Il> regarde ses mains. « C'était pour <m>. »",
+            "<a> rit, une fois, sans joie. « L'autre le savait, au moins, pourquoi. <m>. Demande donc à ses amis. »",
+        ],
+        "visite_questionner" => &["<a> frappe chez tout le monde. C'est le tour <db>.", "<a> n'accuse personne. <Il> demande seulement où était <b>, cette nuit-là."],
         "yeux_ouverts" => &[
             "Des années à répéter que la mort <dv> était un accident. Ce soir, <a> refait le chemin à pied, et comprend. C'était <b>.",
             "Un ivrogne parle trop <al>. <a> pose sa coupe : la mort <dv> n'était pas un accident. C'était <b>.",

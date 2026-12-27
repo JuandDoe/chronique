@@ -187,6 +187,22 @@ pub fn eclat() -> Glaise {
     g
 }
 
+/// Là où l'on a trouvé un mort : l'herbe brune, un drap plié, une chandelle dans son bol.
+pub fn trace() -> Glaise {
+    let mut g = Glaise::default();
+    let brun = [rvb(0x3f281d), rvb(0x573826)];
+    for (n, (x, z, r)) in [(0.0, 0.0, 0.80), (0.60, -0.28, 0.34), (-0.62, 0.30, 0.30)].into_iter().enumerate() {
+        let v = |k: i32| { let a = k as f32 / 12.0 * std::f32::consts::TAU; let r = r * (0.75 + 0.35 * sort(k % 12, n as i32, 71)); Vec3::new(x + a.sin() * r, 0.03 + 0.006 * n as f32, z + a.cos() * r * 0.7) };
+        for k in 0..12 { g.feuille(Vec3::new(x, 0.03 + 0.006 * n as f32, z), v(k), v(k + 1), Vec3::Y, [brun[n % 2]; 3]); }
+    }
+    g.boite(Vec3::new(-0.14, 0.09, -0.04), Vec3::new(0.84, 0.10, 0.52), rvb(0xbdb7b0));
+    g.boite(Vec3::new(-0.22, 0.17, -0.07), Vec3::new(0.60, 0.08, 0.36), rvb(0xf4ecd8));
+    g.fut(Vec3::new(0.74, 0.0, 0.32), 0.17, 0.12, 0.10, 6, rvb(0x8f643d));
+    g.fut(Vec3::new(0.74, 0.10, 0.32), 0.06, 0.06, 0.20, 5, rvb(0xf4ecd8));
+    g.boule(Vec3::new(0.74, 0.38, 0.32), Vec3::new(0.05, 0.10, 0.05), [1.0, 0.66, 0.24, 6.0]);
+    g
+}
+
 pub fn au_verre(plan: &Plan, x: i32, y: i32) -> bool { [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| plan.sol((x + d.0, y + d.1)) == Sol::Verre) }
 
 /// Là où la terre a coulé, elle s'est dressée en aiguilles.

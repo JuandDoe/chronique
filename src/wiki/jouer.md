@@ -293,6 +293,14 @@ Tu tiens un village et tu as soixante pièces. Dans ta grande salle, tu peux app
 - **Le Haut-Siège** : on peut lui faire la guerre d'où qu'on soit. Celui qui s'y assoit lève un impôt sur toutes les maisons ou annonce un tournoi, une fois par an.
 - **Après toi** : la maison va à son héritier, et tu continues avec lui. Si un cousin lui a volé la place, tu continues avec le cousin.
 
+## Chercher qui a tué
+
+Quand quelqu'un est tué sans témoin, il reste sur place une herbe brune, un coin de drap et une chandelle. Va te tenir là pour fouiller, une seule fois, ou demande à ceux qui pleurent le mort. `I` garde tout ce que tu as entendu, mot pour mot.
+
+Un village entier peut répondre, et rien ne distingue celui qui a vu de celui qui se trompe, de celui qui en profite, ou de celui qui se tait pour son frère. Insister fait parfois changer une histoire, et fâche les autres. Dire à quelqu'un en face ce qu'on raconte peut le faire avouer ; un coupable qui n'avoue pas sait désormais que tu cherches. Chaque mois qui passe brouille les souvenirs, et au bout de deux ans il n'y a plus rien à trouver.
+
+Le nom que tu donnes aux proches les met en marche, juste ou non. Le jeu ne te dira pas si tu avais raison. Et si c'est toi le tueur, on viendra te poser les mêmes questions.
+
 ## Vieillir
 
 Passé trente ans, chaque année te prend un peu de force et de vitesse ; passé cinquante-cinq, elle en prend beaucoup. Une lame qui t'ouvre le visage ou le torse laisse une cicatrice pour toujours : elle compte deux ans, et une balafre se reconnaît sous n'importe quel faux nom. Vers soixante ans la main tremble, à la forge, au chevet et à l'arc, mais ce que tu sais, tu le sais encore.

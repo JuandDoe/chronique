@@ -16,6 +16,7 @@ pub(crate) mod commerce;
 mod enfants;
 pub(crate) mod friches;
 mod ennemis;
+mod enquetes;
 mod feu;
 mod foires;
 mod fiancailles;
@@ -197,6 +198,7 @@ impl Monde {
         self.vie_du_tribunal();
         self.vie_du_tournoi();
         self.vie_des_secrets();
+        self.vie_des_enquetes();
         self.intrigues();
         self.regler_successions();
         self.colporter();

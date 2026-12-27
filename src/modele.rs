@@ -126,6 +126,30 @@ pub struct Mystere {
     pub brouille: bool,
 }
 
+/// Ce que vaut une parole. Celui qui l'entend n'en sait rien.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Dit {
+    Rien,
+    Vu,
+    /// Il croit avoir vu.
+    Confond,
+    /// Il sait, et se tait pour quelqu'un.
+    Couvre,
+    Ment,
+    /// Il sait seulement qui en voulait au mort.
+    Grief,
+    /// Un objet, une trace : cela ne ment pas, mais on peut l'avoir posé là.
+    Chose,
+}
+/// Une parole ou une trace, et qui elle accable.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Indice { pub de: Option<Pid>, pub contre: Option<Pid>, pub dit: Dit }
+/// `qui` cherche qui a tué `victime`. `evt` : le dernier pas ; `mort` : le meurtre.
+#[derive(Clone, Debug)]
+pub struct Enquete { pub qui: Pid, pub victime: Pid, pub tueur: Pid, pub mort: Eid, pub evt: Eid, pub debut: Date, pub indices: Vec<Indice>, pub nomme: Option<Pid>,
+    /// Le tueur a arrangé la scène.
+    pub brouille: bool }
+
 /// Ce que quelqu'un cherche en ce moment.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum But {
@@ -229,6 +253,8 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     Doleances,
     /// Demander un prêt, et venir reprendre ce qui est dû.
     Quemander, Recouvrer,
+    /// Demander où l'on était, cette nuit-là.
+    Questionner,
     /// Des torches, la nuit, pour un mage.
     Purifier,
     /// Dire qu'en face, on paie mieux.
@@ -241,7 +267,7 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     Besogne,
     /// Proposer un pacte à une maison, ou lui rappeler celui qu'elle a juré.
     Pacte, Appel }
-impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Pacte | Affaire::Appel | Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Pacte | Affaire::Appel | Affaire::Questionner | Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -746,6 +772,8 @@ pub enum Genre {
     Fleuve,
     /// Ceux qui reviennent, et ce que cela finit par faire d'eux.
     Ennemi,
+    /// Les questions qu'on pose après une mort, et les noms qu'on en tire.
+    Enquete,
     /// Les forçats, les éboulements, et ceux qui remontent.
     Mine,
     /// Les dés, les bras de fer, et ce qu'on y laisse.
@@ -887,6 +915,7 @@ pub struct Monde {
     pub evts: Vec<Evenement>,
     pub rumeurs: Vec<Rumeur>,
     pub mysteres: Vec<Mystere>,
+    pub enquetes: Vec<Enquete>,
     pub pactes: Vec<Pacte>,
     /// Les fiançailles en cours, et elles seules.
     pub promesses: Vec<Promesse>,

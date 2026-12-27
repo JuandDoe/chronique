@@ -519,7 +519,7 @@ impl<'a> Plume<'a> {
                 Genre::Age => 22,
                 Genre::Betes => 26,
                 Genre::Fleuve => 24,
-                Genre::Ennemi => 42,
+                Genre::Ennemi | Genre::Enquete => 42,
                 Genre::Mine => 36,
                 Genre::Jeu => 30,
                 Genre::Mer => 42,
