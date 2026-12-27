@@ -13,7 +13,7 @@ pub fn creer(cfg: Config) -> Monde {
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
         maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], mysteres: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], compagnies: vec![],
         fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], reliques: vec![], animaux: vec![], masques: vec![], brulis: vec![], etincelles: vec![], dettes: vec![], asiles: vec![], saints: vec![], pelerins: vec![],
-        heresies: vec![], contrats: vec![], penuries: vec![], barrage: None, menestrels: vec![], chansons: vec![], ecoles: vec![], fleuve: vec![], passeurs: vec![], peages: vec![], crues: vec![], ennemis: vec![], galeries: vec![], mordus: vec![], voiles: vec![], guildes: vec![], sieges: vec![], foire: None,
+        heresies: vec![], contrats: vec![], penuries: vec![], barrage: None, evts_juges: 0, menestrels: vec![], chansons: vec![], ecoles: vec![], fleuve: vec![], passeurs: vec![], peages: vec![], crues: vec![], ennemis: vec![], galeries: vec![], mordus: vec![], voiles: vec![], guildes: vec![], sieges: vec![], foire: None,
         fugues: vec![], friches: vec![], appels: vec![], manoirs: vec![], eclats: vec![], testaments: vec![], a_enterrer: vec![],
         meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![],
         guerres: vec![], trone: 0, senechal: None, audiences: vec![], litiges: vec![], tournoi: None, palmares: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
@@ -22,6 +22,7 @@ pub fn creer(cfg: Config) -> Monde {
     w.lieux_initiaux();
     w.maisons_initiales();
     w.peuple_initial();
+    w.premieres_moeurs();
     w.or_initial = w.or_total();
     w
 }
@@ -82,7 +83,7 @@ impl Monde {
             self.lieux.push(Lieu {
                 nom: nom.to_string(), terrain, x, y, voisins: vec![], proprietaire: 0,
                 fertilite: f, fertilite_base: f, peuple, grenier: peuple / 2, gibier: 40, or: peuple / 4,
-                mine: false, colere: 10, malheur: None, neige: None, matiere: Remise::neuve(peuple), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None,
+                mine: false, colere: 10, malheur: None, neige: None, matiere: Remise::neuve(peuple), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None,
             });
         }
         for i in 0..n {

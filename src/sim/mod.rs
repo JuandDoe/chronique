@@ -48,6 +48,7 @@ mod ruines;
 mod affaires;
 mod rixe;
 mod siege;
+mod moeurs;
 pub(crate) mod seigneurie;
 mod vie;
 
@@ -198,6 +199,7 @@ impl Monde {
         self.vie_du_tribunal();
         self.vie_du_tournoi();
         self.vie_des_secrets();
+        self.vie_des_moeurs();
         self.intrigues();
         self.regler_successions();
         self.colporter();

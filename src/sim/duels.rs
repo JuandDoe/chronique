@@ -12,7 +12,8 @@ impl Monde {
         let l = self.personnes[c].lieu;
         let t = self.dire("duel_refuse", Scene { a: Some(p), b: Some(c), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Affront, l, 16 + self.rang(p).max(self.rang(c)) * 6, format!("{} refuse le duel", tp(c)), format!("{motif} {t}"), &[(Role::Acteur, p), (Role::Acteur, c)], &causes);
-        self.reputer(c, Renom::Lache, 75, e);
+        // La honte dépend de l'endroit où l'on refuse.
+        self.reputer(c, Renom::Lache, match self.coutume(l, Usance::Duel) { 1 => 95, 0 => 75, _ => 20 }, e);
         self.retenir(c, p, -26, e, "un défi lancé devant tous".into());
         // La honte de l'autre console à moitié.
         for x in self.personnes[p].souvenirs.iter_mut().filter(|x| x.cible == c && x.poids < 0) { x.poids /= 2; }
@@ -38,12 +39,13 @@ impl Monde {
         if mortel {
             for q in self.parente(v) {
                 let w = match self.proche(q, v) { 3 => -62, 2 => -42, _ => continue };
-                self.retenir(q, g, w, e, format!("la mort {} en duel", dp(v)));
+                self.retenir(q, g, if self.coutume(l, Usance::Duel) > 0 { w / 2 } else { w }, e, format!("la mort {} en duel", dp(v)));
             }
             let cs = self.accorder(v, "tué en duel");
             self.ensanglanter(g, v, e);
             self.mourir(v, cs, e);
             if !self.joue(g) { self.prendre_sa_lame(g, v, l); }
+            self.repondre_d_un_duel(g, v, l, e);
         } else {
             self.retenir(v, g, -30, e, "un duel perdu devant tous".into());
             // Entre habitants, on tire au sort ce que la bulle joue coup par coup.

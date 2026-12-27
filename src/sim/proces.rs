@@ -6,6 +6,9 @@ use super::*;
 const TEMOIN: i32 = 5;
 
 impl Monde {
+    /// En dessous, c'est la mort. Là où le sang se paie par le sang, on y vient plus vite.
+    pub(crate) fn seuil_de_la_corde(&self, l: Lid) -> i32 { if self.coutume(l, Usance::Sang) < 0 { -24 } else { -48 } }
+
     /// p accuse c de ce que dit la rumeur r. L'audience aura lieu le mois suivant.
     pub(super) fn proces(&mut self, p: Pid, c: Pid, r: Cid, mut causes: Vec<Eid>) -> bool {
         let faute = match self.rumeurs[r].sujet {
@@ -201,7 +204,10 @@ impl Monde {
             }
             return;
         }
-        self.rendre_la_sentence(&a, j, if s < -48 { Verdict::Mort } else if s < 5 { Verdict::Exil } else { Verdict::Grace }, causes);
+        let corde = self.seuil_de_la_corde(a.lieu);
+        if s < corde && self.payer_le_sang(&a, causes.clone()) { return; }
+        if self.coutume(a.lieu, Usance::Sang) < 0 && s < corde { causes.extend(self.origine_de_la_coutume(a.lieu, Usance::Sang)); }
+        self.rendre_la_sentence(&a, j, if s < corde { Verdict::Mort } else if s < 5 { Verdict::Exil } else { Verdict::Grace }, causes);
     }
 
     /// Ce que le juge a dit, et ce que cela fait à tout le monde.

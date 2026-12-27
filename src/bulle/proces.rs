@@ -8,7 +8,7 @@ const EPICES: i64 = 25;
 const EXIL: i32 = 36;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Defense { Nier, Avouer, Renier, Accuser(Pid), Acheter, Fer }
+pub(super) enum Defense { Sang, Nier, Avouer, Renier, Accuser(Pid), Acheter, Fer }
 
 type Choses = Vec<(String, i64, Offre)>;
 
@@ -68,6 +68,7 @@ impl Bulle {
         if a.pourquoi == "pour hérésie" { v.push(("renier ce que tu crois, devant tout le monde".into(), 0, Offre::Plaider(Defense::Renier))); }
         if w.personnes[moi].or >= EPICES { v.push(("faire passer une bourse au juge".into(), EPICES, Offre::Plaider(Defense::Acheter))); }
         if let Some(Sujet::Meurtre { victime, .. }) = a.rumeur.map(|r| w.rumeurs[r].sujet) { for x in w.faux_coupables(moi, victime).into_iter().filter(|&x| !self.guide(x) && x != j).take(2) { v.push((format!("dire que c'était {}", w.nom(x)), 0, Offre::Plaider(Defense::Accuser(x)))); } }
+        if let Some((_, n)) = w.prix_du_sang(&a) { v.push((format!("payer le prix du sang à {}", w.nom(a.plaignant)), n, Offre::Plaider(Defense::Sang))); }
         let p = a.plaignant;
         if w.vivant(p) && w.adulte(p) && w.age(p) < 60 && p != j && !self.guide(p) { v.push((format!("demander que le fer décide, contre {}", w.nom(p)), 0, Offre::Plaider(Defense::Fer))); }
         self.proposer(format!("Devant {}", w.nom(j)), mots, v);
@@ -80,6 +81,12 @@ impl Bulle {
         let (t, tj) = (self.w.personnes[moi].traits, self.w.personnes[j].traits);
         let mut effet = 6 * self.bande.iter().filter(|&&q| self.w.opinion(q, moi) > 20 && self.indice(q).is_some()).count().min(3) as i32 + self.alea.i32(-12, 12);
         match d {
+            Defense::Sang => {
+                if !self.w.payer_le_sang(&a, vec![a.evt]) { return; }
+                self.comptoir = None;
+                if self.captif.is_some() { self.liberer(); }
+                return self.noter("On compte les pièces à voix haute. À la dernière, la salle se vide.".into());
+            }
             Defense::Nier => effet += if self.alea.pct((45 + t.ruse / 2 - tj.ruse / 3).clamp(10, 90)) { self.noter("Tu ne te coupes pas une seule fois.".into()); 22 } else { self.noter("Une date, un détail, et tout le monde a compris.".into()); -14 },
             Defense::Renier => { self.w.abjurer(moi); effet += 70; self.noter("Tu le dis assez fort pour que le fond de la salle entende.".into()); }
             Defense::Avouer => effet += 5 + tj.compassion / 3 + tj.piete / 6,
@@ -107,7 +114,7 @@ impl Bulle {
         }
         let s = self.w.balance(&a, j) + effet;
         // On ne pend pas quelqu'un qui vient d'avouer en pleurant. En général.
-        let v = if s < -48 && !(d == Defense::Avouer && s > -90) { Verdict::Mort } else if s < 5 { Verdict::Exil } else { Verdict::Grace };
+        let v = if s < self.w.seuil_de_la_corde(a.lieu) && !(d == Defense::Avouer && s > -90) { Verdict::Mort } else if s < 5 { Verdict::Exil } else { Verdict::Grace };
         self.entendre_la_sentence(&a, j, v);
     }
 

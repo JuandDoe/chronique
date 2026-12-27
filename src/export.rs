@@ -454,6 +454,8 @@ impl<'a> Plume<'a> {
             let _ = writeln!(o, "Dans les remises. {}.{}{}\n", majuscule(&Denree::MATIERES.map(etat).join(" ; ")), if q.matiere.outils < 60 { " Les outils sont usés, et la moisson s'en ressent." } else { "" },
                 q.matiere.arret.map_or(String::new(), |a| format!(" On n'y tire plus {} : {}.", match Denree::de(q.terrain) { Denree::Fourrures => "de fourrures".into(), d => format!("de {}", d.nom()) }, self.lien_evt(a.1))));
         }
+        let us: Vec<String> = crate::modele::Usance::TOUTES.into_iter().filter(|&u| w.coutume(l, u) != 0).map(|u| format!("{}{}", u.dit(w.coutume(l, u)), w.origine_de_la_coutume(l, u).map_or(String::new(), |e| format!(" ({})", self.lien_evt(e))))).collect();
+        if !us.is_empty() { let _ = writeln!(o, "Les usages. {}.\n", majuscule(&us.join(" ; "))); }
         if let Some(k) = w.port(l) {
             let bord = |k: Option<usize>, autre: &str| k.and_then(|k| w.fleuve.get(k)).map_or(autre.to_string(), |&v| format!("[[{}]]", w.lieux[v].nom));
             let _ = writeln!(o, "Au bord du fleuve, entre {} et {}.{}{}\n", bord(k.checked_sub(1), "les montagnes"), bord(Some(k + 1), "la mer"),
@@ -512,6 +514,7 @@ impl<'a> Plume<'a> {
                 Genre::Renom => 30,
                 Genre::Age => 22,
                 Genre::Betes => 26,
+                Genre::Coutume => 30,
                 Genre::Fleuve => 24,
                 Genre::Ennemi => 42,
                 Genre::Mine => 36,

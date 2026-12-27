@@ -73,6 +73,7 @@ impl Monde {
         // L'or passe à celui à qui on l'a promis, à l'aîné, sinon au conjoint, sinon à celui à qui l'on a tout appris, sinon il reste au village.
         let suite = conjoint.or_else(|| self.eleve_de(p).filter(|&q| m.is_none() && self.personnes[q].maison.is_none()));
         let h = self.prefere(p).or(suite);
+        self.partager_entre_tous(p, l, e);
         let vers = h.map(Bourse::Personne).unwrap_or(Bourse::Lieu(self.personnes[p].lieu));
         let or = self.personnes[p].or;
         self.payer(Bourse::Personne(p), vers, or);

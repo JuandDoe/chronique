@@ -21,8 +21,10 @@ impl Objet {
 impl Bulle {
     /// Ce qu'on en demande ici : le travail ne change pas de prix, la matière si.
     pub(super) fn prix_ici(&self, o: Objet) -> i64 {
-        let Some((d, _)) = o.etoffe() else { return o.prix() };
-        (o.prix() * (50 + self.cours(self.lieu, d) * 50 / d.base()) / 100).max(1)
+        // Un étranger paie selon l'accueil qu'on fait aux étrangers, tant qu'il n'a pas de toit ici.
+        let accueil = if self.w.etranger(self.moi) && self.foyer.as_ref().is_none_or(|f| f.lieu != self.lieu) { 100 - 15 * self.w.coutume(self.lieu, Usance::Etranger) as i64 } else { 100 };
+        let Some((d, _)) = o.etoffe() else { return (o.prix() * accueil / 100).max(1) };
+        (o.prix() * (50 + self.cours(self.lieu, d) * 50 / d.base()) / 100 * accueil / 100).max(1)
     }
     /// Y a-t-il de quoi en faire un ? Un hameau se débrouille avec ce qui passe.
     pub(super) fn en_reste_t_il(&self, o: Objet) -> bool { o.etoffe().is_none_or(|(d, n)| self.w.lieux[self.lieu].hameau.is_some() || self.w.lieux[self.lieu].matiere.reserves[d as usize] >= n) }

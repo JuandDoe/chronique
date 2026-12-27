@@ -194,6 +194,9 @@ impl Monde {
         let lese = self.personnes[p].enfants.iter().copied().filter(|&c| c != h && self.disponible(c) && self.personnes[c].maison.is_none()).max_by_key(|&c| (self.personnes[c].traits.avidite, c));
         let Some(c) = lese.filter(|&c| self.personnes[c].traits.avidite > 42) else { return };
         let l = self.personnes[p].lieu;
+        // Chacun a déjà eu sa part, ou personne n'oserait la demander.
+        let us = self.coutume(l, Usance::Heritage);
+        if us > 0 && !self.testaments.iter().any(|t| t.0 == p) || us < 0 && self.alea.pct(70) { return; }
         let (th, tc) = (self.personnes[h].traits, self.personnes[c].traits);
         // Le joueur, on lui laisse le temps de se décider : son frère lui en parlera.
         if !self.joue(h) && th.compassion + th.honneur / 2 > 78 && self.alea.pct(70) {

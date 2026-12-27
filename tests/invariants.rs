@@ -1073,3 +1073,32 @@ fn la_matiere_vient_de_quelque_part() {
     assert!(b[0] > 15 && b[1] > 0, "{b:?}");
     assert!((800..=3500).contains(&s[0]) && s[1] * 10 > s[0] * 7 && s[2] > 400 && s[3] > 5 && s[4] > 30 && s[5] > 30 && s[6] > 300, "{s:?}");
 }
+
+/// Les villages n'ont pas les mêmes usages, ils en changent, et l'on sait pourquoi. Et cela se paie en vies et en or.
+#[test]
+fn les_villages_changent_d_usages() {
+    let mondes: Vec<&Monde> = (1..=10).map(vu).collect();
+    let (mut s, mut par) = ([0usize; 8], [[0usize; 3]; 5]);
+    for w in &mondes {
+        for (l, x) in w.lieux.iter().enumerate().filter(|(_, x)| x.hameau.is_none()) {
+            for u in Usance::TOUTES {
+                let p = &x.moeurs[u as usize];
+                assert!((-100..=100).contains(&p.pente) && p.tenu == w.coutume(l, u) && p.traces.len() <= 4);
+                assert!(p.evt.is_none_or(|e| w.evts[e].genre == Genre::Coutume));
+                par[u as usize][(p.tenu + 1) as usize] += 1;
+            }
+        }
+        let coutume = |c: &Eid| w.evts[*c].genre == Genre::Coutume;
+        for e in &w.evts {
+            if e.genre == Genre::Coutume { s[0] += 1; s[1] += !e.causes.is_empty() as usize; s[2] += e.titre.contains(" change les usages ") as usize; }
+            else if e.causes.iter().any(coutume) { s[3] += 1; }
+            s[4] += e.titre.contains(" paie le prix du sang") as usize;
+            s[5] += e.titre.contains(" partagent les champs") as usize;
+            s[6] += (e.genre == Genre::Proces && e.causes.iter().any(|&c| w.evts[c].genre == Genre::Duel)) as usize;
+            s[7] += (e.genre == Genre::Revolte && e.causes.iter().any(coutume)) as usize;
+        }
+    }
+    eprintln!("usages changés, avec cause, imposés, suites, prix du sang, champs partagés, duels jugés, révoltes : {s:?} ; par usage : {par:?}");
+    assert!(s[0] > 100 && s[1] * 10 > s[0] * 8 && s[2] > 10 && s[3] > 30 && s[4] > 10 && s[5] > 20 && s[6] > 5 && s[7] > 0, "{s:?}");
+    for p in par { assert!(p.iter().all(|&n| n > 0), "un usage ne penche que d'un côté : {par:?}"); }
+}

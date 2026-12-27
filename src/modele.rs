@@ -632,6 +632,8 @@ pub struct Lieu {
     pub grenier: i64,
     /// Ce qu'il y a dans les remises : sel, fer, drap, fourrures.
     pub matiere: Remise,
+    /// Ce qu'on y tient pour juste, rangé par `Usance`.
+    pub moeurs: [Pli; 5],
     /// Ce qui court dans les bois alentour, sur cent.
     pub gibier: i32,
     pub or: i64,
@@ -657,6 +659,37 @@ pub struct Remise {
     /// Ce qu'on tirait d'ici ne sort plus : jusqu'à quand, et pourquoi.
     pub arret: Option<(Date, Eid)>,
 }
+/// Ce sur quoi les villages ne s'accordent pas.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Usance { Heritage, Duel, Magie, Etranger, Sang }
+impl Usance {
+    pub const TOUTES: [Usance; 5] = [Usance::Heritage, Usance::Duel, Usance::Magie, Usance::Etranger, Usance::Sang];
+    /// Comment on le dit, une fois que c'est tenu.
+    pub fn dit(self, tenu: i32) -> &'static str {
+        match (self, tenu.signum()) {
+            (Usance::Heritage, 1) => "les enfants partagent tout", (Usance::Heritage, -1) => "l'aîné prend tout, et personne ne discute",
+            (Usance::Duel, 1) => "on règle ses comptes devant tous", (Usance::Duel, -1) => "tuer en duel, c'est tuer",
+            (Usance::Magie, 1) => "on laisse les mages en paix", (Usance::Magie, -1) => "on brûle les mages",
+            (Usance::Etranger, 1) => "l'étranger mange à table", (Usance::Etranger, -1) => "l'étranger paie plus cher",
+            (Usance::Sang, 1) => "un mort se rachète", (Usance::Sang, -1) => "le sang se paie par le sang",
+            _ => "chacun fait à son idée",
+        }
+    }
+    pub(crate) fn cle(self, tenu: i32) -> &'static str {
+        const CLES: [[&str; 3]; 5] = [["us_aine", "us_heritage", "us_partage"], ["us_sans_duel", "us_duel", "us_gant"], ["us_bucher", "us_magie", "us_mages"], ["us_porte", "us_etranger", "us_table"], ["us_corde", "us_sang", "us_rachat"]];
+        CLES[self as usize][(tenu.signum() + 1) as usize]
+    }
+    pub(crate) fn titre(self, tenu: i32, al: &str) -> String {
+        let quoi = match self { Usance::Heritage => "les héritages", Usance::Duel => "les duels", Usance::Magie => "les mages", Usance::Etranger => "les étrangers", Usance::Sang => "le sang versé" };
+        if tenu == 0 { format!("On ne s'accorde plus sur {quoi} {al}") } else { format!("Un usage {al} : {}", self.dit(tenu)) }
+    }
+}
+/// De quel côté penche un usage, sur cent, et s'il est tenu : 1, -1, ou 0.
+#[derive(Clone, Default, Debug)]
+pub struct Pli { pub pente: i32, pub tenu: i32, pub evt: Option<Eid>,
+    /// Ce qui l'a fait pencher de ce côté, et duquel.
+    pub traces: Vec<(Eid, bool)> }
+
 /// Un village qui manque de quelque chose, et l'événement qui le dit.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Penurie { pub lieu: Lid, pub quoi: Denree, pub evt: Eid }
@@ -763,6 +796,8 @@ pub enum Genre {
     Mercenaire,
     /// Ce qui manque dans un village, pourquoi, et qui le rapporte.
     Matiere,
+    /// Ce qu'un village tient pour juste, et le jour où cela change.
+    Coutume,
     /// Ce que l'on chante, et ce que cela change.
     Chanson,
     /// Les cicatrices, les mains qui tremblent, et ceux à qui l'on passe la main.
@@ -958,6 +993,8 @@ pub struct Monde {
     pub contrats: Vec<Contrat>,
     pub penuries: Vec<Penurie>,
     pub barrage: Option<Barrage>,
+    /// Les événements dont les villages ont déjà tiré leur leçon.
+    pub evts_juges: usize,
     /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.
     pub menestrels: Vec<Pid>,
     pub chansons: Vec<Chanson>,
@@ -1183,7 +1220,9 @@ impl Monde {
         o -= (pa.traits.piete - pb.traits.piete).abs() / 10;
         if pb.don == Don::Connu {
             o -= pa.traits.piete / 4;
+            o += 12 * self.coutume(pa.lieu, Usance::Magie);
         }
+        if proche == 0 && pa.lieu == pb.lieu && self.etranger(b) { o += 9 * self.coutume(pa.lieu, Usance::Etranger); }
         for s in &pa.souvenirs {
             if s.cible == b {
                 o += self.poids_actuel(s);
