@@ -31,7 +31,7 @@ impl Monde {
         for k in self.contrats.clone() { self.tenir_un_contrat(k); }
         for g in 0..self.guerres.len() {
             if self.guerres[g].finie { continue; }
-            for m in [self.guerres[g].attaque[0], self.guerres[g].defense[0]] { if self.alea.pct(22) { self.chercher_des_lames(m, self.guerres[g].evt); } }
+            for m in [self.guerres[g].attaque[0], self.guerres[g].defense[0]] { if self.alea.pct(22) && !self.decideur(m).is_some_and(|d| self.joue(d)) { self.chercher_des_lames(m, self.guerres[g].evt); } }
         }
         for evt in self.compagnies.iter().filter(|c| c.lames).map(|c| c.evt).collect::<Vec<_>>() { self.vivre_sur_le_pays(evt); }
     }
@@ -39,7 +39,7 @@ impl Monde {
     // ---------- Le contrat ----------
 
     /// Une maison en guerre cherche des bras. Celle qu'on n'a pas choisie s'en souvient.
-    fn chercher_des_lames(&mut self, m: Mid, guerre: Eid) {
+    pub(super) fn chercher_des_lames(&mut self, m: Mid, guerre: Eid) {
         let Some(d) = self.decideur(m) else { return };
         if self.maisons[m].or < 45 || self.contrats.iter().filter(|c| c.pour == m).count() >= 2 { return; }
         // La guerre fait sortir du bois ceux qui n'ont rien à perdre.

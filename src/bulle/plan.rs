@@ -101,7 +101,9 @@ impl Plan {
         p.poser(CENTRE, Sol::Puits);
         let berge = p.creuser(w, l);
 
-        let siege = w.maisons[w.lieux[l].proprietaire].siege == l;
+        // Un manoir bâti après coup reste où il est, même devenu le siège d'une maison.
+        let apres = w.manoirs.contains(&l);
+        let siege = w.maisons[w.lieux[l].proprietaire].siege == l && !apres;
         let mut voulus = vec![(Usage::Chapelle, 8, 12), (Usage::Taverne, 11, 8), (Usage::Forge, 8, 6), (Usage::Atelier, 8, 7)];
         if w.lieux[l].mine { voulus.insert(0, (Usage::Mine, 13, 17)); }
         if siege { voulus.insert(0, (Usage::Manoir, 18, 12)); }
@@ -123,7 +125,7 @@ impl Plan {
         }
         if let Some(c) = berge { p.amarrer(c); }
         // Le seigneur d'un village s'y fait bâtir un toit, sans déplacer ceux des autres.
-        if w.lieux[l].fief().is_some() && !siege {
+        if (apres || w.lieux[l].fief().is_some()) && !siege {
             let mut b = Alea::new(w.cfg.graine ^ (l as u64 + 77));
             if let Some(zone) = p.chercher(&mut b, 18, 12, 30, 2) { p.batir(Usage::Manoir, zone); p.tracer(p.batiments[p.batiments.len() - 1].porte); }
         }

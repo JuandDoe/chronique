@@ -21,6 +21,7 @@ impl Bulle {
         else { mots += &format!("\n{}", self.etat_de_siege()); }
         let mut v: Choses = vec![];
         for a in w.audiences.iter().filter(|a| a.lieu == l && w.vivant(a.accuse) && w.juge_de(a) == Some(self.moi)).take(2) { v.push((format!("juger {}, qu'on accuse {}", w.nom(a.accuse), a.pourquoi), 0, Offre::Juger(a.accuse))); }
+        v.extend(self.oser_fonder());
         if let Some(k) = w.litiges.iter().find(|k| k.lieu == l) { v.push((format!("entendre {} et {} : {}", w.nom(k.entre.0), w.nom(k.entre.1), k.quoi), 0, Offre::Entendre)); }
         for (n, quoi) in [(LEGERE, "alléger l'impôt"), (JUSTE, "lever l'impôt d'usage"), (LOURDE, "presser le village")] { if n != t.taille { v.push((format!("{quoi} : {n} pièces sur cent"), 0, Offre::Taille(n))); } }
         v.extend(self.choix_de_la_chaine());
@@ -128,7 +129,7 @@ impl Bulle {
 
     pub(super) fn seigneurier(&mut self, o: Offre, prix: i64) {
         let (moi, l) = (self.moi, self.lieu);
-        if matches!(o, Offre::Taille(_) | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..)) && !self.dans_mon_fief() { return; }
+        if matches!(o, Offre::Taille(_) | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..)) && !self.dans_mon_fief() && !(self.ma_maison().is_some() && matches!(o, Offre::Juger(_) | Offre::Sentence(..))) { return; }
         match o {
             Offre::Taille(n) => {
                 let emeute = self.w.ten(l).emeute;

@@ -70,7 +70,7 @@ impl Monde {
 
     // ---------- Le tournoi ----------
 
-    pub(super) fn annoncer_un_tournoi(&mut self, roi: Pid) {
+    pub(crate) fn annoncer_un_tournoi(&mut self, roi: Pid) {
         if self.tournoi.is_some() { return; }
         let l = self.maisons[self.trone].siege;
         let t = self.dire("tournoi_annonce", Scene { a: Some(roi), l: Some(l), ..Default::default() });

@@ -359,7 +359,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (16, 5874523544704553670);
+    const TEMOIN: (u32, u64) = (16, 16949356119027212570);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -3499,4 +3499,152 @@ fn on_traverse_une_terre_morte() {
     for f in fils { let n = f.join().unwrap(); for k in 0..9 { s[k] += n[k]; } }
     eprintln!("éclat, bête levée, couchée, murmure, mort à côté, tête perdue, vendu, prix payé, refermée : {s:?}");
     assert!(s.iter().all(|&n| n > 1), "il manque quelque chose : {s:?}");
+}
+
+/// Un village, soixante pièces, un drap peint : on fonde sa maison, on signe, on se bat, on dote les siens, on s'assoit sur le trône, et quelqu'un prend la suite.
+#[test]
+fn on_fonde_sa_maison() {
+    const T: [&str; 16] = ["fondée", "impôt", "coffre", "guerre déclarée", "bataille", "paix", "lames", "pacte signé", "pacte refusé", "appel tenu", "appel ignoré", "terre donnée", "règne", "mariage", "héritier", "visite pour un pacte"];
+    let fils: Vec<_> = (1..=24u64).map(|g| std::thread::spawn(move || {
+        let mut n = [0u32; 16];
+        // Au manoir, l'un après l'autre, jusqu'au dernier mot.
+        let manoir = |b: &mut Bulle, mots: &[&str]| -> bool {
+            for _ in 0..4 {
+                for t in 0..JOUR { if (9..17).contains(&b.heure().0) && b.route.is_none() && !b.assiege() { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
+                if !b.w.vivant(b.moi) || captif(b) { return false; }
+                if !commander(b, Usage::Manoir, mots[0]) { for _ in 0..600 { b.tic(); } continue; }
+                for m in &mots[1..] {
+                    let Some(c) = b.comptoir.clone() else { return false };
+                    assert!(c.choix.len() <= 9);
+                    let Some(k) = c.choix.iter().position(|x| x.mots.contains(m)) else { return false };
+                    b.ordonner(Ordre::Choisir(k));
+                }
+                return true;
+            }
+            false
+        };
+        let parler = |b: &mut Bulle, q: Pid, mot: &str| { let moi = b.moi; for t in 0..JOUR / 2 {
+            if !b.w.vivant(moi) || !b.w.vivant(q) || captif(b) { return false; }
+            if t % 30 == 0 && !b.a_terre(moi) { match b.comptoir.clone() {
+                Some(c) => { let x = c.choix.iter().position(|x| x.mots.contains(mot)); b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir)); if x.is_some() { return true; } }
+                None if b.menace().is_some() => b.ordonner(Ordre::Payer),
+                None => b.ordonner(Ordre::Parler(q)),
+            } }
+            b.tic();
+        } false };
+        for mode in 0..4 {
+            let w = monde(g, 40);
+            let siege = |l: Lid| w.maisons.iter().any(|m| m.eteinte.is_none() && m.siege == l);
+            let Some(l) = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none() && !siege(l) && w.siege_devant(l).is_none()).max_by_key(|&l| (w.par_lieu[l].len(), l)) else { continue };
+            let mut b = Bulle::new(w, l);
+            let (moi, date) = (b.moi, b.w.date);
+            let avant = b.w.lieux[l].proprietaire;
+            enrichir(&mut b.w, moi, 400);
+            let e = b.w.evts.len() - 1;
+            b.w.lieux[l].tenure = Some(Tenure::new(moi, e, 17));
+            b.w.personnes[moi].traits.armes = 95;
+            b.w.personnes[moi].naissance = date - 30 * 12;
+            b.plan = Plan::new(&b.w, l);
+            for _ in 0..JOUR { b.tic(); }
+            let nb = b.w.maisons.len();
+            if !manoir(&mut b, &["fonder ta maison", "«"]) { continue; }
+            let Some(m) = b.ma_maison() else { continue };
+            assert!(m >= nb && b.w.maisons[m].or >= 60 && b.w.lieux[l].proprietaire == m && b.w.lieux[l].tenure.is_none() && b.w.active(avant), "graine {g}");
+            n[0] += 1;
+            for _ in 0..JOUR { b.tic(); }
+            let max = b.w.personnes[moi].or;
+            b.w.payer(Bourse::Personne(moi), Bourse::Maison(m), max - 30);
+            match mode {
+                0 => {
+                    n[1] += (manoir(&mut b, &["presser tes villages"]) && b.w.maisons[m].taux == Some(30)) as u32;
+                    let or = b.w.maisons[m].or;
+                    n[2] += (manoir(&mut b, &["ouvrir le coffre", "prendre 20"]) && b.w.maisons[m].or == or - 20) as u32;
+                    if !manoir(&mut b, &["déclarer une guerre", "aux "]) || !b.w.en_guerre(m) { continue; }
+                    n[3] += 1;
+                    n[6] += (manoir(&mut b, &["des lames"]) && b.w.contrats.iter().any(|c| c.pour == m)) as u32;
+                    if g % 2 == 0 { n[5] += (manoir(&mut b, &["un drap blanc"]) && !b.w.en_guerre(m)) as u32; continue; }
+                    if manoir(&mut b, &["partir te battre"]) && b.forces().is_some() {
+                        n[4] += 1;
+                        let x = b.w.guerres.iter().rposition(|x| x.attaque.contains(&m)).unwrap();
+                        for t in 0..JOUR { if b.forces().is_none() || !b.w.vivant(moi) { break; } if t % 40 == 0 && !b.a_terre(moi) { let c = b.corps_de(moi).unwrap().clone(); if let Some(q) = b.corps.iter().filter(|k| b.camp_adverse(k.qui) == Some(true) && k.sante.sonne == 0).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); } } b.tic(); }
+                        assert!(b.w.guerres[x].score != 0 || b.w.guerres[x].finie || b.forces().is_some() || !b.w.vivant(moi), "graine {g} : une bataille pour rien");
+                    }
+                }
+                1 => {
+                    // Quelqu'un vient de loin, avec une question.
+                    let Some(o) = (0..b.w.maisons.len()).filter(|&o| o != m && o != avant && b.w.active(o) && !b.w.en_guerre(o)).find(|&o| b.w.decideur(o).is_some_and(|d| b.w.adulte(d) && b.w.captif(d).is_none() && b.w.personnes[d].renom.is_none())) else { continue };
+                    let d = b.w.decideur(o).unwrap();
+                    b.w.pactes.iter_mut().filter(|p| p.a == o || p.b == o).for_each(|p| p.rompu = true);
+                    b.w.personnes[moi].renom = None;
+                    if g % 3 == 0 { b.w.personnes[d].souvenirs.push(Souvenir { cible: moi, poids: -90, evt: 0, date, herite_de: None, motif: "un regard".into() }); b.w.personnes[d].traits.courage = 10; }
+                    else { b.w.personnes[d].souvenirs.push(Souvenir { cible: moi, poids: 80, evt: 0, date, herite_de: None, motif: "un service".into() }); }
+                    if g % 3 == 2 { b.w.visites.push(Visite { qui: d, affaire: Affaire::Pacte, evt: 0 }); }
+                    else { b.w.placer(d, l); }
+                    for t in 0..JOUR * 3 { if b.comptoir.is_some() || b.corps_de(d).is_some() && g % 3 != 2 { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
+                    if g % 3 == 2 {
+                        let Some(k) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots == "signer")) else { continue };
+                        b.ordonner(Ordre::Choisir(k));
+                        n[15] += b.w.pacte(m, o).is_some() as u32;
+                    } else {
+                        while b.heure().0 != 10 { b.tic(); }
+                        if !parler(&mut b, d, "proposer un pacte") { continue; }
+                        if g % 3 == 0 { n[8] += b.w.pacte(m, o).is_none() as u32; continue; }
+                        n[7] += b.w.pacte(m, o).is_some() as u32;
+                    }
+                    if b.w.pacte(m, o).is_none() || !b.w.active(avant) || b.w.en_guerre(o) { continue; }
+                    // On l'attaque. Il rappelle ce qui fut juré.
+                    let evt = b.w.evts.len() - 1;
+                    b.w.guerres.push(Guerre { nom: "guerre d'essai".into(), attaque: vec![avant], defense: vec![o], enjeu: Enjeu::Terre(b.w.maisons[o].siege), debut: b.w.date, evt, score: 0, batailles: vec![], traitres: vec![], finie: false });
+                    let guerre = b.w.guerres.len() - 1;
+                    b.w.appels.push(Appel { guerre, evt, par: o, allie: m, quand: b.w.date + 2 });
+                    b.w.visites.push(Visite { qui: d, affaire: Affaire::Appel, evt });
+                    let vient = g % 2 == 0;
+                    for t in 0..JOUR * 5 {
+                        if let Some(k) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains("faire sonner la cloche"))) { if vient { b.ordonner(Ordre::Choisir(k)); } else { b.ordonner(Ordre::Arreter); } }
+                        if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                        b.tic();
+                    }
+                    if b.w.guerres[guerre].defense.contains(&m) { assert!(vient); n[9] += 1; }
+                    else if b.w.evts[evt..].iter().any(|e| e.titre.contains("ne viennent pas") && e.acteurs[0].1 == moi) { n[10] += 1; assert!(b.w.pacte(m, o).is_none()); }
+                }
+                2 => {
+                    // Une terre de plus, et quelqu'un à qui la donner. Puis le trône.
+                    let v = b.w.lieux[l].voisins.iter().copied().find(|&v| b.w.lieux[v].hameau.is_none() && !b.w.maisons.iter().any(|m| m.siege == v));
+                    if let Some(v) = v { b.w.lieux[v].proprietaire = m; b.w.lieux[v].tenure = None; }
+                    let q = b.corps.iter().map(|c| c.qui).find(|&q| q != moi && b.w.adulte(q) && b.w.personnes[q].maison.is_none() && b.w.fief_de(q).is_none());
+                    if let (Some(v), Some(q)) = (v, q) {
+                        b.bande.push(q);
+                        n[11] += (manoir(&mut b, &["donner une terre", " à "]) && b.w.lieux[v].maitre() == Some(q) && !b.bande.contains(&q)) as u32;
+                    }
+                    b.w.trone = m;
+                    let evts = b.w.evts.len();
+                    n[12] += (manoir(&mut b, &["dans le fauteuil", if g % 2 == 0 { "lever un impôt" } else { "tournoi" }]) && b.w.evts.len() > evts) as u32;
+                }
+                _ => {
+                    let v: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&p| p != moi && (19..30).contains(&b.w.age(p)) && b.w.personnes[p].maison.is_none() && b.w.personnes[p].conjoint.is_none() && b.w.captif(p).is_none()).take(1).collect();
+                    let Some(&c) = v.first() else { continue };
+                    for q in b.w.personnes[moi].enfants.clone() { if b.w.personnes[q].maison == Some(m) { b.w.affilier(q, None); } }
+                    b.w.personnes[moi].enfants = vec![c];
+                    let homme = b.w.personnes[moi].sexe == chronique::modele::Sexe::H;
+                    (b.w.personnes[c].pere, b.w.personnes[c].mere) = if homme { (Some(moi), None) } else { (None, Some(moi)) };
+                    b.w.personnes[c].famille = b.w.personnes[moi].famille;
+                    b.w.affilier(c, Some(m));
+                    n[13] += (manoir(&mut b, &["chercher un parti"]) && b.w.personnes[c].conjoint.is_some()) as u32;
+                    b.w.personnes[moi].naissance = date - 95 * 12;
+                    for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
+                    if b.w.vivant(moi) || !b.w.vivant(c) || !b.w.active(m) { continue; }
+                    b.ordonner(Ordre::Renaitre);
+                    if b.moi == moi || b.w.personnes[b.moi].maison != Some(m) { continue; }
+                    assert_eq!(b.w.maisons[m].chefs.last().unwrap().0, b.moi, "graine {g} : on n'a pas repris la maison");
+                    n[14] += (b.lieu == l && b.ma_maison() == Some(m)) as u32;
+                    for _ in 0..JOUR { b.tic(); }
+                }
+            }
+        }
+        n
+    })).collect();
+    let mut s = [0; 16];
+    for f in fils { let n = f.join().unwrap(); for i in 0..16 { s[i] += n[i]; } }
+    eprintln!("{:?}", T.iter().zip(s).collect::<Vec<_>>());
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

@@ -265,6 +265,17 @@ Un village, ses gens, son impôt. Une maison en donne un au chevalier qui l'a se
 
 Chez toi, `N` ouvre tes affaires. Tu fixes l'impôt, et un tiers va à la maison, à moins de refuser. Tu nommes des gardes et tu peux les emmener. Tu juges ceux qu'on accuse, et les petites querelles : celui qui a tort a parfois une bourse. Si tu ne juges pas, on s'en passe, et on t'en veut. Quand le village n'en peut plus, quelqu'un vient te le dire. Baisse l'impôt, ou attends les fourches.
 
+## Ta maison
+
+Tu tiens un village et tu as soixante pièces. Dans ta grande salle, tu peux appeler un peintre.
+
+- **Fonder** : tu choisis un blason et une devise. Le village cesse d'appartenir à la maison qui te l'avait laissé, et elle s'en souviendra. Ton conjoint et tes enfants deviennent nobles avec toi. On te laisse un an de répit.
+- **Chez toi** : au manoir ou avec `N`, le coffre, l'impôt de tous tes villages, ceux que tu dois juger, tes enfants à marier. Tu peux donner une terre à quelqu'un de ta bande : il te versera une pièce sur trois, et ne sera plus à côté de toi quand on tirera les épées.
+- **Les pactes** : parle à un autre chef, ou attends qu'il vienne. Si l'on attaque ton allié, il viendra te le dire en personne. Tu as deux mois pour faire sonner la cloche. Ne rien répondre, c'est répondre non.
+- **La guerre** : soixante pièces au coffre, et une maison qui touche la tienne. Tu mènes les batailles si tu y vas, elles se livrent sans toi sinon. Un drap blanc arrête tout, si ceux d'en face en ont assez.
+- **Le Haut-Siège** : on peut lui faire la guerre d'où qu'on soit. Celui qui s'y assoit lève un impôt sur toutes les maisons ou annonce un tournoi, une fois par an.
+- **Après toi** : la maison va à son héritier, et tu continues avec lui. Si un cousin lui a volé la place, tu continues avec le cousin.
+
 ## Vieillir
 
 Passé trente ans, chaque année te prend un peu de force et de vitesse ; passé cinquante-cinq, elle en prend beaucoup. Une lame qui t'ouvre le visage ou le torse laisse une cicatrice pour toujours : elle compte deux ans, et une balafre se reconnaît sous n'importe quel faux nom. Vers soixante ans la main tremble, à la forge, au chevet et à l'arc, mais ce que tu sais, tu le sais encore.

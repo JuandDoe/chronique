@@ -90,7 +90,7 @@ fn verifier(w: &Monde) {
         assert!(w.maisons.iter().all(|m| m.eteinte.is_some() || m.siege != l), "graine {g} : une maison siège dans un hameau");
     }
     let actives = (0..w.maisons.len()).filter(|&m| w.active(m)).count();
-    assert_eq!(actives, w.nb_maisons, "graine {g}");
+    assert!((w.nb_maisons..=w.nb_maisons + 2).contains(&actives), "graine {g} : {actives} maisons");
     assert!(w.active(w.trone));
     for l in &w.lieux { assert!(w.active(l.proprietaire)); }
     // Les index doivent dire la même chose qu'une relecture complète du monde.
@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 16135997915234359365), (10, 500, 601996656458741051), (7, 2000, 15336346428997620762)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 16771144121822343496), (10, 500, 17769515787178119732), (7, 2000, 16291324986982883007)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1010,4 +1010,38 @@ fn la_terre_se_souvient_du_don() {
     for f in fils { let v = f.join().unwrap(); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("terres mortes, vues, couchées, tués, glaneurs, ventes, oublis, refermées, reverdies, encore là : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Un seigneur cloue un drap à sa porte, et n'obéit plus à personne : sa maison signe, se bat, hérite, s'éteint, et prend parfois le trône.
+#[test]
+fn on_fonde_sa_maison_sans_joueur() {
+    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        let mut n = [0; 8];
+        for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.titre.contains("fonde une maison") && e.texte.contains("Sa devise") && !e.texte.contains("sans titre")) {
+            assert!(!e.texte.contains('<') && !e.causes.is_empty() && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
+            let p = e.acteurs[0].1;
+            let (m, q) = w.maisons.iter().enumerate().find(|(_, m)| m.chefs[0] == (p, e.date) && m.siege == e.lieu).expect("sa maison");
+            // Elle part d'une terre qu'on tenait déjà.
+            assert!(e.causes.iter().any(|&c| w.evts[c].lieu == e.lieu) && w.manoirs.contains(&q.siege), "graine {g}");
+            let siens = |g: Genre| q.evts.iter().filter(|&&x| w.evts[x].genre == g).count();
+            n[0] += 1;
+            n[1] += (q.chefs.len() > 1) as usize;
+            n[2] += siens(Genre::Alliance);
+            n[3] += siens(Genre::Guerre);
+            n[4] += q.eteinte.is_some() as usize;
+            n[5] += (w.active(m) && w.terres(m).len() > 1) as usize;
+            n[6] += q.evts.iter().filter(|&&x| w.evts[x].titre.contains("prend le Haut-Siège")).count();
+            n[7] += w.active(m) as usize;
+        }
+        // Deux maisons vivantes ne portent pas le même drap.
+        let v: Vec<Blason> = w.maisons.iter().filter(|m| m.eteinte.is_none()).map(|m| m.blason).collect();
+        assert!(v.iter().enumerate().all(|(i, b)| !v[..i].contains(b)), "graine {g} : deux fois le même blason");
+        assert!(w.appels.is_empty(), "graine {g} : personne à appeler");
+        n
+    })).collect();
+    let mut s = [0; 8];
+    for f in fils { let v = f.join().unwrap(); for i in 0..8 { s[i] += v[i]; } }
+    eprintln!("fondées, transmises, pactes, guerres, éteintes, agrandies, trônes, vivantes : {s:?}");
+    assert!(s[..6].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

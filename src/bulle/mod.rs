@@ -26,6 +26,7 @@ mod masques;
 pub mod foi;
 mod foyer;
 pub mod hameau;
+mod maisons;
 pub mod mercenaires;
 pub mod metiers;
 mod guilde;
@@ -291,6 +292,9 @@ pub struct Bulle {
     breche: Option<murs::Breche>,
     cohue: Option<foires::Cohue>,
     /// Le mois où l'on a pris du temps pour chacun de nos enfants, et depuis combien de mois ils ne nous ont pas vus.
+    /// L'année du dernier caprice de notre règne, et le mois où l'on a cherché un parti à quelqu'un.
+    decret: Option<Date>,
+    demarche: Option<Date>,
     eduques: BTreeMap<Pid, Date>,
     loin: BTreeMap<Pid, i32>,
     renie: bool,
@@ -402,6 +406,8 @@ impl Bulle {
             charrette: None,
             breche: None,
             cohue: None,
+            decret: None,
+            demarche: None,
             eduques: BTreeMap::new(),
             loin: BTreeMap::new(),
             renie: false,
@@ -468,7 +474,8 @@ impl Bulle {
         self.ordres.push((self.tic, o));
         if o == Ordre::Renaitre && !self.w.vivant(self.moi) {
             self.parole = None;
-            if self.succeder() || self.heriter() { return; }
+            // Un nom ne se laisse pas au premier venu, même s'il tenait bien son épée.
+            if self.w.personnes[self.moi].maison.is_some() && self.heriter() || self.succeder() || self.heriter() { return; }
             self.moi = self.w.incarner(self.lieu);
             self.mene = self.moi;
             // Mort en chemin, on recommence au dernier village.
@@ -553,7 +560,7 @@ impl Bulle {
     /// Un mois passe dans le monde entier, puis on regarde ce qui a changé ici.
     fn mois(&mut self) {
         let (avant, don) = (self.w.evts.len(), self.w.personnes[self.moi].don);
-        let ouvrages = self.ouvrages();
+        let (ouvrages, trone, mienne) = (self.ouvrages(), self.w.trone, self.ma_maison());
         self.dire_qui_nous_suit();
         self.w.avancer(1);
         if self.route.is_none() && ouvrages != self.ouvrages() { self.remodeler(); }
@@ -566,12 +573,13 @@ impl Bulle {
         self.enterrer();
         let miens = self.les_miens();
         self.carquois.retain(|q, _| miens.contains(q));
-        let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || v.lieu == self.lieu && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
+        let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || (v.lieu == self.lieu || mienne.is_some_and(|m| v.maisons.contains(&m))) && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
         if !nouvelles.is_empty() {
             let pl = Plume::new(&self.w);
             let lignes: Vec<String> = nouvelles.iter().map(|&e| format!("{} ({})", pl.titre(e), self.w.lieux[self.w.evts[e].lieu].nom)).collect();
             for t in lignes { self.noter(t); }
         }
+        self.suivre_sa_maison(trone);
         let w = &self.w;
         self.corps.retain(|c| w.vivant(c.qui));
         self.compter_les_siens();
@@ -821,6 +829,7 @@ impl Bulle {
                     self.parler_de_foi(q),
                     self.parler_de_chansons(q),
                     self.courtiser(q),
+                    self.parler_d_alliance(q),
                     self.parler_du_don(q),
                     self.inviter(q),
                     self.poster(q),

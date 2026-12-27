@@ -75,6 +75,8 @@ impl Monde {
     /// La maison qui demande verse la dot.
     fn promettre(&mut self, (m, x): (Mid, Pid), (n, q): (Mid, Pid), causes: Vec<Eid>) {
         let (Some(d), Some(dn)) = (self.decideur(m), self.decideur(n)) else { return };
+        // Ses enfants, le joueur les mariera lui-même.
+        if self.joue(d) || self.joue(dn) { return; }
         let l = self.maisons[n].siege;
         let or = (self.maisons[m].or / 4).clamp(5, 60);
         let dot = self.payer(Bourse::Maison(m), Bourse::Maison(n), or);

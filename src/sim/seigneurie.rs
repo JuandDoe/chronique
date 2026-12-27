@@ -282,7 +282,7 @@ impl Monde {
     pub(crate) fn juger_chez_soi(&mut self, accuse: Pid, v: Verdict) {
         let Some(k) = self.audiences.iter().position(|a| a.accuse == accuse) else { return };
         let a = self.audiences.remove(k);
-        let Some(j) = self.juge_du_village(a.lieu, accuse, a.plaignant) else { return };
+        let Some(j) = self.juge_de(&a) else { return };
         let causes = [a.evt].into_iter().chain(a.appuis.iter().map(|x| x.1)).collect();
         self.rendre_la_sentence(&a, j, v, causes);
         self.regler_successions();
@@ -303,6 +303,7 @@ impl Monde {
         for m in 0..self.maisons.len() {
             let Some(l) = self.terre_a_ceder(m) else { continue };
             let d = self.decideur(m).unwrap();
+            if self.joue(d) { continue; }
             let libres: Vec<Pid> = self.vivants.iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none() && self.suzerain(p) == m && self.age(p) < 60 && self.lieux.iter().all(|x| x.maitre() != Some(p))
                 && self.maisonnee(p).iter().all(|&x| self.disponible(x) || !self.adulte(x) && !self.joue(x))).collect();
             let fidele = libres.iter().copied().filter(|&p| (self.personnes[p].metier == Metier::Chevalier || self.personnes[p].serment.is_some_and(|s| s.0 == m)) && self.opinion(d, p) >= 15).max_by_key(|&p| (self.opinion(d, p), p));

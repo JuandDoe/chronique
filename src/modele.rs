@@ -238,8 +238,10 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Remonter le fleuve, et se servir.
     Voiles,
     /// Faire mal, parce qu'un autre a payé pour.
-    Besogne }
-impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
+    Besogne,
+    /// Proposer un pacte à une maison, ou lui rappeler celui qu'elle a juré.
+    Pacte, Appel }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Pacte | Affaire::Appel | Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -573,11 +575,22 @@ pub struct Famille {
     pub gens: Vec<Pid>,
 }
 
+/// Ce qu'on peint sur le drap : un champ, un meuble, et de quel métal.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Blason { pub champ: u8, pub meuble: u8, pub or: bool }
+
+/// Les `par` sont attaqués, et ont fait dire au joueur, qui mène les `allie`, qu'un pacte est un pacte. Passé `quand`, c'est non.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Appel { pub guerre: usize, pub evt: Eid, pub par: Mid, pub allie: Mid, pub quand: Date }
+
 /// Une maison noble : son chef, son or, sa devise.
 pub struct Maison {
     pub famille: Fid,
     pub siege: Lid,
     pub devise: String,
+    pub blason: Blason,
+    /// L'impôt, sur cent, quand c'est le joueur qui l'a fixé.
+    pub taux: Option<i32>,
     pub chef: Option<Pid>,
     pub regent: Option<Pid>,
     pub or: i64,
@@ -939,6 +952,9 @@ pub struct Monde {
     pub foire: Option<Foire>,
     pub fugues: Vec<Fugue>,
     pub friches: Vec<Friche>,
+    pub appels: Vec<Appel>,
+    /// Les villages où l'on a bâti un manoir après coup, et qui sont devenus le siège d'une maison.
+    pub manoirs: Vec<Lid>,
     /// Les éclats de verre que chacun a sur lui.
     pub eclats: Vec<(Pid, i32)>,
     /// Qui a promis tout ce qu'il a, et à lequel de ses enfants.

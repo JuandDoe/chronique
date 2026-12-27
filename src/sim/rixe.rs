@@ -95,6 +95,8 @@ impl Monde {
             Affaire::Doleances => ("visite_doleances", Genre::Affront, format!("{} parle pour le village", tp(a))),
             Affaire::Quemander => ("visite_quemander", Genre::Dette, format!("{} demande un prêt à {}", tp(a), tp(b))),
             Affaire::Debaucher => ("visite_debaucher", Genre::Mercenaire, format!("{} a une offre pour {}", tp(a), tp(b))),
+            Affaire::Pacte => ("visite_pacte", Genre::Alliance, format!("{} vient parler à {}", tp(a), tp(b))),
+            Affaire::Appel => ("visite_appel", Genre::Alliance, format!("{} rappelle à {} ce qui fut juré", tp(a), tp(b))),
             Affaire::Voiles => ("mer_raid", Genre::Mer, format!("Les gens de la mer {}", al(l))),
             Affaire::Besogne => ("visite_besogne", Genre::Guilde, format!("On a payé pour {}", tp(b))),
             Affaire::Retour => ("visite_retour", Genre::Ennemi, format!("{} revient chercher {}", tp(a), tp(b))),

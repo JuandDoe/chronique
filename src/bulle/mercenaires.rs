@@ -84,7 +84,7 @@ impl Bulle {
     // ---------- La bataille, et après ----------
 
     /// Pour qui l'on part se battre : un serment, ou une solde.
-    pub(super) fn mon_camp(&self) -> Option<Mid> { self.serment.map(|s| s.0).or_else(|| self.w.contrat_de(self.moi).map(|k| k.pour)) }
+    pub(super) fn mon_camp(&self) -> Option<Mid> { self.w.personnes[self.moi].maison.filter(|&m| self.w.active(m)).or(self.serment.map(|s| s.0)).or_else(|| self.w.contrat_de(self.moi).map(|k| k.pour)) }
     /// Le champ est à nous. Le village d'à côté aussi, si on le veut.
     pub(super) fn voir_le_butin(&mut self, l: Lid, e: Eid) {
         if self.w.contrat_de(self.moi).is_none() { return; }

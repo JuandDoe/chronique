@@ -14,7 +14,7 @@ pub fn creer(cfg: Config) -> Monde {
         maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], mysteres: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], compagnies: vec![],
         fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], reliques: vec![], animaux: vec![], masques: vec![], brulis: vec![], etincelles: vec![], dettes: vec![], asiles: vec![], saints: vec![], pelerins: vec![],
         heresies: vec![], contrats: vec![], menestrels: vec![], chansons: vec![], ecoles: vec![], fleuve: vec![], passeurs: vec![], peages: vec![], crues: vec![], ennemis: vec![], galeries: vec![], mordus: vec![], voiles: vec![], guildes: vec![], sieges: vec![], foire: None,
-        fugues: vec![], friches: vec![], eclats: vec![], testaments: vec![], a_enterrer: vec![],
+        fugues: vec![], friches: vec![], appels: vec![], manoirs: vec![], eclats: vec![], testaments: vec![], a_enterrer: vec![],
         meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![],
         guerres: vec![], trone: 0, senechal: None, audiences: vec![], litiges: vec![], tournoi: None, palmares: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],
@@ -103,8 +103,9 @@ impl Monde {
     }
 
     pub(super) fn ajouter_maison(&mut self, famille: Fid, siege: Lid, devise: &str) -> Mid {
+        let blason = self.blasons_libres(self.maisons.len())[0].0;
         self.maisons.push(Maison {
-            famille, siege, devise: devise.into(), chef: None, regent: None, or: 0,
+            famille, siege, devise: devise.into(), blason, taux: None, chef: None, regent: None, or: 0,
             fondee: self.date, eteinte: None, chefs: vec![], evts: vec![], lasse_jusqua: 0,
         });
         self.par_maison.push(vec![]);

@@ -5,7 +5,7 @@ use super::*;
 impl Monde {
     pub(super) fn vie_du_trone(&mut self) {
         let Some(roi) = self.decideur(self.trone) else { return };
-        if !self.adulte(roi) || !self.alea.pct(55) { return; }
+        if !self.adulte(roi) || self.joue(roi) || !self.alea.pct(55) { return; }
         let t = self.personnes[roi].traits;
         let vacante = self.senechal.is_none_or(|(s, d)| !self.vivant(s) || self.date - d > 96);
         let poids = [
@@ -26,7 +26,7 @@ impl Monde {
 
     fn nommer_senechal(&mut self, roi: Pid) {
         let l = self.maisons[self.trone].siege;
-        let nobles: Vec<Pid> = self.nobles().into_iter().filter(|&p| self.adulte(p) && p != roi && self.age(p) < 60 && self.personnes[p].maison != Some(self.trone)).collect();
+        let nobles: Vec<Pid> = self.nobles().into_iter().filter(|&p| self.adulte(p) && p != roi && !self.joue(p) && self.age(p) < 60 && self.personnes[p].maison != Some(self.trone)).collect();
         let Some(elu) = nobles.iter().copied().max_by_key(|&p| (self.opinion(roi, p) + self.personnes[p].traits.ruse / 4 + self.alea.i32(0, 25), p)) else { return };
         let decu = nobles.iter().copied().filter(|&p| self.personnes[p].maison != self.personnes[elu].maison && self.personnes[p].traits.ambition > 58)
             .max_by_key(|&p| (self.personnes[p].traits.ambition + self.rang(p) * 8, p));
@@ -46,7 +46,7 @@ impl Monde {
         }
     }
 
-    fn impot_nouveau(&mut self, roi: Pid) {
+    pub(crate) fn impot_nouveau(&mut self, roi: Pid) {
         let l = self.maisons[self.trone].siege;
         let mut total = 0;
         let mut payeurs = vec![];

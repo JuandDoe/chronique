@@ -146,7 +146,7 @@ impl Bulle {
         if matches!(champ.motif, Motif::Convoi(_)) { return self.fouiller_la_charrette(gagne && la, or); }
         if matches!(champ.motif, Motif::Siege(_)) { self.apres_l_assaut(&champ, gagne && la); }
         if !matches!(champ.motif, Motif::Guerre(_)) { self.remodeler(); return; }
-        if !la { return; }
+        if !la || self.w.personnes[moi].maison.is_some() { return; }
         let solde = self.w.payer(Bourse::Maison(champ.maisons[champ.mien]), Bourse::Personne(moi), if gagne { 14 } else { 5 });
         if solde > 0 { self.noter(format!("On te compte {} pour cette journée.", pieces(solde))); }
         if gagne { self.voir_le_butin(champ.lieu, champ.evt); }

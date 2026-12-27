@@ -56,7 +56,7 @@ impl Monde {
         let (Some((depuis, refus)), repousses) = (h.insoumis, h.repousses) else { return };
         if repousses >= TENACITE { return; }
         if self.date - depuis < 4 || self.en_guerre(m) || !self.alea.pct(20) { return; }
-        let Some(d) = self.decideur(m) else { return };
+        let Some(d) = self.decideur(m).filter(|&d| !self.joue(d)) else { return };
         let t = self.dire(if self.lieux[l].hameau.is_some() { "menace_assaut" } else { "menace_fief" }, Scene { a: Some(d), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Complot, l, 24, format!("{} rassemble des hommes contre {}", tp(d), tl(l)), t, &[(Role::Acteur, d)], &[refus]);
         self.lier_maison(e, m);

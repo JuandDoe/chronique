@@ -398,7 +398,7 @@ impl<'a> Plume<'a> {
     fn page_maison_txt(&self, m: Mid) -> String {
         let w = self.w;
         let q = &w.maisons[m];
-        let mut o = format!("---\ntype: maison\nfondée: {}\nactive: {}\n---\n# Maison {}\n\n*« {} »*\n\n", an(q.fondee), q.eteinte.is_none(), w.nom_maison(m), q.devise);
+        let mut o = format!("---\ntype: maison\nfondée: {}\nactive: {}\n---\n# Maison {}\n\n*« {} »*\n\nElle porte {}.\n\n", an(q.fondee), q.eteinte.is_none(), w.nom_maison(m), q.devise, q.blason.dit());
         match q.eteinte {
             Some(d) => { let _ = writeln!(o, "Éteinte en {}.\n", an(d)); }
             None => {

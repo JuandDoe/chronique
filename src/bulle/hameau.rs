@@ -25,6 +25,7 @@ impl Bulle {
             v.extend(maquis);
             return self.proposer("Le bord de la route".into(), "De l'herbe, de l'eau pas loin, et personne.".into(), v);
         }
+        if let Some(m) = self.au_siege() { let (mots, v) = self.choix_de_ma_maison(m); return self.proposer(self.w.lieux[self.lieu].nom.clone(), mots, v.into_iter().filter(|c| c.2 != Offre::Dormir).collect()); }
         if self.mon_fief() == Some(self.lieu) { let (mots, mut v) = self.choix_du_seigneur(); v.truncate(9); return self.proposer(self.w.lieux[self.lieu].nom.clone(), mots, v); }
         if self.mon_hameau() != Some(self.lieu) { return self.lorgner_sur_le_village(); }
         let x = &self.w.lieux[self.lieu];
@@ -85,7 +86,7 @@ impl Bulle {
 
     /// Combien de bâtiments finis et en cours : quand cela change, le plan change.
     pub(super) fn ouvrages(&self) -> (usize, usize, [bool; 3]) { let ((a, b), w, l) = (self.batis_et_chantiers(), &self.w, self.lieu); (a, b, [w.crue_ici(l).is_some(), w.siege_devant(l).is_some(), w.foire_ici(l)]) }
-    fn batis_et_chantiers(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or((self.w.lieux[self.lieu].fief().is_some() as usize, 0), |h| (h.batis.len(), h.chantiers.len())) }
+    fn batis_et_chantiers(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or(((self.w.lieux[self.lieu].fief().is_some() || self.w.manoirs.contains(&self.lieu)) as usize, 0), |h| (h.batis.len(), h.chantiers.len())) }
 
     /// Le hameau a changé pendant qu'on y est. Ceux qui se tenaient là s'écartent.
     pub(super) fn remodeler(&mut self) {

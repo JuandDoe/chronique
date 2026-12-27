@@ -28,6 +28,7 @@ mod haut_siege;
 mod hors_la_loi;
 mod liens;
 mod magie;
+pub(crate) mod maisons;
 mod mercenaires;
 mod guilde;
 mod jeux;
@@ -188,6 +189,7 @@ impl Monde {
         self.vie_des_foires();
         self.vie_des_enfants();
         self.vie_des_friches();
+        self.vie_des_maisons();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

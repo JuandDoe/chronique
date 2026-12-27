@@ -305,6 +305,11 @@ impl Bulle {
             self.ecouter_une_demande(a);
             return self.clore(g);
         }
+        if matches!(g.affaire, Affaire::Pacte | Affaire::Appel) {
+            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
+            self.recevoir_un_pair(a, g.affaire);
+            return self.clore(g);
+        }
         if g.affaire == Affaire::Debaucher {
             self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
             self.ecouter_une_offre(a);
