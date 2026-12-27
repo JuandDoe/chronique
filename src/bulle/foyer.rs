@@ -115,6 +115,8 @@ impl Bulle {
     pub fn heritier(&self) -> Option<Pid> {
         let w = &self.w;
         let x = &w.personnes[self.moi];
+        let promis = w.prefere(self.moi).filter(|&e| w.testaments.contains(&(self.moi, e)) && w.personnes[e].maison.is_none());
+        if promis.is_some() { return promis; }
         let aine = x.enfants.iter().copied().filter(|&e| w.vivant(e) && w.personnes[e].maison.is_none()).max_by_key(|&e| (w.age(e), std::cmp::Reverse(e)));
         aine.filter(|&e| w.adulte(e)).or_else(|| x.unions.iter().rev().copied().find(|&c| w.vivant(c) && w.adulte(c) && w.personnes[c].maison.is_none())).or(aine).or_else(|| w.eleve_de(self.moi).filter(|&q| w.personnes[q].maison.is_none() && !w.a_l_ecart(q)))
     }
@@ -138,6 +140,7 @@ impl Bulle {
         };
         let ancien = self.w.nom(self.moi);
         let lien = self.w.lien(q, self.moi).map(str::to_string).or_else(|| (self.w.maitre_de(q) == Some(self.moi)).then(|| "ton maître".into())).map_or(ancien.clone(), |l| format!("{ancien}, {l},"));
+        self.renier(q, self.moi);
         self.moi = q;
         let ans = (self.w.date - depuis) / 12;
         self.lieu = self.foyer.map_or(self.w.personnes[q].lieu, |f| f.lieu);
@@ -156,6 +159,7 @@ impl Bulle {
         self.arriver_en_ville(false);
         let sien = if ans > 0 { format!("{ans} an{} passent. ", if ans > 1 { "s" } else { "" }) } else { String::new() }.replace("1 an passent", "Un an passe");
         self.noter(format!("{sien}Tu es {}. {lien} t'a laissé ce qui restait : un nom, des dettes, des ennemis.", self.w.nom(q)));
+        if std::mem::take(&mut self.renie) { self.noter("Tu n'es pas venu pour la clé. Qu'on la jette dans le puits.".replace("venu", if self.w.femme(q) { "venue" } else { "venu" })); }
         if don != Don::Aucun { self.noter("Tu portes le don, et tu le sais depuis longtemps.".into()); }
         self.sentir_le_don(don);
         true

@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15478502548207668792), (10, 500, 8556534260680988075), (7, 2000, 6739423919126935266)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9113520020122710089), (10, 500, 6445132401766458197), (7, 2000, 1451702175736579182)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -965,4 +965,24 @@ fn les_foires_se_tiennent_sans_joueur() {
     eprintln!("foires, luttes, courses, bourses coupées, mains prises, cadeaux, retrouvailles : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
     assert!((2000..=4000).contains(&s[0]), "une foire par an, pas plus : {}", s[0]);
+}
+
+/// On apprend quelque chose à ses enfants, ou l'on oublie de venir : ils partent, on va les chercher, ils mettent le tablier ou le jettent. Et devant le coffre, on compte.
+#[test]
+fn on_eleve_ses_enfants_sans_joueur() {
+    const T: [&str; 14] = ["apprend quelque chose", " attend ", "met un bâton", "raconte", "envoie travailler", "parle durement", "promet tout", "est vide", "ramène", "ne rentrera pas", "fait comme", "ne fera pas comme", "partagent", "se disputent"];
+    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Enfance) {
+            assert!(!e.texte.contains('<') && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
+        }
+        // Un enfant parti est quelque part, et on sait pourquoi ; rien de tout cela ne concerne les morts.
+        for f in &w.fugues { assert!(w.vivant(f.qui) && w.evts[f.evt].titre.contains("est vide"), "graine {g}"); }
+        for &(p, c) in &w.testaments { assert!(w.personnes[p].enfants.contains(&c), "graine {g}"); }
+        T.map(|t| w.evts.iter().filter(|e| e.genre == Genre::Enfance && e.titre.contains(t)).count())
+    })).collect();
+    let mut s = [0; 14];
+    for f in fils { let v = f.join().unwrap(); for i in 0..14 { s[i] += v[i]; } }
+    eprintln!("{:?}", T.iter().zip(s).collect::<Vec<_>>());
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

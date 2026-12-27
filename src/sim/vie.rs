@@ -67,13 +67,13 @@ impl Monde {
             self.personnes[c].conjoint = None;
         }
         let enfants: Vec<Pid> = self.personnes[p].enfants.iter().copied().filter(|&c| self.vivant(c)).collect();
-        // L'or passe à l'aîné, sinon au conjoint, sinon à celui à qui l'on a tout appris, sinon il reste au village.
+        // L'or passe à celui à qui on l'a promis, à l'aîné, sinon au conjoint, sinon à celui à qui l'on a tout appris, sinon il reste au village.
         let suite = conjoint.or_else(|| self.eleve_de(p).filter(|&q| m.is_none() && self.personnes[q].maison.is_none()));
-        let vers = enfants.iter().copied().max_by_key(|&c| self.age(c)).or(suite)
-            .map(Bourse::Personne).unwrap_or(Bourse::Lieu(self.personnes[p].lieu));
+        let h = self.prefere(p).or(suite);
+        let vers = h.map(Bourse::Personne).unwrap_or(Bourse::Lieu(self.personnes[p].lieu));
         let or = self.personnes[p].or;
         self.payer(Bourse::Personne(p), vers, or);
-        let h = enfants.iter().copied().max_by_key(|&c| self.age(c)).or(suite);
+        if let (Some(h), None) = (h, m) { self.se_disputer_l_heritage(p, h, or, e); }
         self.leguer(p, h, e);
         self.leguer_ses_dettes(p, h, e);
         self.reprendre_le_flambeau(p, e);

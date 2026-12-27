@@ -233,6 +233,15 @@ Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se batte
 
 Une maison à vendre s'achète, puis des champs qui paient à la moisson. Tu peux plaire à quelqu'un, l'épouser, avoir des enfants. La vieillesse finit par venir ; ton héritier garde le toit et les terres, et on attend ses dix-huit ans s'il le faut. `L` raconte chaque vie jouée : ses faits marquants, ce qui l'a finie, et ce qui en est né.
 
+## Tes enfants
+
+À partir de six ans, un enfant à toi se parle comme les autres. Une journée par mois et par enfant : lui montrer ton métier, lui donner un bâton et un poteau, lui raconter ce que tu as fait, l'envoyer aux champs des autres pour deux pièces, lui parler durement. Tout s'apprend, et tout se retient. Ton absence aussi.
+
+- **Le lit vide** : passé douze ans, celui qui t'en veut trop part une nuit. Il est dans un village voisin. Va t'asseoir à côté de lui ; ou prends-lui le bras, il s'en souviendra.
+- **Tout à un seul** : tu peux promettre ce que tu as à celui que tu préfères. C'est lui que tu joueras ensuite. Les autres étaient dans la pièce.
+- **La clé** : un héritier qui ne t'a rien pardonné la jette dans le puits, et la maison avec.
+- **Le coffre** : si tu hérites, un frère ou une sœur peut avoir compté sur la moitié. Partage, ou attends-toi à en entendre parler.
+
 ## Un hameau
 
 Au bord d'une route entre deux villages, soixante pièces suffisent pour planter un piquet. Tu poses chaque bâtiment où tu veux, tu y travailles avec `V`, et tes habitants avancent sans toi. Offre un toit à ceux que tu croises, ils viendront avec les leurs. Un champ demande deux paires de bras ; le grain en trop, la taverne et les ateliers remplissent la caisse, dont une part te revient à la moisson. Le hameau est un vrai lieu de la chronique : le seigneur voisin y prend l'impôt, la famine et les guerres y passent, on s'y marie, et sans palissade on le pille. Il reste à ton héritier.

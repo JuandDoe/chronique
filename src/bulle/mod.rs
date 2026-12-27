@@ -29,6 +29,7 @@ pub mod hameau;
 pub mod mercenaires;
 pub mod metiers;
 mod guilde;
+mod enfants;
 mod foires;
 mod murs;
 mod jeux;
@@ -284,6 +285,10 @@ pub struct Bulle {
     nuit: Option<guilde::Nuit>,
     breche: Option<murs::Breche>,
     cohue: Option<foires::Cohue>,
+    /// Le mois où l'on a pris du temps pour chacun de nos enfants, et depuis combien de mois ils ne nous ont pas vus.
+    eduques: BTreeMap<Pid, Date>,
+    loin: BTreeMap<Pid, i32>,
+    renie: bool,
     lutte: Option<foires::Empoignade>,
     galop: Option<foires::Galop>,
     /// Le mois où l'on a sifflé sous une petite porte.
@@ -389,6 +394,9 @@ impl Bulle {
             charrette: None,
             breche: None,
             cohue: None,
+            eduques: BTreeMap::new(),
+            loin: BTreeMap::new(),
+            renie: false,
             lutte: None,
             galop: None,
             sifflet: None,
@@ -544,6 +552,7 @@ impl Bulle {
         self.entendre_crier();
         self.garder_sa_raison();
         self.sentir_le_don(don);
+        self.penser_aux_enfants();
         self.w.penser_au_joueur();
         self.ruminer();
         self.enterrer();
@@ -810,6 +819,8 @@ impl Bulle {
                     self.parler_des_taches(q),
                     self.enseigner(q),
                     self.parler_de_la_suite(q),
+                    self.parler_a_son_enfant(q),
+                    self.parler_de_l_heritage(q),
                     self.parler_a_l_ennemi(q),
                     self.parler_du_proces(q),
                     self.provoquer(q),

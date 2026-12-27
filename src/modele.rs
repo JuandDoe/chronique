@@ -423,6 +423,10 @@ pub struct Voile { pub gens: Vec<Pid>, pub prises: Vec<Prise>, pub evt: Eid, pub
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Prise { pub qui: Pid, pub chez: Lid, pub evt: Eid, pub depuis: Date }
 
+/// Un enfant parti une nuit. `de` : le village où on l'attend.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Fugue { pub qui: Pid, pub de: Lid, pub vers: Lid, pub depuis: Date, pub evt: Eid }
+
 /// La foire de l'année. `lutte`, `course` : déjà courues, avec le joueur.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Foire { pub lieu: Lid, pub quand: Date, pub evt: Eid, pub lutte: bool, pub course: bool }
@@ -732,6 +736,7 @@ pub enum Genre {
     Guilde,
     Siege,
     Foire,
+    Enfance,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -925,6 +930,9 @@ pub struct Monde {
     pub guildes: Vec<Guilde>,
     pub sieges: Vec<Siege>,
     pub foire: Option<Foire>,
+    pub fugues: Vec<Fugue>,
+    /// Qui a promis tout ce qu'il a, et à lequel de ses enfants.
+    pub testaments: Vec<(Pid, Pid)>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
