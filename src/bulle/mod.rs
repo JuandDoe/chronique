@@ -9,6 +9,7 @@ pub mod bande;
 pub mod bataille;
 pub mod besoins;
 pub mod betes;
+mod age;
 mod chansons;
 pub mod ciel;
 pub mod combat;
@@ -266,6 +267,9 @@ pub struct Bulle {
     pub maisonnee: Maisonnee,
     /// La dernière soirée passée avec quelqu'un.
     soirees: BTreeMap<Pid, Date>,
+    /// Le dernier jour où l'on a fait travailler son élève, et celui où l'on s'est laissé battre par plus vieux que soi.
+    exercice: Option<Date>,
+    passe: Option<Date>,
     /// Toutes les vies jouées dans ce monde, la dernière en cours.
     pub vies: Vec<Vie>,
     /// La dernière fois qu'un autre mage nous a appris à nous tenir.
@@ -347,6 +351,8 @@ impl Bulle {
             maisonnee: Maisonnee::default(),
             passage: None,
             soirees: BTreeMap::new(),
+            exercice: None,
+            passe: None,
             vies: vec![],
             lecon: None,
             missions: vec![],
@@ -503,6 +509,7 @@ impl Bulle {
         self.tenir_ses_promesses();
         self.tenir_ses_comptes();
         self.tenir_le_foyer();
+        self.sentir_les_ans();
         self.toucher_sa_part();
         self.tenir_son_rang_de_seigneur();
         self.toucher_son_pari();
@@ -535,7 +542,7 @@ impl Bulle {
             Some((_, s, ..)) => (s.refaite(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
             _ => (Sante::neuve(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
         };
-        let sante = sante.selon(&self.w.personnes[p].membres);
+        let sante = sante.selon(&self.w.personnes[p].membres, self.w.personnes[p].balafres);
         let (arme, armure) = self.armer_un_garde(p).unwrap_or((arme, armure));
         let arme = if self.w.relique_de(p, Chose::Lame).is_some() && self.w.adulte(p) { Arme::Epee } else { arme };
         self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, armure, degaine: false, garde: false, touche: 0, combat: Combat::paix() });
@@ -666,17 +673,14 @@ impl Bulle {
         let selle = self.pas_en_selle(self.corps[i].qui);
         let pas = ({
             let c = &self.corps[i];
-            let a = self.w.age(c.qui);
             if let Some(n) = selle { n } else if c.qui == moi || c.fait == Fait::Suit {
                 if self.commerce.mule { 14 } else { 16 }
             } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit | Fait::Seaux) {
                 15
-            } else if a > 60 {
-                7
             } else {
                 9 + (c.qui % 3) as i32
             }
-        } * if selle.is_some() { 100 } else { self.corps[i].sante.allure() }
+        } * if selle.is_some() { 100 } else { self.corps[i].sante.allure() * (100 - self.w.declin(self.corps[i].qui)) / 100 }
             / if selle.is_some() { 100 } else if self.faim(self.corps[i].qui) >= 2 || self.transi(self.corps[i].qui) > 0 { 125 } else { 100 }
             * self.dans_la_neige(self.case(i))
             / 100)
@@ -747,6 +751,7 @@ impl Bulle {
                     self.poster(q),
                     self.parler_des_taches(q),
                     self.enseigner(q),
+                    self.parler_de_la_suite(q),
                     self.parler_du_proces(q),
                     self.provoquer(q),
                     self.verser(q),
@@ -834,6 +839,8 @@ impl Bulle {
         match self.faim(q) { 0 => {} 1 => v.push("A faim".into()), _ => v.push(format!("Affamé{e}")) }
         if q != self.moi { v.extend(self.corps_de(q).and_then(|c| c.sante.plaies())); }
         if let Some(m) = self.corps_de(q).map(|c| c.sante.marques()).filter(|m| !m.is_empty()) { v.push(majuscule(&m)); }
+        if w.tremblement(q) > 0 { v.push("La main tremble".into()); }
+        if let Some(k) = w.ecole_de(q).map(|k| &w.ecoles[k]) { v.push(if k.maitre == q { format!("Enseigne à {} : {}", w.nom(k.eleve), k.quoi.nom()) } else { format!("Apprend auprès {} : {}", de(&w.nom(k.maitre)), k.quoi.nom()) }); }
         v.extend(self.etat_du_don(q));
         if !w.vivant(q) { v.push(format!("Mort{e}, {}", x.cause_mort)); return v; }
         if q == self.moi {

@@ -46,6 +46,8 @@ impl Monde {
             if !self.joue(g) { self.prendre_sa_lame(g, v, l); }
         } else {
             self.retenir(v, g, -30, e, "un duel perdu devant tous".into());
+            // Entre habitants, on tire au sort ce que la bulle joue coup par coup.
+            if !self.joue(v) && !self.joue(g) && self.alea.pct(35) { let k = self.alea.i32(0, 1) as usize; self.marquer(v, k, e); }
             // L'affaire est vidée, du moins aux yeux des autres.
             for (x, y) in [(p, c), (c, p)] { if self.joue(y) { for s in self.personnes[x].souvenirs.iter_mut().filter(|s| s.cible == y && s.poids < 0 && s.evt != e) { s.poids /= 2; } } }
             let nobles_coeurs = self.personnes[g].traits.honneur > 50 && self.personnes[v].traits.honneur > 50;

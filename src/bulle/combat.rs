@@ -71,8 +71,9 @@ pub struct Sante {
 
 impl Sante {
     pub(super) fn neuve() -> Sante { Sante { vie: MEMBRES.map(Membre::plein), max: MEMBRES.map(Membre::plein), balafres: [false; 2], sang: SANG, saigne: 0, sonne: 0 } }
-    /// Ce que la chronique sait de ce corps : un bras laissé à la guerre, une jambe de bois.
-    pub(super) fn selon(mut self, membres: &[Moignon; 4]) -> Sante {
+    /// Ce que la chronique sait de ce corps : un bras laissé à la guerre, une jambe de bois, une balafre.
+    pub(super) fn selon(mut self, membres: &[Moignon; 4], balafres: [bool; 2]) -> Sante {
+        self.balafres = balafres;
         for (m, x) in [Membre::BrasG, Membre::BrasD, Membre::JambeG, Membre::JambeD].into_iter().zip(membres) {
             match x { Moignon::Perdu => (self.max[m as usize], self.vie[m as usize]) = (0, 0), Moignon::Remplace if !self.greffe(m) => self.greffer(m), Moignon::Entier if self.max[m as usize] < m.plein() => self.ranimer(Some(m)), _ => {} }
         }
@@ -339,7 +340,7 @@ impl Bulle {
     pub(super) fn adresse(&self, i: usize) -> i32 {
         let c = &self.corps[i];
         let a = self.w.personnes[c.qui].traits.armes * (100 - 30 * c.sante.bras_perdus() as i32 - 20 * (c.sante.jambes_perdues() > 0) as i32) / 100;
-        a * if self.faim(c.qui) >= 2 { 70 } else { 100 } / 100 - (self.w.age(c.qui) + self.w.personnes[c.qui].usure - 55).clamp(0, 30)
+        a * if self.faim(c.qui) >= 2 { 70 } else { 100 } / 100 - self.w.declin(c.qui)
     }
 
     fn frapper(&mut self, i: usize, j: usize) {
@@ -383,7 +384,8 @@ impl Bulle {
         let coupe = !m.vital() && tranche && avant <= 0 && n >= 14 && !c.sante.perdu(m);
         let bois = c.sante.greffe(m);
         if coupe { (c.sante.max[m as usize], c.sante.vie[m as usize]) = (0, 0); }
-        if m.vital() && tranche && avant > 0 && avant <= n { c.sante.balafres[m as usize] = true; }
+        let marque = m.vital() && tranche && avant > 0 && avant <= n;
+        if marque { c.sante.balafres[m as usize] = true; }
         c.sante.saigne += if tranche { n / 5 } else { n / 15 };
         (c.touche, c.combat.dernier, c.combat.mordu, c.combat.geste) = (self.tic, Some(a), None, 0);
         c.combat.acheve |= inerte;
@@ -392,6 +394,7 @@ impl Bulle {
                 self.noter(match m { Membre::JambeG | Membre::JambeD if self.corps[j].sante.jambes_perdues() == 2 => "Tes jambes ne te portent plus. Tu rampes.".into(), Membre::JambeG | Membre::JambeD => format!("Ta {} cède. Tu boites.", m.nom()), _ => format!("Ton {} ne répond plus.", m.nom()) });
             } else if a == self.moi { let t = format!("{} n'a plus l'usage de {} {}.", self.w.nom(b), if matches!(m, Membre::JambeG | Membre::JambeD) { "sa" } else { "son" }, m.nom()); self.noter(t); }
         }
+        if marque { match self.querelle(a, b).map(|q| self.querelles[q].evt) { Some(e) => self.w.marquer(b, m as usize, e), None => self.w.personnes[b].balafres[m as usize] = true } }
         if coupe {
             let (e, nom) = (self.querelle(a, b).map(|q| self.querelles[q].evt), m.nom());
             if bois { if let Some(k) = MEMBRES_PERDABLES.iter().position(|&x| x == nom) { self.w.personnes[b].membres[k] = Moignon::Perdu; } self.noter(format!("La {nom} {} vole en morceaux.", de(&self.w.nom(b))).replace("La bras", "Le bras")); }

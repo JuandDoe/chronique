@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8307423665069734273), (10, 500, 4015751800519088729), (7, 2000, 17989954776467443249)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 13002016144591839224), (10, 500, 2084363959260340650), (7, 2000, 3011011649783834324)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -658,7 +658,7 @@ fn les_betes_ont_un_maitre() {
 /// On change de nom et de village, on se fait reconnaître, on tue sous les couleurs d'un autre : le tout sans joueur.
 #[test]
 fn on_vit_sous_un_faux_nom() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=28).map(|g| std::thread::spawn(move || {
         let w = monde(g, 200, 300);
         verifier(&w);
         for m in &w.masques { assert!(w.masques.iter().filter(|x| x.qui == m.qui).count() == 1 && w.nom(m.qui) != m.nom, "graine {g} : deux masques"); assert!(m.dettes.iter().all(|d| d.2 > m.evt)); }
@@ -771,5 +771,31 @@ fn on_chante_ce_qui_est_arrive() {
     let mut s = [0; 12];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
     eprintln!("ménestrels, chansons, honte, larmes, payées, contre quelqu'un, mal attribuées, connues loin, vielles cassées, survivent, oubliées, renoms touchés : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Le corps cède, les cicatrices restent, et ce que l'on sait passe à quelqu'un avant de se perdre.
+#[test]
+fn on_transmet_avant_de_mourir() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for k in &w.ecoles {
+            let (a, b) = (&w.personnes[k.maitre], &w.personnes[k.eleve]);
+            assert!(k.maitre != k.eleve && a.naissance + 60 <= b.naissance && k.depuis - b.naissance >= 216, "graine {g} : un drôle d'élève");
+            assert!(k.fin.is_none_or(|f| f >= k.depuis), "graine {g}");
+            // Un seul maître, un seul élève à la fois.
+            if k.fin.is_none() { assert_eq!(w.ecoles.iter().filter(|x| x.fin.is_none() && (x.eleve == k.eleve || x.maitre == k.maitre || x.eleve == k.maitre || x.maitre == k.eleve)).count(), 1, "graine {g}"); }
+        }
+        for &p in &w.vivants { assert!(w.age(p) >= 30 || w.personnes[p].usure > 0 || w.personnes[p].balafres != [false; 2] || w.declin(p) == 0, "graine {g}"); }
+        let t = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Age && e.titre.contains(t)).count();
+        let e = |f: &dyn Fn(&Ecole) -> bool| w.ecoles.iter().filter(|k| f(k)).count();
+        [w.personnes.iter().filter(|p| p.balafres[0]).count(), w.personnes.iter().filter(|p| p.balafres[1]).count(), t(" se met à trembler"), e(&|k| k.quoi == Matiere::Armes), e(&|k| k.quoi != Matiere::Armes),
+            t("plus rien à apprendre"), e(&|k| k.fache), t(" perd son maître"), w.evts.iter().filter(|e| e.genre == Genre::Relique && e.titre.contains(" donne ")).count(),
+            w.personnes.iter().flat_map(|p| &p.souvenirs).filter(|s| s.motif.ends_with(", son maître")).count()]
+    })).collect();
+    let mut s = [0; 10];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    eprintln!("balafres, cicatrices, mains qui tremblent, élèves aux armes, au métier, égalent, claquent la porte, enterrent leur maître, lames données, maîtres à venger : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

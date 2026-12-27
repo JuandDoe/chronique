@@ -111,12 +111,12 @@ impl Bulle {
 
     // ---------- Après nous ----------
 
-    /// Quelqu'un de notre sang, ou qui partageait notre toit.
+    /// Quelqu'un de notre sang, ou qui partageait notre toit. À défaut, celui à qui l'on a tout appris.
     pub fn heritier(&self) -> Option<Pid> {
         let w = &self.w;
         let x = &w.personnes[self.moi];
         let aine = x.enfants.iter().copied().filter(|&e| w.vivant(e) && w.personnes[e].maison.is_none()).max_by_key(|&e| (w.age(e), std::cmp::Reverse(e)));
-        aine.filter(|&e| w.adulte(e)).or_else(|| x.unions.iter().rev().copied().find(|&c| w.vivant(c) && w.adulte(c) && w.personnes[c].maison.is_none())).or(aine)
+        aine.filter(|&e| w.adulte(e)).or_else(|| x.unions.iter().rev().copied().find(|&c| w.vivant(c) && w.adulte(c) && w.personnes[c].maison.is_none())).or(aine).or_else(|| w.eleve_de(self.moi).filter(|&q| w.personnes[q].maison.is_none() && !w.a_l_ecart(q)))
     }
 
     /// Reprendre la vie de l'héritier. S'il est trop jeune, on attend qu'il ait dix-huit ans.
@@ -137,7 +137,7 @@ impl Bulle {
             if self.w.vivant(q) { break q; }
         };
         let ancien = self.w.nom(self.moi);
-        let lien = self.w.lien(q, self.moi).map_or(ancien.clone(), |l| format!("{ancien}, {l},"));
+        let lien = self.w.lien(q, self.moi).map(str::to_string).or_else(|| (self.w.maitre_de(q) == Some(self.moi)).then(|| "ton maître".into())).map_or(ancien.clone(), |l| format!("{ancien}, {l},"));
         self.moi = q;
         let ans = (self.w.date - depuis) / 12;
         self.lieu = self.foyer.map_or(self.w.personnes[q].lieu, |f| f.lieu);

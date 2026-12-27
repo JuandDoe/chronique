@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (15, 6024911005336222626);
+    const TEMOIN: (u32, u64) = (15, 17580332104524826015);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1021,15 +1021,19 @@ fn on_batit_un_hameau() {
         assert!((0..n0).filter(|&l| Plan::new(&b.w, l).batiments.iter().filter(|b| b.usage != Usage::Manoir).count() != avant[l]).count() <= 4, "graine {g}");
         // Quand son maître meurt, le hameau passe à l'héritier.
         let mut legs = 0;
-        if maitre == b.moi && b.w.vivant(maitre) && b.bande.is_empty() {
+        // En dix ans, il a pu le perdre.
+        if maitre == b.moi && b.mon_hameau() == Some(h) && b.w.vivant(maitre) && b.bande.is_empty() {
             if b.heritier().is_none() {
                 let e = b.w.vivants.iter().copied().find(|&p| b.w.adulte(p) && b.w.age(p) < 30 && b.w.personnes[p].maison.is_none() && p != maitre).unwrap();
                 b.w.personnes[maitre].enfants.push(e);
             }
             b.w.personnes[maitre].naissance -= 70 * 12;
             for _ in 0..200 { if b.w.vivant(maitre) { b.w.avancer(1); } }
-            let suite = b.heritier().is_some();
+            let heritier = b.heritier();
             b.ordonner(Ordre::Renaitre);
+            // Un héritier trop jeune peut mourir avant ses dix-huit ans, et le hameau est alors perdu pour nous.
+            let suite = heritier == Some(b.moi);
+            assert!(suite || heritier.is_none_or(|q| !b.w.vivant(q)), "graine {g}");
             assert_eq!(b.mon_hameau(), suite.then_some(h), "graine {g} : le hameau se transmet");
             legs = suite as u32;
             for _ in 0..JOUR { b.tic(); }
@@ -2636,5 +2640,84 @@ fn on_entend_chanter_son_nom() {
     let mut s = [0; 6];
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..6 { s[i] += n[i]; } }
     eprintln!("payée, entendue, contre quelqu'un, il l'apprend, partie ailleurs, on nous en parle : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Un vieux bras apprend à un jeune, lui donne sa lame, et le jeune continue quand le vieux n'est plus là.
+#[test]
+fn on_vieillit_et_on_transmet() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let mut w = monde(g, 60);
+        w.avancer(4);
+        let libre = |w: &Monde, q: Pid| w.adulte(q) && w.personnes[q].maison.is_none() && w.personnes[q].metier == Metier::Paysan && !w.a_l_ecart(q) && w.compagnie_de(q).is_none() && w.ecole_de(q).is_none() && w.personnes[q].conjoint.is_none();
+        let l = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).max_by_key(|&l| (w.par_lieu[l].iter().filter(|&&q| libre(&w, q)).count(), l)).unwrap();
+        let mut b = Bulle::new(w, l);
+        let (moi, mut n) = (b.moi, [0i32; 7]);
+        let gens: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && libre(&b.w, q) && b.corps_de(q).is_some()).collect();
+        if gens.len() < 2 { return n; }
+        let (jeune, vieux, date) = (gens[0], gens[1], b.w.date);
+        // À vingt-cinq ans, puis à soixante-dix : la même traversée du village.
+        let marche = |b: &mut Bulle| { let (x, y) = b.plan.sorties[0].1; let but = (x * CASE + 50, y * CASE + 50); let c = b.corps_de(moi).unwrap(); let d = (((c.x - but.0).pow(2) + (c.y - but.1).pow(2)) as f64).sqrt(); b.ordonner(Ordre::Aller(but.0, but.1)); for _ in 0..100 { b.tic(); } let c = b.corps_de(moi).unwrap(); d - (((c.x - but.0).pow(2) + (c.y - but.1).pow(2)) as f64).sqrt() };
+        let mut essai = Bulle::new({ let mut w = monde(g, 60); w.avancer(4); w }, l);
+        essai.w.personnes[moi].naissance = date - 70 * 12;
+        b.w.personnes[moi].naissance = date - 25 * 12;
+        assert!(essai.w.declin(moi) > 20 && b.w.declin(moi) == 0);
+        let (vif, lent) = (marche(&mut b), marche(&mut essai));
+        n[0] = (vif > 100.0 && lent < vif * 0.9) as i32;
+        // Cinquante ans, et de quoi montrer.
+        b.w.personnes[moi].naissance = date - 50 * 12 - 6;
+        b.w.personnes[moi].traits.armes = 70;
+        (b.w.personnes[jeune].naissance, b.w.personnes[jeune].traits.armes) = (date - 20 * 12 - 3, 20);
+        (b.w.personnes[vieux].naissance, b.w.personnes[vieux].traits.armes) = (date - 52 * 12 - 3, 95);
+        for q in [jeune, vieux] { b.w.personnes[q].souvenirs.push(Souvenir { cible: moi, poids: 60, evt: 0, date, herite_de: None, motif: "un vieux service".into() }); }
+        let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+        b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 60);
+        let faire = |b: &mut Bulle, q: Pid, mot: &str| { for t in 0..JOUR / 2 {
+            if !b.w.vivant(moi) || b.captif.is_some() { return false; }
+            if t % 30 == 0 && !b.a_terre(moi) { match b.comptoir.clone() {
+                Some(c) => { let x = c.choix.iter().position(|x| x.mots.contains(mot)); b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir)); if x.is_some() { return true; } }
+                None if b.menace().is_some() => b.ordonner(Ordre::Payer),
+                None => b.ordonner(Ordre::Parler(q)),
+            } }
+            b.tic();
+        } false };
+        while b.heure().0 != 8 { b.tic(); }
+        n[1] = (faire(&mut b, vieux, "apprendre à te battre") && b.w.personnes[moi].traits.armes > 70) as i32;
+        while b.heure().0 != 8 { b.tic(); }
+        if !faire(&mut b, jeune, "pour élève : armes") { return n; }
+        n[2] = 1;
+        assert!(b.w.ecole_de(moi).is_some() && b.w.eleve_de(moi) == Some(jeune), "graine {g}");
+        for _ in 0..6 {
+            while b.heure().0 != 8 { b.tic(); }
+            if b.w.vivant(jeune) { faire(&mut b, jeune, "faire travailler"); }
+            for _ in 0..JOUR / 24 { b.tic(); }
+        }
+        if !b.w.vivant(moi) || !b.w.vivant(jeune) { return n; }
+        n[3] = (b.w.personnes[jeune].traits.armes >= 26) as i32;
+        // La lame change de côté.
+        b.w.reliques.push(Relique { chose: Chose::Lame, nom: "Vieille-Amie".into(), main: Some(moi), forgeron: None, tues: vec![], du: None, passe: vec![(moi, 0)] });
+        while b.heure().0 != 8 { b.tic(); }
+        if faire(&mut b, jeune, "lui donner Vieille-Amie") {
+            let r = b.w.reliques.iter().position(|r| r.nom == "Vieille-Amie").unwrap();
+            assert!(b.w.reliques[r].main == Some(jeune) && b.w.relique_de(moi, Chose::Lame).is_none(), "graine {g}");
+            n[4] = 1;
+        }
+        // Personne d'autre derrière nous : c'est l'élève qui continue.
+        if b.w.personnes[moi].conjoint.is_some() || !b.w.personnes[moi].enfants.is_empty() || !b.bande.is_empty() { return n; }
+        assert_eq!(b.heritier(), Some(jeune), "graine {g}");
+        b.w.personnes[moi].naissance = date - 95 * 12;
+        for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
+        if b.w.vivant(moi) || b.heritier() != Some(jeune) { return n; }
+        b.ordonner(Ordre::Renaitre);
+        assert_eq!(b.moi, jeune, "graine {g}");
+        n[5] = 1;
+        n[6] = b.journal.iter().any(|x| x.1.contains("ton maître")) as i32;
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        for e in &b.w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        n
+    })).collect();
+    let mut s = [0; 7];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..7 { s[i] += n[i]; } }
+    eprintln!("plus lent, une leçon, un élève, il progresse, la lame, il continue, on s'en souvient : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

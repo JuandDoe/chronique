@@ -543,6 +543,10 @@ impl Monde {
                     // On en revient, mais pas entier.
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
                     if let Some(k) = self.tirer(&ev) { self.estropier(k, v, e); if !self.evts[e].acteurs.iter().any(|a| a.1 == v) { self.evts[e].acteurs.push((Role::Evoque, v)); self.personnes[v].evts.push(e); } }
+                } else if self.alea.pct(6) {
+                    let k = self.alea.i32(0, 1) as usize;
+                    self.marquer(v, k, e);
+                    if !self.evts[e].acteurs.iter().any(|a| a.1 == v) { self.evts[e].acteurs.push((Role::Evoque, v)); self.personnes[v].evts.push(e); }
                 } else if self.rang(v) < 2 && self.personnes[v].traits.courage < 38 && self.alea.pct(9) {
                     self.deserter(v, l, e, chef, camp);
                 }

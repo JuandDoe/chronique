@@ -6,6 +6,7 @@ pub(crate) mod betes;
 mod departs;
 mod dettes;
 mod duels;
+mod age;
 mod chansons;
 mod chasse;
 mod compagnies;
@@ -161,6 +162,7 @@ impl Monde {
         self.vie_des_dettes();
         self.vie_de_la_foi();
         self.vie_des_chansons();
+        self.vie_des_vieux();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

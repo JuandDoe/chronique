@@ -396,6 +396,15 @@ pub struct Meute { pub id: usize, pub espece: Espece, pub nombre: i32, pub lieu:
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Denree { Grain, Sel, Fer, Drap, Fourrures }
 
+/// Ce qu'un maître enseigne.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Matiere { Armes, Main(Savoir) }
+
+impl Matiere { pub fn nom(self) -> &'static str { match self { Matiere::Armes => "armes", Matiere::Main(s) => s.nom() } } }
+
+/// Quelqu'un qui apprend de quelqu'un, jusqu'à en savoir autant, claquer la porte (`fache`), ou l'enterrer.
+pub struct Ecole { pub maitre: Pid, pub eleve: Pid, pub quoi: Matiere, pub depuis: Date, pub evt: Eid, pub fin: Option<Date>, pub fache: bool }
+
 /// L'état d'un bras ou d'une jambe : là, perdu, ou remplacé par du bois ou du fer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Moignon { Entier, Perdu, Remplace }
@@ -444,6 +453,8 @@ pub struct Personne {
     pub savoirs: [i32; 5],
     /// Les bras puis les jambes, dans l'ordre de `MEMBRES_PERDABLES`.
     pub membres: [Moignon; 4],
+    /// Les marques qui ne partiront plus : au visage, en travers du torse.
+    pub balafres: [bool; 2],
     /// Les champs à son nom, et l'or enterré que personne d'autre ne connaît.
     pub terres: i64,
     pub cache: i64,
@@ -639,6 +650,8 @@ pub enum Genre {
     Mercenaire,
     /// Ce que l'on chante, et ce que cela change.
     Chanson,
+    /// Les cicatrices, les mains qui tremblent, et ceux à qui l'on passe la main.
+    Age,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -816,6 +829,8 @@ pub struct Monde {
     /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.
     pub menestrels: Vec<Pid>,
     pub chansons: Vec<Chanson>,
+    /// Qui a appris de qui, dans l'ordre où cela a commencé.
+    pub ecoles: Vec<Ecole>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
@@ -879,8 +894,13 @@ impl Monde {
     pub fn suzerain(&self, p: Pid) -> Mid {
         self.personnes[p].maison.unwrap_or(self.lieux[self.personnes[p].lieu].proprietaire)
     }
-    /// De 0 à 100 : le métier donne une base, la pratique fait le reste.
+    /// Ce que p tire vraiment de ce qu'il sait : une main qui tremble gâche l'ouvrage fin.
     pub fn savoir(&self, p: Pid, s: Savoir) -> i32 {
+        let fin = matches!(s, Savoir::Forge | Savoir::Soins | Savoir::Tir);
+        (self.su(p, s) - if fin { self.tremblement(p) } else { 0 }).max(0)
+    }
+    /// Ce que p sait, de 0 à 100 : le métier donne une base, la pratique fait le reste. Cela ne se perd pas.
+    pub fn su(&self, p: Pid, s: Savoir) -> i32 {
         let q = &self.personnes[p];
         let base = match (s, q.metier) { (Savoir::Forge, Metier::Artisan) | (Savoir::Soins, Metier::Pretre) => 50, (Savoir::Champs, Metier::Paysan) => 40, (Savoir::Discretion, _) => q.traits.ruse / 6, _ => 0 };
         (base + q.savoirs[s as usize] / 100).clamp(0, 100)

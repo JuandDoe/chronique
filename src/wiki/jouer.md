@@ -185,6 +185,12 @@ Un village, ses gens, son impôt. Une maison en donne un au chevalier qui l'a se
 
 Chez toi, `N` ouvre tes affaires. Tu fixes l'impôt, et un tiers va à la maison, à moins de refuser. Tu nommes des gardes et tu peux les emmener. Tu juges ceux qu'on accuse, et les petites querelles : celui qui a tort a parfois une bourse. Si tu ne juges pas, on s'en passe, et on t'en veut. Quand le village n'en peut plus, quelqu'un vient te le dire. Baisse l'impôt, ou attends les fourches.
 
+## Vieillir
+
+Passé trente ans, chaque année te prend un peu de force et de vitesse ; passé cinquante-cinq, elle en prend beaucoup. Une lame qui t'ouvre le visage ou le torse laisse une cicatrice pour toujours : elle compte deux ans, et une balafre se reconnaît sous n'importe quel faux nom. Vers soixante ans la main tremble, à la forge, au chevet et à l'arc, mais ce que tu sais, tu le sais encore.
+
+Tant qu'il est temps, prends quelqu'un de jeune pour élève et fais-le travailler, un matin par jour. Donne-lui ta lame, si elle a un nom. Si tu meurs sans famille, c'est lui qui continue. Et quand tu es jeune, paie un vieux bras pour qu'il te mette par terre : il sait ce que tu ne sais pas.
+
 ## Le temps
 
 Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance partout ailleurs. `--annees` règle l'âge du monde à ton arrivée, `--lieu Orval` choisit le village.

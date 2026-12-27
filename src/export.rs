@@ -251,7 +251,10 @@ impl<'a> Plume<'a> {
             let nom = MEMBRES_PERDABLES[k];
             match m { Moignon::Entier => {} Moignon::Perdu => etat.push(format!("a perdu {} {nom}", if k < 2 { "le" } else { "la" })), Moignon::Remplace => etat.push(format!("porte {} à la place {} {nom}", if k < 2 { "du fer" } else { "du bois" }, if k < 2 { "du" } else { "de la" })) }
         }
+        if q.balafres[0] { etat.push("a une balafre au visage".into()); }
+        if q.balafres[1] { etat.push("a une cicatrice en travers du torse".into()); }
         if q.mort.is_none() {
+            if w.tremblement(p) > 0 { etat.push("a la main qui tremble".into()); }
             if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
             if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
             if let Some(c) = w.compagnie_de(p) {
@@ -279,6 +282,10 @@ impl<'a> Plume<'a> {
         if let Some(k) = w.promis(p) { let _ = writeln!(o, "- Promis{e} à : {}, depuis {}", self.p(if k.a == p { k.b } else { k.a }), an(w.evts[k.evt].date)); }
         for (nom, ami) in [("Amis", true), ("Rivaux", false)] {
             let v: Vec<String> = q.liens.iter().filter(|k| k.ami == ami).map(|k| self.p(k.avec)).collect();
+            if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
+        }
+        for (nom, sien) in [("A appris auprès de", false), ("A formé", true)] {
+            let v: Vec<String> = w.ecoles.iter().filter(|k| p == if sien { k.maitre } else { k.eleve }).map(|k| format!("{} ({}, {}{})", self.p(if sien { k.eleve } else { k.maitre }), k.quoi.nom(), an(k.depuis), if k.fache { ", fâchés" } else { "" })).collect();
             if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
         }
         if !q.enfants.is_empty() { let _ = writeln!(o, "- Enfants : {}", q.enfants.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
@@ -482,6 +489,7 @@ impl<'a> Plume<'a> {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
                 Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34,
                 Genre::Renom => 30,
+                Genre::Age => 22,
                 Genre::Betes => 26,
                 Genre::Ruine => 32,
                 Genre::Relique => 36,

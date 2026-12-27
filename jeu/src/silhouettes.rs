@@ -22,9 +22,11 @@ fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
 fn nom_affiche(b: &Bulle, q: Pid) -> String { if q == b.moi || !b.w.dupe(b.moi, q) { b.w.personnes[q].prenom.clone() } else { b.nom_vu(q).split(' ').next().unwrap_or_default().into() } }
 
 /// Une silhouette par personne présente, ni plus ni moins.
-pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, Option<usize>, String)>>) {
-    // Qui change d'habit ou de nom se redessine.
-    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), p.b.w.employeur(q), nom_affiche(&p.b, q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
+pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, Option<usize>, String, (u8, bool, bool))>>) {
+    // Les cheveux gris puis blancs, la balafre, la canne : ce que les années font à une silhouette.
+    let ans = |q: Pid| { let a = p.b.w.poids_des_ans(q) + (q % 7) as i32; (match a { ..=47 => 0, 48..=60 => 1, _ => 2 }, p.b.w.personnes[q].balafres[0], p.b.w.declin(q) >= 18) };
+    // Qui change d'habit, de nom ou d'âge se redessine.
+    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), p.b.w.employeur(q), nom_affiche(&p.b, q), ans(q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
     let changes: Vec<Pid> = la.0.keys().copied().filter({ let mut change = change; move |&q| change(q) }).collect();
     for q in changes { if let Some(e) = la.0.remove(&q) { c.entity(e).despawn(); } }
     let ici = |q: Pid| p.b.corps_de(q).is_some() || p.b.depouilles.iter().any(|d| d.qui == q);
@@ -55,6 +57,12 @@ pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: R
             (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
             (Nom, Text2d::new(nom_affiche(&p.b, qui)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
         ])).id();
+        let (gris, balafre, canne) = ans(qui);
+        let mut teinte = |r: f32, v: f32, b: f32| { let t = Color::srgb(r, v, b); f.habits.entry(u32::from_le_bytes(t.to_srgba().to_u8_array())).or_insert_with(|| teintes.add(t)).clone() };
+        let (cheveux, plaie) = (if gris == 1 { teinte(0.55, 0.54, 0.52) } else { teinte(0.93, 0.92, 0.90) }, teinte(0.62, 0.16, 0.14));
+        if gris > 0 { c.entity(e).with_child((Piece::Coiffe, Mesh2d(f.tete.clone()), MeshMaterial2d(cheveux), Transform::from_xyz(0.0, 0.0, 0.22).with_scale(Vec3::new(0.95, 0.72, 1.0)))); }
+        if balafre { c.entity(e).with_child((Piece::Coiffe, Mesh2d(f.lame.clone()), MeshMaterial2d(plaie), Transform::from_xyz(0.05 * METRE, 0.0, 0.24).with_rotation(Quat::from_rotation_z(0.5)).with_scale(Vec3::new(0.05 * METRE, 0.26 * METRE, 1.0)))); }
+        if canne { c.entity(e).with_child((Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.36 * METRE, 0.22 * METRE, 0.1).with_scale(Vec3::new(0.06 * METRE, 0.52 * METRE, 1.0)))); }
         // Une vielle dans le dos.
         if p.b.w.est_menestrel(qui) {
             c.entity(e).with_children(|c| {
@@ -96,6 +104,8 @@ pub fn dessiner(
             if let Ok((piece, mut m, mut mv)) = pieces.get_mut(e) {
                 let vu = match piece {
                     Piece::Tete => { m.translation.y = if couche { 0.36 * METRE } else { 0.6 }; true }
+                    // Les cheveux tombent sur la nuque, la balafre barre le front.
+                    Piece::Coiffe => { let base = if couche { 0.36 * METRE } else { 0.6 }; m.translation.y = base + if m.scale.x > 0.5 && m.scale.y < 1.0 { -0.06 * METRE } else { 0.05 * METRE }; true }
                     Piece::Jambes => couche,
                     Piece::Seau => !couche && p.b.au_seau(s.qui),
                     Piece::Douleur => corps.is_some_and(|c| c.touche > 0 && p.b.tic - c.touche < 4),

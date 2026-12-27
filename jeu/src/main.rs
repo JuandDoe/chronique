@@ -100,7 +100,7 @@ struct Presents(HashMap<Pid, Entity>);
 struct Silhouette { qui: Pid, avant: Vec2, apres: Vec2 }
 /// Les morceaux d'une silhouette qui bougent ou apparaissent quand on se bat.
 #[derive(Component, Clone, Copy, PartialEq)]
-enum Piece { Tete, Jambes, Poing, Arme, Garde, Arc, Crosse, Seau, Douleur }
+enum Piece { Tete, Coiffe, Jambes, Poing, Arme, Garde, Arc, Crosse, Seau, Douleur }
 /// Un chiffre qui monte au-dessus d'un coup, et le temps qu'il lui reste.
 #[derive(Component)]
 struct Chiffre(f32);
