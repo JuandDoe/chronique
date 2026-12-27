@@ -163,7 +163,7 @@ impl Monde {
         let t = self.personnes[p].traits;
         self.personnes[p].but = self.choisir_but(p);
         // La raison d'un mage peut céder.
-        if self.personnes[p].raison < 35 && self.alea.pct(45) { return self.folie(p); }
+        if self.personnes[p].raison < 35 && self.personnes[p].don != Don::Aucun && self.alea.pct(45) { return self.folie(p); }
 
         if let Some(s) = self.pire(p).filter(|s| !self.poursuit(p, s.cible)) {
             let envie = -self.poids_actuel(&s) + t.courage / 3 + t.ruse / 6 - t.compassion / 3 - t.piete / 6;

@@ -22,7 +22,9 @@ pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits, Chantier,
     /// L'eau dans les rues : on y marche, mal.
     Gue,
     /// Des planches au-dessus de l'eau.
-    Ponton }
+    Ponton,
+    /// Ce qui reste de la terre quand un mage l'a brûlée.
+    Verre }
 
 impl Sol {
     pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits | Sol::Pieux | Sol::Meuble | Sol::Grille | Sol::Eau) }
@@ -80,6 +82,8 @@ pub struct Plan {
     /// Où finissent les planches, et de quel côté est l'eau.
     pub quai: Option<(Case, (i32, i32))>,
     pub enceinte: Option<Enceinte>,
+    /// Ce qui brille sur une terre morte.
+    pub eclats: Vec<Case>,
     /// Quand un fleuve coupe le plan : ce qu'on atteint à pied. On ne bâtit pas ailleurs.
     rive: Vec<bool>,
 }
@@ -193,7 +197,7 @@ impl Plan {
         (dedans, dehors)
     }
 
-    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, enceinte: None, rive: vec![] } }
+    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, enceinte: None, eclats: vec![], rive: vec![] } }
 
     /// Les grands chemins, du milieu jusqu'aux bords.
     fn mener_aux_voisins(&mut self, w: &Monde, l: Lid) {
@@ -339,7 +343,29 @@ impl Plan {
     pub fn route(w: &Monde, de: Lid, vers: Lid) -> Plan {
         let mut p = Plan::grand_chemin(w, de, vers);
         if let Some(r) = w.ruine_sur(de, vers) { p.ruiner(w, r); }
+        if let Some(k) = w.friche_sur(de, vers) { p.vitrifier(w, k); }
         p
+    }
+
+    /// Un rond de verre noir en travers de la route, des aiguilles de roche, et ce qu'on vient y chercher.
+    fn vitrifier(&mut self, w: &Monde, k: usize) {
+        let f = w.friches[k];
+        let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ f.evt as u64);
+        let r = 9 + f.force / 25;
+        let bosses: Vec<i32> = (0..12).map(|_| a.i32(-2, 2)).collect();
+        let rayon = |c: Case| { let t = ((c.1 - CENTRE.1) as f32).atan2((c.0 - CENTRE.0) as f32) / std::f32::consts::TAU * 12.0 + 6.0; r + bosses[t as usize % 12] };
+        let rond: Vec<Case> = point(CENTRE).large(r + 2).cases().filter(|&c| self.dedans(c) && !matches!(self.sol(c), Sol::Eau) && carre(c, CENTRE) <= rayon(c) * rayon(c)).collect();
+        for &c in &rond { let route = self.sol(c) == Sol::Chemin; self.poser(c, if !route && carre(c, CENTRE) > 9 && a.pct(3) { Sol::Rocher } else { Sol::Verre }); }
+        for _ in 0..200 {
+            if self.eclats.len() as i32 >= f.eclats { break; }
+            let c = rond[a.i32(0, rond.len() as i32 - 1) as usize];
+            if self.sol(c) == Sol::Verre && !self.eclats.contains(&c) && self.chemin(self.sorties[0].1, c).is_some() { self.eclats.push(c); }
+        }
+    }
+    /// La terre se referme : l'herbe est revenue.
+    pub(super) fn reverdir(&mut self) {
+        for s in &mut self.sols { if *s == Sol::Verre { *s = Sol::Herbe; } }
+        self.eclats.clear();
     }
 
     fn grand_chemin(w: &Monde, de: Lid, vers: Lid) -> Plan {

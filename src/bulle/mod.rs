@@ -31,6 +31,7 @@ pub mod metiers;
 mod guilde;
 mod enfants;
 mod foires;
+mod friches;
 mod murs;
 mod jeux;
 mod mer;
@@ -260,6 +261,10 @@ pub struct Bulle {
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
     pub ruines_vues: std::collections::BTreeSet<Eid>,
     hantee: Option<u32>,
+    /// Les terres mortes déjà vues, la scène où l'on a posé le pied sur l'une d'elles, et le dernier murmure entendu.
+    pub friches_vues: std::collections::BTreeSet<Eid>,
+    verre: Option<u32>,
+    murmure: i32,
     /// Les portes forcées cette nuit : où, laquelle, quelle nuit.
     forces: Vec<(Lid, usize, u64)>,
     /// Les bâtiments où se tient l'un des nôtres : on y voit tout.
@@ -370,6 +375,9 @@ impl Bulle {
             camp: None,
             ruines_vues: Default::default(),
             hantee: None,
+            friches_vues: Default::default(),
+            verre: None,
+            murmure: 100,
             forces: vec![],
             pieces: vec![],
             entree: None,
@@ -517,7 +525,7 @@ impl Bulle {
         self.voler_droit();
         self.vivre_en_betes();
         self.vivre_avec_les_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.fouler_le_verre(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
@@ -822,6 +830,7 @@ impl Bulle {
                     self.parler_a_son_enfant(q),
                     self.parler_de_l_heritage(q),
                     self.parler_a_l_ennemi(q),
+                    self.parler_des_eclats(q),
                     self.parler_du_proces(q),
                     self.provoquer(q),
                     self.verser(q),

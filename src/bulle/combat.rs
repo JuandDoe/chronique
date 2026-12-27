@@ -573,7 +573,7 @@ impl Bulle {
                 return self.noter(t);
             };
             self.w.tuer_par_une_bete(v, espece, Some(meute), self.lieu);
-            let mort = match espece { Espece::Loup => "Les loups", _ => "L'ours" };
+            let mort = match espece { Espece::Loup => "Les loups", Espece::Bleme => "La bête blême", _ => "L'ours" };
             let t = if v == self.moi { format!("Tu meurs. {mort} t'{} eu{}.", if espece == Espece::Loup { "ont" } else { "a" }, self.w.e(v)) } else { format!("{} meurt de ses morsures.", self.w.nom(v)) };
             return self.noter(t);
         };

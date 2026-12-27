@@ -333,7 +333,8 @@ impl<'a> Plume<'a> {
         let mut sec = vec![];
         if q.pere_reel != q.pere { if let Some(x) = q.pere_reel { sec.push(format!("Son vrai père est {}.", self.p(x))); } }
         if q.don != Don::Aucun { sec.push(format!("Porte le don. Il lui a déjà pris {} an{} de vie. Raison : {}/100.", q.usure, if q.usure > 1 { "s" } else { "" }, q.raison)); }
-        else if q.genes > 0 && q.maison.is_some() { sec.push("Le don dort dans son sang.".into()); }
+        match w.eclats_de(p) { 0 => {} 1 => sec.push("Garde un éclat de verre noir dans un chiffon.".into()), n => sec.push(format!("Garde {n} éclats de verre noir dans un chiffon.")) }
+        if q.don == Don::Aucun && q.genes > 0 && q.maison.is_some() { sec.push("Le don dort dans son sang.".into()); }
         if let Some(a) = q.amour { sec.push(format!("Aime {}.", self.p(a))); }
         for r in w.rumeurs.iter().filter(|r| r.vraie) {
             if let Sujet::Meurtre { tueur, victime } = r.sujet { if tueur == p { sec.push(format!("A fait tuer ou tué {}.", self.p(victime))); } }
@@ -466,6 +467,10 @@ impl<'a> Plume<'a> {
             let vers = if r.entre.0 == l { r.entre.1 } else { r.entre.0 };
             let _ = writeln!(o, "À l'écart de la route {} : {} ({}).{}\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_ruine(n), true), self.lien_evt(r.evt), match r.vide { Some((d, _)) => format!(" On l'a vidé en {}.", an(d)), None => String::new() });
         }
+        for (n, f) in w.friches.iter().enumerate().filter(|(_, f)| f.entre.0 == l || f.entre.1 == l) {
+            let vers = if f.entre.0 == l { f.entre.1 } else { f.entre.0 };
+            let _ = writeln!(o, "Sur la route {} : {} ({}). Rien n'y pousse.\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_friche(n), true), self.lien_evt(f.evt));
+        }
         if let Some(e) = q.hameau.as_ref().and_then(|h| h.desert) { let _ = writeln!(o, "Il n'y a plus personne, depuis {}.\n", an(w.evts[e].date)); }
         if !q.ouvrages.is_empty() { let _ = writeln!(o, "On y voit {}.\n", q.ouvrages.iter().map(|&i| crate::sim::projets::OUVRAGES[i].0).collect::<Vec<_>>().join(", ")); }
         o.push_str("## Visages\n\n");
@@ -511,6 +516,7 @@ impl<'a> Plume<'a> {
                 Genre::Siege => 48,
                 Genre::Foire => 14,
                 Genre::Enfance => 12,
+                Genre::Friche => 30,
                 Genre::Ruine => 32,
                 Genre::Relique => 36,
                 Genre::Compagnie => 30,

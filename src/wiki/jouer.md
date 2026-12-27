@@ -185,6 +185,15 @@ Parle aux gens. Ils te confient des lettres, des vengeances et des noms de meurt
 
 Quelques habitants du royaume le portent, et le cachent. Il brûle, referme les plaies, rend un bras perdu ou tue une terre, et chaque fois il prend des années de vie et un peu de raison. À bout, une nuit de folie peut emporter quelqu'un. Qui te voit faire le dira : on te craindra, et un dévot finira par te dénoncer. Tu peux chercher un mage pour qu'il te soigne ou t'apprenne à te tenir, le livrer au seigneur, ou naître avec le don en reprenant la vie d'un héritier.
 
+## Le verre
+
+Là où un mage a trop brûlé, l'herbe s'arrête et la route traverse un rond de verre noir. Tu peux le contourner.
+
+- **Ce qui s'y lève** : des bêtes blêmes, plus lentes que toi. Elles ne se fatiguent pas, et ne prennent pas peur.
+- **Ce qui brille** : des éclats, qu'on ramasse en passant dessus. Les marchands en donnent quatorze pièces, les mages ne discutent pas. Si tu as le don, un éclat dans ta poche paie à ta place, une fois.
+- **Ce que tu y laisses** : ta raison, une seconde après l'autre. D'abord on t'appelle, ensuite quelqu'un marche à côté de toi. Ensuite tu te réveilles ailleurs, et il te manque quelqu'un. Tes compagnons tiennent moins longtemps que toi.
+- **La refermer** : un mage debout sur le verre, dix ans de sa vie. Aucun éclat ne paie cela.
+
 ## La guerre
 
 Au service d'une maison en guerre, tu peux rejoindre sa ligne avec ta bande. En face, ce sont de vrais nobles, de vrais chevaliers et des paysans levés dans les villages. Rien n'est joué d'avance : la ligne qui casse perd, les morts sont morts, et la guerre suit. Vaincu, tu risques le cachot ennemi ; parti avant la fin, tu es un déserteur.

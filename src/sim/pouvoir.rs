@@ -462,6 +462,7 @@ impl Monde {
         let roi = [chef_g, chef_p].iter().any(|&x| self.rang(x) == 4);
         let e = self.evt(Genre::Bataille, l, 50 + if roi { 6 } else { 0 } + if ma.is_some() || md.is_some() { 10 } else { 0 }, format!("Bataille {}", dl(l)), txt, &ac, &causes);
         self.evts[e].texte.push_str(&format!(" *({nom})*"));
+        for (q, _) in [ma, md].into_iter().flatten() { self.bruler_la_terre(q, l, 30, e); }
         for &m in att.iter().chain(&def) { self.lier_maison(e, m); }
         // Perdre n'est pas une honte. Fuir, si.
         if let Some(x) = mg { self.reputer(x, Renom::Brave, 25, e); }

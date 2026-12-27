@@ -48,6 +48,8 @@ impl Monde {
     /// Ce que p portait passe à h, ou reste avec lui.
     pub(super) fn leguer(&mut self, p: Pid, h: Option<Pid>, e: Eid) {
         let Some(h) = h else { return };
+        let n = self.eclats_de(p);
+        if n > 0 { self.donner_des_eclats(p, -n); self.donner_des_eclats(h, n); }
         for r in &mut self.reliques { if r.main == Some(p) { r.main = Some(h); r.passe.push((h, e)); } }
     }
     /// Deux lames ne portent pas le même nom. Quand il n'en reste plus, on numérote, comme les rois.
@@ -65,9 +67,9 @@ impl Monde {
         Some(self.reliques.len() - 1)
     }
     /// Une route de l où rien n'est encore tombé.
-    fn a_l_ecart_de(&mut self, l: Lid) -> Option<(Lid, Lid)> {
+    pub(super) fn a_l_ecart_de(&mut self, l: Lid) -> Option<(Lid, Lid)> {
         let l = self.lieux[l].hameau.as_ref().map_or(l, |h| h.entre.0);
-        let v: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.ruine_sur(l, v).is_none()).collect();
+        let v: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.ruine_sur(l, v).is_none() && self.friche_sur(l, v).is_none()).collect();
         self.tirer(&v).map(|v| (l.min(v), l.max(v)))
     }
 

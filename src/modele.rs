@@ -348,7 +348,13 @@ pub struct Contrat { pub chef: Pid, pub compagnie: Option<Eid>, pub pour: Mid, p
 pub enum Ciel { Clair, Pluie, Brouillard, Neige, Tempete }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Espece { Loup, Ours, Cerf }
+pub enum Espece { Loup, Ours, Cerf,
+    /// Ce qui sort d'une terre morte.
+    Bleme }
+
+/// Une route que le don a brûlée. `force` : ce qu'il lui reste à vivre, `eclats` : ce qui brille encore par terre.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Friche { pub entre: (Lid, Lid), pub evt: Eid, pub mage: Pid, pub force: i32, pub eclats: i32, pub depuis: Date }
 
 /// Ce qui tue de loin.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -737,6 +743,7 @@ pub enum Genre {
     Siege,
     Foire,
     Enfance,
+    Friche,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -931,6 +938,9 @@ pub struct Monde {
     pub sieges: Vec<Siege>,
     pub foire: Option<Foire>,
     pub fugues: Vec<Fugue>,
+    pub friches: Vec<Friche>,
+    /// Les éclats de verre que chacun a sur lui.
+    pub eclats: Vec<(Pid, i32)>,
     /// Qui a promis tout ce qu'il a, et à lequel de ses enfants.
     pub testaments: Vec<(Pid, Pid)>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.

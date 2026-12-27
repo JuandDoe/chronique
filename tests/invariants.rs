@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9113520020122710089), (10, 500, 6445132401766458197), (7, 2000, 1451702175736579182)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 16135997915234359365), (10, 500, 601996656458741051), (7, 2000, 15336346428997620762)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -984,5 +984,30 @@ fn on_eleve_ses_enfants_sans_joueur() {
     let mut s = [0; 14];
     for f in fils { let v = f.join().unwrap(); for i in 0..14 { s[i] += v[i]; } }
     eprintln!("{:?}", T.iter().zip(s).collect::<Vec<_>>());
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Un mage a trop brûlé : la route est morte. On y va chercher du verre, on en revient sans un souvenir, des bêtes en sortent, et quelqu'un la referme, ou l'herbe.
+#[test]
+fn la_terre_se_souvient_du_don() {
+    const T: [&str; 10] = ["Le Verre", "vu une bête", "couche une bête", "Une bête blême tue", "revient du verre", "vend du verre", "a oublié", "referme la terre", "L'herbe est revenue", "mourants"];
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Friche || e.titre.contains("blême")) {
+            assert!(!e.texte.contains('<') && !e.causes.is_empty() == !e.titre.contains("vend du verre") | !e.causes.is_empty() && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
+        }
+        for (k, f) in w.friches.iter().enumerate() {
+            assert!(f.force > 0 && (0..=6).contains(&f.eclats) && w.friche_sur(f.entre.0, f.entre.1) == Some(k) && w.friche_sur(f.entre.1, f.entre.0) == Some(k), "graine {g}");
+            // Une terre morte a toujours un mage au bout de ses causes.
+            assert!(w.evts[f.evt].causes.iter().any(|&c| w.evts[c].acteurs.iter().any(|a| a.1 == f.mage)), "graine {g}");
+        }
+        assert!(w.eclats.iter().all(|e| e.1 > 0 && w.vivant(e.0)), "graine {g}");
+        let mut n = T.map(|t| w.evts.iter().filter(|e| (e.genre == Genre::Friche || e.genre == Genre::Mort) && e.titre.contains(t)).count());
+        n[9] = w.friches.len();
+        n
+    })).collect();
+    let mut s = [0; 10];
+    for f in fils { let v = f.join().unwrap(); for i in 0..10 { s[i] += v[i]; } }
+    eprintln!("terres mortes, vues, couchées, tués, glaneurs, ventes, oublis, refermées, reverdies, encore là : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

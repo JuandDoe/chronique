@@ -33,6 +33,8 @@ fn nature(e: Espece) -> Nature {
         Espece::Loup => Nature { vie: 55, crocs: (7, 15), pas: 17, cadence: 26, flair: 20 },
         Espece::Ours => Nature { vie: 190, crocs: (18, 34), pas: 15, cadence: 36, flair: 8 },
         Espece::Cerf => Nature { vie: 34, crocs: (0, 0), pas: 23, cadence: 0, flair: 10 },
+        // Moins pressée que nous. Mais elle ne se lasse pas.
+        Espece::Bleme => Nature { vie: 80, crocs: (10, 20), pas: 11, cadence: 30, flair: 24 },
     }
 }
 const ALLONGE: i32 = 150;
@@ -296,6 +298,8 @@ impl Bulle {
         let ou = (b.x, b.y);
         let (meute, espece) = (b.meute, b.espece);
         if cerf { for o in 0..self.betes.len() { if !self.betes[o].morte && !self.betes[o].fuit { self.detaler(o); } } return self.abattre_un_cerf(p, ou); }
+        // Elles ne savent pas avoir peur : personne ne se sauve.
+        if espece == Espece::Bleme { if self.guide(p) { self.noter("La bête blême tombe sans un bruit. Dessous, il n'y a pas de sang, juste du verre pilé.".into()); } return; }
         let nom = self.w.meute(meute).and_then(|m| m.nom.clone());
         let fin = self.w.abattre(p, meute, self.lieu);
         if let (Some(_), Some(n)) = (fin, nom) {
@@ -311,6 +315,7 @@ impl Bulle {
     /// De la viande pour tous les nôtres, et une peau si l'on peut la porter.
     fn depecer(&mut self, k: usize) {
         let b = self.betes.remove(k);
+        if b.espece == Espece::Bleme { self.w.donner_des_eclats(self.moi, 1); return self.noter("Là où devait être le cœur, un éclat. Le reste ne se mange pas.".into()); }
         self.rassasier();
         let n = if b.espece == Espece::Ours { 2 } else { 1 }.min(self.portage() - self.commerce.charge()).max(0);
         if n > 0 { *self.commerce.cargaison.entry(Denree::Fourrures).or_insert(0) += n; }

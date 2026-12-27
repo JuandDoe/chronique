@@ -13,6 +13,7 @@ mod compagnies;
 mod coups_bas;
 pub(crate) mod commerce;
 mod enfants;
+pub(crate) mod friches;
 mod ennemis;
 mod feu;
 mod foires;
@@ -186,6 +187,7 @@ impl Monde {
         self.vie_des_sieges();
         self.vie_des_foires();
         self.vie_des_enfants();
+        self.vie_des_friches();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();
