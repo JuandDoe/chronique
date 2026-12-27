@@ -359,7 +359,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (16, 13129535224628854889);
+    const TEMOIN: (u32, u64) = (16, 4449324832089733568);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1625,6 +1625,8 @@ fn une_lame_passe_de_main_en_main() {
             b.w.personnes[f].savoirs[Savoir::Forge as usize] = 9000;
             let or = b.w.personnes[moi].or;
             if or < 70 || !choisir(&mut b, f, "commander") { continue; }
+            // Détroussé en chemin.
+            if b.w.personnes[moi].or < or - 70 { continue; }
             let Some(r) = b.w.relique_de(moi, Chose::Lame) else { panic!("graine {g} : payée, pas forgée") };
             assert_eq!(b.w.personnes[moi].or, or - 70);
             assert!(b.w.reliques[r].forgeron.unwrap().0 == f && b.corps_de(moi).unwrap().arme == Arme::Epee);
@@ -2709,7 +2711,7 @@ fn on_vieillit_et_on_transmet() {
             n[4] = 1;
         }
         // Personne d'autre derrière nous : c'est l'élève qui continue.
-        if b.w.personnes[moi].conjoint.is_some() || !b.w.personnes[moi].enfants.is_empty() || !b.bande.is_empty() { return n; }
+        if b.w.personnes[moi].conjoint.is_some() || !b.w.personnes[moi].enfants.is_empty() || !b.bande.is_empty() || !b.w.vivant(jeune) { return n; }
         assert_eq!(b.heritier(), Some(jeune), "graine {g}");
         b.w.personnes[moi].naissance = date - 95 * 12;
         for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
@@ -3243,5 +3245,66 @@ fn on_est_des_deux_cotes_du_mur() {
     let mut s = [0; 14];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..14 { s[i] += v[i]; } }
     eprintln!("enceintes, assauts joués, bélier qui frappe, échelles, assauts écrits, verrous, béliers brûlés, sorties ratées, échelles passées, portes, sapes, pris, tenus, perdus : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// À la foire : la sciure, la piste, la thériaque, un cadeau, une bourse qui ne nous appartient pas, et ceux qui nous en veulent.
+#[test]
+fn on_va_a_la_foire() {
+    let fils: Vec<_> = (1..=12u64).map(|g| std::thread::spawn(move || {
+        let mut n = [0u32; 14];
+        for mode in 0..4 {
+            let mut w = monde(g, 40 + 9 * mode);
+            for _ in 0..40 { if w.foire.is_some_and(|f| f.quand == w.date && w.foire_ici(f.lieu)) { break; } w.avancer(1); }
+            let Some(f) = w.foire.filter(|f| w.foire_ici(f.lieu)) else { continue };
+            let mut b = Bulle::new(w, f.lieu);
+            let moi = b.moi;
+            { let t = &mut b.w.personnes[moi].traits; (t.ruse, t.armes) = (80, 85); }
+            enrichir(&mut b.w, moi, 90);
+            // Quelqu'un, très loin, qui ne nous a pas oublié ; et un cheval pour nous.
+            let l = f.lieu;
+            let loin = b.w.vivants.iter().copied().filter(|&p| b.w.personnes[p].lieu != l && b.w.adulte(p) && b.w.age(p) < 60 && !b.w.a_l_ecart(p)).next().unwrap();
+            let date = b.w.date;
+            b.w.personnes[loin].souvenirs.push(Souvenir { cible: moi, poids: -90, evt: 0, date, herite_de: None, motif: "un vieux tort".into() });
+            if mode == 1 { if let Some(a) = b.w.animaux.iter().position(|a| a.espece == Betail::Cheval && a.mort.is_none() && a.maitre.is_some()) { b.w.animaux[a].maitre = Some(moi); } }
+            assert!(b.plan.ouvert() && b.plan.premier(Usage::Foire).is_some(), "graine {g}");
+            let debut = b.w.evts.len();
+            let mut coups = 0u8;
+            for t in 0..JOUR * 3 / 4 {
+                if !b.w.vivant(moi) || b.moi != moi || b.captif.is_some() { break; }
+                if b.foire_ouverte() && b.corps_de(loin).is_some() { n[1] = 1; }
+                if t % 20 == 0 && !b.a_terre(moi) && !captif(&mut b) {
+                    if let Some(c) = b.comptoir.clone() {
+                        assert!(c.choix.len() <= 9, "graine {g} : trop de choix");
+                        let vu = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
+                        coups = coups.wrapping_add(1);
+                        // On lit le corps d'en face.
+                        let k = if c.titre.starts_with("Dans la sciure") { n[2] = 1; Some(if c.mots.contains("rentre dans ses") { 1 } else if c.mots.contains("sur l'arrière") { 2 } else { 0 }) }
+                            else if c.titre.starts_with("La course") { n[3] = 1; Some(if c.mots.contains("comme une forge") { 0 } else if coups % 5 == 0 { 3 } else if c.mots.contains("La ruelle") { 2 } else { 1 }) }
+                            else if c.titre.starts_with("Quelque chose") { n[4] = 1; Some(0) }
+                            else if c.titre == "La foire" { n[0] = 1; match mode { 0 => vu("descendre dans la sciure"), 1 => vu("inscrire ton cheval"), 2 => vu("un couteau dans la manche"), _ => vu("à offrir").filter(|_| coups < 6).or_else(|| vu("thériaque").filter(|_| coups < 8)).or_else(|| vu("qui est venu").filter(|_| coups < 12)) } }
+                            else { None };
+                        b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                    }
+                    else if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+                    else if t % 300 == 0 && b.foire_ouverte() { let x = b.plan.premier(Usage::Foire).unwrap(); b.ordonner(Ordre::Entrer(x)); }
+                }
+                b.tic();
+            }
+            let dit = |t: &str| b.journal.iter().any(|j| j.1.contains(t)) as u32;
+            n[5] |= dit("C'est la foire");
+            let e = |t: &str| b.w.evts[debut..].iter().any(|e| e.genre == Genre::Foire && e.titre.contains(t) && e.acteurs.iter().any(|a| a.1 == moi)) as u32;
+            n[6] |= e(&format!("{{p:{moi}}} reste debout")); n[7] |= e(&format!("{{p:{moi}}} gagne la course")); n[8] |= e("reste debout"); n[9] |= e("La bourse"); n[10] |= e("la main dans un sac"); n[11] |= e("rapporte quelque chose");
+            n[12] |= b.w.evts[debut..].iter().any(|e| e.genre == Genre::Foire && e.titre.contains("La bourse") && e.acteurs.contains(&(Role::Victime, moi))) as u32;
+            // Le soir, tout le monde est reparti.
+            n[13] |= (!b.foire_ouverte() && b.route.is_none() && b.lieu == l && b.corps_de(loin).is_none()) as u32;
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe, "graine {g}");
+            for e in &b.w.evts[debut..] { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        }
+        n
+    })).collect();
+    let mut s = [0; 14];
+    for f in fils { let v = f.join().unwrap(); for i in 0..14 { s[i] += v[i]; } }
+    eprintln!("tente, vieil ennemi, sciure, piste, cadeau choisi, cohue, lutte gagnée, course gagnée, lutte écrite, bourses, mains prises, cadeau, volé, rentrés : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

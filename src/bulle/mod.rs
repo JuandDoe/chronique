@@ -29,6 +29,7 @@ pub mod hameau;
 pub mod mercenaires;
 pub mod metiers;
 mod guilde;
+mod foires;
 mod murs;
 mod jeux;
 mod mer;
@@ -282,6 +283,9 @@ pub struct Bulle {
     /// Le coup de cette nuit, la scène où l'on a arrêté une charrette, et ceux qu'on a couchés contre de l'or.
     nuit: Option<guilde::Nuit>,
     breche: Option<murs::Breche>,
+    cohue: Option<foires::Cohue>,
+    lutte: Option<foires::Empoignade>,
+    galop: Option<foires::Galop>,
     /// Le mois où l'on a sifflé sous une petite porte.
     sifflet: Option<Date>,
     charrette: Option<(u32, Case, (i32, i32))>,
@@ -384,6 +388,9 @@ impl Bulle {
             nuit: None,
             charrette: None,
             breche: None,
+            cohue: None,
+            lutte: None,
+            galop: None,
             sifflet: None,
             couches: vec![],
             tapis: None,
@@ -515,6 +522,7 @@ impl Bulle {
         self.voyager();
         self.subir_l_assaut();
         self.attendre_l_escalade();
+        self.tenir_la_foire();
         self.guetter_les_voiles();
         self.veiller_sur_la_nuit();
         self.se_reveiller();
@@ -667,6 +675,7 @@ impl Bulle {
     fn occuper(&mut self, i: usize) {
         let p = self.corps[i].qui;
         if self.corps[i].pause > self.tic || !self.tranquille(i) || self.guide(p) || self.en_visite(p) || self.en_ligne(p).is_some() { return; }
+        if self.forain(p) { self.corps[i].fait = Fait::Flane; self.corps[i].pause = self.tic + self.alea.entre(4, 25) as u64 * TICS_PAR_SECONDE; return self.viser(i, Cible::Place); }
         if !self.habite_ici(p) { return self.partir(i); }
         self.corps[i].degaine = false;
         if self.tenir_au_fond(i) || self.tenir_la_cage(i) { return; }

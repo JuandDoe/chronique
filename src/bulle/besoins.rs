@@ -29,6 +29,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid), Main(Pid),
     Quai, Tribut, Cacher, Aborder, Large(Pid), Demeurer,
     Etal(Eid), Receler(Eid), Besogne(Eid, Eid), Livraison(Eid, Eid), Payer(Eid, Pid), Projet(Eid), Partie(Eid), Grille(Eid, Pid), Moucharder(Eid), Chandelle,
+    Sciure, Empoigner(u8), Course, Rene(u8), Theriaque, Cotte, Joli, Offrir(Pid), Couteau, Visages, Etals(bool),
     Murs, Escalade(Voie), Charpenter, Creuser, Siffler, Attendre, Tenir, Brider, Partager, Verrou, Redescendre,
     Plomb, Table(Pid), Jeter(Pid, i64, bool), Bride(Pid, bool), Toit(Pid), Dessous(Pid), Debout, Coude(Pid), Serrer(Pid, i64), Pousser(u8),
     Piocher, Etayer, Botte(bool), Comploter(Pid), Signal, Degager(Pid), Reculer, Descendre, Lime(Pid),
@@ -154,6 +155,7 @@ impl Bulle {
             Usage::Logis => "Une maison",
             Usage::Ruine => "Des ruines",
             Usage::Camp => "Le camp",
+            Usage::Foire => "La foire",
             Usage::Mine => "La mine",
             Usage::Port => "Au bord de l'eau",
         };
@@ -219,6 +221,7 @@ impl Bulle {
                 v = self.choix_du_sac();
             }
             Usage::Camp if self.route.is_none() && self.w.siege_devant(self.lieu).is_some() => return self.devant_les_pieux(String::new()),
+            Usage::Foire => return self.faire_la_foire(String::new()),
             Usage::Camp => v = self.choix_du_camp(),
             Usage::Port => (mots, v) = self.choix_du_port(),
             Usage::Mine => (mots, v) = self.choix_de_la_mine(),
@@ -296,6 +299,7 @@ impl Bulle {
             Offre::Plomb | Offre::Table(_) | Offre::Jeter(..) | Offre::Bride(..) | Offre::Toit(_) | Offre::Dessous(_) | Offre::Debout | Offre::Coude(_) | Offre::Serrer(..) | Offre::Pousser(_) => self.jouer_son_or(k.offre),
             Offre::Quai | Offre::Tribut | Offre::Cacher | Offre::Aborder | Offre::Large(_) | Offre::Demeurer => self.repondre_aux_voiles(k.offre),
             Offre::Etal(_) | Offre::Receler(_) | Offre::Besogne(..) | Offre::Livraison(..) | Offre::Payer(..) | Offre::Projet(_) | Offre::Partie(_) | Offre::Grille(..) | Offre::Moucharder(_) | Offre::Chandelle => self.trafiquer(k.offre, k.prix),
+            Offre::Sciure | Offre::Empoigner(_) | Offre::Course | Offre::Rene(_) | Offre::Theriaque | Offre::Cotte | Offre::Joli | Offre::Offrir(_) | Offre::Couteau | Offre::Visages | Offre::Etals(_) => self.flaner(k.offre),
             Offre::Murs | Offre::Escalade(_) | Offre::Charpenter | Offre::Creuser | Offre::Siffler | Offre::Attendre | Offre::Tenir | Offre::Brider | Offre::Partager | Offre::Verrou | Offre::Redescendre => self.tenir_un_siege(k.offre),
             Offre::Descendre | Offre::Lime(_) => self.descendre(k.offre),
             Offre::Piocher | Offre::Etayer | Offre::Botte(_) | Offre::Comploter(_) | Offre::Signal | Offre::Degager(_) | Offre::Reculer => self.trimer(k.offre),

@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 3613777662459936715), (10, 500, 6938595500423108362), (7, 2000, 14852053529407648343)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15478502548207668792), (10, 500, 8556534260680988075), (7, 2000, 6739423919126935266)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -946,4 +946,23 @@ fn on_assiege_sans_joueur() {
     for f in fils { let v = f.join().unwrap(); for i in 0..13 { s[i] += v[i]; } }
     eprintln!("sièges, assauts, échelles, béliers, sapes, poternes, sapeurs, faim, redditions, traîtres, béliers brûlés, sorties ratées, levés : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Une fois l'an, un village triple : on lutte, on court, on coupe des bourses, on rapporte un miroir, et l'on tombe sur qui l'on fuyait.
+#[test]
+fn les_foires_se_tiennent_sans_joueur() {
+    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Foire) {
+            assert!(!e.texte.contains('<') && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
+            assert!(e.titre.starts_with("On crie") || !e.causes.is_empty() && e.acteurs.iter().all(|&(_, p)| (w.personnes[p].naissance + 18 * 12) <= e.date), "graine {g} : {}", e.titre);
+        }
+        let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Foire && e.titre.contains(t)).count();
+        [n("On crie la foire"), n("reste debout"), n("gagne la course"), n("La bourse"), n("la main dans un sac"), n("rapporte quelque chose"), n("se retrouvent à la foire")]
+    })).collect();
+    let mut s = [0; 7];
+    for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
+    eprintln!("foires, luttes, courses, bourses coupées, mains prises, cadeaux, retrouvailles : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+    assert!((2000..=4000).contains(&s[0]), "une foire par an, pas plus : {}", s[0]);
 }

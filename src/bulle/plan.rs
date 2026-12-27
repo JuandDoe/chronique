@@ -36,6 +36,8 @@ pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir, Grenier,
     Port,
     /// Là où l'on creuse l'or, de gré ou de force.
     Mine,
+    /// La plus grande tente d'une foire.
+    Foire,
     /// Une tente au bord d'une route.
     Camp,
     /// Ce qui reste d'un fort ou d'une tombe.
@@ -123,6 +125,7 @@ impl Plan {
         }
         p.planter(&mut a, w.lieux[l].terrain);
         if w.siege_devant(l).is_some() { p.palissader(); }
+        if w.foire_ici(l) { p.batir(Usage::Foire, Zone { x: cx + 3, y: cy - PLACE + 1, l: 5, h: 4 }); }
         if w.crue_ici(l).is_some() { p.inonder(); }
         p
     }

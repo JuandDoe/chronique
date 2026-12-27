@@ -11,7 +11,7 @@ impl Bulle {
     pub(super) fn ouvert(&self, u: Usage) -> bool {
         let h = self.heure().0;
         match u { Usage::Chapelle | Usage::Grenier | Usage::Camp | Usage::Ruine => true, Usage::Taverne => h >= 6, Usage::Port => (5..21).contains(&h),
-            Usage::Mine => (6..20).contains(&h), Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false }
+            Usage::Mine => (6..20).contains(&h), Usage::Foire => (7..20).contains(&h), Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false }
     }
     /// Peut-on passer cette porte sans la forcer ?
     pub(super) fn acces(&self, b: usize) -> bool {
@@ -28,6 +28,7 @@ impl Bulle {
                 Usage::Forge => "La forge est fermée à cette heure.".into(),
                 Usage::Mine => "L'échelle est remontée pour la nuit.".into(),
                 Usage::Port => "Pas de lumière chez le passeur.".into(),
+                Usage::Foire => "On a tiré les toiles. Quelqu'un ronfle sur la caisse.".into(),
                 _ => "La taverne est fermée à cette heure.".into(),
             },
         );

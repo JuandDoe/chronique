@@ -6,6 +6,7 @@ mod carte;
 mod ciel;
 mod commandes;
 mod feu;
+mod foire;
 mod guilde;
 mod mer;
 mod murs;
@@ -238,6 +239,7 @@ fn planter(
     let b = &p.b;
     let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
     c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige, b.desert())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
+    if b.foire_ouverte() { foire::dresser(&mut c, b); }
     // Les lampes, devant les portes.
     let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
     for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !b.desert() && !matches!(t.usage, Usage::Atelier | Usage::Grenier | Usage::Ruine)) {
@@ -281,6 +283,7 @@ fn planter(
             Usage::Grenier => "Grenier",
             Usage::Port => "Le passeur",
             Usage::Mine => "La mine",
+            Usage::Foire => "La foire",
             Usage::Camp if b.route.is_none() => "Les tentes",
             Usage::Camp => "Ton camp",
             Usage::Logis if b.chez_nous() == Some(n) => "Chez toi",

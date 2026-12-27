@@ -283,7 +283,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte, neige: bool) {
     let couleur = match b.usage {
         Usage::Logis => meler([0.52, 0.41, 0.24], [0.62, 0.50, 0.30], hachage(b.zone.x, b.zone.y)),
         Usage::Taverne => [0.56, 0.27, 0.18], Usage::Forge => [0.31, 0.32, 0.35], Usage::Atelier => [0.44, 0.31, 0.20],
-        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Port => [0.37, 0.44, 0.42], Usage::Mine => [0.36, 0.34, 0.33], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
+        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Port => [0.37, 0.44, 0.42], Usage::Mine => [0.36, 0.34, 0.33], Usage::Foire => [0.66, 0.22, 0.18], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
     };
     let couche = l >= h;
     let f = FIN as f32;
@@ -302,6 +302,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte, neige: bool) {
         t.meler((x * f) as i32 + i, (y * f) as i32 + j, meler(eclairer(couleur, k), eclairer([0.93, 0.95, 0.98], if faite { 1.0 } else if bord { 0.78 } else { pan.min(1.0) }), blanc), 1.0);
     } }
     match b.usage {
+        Usage::Foire => { for k in 0..(l * 2.0) as i32 { if k % 2 == 0 { t.rectangle(x + k as f32 * 0.5, y, 0.5, h, [0.93, 0.89, 0.78], 0.85); } } t.disque(x + l / 2.0, y + h / 2.0, 0.35, [0.85, 0.68, 0.25], 1.0); }
         Usage::Chapelle => { let (cx, cy) = (x + l / 2.0, y + h / 2.0); t.rectangle(cx - 0.13, cy - 1.1, 0.26, 2.2, [0.90, 0.86, 0.70], 1.0); t.rectangle(cx - 0.7, cy - 0.5, 1.4, 0.26, [0.90, 0.86, 0.70], 1.0); }
         Usage::Manoir => for (tx, ty) in [(x, y), (x + l, y), (x, y + h), (x + l, y + h)] {
             t.disque(tx + 0.35, ty + 0.35, 2.1, [0.0; 3], 0.3);

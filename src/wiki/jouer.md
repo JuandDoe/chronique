@@ -100,6 +100,15 @@ Une guerre qui tourne mal finit devant une porte : des pieux autour du manoir, d
 - **Au manoir**, « monter sur les murs » : tenir avec eux, vider un ballot de grain dans leur cuisine, sortir de nuit brûler le bélier. Ou tirer soi-même le verrou, contre de l'or, et passer pour un parjure le reste de sa vie.
 - **L'assaut** se joue : tant que le mur tient, ce sont des pierres et des flèches ; ensuite, il y a un trou, et tout le monde y court. Deux assauts repoussés, et l'on plie les tentes.
 
+## Les foires
+
+Une fois l'an, à l'automne, un village tient sa foire. Elle dure une journée. On la crie le mois d'avant, et tout le monde vient : ceux qui t'aiment, et ceux qui t'ont juré quelque chose, même de très loin.
+
+- **La sciure** : trois adversaires, du moins fort au plus fort, deux chutes chacun. Regarde comment il se tient avant de bouger ; les malins mentent aussi avec les épaules.
+- **La course**, si tu as un cheval : quatre morceaux de piste, un souffle à ménager, et une botte à placer si personne ne regarde.
+- **Les étals** : une thériaque qui guérit, une cotte à moitié prix, quelque chose de joli à offrir. Pas tout, pas tous les ans.
+- **Les bourses** : la leur, avec un couteau dans la manche. La tienne, quand on te bouscule.
+
 ## Les voiles
 
 Certains étés, une corne sonne au bord du fleuve. Le bateau met moins d'une minute à toucher le quai. Tu peux rassembler ceux qui tiennent debout, dire au village de payer, filer dans les bois ou leur faire signe. Une chaîne en travers du fleuve les arrête une fois sur deux, pour toi et pour tous ceux d'amont.

@@ -34,7 +34,7 @@ impl Plan {
     pub(super) fn amenager(&mut self, k: usize) {
         let (usage, z, porte) = { let b = &self.batiments[k]; (b.usage, b.zone, b.porte) };
         let (w, h) = (z.l - 2, z.h - 2);
-        if usage == Usage::Camp || w < 3 || h < 3 { return; }
+        if matches!(usage, Usage::Camp | Usage::Foire) || w < 3 || h < 3 { return; }
         let seuil = (porte.0.clamp(z.x, z.x + z.l - 1), porte.1.clamp(z.y, z.y + z.h - 1));
         let (dx, dy) = (seuil.0 - porte.0, seuil.1 - porte.1);
         let (x0, y0) = (z.x + 1, z.y + 1);
@@ -80,7 +80,7 @@ impl Plan {
                 p.service = loc(t, fond - 2);
             }
             Usage::Grenier => { for b in 0..fond { v.extend([(0, b, Tonneau), (large - 1, b, Tonneau)]); } }
-            Usage::Camp => {}
+            Usage::Camp | Usage::Foire => {}
             Usage::Mine => {
                 for b in 1..fond { if b % 4 != 0 { v.extend([(0, b, Filon), (large - 1, b, Filon)]); } }
                 for b in (2..fond - 1).step_by(3) { v.extend([(3, b, Etai), (large - 4, b, Etai)]); }
