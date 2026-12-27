@@ -120,7 +120,7 @@ impl Bulle {
                 if n > 0 { butin.push(pieces(n)); }
             }
             Usage::Forge | Usage::Atelier => {
-                let o = if usage == Usage::Atelier { Objet::Armure(Armure::Cuir) } else { Objet::Arme(match self.alea.i32(0, 9) { 0 | 1 => Arme::Epee, 2..=5 => Arme::Marteau, _ => Arme::Couteau }) };
+                let o = if usage == Usage::Atelier { Objet::Armure(*self.alea.choix(&Morceau::TOUS), Armure::Cuir) } else { Objet::Arme(match self.alea.i32(0, 9) { 0 | 1 => Arme::Epee, 2..=5 => Arme::Marteau, _ => Arme::Couteau }) };
                 if self.ranger(o) { butin.push(o.nom().into()); }
             }
             _ => {}
@@ -149,11 +149,12 @@ impl Bulle {
 
     pub(super) fn choix_du_camp(&self) -> Vec<(String, i64, Offre)> {
         let (w, moi) = (&self.w, self.moi);
-        if self.hors.is_some() { return vec![("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser)]; }
+        if self.hors.is_some() { return [("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser)].into_iter().chain(self.choix_de_rapiecer()).collect(); }
         let mut v = vec![("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser), ("rester terrés un mois, le temps qu'on t'oublie".into(), 0, Offre::Terrer)];
         if w.personnes[moi].or > 0 { v.push((format!("enterrer ton or : {}", pieces(w.personnes[moi].or)), 0, Offre::Enterrer)); }
         if w.personnes[moi].cache > 0 { v.push((format!("déterrer ton or : {}", pieces(w.personnes[moi].cache)), 0, Offre::Deterrer)); }
         v.extend(self.choix_du_barrage());
+        v.extend(self.choix_de_rapiecer());
         if let Some((a, b)) = self.route.filter(|_| self.bande.len() < self.places()) {
             let connu = w.prix_de_sa_tete(moi) >= 30;
             let mut n = 0;

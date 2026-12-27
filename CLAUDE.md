@@ -42,6 +42,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/haut_siege.rs` | charges, arbitrages, otages |
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/sim/pays.rs` | ce qui change pour de bon (`Visage`, `Travaux`) : champs défrichés, ronces, bourgs, murs (`emmure()`), ponts, bois restants (`bois()`). `Plan::agrandir()` ajoute à la fin, dans l'ordre des années : rien de ce qui était là ne bouge |
 | `src/bulle/sauvage.rs`, `src/sim/sauvage.rs`, `jeu/src/lointain.rs` | hors des routes : le pays découpé en carrés (`Pan`, `nature()`, `merveille()`, calculés sans tirage), les endroits qu'on y trouve (`Trouvaille`), ceux qui s'y perdent (`Perdu`). Dans la bulle, `Bulle.hors` dit où l'on est ; `route` reste remplie avec les deux villages les plus proches, et `en_chemin()` dit si l'on est vraiment sur une route |
 | `src/bulle/destins.rs`, `src/sim/destins.rs` | reprendre la vie d'un habitant (`Destin`, `Sort`, `vie_libre()`), au départ (`Depart.qui`) ou à la mort (`Ordre::Incarner`) ; la page Destins |
 | `src/bulle/affaires.rs`, `src/sim/affaires.rs` | lettres, vengeances confiées, secrets, serments : la scène, et ce que la chronique en retient |
@@ -78,6 +79,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/duels.rs`, `src/sim/duels.rs` | le gant, le premier sang, la mort dans les règles ; les tournois (`Tournoi`), la triche, les paris |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |
+| `src/bulle/commandement.rs`, `src/sim/tactique.rs`, `jeu/src/fanions.rs` | les ordres : aux siens (`Consigne`), à une ligne (`Tactique`, `Rangs`) ; ce que choisit un meneur (`Plans`) et la défaite dont il se souvient (`Monde.revers`). À l'étroit (`a_l_etroit()`), on ne vient qu'un par un |
 | `src/bulle/animaux.rs`, `src/sim/animaux.rs`, `jeu/src/animaux.rs` | chevaux et chiens (`Animal`, `Bestiau`) : acheter, monter, charger, voler, veiller, suivre une piste |
 | `src/bulle/masques.rs`, `src/sim/masques.rs` | faux noms et couleurs d'emprunt (`Masque`, `dupe()`) : ce qu'on fait sous un masque reste au masque, tant que personne ne nous reconnaît |
 | `src/bulle/dettes.rs`, `src/sim/dettes.rs` | prêts, gages, recouvreurs, héritages (`Dette`, entre deux `Compte` : quelqu'un, ou une maison et celui qui la mène). Ce que doit le joueur se règle toujours dans une scène |
@@ -89,6 +91,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/tir.rs`, `src/sim/chasse.rs`, `jeu/src/tir.rs` | arcs, arbalètes, flèches ; le gibier, les braconniers, les chasses des nobles |
 | `src/bulle/ruines.rs`, `src/sim/ruines.rs` | forts, tertres et tombeaux à l'écart des routes (`ruine_sur()`), hameaux déserts ; les reliques : qui les porte et qui les a portées |
 | `src/sim/reliques.rs` | les lames qui ont un nom et les anneaux : forger, prendre, réclamer, vendre. La bulle en parle dans `src/bulle/ruines.rs` |
+| `src/bulle/harnois.rs`, `src/sim/forge.rs` | ce qu'on porte : dans la bulle, quatre pièces (`Harnois`, `Morceau`) et le fil de l'arme, qui s'usent (`encaisser()`, `emousser()`) et se réparent ; dans la chronique, une `Cotte` par combattant et les commandes en cours (`Facon`). Minerai et charbon du joueur : `Commerce` |
 | `src/bulle/don.rs` | le don vu de près : feu, soins, malédiction, leçons, folie |
 | `src/bulle/foyer.rs` | la maison, les champs, le mariage, les héritiers, le récit des vies jouées |
 | `src/bulle/hameau.rs`, `src/sim/hameau.rs` | fonder et bâtir un hameau, avec ou sans joueur ; ses habitants, ses récoltes, ses ennuis. Il coupe une route en deux (`etape()`) sans figurer parmi les `voisins` des villages |

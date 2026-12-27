@@ -22,6 +22,7 @@ mod feu;
 mod foires;
 mod fiancailles;
 pub(crate) mod fleuve;
+pub(crate) mod forge;
 mod foi;
 mod genese;
 pub(crate) mod hameau;
@@ -41,6 +42,7 @@ mod mine;
 mod murs;
 pub(crate) mod masques;
 pub(crate) mod peste;
+pub(crate) mod pays;
 mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
@@ -55,9 +57,11 @@ mod siege;
 mod moeurs;
 pub(crate) mod seigneurie;
 mod suites;
+mod tactique;
 mod vie;
 
 pub use bataille::{Champ, Motif};
+pub use tactique::Plans;
 pub use genese::creer;
 
 use crate::modele::*;
@@ -166,6 +170,7 @@ impl Monde {
         self.vie_des_projets();
         if self.date.rem_euclid(12) == 3 { self.essaimer(); }
         if self.date.rem_euclid(12) == 2 { self.repeupler(); }
+        self.vie_du_pays();
         self.vie_des_hameaux();
         self.vie_des_fiefs();
         self.regler_successions();
@@ -179,6 +184,7 @@ impl Monde {
         self.vie_des_chasseurs();
         self.vie_des_ruines();
         self.vie_des_reliques();
+        self.vie_de_la_forge();
         self.vie_des_animaux();
         self.vie_des_geoles();
         self.vie_des_masques();

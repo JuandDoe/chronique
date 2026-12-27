@@ -86,7 +86,7 @@ impl Monde {
         self.par_lieu.push(vec![]);
         self.lieux.push(Lieu {
             nom, terrain, x, y, voisins: vec![de, vers], proprietaire, fertilite, fertilite_base: fertilite, peuple: 1, grenier: 6, gibier: 40, or: 0,
-            mine: false, colere: 0, malheur: None, neige: None, matiere: Remise::neuve(1), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None,
+            mine: false, colere: 0, malheur: None, neige: None, matiere: Remise::neuve(1), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None, visage: Visage::default(),
         });
         let t = self.dire("hameau_fonde", Scene { a: Some(p), l: Some(l), mots: &[("m", tm(proprietaire))], ..Default::default() });
         let causes: Vec<Eid> = self.dernier_evt(p, Genre::Fondation).into_iter().collect();
@@ -159,7 +159,8 @@ impl Monde {
     pub(super) fn essaimer(&mut self) {
         let villages = self.lieux.iter().filter(|x| x.hameau.is_none()).count();
         for l in 0..self.lieux.len() {
-            let habites = (0..self.lieux.len()).filter(|&k| self.lieux[k].hameau.is_some() && !self.par_lieu[k].is_empty()).count();
+            // Un bourg n'est plus un hameau : il laisse la place au suivant.
+            let habites = (0..self.lieux.len()).filter(|&k| self.lieux[k].hameau.is_some() && self.lieux[k].visage.bourg.is_none() && !self.par_lieu[k].is_empty()).count();
             if habites >= villages / VILLAGES_PAR_HAMEAU { return; }
             if self.lieux[l].hameau.is_some() || self.par_lieu[l].len() < DEPEUPLE + 5 { continue; }
             let peine = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 36);
@@ -195,10 +196,11 @@ impl Monde {
         if self.captif(p).is_some() || self.par_lieu[l].is_empty() { return; }
         let h = self.lieux[l].hameau.as_ref().unwrap();
         let (village, t) = (h.entre.0, self.personnes[p].traits);
-        if h.chantiers.is_empty() && h.batis.len() < 18 && self.alea.pct(30) {
+        let maisons = if self.lieux[l].visage.bourg.is_some() { 9 } else { 5 };
+        if h.chantiers.is_empty() && h.batis.len() < 13 + maisons && self.alea.pct(30) {
             let h = self.lieux[l].hameau.as_ref().unwrap();
             let manque = [Edifice::Grenier, Edifice::Palissade, Edifice::Taverne, Edifice::Atelier, Edifice::Forge, Edifice::Chapelle].into_iter().find(|&e| h.compte(e) == 0);
-            let voulu = if h.compte(Edifice::Champ) == 0 || h.compte(Edifice::Champ) * 2 < self.bras(l) { Some(Edifice::Champ) } else if self.lits_libres(l) < 2 && h.compte(Edifice::Maison) < 5 { Some(Edifice::Maison) } else { manque };
+            let voulu = if h.compte(Edifice::Champ) == 0 || h.compte(Edifice::Champ) * 2 < self.bras(l) { Some(Edifice::Champ) } else if self.lits_libres(l) < 2 && h.compte(Edifice::Maison) < maisons { Some(Edifice::Maison) } else { manque };
             // Ce qui manque à la caisse, le maître le met de sa poche, s'il l'a.
             if let Some(e) = voulu {
                 let manque = e.prix() + 3 - self.lieux[l].or;
@@ -255,7 +257,8 @@ impl Monde {
     pub(super) fn moisson_du_hameau(&self, l: Lid) -> i64 {
         let x = &self.lieux[l];
         let Some(h) = &x.hameau else { return 0 };
-        h.compte(Edifice::Champ).min(self.bras(l).div_ceil(2)) as i64 * x.fertilite as i64 / 5 * (100 + self.savoir(self.ten(l).maitre, Savoir::Champs) as i64 * 3 / 10) / 100
+        // Un bourg a son marché : une partie du grain y vient sur des charrettes.
+        h.compte(Edifice::Champ).min(self.bras(l).div_ceil(2)) as i64 * x.fertilite as i64 / if x.visage.bourg.is_some() { 3 } else { 5 } * (100 + self.savoir(self.ten(l).maitre, Savoir::Champs) as i64 * 3 / 10) / 100
     }
 
     /// Avant l'hiver : le grain en trop part au village, et l'on compte ce qu'ont laissé les voyageurs et les clients.

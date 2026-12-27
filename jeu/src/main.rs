@@ -12,6 +12,7 @@ mod foire;
 mod guilde;
 mod lointain;
 mod mer;
+mod fanions;
 mod murs;
 mod tir;
 mod verre;
@@ -122,7 +123,7 @@ struct Presents(HashMap<Pid, Entity>);
 struct Silhouette { qui: Pid, avant: Vec2, apres: Vec2 }
 /// Les morceaux d'une silhouette qui bougent ou apparaissent quand on se bat.
 #[derive(Component, Clone, Copy, PartialEq)]
-enum Piece { Tete, Coiffe, Jambes, Poing, Arme, Garde, Arc, Crosse, Seau, Douleur }
+enum Piece { Tete, Coiffe, Casque, Jambes, Jambieres, Poing, Arme, Garde, Arc, Crosse, Seau, Douleur }
 /// Un chiffre qui monte au-dessus d'un coup, et le temps qu'il lui reste.
 #[derive(Component)]
 struct Chiffre(f32);
@@ -181,10 +182,10 @@ fn main() {
         .init_resource::<Presents>()
         .init_resource::<Survol>()
         .init_resource::<Relief>()
-        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
+        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, fanions::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
         .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
-            enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
+            fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);
     if o.pixel { jeu.add_plugins(pixel::Pixel); }

@@ -181,7 +181,11 @@ impl Monde {
         let (a, chef) = (nous[0], gens[0]);
         let e = self.agresser(a, chef);
         let force = |w: &Monde, v: &[Pid]| v.iter().map(|&p| 20 + w.vigueur(p)).sum::<i32>();
-        let (x, y) = (force(self, nous) * self.alea.i32(90, 170), force(self, &gens) * self.alea.i32(75, 125));
+        // Un mot crié à temps vaut un homme de plus, des deux côtés.
+        let cris = [a, chef].map(|p| self.crier_aux_siens(p));
+        let cri = |k: usize| if cris[k].is_some() { 20 } else { 0 };
+        let (x, y) = (force(self, nous) * (self.alea.i32(90, 170) + cri(0)), force(self, &gens) * (self.alea.i32(75, 125) + cri(1)));
+        if let Some(cle) = cris[(x < y) as usize] { let (g, p) = if x >= y { (a, chef) } else { (chef, a) }; self.completer_rixe(e, cle, g, p); }
         if x >= y {
             for &g in &gens {
                 if self.alea.pct(28) { self.tuer_en_rixe(a, g, e, false, &[]); } else if self.alea.pct(50) { let m = self.lieux[l].proprietaire; self.arreter(g, m, Some(e)); }
@@ -192,6 +196,9 @@ impl Monde {
             self.nettoyer_la_route(a, l, vers, e);
             return true;
         }
+        // Le meneur qui voit que c'est perdu, et qui le dit, ramène tout le monde.
+        let t = self.personnes[a].traits;
+        if self.alea.pct((t.ruse + t.compassion) / 4) { self.completer_rixe(e, "cri_repli", a, chef); for &q in &nous[1..] { self.retenir(q, a, 12, e, "un ordre donné à temps".into()); } return false; }
         self.completer_rixe(e, "rixe_chute", chef, a);
         for &q in &nous[1..] { if self.personnes[q].traits.courage < 65 && self.alea.pct(50) { self.abandonner(q, a, l); } }
         if self.alea.pct(35) { self.tuer_en_rixe(chef, a, e, false, &[]); for &q in &nous[1..] { self.pleurer_un_compagnon(a, q, &[]); } } else { self.apres_les_coups(chef, a, l, e); }

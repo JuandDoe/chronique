@@ -79,8 +79,15 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
                 // À l'encre, ce qu'on a vu ; au crayon, ce qu'on nous a dit.
                 c.spawn((rond(v, 13.0 * k), BackgroundColor(if r.vu { Color::srgb(0.20, 0.14, 0.09) } else { Color::srgba(0.35, 0.28, 0.20, 0.45) })));
                 c.spawn((rond(v, 10.5 * k), BackgroundColor(if r.vu { f.maisons[r.maitre] } else { f.maisons[r.maitre].mix(&Color::srgb(0.83, 0.76, 0.61), 0.62) })));
+                // Ce qu'on y a vu de ses yeux, ce jour-là : le marché, les murs.
+                let alors = |e: Option<usize>| r.vu && e.is_some_and(|e| b.w.evts[e].date <= r.date);
+                if alors(b.w.emmure(l)) { c.spawn((Node { border: UiRect::all(px(3)), ..rond(v, 13.0 * k + 5.0) }, BorderColor::all(Color::srgb(0.36, 0.33, 0.31)))); }
+                if alors(x.visage.bourg) { for (dx, dy) in [(-13.0, -13.0), (13.0, -13.0), (0.0, -18.0)] {
+                    c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x + dx - 4.0), top: px(v.y + dy - 4.0), width: px(8), height: px(8), ..default() }, BackgroundColor(Color::srgb(0.36, 0.17, 0.11))));
+                } }
                 let vieux = (b.w.date - r.date) / 12;
                 let terrain = match x.terrain { Terrain::Plaine => "plaine", Terrain::Vallee => "vallée", Terrain::Cote => "côte", Terrain::Montagne => "montagne", Terrain::Foret => "forêt" };
+                let terrain = if alors(x.visage.bourg) { "bourg" } else { terrain };
                 c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x - 80.0), top: px(if x.hameau.is_some() { v.y - 30.0 } else { v.y + 13.0 }), width: px(160), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() },
                     children![(Text::new(if r.vu { x.nom.clone() } else { format!("{} ?", x.nom) }), lettre(16.0), encre(if r.vu { 1.0 } else { 0.55 })),
                         (Text::new(if !r.vu { "on m'a dit".into() } else if vieux >= 2 { format!("vu en {}", an(r.date)) } else if x.hameau.is_some() { String::new() } else { terrain.to_string() }), lettre(11.0), encre(0.7))]));

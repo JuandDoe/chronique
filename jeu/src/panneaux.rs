@@ -9,7 +9,7 @@ Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
 F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   Y : l'arc au dos, ou en main.   B : panser.   E : fouiller, ou équiper un des tiens.
 Q : choisir où frapper.   Z : appuyer le prochain coup.   Maj : un pas en arrière.   Ctrl : bousculer.   I : charger un blessé sur ton dos, ou le poser ; sans blessé à portée, ce que tu as entendu sur les morts.
 En plein combat, un clic droit tout près change de place sans rompre.
-K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
+K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : crier un ordre aux tiens, ou à la ligne que tu mènes.
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
 N : la terre. Au bord d'une route, un hameau ou un camp ; hors des routes, grimper ou camper ; chez toi, bâtir ou gouverner ; ailleurs, prendre.
 U : monter à cheval, ou en descendre. De loin, tu siffles le tien ; près de celui d'un autre, tu le voles.
@@ -54,6 +54,8 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
                         "mal en point"
                     } else if c.en_combat() {
                         "se bat"
+                    } else if let Some(t) = b.consigne(q) {
+                        t
                     } else if b.faim(q) > 0 {
                         "a faim"
                     } else if b.tiennent.contains(&q) {

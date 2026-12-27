@@ -16,11 +16,11 @@ impl Bulle {
     /// Les dégâts de p, l'arme à la main.
     pub(super) fn mordant(&self, p: Pid, a: Arme) -> (i32, i32) {
         let (min, max, ..) = a.coup();
-        let n = if a == Arme::Epee && self.w.relique_de(p, Chose::Lame).is_some() { FIL } else { 0 };
+        let n = if a == Arme::Epee && self.w.relique_de(p, Chose::Lame).is_some_and(|r| self.w.reliques[r].brisee.is_none()) { FIL } else { 0 };
         (min + n, max + n)
     }
     pub(super) fn nom_de_l_arme(&self, p: Pid, a: Arme) -> String {
-        match self.w.relique_de(p, Chose::Lame).filter(|_| a == Arme::Epee) { Some(r) => self.w.nom_de_relique(r), None => a.nom().into() }
+        match self.w.relique_de(p, Chose::Lame).filter(|&r| a == Arme::Epee && self.w.reliques[r].brisee.is_none()) { Some(r) => self.w.nom_de_relique(r), None => a.nom().into() }
     }
 
     /// En arrivant sur la route : on devine des murs, si l'on regarde.
@@ -95,7 +95,7 @@ impl Bulle {
     /// Ceux des nôtres à qui une lame est revenue la portent.
     pub(super) fn ceindre_les_lames(&mut self) {
         for p in self.les_miens() {
-            if self.w.relique_de(p, Chose::Lame).is_none() { continue; }
+            if self.w.relique_de(p, Chose::Lame).is_none_or(|r| self.w.reliques[r].brisee.is_some()) { continue; }
             let Some(i) = self.indice(p) else { continue };
             if self.corps[i].arme != Arme::Epee { let a = std::mem::replace(&mut self.corps[i].arme, Arme::Epee); if p == self.moi { self.ranger(Objet::Arme(a)); } }
         }

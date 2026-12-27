@@ -14,7 +14,7 @@ impl Jet {
 
 impl Monde {
     /// Ce que les bois de l nourrissent au mieux.
-    pub(crate) fn gibier_plein(&self, l: Lid) -> i32 { match self.lieux[l].terrain { Terrain::Foret => PLEIN, Terrain::Montagne => 70, Terrain::Vallee => 45, _ => 25 } }
+    pub(crate) fn gibier_plein(&self, l: Lid) -> i32 { (40 + self.bois(l) * 60 / 100) * match self.lieux[l].terrain { Terrain::Foret => PLEIN, Terrain::Montagne => 70, Terrain::Vallee => 45, _ => 25 } / 100 }
     fn archer(&self, p: Pid) -> bool { self.personnes[p].jet != Jet::Rien }
     /// Chasser ici est-il permis à p ? Les bois sont au seigneur, à ceux de sa maison et à qui l'a juré.
     pub(crate) fn peut_chasser(&self, p: Pid, l: Lid) -> bool {

@@ -10,8 +10,7 @@ impl Objet {
             Objet::Arme(Arme::Couteau) => Some((Denree::Fer, 5)),
             Objet::Arme(Arme::Marteau) | Objet::Jet(Jet::Arbalete) => Some((Denree::Fer, 10)),
             Objet::Arme(Arme::Epee) => Some((Denree::Fer, 20)),
-            Objet::Armure(Armure::Mailles) => Some((Denree::Fer, 40)),
-            Objet::Armure(Armure::Cuir) => Some((Denree::Fourrures, 15)),
+            Objet::Armure(m, a) if a != Armure::Rien => Some((if a == Armure::Mailles { Denree::Fer } else { Denree::Fourrures }, m.matiere(a))),
             Objet::Manteau => Some((Denree::Fourrures, 10)),
             _ => None,
         }

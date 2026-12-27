@@ -178,6 +178,21 @@ pub fn echelle() -> Glaise {
     g
 }
 
+/// Un bâton planté, un chiffon qui tire vers la droite, plus passé au milieu.
+pub fn fanion(notre: bool) -> Glaise {
+    let mut g = Glaise::default();
+    let c = if notre { rvb(0xe0a83c) } else { ROUILLE };
+    for k in 0..5 { let a = k as f32 / 5.0 * TAU; g.boite(Vec3::new(a.cos() * 0.17, 0.05, a.sin() * 0.17), Vec3::new(0.16, 0.12, 0.16), SOMBRE); }
+    g.fut(Vec3::ZERO, 0.07, 0.055, 2.5, 5, CLAIR);
+    let bord = |t: f32| (Vec3::new(0.05 + 1.15 * t, 2.42 - 0.18 * t, 0.10 * (t * 5.0).sin()), Vec3::new(0.05 + 1.15 * t, 1.62 + 0.42 * t, 0.10 * (t * 5.0).sin()));
+    for k in 0..4 {
+        let ((a, b), (d, e), t) = (bord(k as f32 / 4.0), bord((k + 1) as f32 / 4.0), eclairer(c, [1.0, 0.82, 0.94, 0.76][k]));
+        g.quad(b, e, d, a, t);
+        g.quad(a, d, e, b, eclairer(t, 0.8));
+    }
+    g
+}
+
 /// Un éclat tombé là : froid, et jamais éteint.
 pub fn eclat() -> Glaise {
     let mut g = Glaise::default();
@@ -405,4 +420,61 @@ pub fn endroit(n: usize) -> Glaise {
         _ => {}
     }
     g
+}
+
+/// Une case de mur : de la pierre en assises, un chemin de ronde, des créneaux. Près d'une ouverture, une tour.
+pub fn rempart(g: &mut Glaise, plan: &Plan, x: i32, y: i32, neige: bool) {
+    let tour = crate::peinture::tour(plan, x, y);
+    let (h, large) = if tour { (3.7, 1.16) } else { (2.3, 1.0) };
+    let m = decor::lieu(x as f32 + 0.5, y as f32 + 0.5);
+    let gris = [rvb(0x5a565d), rvb(0x6b676d), rvb(0x7d797e)];
+    // Le pied est plus large, et chaque assise a son gris.
+    g.boite(m + Vec3::Y * 0.2, Vec3::new(large + 0.14, 0.4, large + 0.14), eclairer(gris[0], 0.8));
+    let n = if tour { 6 } else { 4 };
+    let pas = (h - 0.4) / n as f32;
+    for k in 0..n { g.boite(m + Vec3::Y * (0.4 + pas * (k as f32 + 0.5)), Vec3::new(large - 0.02 * (k % 2) as f32, pas, large - 0.02 * (k % 2) as f32), eclairer(gris[(sort(x, y, k + 80) * 2.99) as usize], 0.9 + 0.2 * sort(y, x, k + 80))); }
+    let haut = if neige { rvb(0xdfe6ef) } else { rvb(0x8f8a8c) };
+    for (a, b) in [(-0.33, -0.33), (0.33, 0.33), (-0.33, 0.33), (0.33, -0.33)] { if tour || (a > 0.0) == (b > 0.0) { g.boite(m + Vec3::new(a * large, h + 0.2, b * large), Vec3::new(0.34, 0.4, 0.34), haut); } }
+}
+
+/// Une case de pont : le tablier, sa pile dans l'eau, et un parapet du côté du vide.
+pub fn arche(g: &mut Glaise, plan: &Plan, x: i32, y: i32) {
+    let m = decor::lieu(x as f32 + 0.5, y as f32 + 0.5);
+    for k in 0..2 { for a in 0..2 {
+        let e = Vec3::new(a as f32 * 0.5 - 0.25, 0.02, k as f32 * 0.5 - 0.25);
+        g.boite(m + e, Vec3::new(0.49, 0.16, 0.49), eclairer(rvb(0x79757a), 0.85 + 0.3 * sort(x * 2 + a, y * 2 + k, 90)));
+    } }
+    if (x + y) % 4 == 0 { g.fut(m - Vec3::Y * 1.2, 0.55, 0.50, 1.2, 8, rvb(0x55515a)); }
+    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        if plan.sol((x + dx, y + dy)) != Sol::Eau { continue; }
+        let t = if dx != 0 { Vec3::new(0.22, 0.62, 1.02) } else { Vec3::new(1.02, 0.62, 0.22) };
+        g.boite(m + Vec3::new(dx as f32 * 0.42, 0.36, dy as f32 * 0.42), t, eclairer(rvb(0x8a868a), 0.9 + 0.2 * sort(x, y, 95)));
+    }
+}
+
+/// Un champ rendu : des arceaux épineux, des feuilles sombres, quelques mûres.
+pub fn ronces(g: &mut Glaise, x: i32, y: i32, neige: bool) {
+    if sort(x, y, 97) < 0.22 { return; }
+    for k in 0..3 {
+        let s = |n: i32| sort(x * 3 + k, y, n + 100);
+        let p = decor::lieu(x as f32 + s(0), y as f32 + s(1));
+        let (r, h) = (0.28 + 0.26 * s(2), 0.30 + 0.42 * s(3));
+        g.boule(p + Vec3::Y * h * 0.5, Vec3::new(r, h * 0.62, r), eclairer([rvb(0x2b3420), rvb(0x3a4527), rvb(0x4c5530)][(s(4) * 2.99) as usize], 0.9));
+        if neige { g.boite(p + Vec3::Y * h * 1.08, Vec3::new(r, 0.06, r), rvb(0xdfe6ef)); } else if s(5) > 0.72 { g.boite(p + Vec3::new(r * 0.5, h * 0.9, r * 0.5), Vec3::splat(0.12), rvb(0x7a2440)); }
+        // Une tige qui passe par-dessus les autres.
+        let a = s(6) * TAU;
+        sous(g, p, Quat::from_rotation_y(a), |g| for n in 0..4 {
+            let t = n as f32 / 4.0;
+            g.boite(Vec3::new(0.0, h * (0.7 + 1.1 * t * (1.0 - t) * 2.0), t * 1.1), Vec3::new(0.05, 0.05, 0.32), rvb(0x5b3f30));
+        });
+    }
+}
+
+/// Ce qui reste d'un arbre : le pied, le bois clair, un copeau.
+pub fn souche(g: &mut Glaise, x: i32, y: i32, neige: bool) {
+    let p = decor::lieu(x as f32 + 0.5, y as f32 + 0.5);
+    let h = 0.28 + 0.16 * sort(x, y, 120);
+    g.fut(p, 0.40, 0.30, h, 7, rvb(0x4d3122));
+    g.fut(p + Vec3::Y * h, 0.29, 0.27, 0.04, 7, if neige { rvb(0xdfe6ef) } else { rvb(0xb98d5a) });
+    g.boite(p + Vec3::new(0.45, 0.06, 0.3), Vec3::new(0.22, 0.08, 0.12), rvb(0xa97f4b));
 }

@@ -222,7 +222,7 @@ impl Bulle {
             return;
         }
         let m = self.membre_au_hasard();
-        let n = self.alea.i32(min, max) * self.corps[j].armure.reste() / 100;
+        let n = self.alea.i32(min, max); let n = self.encaisser(j, m, n, false);
         let (espece, meute, id) = (self.betes[k].espece, self.betes[k].meute, self.betes[k].id);
         self.mordre(j, m, n.max(1), (espece, meute));
         // Mordu, on se retourne, sauf si l'on a mieux à faire.

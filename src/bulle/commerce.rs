@@ -13,16 +13,19 @@ const LONGE: usize = 14;
 pub struct Commerce {
     pub cargaison: BTreeMap<Denree, i64>,
     pub mule: bool,
+    /// Ce qu'on a tiré soi-même de la montagne et des bois, en ballots.
+    pub minerai: i64,
+    pub charbon: i64,
     trace: VecDeque<(i32, i32)>,
     /// Ce qu'on a vendu, moins ce qu'on a acheté, il y a peu.
     ventes: BTreeMap<(Lid, Denree), i64>,
 }
 
 impl Commerce {
-    pub fn charge(&self) -> i64 { self.cargaison.values().sum() }
+    pub fn charge(&self) -> i64 { self.cargaison.values().sum::<i64>() + self.minerai + self.charbon }
     /// Où dessiner la mule.
     pub fn ou_est_la_mule(&self) -> Option<(i32, i32)> { self.trace.front().copied().filter(|_| self.mule) }
-    pub(super) fn perdre(&mut self) { self.cargaison.clear(); self.mule = false; }
+    pub(super) fn perdre(&mut self) { self.cargaison.clear(); (self.mule, self.minerai, self.charbon) = (false, 0, 0); }
 }
 
 impl Bulle {

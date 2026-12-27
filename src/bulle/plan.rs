@@ -24,12 +24,18 @@ pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits, Chantier,
     /// Des planches au-dessus de l'eau.
     Ponton,
     /// Ce qui reste de la terre quand un mage l'a brûlée.
-    Verre }
+    Verre,
+    /// Un champ que personne ne retourne plus.
+    Ronces,
+    /// Le mur d'un bourg.
+    Rempart,
+    /// De la pierre au-dessus de l'eau. Aucune crue ne l'emporte.
+    Pont }
 
 impl Sol {
-    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits | Sol::Pieux | Sol::Meuble | Sol::Grille | Sol::Eau) }
+    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits | Sol::Pieux | Sol::Meuble | Sol::Grille | Sol::Eau | Sol::Rempart) }
     /// On suit les chemins, et on évite de piétiner les semis.
-    fn peine(self) -> i32 { match self { Sol::Chemin | Sol::Place | Sol::Ponton => 10, Sol::Champ => 20, Sol::Gue => 30, _ => 15 } }
+    fn peine(self) -> i32 { match self { Sol::Chemin | Sol::Place | Sol::Ponton | Sol::Pont => 10, Sol::Champ => 20, Sol::Gue => 30, Sol::Ronces => 40, _ => 15 } }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -88,6 +94,9 @@ pub struct Plan {
     pub curieux: Option<Case>,
     pub restes: Option<Case>,
     pub marais: bool,
+    /// Les champs que les ronces ont pris, et ce qui reste des arbres qu'on a abattus.
+    pub ronces: Vec<Zone>,
+    pub souches: Vec<Case>,
     /// Quand un fleuve coupe le plan : ce qu'on atteint à pied. On ne bâtit pas ailleurs.
     rive: Vec<bool>,
 }
@@ -118,26 +127,108 @@ impl Plan {
         }
         // Chaque porte use son chemin jusqu'à la place.
         for i in 0..p.batiments.len() { p.tracer(p.batiments[i].porte); }
-        for _ in 0..4 {
-            let (l, h) = (a.i32(16, 24), a.i32(12, 18));
-            let Some(z) = p.chercher(&mut a, l, h, 26, 1) else { continue };
-            for c in z.cases() { p.poser(c, Sol::Champ); }
-            let coin = [(z.x - 1, z.y + z.h / 2), (z.x + z.l, z.y + z.h / 2), (z.x + z.l / 2, z.y - 1), (z.x + z.l / 2, z.y + z.h)]
-                .into_iter().min_by_key(|&c| eloignement(c, CENTRE)).unwrap();
-            p.tracer(coin);
-            p.champs.push(z);
-        }
+        for _ in 0..4 { p.labourer(&mut a); }
         if let Some(c) = berge { p.amarrer(c); }
         // Le seigneur d'un village s'y fait bâtir un toit, sans déplacer ceux des autres.
         if (apres || w.lieux[l].fief().is_some()) && !siege {
             let mut b = Alea::new(w.cfg.graine ^ (l as u64 + 77));
             if let Some(zone) = p.chercher(&mut b, 18, 12, 30, 2) { p.batir(Usage::Manoir, zone); p.tracer(p.batiments[p.batiments.len() - 1].porte); }
         }
+        p.agrandir(w, l);
+        if let Some(c) = berge.filter(|_| w.lieux[l].visage.pont.is_some()) { p.jeter_un_pont(c); }
         p.planter(&mut a, w.lieux[l].terrain);
+        p.eclaircir(w.bois(l));
+        if let Some(m) = w.lieux[l].visage.murs { p.emmurer(m.pans); }
         if w.siege_devant(l).is_some() { p.palissader(); }
         if w.foire_ici(l) { p.batir(Usage::Foire, Zone { x: cx + 3, y: cy - PLACE + 1, l: 5, h: 4 }); }
         if w.crue_ici(l).is_some() { p.inonder(); }
         p
+    }
+
+    // ---------- Ce que les années ont changé ----------
+
+    fn labourer(&mut self, a: &mut Alea) {
+        let (l, h) = (a.i32(16, 24), a.i32(12, 18));
+        let Some(z) = self.chercher(a, l, h, 26, 1) else { return };
+        for c in z.cases() { self.poser(c, Sol::Champ); }
+        let coin = [(z.x - 1, z.y + z.h / 2), (z.x + z.l, z.y + z.h / 2), (z.x + z.l / 2, z.y - 1), (z.x + z.l / 2, z.y + z.h)]
+            .into_iter().min_by_key(|&c| eloignement(c, CENTRE)).unwrap();
+        self.tracer(coin);
+        self.champs.push(z);
+    }
+
+    /// Les champs gagnés et les toits du bourg, dans l'ordre où ils sont venus : rien de ce qui était là ne bouge.
+    fn agrandir(&mut self, w: &Monde, l: Lid) {
+        let v = &w.lieux[l].visage;
+        let mut faits: Vec<(usize, u64)> = v.defriches.iter().enumerate().map(|(k, &e)| (e, k as u64 + 1)).chain(v.bourg.map(|e| (e, 0))).collect();
+        faits.sort_unstable();
+        for (_, k) in faits {
+            let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ ((l as u64 + 1) << 24) ^ (k + 0x5EA));
+            if k > 0 { self.labourer(&mut a); continue; }
+            for _ in 0..7 {
+                let (l, h) = (a.i32(6, 8), a.i32(5, 7));
+                if let Some(z) = self.chercher(&mut a, l, h, 12, 2) { self.batir(Usage::Logis, z); self.tracer(self.batiments[self.batiments.len() - 1].porte); }
+            }
+        }
+        // Le dernier labouré est le premier perdu. Il reste toujours un champ.
+        for _ in 0..v.ronces.len().min(self.champs.len().saturating_sub(1)) {
+            let z = self.champs.pop().unwrap();
+            for c in z.cases() { if self.sol(c) == Sol::Champ { self.poser(c, Sol::Ronces); } }
+            self.ronces.push(z);
+        }
+    }
+
+    /// Des arbres en moins, par coupes, et des souches à leur place.
+    fn eclaircir(&mut self, bois: i32) {
+        if bois >= 100 { return; }
+        let de = |x: i32, y: i32| ((x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77)).wrapping_mul(0xC2B2_AE3D) >> 16;
+        for k in 0..COTE * COTE {
+            let c = (k % COTE, k / COTE);
+            if self.sol(c) != Sol::Arbre || (de(c.0 / 6 + 7, c.1 / 6 + 3) % 80 + de(c.0, c.1) % 20) as i32 <= bois { continue; }
+            self.poser(c, Sol::Herbe);
+            if de(c.1, c.0).is_multiple_of(3) { self.souches.push(c); }
+        }
+    }
+
+    /// Un mur autour des maisons, ouvert là où passe un chemin. Tant de pans sur quatre sont debout.
+    fn emmurer(&mut self, pans: i32) {
+        let mut coins: Vec<Case> = vec![];
+        let proches = self.batiments.iter().filter(|b| !matches!(b.usage, Usage::Port | Usage::Mine) && eloignement((b.zone.x + b.zone.l / 2, b.zone.y + b.zone.h / 2), CENTRE) <= 34).map(|b| b.zone.large(4));
+        for z in proches.chain([self.place.large(7)]) { coins.extend([(z.x, z.y), (z.x + z.l - 1, z.y), (z.x, z.y + z.h - 1), (z.x + z.l - 1, z.y + z.h - 1)]); }
+        let tour = pourtour(coins);
+        let seuils: Vec<Case> = self.batiments.iter().map(|b| b.porte).collect();
+        let avant = self.sols.clone();
+        // On aime mieux couper un champ en deux que laisser un trou. Sauf si l'on n'y va plus.
+        for champs in [true, false] {
+            let pose: Vec<Case> = tour[..tour.len() * pans as usize / 4].iter().copied().filter(|&c| self.dedans(c) && self.dans(c).is_none() && !seuils.contains(&c)
+                && (matches!(self.sol(c), Sol::Herbe | Sol::Arbre | Sol::Rocher | Sol::Ronces) || champs && self.sol(c) == Sol::Champ)).collect();
+            for &c in &pose { for k in point(c).large(1).cases() { self.degager(k); } }
+            for &c in &pose { self.poser(c, Sol::Rempart); }
+            let au_quai = self.quai.is_none_or(|q| self.chemin(q.0, (CENTRE.0, CENTRE.1 + 1)).is_some());
+            if au_quai && self.ouvert() { self.souches.retain(|&c| !pose.contains(&c)); return; }
+            self.sols.clone_from(&avant);
+        }
+    }
+
+    /// Trois arches, à côté du quai, vers l'autre rive. Si une route passait déjà sur des planches, c'est elle qu'on refait en pierre.
+    fn jeter_un_pont(&mut self, berge: Case) {
+        let Some((quai, (dx, dy))) = self.quai else { return };
+        let (cx, cy) = CENTRE;
+        let en_route = |c: Case| self.sorties.iter().any(|s| if s.1.1 == cy { (c.1 - cy).abs() <= 1 && (c.0 - cx) * (s.1.0 - cx) > 0 } else { (c.0 - cx).abs() <= 1 && (c.1 - cy) * (s.1.1 - cy) > 0 });
+        let planches: Vec<Case> = (0..COTE * COTE).map(|k| (k % COTE, k / COTE)).filter(|&c| self.sol(c) == Sol::Ponton && en_route(c)).collect();
+        if !planches.is_empty() { for c in planches { self.poser(c, Sol::Pont); } return; }
+        let vu = self.atteint((CENTRE.0, CENTRE.1 + 1));
+        for n in [9, -9, 13, -13, 18, -18, 24, -24] {
+            let mut c = (berge.0 - n * dy, berge.1 + n * dx);
+            while self.sol(c) == Sol::Eau { c = (c.0 - dx, c.1 - dy); }
+            for _ in 0..12 { if self.sol((c.0 + dx, c.1 + dy)) != Sol::Eau { c = (c.0 + dx, c.1 + dy); } }
+            let traverse: Vec<Case> = (1..26).map(|k| (c.0 + k * dx, c.1 + k * dy)).take_while(|&k| self.dedans(k) && self.sol(k) == Sol::Eau).collect();
+            let fin = (c.0 + (traverse.len() as i32 + 1) * dx, c.1 + (traverse.len() as i32 + 1) * dy);
+            if traverse.is_empty() || !self.dedans(fin) || !vu[(c.1.clamp(0, COTE - 1) * COTE + c.0.clamp(0, COTE - 1)) as usize] || !self.dedans(c) || self.dans(c).is_some() || traverse.iter().any(|&k| eloignement(k, quai) < 5) { continue; }
+            for k in traverse.into_iter().chain([c, fin]) { for q in point(k).large(1).cases() { if self.sol(q) == Sol::Eau { self.poser(q, Sol::Pont); } } }
+            self.tracer(c);
+            return;
+        }
     }
 
     /// Des pieux autour du manoir, aussi larges que le permettent les voisins, et des tentes en face. Le village reste ouvert.
@@ -151,7 +242,7 @@ impl Plan {
         let seuils: Vec<Case> = self.batiments.iter().enumerate().filter(|x| x.0 != k).map(|x| x.1.porte).collect();
         let routes: Vec<Case> = self.sorties.iter().map(|s| s.1).collect();
         let en_route = |c: Case| routes.iter().any(|&(x, y)| if y == CENTRE.1 { (c.1 - y).abs() <= 1 && (c.0 - CENTRE.0) * (x - CENTRE.0) >= 0 } else { (c.0 - x).abs() <= 1 && (c.1 - CENTRE.1) * (y - CENTRE.1) >= 0 });
-        let libre = |p: &Plan, c: Case| p.dedans(c) && p.dans(c).is_none() && !matches!(p.sol(c), Sol::Place | Sol::Eau | Sol::Ponton | Sol::Mur) && !en_route(c) && !murs.iter().any(|m| m.contient(c)) && !seuils.iter().any(|&s| eloignement(s, c) <= 1);
+        let libre = |p: &Plan, c: Case| p.dedans(c) && p.dans(c).is_none() && !matches!(p.sol(c), Sol::Place | Sol::Eau | Sol::Ponton | Sol::Mur | Sol::Pont | Sol::Rempart) && !en_route(c) && !murs.iter().any(|m| m.contient(c)) && !seuils.iter().any(|&s| eloignement(s, c) <= 1);
         for n in (2..=6).rev() {
             let tout: Vec<Case> = z.large(n).cases().filter(|&c| !z.contient(c) && libre(self, c)).collect();
             let mut la = vec![false; self.sols.len()];
@@ -205,7 +296,7 @@ impl Plan {
 
     fn nu(place: Zone) -> Plan {
         Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize],
-            batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, enceinte: None, eclats: vec![], curieux: None, restes: None, marais: false, rive: vec![] }
+            batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, enceinte: None, eclats: vec![], curieux: None, restes: None, marais: false, ronces: vec![], souches: vec![], rive: vec![] }
     }
 
     /// Les grands chemins, du milieu jusqu'aux bords.
@@ -303,7 +394,7 @@ impl Plan {
         for b in finis {
             let usage = match b.quoi {
                 Edifice::Champ => { let z = Zone::de(b); for c in z.cases() { p.poser(c, Sol::Champ); } p.champs.push(z); continue }
-                Edifice::Palissade => { for c in point(CENTRE).large(ENCLOS).cases() { if eloignement(c, CENTRE) == ENCLOS && p.sol(c) != Sol::Chemin { p.poser(c, Sol::Pieux); } } continue }
+                Edifice::Palissade => { for c in point(CENTRE).large(ENCLOS).cases() { if eloignement(c, CENTRE) == ENCLOS && p.sol(c) != Sol::Chemin { p.poser(c, if w.emmure(l).is_some() { Sol::Rempart } else { Sol::Pieux }); } } continue }
                 Edifice::Maison => Usage::Logis, Edifice::Grenier => Usage::Grenier, Edifice::Forge => Usage::Forge, Edifice::Atelier => Usage::Atelier, Edifice::Taverne => Usage::Taverne, Edifice::Chapelle => Usage::Chapelle,
             };
             p.batir(usage, Zone::de(b));
@@ -461,6 +552,7 @@ impl Plan {
             for t in 0..COTE { let e = s * (40 + (4.0 * ((t + u) as f32 / v as f32).sin()) as i32); for d in -5..=5 { p.poser(case(t, e + d), Sol::Eau); } }
         }
         for t in [w.lieux[l].terrain, w.lieux[m].terrain] { p.planter(&mut a, t); }
+        p.eclaircir((w.bois(l) + w.bois(m)) / 2);
         p
     }
 
@@ -596,6 +688,28 @@ impl Plan {
     }
 }
 
+/// Le tour le plus court qui enferme tous ces points, case par case.
+fn pourtour(mut v: Vec<Case>) -> Vec<Case> {
+    v.sort_unstable();
+    v.dedup();
+    let cote = |o: Case, a: Case, b: Case| (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0);
+    let demi = |v: &mut dyn Iterator<Item = Case>| { let mut h: Vec<Case> = vec![]; for p in v { while h.len() > 1 && cote(h[h.len() - 2], h[h.len() - 1], p) <= 0 { h.pop(); } h.push(p); } h.pop(); h };
+    let mut h = demi(&mut v.iter().copied());
+    h.extend(demi(&mut v.iter().rev().copied()));
+    let mut tour = vec![];
+    for (k, &a) in h.iter().enumerate() {
+        let b = h[(k + 1) % h.len()];
+        let mut c = a;
+        // De côté ou de haut en bas, jamais en biais : un mur n'a pas de fente.
+        while c != b {
+            tour.push(c);
+            let (dx, dy) = ((b.0 - c.0).signum(), (b.1 - c.1).signum());
+            let en_large = (cote(a, b, (c.0 + dx, c.1)).abs(), 0) < (cote(a, b, (c.0, c.1 + dy)).abs(), (dx != 0) as i32);
+            c = if dy == 0 || dx != 0 && en_large { (c.0 + dx, c.1) } else { (c.0, c.1 + dy) };
+        }
+    }
+    tour
+}
 fn point((x, y): Case) -> Zone { Zone { x, y, l: 1, h: 1 } }
 pub fn carre(a: Case, b: Case) -> i32 { (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2) }
 fn eloignement(a: Case, b: Case) -> i32 { (a.0 - b.0).abs().max((a.1 - b.1).abs()) }

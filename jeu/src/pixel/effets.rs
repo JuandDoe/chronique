@@ -21,7 +21,8 @@ pub struct Poutres(pub usize);
 #[derive(Resource)]
 pub struct Stock {
     ombre: Handle<Mesh>, trace: Handle<Mesh>, endroits: Vec<Handle<Mesh>>,
-    fleche: Handle<Mesh>, sang: Vec<Handle<Mesh>>, cendre: Handle<Mesh>, eclat: Handle<Mesh>, croix: Handle<Mesh>, charrette: Handle<Mesh>, bateau: Handle<Mesh>, attelage: Handle<Mesh>, belier: Handle<Mesh>, tronc: Handle<Mesh>, echelle: Handle<Mesh>, verre: Handle<Mesh> }
+    fleche: Handle<Mesh>, sang: Vec<Handle<Mesh>>, cendre: Handle<Mesh>, eclat: Handle<Mesh>, croix: Handle<Mesh>, charrette: Handle<Mesh>, bateau: Handle<Mesh>, attelage: Handle<Mesh>, belier: Handle<Mesh>, tronc: Handle<Mesh>, echelle: Handle<Mesh>, verre: Handle<Mesh>,
+    fanions: [Handle<Mesh>; 2] }
 
 pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
     let mut f = Glaise::default();
@@ -59,6 +60,7 @@ pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
     let [bateau, attelage, belier, tronc, echelle, verre] = [passages::bateau(), passages::attelage(), passages::belier(), passages::tronc(), passages::echelle(), passages::eclat()].map(|g| mailles.add(g.maille()));
     c.insert_resource(Stock { ombre: mailles.add(passages::ombre().maille()), trace: mailles.add(passages::trace().maille()),
         endroits: (0..6).map(|n| mailles.add(if n == 3 { decor::grand_chene() } else { passages::endroit(n).maille() })).collect(),
+        fanions: [false, true].map(|n| mailles.add(passages::fanion(n).maille())),
         bateau, attelage, belier, tronc, echelle, verre, fleche: mailles.add(f.maille()), sang, cendre, eclat: mailles.add(e.maille()), croix: mailles.add(x.maille()), charrette: mailles.add(b.maille()) });
     for n in 0..6 { c.spawn((Incendie(n), PointLight { color: Color::srgb(1.0, 0.55, 0.25), range: 34.0, intensity: 0.0, ..default() }, Transform::default(), Visibility::Hidden)); }
 }
@@ -72,7 +74,7 @@ pub fn barrer(c: &mut Commands, s: &Stock, a: &Atelier, bout: Vec3) {
 
 /// Les grandes choses du rendu simple ne naissent qu'une fois, et se montrent quand il le faut : leur double aussi.
 pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Query<Entity, Added<mer::Bateau>>, charrettes: Query<Entity, Added<guilde::Charrette>>, beliers: Query<Entity, Added<murs::Belier>>, troncs: Query<Entity, Added<murs::Tronc>>,
-    echelles: Query<Entity, Added<murs::Echelle>>, verres: Query<Entity, Added<verre::Eclat>>) {
+    echelles: Query<Entity, Added<murs::Echelle>>, verres: Query<Entity, Added<verre::Eclat>>, fanions: Query<(Entity, &fanions::Fanion), Added<fanions::Fanion>>) {
     let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>, lampes: &[(Vec3, Color, f32, f32)]| {
         c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(a.solide.clone()), Transform::default(), Visibility::Hidden)).with_children(|c| {
             for &(ou, color, intensity, range) in lampes { c.spawn((PointLight { color, intensity, range, ..default() }, Transform::from_translation(ou))); }
@@ -86,11 +88,13 @@ pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Que
     for (q, m) in [(beliers.iter().collect::<Vec<_>>(), &s.belier), (echelles.iter().collect(), &s.echelle)] { for e in q { poser(e, Quoi::Pose, m, &[]); } }
     for e in &troncs { poser(e, Quoi::Tronc, &s.tronc, &[]); }
     for e in &verres { poser(e, Quoi::Verre, &s.verre, &froid); }
+    // Les gens se dessinent par-dessus le décor : un chiffon planté devant eux doit faire comme eux.
+    for (e, f) in &fanions { c.spawn((Double { de: e, quoi: Quoi::Pose }, Mesh3d(s.fanions[f.1 as usize].clone()), MeshMaterial3d(a.gens.clone()), Transform::default(), Visibility::Hidden)); }
 }
 
 /// Double ce qui vient d'apparaître, retire ce qui n'est plus.
 pub fn doubler(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, fleches: Query<Entity, Added<tir::Trait>>, taches: Query<(Entity, &Tache), Added<Tache>>, eclats: Query<(Entity, &Transform), Added<Eclat>>, la: Query<(Entity, &Double)>, restent: Query<(), Or<(With<tir::Trait>,
-    With<Tache>, With<Eclat>, With<mer::Bateau>, With<guilde::Charrette>, With<murs::Belier>, With<murs::Tronc>, With<murs::Echelle>, With<verre::Eclat>, With<enquete::Trace>, With<ombres::Ombre>, With<lointain::Endroit>)>>,
+    With<Tache>, With<Eclat>, With<mer::Bateau>, With<guilde::Charrette>, With<murs::Belier>, With<murs::Tronc>, With<murs::Echelle>, With<verre::Eclat>, With<enquete::Trace>, With<ombres::Ombre>, With<lointain::Endroit>, With<fanions::Fanion>)>>,
     traces: Query<Entity, Added<enquete::Trace>>, morts: Query<Entity, Added<ombres::Ombre>>, endroits: Query<(Entity, &lointain::Endroit), Added<lointain::Endroit>>) {
     for (e, d) in &la { if !restent.contains(d.de) { c.entity(e).despawn(); } }
     let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>| c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(a.gens.clone()), NotShadowCaster, Transform::default(), Visibility::Hidden)).id();

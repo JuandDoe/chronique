@@ -2,17 +2,17 @@
 
 use super::*;
 
-pub(super) const SAC: usize = 5;
+pub(super) const SAC: usize = 8;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Objet { Arme(Arme), Armure(Armure), Jet(Jet), Manteau }
+pub enum Objet { Arme(Arme), Armure(Morceau, Armure), Jet(Jet), Manteau }
 
 impl Objet {
-    pub fn nom(self) -> &'static str { match self { Objet::Arme(a) => a.nom(), Objet::Armure(a) => a.nom(), Objet::Jet(j) => j.nom(), Objet::Manteau => "manteau fourré" } }
+    pub fn nom(self) -> &'static str { match self { Objet::Arme(a) => a.nom(), Objet::Armure(m, a) => m.nom(a), Objet::Jet(j) => j.nom(), Objet::Manteau => "manteau fourré" } }
     pub(super) fn prix(self) -> i64 {
         match self {
             Objet::Arme(a) => match a { Arme::Poings => 0, Arme::Gourdin => 3, Arme::Couteau => 8, Arme::Fourche => 12, Arme::Marteau => 15, Arme::Epee => 45 },
-            Objet::Armure(a) => match a { Armure::Rien => 0, Armure::Cuir => 22, Armure::Mailles => 75 },
+            Objet::Armure(m, a) => m.prix(a),
             Objet::Jet(j) => j.prix(),
             Objet::Manteau => crate::sim::hiver::MANTEAU,
         }
@@ -27,7 +27,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver, Barrer, Debarrer, Prelever,
     Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid), Main(Pid),
-    Chemin(Pid), Copier(Pid), VendreCarte(bool),
+    Chemin(Pid), Copier(Pid), VendreCarte(bool), Crier(Cri), Ranger(Tactique),
     Guider(Pid), Attendu(Pid), Grimper, Bivouac, Emporter(Pid), Depouiller(Pid), Boire, Paume, Bache, Souffle,
     Fureter(Pid), Chercher(Pid), Interroger(Pid, Pid), Insister(Pid, Pid), Confronter(Pid, Pid), Designer(Pid, Pid, Pid), Deposer(Pid, Option<Pid>), Avouer(Pid),
     Quai, Tribut, Cacher, Aborder, Large(Pid), Demeurer,
@@ -44,7 +44,8 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Fiole(Option<Pid>), Verser(Pid), Maquiller(Pid), Accuser(Pid, Pid, i32), Taire, Souffler(Pid, Pid), Nommer(Pid, Pid, Pid),
     Provoquer(Pid), Croiser(Pid, bool, i64), Ramasser(Pid, bool), Decliner, Epargner(Pid), Achever(Pid), Lice, Jouter(bool), Sortir, Saluer(Pid, Eid, bool), Parier(Pid, i64),
     Comparaitre, Plaider(proces::Defense), Temoigner(Pid, bool), Museler(Pid, Pid, i64), Requerir(Pid),
-    Taille(i32), Moeurs, Edicter(Usance, i32), Solliciter(Lid), Acquitter(Lid), Prendre, Lever, Juger(Pid), Sentence(Pid, Verdict), Entendre, Raison(Option<bool>, i64),
+    Armures(bool), Reparer(bool), Rapiecer, Ressouder, Veine, Meule, Fondre,
+    Travaux(Option<crate::sim::pays::Travaux>), Taille(i32), Moeurs, Edicter(Usance, i32), Solliciter(Lid), Acquitter(Lid), Prendre, Lever, Juger(Pid), Sentence(Pid, Verdict), Entendre, Raison(Option<bool>, i64),
     Emprunter(Pid, i64, bool), Preter(Pid, i64), Financer(Mid), Rembourser(Eid), Delai(Eid), Effacer(Eid), Exiger(Eid), Saisir(Eid), Absoudre(Eid),
     Asile(Pid), Intercession, Prier(Voeu), Abjurer, Croire(Pid), Precher(Pid), Livrer(Pid),
     Louer(Mid), Retourner(Mid), Rompre, Sac, Butin(Lid, Eid, bool), Fidele(Pid),
@@ -203,11 +204,13 @@ impl Bulle {
                 v.extend(vielle);
             }
             Usage::Forge => {
+                v.extend(self.choix_de_l_armurier(usage));
                 for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() && self.en_reste_t_il(Objet::Arme(a)) { v.push((format!("acheter : {}", a.nom()), self.prix_ici(Objet::Arme(a)), Offre::Acheter(Objet::Arme(a)))); } }
                 if manque(Jet::Arbalete) && self.en_reste_t_il(Objet::Jet(Jet::Arbalete)) { v.push((format!("acheter : {}, avec un carquois", Jet::Arbalete.nom()), self.prix_ici(Objet::Jet(Jet::Arbalete)), Offre::Acheter(Objet::Jet(Jet::Arbalete)))); }
                 v.push(("travailler au soufflet, une pièce toutes les deux heures".into(), 0, Offre::Forger));
             }
             Usage::Atelier => {
+                v.extend(self.choix_de_l_armurier(usage));
                 if manque(Jet::Arc) { v.push((format!("acheter : {}, avec un carquois", Jet::Arc.nom()), Jet::Arc.prix(), Offre::Acheter(Objet::Jet(Jet::Arc)))); }
                 let n = self.carquois_entames();
                 if n > 0 { v.push(("remplir les carquois".into(), PLEIN * n, Offre::Carquois)); }
@@ -215,9 +218,7 @@ impl Bulle {
                 v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
                 v.extend(self.vestiaire());
                 v.extend(self.des_a_vendre());
-                for a in [Armure::Cuir, Armure::Mailles] {
-                    if a.vaut() > self.armure_de(self.moi).vaut() && self.en_reste_t_il(Objet::Armure(a)) { v.push((format!("acheter : {}", a.nom()), self.prix_ici(Objet::Armure(a)), Offre::Acheter(Objet::Armure(a)))); }
-                }
+
             }
             Usage::Chapelle => {
                 v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner));
@@ -247,8 +248,8 @@ impl Bulle {
             for m in MEMBRES.into_iter().filter(|&m| s.perdu(m) && usage == if m.jambe() { Usage::Atelier } else { Usage::Forge }) { v.push((format!("faire tailler : {} de {}", m.nom(), if m.jambe() { "bois" } else { "fer" }), 14, Offre::Greffer(m))); }
         }
         if matches!(usage, Usage::Forge | Usage::Atelier) && !self.sac.is_empty() {
-            let n: i64 = self.sac.iter().map(|&o| self.reprise(o)).sum();
-            v.push((format!("vendre ton butin ({}) pour {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "), pieces(n)), 0, Offre::Vendre));
+            let n: i64 = self.sac.iter().map(|&t| self.reprise_usee(t)).sum();
+            v.push((format!("vendre ton butin ({}) pour {}", self.sac.iter().map(|t| t.quoi.nom()).collect::<Vec<_>>().join(", "), pieces(n)), 0, Offre::Vendre));
         }
         self.proposer(match hote { Some(q) => format!("{titre} : {}", self.w.nom(q)), None => titre.into() }, mots, v);
     }
@@ -261,7 +262,7 @@ impl Bulle {
     }
 
     fn arme_de(&self, p: Pid) -> Arme { self.corps_de(p).map_or(Arme::Poings, |c| c.arme) }
-    fn armure_de(&self, p: Pid) -> Armure { self.corps_de(p).map_or(Armure::Rien, |c| c.armure) }
+
 
     pub(super) fn choisir(&mut self, n: usize) {
         let Some(k) = self.comptoir.as_ref().and_then(|c| c.choix.get(n)).cloned() else { return };
@@ -296,6 +297,7 @@ impl Bulle {
                 );
             }
             Offre::Escorter(x) => self.promettre_d_escorter(x),
+            Offre::Crier(_) | Offre::Ranger(_) => self.faire_passer(k.offre),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
             Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
             Offre::Foudroyer(_) | Offre::Refermer(_) | Offre::Rendre(..) | Offre::Maudire => self.user_du_don(k.offre),
@@ -332,12 +334,13 @@ impl Bulle {
             Offre::Lice | Offre::Jouter(_) | Offre::Sortir | Offre::Saluer(..) | Offre::Parier(..) => self.tenir_son_rang(k.offre),
             Offre::Comparaitre | Offre::Plaider(_) | Offre::Temoigner(..) | Offre::Museler(..) | Offre::Requerir(_) => self.passer_en_justice(k.offre),
             Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
-            Offre::Taille(_) | Offre::Moeurs | Offre::Edicter(..) | Offre::Solliciter(_) | Offre::Acquitter(_) | Offre::Prendre | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..) => self.seigneurier(k.offre, k.prix),
+            Offre::Travaux(_) | Offre::Taille(_) | Offre::Moeurs | Offre::Edicter(..) | Offre::Solliciter(_) | Offre::Acquitter(_) | Offre::Prendre | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..) => self.seigneurier(k.offre, k.prix),
             Offre::Emprunter(..) | Offre::Preter(..) | Offre::Financer(_) | Offre::Rembourser(_) | Offre::Delai(_) | Offre::Effacer(_) | Offre::Exiger(_) | Offre::Saisir(_) | Offre::Absoudre(_) => self.compter(k.offre),
             Offre::Asile(_) | Offre::Intercession | Offre::Prier(_) | Offre::Abjurer | Offre::Croire(_) | Offre::Precher(_) | Offre::Livrer(_) => self.vivre_sa_foi(k.offre),
             Offre::Louer(_) | Offre::Retourner(_) | Offre::Rompre | Offre::Sac | Offre::Butin(..) | Offre::Fidele(_) => self.vendre_ses_lames(k.offre),
             Offre::Refrain(_) | Offre::Composer(..) | Offre::Silence => self.chanter(k.offre, k.prix),
             Offre::Torche(_) | Offre::Seaux(_) | Offre::Flammes(_) | Offre::Sauver(..) | Offre::Charpente => self.jouer_avec_le_feu(k.offre),
+            Offre::Armures(_) | Offre::Reparer(_) | Offre::Rapiecer | Offre::Ressouder | Offre::Veine | Offre::Meule | Offre::Fondre => self.s_equiper(k.offre, k.prix),
             Offre::Barrer | Offre::Debarrer | Offre::Prelever => self.tenir_la_route(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),
@@ -360,14 +363,12 @@ impl Bulle {
             }
             Offre::Acheter(o) => {
                 self.entamer(o);
-                let c = &mut self.corps[i];
-                let vieux = match o { Objet::Arme(a) => Objet::Arme(std::mem::replace(&mut c.arme, a)), Objet::Armure(a) => Objet::Armure(std::mem::replace(&mut c.armure, a)), Objet::Manteau | Objet::Jet(_) => return };
-                self.ranger(vieux);
+                if let Some(vieux) = self.endosser(i, EnSac { quoi: o, etat: 100 }) { self.ranger_use(vieux); }
                 self.noter(format!("Tu portes maintenant : {}.", o.nom()));
             }
             Offre::Vendre => {
                 let mut n = 0;
-                for o in std::mem::take(&mut self.sac) { self.refondre(o); let k = self.reprise(o); n += self.w.payer(ici, Bourse::Personne(moi), k); }
+                for t in std::mem::take(&mut self.sac) { self.refondre(t.quoi); let k = self.reprise_usee(t); n += self.w.payer(ici, Bourse::Personne(moi), k); }
                 self.noter(format!("Tu vends ton butin : {}.", pieces(n)));
             }
             Offre::Forger => self.travailler(i, true),
@@ -384,11 +385,14 @@ impl Bulle {
     }
 
     /// Met un objet dans le sac, s'il vaut quelque chose et s'il reste de la place.
-    pub(super) fn ranger(&mut self, o: Objet) -> bool {
-        let place = o.prix() > 0 && self.sac.len() < SAC;
-        if place { self.sac.push(o); }
+    pub(super) fn ranger(&mut self, o: Objet) -> bool { self.ranger_use(EnSac { quoi: o, etat: 100 }) }
+    pub(super) fn ranger_use(&mut self, t: EnSac) -> bool {
+        let place = t.quoi.prix() > 0 && self.sac.len() < SAC;
+        if place { self.sac.push(t); }
         place
     }
+    /// Ce qu'on nous en donne, dans l'état où c'est.
+    fn reprise_usee(&self, t: EnSac) -> i64 { (self.reprise(t.quoi) * (30 + 70 * t.etat as i64 / 100) / 100).max(1) }
 
     /// Une nuit derrière une porte. Le monde continue, tic après tic, mais personne ne vient nous y chercher.
     pub(super) fn dormir(&mut self, i: usize) {

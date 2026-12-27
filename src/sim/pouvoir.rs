@@ -27,7 +27,7 @@ impl Monde {
             let meteo = self.meteo + self.alea.i32(-8, 8);
             let hameau = self.moisson_du_hameau(l);
             let x = &mut self.lieux[l];
-            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite as i64 * 20 * (90 + x.matiere.outils as i64 / 10) / 100 } * meteo as i64 / 100;
+            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite as i64 * 20 * (90 + x.matiere.outils as i64 / 10) / 100 * if x.visage.bourg.is_some() { 114 } else { 100 } / 100 } * meteo as i64 / 100;
             if x.fertilite < x.fertilite_base { x.fertilite += 3; }
         }
         for l in 0..n {
@@ -74,7 +74,7 @@ impl Monde {
                     }
                 }
             } else {
-                let plafond = self.lieux[l].fertilite_base as i64 * 17;
+                let plafond = self.plafond(l);
                 if self.lieux[l].peuple < plafond { self.lieux[l].peuple += self.lieux[l].peuple / 50 + 1; }
             }
         }
@@ -413,12 +413,13 @@ impl Monde {
         let (ga, gd) = (meneur(self, &ca, &att, da), meneur(self, &cd, &def, dd));
         let (ma, md) = (self.magie_de_guerre(&ca), self.magie_de_guerre(&cd));
         let mut p = [0i32; 2];
+        let plans = self.dresser_les_plans([ga.unwrap_or(da), gd.unwrap_or(dd)]);
         let carte = self.suivre_la_carte(if self.lieux[l].proprietaire == att[0] { def[0] } else { att[0] }, l);
         let guide = |m: Mid| carte.as_ref().filter(|_| self.lieux[l].proprietaire != m).map_or(0, |c| c.0);
         let guides = [guide(att[0]), guide(def[0])];
         for (i, (camp, mg, mag)) in [(&att, ga, ma), (&def, gd, md)].into_iter().enumerate() {
             let f: i32 = camp.iter().map(|&m| self.force(m) * self.armement(m).0 / 100).sum::<i32>() + self.renfort(camp);
-            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { 8 } else { 0 } + guides[i];
+            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { if self.emmure(l).is_some() { 18 } else { 8 } } else { 0 } + guides[i] + plans.avantage(i);
             p[i] = f * b / 100;
         }
         let att_gagne = p[0] > p[1];
@@ -454,6 +455,10 @@ impl Monde {
             txt.push_str(&format!(" {t}"));
             if !ac.iter().any(|a| a.1 == x) { ac.push((Role::Acteur, x)); }
         }
+        let (t, souvenirs) = self.raconter_les_plans(&plans, 1 - att_gagne as usize);
+        txt.push_str(&t);
+        causes.extend(souvenirs);
+        for &x in &plans.chefs { if (!t.is_empty() || Some(x) == ga || Some(x) == gd) && !ac.iter().any(|a| a.1 == x) { ac.push((Role::Acteur, x)); } }
         let issue = self.dire(if ecart > 170 { "massacre" } else if ecart > 125 { "nette" } else { "serree" }, Scene::default());
         let champ = self.dire("champ", Scene { mots: &[("m", tm(gc[0]))], ..Default::default() });
         txt.push_str(&format!(" {issue} {champ}"));
@@ -462,6 +467,7 @@ impl Monde {
         let roi = [chef_g, chef_p].iter().any(|&x| self.rang(x) == 4);
         let e = self.evt(Genre::Bataille, l, 50 + if roi { 6 } else { 0 } + if ma.is_some() || md.is_some() { 10 } else { 0 }, format!("Bataille {}", dl(l)), txt, &ac, &causes);
         self.evts[e].texte.push_str(&format!(" *({nom})*"));
+        self.retenir_la_lecon(&plans, 1 - att_gagne as usize, e);
         for (q, _) in [ma, md].into_iter().flatten() { self.bruler_la_terre(q, l, 30, e); }
         for &m in att.iter().chain(&def) { self.lier_maison(e, m); }
         // Perdre n'est pas une honte. Fuir, si.
@@ -541,7 +547,12 @@ impl Monde {
                     if self.sauver_par_son_cheval(v, l, e) { continue; }
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
                     let k = if ev.is_empty() { chef_e } else { *self.alea.choix(&ev) };
+                    if self.sauver_par_sa_cotte(v, k, l, e) { continue; }
                     self.tomber_a_la_bataille(v, k, chef_e, l, e);
+                } else if let Some(casse) = self.la_sangle_lache(v, l, e) {
+                    // Deux fois sur trois, celui d'en face l'a vu aussi.
+                    let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
+                    if let Some(k) = self.tirer(&ev).filter(|_| self.alea.pct(65)) { self.tomber_a_la_bataille(v, k, chef_e, l, casse); }
                 } else if self.alea.pct(4) {
                     // On en revient, mais pas entier.
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();

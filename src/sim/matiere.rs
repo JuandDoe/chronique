@@ -52,6 +52,7 @@ impl Monde {
         for l in [a, b] {
             if let Some(n) = self.lieux[l].neige.filter(|n| n.0 > self.date) { return Some((n.1, 0)); }
             if let Some(e) = self.peste_ici(l).and_then(|f| f.barre) { return Some((e, 0)); }
+            if let Some(e) = self.planches_parties(l) { return Some((e, 20)); }
         }
         let (x, y) = (self.lieux[a].proprietaire, self.lieux[b].proprietaire);
         let guerre = self.guerres.iter().find(|g| !g.finie && (g.attaque.contains(&x) && g.defense.contains(&y) || g.attaque.contains(&y) && g.defense.contains(&x)));
@@ -88,6 +89,8 @@ impl Monde {
             if self.lieux[l].matiere.arret.is_none() && self.alea.sur10k(22) { self.tarir(l, d); }
             if self.lieux[l].matiere.arret.is_some() || self.avance(l, d) > COMBLE * 10 { continue; }
             let malade = if self.peste_ici(l).is_some() || self.a_faim(l) { 40 } else { 100 };
+            // Moins de bois, moins de bêtes à écorcher.
+            let chacun = if d == Denree::Fourrures { chacun * (50 + self.bois(l) as i64 / 2) / 100 } else { chacun };
             self.remiser(l, d, chacun * d.saison(self.date.rem_euclid(12)) / 100 * malade / 100);
         }
     }

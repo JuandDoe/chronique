@@ -63,7 +63,7 @@ impl Monde {
     fn donner_un_nom(&mut self, p: Pid, e: Eid) -> Option<usize> {
         if self.personnes[p].traits.armes < 40 { return None; }
         let nom = self.un_nom_de_lame()?;
-        self.reliques.push(Relique { chose: Chose::Lame, nom, main: None, forgeron: None, tues: vec![], du: None, passe: vec![(p, e)] });
+        self.reliques.push(Relique { chose: Chose::Lame, nom, main: None, forgeron: None, tues: vec![], du: None, etat: 70, brisee: None, reforgee: None, passe: vec![(p, e)] });
         Some(self.reliques.len() - 1)
     }
     /// Une route de l où rien n'est encore tombé.
@@ -113,7 +113,7 @@ impl Monde {
         let e = self.evt(Genre::Ruine, l, 30, format!("Le tombeau {}", dp(p)), t, &[(Role::Evoque, p)], &[mort]);
         let relique = match self.relique_de(p, Chose::Anneau) {
             Some(r) => { self.reliques[r].main = None; r }
-            None => { self.reliques.push(Relique { chose: Chose::Anneau, nom: String::new(), main: None, forgeron: None, tues: vec![], du: None, passe: vec![(p, e)] }); self.reliques.len() - 1 }
+            None => { self.reliques.push(Relique { chose: Chose::Anneau, nom: String::new(), main: None, forgeron: None, tues: vec![], du: None, etat: 100, brisee: None, reforgee: None, passe: vec![(p, e)] }); self.reliques.len() - 1 }
         };
         self.ruines.push(Ruine { quoi: Vestige::Tombeau, entre, evt: e, gens: vec![p], relique: Some(relique), depuis: self.date, vide: None });
     }

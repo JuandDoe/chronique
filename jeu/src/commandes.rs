@@ -91,7 +91,7 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
         // Toi, puis chacun des tiens, puis toi.
         let autre = match p.b.bande.iter().position(|&q| q == moi) { Some(i) => p.b.bande.get(i + 1).copied().unwrap_or(p.b.moi), None => p.b.bande[0] };
         p.b.ordonner(Ordre::Mener(autre)); (p.choisi, p.suivre) = (None, true); }
-    if t.just_pressed(KeyCode::KeyH) { let tenir = p.b.tiennent.is_empty(); p.b.ordonner(Ordre::Tenir(tenir)); }
+    if t.just_pressed(KeyCode::KeyH) { p.b.ordonner(Ordre::Crier(vise)); }
     if t.just_pressed(KeyCode::KeyJ) { let q = vise.or(p.b.menace()); p.b.ordonner(Ordre::Invoquer(q)); }
     if t.just_pressed(KeyCode::KeyV) { p.b.ordonner(Ordre::Travailler); }
     if t.just_pressed(KeyCode::KeyO) { p.b.ordonner(Ordre::SeVetir); }

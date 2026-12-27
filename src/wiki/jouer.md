@@ -23,7 +23,8 @@ cargo run --release -- --rendu pixel
 | `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
 | `F` | attaquer la personne visée, ou l'achever si elle est à terre |
 | `K` | détrousser la personne visée |
-| `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour, `H` leur dit d'attendre ou de suivre |
+| `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour |
+| `H` | crier un ordre aux tiens, ou à la ligne que tu mènes ; si tu en diriges un, à lui seul |
 | `P` | payer ce qu'on exige de toi |
 | clic droit sur un bâtiment | y entrer, et voir ce qui s'y propose ; les chiffres choisissent. Dedans, sur un coffre : l'ouvrir |
 | `V` | louer tes bras au champ le plus proche |
@@ -233,6 +234,19 @@ Là où un mage a trop brûlé, l'herbe s'arrête et la route traverse un rond d
 
 Au service d'une maison en guerre, tu peux rejoindre sa ligne avec ta bande. En face, ce sont de vrais nobles, de vrais chevaliers et des paysans levés dans les villages. Rien n'est joué d'avance : la ligne qui casse perd, les morts sont morts, et la guerre suit. Vaincu, tu risques le cachot ennemi ; parti avant la fin, tu es un déserteur.
 
+Si c'est ta guerre, ton village ou ta solde, la ligne attend que tu cries, avant et pendant :
+
+- **Foncer** passe au milieu de ceux qui se sont coupés en deux.
+- **Serrer les rangs** casse une charge : épaule contre épaule, on n'est pas pris de côté.
+- **Par le côté** tourne une ligne qui ne bouge pas.
+- **Reculer, puis se retourner** prend ceux qui ont couru derrière. S'ils n'ont pas bougé, tu as reculé pour rien.
+
+Celui d'en face choisit aussi, et se souvient de ce qui l'a battu.
+
+## Commander les siens
+
+`H` ouvre les ordres, même au milieu des coups. Tes compagnons **tiennent** la porte, le pont ou la ruelle la plus proche, le plus solide devant : là, on ne vient qu'un par un, et un fuyard ne les fait pas sortir. L'un d'eux peut prendre quelqu'un **par-derrière** pendant que tu l'occupes. Et quand c'est perdu, ils se **replient** sur toi et ne frappent plus que ce qui vous suit. Un fanion marque l'endroit à tenir.
+
 ## Louer sa bande
 
 Avec deux compagnons ou plus, le manoir d'une maison en guerre te prend à la solde : tant par tête et par mois, et une écharpe à ses couleurs. En échange, va te battre ; six mois sans te voir sur un champ, et l'on cesse de payer. Après une victoire, laisse les tiens vider le village d'à côté, ou tiens-les.
@@ -268,6 +282,17 @@ L'arc se vend à l'atelier, l'arbalète à la forge ; on y revient aussi remplir
 ## Les lames qui ont un nom
 
 On en trouve dans les ruines, un maître forgeron en fait sur commande, et l'on peut finir par forger la sienne. Elle frappe plus fort, garde le compte de ses morts et de ses maîtres, et les tiens en héritent. Mais une famille s'en souvient aussi : on viendra peut-être te la réclamer. Rends-la, vends-la, ou bats-toi.
+
+## Ce que tu portes
+
+Une armure se porte pièce par pièce : le torse, la tête, les bras, les jambes, en cuir ou en fer. Chaque coup tombe quelque part : un casque n'aide pas un genou. Le cuir arrête un cinquième d'un coup, le fer deux cinquièmes, mais il pèse sur ton souffle. Un carreau d'arbalète en traverse la moitié.
+
+- **L'usure.** Ce qui prend un coup s'abîme, protège moins, puis tombe. Une lame perd son fil à chaque touche, deux fois plus vite sur du fer, et finit par casser. Ta fiche dit ce qui reste de chaque pièce, sur cent.
+- **Réparer.** La forge refait le fer et le fil des lames, l'atelier le cuir, pour toute ta bande, s'il y a de quoi. Au camp, deux heures de couture et de pierre à aiguiser remontent le tout à la moitié, et plus haut si l'un de vous connaît la forge.
+- **Acheter.** Le fer se vend à la forge, le cuir à l'atelier. `E` sur quelqu'un à terre lui prend tout ce qui rentre dans ton sac, dans l'état où c'est.
+- **Du minerai à la lame.** Hors des routes, un col a des veines de fer et un bois donne du charbon. Deux ballots de l'un et un de l'autre font un ballot de fer à la forge, si tu sais t'y prendre. Le reste est affaire de marteau.
+
+Une lame qui a un nom s'use comme les autres. Si elle se brise, elle garde son nom, et un maître peut la reforger.
 
 ## Une bande
 
@@ -328,6 +353,14 @@ On s'y perd. Dans les bois plus que sur la lande, la nuit et dans le brouillard 
 `N` sert aussi à tendre une toile et faire un feu : on y dort, et on n'y gèle pas. Chasser et savoir se faire discret aident à garder le nord.
 
 Un coin de pays sur quatre cache quelque chose : une source, une grotte, des pierres debout, un chêne, une charrette couchée. Le premier à le voir lui donne un nom, et ce nom reste. D'autres sont passés là, et n'en sont pas revenus. Tu peux ramener ce qu'il en reste à ceux qui attendent, ou prendre la bourse. Au village, demande des nouvelles des absents : on te dira de quel côté ils sont partis.
+
+## Un pays qui change
+
+Le pays où tu reviens n'est pas celui que tu as quitté. Un village qui a trop de bouches abat ses arbres et laboure ; un autre, vidé par la peste, laisse un champ aux ronces. Un marché s'ouvre, et le village devient un bourg, avec des maisons de plus. Là où des voiles ou une armée sont passées, on monte des murs, un pan par an. Quand tu n'es pas venu quelque part depuis deux ans, le journal te dit ce qui n'est plus pareil, et ta carte (`M`) entoure de gris les murs que tu as vus.
+
+Tout cela pèse. Moins de bois, c'est moins de gibier et de fourrures. Un bourg vit de ses voisins, et il n'y en a jamais deux côte à côte. Des murs aident à tenir contre les gens de la mer et à gagner une bataille chez soi. En crue, les planches partent et les charrettes attendent ; un pont de pierre reste.
+
+Seigneur d'un village, tu décides : `N`, puis « changer le pays ». Dans un hameau devenu bourg, tu peux remplacer la palissade par de la pierre.
 
 ## Le monde sans toi
 

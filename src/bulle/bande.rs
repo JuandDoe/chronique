@@ -45,6 +45,7 @@ impl Bulle {
     pub(super) fn quitter_la_bande(&mut self, q: Pid) {
         self.bande.retain(|&p| p != q);
         self.tiennent.retain(|&p| p != q);
+        self.oublier_la_consigne(q);
         self.repas.remove(&q);
         self.oublier_sa_tache(q);
         if self.mene == q { self.mene = self.moi; }
@@ -61,16 +62,11 @@ impl Bulle {
         let Some(j) = self.indice(q).filter(|_| self.bande.contains(&q)) else { return };
         let mut recu = vec![];
         for n in (0..self.sac.len()).rev() {
-            if let Objet::Jet(x) = self.sac[n] { if x > self.jet_de(q) { let vieux = self.prendre_un_jet(q, x); recu.push(self.sac.remove(n).nom()); self.ranger(Objet::Jet(vieux)); } continue; }
-            if self.sac[n] == Objet::Manteau { if !self.w.personnes[q].manteau { self.w.personnes[q].manteau = true; recu.push(self.sac.remove(n).nom()); } continue; }
-            let c = &mut self.corps[j];
-            let vieux = match self.sac[n] {
-                Objet::Arme(a) if a.vaut() > c.arme.vaut() => Objet::Arme(std::mem::replace(&mut c.arme, a)),
-                Objet::Armure(a) if a.vaut() > c.armure.vaut() => Objet::Armure(std::mem::replace(&mut c.armure, a)),
-                _ => continue,
-            };
-            recu.push(self.sac.remove(n).nom());
-            self.ranger(vieux);
+            if let Objet::Jet(x) = self.sac[n].quoi { if x > self.jet_de(q) { let vieux = self.prendre_un_jet(q, x); recu.push(self.sac.remove(n).quoi.nom()); self.ranger(Objet::Jet(vieux)); } continue; }
+            if self.sac[n].quoi == Objet::Manteau { if !self.w.personnes[q].manteau { self.w.personnes[q].manteau = true; recu.push(self.sac.remove(n).quoi.nom()); } continue; }
+            let Some(vieux) = self.endosser(j, self.sac[n]) else { continue };
+            recu.push(self.sac.remove(n).quoi.nom());
+            self.ranger_use(vieux);
         }
         let nom = self.w.nom(q);
         self.noter(if recu.is_empty() { format!("Rien dans ton sac qui vaille mieux que ce que porte {nom}.") } else { format!("Tu donnes à {nom} : {}.", recu.join(", ")) });
@@ -209,8 +205,10 @@ impl Bulle {
         let suite: Vec<Pid> = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).collect();
         for (rang, q) in suite.into_iter().enumerate() {
             let Some(i) = self.indice(q).filter(|&i| q != self.mene || self.corps[i].combat.contre.is_none()) else { continue };
+            self.rappeler(i, q);
             if !self.tranquille(i) || q == self.mene && !self.corps[i].chemin.is_empty() { continue; }
             let combattant = self.bande.contains(&q);
+            if combattant && self.suivre_la_consigne(i, q, &ennemis) { continue; }
             if combattant && !self.corps[i].sante.mal_en_point() {
                 // Chacun prend le plus proche.
                 let ici = self.ou(i);

@@ -6,6 +6,25 @@ type Choses = Vec<(String, i64, Offre)>;
 const COPIE: i64 = 8;
 
 impl Bulle {
+    /// On revient : ce qui n'est plus comme avant.
+    fn trouver_change(&mut self, l: Lid, d: Date) {
+        let w = &self.w;
+        let change = w.change_depuis(l, d);
+        // Quelques mois, on a vu le chantier. Quelques années, on cherche la porte.
+        if change.is_empty() || w.date - d < 24 { return; }
+        let (nom, v) = (w.lieux[l].nom.clone(), &w.lieux[l].visage);
+        let neuf = |e: Option<Eid>| e.is_some_and(|e| change.contains(&e));
+        let mut dit = vec![];
+        if neuf(v.murs.map(|m| m.evt)) { dit.push("des murs"); }
+        if neuf(v.bourg) { dit.push("un marché"); }
+        if neuf(v.pont) { dit.push("un pont de pierre"); }
+        if v.defriches.iter().any(|&e| neuf(Some(e))) { dit.push("un champ là où il y avait des arbres"); }
+        if v.ronces.iter().any(|&e| neuf(Some(e))) { dit.push("des ronces là où il y avait un champ"); }
+        if dit.is_empty() { return; }
+        let ans = (w.date - d) / 12;
+        self.noter(format!("Tu n'étais pas venu à {nom} depuis {ans} ans. Il y a {}.", match dit.split_last() { Some((d, v)) if !v.is_empty() => format!("{} et {d}", v.join(", ")), _ => dit[0].into() }));
+    }
+
     /// On y est : ce qu'on voit remplace ce qu'on croyait.
     pub(super) fn relever_le_lieu(&mut self) {
         if self.route.is_some() || !self.w.vivant(self.moi) { return; }
@@ -17,6 +36,7 @@ impl Bulle {
             let ou = cote(a.x, a.y, r.x, r.y);
             self.noter(format!("Ta carte mettait {} bien trop {ou}. Tu corriges.", self.w.lieux[l].nom));
         }
+        if let Some(a) = avant.filter(|a| a.vu) { self.trouver_change(l, a.date); }
         // Le poteau de chaque route dit un nom et une direction. Pas la distance.
         for (v, _) in self.plan.sorties.clone() {
             let v = self.w.etape(l, v);

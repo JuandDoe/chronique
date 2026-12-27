@@ -223,7 +223,7 @@ impl Bulle {
                 if let Some(i) = self.indice(moi) {
                     let c = &mut self.corps[i];
                     if c.arme.vaut() < Arme::Epee.vaut() { c.arme = Arme::Epee; }
-                    if c.armure.vaut() < Armure::Mailles.vaut() { c.armure = Armure::Mailles; }
+                    c.harnois.au_moins(Armure::Mailles);
                 }
                 self.noter(format!("Une lame sur chaque épaule. Tu te relèves {}.", if self.w.femme(moi) { "chevaleresse" } else { "chevalier" }));
             }

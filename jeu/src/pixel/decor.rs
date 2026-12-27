@@ -51,7 +51,7 @@ pub struct Rive(Vec<f32>);
 const DEMI: i32 = COTE * 2;
 impl Rive {
     pub fn new(p: &Plan) -> Rive {
-        let mouille = |x: i32, y: i32| matches!(p.sol((x.clamp(0, COTE - 1), y.clamp(0, COTE - 1))), Sol::Eau | Sol::Ponton);
+        let mouille = |x: i32, y: i32| matches!(p.sol((x.clamp(0, COTE - 1), y.clamp(0, COTE - 1))), Sol::Eau | Sol::Ponton | Sol::Pont);
         Rive((0..(DEMI + 1) * (DEMI + 1)).map(|k| {
             let (x, y) = ((k % (DEMI + 1)) as f32 / 2.0, (k / (DEMI + 1)) as f32 / 2.0);
             let n = (0..25).filter(|i| mouille((x + (i % 5 - 2) as f32 * 0.6).floor() as i32, (y + (i / 5 - 2) as f32 * 0.6).floor() as i32)).count();
@@ -103,6 +103,7 @@ fn pixel(plan: &Plan, v: &[Teinte; 4], rive: &Rive, desert: bool, i: i32, j: i32
         }
         Sol::Place | Sol::Puits => pave(x, y, vert),
         Sol::Champ => { let s = (y * TAU / 0.9).sin(); if s < -0.3 { rvb(0x3a281a) } else if s < 0.5 { rvb(0x4d3624) } else { rvb(0x614630) } }
+        Sol::Ronces => if (y * TAU / 0.9).sin() > 0.55 && bruit(x, y, 2.0) > 0.45 { rvb(0x57452c) } else { vert },
         // Du verre noir, des veines claires, et par endroits un morceau de ciel. Opacité nulle : la neige n'y tient pas.
         Sol::Verre => {
             let veine = (bruit(x, y, 2.4) - 0.5).abs() + (bruit(x + 40.0, y + 9.0, 0.9) - 0.5).abs() * 0.35;
@@ -132,7 +133,7 @@ fn pixel(plan: &Plan, v: &[Teinte; 4], rive: &Rive, desert: bool, i: i32, j: i32
     };
     // La vase au bord de l'eau.
     let r = rive.pres(x, y);
-    if r > 0.16 && !matches!(sol, Sol::Ponton) { let k = r + (bruit(x, y, 0.5) - 0.5) * 0.2; if k > 0.42 { c = rvb(0x33302a) } else if k > 0.24 { c = rvb(0x57492f) } }
+    if r > 0.16 && !matches!(sol, Sol::Ponton | Sol::Pont) { let k = r + (bruit(x, y, 0.5) - 0.5) * 0.2; if k > 0.42 { c = rvb(0x33302a) } else if k > 0.24 { c = rvb(0x57492f) } }
     // L'ombre qui dort au pied des murs et des arbres.
     let mut creux = 0.0f32;
     if !matches!(droit, Sol::Mur) { for b in -1..=1 { for a in -1..=1 {
@@ -140,7 +141,7 @@ fn pixel(plan: &Plan, v: &[Teinte; 4], rive: &Rive, desert: bool, i: i32, j: i32
         let (cx, cy) = (q.0 as f32 + 0.5, q.1 as f32 + 0.5);
         match plan.sol(q) {
             Sol::Mur => { let e = ((x - cx).abs() - 0.5).max(0.0).hypot(((y - cy).abs() - 0.5).max(0.0)); creux = creux.max(1.0 - e / 0.55); }
-            Sol::Arbre | Sol::Rocher | Sol::Pieux => creux = creux.max(1.0 - (x - cx).hypot(y - cy) / 0.9),
+            Sol::Arbre | Sol::Rocher | Sol::Pieux | Sol::Rempart => creux = creux.max(1.0 - (x - cx).hypot(y - cy) / 0.9),
             _ => {}
         }
     } } }
@@ -644,6 +645,10 @@ pub fn pousser(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Vec<
                 Sol::Rocher => { let r = 0.42 + 0.25 * s(1); g.aller(lieu(fx + 0.5, fy + 0.5), Quat::from_rotation_y(s(2) * TAU)); g.fut(Vec3::ZERO, r * 1.2, r * 0.7, r * 1.1, 6, rvb(0x6a666c)); g.fut(Vec3::new(r * 0.8, 0.0, 0.3), r * 0.6, r * 0.3, r * 0.6, 5, rvb(0x7d7980));
                     g.aller(Vec3::ZERO, Quat::IDENTITY); }
                 Sol::Pieux => for d in [0.25, 0.75] { let h = 2.6 + 0.4 * sort(x, y, (d * 4.0) as i32); let b = lieu(fx + d, fy + d); g.fut(b, 0.27, 0.25, h, 6, eclairer(BOIS_CLAIR, 0.7 + 0.3 * s(3))); g.fut(b + Vec3::Y * h, 0.25, 0.01, 0.5, 6, rvb(0xa97f4b)); },
+                Sol::Rempart => passages::rempart(&mut g, plan, x, y, neige),
+                Sol::Pont => passages::arche(&mut g, plan, x, y),
+                Sol::Ronces => passages::ronces(&mut g, x, y, neige),
+                Sol::Herbe if plan.souches.contains(&(x, y)) => passages::souche(&mut g, x, y, neige),
                 Sol::Gue if plan.marais && s(0) > 0.70 => for k in 0..7 {
                     let e = sort(x * 7 + k, y, 9);
                     let p = lieu(fx + sort(x, y, k * 3), fy + sort(x, y, k * 3 + 1));

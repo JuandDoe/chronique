@@ -46,7 +46,7 @@ impl Bulle {
                 let Some(h) = self.w.lieux[l].tenure.as_mut() else { return };
                 h.gardes.retain(|&p| p != q);
                 if garde { h.gardes.push(q); }
-                if let (Some(i), Some((a, b))) = (self.indice(q), self.armer_un_garde(q)) { (self.corps[i].arme, self.corps[i].armure) = (a, b); }
+                if let (Some(i), Some((a, b))) = (self.indice(q), self.armer_un_garde(q)) { self.corps[i].arme = a; self.corps[i].harnois.au_moins(b); }
                 self.parole = Some((q, if garde { "« Personne ne passera sans que je le voie. »" } else { "« Bon. Mes mains préfèrent la terre. »" }.into(), self.tic));
             }
             Offre::Refuser => { self.w.refuser_l_impot(l); self.noter("Le collecteur te regarde longtemps. « Vous êtes sûr ? » Puis il s'en va.".replace("sûr", if self.w.femme(self.moi) { "sûre" } else { "sûr" })); }

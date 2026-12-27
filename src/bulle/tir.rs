@@ -111,13 +111,12 @@ impl Bulle {
             Proie::Bete(id) => if let Some(k) = self.betes.iter().position(|b| b.id == id) { self.atteindre_une_bete(f.par, k, n); },
             Proie::Homme(q) => {
                 let j = self.indice(q).unwrap();
-                let cuir = self.corps[j].armure.reste();
-                // Un carreau passe la maille à moitié comme si elle n'était pas là.
-                let cuir = if f.jet == Jet::Arbalete { (100 + cuir) / 2 } else { cuir };
+
                 let mut m = self.membre_au_hasard();
                 // Une flèche ne tranche rien.
                 if self.corps[j].sante.hors_d_usage(m) { m = Membre::Torse; }
-                self.blesser(i, j, m, (n * cuir / 100).max(1), true, false);
+                let n = self.encaisser(j, m, n, f.jet == Jet::Arbalete);
+                self.blesser(i, j, m, n, true, false);
             }
         }
     }

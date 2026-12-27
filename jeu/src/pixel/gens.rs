@@ -9,21 +9,33 @@ const CHEVEUX: [Teinte; 6] = [rvb(0x2a1c16), rvb(0x4a2f1c), rvb(0x6b4424), rvb(0
 #[derive(Component)]
 pub struct Pantin { de: Entity, pas: f32, ici: Vec2 }
 #[derive(Component, Clone, Copy, PartialEq)]
-pub enum Membre { Corps, Tete, Bras(f32), Jambe(f32), Arme(usize), Bois(f32, bool), Plastron(Armure), Arc, Arbalete, Seau, Ballots }
+pub enum Membre { Corps, Tete, Bras(f32), Jambe(f32), Arme(usize), Bois(f32, bool), Arc, Arbalete, Seau, Ballots }
 
 /// Ce que tout le monde porte pareil : modelé une fois, partagé ensuite.
 #[derive(Resource)]
-pub struct Rayon { armes: [Handle<Mesh>; 7], cuir: Handle<Mesh>, mailles: Handle<Mesh>, bras: Handle<Mesh>, jambe: Handle<Mesh>, arc: Handle<Mesh>, arbalete: Handle<Mesh>, seau: Handle<Mesh>, ballots: Handle<Mesh> }
+pub struct Rayon { armes: [Handle<Mesh>; 7], bras: Handle<Mesh>, jambe: Handle<Mesh>, arc: Handle<Mesh>, arbalete: Handle<Mesh>, seau: Handle<Mesh>, ballots: Handle<Mesh> }
 
 /// Les couleurs des habits, un peu passées : le soleil d'ici est plus fort que celui du rendu simple.
 pub fn teinte(c: Color) -> Teinte { let s = c.to_srgba(); let g = 0.3 * s.red + 0.6 * s.green + 0.1 * s.blue; let k = |v: f32| (g + (v - g) * 0.74) * 0.80; [k(s.red), k(s.green), k(s.blue), 1.0] }
 
-struct Mise { habit: Teinte, peau: Teinte, poil: Teinte, metier: Metier, femme: bool, noble: bool, garde: bool, robe: bool, pelerin: bool, barbe: bool, balafre: bool, ans: i32, canne: bool, vielle: bool, echarpe: Option<Teinte> }
+struct Mise { habit: Teinte, peau: Teinte, poil: Teinte, metier: Metier, femme: bool, noble: bool, garde: bool, robe: bool, pelerin: bool, barbe: bool, balafre: bool, ans: i32, canne: bool, vielle: bool, echarpe: Option<Teinte>,
+    /// Torse, tête, bras, jambes.
+    armure: [Armure; 4] }
+
+/// Le gilet, ou la cotte et ses rangs d'anneaux.
+fn plastron(g: &mut Glaise, a: Armure) {
+    let t = if a == Armure::Mailles { rvb(0x7f7b82) } else { rvb(0x724b30) };
+    g.fut_ovale(Vec3::Y * 0.80, Vec2::new(0.40, 0.34), Vec2::new(0.31, 0.26), 0.24, 9, eclairer(t, 0.85));
+    g.fut_ovale(Vec3::Y * 1.02, Vec2::new(0.31, 0.26), Vec2::new(0.38, 0.27), 0.40, 9, t);
+    for x in [-0.36, 0.36] { g.boule(Vec3::new(x, 1.42, 0.0), Vec3::new(0.17, 0.12, 0.17), eclairer(t, 1.1)); }
+    if a == Armure::Mailles { for r in 0..4 { g.fut_ovale(Vec3::Y * (0.86 + 0.15 * r as f32), Vec2::new(0.395, 0.325), Vec2::new(0.395, 0.325), 0.035, 9, rvb(0xbdb7b0)); } }
+}
 
 fn modeler(k: &Mise) -> [Mesh; 4] {
     let sombre = eclairer(k.habit, 0.62);
-    let cuir = rvb(0x4d3122);
+    let (cuir, fer) = (rvb(0x4d3122), rvb(0xa8a29e));
     let mut c = Glaise::default();
+    if k.armure[0] != Armure::Rien { plastron(&mut c, k.armure[0]); }
     if k.robe {
         c.fut_ovale(Vec3::Y * 0.12, Vec2::new(0.46, 0.40), Vec2::new(0.27, 0.22), 0.92, 9, k.habit);
         c.fut_ovale(Vec3::Y * 0.10, Vec2::new(0.48, 0.42), Vec2::new(0.45, 0.39), 0.14, 9, sombre);
@@ -60,10 +72,20 @@ fn modeler(k: &Mise) -> [Mesh; 4] {
     t.boite(Vec3::new(0.0, 0.18, 0.28), Vec3::new(0.07, 0.07, 0.06), eclairer(k.peau, 0.85));
     if k.balafre { t.aller(Vec3::new(0.11, 0.24, 0.27), Quat::from_rotation_z(0.4)); t.boite(Vec3::ZERO, Vec3::new(0.05, 0.30, 0.05), rvb(0x9a4038)); t.aller(Vec3::ZERO, Quat::IDENTITY); }
     if k.barbe { t.boule(Vec3::new(0.0, 0.10, 0.12), Vec3::new(0.21, 0.17, 0.18), k.poil); }
-    let coiffe = if k.garde { Some(rvb(0xa8a29e)) } else if k.pelerin { Some(rvb(0x4b4038)) } else if k.metier == Metier::Pretre { Some(rvb(0x33201a)) } else { None };
+    let coiffe = if k.armure[1] != Armure::Rien { None } else if k.garde { Some(rvb(0xa8a29e)) } else if k.pelerin { Some(rvb(0x4b4038)) } else if k.metier == Metier::Pretre { Some(rvb(0x33201a)) } else { None };
     match coiffe {
         Some(c) if k.garde => { t.boule(Vec3::new(0.0, 0.33, -0.01), Vec3::new(0.31, 0.27, 0.31), c); t.fut(Vec3::Y * 0.30, 0.35, 0.32, 0.07, 10, eclairer(c, 0.75)); }
         Some(c) => { t.boule(Vec3::new(0.0, 0.30, -0.07), Vec3::new(0.32, 0.33, 0.29), c); t.boule(Vec3::new(0.0, 0.10, -0.12), Vec3::new(0.30, 0.18, 0.24), c); }
+        // Un casque à nasal et sa coiffe de mailles, ou un bonnet de cuir noué sous le menton.
+        None if k.armure[1] == Armure::Mailles => {
+            t.boule(Vec3::new(0.0, 0.08, -0.08), Vec3::new(0.30, 0.22, 0.25), sombre);
+            t.boule(Vec3::new(0.0, 0.33, -0.01), Vec3::new(0.32, 0.30, 0.32), fer); t.fut(Vec3::Y * 0.30, 0.345, 0.325, 0.07, 10, sombre);
+            t.boite(Vec3::new(0.0, 0.22, 0.31), Vec3::new(0.07, 0.20, 0.05), fer);
+        }
+        None if k.armure[1] == Armure::Cuir => {
+            t.boule(Vec3::new(0.0, 0.32, -0.04), Vec3::new(0.31, 0.27, 0.30), cuir); t.fut(Vec3::Y * 0.28, 0.32, 0.31, 0.06, 10, eclairer(cuir, 0.7));
+            for x in [-0.27, 0.27] { t.boite(Vec3::new(x, 0.10, 0.02), Vec3::new(0.06, 0.30, 0.16), eclairer(cuir, 0.85)); }
+        }
         None => {
             t.boule(Vec3::new(0.0, 0.33, -0.05), Vec3::new(0.30, 0.27, 0.28), k.poil);
             if k.femme { t.boule(Vec3::new(0.0, 0.10, -0.17), Vec3::new(0.24, 0.34, 0.15), k.poil); }
@@ -76,7 +98,16 @@ fn modeler(k: &Mise) -> [Mesh; 4] {
     let mut b = Glaise::default();
     b.fut_ovale(Vec3::Y * -0.42, Vec2::splat(0.095), Vec2::splat(0.115), 0.47, 7, if k.garde { rvb(0x625f6c) } else { eclairer(k.habit, 0.88) });
     b.boule(Vec3::Y * -0.50, Vec3::splat(0.105), k.peau);
+    // Une spallière et un canon de fer, ou une manche de cuir lacée ; une plaque de genou et une grève.
+    if k.armure[2] != Armure::Rien {
+        let t = if k.armure[2] == Armure::Mailles { fer } else { cuir };
+        b.fut_ovale(Vec3::Y * -0.40, Vec2::splat(0.115), Vec2::splat(0.125), 0.24, 7, t); b.boule(Vec3::Y * -0.02, Vec3::new(0.16, 0.12, 0.16), eclairer(t, 1.1)); b.fut_ovale(Vec3::Y * -0.42, Vec2::splat(0.13), Vec2::splat(0.13), 0.05, 7, eclairer(t, 0.7));
+    }
     let mut j = Glaise::default();
+    if k.armure[3] != Armure::Rien {
+        let t = if k.armure[3] == Armure::Mailles { fer } else { cuir };
+        j.fut(Vec3::Y * -0.50, 0.125, 0.145, 0.30, 7, t); j.boule(Vec3::new(0.0, -0.20, 0.06), Vec3::new(0.14, 0.11, 0.13), eclairer(t, 1.1)); j.boite(Vec3::new(0.0, -0.36, 0.13), Vec3::new(0.05, 0.28, 0.04), eclairer(t, 0.75));
+    }
     j.fut(Vec3::Y * -0.52, 0.105, 0.13, 0.54, 7, if k.garde { rvb(0x474456) } else { rvb(0x574330) });
     j.boite(Vec3::new(0.0, -0.60, 0.05), Vec3::new(0.21, 0.20, 0.34), rvb(0x33201a));
     [c.maille(), t.maille(), b.maille(), j.maille()]
@@ -101,10 +132,6 @@ pub fn ranger(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
         if a == Arme::Poings { g.boite(Vec3::ZERO, Vec3::splat(0.01), cuir); }
         mailles.add(g.maille())
     });
-    let plastron = |t: Teinte| { let mut g = Glaise::default(); g.fut_ovale(Vec3::Y * 0.80, Vec2::new(0.40, 0.34), Vec2::new(0.31, 0.26), 0.24, 9, eclairer(t, 0.85)); g.fut_ovale(Vec3::Y * 1.02, Vec2::new(0.31, 0.26), Vec2::new(0.38, 0.27), 0.40, 9, t); for x in [-0.36,
-        0.36] { g.boule(Vec3::new(x, 1.42, 0.0), Vec3::new(0.17, 0.12, 0.17), eclairer(t, 1.1)); } g };
-    let mut cotte = plastron(rvb(0x7f7b82));
-    for r in 0..4 { cotte.fut_ovale(Vec3::Y * (0.86 + 0.15 * r as f32), Vec2::new(0.395, 0.325), Vec2::new(0.395, 0.325), 0.035, 9, rvb(0xbdb7b0)); }
     // Des moignons de bois, là où il manque un bras ou une jambe.
     let (mut bras, mut jambe) = (Glaise::default(), Glaise::default());
     bras.fut(Vec3::Y * -0.40, 0.06, 0.10, 0.44, 6, bois); bras.boite(Vec3::Y * -0.46, Vec3::new(0.05, 0.16, 0.16), fer);
@@ -125,7 +152,7 @@ pub fn ranger(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
     let mut ballots = Glaise::default();
     for x in [-0.46, 0.46] { ballots.boule(Vec3::new(x, 1.10, -0.10), Vec3::new(0.27, 0.36, 0.48), rvb(0xc9a168)); for z in [-0.32, 0.12] { ballots.boite(Vec3::new(x, 1.10, z), Vec3::new(0.56, 0.70, 0.06), cuir); } }
     let mut poser = |g: Glaise| mailles.add(g.maille());
-    c.insert_resource(Rayon { armes, cuir: poser(plastron(rvb(0x724b30))), mailles: poser(cotte), bras: poser(bras), jambe: poser(jambe), arc: poser(arc), arbalete: poser(arbalete), seau: poser(seau), ballots: poser(ballots) });
+    c.insert_resource(Rayon { armes, bras: poser(bras), jambe: poser(jambe), arc: poser(arc), arbalete: poser(arbalete), seau: poser(seau), ballots: poser(ballots) });
 }
 
 /// Chaque silhouette a son pantin, refait avec elle : changer d'habit ou vieillir se voit aussitôt.
@@ -143,6 +170,7 @@ pub fn dresser(mut c: Commands, p: Res<Partie>, f: Res<Formes>, a: Res<Atelier>,
             metier: q.metier, femme: q.sexe == Sexe::F, noble: q.maison.is_some() && masque.is_none(), garde, robe: q.sexe == Sexe::F && !garde || q.metier == Metier::Pretre,
             pelerin: masque == Some(Tenue::Pelerin) || w.pelerins.iter().any(|k| k.qui == s.qui), barbe: q.sexe == Sexe::H && w.age(s.qui) > 24 && s.qui % 5 < 3, balafre: q.balafres[0], ans: s.qui as i32,
             canne: w.declin(s.qui) >= 18, vielle: w.est_menestrel(s.qui), echarpe: w.employeur(s.qui).and_then(|m| f.maisons.get(m)).map(|c| teinte(*c)),
+            armure: silhouettes::armure(&p.b, s.qui),
         };
         let [corps, tete, bras, jambe] = modeler(&k).map(|m| mailles.add(m));
         let m = || MeshMaterial3d(a.gens.clone());
@@ -158,7 +186,7 @@ pub fn dresser(mut c: Commands, p: Res<Partie>, f: Res<Formes>, a: Res<Atelier>,
                 c.spawn((Membre::Bois(x, false), Mesh3d(r.jambe.clone()), m(), Transform::from_xyz(x * 0.15, 0.70, 0.0), Visibility::Hidden));
             }
             for (n, l) in r.armes.iter().enumerate().skip(1) { c.spawn((Membre::Arme(n), Mesh3d(l.clone()), m(), Transform::default(), Visibility::Hidden)); }
-            for (k, g) in [(Membre::Plastron(Armure::Cuir), &r.cuir), (Membre::Plastron(Armure::Mailles), &r.mailles), (Membre::Arc, &r.arc), (Membre::Arbalete, &r.arbalete), (Membre::Seau, &r.seau)] { c.spawn((k, Mesh3d(g.clone()), m(), Transform::default(), Visibility::Hidden)); }
+            for (k, g) in [(Membre::Arc, &r.arc), (Membre::Arbalete, &r.arbalete), (Membre::Seau, &r.seau)] { c.spawn((k, Mesh3d(g.clone()), m(), Transform::default(), Visibility::Hidden)); }
         });
     }
 }
@@ -249,7 +277,7 @@ pub fn animer(
                     mv.set_if_neq(montrer(n == arme && !couche && !nage));
                     *mt = Transform::from_translation(Vec3::new(-0.39, 1.44, 0.0) + droit * Vec3::Y * -0.50).with_rotation(droit * Quat::from_rotation_x(1.75));
                 }
-                Membre::Plastron(a) => { mv.set_if_neq(montrer(corps.is_some_and(|c| c.armure == a))); }
+
                 Membre::Arc | Membre::Arbalete => {
                     let sien = if *m == Membre::Arc { Jet::Arc } else { Jet::Arbalete };
                     mv.set_if_neq(montrer(jet == sien && !nage && corps.is_some_and(|c| c.dedans.is_none())));

@@ -398,6 +398,10 @@ pub struct Contrat { pub chef: Pid, pub compagnie: Option<Eid>, pub pour: Mid, p
     /// La dernière fois qu'on les a vus se battre.
     pub vu: Date, pub impayes: u8 }
 
+/// Ce qu'un meneur crie avant que tout le monde coure : foncer, serrer les rangs, passer par le côté, reculer pour mieux revenir.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tactique { Charge, Ligne, Flanc, Feinte }
+
 /// Le temps qu'il fait.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ciel { Clair, Pluie, Brouillard, Neige, Tempete }
@@ -430,7 +434,17 @@ pub enum Chose { Lame, Anneau }
 #[derive(Clone, Debug)]
 pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, pub passe: Vec<(Pid, Eid)>, pub forgeron: Option<(Pid, Eid)>, pub tues: Vec<(Pid, Eid)>,
     /// À qui on l'a prise, tant que les siens la réclament.
-    pub du: Option<Pid> }
+    pub du: Option<Pid>,
+    /// Ce qui lui reste de fil, sur cent ; quand elle s'est brisée ; qui l'a reforgée.
+    pub etat: i32, pub brisee: Option<Eid>, pub reforgee: Option<(Pid, Eid)> }
+
+/// Ce qu'on porte à la guerre. `etat` : sur cent. `de` : qui l'a faite, et quand. `manque` : ce qui a empêché de la réparer.
+#[derive(Clone, Copy, Debug)]
+pub struct Cotte { pub mailles: bool, pub etat: i32, pub de: Option<(Pid, Eid)>, pub manque: Option<Eid> }
+
+/// Une armure commandée, que l'on bat mois après mois. `fer` : ce qu'on y a déjà mis, en dixièmes de ballot.
+#[derive(Clone, Copy, Debug)]
+pub struct Facon { pub pour: Pid, pub artisan: Pid, pub finit: i32, pub evt: Eid, pub retard: Option<Eid>, pub fer: i64 }
 
 /// L'habit qu'on a mis pour ne plus être soi.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -667,8 +681,23 @@ pub enum Terrain {
     Foret,
 }
 
+/// Ce que les gens ont fait d'un lieu, et ce que la terre leur a repris. Chaque trait garde l'événement qui l'a tracé.
+#[derive(Clone, Debug, Default)]
+pub struct Visage {
+    /// Les champs gagnés sur les arbres, et ceux que les ronces ont pris.
+    pub defriches: Vec<Eid>,
+    pub ronces: Vec<Eid>,
+    pub bourg: Option<Eid>,
+    pub murs: Option<Murs>,
+    pub pont: Option<Eid>,
+}
+/// Une enceinte de pierre, et combien de ses quatre pans sont debout.
+#[derive(Clone, Copy, Debug)]
+pub struct Murs { pub evt: Eid, pub pans: i32 }
+
 /// Un village ou un hameau.
 pub struct Lieu {
+    pub visage: Visage,
     pub nom: String,
     pub terrain: Terrain,
     pub x: i32,
@@ -863,6 +892,10 @@ pub enum Genre {
     Enquete,
     /// Les cartes, les chemins qu'on perd et ceux qu'on trouve.
     Voyage,
+    /// Les champs gagnés ou perdus, les bourgs, les murs, les ponts.
+    Pays,
+    /// Les armures : commandées, attendues, et ce qu'elles valent le jour venu.
+    Forge,
     /// Les forçats, les éboulements, et ceux qui remontent.
     Mine,
     /// Les dés, les bras de fer, et ce qu'on y laisse.
@@ -1041,6 +1074,10 @@ pub struct Monde {
     pub trouvailles: Vec<Trouvaille>,
     pub perdus: Vec<Perdu>,
     pub reliques: Vec<Relique>,
+    pub cottes: BTreeMap<Pid, Cotte>,
+    /// L'ordre qui a battu ce meneur la dernière fois, et la bataille où c'était.
+    pub revers: BTreeMap<Pid, (Tactique, Eid)>,
+    pub facons: Vec<Facon>,
     pub animaux: Vec<Animal>,
     pub masques: Vec<Masque>,
     pub brulis: Vec<Brulis>,

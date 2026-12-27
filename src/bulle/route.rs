@@ -80,7 +80,7 @@ impl Bulle {
 
     /// Ses blessures et son arme l'attendent, pour quand on le reverra.
     pub(super) fn se_souvenir(&mut self, c: &Corps) {
-        if !c.sante.intacte() || c.sante.marquee() || c.arme != Arme::de(self.w.personnes[c.qui].metier) || c.armure != Armure::de(self.w.personnes[c.qui].metier) { self.absents.insert(c.qui, (self.tic, c.sante.clone(), c.arme, c.armure)); }
+        if !c.sante.intacte() || c.sante.marquee() || c.arme != Arme::de(self.w.personnes[c.qui].metier) || c.harnois != self.harnois_de(c.qui) { self.absents.insert(c.qui, (self.tic, c.sante.clone(), c.arme, c.harnois)); }
     }
 
     /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
@@ -98,6 +98,7 @@ impl Bulle {
         self.coups.clear();
         (self.groupe, self.interlocuteur) = (None, None);
         self.tiennent.clear();
+        self.consignes.clear();
         self.pieces.clear();
         self.coffre = None;
         (self.seuil, self.comptoir, self.labeur) = (None, None, None);

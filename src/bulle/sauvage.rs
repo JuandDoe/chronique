@@ -193,6 +193,11 @@ impl Bulle {
     pub(super) fn choix_des_bois(&self) -> Choses {
         let mut v: Choses = vec![(match self.pays() { Some(Nature::Bois) => "grimper à un arbre, et chercher une fumée", Some(Nature::Col) => "monter jusqu'à la crête, et regarder", _ => "chercher une butte, et regarder autour" }.into(), 0, Offre::Grimper)];
         if self.plan.premier(Usage::Camp).is_none() { v.push(("tendre une toile, et faire un feu".into(), 0, Offre::Bivouac)); }
+        match self.pays() {
+            Some(Nature::Col) => v.push(("arracher du minerai à une veine".into(), 0, Offre::Veine)),
+            Some(Nature::Bois) => v.push(("monter une meule de charbon, et la veiller".into(), 0, Offre::Meule)),
+            _ => {}
+        }
         v.extend(self.cueillir());
         v
     }
