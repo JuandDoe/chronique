@@ -9,7 +9,9 @@ type Choses = Vec<(String, i64, Offre)>;
 
 /// Quelqu'un que le courant emporte. Passé `fin`, c'est trop tard.
 #[derive(Clone, Copy, Debug)]
-pub struct Noye { pub qui: Pid, pub fin: u64 }
+pub struct Noye { pub qui: Pid, pub fin: u64,
+    /// Celui qui l'a poussé, et la querelle.
+    par: Option<(Pid, Eid)> }
 
 impl Bulle {
     fn a_ma_barque(&self) -> bool { self.w.passeurs.contains(&self.moi) }
@@ -172,7 +174,7 @@ impl Bulle {
         // La chronique attend trois heures du matin ; lui, il attendra qu'on se lève.
         let fin = self.tic + 7 * HEURE;
         self.corps[i].pause = fin;
-        self.noye = Some(Noye { qui: q, fin });
+        self.noye = Some(Noye { qui: q, fin, par: None });
         self.noter(format!("Des cris, du côté des planches. {} est dans l'eau, accroché à une corde.", self.w.nom(q)));
     }
     pub fn dans_l_eau(&self, q: Pid) -> bool { self.noye.is_some_and(|n| n.qui == q) }
@@ -183,14 +185,38 @@ impl Bulle {
         if self.route.is_some() || !self.w.vivant(n.qui) || self.indice(n.qui).is_none() { return self.laisser_filer(n); }
         if self.tic >= n.fin { self.laisser_filer(n); }
     }
+    fn pourquoi_dans_l_eau(&self, n: Noye, l: Lid) -> Vec<Eid> { self.w.crue_ici(l).into_iter().chain(n.par.map(|x| x.1)).collect() }
+
+    /// Poussé du bord. Un habitant s'accroche où il peut, et attend une main ; les autres en sortent trempés.
+    pub(super) fn jeter_a_l_eau(&mut self, i: usize, j: usize) {
+        let (a, b) = (self.corps[i].qui, self.corps[j].qui);
+        let seul = self.noye.is_none() && self.route.is_none() && self.bataille.is_none() && !self.guide(b) && !self.en_visite(b) && !self.en_duel(b) && self.w.personnes[b].lieu == self.lieu && self.w.captif(b).is_none();
+        let nom = self.w.nom(b);
+        if let Some(e) = self.querelle(a, b).map(|q| self.querelles[q].evt).filter(|_| seul) {
+            self.cesser(i);
+            self.cesser(j);
+            let fin = self.tic + 2 * HEURE;
+            (self.corps[j].fait, self.corps[j].pause) = (Fait::Attend, fin);
+            self.noye = Some(Noye { qui: b, fin, par: Some((a, e)) });
+            return self.noter(format!("{nom} bascule dans l'eau, et s'accroche à ce qui dépasse."));
+        }
+        self.corps[j].sante.meurtrir(10);
+        *self.froid.entry(b).or_insert(0) += 6;
+        self.corps[j].main.ouvert = self.tic + 3 * TICS_PAR_SECONDE;
+        self.noter(if b == self.moi { "L'eau se referme sur toi. Tu remontes en crachant.".into() } else { format!("{nom} tombe à l'eau, et remonte en crachant.") });
+        self.reagir(j, a);
+    }
     fn laisser_filer(&mut self, n: Noye) {
         self.noye = None;
         if !self.w.vivant(n.qui) { return; }
         let l = self.w.personnes[n.qui].lieu;
-        let causes: Vec<Eid> = self.w.crue_ici(l).into_iter().collect();
+        let causes = self.pourquoi_dans_l_eau(n, l);
         let brave = self.w.par_lieu[l].iter().copied().filter(|&q| q != n.qui && self.w.adulte(q) && !self.guide(q) && !self.w.a_l_ecart(q)).max_by_key(|&q| (self.w.personnes[q].traits.courage + 20 * self.w.proche(q, n.qui), q));
         if let Some(q) = brave.filter(|_| self.alea.pct(50)) { self.w.repecher(q, n.qui, l, &causes); if let Some(i) = self.indice(n.qui) { self.corps[i].pause = 0; } return; }
-        self.w.se_noyer(n.qui, l, &causes);
+        match n.par {
+            Some((x, e)) => { let vu: Vec<Pid> = brave.into_iter().filter(|&q| q != x).collect(); self.w.tuer_en_rixe(x, n.qui, e, true, &vu); }
+            None => self.w.se_noyer(n.qui, l, &causes),
+        }
         let w = &self.w;
         self.corps.retain(|c| w.vivant(c.qui));
         if self.lieu == l && self.route.is_none() { self.noter(format!("La corde est toujours là. {} n'y est plus.", self.w.nom(n.qui))); }
@@ -208,7 +234,7 @@ impl Bulle {
         *self.froid.entry(moi).or_insert(0) += 4;
         if self.alea.pct(force.clamp(15, 95)) {
             self.noye = None;
-            let causes: Vec<Eid> = self.w.crue_ici(l).into_iter().collect();
+            let causes = self.pourquoi_dans_l_eau(n, l);
             self.w.repecher(moi, q, l, &causes);
             if let Some(j) = self.indice(q) { self.corps[j].pause = 0; }
             self.parole = Some((q, "Il tousse, il jure, il te tient le bras et ne le lâche plus.".replace("Il ", if self.w.femme(q) { "Elle " } else { "Il " }).replace(" il ", if self.w.femme(q) { " elle " } else { " il " }), self.tic));

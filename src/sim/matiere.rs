@@ -65,6 +65,7 @@ impl Monde {
 
     pub(super) fn vie_de_la_matiere(&mut self) {
         self.lever_le_barrage();
+        self.tenir_un_col();
         for d in Denree::MATIERES { self.extraire(d); self.transporter(d); self.user(d); }
         for l in 0..self.lieux.len() {
             let manque = self.penurie(l, Denree::Fer).is_some();
@@ -193,13 +194,31 @@ impl Monde {
     /// p arrête tout ce qui passe entre a et b, pour quelques mois.
     pub(crate) fn barrer_la_route(&mut self, p: Pid, a: Lid, b: Lid) -> Eid {
         let entre = self.grand_route(a, b);
+        // Une bande qui tenait déjà la route ne fait que serrer le poing.
+        let causes: Vec<Eid> = self.bande_de(p).map(|k| k.evt).into_iter().collect();
         let t = self.dire("barrage", Scene { a: Some(p), l: Some(a), mots: &[("vers", dl(entre.1)), ("de", dl(entre.0))], ..Default::default() });
-        let e = self.evt(Genre::Matiere, entre.0, 26, format!("{} arrête les charrettes entre {} et {}", tp(p), tl(entre.0), tl(entre.1)), t, &[(Role::Acteur, p)], &[]);
+        let e = self.evt(Genre::Matiere, entre.0, 26, format!("{} arrête les charrettes entre {} et {}", tp(p), tl(entre.0), tl(entre.1)), t, &[(Role::Acteur, p)], &causes);
         self.barrage = Some(Barrage { par: p, entre, evt: e, jusque: self.date + 6, pris: [0; 5] });
         self.mettre_a_prix(p, e, 14);
         e
     }
-    fn lever_le_barrage(&mut self) { if self.barrage.as_ref().is_some_and(|k| k.jusque <= self.date || !self.vivant(k.par)) { self.barrage = None; } }
+    fn lever_le_barrage(&mut self) {
+        let Some(k) = self.barrage.take_if(|k| k.jusque <= self.date || !self.vivants.contains(&k.par)) else { return };
+        // Ce qu'on a pris sur la route se revend au bout de la route, sans dire d'où cela vient.
+        if !self.joue(k.par) { for d in Denree::MATIERES { self.remiser(k.entre.0, d, k.pris[d as usize] / 2); } }
+    }
+
+    /// À deux déjà, une bande ne se contente plus de sa part : plus rien ne passe.
+    fn tenir_un_col(&mut self) {
+        if self.barrage.is_some() || !self.alea.pct(28) { return; }
+        // Un mort du mois est encore compté parmi eux.
+        let fortes = self.bandes.iter().map(|b| (b.gens.iter().copied().filter(|&p| self.vivant(p) && self.captif(p).is_none()).collect::<Vec<_>>(), b)).filter(|(v, _)| v.len() >= 2 && !v.iter().any(|&p| self.joue(p)));
+        if let Some((chef, (a, b))) = fortes.max_by_key(|(v, b)| (v.len(), b.evt)).map(|(v, b)| (v[0], b.entre)) {
+            self.barrer_la_route(chef, a, b);
+            // Sans camp ni provisions, ils tiennent moins longtemps.
+            if let Some(k) = self.barrage.as_mut() { k.jusque = self.date + 4; }
+        }
+    }
 
     // ---------- Ce que la pénurie fait aux gens ----------
 

@@ -34,6 +34,8 @@ cargo run --release -- --rendu pixel
 | `U` | monter à cheval ou en descendre ; de loin, siffler le tien ; près de celui d'un autre, le voler |
 | `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
 | `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
+| `Q`, `Z`, Maj, Ctrl | choisir où frapper, appuyer le prochain coup, un pas en arrière, bousculer |
+| `I` | charger sur ton dos quelqu'un qui est à terre, ou le poser |
 | `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
 
@@ -48,6 +50,16 @@ Forge, soins, champs, discrétion : on progresse en le faisant, ou en payant une
 ## Se battre
 
 Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Un membre frappé une fois de trop est perdu pour de bon, à moins de t'en faire tailler un de bois ou de fer. Après ta mort, `R` te fait reprendre la vie d'un compagnon présent, d'un héritier, ou d'un autre inconnu dans le même monde.
+
+Le reste est dans ta main :
+
+- **Le souffle.** Chaque coup en coûte, plus encore avec une arme lourde, des mailles ou des années. À bout, on frappe mollement et de travers. Se tenir en garde le rend deux fois plus vite.
+- **La garde.** Tenue, elle amortit. Levée juste quand le bras d'en face part, elle arrête le coup, et l'autre reste un instant sans défense.
+- **Le coup appuyé.** Il part lentement, frappe presque deux fois plus fort et enfonce une garde tenue. Manqué, il t'emporte. Celui d'en face, tu le vois venir : recule.
+- **Le côté.** De flanc on touche mieux, de dos bien mieux encore, et la garde n'y sert à rien. Pendant qu'il arme son coup ou cherche son équilibre, il ne se tourne pas : un clic droit à deux pas te change de place sans rompre. À plusieurs, eux aussi se répartissent autour de toi.
+- **Où frapper.** La tête est difficile, les jambes empêchent de fuir, le bras droit tient l'arme. La haine vise la tête, les gardes visent les jambes.
+- **L'épaule.** Contre un mur, il met deux fois plus de temps à se reprendre. Au bord du fleuve, il tombe dedans. S'il se noie, c'est un meurtre.
+- **Le dos.** Un blessé se porte, lentement, loin de ceux qui voudraient finir. Les gens d'ici ramènent les leurs chez eux.
 
 ## Dans les règles
 

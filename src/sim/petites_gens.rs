@@ -124,12 +124,19 @@ impl Monde {
     /// d est à terre, de la main de g. Il en meurt, il y laisse un membre, ou quelqu'un le ramasse.
     pub(super) fn apres_les_coups(&mut self, g: Pid, d: Pid, l: Lid, e: Eid) {
         let n = self.alea.i32(0, 99);
-        if n < 2 {
+        // Au bord de l'eau, un coup d'épaule suffit.
+        let eau = (50..52).contains(&n) && self.port(l).is_some();
+        if eau {
+            self.completer_rixe(e, "rixe_eau", g, d);
+            let brave = self.par_lieu[l].iter().copied().filter(|&q| q != g && q != d && self.disponible(q)).max_by_key(|&q| (self.personnes[q].traits.courage + 20 * self.proche(q, d), q));
+            if let Some(q) = brave.filter(|_| self.alea.pct(85)) { return self.repecher(q, d, l, &[e]); }
+        }
+        if n < 2 || eau {
             let temoins: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != g && q != d && self.disponible(q)).take(2).collect();
             let vu = self.alea.pct(70);
             return self.tuer_en_rixe(g, d, e, true, if vu { &temoins } else { &[] });
         }
-        if n < 9 { self.estropier(g, d, e); } else if n < 24 { self.marquer(d, (n % 3 > 0) as usize, e); }
+        if n < 9 { self.estropier(g, d, e); } else if n < 24 { self.marquer(d, (n % 3 > 0 && self.ou_frapper(g, d) != Some(Vise::Tete)) as usize, e); }
         if self.personnes[d].traits.courage > 50 && self.alea.pct(14) { self.jurer(d, g, e); }
         let bon = self.par_lieu[l].iter().copied().filter(|&q| q != g && q != d && self.disponible(q) && self.personnes[q].maison.is_none() && self.opinion(q, d) > -10).max_by_key(|&q| (self.personnes[q].traits.compassion + self.savoir(q, Savoir::Soins) / 2, q));
         let Some(q) = bon.filter(|&q| self.personnes[q].traits.compassion > 55) else { return };
@@ -141,7 +148,9 @@ impl Monde {
         let v: Vec<usize> = (0..4).filter(|&k| self.personnes[d].membres[k] == Moignon::Entier).collect();
         // Personne ne perd tout.
         if v.len() < 3 { return; }
-        let k = *self.alea.choix(&v);
+        // On perd plutôt ce que l'autre visait.
+        let visee: Vec<usize> = v.iter().copied().filter(|&k| match self.ou_frapper(g, d) { Some(Vise::Bras) => k < 2, Some(Vise::Jambes) => k >= 2, _ => true }).collect();
+        let k = *self.alea.choix(if visee.is_empty() { &v } else { &visee });
         self.mutiler(g, d, e, MEMBRES_PERDABLES[k]);
     }
 

@@ -88,6 +88,17 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }
     if t.just_pressed(KeyCode::KeyY) { let d = p.b.au_dos.contains(&moi); p.b.ordonner(Ordre::AuDos(!d)); }
     if t.just_pressed(KeyCode::KeyG) { let g = p.b.corps_de(moi).is_some_and(|c| c.garde); p.b.ordonner(Ordre::Garde(!g)); }
+    if t.just_pressed(KeyCode::KeyQ) {
+        // La tête, le torse, le bras qui tient l'arme, les jambes, puis de nouveau au hasard.
+        let suite = [None, Some(Membre::Tete), Some(Membre::Torse), Some(Membre::BrasD), Some(Membre::JambeG)];
+        let ici = p.b.corps_de(moi).and_then(|c| c.mire());
+        let n = suite.iter().position(|&m| m == ici).unwrap_or(0);
+        p.b.ordonner(Ordre::Viser(suite[(n + 1) % suite.len()]));
+    }
+    if t.just_pressed(KeyCode::KeyZ) { p.b.ordonner(Ordre::Appuyer); }
+    if t.just_pressed(KeyCode::ShiftLeft) { p.b.ordonner(Ordre::Esquiver); }
+    if t.just_pressed(KeyCode::KeyI) { if let Some(q) = p.b.corps_de(moi).and_then(|c| c.porte()).or(vise.filter(|&q| p.b.a_terre(q))) { p.b.ordonner(Ordre::Porter(q)); } }
+    if t.just_pressed(KeyCode::ControlLeft) { let contre = p.b.corps_de(moi).and_then(|c| c.adversaire()); if let Some(q) = vise.or(contre) { p.b.ordonner(Ordre::Bousculer(q)); } }
     if t.just_pressed(KeyCode::KeyB) { p.b.ordonner(Ordre::Panser(vise.unwrap_or(moi))); }
     // Sans viser personne, on frappe celui qui nous menace ou nous attaque.
     if vise.is_none() && t.just_pressed(KeyCode::KeyF) { if let Some(q) = p.b.menace() { p.b.ordonner(Ordre::Attaquer(q)); } else if let Some(id) = p.b.bete_proche() { p.b.ordonner(Ordre::Traquer(id)); } }

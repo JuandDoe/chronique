@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 432384176027817850), (10, 500, 16735597041721986523), (7, 2000, 11656524114371282045)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15366495293034961723), (10, 500, 5272175418040190883), (7, 2000, 1084640170154559699)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1051,6 +1051,8 @@ fn on_fonde_sa_maison_sans_joueur() {
 fn la_matiere_vient_de_quelque_part() {
     let mondes: Vec<&Monde> = (1..=10).map(vu).collect();
     let mut s = [0usize; 7];
+    // Les bandes ferment des routes, et des villages le paient.
+    let mut b = [0usize; 2];
     for w in &mondes {
         for (l, x) in w.lieux.iter().enumerate() {
             assert!(x.matiere.reserves.iter().all(|&n| n >= 0) && (0..=100).contains(&x.matiere.outils), "graine {} : {}", w.cfg.graine, x.nom);
@@ -1058,12 +1060,16 @@ fn la_matiere_vient_de_quelque_part() {
         }
         let plus = |e: &Evenement| e.genre == Genre::Matiere && e.titre.starts_with("Plus de ");
         for e in &w.evts {
+            let arret = |e: &Evenement| e.genre == Genre::Matiere && e.titre.contains(" arrête les charrettes ");
+            b[0] += arret(e) as usize;
+            b[1] += (plus(e) && e.causes.iter().any(|&c| arret(&w.evts[c]))) as usize;
             if plus(e) { s[0] += 1; s[1] += !e.causes.is_empty() as usize; }
             s[2] += (e.genre == Genre::Matiere && e.titre.contains(" rapporte ")) as usize;
             if e.causes.iter().any(|&c| plus(&w.evts[c])) { match e.genre { Genre::Famine => s[3] += 1, Genre::Bataille => s[4] += 1, Genre::Mort => s[5] += 1, _ => {} } }
             s[6] += e.causes.iter().any(|&c| plus(&w.evts[c]) && w.evts[c].causes.iter().any(|&k| matches!(w.evts[k].genre, Genre::Guerre | Genre::Hiver | Genre::Matiere))) as usize;
         }
     }
-    eprintln!("pénuries, avec cause, marchands bienvenus, famines, batailles et morts qui en viennent, chaînes de trois : {s:?}");
+    eprintln!("pénuries, avec cause, marchands bienvenus, famines, batailles et morts qui en viennent, chaînes de trois : {s:?} ; barrages, pénuries qui en viennent : {b:?}");
+    assert!(b[0] > 15 && b[1] > 0, "{b:?}");
     assert!((800..=3500).contains(&s[0]) && s[1] * 10 > s[0] * 7 && s[2] > 400 && s[3] > 5 && s[4] > 30 && s[5] > 30 && s[6] > 300, "{s:?}");
 }

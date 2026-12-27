@@ -139,6 +139,11 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
             "On s'écarte. <a> vient de lever la main sur <b>.",
         ],
         // Ici, a l'emporte sur b.
+        "rixe_eau" => &[
+            "Ils étaient trop près du bord. <A> donne un coup d'épaule, et <B> bascule dans le fleuve.",
+            "Un pas, encore un pas, puis plus de planches : <B> tombe à l'eau.",
+            "<A> pousse <B> dans le courant, et tout le monde l'a vu.",
+        ],
         "rixe_chute" => &[
             "<B> s'effondre, et <A> ne regarde pas en arrière.",
             "<B> reste à terre.",

@@ -13,6 +13,12 @@ impl Monde {
         e
     }
 
+    /// Où a frappe b. La haine cherche la tête ; un garde, ou qui a pitié, les jambes ; le métier, le bras qui tient l'arme.
+    pub(crate) fn ou_frapper(&self, a: Pid, b: Pid) -> Option<Vise> {
+        let t = self.personnes[a].traits;
+        if self.opinion(a, b) < -100 { Some(Vise::Tete) } else if self.est_garde(a) || t.compassion > 70 { Some(Vise::Jambes) } else if t.armes > 65 { Some(Vise::Bras) } else { None }
+    }
+
     /// Ajoute ce qui a suivi au récit d'une rixe.
     pub(crate) fn completer_rixe(&mut self, e: Eid, cle: &'static str, a: Pid, b: Pid) {
         let t = self.dire(cle, Scene { a: Some(a), b: Some(b), ..Default::default() });

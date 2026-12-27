@@ -487,6 +487,10 @@ pub struct Ecole { pub maitre: Pid, pub eleve: Pid, pub quoi: Matiere, pub depui
 /// L'état d'un bras ou d'une jambe : là, perdu, ou remplacé par du bois ou du fer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Moignon { Entier, Perdu, Remplace }
+
+/// Ce que quelqu'un cherche à atteindre quand il frappe.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Vise { Tete, Bras, Jambes }
 pub const MEMBRES_PERDABLES: [&str; 4] = ["bras gauche", "bras droit", "jambe gauche", "jambe droite"];
 
 /// Quelqu'un a décidé d'aller trouver le joueur. La chronique décide, la bulle joue la scène.

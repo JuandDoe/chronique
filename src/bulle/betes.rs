@@ -44,7 +44,7 @@ const DEPECER: u64 = 6 * TICS_PAR_SECONDE;
 impl Bete { pub(super) fn court(&self) -> bool { !self.chemin.is_empty() } }
 
 impl Bulle {
-    fn bete(&self, id: usize) -> Option<usize> { self.betes.iter().position(|b| b.id == id) }
+    pub(super) fn bete(&self, id: usize) -> Option<usize> { self.betes.iter().position(|b| b.id == id) }
     /// La bête debout la plus proche, si elle est assez près pour compter.
     pub fn bete_proche(&self) -> Option<usize> {
         let i = self.indice(self.mene)?;
@@ -214,7 +214,7 @@ impl Bulle {
 
     fn refermer_les_crocs(&mut self, k: usize, j: usize, (min, max): (i32, i32)) {
         let garde = self.corps[j].garde;
-        let chance = 74 - self.adresse(j) / 2 - if garde { 25 } else { 0 };
+        let chance = 74 - self.adresse(j) / 2 - if garde { 25 } else { 0 } - if self.corps[j].main.recul > self.tic { 45 } else { 0 };
         self.apprendre_a_se_battre(j);
         if !self.alea.pct(chance.clamp(20, 90)) {
             let (x, y) = self.ou(j);
@@ -269,16 +269,18 @@ impl Bulle {
             self.corps[i].combat.geste += 1;
             if self.corps[i].combat.geste >= DEPECER { self.cesser(i); self.depecer(k); }
         } else if self.tic >= self.corps[i].combat.prochain && self.corps[i].sante.bras_perdus() < 2 {
-            let repos = cadence * if self.corps[i].garde { 2 } else { 1 } + self.alea.entre(0, 8) as u64;
+            let Some(elan) = self.armer(i, self.corps[i].arme, None) else { return };
+            let repos = cadence * if self.corps[i].garde { 2 } else { 1 } + elan - ELAN + self.alea.entre(0, 8) as u64;
             let c = &mut self.corps[i].combat;
-            (c.frappe, c.prochain) = (Some(self.tic + ELAN), self.tic + repos);
+            (c.frappe, c.prochain) = (Some(self.tic + elan), self.tic + repos);
         }
     }
 
     fn frapper_une_bete(&mut self, i: usize, k: usize, min: i32, max: i32) {
         let p = self.corps[i].qui;
         self.apprendre_a_se_battre(i);
-        let (chance, force) = (66 + self.adresse(i) / 3, 70 + self.adresse(i).max(0) * 6 / 10);
+        let lourd = std::mem::take(&mut self.corps[i].main.lourd);
+        let (chance, force) = (66 + self.adresse(i) / 3 - if self.corps[i].a_court() { 15 } else { 0 }, (70 + self.adresse(i).max(0) * 6 / 10) * if lourd { 17 } else { 10 } / 10);
         let n = if self.alea.pct(chance.clamp(20, 95)) { (self.alea.i32(min, max) * force / 100).max(1) } else { 0 };
         self.atteindre_une_bete(p, k, n);
     }

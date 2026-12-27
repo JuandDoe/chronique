@@ -26,6 +26,7 @@ mod masques;
 pub mod foi;
 mod foyer;
 pub mod hameau;
+mod mains;
 mod maisons;
 mod matiere;
 pub mod mercenaires;
@@ -95,8 +96,18 @@ pub enum Ordre {
     Traquer(usize),
     Panser(Pid),
     Fouiller(Pid),
-    /// Parer plus, frapper moins.
+    /// Parer plus, frapper moins. Levée juste avant le coup, elle l'arrête.
     Garde(bool),
+    /// Viser un membre, ou frapper comme cela vient.
+    Viser(Option<Membre>),
+    /// Appuyer le prochain coup : plus lent, plus lourd, et l'on voit venir.
+    Appuyer,
+    /// Un pas en arrière, face à l'autre.
+    Esquiver,
+    /// L'épaule en avant.
+    Bousculer(Pid),
+    /// Charger sur son dos quelqu'un qui est à terre, ou le poser.
+    Porter(Pid),
     /// Vrai : l'arc reste au dos. Faux : on s'en sert.
     AuDos(bool),
     /// Donner ce qu'on exige de nous.
@@ -166,6 +177,7 @@ pub struct Corps {
     /// Le tic du dernier coup reçu.
     pub touche: u64,
     combat: Combat,
+    main: mains::Main,
 }
 
 /// Un lieu, ceux qui s'y trouvent, et le monde entier derrière.
@@ -498,7 +510,7 @@ impl Bulle {
         if o == Ordre::Monter { return self.monter(); }
         if o == Ordre::SeVetir { return self.changer_d_habit(); }
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
-        if let Ordre::Garde(g) = o { self.corps[i].garde = g; return; }
+        if self.jouer_de_la_main(i, o) { return; }
         if let Ordre::AuDos(d) = o { self.au_dos.retain(|&q| q != qui); if d { self.au_dos.push(qui); } self.corps[i].combat.vise = None; return; }
         if qui == self.moi { self.seaux = None; (self.interlocuteur, self.seuil, self.comptoir, self.labeur, self.coffre) = (None, None, None, None, None); self.corps[i].dedans = None; } else { self.tiennent.retain(|&q| q != qui); if matches!(o, Ordre::Aller(..)) { self.tiennent.push(qui); } }
         self.cesser(i);
@@ -510,6 +522,8 @@ impl Bulle {
             Ordre::Attaquer(q) => self.attaquer(i, q),
             Ordre::Traquer(id) => self.traquer(i, id),
             Ordre::Panser(q) => self.entreprendre(i, Tache::Panser(q)),
+            Ordre::Bousculer(q) => self.bousculer(i, q),
+            Ordre::Porter(q) => self.porter_quelqu_un(i, q),
             Ordre::Entrer(b) => self.aller_au_comptoir(i, b),
             Ordre::Ouvrir(b) => self.aller_au_coffre(b),
             Ordre::Travailler => self.travailler(i, false),
@@ -626,7 +640,7 @@ impl Bulle {
         let sante = sante.selon(&self.w.personnes[p].membres, self.w.personnes[p].balafres);
         let (arme, armure) = self.armer_un_garde(p).unwrap_or((arme, armure));
         let arme = if self.w.relique_de(p, Chose::Lame).is_some() && self.w.adulte(p) { Arme::Epee } else { arme };
-        self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, armure, degaine: false, garde: false, touche: 0, combat: Combat::paix() });
+        self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, armure, degaine: false, garde: false, touche: 0, main: mains::Main::neuve(), combat: Combat::paix() });
     }
 
     /// Une famille, un toit. Les nobles vivent au manoir.
@@ -766,7 +780,7 @@ impl Bulle {
         } * if selle.is_some() { 100 } else { self.corps[i].sante.allure() * (100 - self.w.declin(self.corps[i].qui)) / 100 }
             / if selle.is_some() { 100 } else if self.faim(self.corps[i].qui) >= 2 || self.transi(self.corps[i].qui) > 0 { 125 } else { 100 }
             * self.dans_la_neige(self.case(i))
-            / 100)
+            / if self.corps[i].main.porte.is_some() { 170 } else { 100 })
             .max(2);
         if self.corps[i].pause > tic || self.arrete_a_la_porte(i) { return; }
         let c = &mut self.corps[i];
