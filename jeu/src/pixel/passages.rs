@@ -190,7 +190,7 @@ pub fn eclat() -> Glaise {
 /// Quelqu'un qui n'est pas là : un drap qui tient debout, et pas de pieds.
 pub fn ombre() -> Glaise {
     let mut g = Glaise::default();
-    let pale = |k: f32| avec(eclairer(rvb(0xbfd5dd), k), 1.6);
+    let pale = |k: f32| avec(eclairer(rvb(0x8eadc4), k), 1.5);
     for k in 0..5 { let h = 0.22 + 0.26 * k as f32; g.fut(Vec3::new(0.0, h, 0.0), 0.34 - 0.035 * k as f32, 0.31 - 0.035 * k as f32, 0.27, 7, pale(0.62 + 0.09 * k as f32)); }
     g.boule(Vec3::new(0.0, 1.70, 0.02), Vec3::new(0.17, 0.21, 0.18), pale(1.05));
     for x in [-0.06, 0.06] { g.boite(Vec3::new(x, 1.72, 0.18), Vec3::new(0.05, 0.07, 0.04), rvb(0x1b1824)); }
@@ -350,4 +350,56 @@ pub fn draps(g: &mut Glaise, b: &Batiment, blason: chronique::modele::Blason) {
         for k in 0..3 { let x = -0.85 + 0.567 * k as f32; g.tri(Vec3::new(x, -1.03, 0.03), Vec3::new(x + 0.283, -1.45, 0.03), Vec3::new(x + 0.567, -1.03, 0.03), champ); }
         for (x, y) in bannieres::points(blason) { g.boite(Vec3::new((x as f32 - 3.0) * 0.20, (3.0 - y as f32) * 0.24 + 0.02, 0.04), Vec3::new(0.205, 0.245, 0.05), meuble); }
     }
+}
+
+/// Ce qu'on trouve hors des routes, dans l'ordre de `lointain::rang` : la source, la grotte, les pierres, rien (le chêne est un arbre), la charrette, un mort.
+pub fn endroit(n: usize) -> Glaise {
+    let mut g = Glaise::default();
+    let roche = [rvb(0x625f6c), rvb(0x7f7b82), rvb(0x9d989a), rvb(0x4a4657)];
+    let caillou = |g: &mut Glaise, x: f32, z: f32, r: f32, h: f32, k: i32|
+        sous(g, Vec3::new(x, 0.0, z), Quat::from_rotation_y(sort(k, n as i32, 5) * TAU), |g| { let c = roche[k as usize % 4]; g.fut(Vec3::ZERO, r, r * 0.72, h * 0.7, 6, c); g.fut(Vec3::Y * h * 0.7, r * 0.72, r * 0.30, h * 0.3, 6, eclairer(c, 1.2)); });
+    match n {
+        0 => {
+            for k in 0..11 { let a = k as f32 / 11.0 * TAU; let r = 1.60 + 0.20 * sort(k, 1, 3); caillou(&mut g, a.cos() * r, a.sin() * r * 0.8, 0.40, 0.35 + 0.9 * (a.sin() < -0.5) as i32 as f32 * sort(k, 2, 3), k); }
+            for (r, h, c) in [(1.42, 0.06, rvb(0x20494d)), (1.0, 0.075, rvb(0x4d8377)), (0.45, 0.09, rvb(0xa9c3ac))] { for k in 0..14 {
+                let v = |k: i32| { let a = k as f32 / 14.0 * TAU; Vec3::new(a.sin() * r, h, a.cos() * r * 0.8) }; g.feuille(Vec3::Y * h, v(k), v(k + 1), Vec3::Y, [avec(c, 1.3); 3]); } }
+        }
+        1 => {
+            // La bouche regarde vers nous : une grotte vue de dos n'est qu'un rocher.
+            g.aller(Vec3::ZERO, Quat::from_rotation_y(std::f32::consts::PI));
+            for (k, (x, z, r, h)) in [(-1.7, -0.5, 1.15, 2.3), (1.7, -0.6, 1.25, 2.6), (0.0, -1.7, 1.9, 3.1), (-0.9, -1.3, 1.1, 2.9), (1.0, -1.4, 1.1, 2.8), (-2.4, 0.5, 0.6, 0.9), (2.5, 0.4, 0.55, 0.7)].into_iter().enumerate() { caillou(&mut g, x, z, r, h, k as i32); }
+            g.boite(Vec3::new(0.0, 0.85, 0.05), Vec3::new(1.55, 1.7, 0.5), rvb(0x08070c));
+            g.boite(Vec3::new(0.0, 1.95, 0.0), Vec3::new(2.3, 0.6, 1.0), roche[1]);
+            for a in [0.5, -0.6, 1.7] { sous(&mut g, Vec3::new(0.7, 0.10, 1.25), Quat::from_rotation_y(a), |g| { g.boite(Vec3::ZERO, Vec3::new(0.8, 0.13, 0.13), rvb(0x3f281d)); }); }
+        }
+        2 => for k in 0..9 {
+            let a = k as f32 / 9.0 * TAU;
+            let (h, c) = (1.7 + 0.9 * sort(k, 3, 3), roche[(k as usize + 1) % 4]);
+            let couchee = k == 4;
+            sous(&mut g, Vec3::new(a.cos() * 2.5, if couchee { 0.25 } else { 0.0 }, -a.sin() * 2.5), Quat::from_rotation_y(a + FRAC_PI_2) * if couchee { Quat::from_rotation_x(1.5) } else { Quat::from_rotation_z(0.10 * (sort(k, 4, 3) - 0.5)) }, |g| {
+                g.fut_ovale(Vec3::ZERO, Vec2::new(0.46, 0.27), Vec2::new(0.36, 0.20), h, 6, c);
+                g.fut_ovale(Vec3::Y * h, Vec2::new(0.36, 0.20), Vec2::new(0.16, 0.10), 0.22, 6, eclairer(c, 1.25));
+                g.boite(Vec3::new(0.0, 0.12, 0.26), Vec3::new(0.5, 0.24, 0.14), rvb(0x435d31));
+            });
+        },
+        4 => sous(&mut g, Vec3::Y * 0.55, Quat::from_rotation_y(0.25) * Quat::from_rotation_x(0.42), |g| {
+            g.boite(Vec3::ZERO, Vec3::new(2.6, 0.14, 1.3), BOIS);
+            for z in [-0.65, 0.65] { g.boite(Vec3::new(0.0, 0.30, z), Vec3::new(2.6, 0.45, 0.08), CLAIR); }
+            g.boite(Vec3::new(2.0, 0.0, 0.0), Vec3::new(1.5, 0.10, 0.10), SOMBRE);
+            for (x, l) in [(-0.6, 0.9), (0.35, 0.8)] { g.boule(Vec3::new(x, 0.42, 0.0), Vec3::new(l * 0.5, 0.34, 0.5), LIN); }
+            roue(g, Vec3::new(-0.8, -0.05, -0.85), 0.55);
+            sous(g, Vec3::new(-1.7, -0.75, 1.2), Quat::from_rotation_x(1.2), |g| roue(g, Vec3::ZERO, 0.55));
+        }),
+        5 => {
+            let os = rvb(0xf4ecd8);
+            for k in 0..12 { let v = |k: i32| { let a = k as f32 / 12.0 * TAU; let r = 1.0 + 0.3 * sort(k % 12, 7, 3); Vec3::new(a.sin() * r, 0.03, a.cos() * r * 0.6) }; g.feuille(Vec3::Y * 0.03, v(k), v(k + 1), Vec3::Y, [rvb(0x3f281d); 3]); }
+            g.boite(Vec3::new(0.05, 0.10, 0.0), Vec3::new(0.80, 0.12, 0.44), ROUILLE);
+            for k in 0..4 { g.boite(Vec3::new(-0.24 + 0.15 * k as f32, 0.19, 0.0), Vec3::new(0.06, 0.09, 0.46), os); }
+            g.boule(Vec3::new(-0.66, 0.16, 0.06), Vec3::new(0.17, 0.16, 0.16), os);
+            for (x, z, a) in [(0.72, -0.20, 0.4), (0.76, 0.16, -0.1)] { sous(&mut g, Vec3::new(x, 0.08, z), Quat::from_rotation_y(a), |g| g.boite(Vec3::ZERO, Vec3::new(0.58, 0.08, 0.08), os)); }
+            g.fut(Vec3::new(0.15, 0.03, 0.55), 0.15, 0.09, 0.16, 6, rvb(0xad814e));
+        }
+        _ => {}
+    }
+    g
 }

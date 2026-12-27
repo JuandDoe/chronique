@@ -15,6 +15,7 @@ impl Bulle {
     pub(super) fn envisager_de_batir(&mut self) {
         let Some(i) = self.indice(self.moi) else { return };
         if !self.tranquille(i) || self.menace().is_some() { return self.noter("Ce n'est pas le moment.".into()); }
+        if let Some(h) = self.hors { return self.proposer(self.nom_du_pays(h), "Pas une route, pas une fumée.".into(), self.choix_des_bois()); }
         if let Some((a, b)) = self.route {
             let nom = |l: Lid| self.w.lieux[l].nom.clone();
             let maquis: Vec<_> = self.choix_du_maquis().into_iter().chain(self.cueillir()).collect();

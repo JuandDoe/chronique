@@ -47,6 +47,7 @@ pub(crate) mod reliques;
 mod proces;
 mod renom;
 mod ruines;
+pub mod sauvage;
 mod affaires;
 mod rixe;
 mod siege;
@@ -188,6 +189,7 @@ impl Monde {
         self.vie_des_mines();
         self.vie_des_jeux();
         self.vie_des_cartes();
+        self.vie_sauvage();
         self.vie_de_la_mer();
         self.vie_de_la_guilde();
         self.vie_des_sieges();

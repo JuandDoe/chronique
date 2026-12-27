@@ -2,7 +2,7 @@
 
 use crate::{sauvegarde::Coffre, Formes, Partie};
 use bevy::prelude::*;
-use chronique::modele::{an, Terrain};
+use chronique::{modele::{an, Merveille, Nature, Terrain}, sim::sauvage::{centre, PAN}};
 
 const LARGE: f32 = 1000.0;
 const HAUT: f32 = 640.0;
@@ -46,10 +46,29 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
                 c.spawn((Node { position_type: PositionType::Absolute, left: px(m.x - long / 2.0), top: px(m.y - gros / 2.0), width: px(long), height: px(gros), border_radius: BorderRadius::MAX, ..default() },
                     BackgroundColor(Color::srgb(0.47, 0.63, 0.70)), UiTransform::from_rotation(Rot2::radians((d[1].y - d[0].y).atan2(d[1].x - d[0].x)))));
             }
+            // Le pays traversé hors des routes : des arbres, de l'eau, des dents. Les endroits qui ont un nom, et les croix de ceux qu'on cherche.
+            let pas = PAN as f32 / (x1 - x0).max(1.0) * (LARGE - 2.0 * MARGE);
+            for &o in &b.explores {
+                let v = place(centre(o));
+                let (teinte, l, h) = match b.w.nature(o) { Nature::Bois => (Color::srgba(0.24, 0.33, 0.17, 0.75), 7.0, 7.0),
+                    Nature::Marais => (Color::srgba(0.33, 0.48, 0.52, 0.70), 11.0, 2.5), Nature::Col => (Color::srgba(0.40, 0.36, 0.33, 0.85), 6.0, 9.0), Nature::Lande => (Color::srgba(0.60, 0.52, 0.28, 0.65), 4.0, 4.0) };
+                for k in 0..7 {
+                    let s = |n: i32| crate::peinture::hachage(o.0 * 11 + k, o.1 * 5 + n) - 0.5;
+                    let q = v + Vec2::new(s(1), s(2)) * pas;
+                    c.spawn((Node { position_type: PositionType::Absolute, left: px(q.x - l / 2.0), top: px(q.y - h / 2.0), width: px(l), height: px(h), border_radius: if b.w.nature(o) == Nature::Col { BorderRadius::top(px(4)) } else { BorderRadius::MAX }, ..default() }, BackgroundColor(teinte)));
+                }
+                if let Some(t) = b.w.trouvaille(o) {
+                    c.spawn((rond(v, 5.0), BackgroundColor(match t.quoi { Merveille::Source => Color::srgb(0.20, 0.42, 0.55), Merveille::Arbre => Color::srgb(0.16, 0.27, 0.10), _ => Color::srgb(0.25, 0.20, 0.17) })));
+                    c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x + 8.0), top: px(v.y - 7.0), width: px(110), ..default() }, children![(Text::new(t.nom.clone()), lettre(10.0), encre(0.85))]));
+                }
+            }
+            for v in b.pistes.iter().filter(|o| b.w.perdus.iter().any(|x| x.ou == **o && x.trouve.is_none())).map(|&o| place(centre(o))) {
+                for a in [0.8, -0.8] { c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x - 8.0), top: px(v.y - 1.5), width: px(16), height: px(3), ..default() }, BackgroundColor(Color::srgba(0.35, 0.28, 0.20, 0.8)), UiTransform::from_rotation(Rot2::radians(a)))); }
+            }
             for &(l, v) in b.chemins.iter().filter(|k| b.carte.contains_key(&k.0) && b.carte.contains_key(&k.1)) {
                 let (a, z) = (ou(l), ou(v));
                 let (m, long) = ((a + z) / 2.0, a.distance(z));
-                let suivie = b.route.is_some_and(|(x, y)| { let r = (b.w.au_dela(y, x), b.w.au_dela(x, y)); [(x, y), r].iter().any(|&r| r == (l, v) || r == (v, l)) });
+                let suivie = b.hors.is_none() && b.route.is_some_and(|(x, y)| { let r = (b.w.au_dela(y, x), b.w.au_dela(x, y)); [(x, y), r].iter().any(|&r| r == (l, v) || r == (v, l)) });
                 c.spawn((Node { position_type: PositionType::Absolute, left: px(m.x - long / 2.0), top: px(m.y - 1.5), width: px(long), height: px(3), ..default() },
                     BackgroundColor(if suivie { Color::srgb(0.72, 0.20, 0.12) } else { Color::srgba(0.35, 0.25, 0.15, 0.55) }), UiTransform::from_rotation(Rot2::radians((z.y - a.y).atan2(z.x - a.x)))));
             }
@@ -81,9 +100,12 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
                 let nom = chronique::export::Plume::new(&b.w).texte(&b.w.nom_de_friche(n), false);
                 c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x + 13.0), top: px(v.y - 7.0), width: px(96), ..default() }, children![(Text::new(nom), lettre(11.0), encre(0.8))]));
             }
-            let moi = match b.route { Some((a, z)) => (ou(a) + ou(z)) / 2.0, None => ou(b.lieu) };
-            c.spawn((Node { border: UiRect::all(px(4)), ..rond(moi, 20.0) }, BorderColor::all(Color::srgb(0.72, 0.20, 0.12))));
-            c.spawn((Node { position_type: PositionType::Absolute, left: px(20), top: px(14), ..default() }, children![(Text::new(format!("Tu es ici : {}. La couleur dit à quelle maison était le village, la dernière fois.   M : fermer", b.endroit())), lettre(15.0), encre(1.0))]));
+            // Qui est perdu ne trouve pas non plus où il est sur sa carte.
+            let perdu = b.hors.is_some_and(|h| h.perdu);
+            let moi = match (b.hors, b.route) { (Some(h), _) => place(centre(h.ou)), (_, Some((a, z))) => (ou(a) + ou(z)) / 2.0, _ => ou(b.lieu) };
+            if !perdu { c.spawn((Node { border: UiRect::all(px(4)), ..rond(moi, 20.0) }, BorderColor::all(Color::srgb(0.72, 0.20, 0.12)))); }
+            c.spawn((Node { position_type: PositionType::Absolute, left: px(20), top: px(14), ..default() },
+                children![(Text::new(format!("{} La couleur dit à quelle maison était le village, la dernière fois.   M : fermer", if perdu { "Tu ne sais plus où tu es.".into() } else { format!("Tu es ici : {}.", b.endroit()) })), lettre(15.0), encre(1.0))]));
         });
     });
 }

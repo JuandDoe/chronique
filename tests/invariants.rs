@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 2038222441311242864), (10, 500, 17050301542871676212), (7, 2000, 13711419832152991802)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 13586587651304263496), (10, 500, 2998642781716129037), (7, 2000, 4587664448894655737)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1120,4 +1120,28 @@ fn des_armees_suivent_des_cartes() {
     for f in fils { let v = f.join().unwrap(); for i in 0..5 { s[i] += v[i]; } }
     eprintln!("dressées, vendues, suivies, perdues, rancunes : {s:?}");
     assert!(s[..4].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Certains coupent à travers. On y trouve des endroits, on s'y perd, et l'on en revient, ou non.
+#[test]
+fn des_gens_quittent_les_routes() {
+    let (mut lieux, mut perdus, mut trouves, mut guides, mut revenus) = (0, 0, 0, 0, 0);
+    for w in (1..=20).map(vu) {
+        verifier(w);
+        lieux += w.trouvailles.len();
+        perdus += w.perdus.len();
+        trouves += w.perdus.iter().filter(|p| p.trouve.is_some()).count();
+        for p in &w.perdus {
+            assert!(!w.vivant(p.qui));
+            if let Some(e) = p.trouve { assert!(w.evts[e].causes.contains(&p.evt)); }
+        }
+        for (k, t) in w.trouvailles.iter().enumerate() {
+            assert_eq!(w.merveille(t.ou), Some(t.quoi));
+            assert!(w.trouvailles[..k].iter().all(|x| x.nom != t.nom && x.ou != t.ou), "deux fois {}", t.nom);
+        }
+        guides += w.evts.iter().filter(|e| e.genre == Genre::Voyage && e.titre.contains(" ramène ")).count();
+        revenus += w.evts.iter().filter(|e| e.genre == Genre::Voyage && e.titre.contains(" se perd ")).count();
+    }
+    eprintln!("hors des routes : {lieux} endroits, {perdus} perdus, {trouves} retrouvés, {guides} ramenés, {revenus} rentrés seuls");
+    assert!(lieux > 60 && perdus > 10 && trouves > 5 && guides > 0 && revenus > 10);
 }

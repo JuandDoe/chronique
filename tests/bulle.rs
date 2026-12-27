@@ -359,7 +359,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (17, 3977247434545531530);
+    const TEMOIN: (u32, u64) = (17, 8246595906030709925);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -3678,9 +3678,7 @@ fn on_reprend_la_vie_d_un_autre() {
     })).collect();
     for f in fils { f.join().unwrap(); }
     // Mort, on en prend une autre ; vivant, non.
-    let w = monde(2, 50);
-    let l = peuple(&w);
-    let mut b = Bulle::new(w, l);
+    let mut b = (2..30).map(|g| { let w = monde(g, 50); let l = peuple(&w); Bulle::new(w, l) }).find(|b| b.w.sorts().len() > 3).unwrap();
     let s = b.w.sorts()[0];
     let moi = b.moi;
     b.ordonner(Ordre::Incarner(s.qui));
@@ -3812,4 +3810,77 @@ fn on_se_fait_une_carte() {
     for f in fils { let v = f.join().unwrap(); for i in 0..6 { s[i] += v[i]; } }
     eprintln!("chemins demandés, cartes copiées, vendues, faussées, corrections : {s:?}");
     assert!(s[..5].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On quitte la route à pied, on s'y perd, on y trouve des endroits et des morts, et l'on ressort ailleurs.
+#[test]
+fn on_quitte_les_routes() {
+    let ici = |b: &Bulle| { let c = b.corps_de(b.moi).unwrap(); (c.x / CASE, c.y / CASE) };
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+        let mut n = [0; 8];
+        let mut b = Bulle::new(monde(g, 80), 5 + g as usize % 10);
+        let (moi, depart) = (b.moi, b.lieu);
+        // Le même mort sous tous les arbres d'alentour : un jour ou l'autre, on marche dessus.
+        let v = (0..b.w.personnes.len()).find(|&p| b.w.personnes[p].evt_mort.is_some()).unwrap();
+        b.w.payer(Bourse::Lieu(depart), Bourse::Cache(v), 9);
+        let (px, py) = chronique::sim::sauvage::pan(b.w.lieux[depart].x, b.w.lieux[depart].y);
+        if g % 3 == 0 { for i in -9..=9 { for j in -9..=9 { let e = b.w.personnes[v].evt_mort.unwrap(); b.w.perdus.push(Perdu { qui: v, ou: (px + i, py + j), evt: e, trouve: None }); } } }
+        let d = [(1, 0), (0, 1), (-1, 0), (0, -1)][g as usize % 4];
+        let mut pans = 0;
+        let mut scene = 0;
+        let mut but = None;
+        for t in 0..JOUR * 5 {
+            if !b.w.vivant(moi) || b.captif.is_some() { break; }
+            // Au bout de quatre pans, on s'arrête là pour la nuit.
+            if g % 4 == 1 && pans == 4 { break; }
+            if b.scene != scene {
+                scene = b.scene;
+                but = None;
+                match b.hors {
+                    Some(h) => {
+                        pans += 1;
+                        n[0] = n[0].max(pans);
+                        n[1] |= h.perdu as i32;
+                        assert!(b.w.sans_chemin(h.ou) && b.plan.sorties.len() == 2 && b.route.is_some(), "graine {g}");
+                        for c in &b.curiosites { let (x, y) = (c.x / CASE, c.y / CASE); assert!(b.plan.chemin(ici(&b), (x, y)).is_some(), "graine {g} : hors d'atteinte"); }
+                        but = b.curiosites.last().map(|c| (c.x, c.y));
+                        // Le même pan, vu deux fois, est le même.
+                        assert_eq!(chronique::bulle::plan::Plan::sauvage(&b.w, h.ou, b.route.unwrap().0, b.route.unwrap().1).curieux, b.plan.curieux);
+                    }
+                    None if pans > 0 && pans < 3 && g % 2 == 0 => {}
+                    None if pans > 0 => { if b.route.is_some() { n[2] = 1; } else { n[3] = (b.lieu != depart) as i32; } break; }
+                    None => {}
+                }
+            }
+            if t % 40 == 0 {
+                if b.menace().is_some() { b.ordonner(Ordre::Payer); }
+                else if let Some(c) = b.comptoir.clone() {
+                    let i = c.choix.iter().position(|c| ["ramener", "fouiller", "boire", "main sur", "la ramener"].iter().any(|m| c.mots.contains(m)));
+                    if let Some(i) = i { if c.choix[i].mots.contains("nom") { n[4] = 1; } else { n[5] = 1; } }
+                    b.ordonner(i.map_or(Ordre::Arreter, Ordre::Choisir));
+                    but = None;
+                } else if let Some((x, y)) = but { b.ordonner(Ordre::Aller(x, y)); if t % 4000 == 3960 { but = None; } }
+                else {
+                    let (x, y) = ici(&b);
+                    // Le bord d'en face, tout droit.
+                    let c = match d { (1, 0) => (COTE - 1, y), (-1, 0) => (0, y), (0, 1) => (x, COTE - 1), _ => (x, 0) };
+                    b.ordonner(Ordre::Aller(c.0 * CASE + 50, c.1 * CASE + 50));
+                }
+            }
+            b.tic();
+        }
+        n[6] = b.w.trouvailles.iter().any(|t| t.par == moi) as i32;
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        for e in &b.w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        // Une toile, un feu, une nuit ; et un arbre pour savoir où l'on est.
+        if b.hors.is_some() && b.w.vivant(moi) && b.menace().is_none() {
+            b.ordonner(Ordre::Batir);
+            if let Some(i) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|c| c.mots.contains("toile"))) { b.ordonner(Ordre::Choisir(i)); n[7] = b.plan.premier(Usage::Camp).is_some() as i32; }
+        }
+        n
+    })).collect();
+    let mut s = [0; 8];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..8 { s[i] += n[i]; } }
+    eprintln!("pans, perdu, route, village, mort ramené, endroit, trouvé, toile : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

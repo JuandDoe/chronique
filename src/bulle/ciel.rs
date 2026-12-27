@@ -23,7 +23,7 @@ impl Bulle {
         if self.ciel() == Ciel::Tempete { sol * 85 / 100 } else { sol }
     }
 
-    fn a_l_abri(&self, i: usize) -> bool { self.corps[i].dedans.is_some() || self.plan.dans(self.case(i)).is_some() }
+    fn a_l_abri(&self, i: usize) -> bool { self.corps[i].dedans.is_some() || self.a_couvert(i) || self.plan.dans(self.case(i)).is_some() }
 
     /// Ce qu'une heure dehors enlève de chaleur à p. Marcher ou travailler réchauffe.
     fn morsure(&self, p: Pid, bouge: bool) -> i32 {

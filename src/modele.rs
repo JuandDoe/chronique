@@ -161,6 +161,22 @@ pub struct Carte { pub auteur: Pid, pub evt: Eid, pub main: Option<Mid>, pub rep
     /// On y a déplacé des villages pour nuire.
     pub expres: bool }
 
+/// Un carré de pays, loin de tout.
+pub type Pan = (i32, i32);
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Nature { Lande, Bois, Marais, Col }
+impl Nature { pub fn nom(self) -> &'static str { match self { Nature::Lande => "la lande", Nature::Bois => "les bois", Nature::Marais => "le marais", Nature::Col => "les cols" } } }
+/// Ce que cachent les endroits où personne ne passe.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Merveille { Source, Grotte, Pierres, Arbre, Epave }
+impl Merveille { pub fn nom(self) -> &'static str { match self { Merveille::Source => "La Source", Merveille::Grotte => "La Grotte", Merveille::Pierres => "Les Pierres", Merveille::Arbre => "Le Chêne", Merveille::Epave => "La Charrette" } } }
+/// Le premier à l'avoir vue lui a laissé un nom.
+#[derive(Clone, Debug)]
+pub struct Trouvaille { pub ou: Pan, pub quoi: Merveille, pub nom: String, pub par: Pid, pub evt: Eid }
+/// Mort hors des routes. Tant qu'on ne l'a pas trouvé, les siens laissent la porte ouverte.
+#[derive(Clone, Copy, Debug)]
+pub struct Perdu { pub qui: Pid, pub ou: Pan, pub evt: Eid, pub trouve: Option<Eid> }
+
 /// Ce que quelqu'un cherche en ce moment.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum But {
@@ -962,6 +978,8 @@ pub struct Monde {
     /// Combien de meutes ce monde a connues : le numéro de la prochaine.
     pub meutes_vues: usize,
     pub ruines: Vec<Ruine>,
+    pub trouvailles: Vec<Trouvaille>,
+    pub perdus: Vec<Perdu>,
     pub reliques: Vec<Relique>,
     pub animaux: Vec<Animal>,
     pub masques: Vec<Masque>,

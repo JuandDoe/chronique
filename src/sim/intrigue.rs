@@ -21,6 +21,8 @@ impl Monde {
     /// Quelqu'un apprend une chose, vraie ou fausse, et réagit selon ce qu'il croit.
     pub(super) fn apprendre(&mut self, p: Pid, c: Cid, source: Option<Pid>) {
         if !self.vivant(p) || self.personnes[p].croyances.contains_key(&c) || self.rumeurs[c].eventee || self.age(p) < 8 { return; }
+        // Ce qu'on tient de soi-même, on l'a vu.
+        let source = source.filter(|&s| s != p);
         // Il a vu quelqu'un, mais il ne sait pas qui.
         if source.is_none() { if let Sujet::Meurtre { tueur, .. } = self.rumeurs[c].sujet { if self.dupe(p, tueur) && self.masque_de(tueur).is_some_and(|m| m.evt < self.rumeurs[c].evt) { return; } } }
         let date = self.date;

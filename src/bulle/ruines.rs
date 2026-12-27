@@ -8,7 +8,7 @@ const FIL: i32 = 5;
 
 impl Bulle {
     /// La ruine de la route où l'on marche.
-    pub fn ruine(&self) -> Option<usize> { let (a, b) = self.route?; self.w.ruine_sur(a, b) }
+    pub fn ruine(&self) -> Option<usize> { let (a, b) = self.en_chemin()?; self.w.ruine_sur(a, b) }
     pub fn ecriteau_de_la_ruine(&self) -> Option<String> { self.ruine().map(|r| majuscule(&Plume::new(&self.w).texte(&self.w.nom_de_ruine(r), false))) }
     /// Un hameau que tout le monde a quitté : plus un toit, plus une serrure.
     pub fn desert(&self) -> bool { self.route.is_none() && self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.desert.is_some()) }

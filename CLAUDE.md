@@ -42,6 +42,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/haut_siege.rs` | charges, arbitrages, otages |
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/bulle/sauvage.rs`, `src/sim/sauvage.rs`, `jeu/src/lointain.rs` | hors des routes : le pays découpé en carrés (`Pan`, `nature()`, `merveille()`, calculés sans tirage), les endroits qu'on y trouve (`Trouvaille`), ceux qui s'y perdent (`Perdu`). Dans la bulle, `Bulle.hors` dit où l'on est ; `route` reste remplie avec les deux villages les plus proches, et `en_chemin()` dit si l'on est vraiment sur une route |
 | `src/bulle/destins.rs`, `src/sim/destins.rs` | reprendre la vie d'un habitant (`Destin`, `Sort`, `vie_libre()`), au départ (`Depart.qui`) ou à la mort (`Ordre::Incarner`) ; la page Destins |
 | `src/bulle/affaires.rs`, `src/sim/affaires.rs` | lettres, vengeances confiées, secrets, serments : la scène, et ce que la chronique en retient |
 | `src/bulle/bande.rs` | ceux qui nous suivent : recruter, équiper, disputes, vieux comptes, escortes |

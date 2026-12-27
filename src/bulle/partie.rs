@@ -76,6 +76,7 @@ impl Bulle {
         mele(self.tic);
         mele(self.lieu as u64);
         mele(self.route.map_or(0, |r| r.1 as u64 + 1));
+        if let Some(h) = self.hors { mele(h.ou.0 as u64); mele(h.ou.1 as u64); }
         for b in &self.betes { mele(b.x as u64); mele(b.y as u64); }
         for c in &self.corps {
             for n in [c.qui as i64, c.x as i64, c.y as i64, c.sante.sang as i64, c.sante.sonne as i64] { mele(n as u64); }

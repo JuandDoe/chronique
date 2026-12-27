@@ -488,6 +488,8 @@ impl<'a> Plume<'a> {
             let vers = if r.entre.0 == l { r.entre.1 } else { r.entre.0 };
             let _ = writeln!(o, "À l'écart de la route {} : {} ({}).{}\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_ruine(n), true), self.lien_evt(r.evt), match r.vide { Some((d, _)) => format!(" On l'a vidé en {}.", an(d)), None => String::new() });
         }
+        for t in w.trouvailles.iter().filter(|t| w.plus_proche(t.ou) == l) { let _ = writeln!(o, "Loin des routes : {}, que {} a trouvé{} ({}).\n", t.nom, self.p(t.par), match t.quoi { Merveille::Pierres => "es", Merveille::Arbre => "", _ => "e" }, self.lien_evt(t.evt)); }
+        for x in w.perdus.iter().filter(|x| x.trouve.is_none() && w.personnes[x.qui].lieu == l) { let _ = writeln!(o, "On attend toujours {} ({}).\n", self.p(x.qui), self.lien_evt(x.evt)); }
         for (n, f) in w.friches.iter().enumerate().filter(|(_, f)| f.entre.0 == l || f.entre.1 == l) {
             let vers = if f.entre.0 == l { f.entre.1 } else { f.entre.0 };
             let _ = writeln!(o, "Sur la route {} : {} ({}). Rien n'y pousse.\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_friche(n), true), self.lien_evt(f.evt));

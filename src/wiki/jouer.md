@@ -301,6 +301,16 @@ Demande à quelqu'un ce qu'il y a plus loin. Il te dira où il croit que c'est, 
 
 Quand tu as vu cinq villages, un seigneur paie ta carte au manoir, et ses armées la suivront. Tu peux aussi la lui vendre après avoir déplacé quelques villages. Il finira par savoir qui l'a dessinée.
 
+## Hors des routes
+
+Marche jusqu'au bord de l'herbe, là où il n'y a pas de poteau : tu quittes le chemin. Entre les routes, il y a des bois, des marais, des cols et des landes, une heure de marche après l'autre. Pas de barrière, pas de péage, et peu de gens pour t'y suivre.
+
+On s'y perd. Dans les bois plus que sur la lande, la nuit et dans le brouillard plus qu'en plein jour. Personne ne te prévient : tu marches vers l'est, et tu n'y vas plus. Si l'écran dit « Quelque part », ta carte ne sait plus non plus où te mettre. Grimpe (`N`), attends le soleil, ou continue jusqu'à une route.
+
+`N` sert aussi à tendre une toile et faire un feu : on y dort, et on n'y gèle pas. Chasser et savoir se faire discret aident à garder le nord.
+
+Un coin de pays sur quatre cache quelque chose : une source, une grotte, des pierres debout, un chêne, une charrette couchée. Le premier à le voir lui donne un nom, et ce nom reste. D'autres sont passés là, et n'en sont pas revenus. Tu peux ramener ce qu'il en reste à ceux qui attendent, ou prendre la bourse. Au village, demande des nouvelles des absents : on te dira de quel côté ils sont partis.
+
 ## Le monde sans toi
 
 Dans le récit de ta vie (`L`), `Tab` montre le même monde, la même graine et les mêmes années, où personne n'est arrivé ce jour-là. Qui y vit encore, qui y est mort, qui règne, à qui sont les villages, qui a épousé quelqu'un d'autre. Tant que tu ne reprends pas une vie, ceux de ce village qui vivraient encore se tiennent autour de toi.

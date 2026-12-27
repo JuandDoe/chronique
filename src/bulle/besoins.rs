@@ -28,6 +28,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
     Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid), Main(Pid),
     Chemin(Pid), Copier(Pid), VendreCarte(bool),
+    Guider(Pid), Attendu(Pid), Grimper, Bivouac, Emporter(Pid), Depouiller(Pid), Boire, Paume, Bache, Souffle,
     Fureter(Pid), Chercher(Pid), Interroger(Pid, Pid), Insister(Pid, Pid), Confronter(Pid, Pid), Designer(Pid, Pid, Pid), Deposer(Pid, Option<Pid>), Avouer(Pid),
     Quai, Tribut, Cacher, Aborder, Large(Pid), Demeurer,
     Etal(Eid), Receler(Eid), Besogne(Eid, Eid), Livraison(Eid, Eid), Payer(Eid, Pid), Projet(Eid), Partie(Eid), Grille(Eid, Pid), Moucharder(Eid), Chandelle,
@@ -316,6 +317,7 @@ impl Bulle {
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
             Offre::Veiller(_) | Offre::Seuil(_) | Offre::Passer => self.affronter_la_peste(k.offre),
+            Offre::Guider(_) | Offre::Attendu(_) | Offre::Grimper | Offre::Bivouac | Offre::Emporter(_) | Offre::Depouiller(_) | Offre::Boire | Offre::Paume | Offre::Bache | Offre::Souffle => self.vivre_dehors(k.offre),
             Offre::Chemin(_) | Offre::Copier(_) | Offre::VendreCarte(_) => self.tracer(k.offre, k.prix),
             Offre::Fureter(_) | Offre::Chercher(_) | Offre::Interroger(..) | Offre::Insister(..) | Offre::Confronter(..) | Offre::Designer(..) | Offre::Deposer(..) | Offre::Avouer(_) => self.enqueter(k.offre),
             Offre::Fiole(_) | Offre::Verser(_) | Offre::Maquiller(_) | Offre::Accuser(..) | Offre::Taire | Offre::Souffler(..) | Offre::Nommer(..) => self.faire_un_coup_bas(k.offre, k.prix),
@@ -473,7 +475,7 @@ impl Bulle {
     }
     /// La route où l'on marche est-elle celle qu'on a promis de nettoyer ?
     pub(super) fn sur_la_piste(&self) -> Option<Lid> {
-        let (p, (a, b)) = (self.prime.filter(|p| p.faite.is_none())?, self.route?);
+        let (p, (a, b)) = (self.prime.filter(|p| p.faite.is_none())?, self.en_chemin()?);
         // Un hameau peut couper la route qu'on a promis de nettoyer.
         let vers = self.w.etape(p.de, p.vers);
         ((p.de, vers) == (a, b) || (vers, p.de) == (a, b)).then_some(p.vers)

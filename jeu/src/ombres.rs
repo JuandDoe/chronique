@@ -9,7 +9,7 @@ pub fn venir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, mut teintes: ResMu
     let n = p.ailleurs.as_ref().map_or(0, |a| a.1.ombres.len());
     if la.iter().count() == n { return; }
     for e in &la { c.entity(e).despawn(); }
-    let (robe, tete) = (teintes.add(Color::srgba(0.80, 0.88, 0.94, 0.42)), teintes.add(Color::srgba(0.93, 0.96, 1.0, 0.62)));
+    let (robe, tete) = (teintes.add(Color::srgba(0.36, 0.50, 0.68, 0.55)), teintes.add(Color::srgba(0.74, 0.84, 0.95, 0.85)));
     for k in 0..n {
         c.spawn((Ombre(k), Transform::default(), Visibility::Hidden)).with_children(|c| {
             c.spawn((Mesh2d(f.corps.clone()), MeshMaterial2d(robe.clone()), Transform::from_xyz(0.0, 0.0, 0.0)));

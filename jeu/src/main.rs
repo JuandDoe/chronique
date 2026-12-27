@@ -10,6 +10,7 @@ mod enquete;
 mod feu;
 mod foire;
 mod guilde;
+mod lointain;
 mod mer;
 mod murs;
 mod tir;
@@ -183,7 +184,7 @@ fn main() {
         .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
         .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
-            enquete::poser, enquete::vaciller, ombres::venir, ombres::attendre),
+            enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);
     if o.pixel { jeu.add_plugins(pixel::Pixel); }
@@ -322,7 +323,8 @@ fn planter(
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
         c.spawn((Decor, Text2d::new(format!("Chantier : {}", quoi.nom())), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.70)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.32))));
     }
-    for &(l, bout) in &b.plan.sorties {
+    // Hors des routes, aucun poteau.
+    for &(l, bout) in b.plan.sorties.iter().filter(|_| b.hors.is_none()) {
         let l = if b.route.is_some() { l } else { b.w.etape(b.lieu, l) };
         let v = milieu(bout);
         // À côté du chemin, tourné vers l'intérieur.

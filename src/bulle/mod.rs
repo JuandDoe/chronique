@@ -50,6 +50,7 @@ pub mod interieur;
 pub mod pieces;
 mod route;
 mod ruines;
+pub mod sauvage;
 pub mod siege;
 mod seigneurie;
 pub mod taches;
@@ -275,6 +276,14 @@ pub struct Bulle {
     /// Notre carte, et les routes qu'on y a tracées.
     pub carte: BTreeMap<Lid, Repere>,
     pub chemins: std::collections::BTreeSet<(Lid, Lid)>,
+    /// Hors des routes : où, ce qu'il y a là, et celui qui s'y est perdu avant nous.
+    pub hors: Option<sauvage::Hors>,
+    pub curiosites: Vec<sauvage::Curiosite>,
+    egare: Option<(u32, Pid)>,
+    /// Le pays traversé, là où l'on nous a dit d'aller voir, et ce qu'on a déjà pris.
+    pub explores: std::collections::BTreeSet<Pan>,
+    pub pistes: std::collections::BTreeSet<Pan>,
+    touches: std::collections::BTreeSet<Pan>,
     /// Ceux qui nous ont déjà dit ce qu'ils savaient, ceux dont on a copié la carte, et quand on a vendu la nôtre.
     renseignes: std::collections::BTreeSet<Pid>,
     copiees: std::collections::BTreeSet<Pid>,
@@ -408,6 +417,12 @@ impl Bulle {
             ruines_vues: Default::default(),
             carte: Default::default(),
             chemins: Default::default(),
+            hors: None,
+            curiosites: vec![],
+            egare: None,
+            explores: Default::default(),
+            pistes: Default::default(),
+            touches: Default::default(),
             renseignes: Default::default(),
             copiees: Default::default(),
             carte_vendue: None,
@@ -480,7 +495,7 @@ impl Bulle {
         self.corps[i].arme = Arme::Poings;
         self.tout_laisser();
         let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
-        let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
+        let t = Plume::new(&self.w).texte(&format!("Tu arrives {} {bourse}. Personne ne te connaît.", crate::sim::al(self.lieu)), false);
         self.noter(t);
     }
 
@@ -490,6 +505,8 @@ impl Bulle {
         self.depositions.clear();
         self.carte.clear();
         self.chemins.clear();
+        self.explores.clear();
+        self.pistes.clear();
         self.renseignes.clear();
         self.copiees.clear();
         self.carte_vendue = None;
@@ -575,7 +592,7 @@ impl Bulle {
         self.voler_droit();
         self.vivre_en_betes();
         self.vivre_avec_les_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.fouler_le_verre(); self.attendre_l_effet(); self.devant_une_trace(); self.arbitrer_le_duel(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.fouler_le_verre(); self.attendre_l_effet(); self.devant_une_trace(); self.devant_une_curiosite(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
@@ -894,6 +911,7 @@ impl Bulle {
                     self.faire_sentir(q),
                     self.parler_des_morts(q),
                     self.parler_du_pays(q),
+                    self.parler_du_chemin(q),
                     self.percer(q),
                     (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none())
                         .then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))]),

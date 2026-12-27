@@ -65,6 +65,16 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "poison_vu" => &["<A> passe la main au-dessus du verre <db>. Quelqu'un lui attrape le poignet.", "« Bois d'abord, toi », dit <b>. <A> ne boit pas.", "Un chien lape ce que <b> a renversé, et se couche. Tout le monde regarde <A>."],
         "poison_rate" => &["<b> vomit toute la nuit, et se relève au matin, très pâle.", "<a> a mal compté les gouttes. <B> s'en tire avec trois jours de lit.", "Le vin était si mauvais que <b> n'en a bu qu'une gorgée."],
         // a comprend ce que b a fait à v.
+        "trouve_source" => &["<a> s'est perdu<e> une heure en revenant <al>, et rapporte une gourde pleine d'eau qui ne se trouble pas. <x>, dit-<il>.", "De l'eau claire entre deux rochers, là où personne ne passe. <a> donne un nom à l'endroit : <x>."],
+        "trouve_grotte" => &["Un orage, une fente dans la roche. <a> y a dormi au sec, contre des dessins d'animaux que personne ne chasse plus. <x>.", "<a> jure qu'en jetant une pierre, on ne l'entend pas tomber. <Il> appelle cela <x>."],
+        "trouve_pierres" => &["Des pierres debout, en cercle, loin de toute route. <a> n'a pas osé passer au milieu. <x>, dira-t-on <al>.", "<a> a compté les pierres deux fois, et n'a pas trouvé le même nombre. <x>."],
+        "trouve_arbre" => &["Il faut six personnes pour en faire le tour, dit <a>, et du sommet on voit la fumée <dl>. <x>.", "<a> a passé la nuit dans un arbre creux, plus grand que sa maison. On l'appellera <x>."],
+        "trouve_epave" => &["Une roue qui dépasse des herbes, un timon, des ballots pourris. <a> n'a pas trouvé le marchand. <x>.", "<a> connaît maintenant un endroit où une charrette a voulu passer, et n'est pas passée. <x>."],
+        "perdu_mort" => &["<a> voulait couper par <x>. Une journée de gagnée, disait-<il>. On l'a attendu<e> <al> toute la semaine.", "On a vu <a> quitter la route, et entrer dans <x>. Personne n'a vu la suite.", "La soupe est restée sur la table. <a> connaissait <x> comme sa poche, à ce qu'<il> disait."],
+        "perdu_neige" => &["La neige a effacé les traces <da> avant midi. On a crié longtemps au bord des arbres.", "<a> est parti<e> par <x>, sous un ciel blanc. Le ciel est tombé dans l'heure."],
+        "perdu_guide" => &["<n> à tourner dans <x>. <b> a trouvé <a> au bruit : <il> chantait pour ne pas dormir.", "<b> a suivi des pas qui se recoupaient, et ramené <a> <al> sur son dos."],
+        "perdu_revient" => &["<n> dans <x>, à manger des racines. <a> rentre <al>, et ne dit rien avant d'avoir fini le pain.", "On allait partager les affaires <da> quand <il> a poussé la porte. <n> dans <x>, pour un raccourci."],
+        "perdu_trouve" => &["Des os, un couteau, une boucle de ceinture. <a> a reconnu la boucle. <b> manquait depuis <n>.", "<a> a retrouvé <b>, assis contre un arbre, à moins d'une lieue de sa porte. Cela faisait <n>."],
         "carte_dressee" => &[
             "Un an sur les routes, et <a> rentre <al> avec un rouleau sous le bras. Tout y est. <n> n'y sont pas au bon endroit, mais cela, personne ne le sait encore.",
             "<a> n'a pas pu aller partout. Pour le reste, <il> a demandé aux gens. <n>, sur le parchemin, flottent loin de leur colline.",

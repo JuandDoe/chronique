@@ -101,7 +101,7 @@ impl Bulle {
 }
 
 /// De (x, y), dans quelle direction se trouve (a, b).
-fn cote(x: i32, y: i32, a: i32, b: i32) -> &'static str {
+pub(super) fn cote(x: i32, y: i32, a: i32, b: i32) -> &'static str {
     let (dx, dy) = (a - x, b - y);
     match (dx.abs() > 2 * dy.abs(), dy.abs() > 2 * dx.abs(), dx > 0, dy > 0) {
         (true, _, true, _) => "à l'est", (true, _, false, _) => "à l'ouest", (_, true, _, true) => "au sud", (_, true, _, false) => "au nord",
