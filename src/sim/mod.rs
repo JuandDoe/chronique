@@ -30,6 +30,7 @@ mod guilde;
 mod jeux;
 mod mer;
 mod mine;
+mod murs;
 pub(crate) mod masques;
 pub(crate) mod peste;
 mod petites_gens;
@@ -52,6 +53,7 @@ use crate::modele::*;
 pub(crate) use guilde::{DELATION, GRILLE, RECEL};
 pub(crate) use hors_la_loi::AFFICHE;
 pub(crate) use mine::FORCAT;
+pub(crate) use murs::{GALERIE, POTERNE};
 use std::collections::BTreeSet;
 
 // Jetons résolus à l'export : lien Obsidian, ou texte simple.
@@ -177,6 +179,7 @@ impl Monde {
         self.vie_des_jeux();
         self.vie_de_la_mer();
         self.vie_de_la_guilde();
+        self.vie_des_sieges();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

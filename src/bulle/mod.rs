@@ -29,6 +29,7 @@ pub mod hameau;
 pub mod mercenaires;
 pub mod metiers;
 mod guilde;
+mod murs;
 mod jeux;
 mod mer;
 mod mine;
@@ -280,6 +281,9 @@ pub struct Bulle {
     voiles: Option<mer::Voiles>,
     /// Le coup de cette nuit, la scène où l'on a arrêté une charrette, et ceux qu'on a couchés contre de l'or.
     nuit: Option<guilde::Nuit>,
+    breche: Option<murs::Breche>,
+    /// Le mois où l'on a sifflé sous une petite porte.
+    sifflet: Option<Date>,
     charrette: Option<(u32, Case, (i32, i32))>,
     couches: Vec<(Pid, Eid)>,
     tapis: Option<jeux::Tapis>,
@@ -379,6 +383,8 @@ impl Bulle {
             voiles: None,
             nuit: None,
             charrette: None,
+            breche: None,
+            sifflet: None,
             couches: vec![],
             tapis: None,
             bras: None,
@@ -508,6 +514,7 @@ impl Bulle {
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
         self.voyager();
         self.subir_l_assaut();
+        self.attendre_l_escalade();
         self.guetter_les_voiles();
         self.veiller_sur_la_nuit();
         self.se_reveiller();

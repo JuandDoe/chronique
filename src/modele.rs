@@ -423,6 +423,15 @@ pub struct Voile { pub gens: Vec<Pid>, pub prises: Vec<Prise>, pub evt: Eid, pub
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Prise { pub qui: Pid, pub chez: Lid, pub evt: Eid, pub depuis: Date }
 
+/// Par où l'on entre chez quelqu'un qui n'ouvre pas.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Voie { Echelles, Belier, Sape, Poterne }
+/// Une maison devant le manoir d'une autre. `vivres` : les mois qu'il reste à manger dedans ; `sape` : l'avancée de la galerie ;
+/// `assaut` : celui qu'on a annoncé au joueur, et quand ; `camp` : le sien, 0 dehors, 1 derrière les pieux.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Siege { pub guerre: usize, pub lieu: Lid, pub par: Mid, pub contre: Mid, pub evt: Eid, pub depuis: Date, pub vivres: i32, pub sape: i32, pub belier: bool, pub rates: i32,
+    pub assaut: Option<(Date, Voie)>, pub camp: Option<usize> }
+
 /// Un receleur (le premier des `gens`) et ceux qui travaillent pour lui. `quand` : le mois où l'on repensera à un coup.
 #[derive(Clone, Debug)]
 pub struct Guilde { pub gens: Vec<Pid>, pub lieu: Lid, pub evt: Eid, pub quand: Date, pub coup: Option<Casse>, pub commandes: Vec<Commande> }
@@ -717,6 +726,7 @@ pub enum Genre {
     /// Les voiles, ceux qu'elles emportent et ceux qui en reviennent.
     Mer,
     Guilde,
+    Siege,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -908,6 +918,7 @@ pub struct Monde {
     pub mordus: Vec<Mordu>,
     pub voiles: Vec<Voile>,
     pub guildes: Vec<Guilde>,
+    pub sieges: Vec<Siege>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

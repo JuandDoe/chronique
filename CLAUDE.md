@@ -49,6 +49,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/age.rs`, `src/sim/age.rs` | vieillir : `declin()`, `tremblement()`, les cicatrices (`marquer()`), maîtres et élèves (`Ecole`, `Matiere`). `savoir()` compte la main qui tremble, `su()` non |
 | `src/bulle/fleuve.rs`, `src/sim/fleuve.rs` | le fleuve (`Monde.fleuve`, d'amont en aval) : passeurs, chaînes (`Peage`), crues (`Crue`), pirates, noyés. Son tracé a son propre hasard ; l'eau du plan est dans `plan.rs` (`Sol::Eau`, `quai`) |
 | `src/bulle/guilde.rs`, `src/sim/guilde.rs`, `jeu/src/guilde.rs` | la guilde (`Guilde`, `Casse`, `Projete`, `Commande`, `Besogne`) : recel, contrats, coups à plusieurs, traîtres ; la charrette de l'impôt (`Motif::Convoi`) |
+| `src/bulle/murs.rs`, `src/sim/murs.rs`, `jeu/src/murs.rs` | les sièges de manoir pendant une guerre (`Siege`, `Voie`) : échelles, bélier, galerie, poterne, faim ; les pieux sont dans `plan.rs` (`Enceinte`). `siege.rs` reste l'assaut d'un seigneur contre un hameau |
 | `src/bulle/mer.rs`, `src/sim/mer.rs`, `jeu/src/mer.rs` | les gens de la mer (`Voile`, `Prise`, `Motif::Voiles`) : raids, tributs, captifs, rameurs. Au large, ils sont rangés à l'embouchure, et `en_mer()` les cache |
 | `src/bulle/jeux.rs`, `src/sim/jeux.rs` | les dés et les bras de fer : tricheurs, mordus (`Mordu`), ce qu'on mise quand on n'a plus d'or |
 | `src/bulle/mine.rs`, `src/sim/mine.rs` | la mine et le bagne (`Galerie`, `Captif.mine`, `Geole::Mine`) : éboulements, pépites, soulèvements ; y descendre libre. Le bâtiment est `Usage::Mine` |

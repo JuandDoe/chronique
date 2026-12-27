@@ -8,6 +8,7 @@ mod commandes;
 mod feu;
 mod guilde;
 mod mer;
+mod murs;
 mod tir;
 mod panneaux;
 mod peinture;
@@ -157,9 +158,9 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
-        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, guilde::preparer, mer::preparer, tir::preparer))
+        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, tir::voler,
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, tir::voler,
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
@@ -280,6 +281,7 @@ fn planter(
             Usage::Grenier => "Grenier",
             Usage::Port => "Le passeur",
             Usage::Mine => "La mine",
+            Usage::Camp if b.route.is_none() => "Les tentes",
             Usage::Camp => "Ton camp",
             Usage::Logis if b.chez_nous() == Some(n) => "Chez toi",
             Usage::Logis if b.a_vendre(n) => "À vendre",

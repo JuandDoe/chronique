@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 17361526558165577804), (10, 500, 16913061224604423572), (7, 2000, 16907965609539469899)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 3613777662459936715), (10, 500, 6938595500423108362), (7, 2000, 14852053529407648343)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -924,5 +924,26 @@ fn la_guilde_vit_sans_joueur() {
     let mut s = [0; 17];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
     eprintln!("guildes, entrées, finies, recels, bourses, raclées commandées, raclées, convois guettés, coffres, amis, coffres vides, nuits ratées, convois, convois passés, vendus, pièges, traîtres connus : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On plante des tentes devant un manoir : on monte, on enfonce, on creuse, on a faim, on trahit, on se rend, on s'en va.
+#[test]
+fn on_assiege_sans_joueur() {
+    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        for s in &w.sieges {
+            assert!(!w.guerres[s.guerre].finie && w.lieux[s.lieu].proprietaire == s.contre && s.par != s.contre, "graine {g}");
+            assert!(s.camp.is_none() && s.assaut.is_none(), "graine {g} : on attend un joueur qui n'existe pas");
+        }
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Siege) { assert!(!e.texte.contains('<') && !e.causes.is_empty(), "graine {g} : {}", e.texte); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Siege && e.titre.contains(t)).count();
+        let m = |t: &[&str]| w.evts.iter().filter(|e| e.genre == Genre::Siege && e.titre.starts_with("L'assaut") && t.iter().any(|t| e.texte.contains(t))).count();
+        [n("Le siège"), n("L'assaut"), m(&["chelles, avant", "dresser les", "appuyé les"]), m(&["huit roues", "comptait les coups", "pris son élan"]), m(&["les étais", "Un porc", "a fait reculer"]), m(&["petite porte", "escalier des"]),
+            n("galerie"), n("La faim"), n("se rend"), n("ouvre la poterne"), n("brûle le bélier"), n("Une sortie"), n("On lève")]
+    })).collect();
+    let mut s = [0; 13];
+    for f in fils { let v = f.join().unwrap(); for i in 0..13 { s[i] += v[i]; } }
+    eprintln!("sièges, assauts, échelles, béliers, sapes, poternes, sapeurs, faim, redditions, traîtres, béliers brûlés, sorties ratées, levés : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

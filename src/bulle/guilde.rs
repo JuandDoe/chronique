@@ -260,7 +260,7 @@ impl Bulle {
         let siege = self.w.maisons[m].siege;
         let vers = if siege == l { self.plan.sorties[0].0 } else { let s = self.sortie_vers(siege); self.plan.sorties[s].0 };
         let gens: Vec<Pid> = gens.into_iter().filter(|&p| self.w.disponible(p)).take(3).collect();
-        let garde: Vec<Pid> = self.w.hommes_d_armes(m, if vendu { 6 } else { 2 + siens.len().min(2) }).into_iter().filter(|p| !siens.contains(p)).collect();
+        let garde: Vec<Pid> = self.w.hommes_d_armes(m, if vendu { 6 } else { 1 + siens.len().min(3) }).into_iter().filter(|p| !siens.contains(p)).collect();
         self.etre_emmene_sur_la_route(vers);
         let mut tous = siens.clone();
         tous.extend(&gens);

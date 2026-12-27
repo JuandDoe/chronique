@@ -51,6 +51,10 @@ impl Zone {
     pub fn contient(self, (x, y): Case) -> bool { (self.x..self.x + self.l).contains(&x) && (self.y..self.y + self.h).contains(&y) }
 }
 
+/// Les pieux autour d'un manoir assiégé : ce qu'ils enferment, le milieu de l'ouverture, et le côté du dehors.
+#[derive(Clone, Debug)]
+pub struct Enceinte { pub cour: Vec<Case>, pub pieux: Vec<Case>, pub porte: Case, pub vers: (i32, i32) }
+
 #[derive(Clone, Debug)]
 pub struct Batiment {
     pub usage: Usage,
@@ -73,6 +77,7 @@ pub struct Plan {
     pub sorties: Vec<(Lid, Case)>,
     /// Où finissent les planches, et de quel côté est l'eau.
     pub quai: Option<(Case, (i32, i32))>,
+    pub enceinte: Option<Enceinte>,
     /// Quand un fleuve coupe le plan : ce qu'on atteint à pied. On ne bâtit pas ailleurs.
     rive: Vec<bool>,
 }
@@ -117,11 +122,75 @@ impl Plan {
             if let Some(zone) = p.chercher(&mut b, 18, 12, 30, 2) { p.batir(Usage::Manoir, zone); p.tracer(p.batiments[p.batiments.len() - 1].porte); }
         }
         p.planter(&mut a, w.lieux[l].terrain);
+        if w.siege_devant(l).is_some() { p.palissader(); }
         if w.crue_ici(l).is_some() { p.inonder(); }
         p
     }
 
-    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, rive: vec![] } }
+    /// Des pieux autour du manoir, aussi larges que le permettent les voisins, et des tentes en face. Le village reste ouvert.
+    fn palissader(&mut self) {
+        let Some(k) = self.premier(Usage::Manoir) else { return };
+        let (z, porte) = (self.batiments[k].zone, self.batiments[k].porte);
+        let vers = if porte.1 < z.y { (0, -1) } else if porte.1 >= z.y + z.h { (0, 1) } else if porte.0 < z.x { (-1, 0) } else { (1, 0) };
+        let avant = self.sols.clone();
+        // Ni le seuil des voisins, ni leur tour de maison, ni la place, ni le grand chemin.
+        let murs: Vec<Zone> = self.batiments.iter().enumerate().filter(|x| x.0 != k).map(|x| x.1.zone.large(1)).collect();
+        let seuils: Vec<Case> = self.batiments.iter().enumerate().filter(|x| x.0 != k).map(|x| x.1.porte).collect();
+        let routes: Vec<Case> = self.sorties.iter().map(|s| s.1).collect();
+        let en_route = |c: Case| routes.iter().any(|&(x, y)| if y == CENTRE.1 { (c.1 - y).abs() <= 1 && (c.0 - CENTRE.0) * (x - CENTRE.0) >= 0 } else { (c.0 - x).abs() <= 1 && (c.1 - CENTRE.1) * (y - CENTRE.1) >= 0 });
+        let libre = |p: &Plan, c: Case| p.dedans(c) && p.dans(c).is_none() && !matches!(p.sol(c), Sol::Place | Sol::Eau | Sol::Ponton | Sol::Mur) && !en_route(c) && !murs.iter().any(|m| m.contient(c)) && !seuils.iter().any(|&s| eloignement(s, c) <= 1);
+        for n in (2..=6).rev() {
+            let tout: Vec<Case> = z.large(n).cases().filter(|&c| !z.contient(c) && libre(self, c)).collect();
+            let mut la = vec![false; self.sols.len()];
+            for c in tout.iter().copied().chain(z.cases()) { la[(c.1 * COTE + c.0) as usize] = true; }
+            let (cour, pieux): (Vec<Case>, Vec<Case>) = tout.iter().partition(|&&c| point(c).large(1).cases().all(|k| self.dedans(k) && la[(k.1 * COTE + k.0) as usize]));
+            let Some(g) = (0..n).map(|d| (porte.0 + vers.0 * d, porte.1 + vers.1 * d)).find(|c| pieux.contains(c)) else { continue };
+            let e = Enceinte { cour, pieux, porte: g, vers };
+            for &c in &tout { self.degager(c); }
+            for &c in &e.pieux { self.poser(c, Sol::Pieux); }
+            for c in self.passage(&e) { self.poser(c, Sol::Chemin); }
+            if e.cour.len() >= 24 && self.ouvert() { self.enceinte = Some(e); break; }
+            self.sols.clone_from(&avant);
+        }
+        let Some(e) = self.enceinte.clone() else { return };
+        // Une tente, à une portée de flèche.
+        let c = (e.porte.0 + 15 * vers.0, e.porte.1 + 15 * vers.1);
+        let t = (0..COTE * COTE).map(|k| Zone { x: k % COTE, y: k / COTE, l: 5, h: 4 })
+            .filter(|t| t.x > 6 && t.y > 6 && t.x + 9 < COTE && t.y + 8 < COTE && t.large(2).cases().all(|c| matches!(self.sol(c), Sol::Herbe | Sol::Arbre) && self.dans(c).is_none() && !z.large(9).contient(c)))
+            .min_by_key(|t| (carre((t.x + 2, t.y + 2), c), t.x, t.y));
+        let Some(t) = t else { return };
+        for c in t.large(3).cases() { self.degager(c); }
+        self.batir(Usage::Camp, t);
+        self.tracer(self.batiments[self.batiments.len() - 1].porte);
+    }
+    fn passage(&self, e: &Enceinte) -> Vec<Case> { let (g, (x, y)) = (e.porte, e.vers); [(g.0 - y, g.1 - x), g, (g.0 + y, g.1 + x)].into_iter().filter(|c| e.pieux.contains(c)).collect() }
+    pub(super) fn barrer(&mut self, e: &Enceinte) { for &c in &e.pieux { self.poser(c, Sol::Pieux); } }
+    /// Les pieux qui céderont, selon la façon de s'y prendre.
+    pub(super) fn pans(&self, e: &Enceinte, v: Voie) -> Vec<Case> {
+        let le_long = |d: i32| (e.porte.0 + e.vers.1.abs() * d, e.porte.1 + e.vers.0.abs() * d);
+        let voulus = match v { Voie::Poterne => vec![e.porte], Voie::Belier => return self.passage(e), Voie::Echelles => vec![le_long(-6), le_long(6)], Voie::Sape => (2..8).map(le_long).collect() };
+        // Le pieu le plus proche qui ait la cour derrière lui et le pré devant.
+        let vu = self.atteint((CENTRE.0, CENTRE.1 + 1));
+        let passable = |c: Case| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| e.cour.contains(&(c.0 + d.0, c.1 + d.1))) && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| { let k = (c.0 + d.0, c.1 + d.1); self.dedans(k) && vu[(k.1 * COTE + k.0) as usize] && !e.cour.contains(&k) });
+        let bons: Vec<Case> = e.pieux.iter().copied().filter(|&c| passable(c)).collect();
+        let mut v: Vec<Case> = voulus.into_iter().filter_map(|x| bons.iter().copied().min_by_key(|&c| (carre(c, x), c))).collect();
+        v.sort_unstable();
+        v.dedup();
+        if v.is_empty() { self.passage(e) } else { v }
+    }
+    /// Où se tenir, de chaque côté des pieux : au plus près de la porte dedans, à bonne distance dehors.
+    pub(super) fn de_part_et_d_autre(&self, e: &Enceinte) -> (Vec<Case>, Vec<Case>) {
+        let tenable = |c: Case| self.dedans(c) && self.sol(c).passe() && self.dans(c).is_none();
+        let mut dedans: Vec<Case> = e.cour.iter().copied().filter(|&c| tenable(c)).collect();
+        dedans.sort_by_key(|&c| (carre(c, e.porte), c));
+        let loin = (e.porte.0 + 11 * e.vers.0, e.porte.1 + 11 * e.vers.1);
+        let vu = self.atteint((CENTRE.0, CENTRE.1 + 1));
+        let mut dehors: Vec<Case> = point(loin).large(18).cases().filter(|&c| (c.0 + c.1) % 2 == 0 && c.0 % 2 == 0 && tenable(c) && vu[(c.1 * COTE + c.0) as usize] && e.pieux.iter().all(|&p| carre(p, c) > 25)).collect();
+        dehors.sort_by_key(|&c| (carre(c, loin), c));
+        (dedans, dehors)
+    }
+
+    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, enceinte: None, rive: vec![] } }
 
     /// Les grands chemins, du milieu jusqu'aux bords.
     fn mener_aux_voisins(&mut self, w: &Monde, l: Lid) {

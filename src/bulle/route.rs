@@ -14,6 +14,7 @@ impl Bulle {
             let l = b.champ.lieu;
             let t = match b.champ.motif {
                 Motif::Convoi(_) => format!("L'arbre en travers, route {}", crate::sim::dl(l)),
+                Motif::Siege(_) => format!("Les murs {}", crate::sim::dl(l)),
                 Motif::Guerre(_) => format!("Bataille {}", crate::sim::dl(l)), Motif::Emeute(_) => format!("Émeute {}", crate::sim::al(l)), Motif::Voiles(_) => format!("Le quai {}", crate::sim::dl(l)), _ => format!("Assaut contre {}", crate::sim::tl(l)) };
             return Plume::new(&self.w).texte(&t, false);
         }
@@ -197,6 +198,7 @@ impl Bulle {
     /// Ce qui nous attend quand on arrive quelque part, à pied ou par l'eau.
     pub(super) fn debarquer(&mut self) {
         self.entrer_dans_la_peste();
+        if self.route.is_none() && self.w.siege_devant(self.lieu).is_some() { self.noter("Des tentes autour du manoir, et des pieux autour des fenêtres. Le village fait semblant de travailler.".into()); }
         self.conclure_l_escorte();
         self.reconnaitre();
         self.etre_reconnu();

@@ -100,7 +100,7 @@ impl Bulle {
             c.degaine = true;
         }
         for (k, &p) in champ.camps[1].iter().enumerate() {
-            if self.indice(p).is_none() && matches!(champ.motif, Motif::Prise(_) | Motif::Convoi(_)) { self.placer_sur(p, (CENTRE.0 + k as i32 % 4 * 2 - 3, CENTRE.1 + 3 + k as i32 / 4 * 2)); }
+            if self.indice(p).is_none() && matches!(champ.motif, Motif::Prise(_) | Motif::Convoi(_) | Motif::Siege(_)) { self.placer_sur(p, (CENTRE.0 + k as i32 % 4 * 2 - 3, CENTRE.1 + 3 + k as i32 / 4 * 2)); }
             let Some(i) = self.indice(p) else { continue };
             self.cesser(i);
             let c = &mut self.corps[i];

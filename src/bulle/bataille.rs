@@ -101,6 +101,7 @@ impl Bulle {
         if self.tic < debut + SILENCE { return; }
         if self.tic < debut + SILENCE + TICS_PAR_SECONDE { self.noter("Quelqu'un crie. Tout le monde court.".into()); }
         if self.assiege() && (self.tic / TICS_PAR_SECONDE).is_multiple_of(8) && self.mettre_le_feu(&lignes[0]) { return; }
+        if self.forcer_les_murs(&lignes) { return; }
         for k in 0..2 {
             for &i in &lignes[k] {
                 let p = self.corps[i].qui;
@@ -143,6 +144,7 @@ impl Bulle {
             return;
         }
         if matches!(champ.motif, Motif::Convoi(_)) { return self.fouiller_la_charrette(gagne && la, or); }
+        if matches!(champ.motif, Motif::Siege(_)) { self.apres_l_assaut(&champ, gagne && la); }
         if !matches!(champ.motif, Motif::Guerre(_)) { self.remodeler(); return; }
         if !la { return; }
         let solde = self.w.payer(Bourse::Maison(champ.maisons[champ.mien]), Bourse::Personne(moi), if gagne { 14 } else { 5 });
@@ -161,6 +163,7 @@ impl Bulle {
         match b.champ.motif {
             Motif::Convoi(_) => return self.noter("Tu cours entre les arbres. Derrière toi, quelqu'un appelle, puis plus personne.".into()),
             Motif::Guerre(_) => {}
+            Motif::Siege(_) => { self.breche = None; return self.noter("Tu t'éloignes à travers le verger. Sur le mur, on crie encore.".into()); }
             Motif::Prise(_) => return self.noter("Tu t'éloignes. Ceux qui t'ont suivi comprennent trop tard.".into()),
             _ => return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()),
         }

@@ -17,7 +17,9 @@ pub enum Motif { Guerre(usize),
     /// Des gens de la mer sur le quai, derrière leur chef.
     Voiles(Pid),
     /// Une charrette d'impôt, arrêtée par une guilde.
-    Convoi(Eid) }
+    Convoi(Eid),
+    /// Des échelles contre les murs d'un manoir.
+    Siege(Eid) }
 
 #[derive(Clone, Debug)]
 pub struct Champ {
@@ -93,7 +95,7 @@ impl Monde {
         let maison = self.decideur(c.maisons[adverse]);
         let ennemi = match c.motif {
             Motif::Convoi(g) => if adverse == 0 { self.guilde(g).map(|g| g.gens[0]) } else { maison },
-            Motif::Guerre(_) => maison, Motif::Punir => maison.filter(|_| adverse == 0), Motif::Emeute(q) => if adverse == 0 { Some(q) } else { self.lieux[c.lieu].maitre() }, Motif::Prise(q) | Motif::Voiles(q) => if adverse == 0 { Some(q) } else { maison } };
+            Motif::Guerre(_) | Motif::Siege(_) => maison, Motif::Punir => maison.filter(|_| adverse == 0), Motif::Emeute(q) => if adverse == 0 { Some(q) } else { self.lieux[c.lieu].maitre() }, Motif::Prise(q) | Motif::Voiles(q) => if adverse == 0 { Some(q) } else { maison } };
         let ennemi = ennemi.filter(|&x| x != v).unwrap_or(k);
         self.tomber_a_la_bataille(v, k, ennemi, c.lieu, c.evt);
         self.regler_successions();

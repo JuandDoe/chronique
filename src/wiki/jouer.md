@@ -92,6 +92,14 @@ Dans un ou deux villages du royaume, quelqu'un vend des chandelles et s'en sort 
 
 Quelqu'un peut vous avoir vendus à l'intendant. Toi aussi, tu peux le faire : au manoir, on paie pour savoir quelle nuit. La guilde recompte toujours ceux qui savaient.
 
+## Les sièges
+
+Une guerre qui tourne mal finit devant une porte : des pieux autour du manoir, des tentes dans le pré. Le siège dure des mois, jusqu'à ce que quelqu'un entre, se rende ou gèle.
+
+- **Dans les tentes**, on propose ses bras : des échelles à l'aube, un bélier à bâtir en une journée, une galerie à creuser sous le mur au risque d'y rester, ou siffler la nuit sous la petite porte des cuisines, au cas où quelqu'un dedans aurait un compte à régler. On peut aussi attendre qu'ils aient faim.
+- **Au manoir**, « monter sur les murs » : tenir avec eux, vider un ballot de grain dans leur cuisine, sortir de nuit brûler le bélier. Ou tirer soi-même le verrou, contre de l'or, et passer pour un parjure le reste de sa vie.
+- **L'assaut** se joue : tant que le mur tient, ce sont des pierres et des flèches ; ensuite, il y a un trou, et tout le monde y court. Deux assauts repoussés, et l'on plie les tentes.
+
 ## Les voiles
 
 Certains étés, une corne sonne au bord du fleuve. Le bateau met moins d'une minute à toucher le quai. Tu peux rassembler ceux qui tiennent debout, dire au village de payer, filer dans les bois ou leur faire signe. Une chaîne en travers du fleuve les arrête une fois sur deux, pour toi et pour tous ceux d'amont.
