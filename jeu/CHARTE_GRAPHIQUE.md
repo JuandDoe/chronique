@@ -39,8 +39,8 @@ Changer une teinte change toutes les images : on ne le fait que pour réparer un
 - Tout se construit avec `Glaise` : `boite`, `fut`, `boule`, `quad`, `feuille`. Peu de facettes (5 à 12 côtés), des volumes francs, lisibles de loin.
 - Un détail plus fin que 6 cm ne se voit pas : on le grossit ou on l'enlève. Une épée est trop large, un œil est un carré : c'est voulu.
 - **Les gens** sont trapus : 1,80 m d'échelle modèle pour une tête de près de 55 cm. Deux yeux carrés, un nez, pas de bouche. On les reconnaît à la silhouette, à l'habit et à la coiffe, jamais au visage. Un enfant est le même, en plus petit.
-- **Un noble** porte une cape et un mince cercle d'or, un garde le fer et la couleur de sa maison, un paysan le chapeau de paille.
-- **Les bâtiments** ont des murs de 2,90 m (le logis) à 4,60 m (le manoir). On sait à quoi sert une maison à son toit : chaume pour le logis et le grenier, tuiles rousses pour la taverne et l'atelier, gris fer pour la forge, ardoise pour la chapelle et le manoir, vert d'eau pour le passeur. La mine n'a pas de toit : une colline de roche, et des bois autour du trou.
+- **Un noble** porte une cape et un mince cercle d'or, un garde le fer et la couleur de sa maison, un paysan le chapeau de paille. Les épées ont une garde de fer ; seule une lame qui a un nom porte de l'or.
+- **Les bâtiments** ont des murs de 2,90 m (le logis) à 4,60 m (le manoir). On sait à quoi sert une maison à son toit : chaume pour le logis et le grenier, tuiles rousses pour la taverne et l'atelier, gris fer pour la forge, ardoise pour la chapelle et le manoir, vert d'eau pour le passeur. La mine n'a pas de toit : une colline de roche, et des bois autour du trou ; au fond, il fait noir hors des chandelles. Une tente se voit à ses laizes cousues, ses cordes et son feu.
 - **Rien n'est parfaitement droit ni répété** : planches, pierres et chaume varient avec `sort(x, y, n)`, qui rend toujours le même nombre au même endroit. Ce rendu ne touche jamais à `alea` ni à `verbe`.
 - Le volume ne dépasse pas l'emprise du plan au sol, et n'y ajoute aucun obstacle : ce qui a l'air de barrer le passage doit le barrer dans le jeu.
 
@@ -56,6 +56,7 @@ Changer une teinte change toutes les images : on ne le fait que pour réparer un
 
 - Le soleil passe par le sud, bas et orange matin et soir, crème à midi. La lune est bleue et vient de l'est. Les ombres sont franches et tournent avec l'heure.
 - **Le chaud est humain, le froid est au ciel.** Torches, fenêtres, lanternes et foyers sont orange ; l'ombre, la nuit et la brume sont bleu violet.
+- Ce qui a l'air de luire éclaire vraiment autour : une lanterne, un feu ou un éclat a sa lampe (`PointLight`), pas seulement une couleur vive.
 - La nuit doit rester lisible : on voit où l'on marche, et les lampes attirent l'œil.
 - Le brouillard boit la couleur avant la lumière ; les lampes le percent.
 - Un contour sombre sépare une chose de ce qui est loin derrière, et une arête éclairée marque les coins proches. Ils viennent d'`ecran.wesl` : on ne les peint pas.
@@ -93,7 +94,7 @@ Et l'opacité de l'image de travail porte la **hauteur** (plus un mètre) : nég
 
 1. Dessiner la chose dans le rendu simple, avec son composant.
 2. La doubler en volume : `decor.rs` si elle tient au lieu, `gens.rs` si elle vit, `effets.rs` si elle arrive et repart (la forme des plus grandes, bateau, bélier ou étals, est dans `passages.rs`).
-3. Si elle dépasse du sol et se clique, vérifier qu'on la vise à l'endroit où on la voit (`Relief`, dans `src/commandes.rs`).
+3. Si elle dépasse du sol et se clique, vérifier qu'on la vise à l'endroit où on la voit (`Relief`, dans `src/commandes.rs`, et `dimensions()`, dans `decor.rs`, pour ce qui a une emprise).
 4. La photographier, de jour, de nuit et par mauvais temps, puis **regarder** les images :
 
 ```sh

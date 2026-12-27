@@ -69,11 +69,19 @@ pub fn barrer(c: &mut Commands, s: &Stock, a: &Atelier, bout: Vec3) {
 /// Les grandes choses du rendu simple ne naissent qu'une fois, et se montrent quand il le faut : leur double aussi.
 pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Query<Entity, Added<mer::Bateau>>, charrettes: Query<Entity, Added<guilde::Charrette>>, beliers: Query<Entity, Added<murs::Belier>>, troncs: Query<Entity, Added<murs::Tronc>>,
     echelles: Query<Entity, Added<murs::Echelle>>, verres: Query<Entity, Added<verre::Eclat>>) {
-    let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>| { c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(a.solide.clone()), Transform::default(), Visibility::Hidden)); };
-    for e in &bateaux { poser(e, Quoi::Bateau, &s.bateau); }
-    for (q, m) in [(charrettes.iter().collect::<Vec<_>>(), &s.attelage), (beliers.iter().collect(), &s.belier), (echelles.iter().collect(), &s.echelle)] { for e in q { poser(e, Quoi::Pose, m); } }
-    for e in &troncs { poser(e, Quoi::Tronc, &s.tronc); }
-    for e in &verres { poser(e, Quoi::Verre, &s.verre); }
+    let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>, lampes: &[(Vec3, Color, f32, f32)]| {
+        c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(a.solide.clone()), Transform::default(), Visibility::Hidden)).with_children(|c| {
+            for &(ou, color, intensity, range) in lampes { c.spawn((PointLight { color, intensity, range, ..default() }, Transform::from_translation(ou))); }
+        });
+    };
+    // Ce qui luit éclaire autour : les deux lanternes de la charrette, et le froid des éclats.
+    let lanternes = [-1.4, 1.4].map(|x| (Vec3::new(x, 1.8, 2.2), Color::srgb(1.0, 0.72, 0.42), 130_000.0, 11.0));
+    let froid = [(Vec3::Y * 0.7, Color::srgb(0.45, 0.95, 0.90), 30_000.0, 5.0)];
+    for e in &bateaux { poser(e, Quoi::Bateau, &s.bateau, &[]); }
+    for e in &charrettes { poser(e, Quoi::Pose, &s.attelage, &lanternes); }
+    for (q, m) in [(beliers.iter().collect::<Vec<_>>(), &s.belier), (echelles.iter().collect(), &s.echelle)] { for e in q { poser(e, Quoi::Pose, m, &[]); } }
+    for e in &troncs { poser(e, Quoi::Tronc, &s.tronc, &[]); }
+    for e in &verres { poser(e, Quoi::Verre, &s.verre, &froid); }
 }
 
 /// Double ce qui vient d'apparaître, retire ce qui n'est plus.
