@@ -58,6 +58,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/animaux.rs`, `src/sim/animaux.rs`, `jeu/src/animaux.rs` | chevaux et chiens (`Animal`, `Bestiau`) : acheter, monter, charger, voler, veiller, suivre une piste |
 | `src/bulle/masques.rs`, `src/sim/masques.rs` | faux noms et couleurs d'emprunt (`Masque`, `dupe()`) : ce qu'on fait sous un masque reste au masque, tant que personne ne nous reconnaît |
 | `src/bulle/dettes.rs`, `src/sim/dettes.rs` | prêts, gages, recouvreurs, héritages (`Dette`, entre deux `Compte` : quelqu'un, ou une maison et celui qui la mène). Ce que doit le joueur se règle toujours dans une scène |
+| `src/bulle/foi.rs`, `src/sim/foi.rs` | l'asile (`Asile`), les tombes et leurs pèlerins (`Saint`, `Pelerin`), les prêches (`Heresie`, `Credo`), les torches contre les mages. Qui a l'asile n'est pas arrêté : `arreter()` le refuse, seul `violer_l_asile()` passe outre |
 | `src/bulle/feu.rs`, `src/sim/feu.rs`, `jeu/src/feu.rs` | les incendies (`Brasier`, `Brulis`, `Etincelle`) : torches, seaux, sauvetages, toits à relever. Si le joueur est là, la chronique n'allume qu'une étincelle, et la bulle joue le feu |
 | `src/bulle/betes.rs`, `src/sim/betes.rs`, `jeu/src/betes.rs` | loups et ours : les mêmes meutes dans la chronique, dans la bulle et à l'écran |
 | `src/bulle/ciel.rs`, `src/sim/hiver.rs`, `jeu/src/ciel.rs` | pluie, neige, brouillard, froid : le même ciel partout, calculé sans tirage (`Monde::ciel()`) |

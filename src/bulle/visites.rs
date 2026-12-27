@@ -30,6 +30,7 @@ impl Bulle {
                 Some(d) => format!("« {} attend {}. Tu les as, ou on commence par ce que tu as ? »", w.nom(d.a.qui), pieces(d.du)),
                 None => "« On m'a dit que tu devais de l'or. »".into(),
             },
+            Affaire::Purifier => "« On sait ce que tu es. À genoux, et jure que c'est fini. Ou c'est nous qui finirons. »".into(),
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
             _ => match w.pire_contre(g.gens[0], self.moi) { Some(s) => format!("« Tu te souviens ? {}. Moi, je n'ai jamais oublié. »", majuscule(&Plume::new(w).texte(&s.motif, false))), None => "« Toi et moi, on a un compte à régler. »".into() },
         };
@@ -100,6 +101,7 @@ impl Bulle {
         } }
         for &p in &gens { self.faire_venir(p, s); }
         if v.affaire == Affaire::Prime { self.recruter_des_chasseurs(&mut gens, l, s); }
+        if v.affaire == Affaire::Purifier { self.lever_la_foule(&mut gens, s); }
         let tete = self.w.prix_de_sa_tete(self.moi);
         let somme = match v.affaire { Affaire::Justice => tete.max(20), Affaire::Prime => tete.max(5), Affaire::Venger => 25, _ => 0 };
         self.ouvrir(Groupe { gens, affaire: v.affaire, cible: self.moi, evt: v.evt, somme, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
@@ -112,6 +114,15 @@ impl Bulle {
         v.sort_by_key(|&p| (std::cmp::Reverse(self.w.personnes[p].traits.armes), p));
         for p in v.into_iter().take(n) { self.faire_venir(p, s); gens.push(p); }
         for &p in gens.iter() { let i = self.indice(p).unwrap(); if self.corps[i].arme.vaut() < Arme::Gourdin.vaut() { self.corps[i].arme = Arme::Gourdin; } self.corps[i].degaine = true; }
+    }
+
+    /// Ceux d'ici qui ont juré de brûler ce qu'on est.
+    fn lever_la_foule(&mut self, gens: &mut Vec<Pid>, s: usize) {
+        let chef = gens[0];
+        let mut v: Vec<Pid> = self.w.heresie_de(chef).map_or(vec![], |h| h.gens.clone());
+        v.retain(|&p| p != chef && self.w.vivant(p) && self.w.adulte(p) && self.w.personnes[p].lieu == self.lieu && !self.guide(p) && self.libre(p) && self.w.age(p) < 60);
+        for p in v.into_iter().take(3) { self.faire_venir(p, s); gens.push(p); }
+        for &p in gens.iter() { let i = self.indice(p).unwrap(); if self.corps[i].arme.vaut() < Arme::Gourdin.vaut() { self.corps[i].arme = Arme::Gourdin; } self.corps[i].dedans = None; self.corps[i].degaine = true; }
     }
 
     /// Sur une route ou au camp : un chasseur de primes nous a suivis jusque-là.
@@ -213,6 +224,10 @@ impl Bulle {
                 if !valides.iter().any(|&i| self.corps[i].en_combat() || self.corps[i].combat.tache.is_some()) { return self.clore(g); }
             }
             _ if frappe => { self.assaillir(&g, &valides); g.etat = Etat::SeBat; }
+            Etat::Vient | Etat::Attend(_) if self.arreter_au_seuil(chef, g.affaire, &mut g.fin) => {
+                if self.tic >= g.fin { return self.clore(g); }
+                g.etat = Etat::Vient;
+            }
             Etat::Vient => {
                 let Some(j) = but else {
                     // Rentré chez lui, ou déjà à terre. Les brigands en trouvent un autre, les autres reviendront.
@@ -301,6 +316,7 @@ impl Bulle {
                 Affaire::Justice => format!("{nom} vient te demander des comptes."),
                 Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)),
                 Affaire::Prime => format!("{nom} vient pour ta tête."),
+                Affaire::Purifier => format!("{nom} et les siens t'entourent, des torches à la main."),
                 Affaire::Recouvrer => format!("{nom} vient pour l'or que tu dois."),
                 Affaire::Reclamer => format!("{nom} regarde ta lame avant de te regarder{}.", if self.w.femme(moi) { ", toi" } else { "" }),
                 _ => format!("{nom} et sa bande t'entourent."),
@@ -348,6 +364,13 @@ impl Bulle {
         if g.affaire == Affaire::Reclamer {
             self.querelles.retain(|q| q.evt != g.evt);
             if let Some(r) = self.w.relique_de(moi, Chose::Lame) { self.rendre(a, r); }
+            self.groupe = self.clore(g);
+            return;
+        }
+        if g.affaire == Affaire::Purifier {
+            self.querelles.retain(|q| q.evt != g.evt);
+            self.w.jurer_a_genoux(moi, a, g.evt);
+            self.noter("Tu dis les mots, à genoux dans la boue. Les torches baissent une à une.".into());
             self.groupe = self.clore(g);
             return;
         }

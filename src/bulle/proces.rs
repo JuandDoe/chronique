@@ -8,7 +8,7 @@ const EPICES: i64 = 25;
 const EXIL: i32 = 36;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Defense { Nier, Avouer, Accuser(Pid), Acheter, Fer }
+pub(super) enum Defense { Nier, Avouer, Renier, Accuser(Pid), Acheter, Fer }
 
 type Choses = Vec<(String, i64, Offre)>;
 
@@ -65,6 +65,7 @@ impl Bulle {
         let ton = match w.balance(&a, j) { ..=-49 => "On a déjà choisi les planches.", -48..=-15 => "Le juge ne te regarde pas.", -14..=20 => "Le juge attend, les mains à plat.", _ => "Le juge a l'air de s'ennuyer. C'est bon signe." };
         let mots = format!("{ton} {}", match n { 0 => "Personne ne s'est levé contre toi.".into(), 1 => "Quelqu'un est venu parler contre toi.".into(), n => format!("Ils sont {n} à attendre leur tour, contre toi.") });
         let mut v: Choses = vec![("tout nier".into(), 0, Offre::Plaider(Defense::Nier)), ("avouer, et demander grâce".into(), 0, Offre::Plaider(Defense::Avouer))];
+        if a.pourquoi == "pour hérésie" { v.push(("renier ce que tu crois, devant tout le monde".into(), 0, Offre::Plaider(Defense::Renier))); }
         if w.personnes[moi].or >= EPICES { v.push(("faire passer une bourse au juge".into(), EPICES, Offre::Plaider(Defense::Acheter))); }
         if let Some(Sujet::Meurtre { victime, .. }) = a.rumeur.map(|r| w.rumeurs[r].sujet) { for x in w.faux_coupables(moi, victime).into_iter().filter(|&x| !self.guide(x) && x != j).take(2) { v.push((format!("dire que c'était {}", w.nom(x)), 0, Offre::Plaider(Defense::Accuser(x)))); } }
         let p = a.plaignant;
@@ -80,6 +81,7 @@ impl Bulle {
         let mut effet = 6 * self.bande.iter().filter(|&&q| self.w.opinion(q, moi) > 20 && self.indice(q).is_some()).count().min(3) as i32 + self.alea.i32(-12, 12);
         match d {
             Defense::Nier => effet += if self.alea.pct((45 + t.ruse / 2 - tj.ruse / 3).clamp(10, 90)) { self.noter("Tu ne te coupes pas une seule fois.".into()); 22 } else { self.noter("Une date, un détail, et tout le monde a compris.".into()); -14 },
+            Defense::Renier => { self.w.abjurer(moi); effet += 70; self.noter("Tu le dis assez fort pour que le fond de la salle entende.".into()); }
             Defense::Avouer => effet += 5 + tj.compassion / 3 + tj.piete / 6,
             Defense::Acheter => {
                 let pris = tj.avidite + self.alea.i32(-15, 15) > tj.honneur;

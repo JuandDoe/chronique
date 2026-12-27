@@ -12,6 +12,7 @@ mod coups_bas;
 pub(crate) mod commerce;
 mod feu;
 mod fiancailles;
+mod foi;
 mod genese;
 pub(crate) mod hameau;
 pub(crate) mod hiver;
@@ -156,6 +157,7 @@ impl Monde {
         self.vie_des_masques();
         self.vie_du_feu();
         self.vie_des_dettes();
+        self.vie_de_la_foi();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

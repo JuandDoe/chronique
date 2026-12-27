@@ -19,7 +19,8 @@ mod dettes;
 mod duels;
 pub mod feu;
 mod masques;
-pub mod foyer;
+pub mod foi;
+mod foyer;
 pub mod hameau;
 pub mod metiers;
 pub mod partie;
@@ -181,6 +182,9 @@ pub struct Bulle {
     /// Les toits qui brûlent en ce moment, et celui devant lequel on passe des seaux.
     pub brasiers: Vec<Brasier>,
     seaux: Option<usize>,
+    /// La dernière fois qu'on s'est agenouillé sur une tombe, et ceux à qui l'on a parlé de sa foi.
+    dernier_voeu: Option<Date>,
+    preches: Vec<(Pid, Date)>,
     pub depouilles: Vec<Depouille>,
     pub betes: Vec<Bete>,
     /// Les flèches en l'air, et celles qui viennent de se planter.
@@ -301,6 +305,8 @@ impl Bulle {
             feux: vec![],
             brasiers: vec![],
             seaux: None,
+            dernier_voeu: None,
+            preches: vec![],
             depouilles: vec![],
             betes: vec![],
             fleches: vec![],
@@ -728,6 +734,7 @@ impl Bulle {
                 for v in [
                     self.parler_de_la_lame(q),
                     self.parler_d_argent(q),
+                    self.parler_de_foi(q),
                     self.courtiser(q),
                     self.parler_du_don(q),
                     self.inviter(q),

@@ -228,7 +228,9 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Dire au seigneur que le village n'en peut plus.
     Doleances,
     /// Demander un prêt, et venir reprendre ce qui est dû.
-    Quemander, Recouvrer }
+    Quemander, Recouvrer,
+    /// Des torches, la nuit, pour un mage.
+    Purifier }
 impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
@@ -245,6 +247,24 @@ pub struct Dette { pub de: Compte, pub a: Compte, pub du: i64, pub quand: Date, 
     pub relances: u32,
     /// Il paie de ses bras, mois après mois.
     pub labeur: bool }
+
+/// Réfugié dans une chapelle, sous la garde d'un prêtre.
+#[derive(Clone, Copy, Debug)]
+pub struct Asile { pub qui: Pid, pub gardien: Pid, pub lieu: Lid, pub evt: Eid, pub depuis: Date }
+/// Un mort sur la tombe de qui l'on prie.
+#[derive(Clone, Copy, Debug)]
+pub struct Saint { pub qui: Pid, pub lieu: Lid, pub evt: Eid }
+/// Ce qu'on va demander à une tombe : un pardon, l'oubli d'une haine, un peu de raison, ou rien.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Voeu { Remords, Rancune, Guerison, Ferveur }
+#[derive(Clone, Copy, Debug)]
+pub struct Pelerin { pub qui: Pid, pub de: Lid, pub vers: Lid, pub retour: Date, pub voeu: Voeu, pub evt: Eid }
+/// L'or est une faute, les mages sont une souillure, ou les mages sont un signe.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Credo { Pauvrete, Flammes, Don }
+/// Un prêche que les prêtres n'aiment pas. `gens` : ceux qui y croient, le fondateur d'abord.
+#[derive(Clone, Debug)]
+pub struct Heresie { pub evt: Eid, pub nom: String, pub credo: Credo, pub gens: Vec<Pid>, pub depuis: Date }
 
 /// Une lice au Haut-Siège, ouverte pendant le mois `quand`.
 #[derive(Clone, Copy, Debug)]
@@ -594,6 +614,8 @@ pub enum Genre {
     Feu,
     /// Ce qu'on doit, ce qu'on réclame, ce qu'on oublie.
     Dette,
+    /// L'asile, les tombes où l'on prie, les prêches.
+    Foi,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -762,6 +784,11 @@ pub struct Monde {
     pub brulis: Vec<Brulis>,
     pub etincelles: Vec<Etincelle>,
     pub dettes: Vec<Dette>,
+    pub asiles: Vec<Asile>,
+    pub saints: Vec<Saint>,
+    pub pelerins: Vec<Pelerin>,
+    /// Les prêches qui courent, avec ceux qui les suivent.
+    pub heresies: Vec<Heresie>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

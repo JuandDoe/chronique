@@ -85,6 +85,14 @@ Tu peux aussi prêter, à un voisin sans le sou ou à une maison ruinée. Récla
 
 `K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
 
+## La foi
+
+Ta tête a un prix ? À la chapelle, demande asile. Tant que tu restes près de l'autel, les gardes, les chasseurs de primes et les vengeurs s'arrêtent au seuil, puis s'en vont. Les brigands, eux, entrent. Le prêtre peut aussi plaider ta grâce : il faut de l'or, et un seigneur qui veuille bien l'entendre.
+
+Certaines chapelles portent le nom d'un mort devant qui l'on s'agenouille. Une fois l'an, tu peux y apaiser ceux à qui tu as fait du tort, tes propres haines, ou une tête abîmée par le don.
+
+Après un malheur, quelqu'un explique pourquoi, et d'autres le croient. Parle à l'un d'eux : suis-les, prêche à ton tour, ou montre-les du doigt. On finit devant un juge pour cela, et renier sauve souvent la vie. Si l'on sait que tu es mage, ceux qui aiment les flammes viendront avec des torches : jure à genoux, ou bats-toi.
+
 ## Le feu
 
 La nuit, devant une porte close, tu peux glisser une torche sous le chaume. Le feu prend lentement, puis d'un coup, et saute parfois au toit voisin ; la pluie et la neige le freinent, la tempête l'emporte. Si l'on t'a vu, ta tête est mise à prix. Sinon, on cherche un coupable, et ce n'est pas toujours toi.

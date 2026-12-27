@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 12154845430209113985), (10, 500, 4540985507964642264), (7, 2000, 17077446214215256123)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 7980138934070776082), (10, 500, 11859569113129436064), (7, 2000, 13195779996384611885)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -707,4 +707,26 @@ fn les_dettes_se_paient_toujours_un_peu() {
     eprintln!("prêts, maisons, rendus, effacés, champs perdus, héritées, créances héritées, recouvreurs, labeur, purgées, serments, villages, reniées, grâces : {s:?}");
     // La grâce contre une dette se voit surtout dans le jeu : il faut un marchand hors la loi et un prince ruiné.
     assert!(s[..13].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Des saints qu'on n'attendait pas, des pèlerins, des autels où l'on se cache, des prêches qui courent, et des torches.
+#[test]
+fn on_croit_et_l_on_se_dechire() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for a in &w.asiles { assert!(w.vivant(a.qui) && w.captif(a.qui).is_none(), "graine {g}"); }
+        for s in &w.saints { assert!(!w.vivant(s.qui) && w.saints.iter().filter(|x| x.lieu == s.lieu).count() == 1, "graine {g}"); }
+        for h in &w.heresies { let mut v = h.gens.clone(); v.sort_unstable(); v.dedup(); assert!(v.len() == h.gens.len(), "graine {g} : {} compte deux fois quelqu'un", h.nom); }
+        let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Foi).collect();
+        let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
+        let m = |c: &[&str]| v.iter().filter(|e| c.iter().any(|c| e.texte.contains(c))).count();
+        [n(" demande asile "), n(" obtient la grâce "), n(" viole l'asile "), n("On prie sur la tombe "), n(" part prier "), n(" revient de pèlerinage"), n(" reste prier "), n(" fonde les "), n(" suit les "), n(" renie les "),
+            w.evts.iter().filter(|e| e.titre.contains("d'hérésie")).count(), n("Les torches devant chez "), m(&["n'a plus bougé", "me brûlerez avec"]), m(&["sans bagages", "couru toute la nuit"]), w.personnes.iter().filter(|p| p.cause_mort.ends_with("par la foule")).count(),
+            v.iter().filter(|e| !e.maisons.is_empty() && e.titre.contains(" suit les ")).count(), n("ont leur banc") + n("Il n'y a plus de")]
+    })).collect();
+    let mut s = [0; 17];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
+    eprintln!("asiles, grâces, viols, saints, départs, retours, restés, prêches, convertis, reniements, jugés, torches, arrêtées, fuites, brûlés, maisons, finis : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

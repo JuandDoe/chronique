@@ -4,6 +4,7 @@ use super::*;
 
 fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
     let q = &w.personnes[p];
+    if w.pelerins.iter().any(|k| k.qui == p) { return Color::srgb(0.36, 0.31, 0.27); }
     // Un masque cache l'habit de tous les jours.
     match w.masque_de(p).map(|m| m.tenue) { Some(Tenue::Pelerin) => return Color::srgb(0.36, 0.31, 0.27), Some(Tenue::Couleurs(m)) => return maisons.get(m).copied().unwrap_or(Color::WHITE), None => {} }
     let base = if p == moi { Color::srgb(0.88, 0.84, 0.74) } else if let Some(m) = q.maison { maisons.get(m).copied().unwrap_or(Color::WHITE) } else {

@@ -12,7 +12,7 @@ pub fn creer(cfg: Config) -> Monde {
         cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
         maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], mysteres: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], compagnies: vec![],
-        fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], reliques: vec![], animaux: vec![], masques: vec![], brulis: vec![], etincelles: vec![], dettes: vec![], a_enterrer: vec![],
+        fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], reliques: vec![], animaux: vec![], masques: vec![], brulis: vec![], etincelles: vec![], dettes: vec![], asiles: vec![], saints: vec![], pelerins: vec![], heresies: vec![], a_enterrer: vec![],
         meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![],
         guerres: vec![], trone: 0, senechal: None, audiences: vec![], litiges: vec![], tournoi: None, palmares: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],

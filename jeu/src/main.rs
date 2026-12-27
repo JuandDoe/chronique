@@ -267,12 +267,13 @@ fn planter(
             ));
         }
         let ecriteau = b.ecriteau_de_la_ruine();
+        let chapelle = b.nom_de_la_chapelle();
         let nom = match t.usage {
             Usage::Ruine => ecriteau.as_deref().unwrap_or("Des ruines"),
             Usage::Taverne => "Taverne",
             Usage::Forge => "Forge",
             Usage::Atelier => "Atelier",
-            Usage::Chapelle => "Chapelle",
+            Usage::Chapelle => &chapelle,
             Usage::Manoir => "Manoir",
             Usage::Grenier => "Grenier",
             Usage::Camp => "Ton camp",
