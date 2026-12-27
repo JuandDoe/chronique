@@ -188,6 +188,8 @@ impl Corps {
     /// Le tic où son prochain coup portera, s'il a pris son élan.
     pub fn elan(&self) -> Option<u64> { self.combat.frappe }
     pub fn occupe(&self) -> bool { self.combat.geste > 0 }
+    /// Il ne va nulle part.
+    pub fn chemin_vide(&self) -> bool { self.chemin.is_empty() }
 }
 
 impl Bulle {
