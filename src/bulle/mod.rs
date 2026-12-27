@@ -18,6 +18,7 @@ pub mod coups_bas;
 pub mod defaites;
 pub mod don;
 mod dettes;
+mod ennemis;
 mod duels;
 pub mod feu;
 mod fleuve;
@@ -270,6 +271,9 @@ pub struct Bulle {
     soirees: BTreeMap<Pid, Date>,
     /// Celui que le courant emporte, s'il y en a un.
     noye: Option<fleuve::Noye>,
+    /// Qui est tombé aujourd'hui, devant qui, et la dernière fois qu'on a tendu la main à son ennemi.
+    chutes: Vec<(Pid, Pid, Eid)>,
+    main_tendue: Option<Date>,
     /// Le dernier jour où l'on a fait travailler son élève, et celui où l'on s'est laissé battre par plus vieux que soi.
     exercice: Option<Date>,
     passe: Option<Date>,
@@ -355,6 +359,8 @@ impl Bulle {
             passage: None,
             soirees: BTreeMap::new(),
             noye: None,
+            chutes: vec![],
+            main_tendue: None,
             exercice: None,
             passe: None,
             vies: vec![],
@@ -496,6 +502,7 @@ impl Bulle {
         self.garder_sa_raison();
         self.sentir_le_don(don);
         self.w.penser_au_joueur();
+        self.ruminer();
         self.enterrer();
         let miens = self.les_miens();
         self.carquois.retain(|q, _| miens.contains(q));
@@ -759,6 +766,7 @@ impl Bulle {
                     self.parler_des_taches(q),
                     self.enseigner(q),
                     self.parler_de_la_suite(q),
+                    self.parler_a_l_ennemi(q),
                     self.parler_du_proces(q),
                     self.provoquer(q),
                     self.verser(q),
@@ -848,6 +856,7 @@ impl Bulle {
         if let Some(m) = self.corps_de(q).map(|c| c.sante.marques()).filter(|m| !m.is_empty()) { v.push(majuscule(&m)); }
         if w.tremblement(q) > 0 { v.push("La main tremble".into()); }
         if let Some(k) = w.ecole_de(q).map(|k| &w.ecoles[k]) { v.push(if k.maitre == q { format!("Enseigne à {} : {}", w.nom(k.eleve), k.quoi.nom()) } else { format!("Apprend auprès {} : {}", de(&w.nom(k.maitre)), k.quoi.nom()) }); }
+        if let Some(k) = w.ennemi_de(q).filter(|k| k.cible == self.moi) { v.push(match k.retours { 0 => "A juré de te retrouver".into(), 1 => "Ton ennemi, une rencontre".into(), n => format!("Ton ennemi, {n} rencontres") }); }
         v.extend(self.etat_du_don(q));
         if !w.vivant(q) { v.push(format!("Mort{e}, {}", x.cause_mort)); return v; }
         if q == self.moi {
@@ -855,6 +864,7 @@ impl Bulle {
             v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
             if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "))); }
             if !self.commerce.cargaison.is_empty() { v.push(format!("Tu portes : {}", self.commerce.cargaison.iter().map(|(d, n)| format!("{n} {}", d.nom())).collect::<Vec<_>>().join(", "))); }
+            if let Some(k) = w.cherche(q) { v.push(format!("Te cherche : {}", w.nom(k.qui))); }
             if self.fioles > 0 { v.push(if self.fioles == 1 { "Une fiole de poison".into() } else { format!("{} fioles de poison", self.fioles) }); }
             if self.maisonnee.vivres > 0 { v.push(format!("{} repas d'avance", self.maisonnee.vivres)); }
             if w.prix_de_sa_tete(q) > 0 { v.push(format!("Ta tête vaut {}", pieces(w.prix_de_sa_tete(q)))); }

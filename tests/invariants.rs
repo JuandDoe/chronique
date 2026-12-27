@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1913463389875717423), (10, 500, 8071200817125207676), (7, 2000, 10419310279737812220)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8476562156983214896), (10, 500, 1493553058746195083), (7, 2000, 4192052517619096604)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -823,5 +823,22 @@ fn le_fleuve_coule_vers_la_mer() {
     let mut s = [0; 10];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("barques, crues, noyés, repêchés, chaînes, chaînes tombées, fraudes, abordages, grain, jetés à l'eau : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Des gens qu'on a mis à terre reviennent, des années durant : on s'entretue, on se lasse, ou l'on finit par s'estimer.
+#[test]
+fn des_ennemis_se_retrouvent() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for k in &w.ennemis { assert!(w.vivant(k.qui) && k.qui != k.cible && w.ennemis.iter().filter(|x| x.qui == k.qui).count() == 1, "graine {g}"); }
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Ennemi) { assert!(!e.causes.is_empty() && !e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Ennemi && e.titre.contains(t)).count();
+        [n(" jure de retrouver"), n(" revient chercher"), n(" en finit avec"), n(" se serrent la main"), n(" ne cherche plus")]
+    })).collect();
+    let mut s = [0; 5];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..5 { s[i] += v[i]; } }
+    eprintln!("serments, retours, morts, estimes, abandons : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

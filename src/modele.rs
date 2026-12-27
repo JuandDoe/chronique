@@ -232,7 +232,9 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Des torches, la nuit, pour un mage.
     Purifier,
     /// Dire qu'en face, on paie mieux.
-    Debaucher }
+    Debaucher,
+    /// Rendre les coups d'il y a des années.
+    Retour }
 impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
@@ -403,6 +405,14 @@ pub struct Peage { pub lieu: Lid, pub somme: i64, pub evt: Eid }
 /// L'eau dans les rues d'un village, et jusqu'à quand.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Crue { pub lieu: Lid, pub evt: Eid, pub jusque: Date }
+
+/// Quelqu'un que les coups ont lié à un autre. `qui` cherche `cible`, s'entraîne, et revient en `quand`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Ennemi { pub qui: Pid, pub cible: Pid,
+    /// Leur dernière rencontre.
+    pub evt: Eid, pub retours: u32, pub quand: Date,
+    /// C'est lui qui est tombé, la dernière fois.
+    pub perdu: bool }
 
 /// Ce qu'un maître enseigne.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -662,6 +672,8 @@ pub enum Genre {
     Age,
     /// Les barques, les chaînes, les crues et les noyés.
     Fleuve,
+    /// Ceux qui reviennent, et ce que cela finit par faire d'eux.
+    Ennemi,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -847,6 +859,8 @@ pub struct Monde {
     pub passeurs: Vec<Pid>,
     pub peages: Vec<Peage>,
     pub crues: Vec<Crue>,
+    /// Ceux qui ont juré de retrouver quelqu'un, un par personne au plus.
+    pub ennemis: Vec<Ennemi>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

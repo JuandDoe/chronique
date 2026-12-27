@@ -70,7 +70,7 @@ impl Monde {
     pub(crate) fn penser_au_joueur(&mut self) {
         let Some(j) = self.joueur.filter(|&j| self.vivant(j)) else { return };
         for p in self.vivants.clone() {
-            if p == j || !self.adulte(p) || self.age(p) > 65 || self.a_l_ecart(p) || self.poursuit(p, j) || self.date - self.personnes[p].derniere_action < 18 { continue; }
+            if p == j || !self.adulte(p) || self.age(p) > 65 || self.a_l_ecart(p) || self.poursuit(p, j) || self.ennemi_de(p).is_some_and(|k| k.cible == j) || self.date - self.personnes[p].derniere_action < 18 { continue; }
             let q = &self.personnes[p];
             let Some(s) = q.souvenirs.iter().filter(|s| s.cible == j).max_by_key(|s| self.poids_actuel(s).abs()).cloned() else { continue };
             let n = self.poids_actuel(&s);
@@ -95,6 +95,7 @@ impl Monde {
             Affaire::Doleances => ("visite_doleances", Genre::Affront, format!("{} parle pour le village", tp(a))),
             Affaire::Quemander => ("visite_quemander", Genre::Dette, format!("{} demande un prêt à {}", tp(a), tp(b))),
             Affaire::Debaucher => ("visite_debaucher", Genre::Mercenaire, format!("{} a une offre pour {}", tp(a), tp(b))),
+            Affaire::Retour => ("visite_retour", Genre::Ennemi, format!("{} revient chercher {}", tp(a), tp(b))),
             Affaire::Purifier => ("visite_purifier", Genre::Foi, format!("Des torches pour {}", tp(b))),
             Affaire::Recouvrer => ("visite_recouvrer", Genre::Dette, format!("{} vient réclamer de l'or à {}", tp(a), tp(b))),
             Affaire::Remercier => ("visite_remercier", Genre::Reconciliation, format!("{} n'a pas oublié {}", tp(a), tp(b))),

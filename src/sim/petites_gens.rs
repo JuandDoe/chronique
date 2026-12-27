@@ -130,6 +130,7 @@ impl Monde {
             return self.tuer_en_rixe(g, d, e, true, if vu { &temoins } else { &[] });
         }
         if n < 9 { self.estropier(g, d, e); } else if n < 24 { self.marquer(d, (n % 3 > 0) as usize, e); }
+        if self.personnes[d].traits.courage > 50 && self.alea.pct(14) { self.jurer(d, g, e); }
         let bon = self.par_lieu[l].iter().copied().filter(|&q| q != g && q != d && self.disponible(q) && self.personnes[q].maison.is_none() && self.opinion(q, d) > -10).max_by_key(|&q| (self.personnes[q].traits.compassion + self.savoir(q, Savoir::Soins) / 2, q));
         let Some(q) = bon.filter(|&q| self.personnes[q].traits.compassion > 55) else { return };
         if n < 40 { self.secourir(q, d, Some(e)); self.pratiquer(q, Savoir::Soins, 90); } else if n < 50 { self.recueillir(q, d, l, Some(e)); let e = self.evts.len() - 1; self.retenir(d, q, 30, e, "une couverture et une soupe".into()); }

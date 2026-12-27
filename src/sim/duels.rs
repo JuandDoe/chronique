@@ -50,6 +50,7 @@ impl Monde {
             if !self.joue(v) && !self.joue(g) && self.alea.pct(35) { let k = self.alea.i32(0, 1) as usize; self.marquer(v, k, e); }
             // L'affaire est vidée, du moins aux yeux des autres.
             for (x, y) in [(p, c), (c, p)] { if self.joue(y) { for s in self.personnes[x].souvenirs.iter_mut().filter(|s| s.cible == y && s.poids < 0 && s.evt != e) { s.poids /= 2; } } }
+            if !self.joue(g) && self.personnes[v].traits.honneur < 50 && self.alea.pct(20) { self.jurer(v, g, e); }
             let nobles_coeurs = self.personnes[g].traits.honneur > 50 && self.personnes[v].traits.honneur > 50;
             if self.alea.pct(50) { self.nouer(v, g, nobles_coeurs, if nobles_coeurs { "ami_duel" } else { "rival_duel" }, vec![e]); }
         }

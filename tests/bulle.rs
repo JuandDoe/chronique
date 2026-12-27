@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (15, 660707687983279408);
+    const TEMOIN: (u32, u64) = (16, 6995812388223647174);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -2819,5 +2819,71 @@ fn on_prend_le_fleuve() {
     let mut s = [0; 8];
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..8 { s[i] += n[i]; } }
     eprintln!("une barque, une journée, un voyage, passé dessous, pris, les roseaux, repêché, des cris : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Celui qu'on a couché revient avec du monde ; on plie, on se bat, on lui tend la main, et il finit par nous suivre.
+#[test]
+fn l_ennemi_jure_revient() {
+    let fils: Vec<_> = (1..=10u64).map(|g| std::thread::spawn(move || {
+        let mut n = [0; 6];
+        for plie in [true, false] {
+            let mut w = monde(g, 60);
+            w.avancer(4);
+            let l = peuple(&w);
+            let mut b = Bulle::new(w, l);
+            let moi = b.moi;
+            let Some(q) = b.w.vivants.iter().copied().find(|&p| p != moi && b.w.adulte(p) && b.w.age(p) < 48 && b.w.personnes[p].maison.is_none() && b.w.personnes[p].metier != Metier::Pretre) else { continue };
+            let e = b.w.evts.len() - 1;
+            b.w.personnes[moi].traits.armes = 95;
+            b.w.personnes[q].traits.honneur = 95;
+            b.w.ennemis = vec![Ennemi { qui: q, cible: moi, evt: e, retours: 3, quand: b.w.date + 1, perdu: true }];
+            for t in 0..JOUR * 9 {
+                if !b.w.vivant(moi) || b.captif.is_some() { break; }
+                if t % 20 == 0 && !b.a_terre(moi) {
+                    if let Some(x) = b.exigence() {
+                        if x.qui == q { n[0] = 1; if b.corps.iter().filter(|c| b.hostile(c.qui)).count() > 1 { n[1] = 1; } }
+                        b.ordonner(if plie || x.qui != q { Ordre::Payer } else { Ordre::Attaquer(q) });
+                    } else if let Some(c) = b.comptoir.clone() {
+                        let k = c.choix.iter().position(|x| x.mots == "lui tendre la main");
+                        if k.is_some() { n[3] = 1; }
+                        b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                    } else if b.menace().is_none() && t % 2000 == 0 && b.w.vivant(q) && b.w.ennemi_de(q).is_some() && t > JOUR * 3 { b.ordonner(Ordre::Parler(q)); }
+                }
+                b.tic();
+            }
+            let titre = |t: &str| b.w.evts.iter().any(|e| e.genre == Genre::Ennemi && e.titre.contains(t) && e.acteurs.iter().any(|a| a.1 == moi));
+            if titre(" revient chercher") && plie { n[2] = 1; }
+            if titre(" se serrent la main") { n[4] = 1; assert!(b.w.opinion(q, moi) > 0 || !b.w.vivant(q), "graine {g} : on se serre la main sans s'aimer"); }
+            // Une chute devant nous finit par faire un ennemi.
+            if !plie {
+                let mut w = monde(g, 60);
+                w.avancer(4);
+                let mut b = Bulle::new(w, l);
+                let moi = b.moi;
+                b.w.personnes[moi].traits.armes = 95;
+                let mut vus = vec![];
+                for t in 0..JOUR * 12 {
+                    if t % 40 == 0 && !captif(&mut b) && !b.a_terre(moi) && b.w.vivant(moi) {
+                        let c = b.corps_de(moi).unwrap().clone();
+                        if b.exigence().is_some() { b.ordonner(Ordre::Payer); } else if b.comptoir.is_some() { b.ordonner(Ordre::Arreter); }
+                        else if !c.en_combat() && !c.sante.mal_en_point() {
+                            let q = b.corps.iter().filter(|k| k.dedans.is_none() && b.w.adulte(k.qui) && b.w.personnes[k.qui].traits.courage > 45 && b.w.personnes[k.qui].metier != Metier::Chevalier && !vus.contains(&k.qui)).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui).filter(|&q| q != moi && !b.a_terre(q));
+                            if let Some(q) = q { b.ordonner(Ordre::Attaquer(q)); }
+                        }
+                        for q in b.corps.iter().map(|c| c.qui).filter(|&q| b.a_terre(q)).collect::<Vec<_>>() { if !vus.contains(&q) { vus.push(q); } }
+                    }
+                    b.tic();
+                    if b.w.ennemis.iter().any(|k| k.cible == moi) { n[5] = 1; break; }
+                    if !b.w.vivant(moi) { break; }
+                }
+            }
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        }
+        n
+    })).collect();
+    let mut s = [0; 6];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..6 { s[i] += n[i]; } }
+    eprintln!("revenu, pas seul, plié, main offerte, main serrée, un nouvel ennemi : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

@@ -63,6 +63,12 @@ Les procès des autres se jouent au même endroit : parle pour quelqu'un, ou con
 
 Un parent de ta victime peut mettre des années à se préparer, puis se présenter devant toi. Quelqu'un que tu as sauvé peut refaire la route pour te remercier. Des brigands, de vrais habitants des villages voisins, viennent prendre des bourses, la tienne ou celle des autres : paie, bats-toi, ou défends quelqu'un qui s'en souviendra.
 
+## L'ennemi juré
+
+Celui que tu couches dans la boue se relève parfois en jurant quelque chose. Il s'entraîne, et un an ou deux plus tard il revient, mieux armé, avec du monde. À terre, il te prend ta lame et ta bourse ; à terre, c'est lui qui recommencera. `P` te fait plier le genou : il prend tout, on te dira lâche, et cela suffit parfois.
+
+On peut le tuer. On peut aussi le panser après l'avoir battu, ou aller lui tendre la main chez lui, une fois par mois. Plus vous vous êtes battus, plus il hésite à la refuser, et celui qui la prend te suivra pour rien.
+
 ## La route
 
 Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.

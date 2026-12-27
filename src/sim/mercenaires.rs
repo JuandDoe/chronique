@@ -185,10 +185,10 @@ impl Monde {
         if !joue {
             let eux = self.lames_de(chef);
             let force = |w: &Monde, v: &[Pid]| v.iter().map(|&p| 20 + w.vigueur(p)).sum::<i32>();
-            let mut v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| !eux.contains(&p) && self.disponible(p) && self.age(p) < 56 && self.personnes[p].maison.is_none() && self.personnes[p].traits.courage > 56).collect();
+            let mut v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| !eux.contains(&p) && self.disponible(p) && self.age(p) < 56 && self.personnes[p].maison.is_none() && self.personnes[p].traits.courage > 46).collect();
             v.sort_by_key(|&p| (std::cmp::Reverse(self.vigueur(p)), p));
             v.truncate(4);
-            if v.len() >= 2 && force(self, &v) * self.alea.i32(60, 130) > force(self, &eux) * self.alea.i32(90, 140) { return self.repousser_les_lames(chef, v[0], &eux, l, cause); }
+            if v.len() >= 2 && force(self, &v) * self.alea.i32(65, 145) > force(self, &eux) * self.alea.i32(80, 135) { return self.repousser_les_lames(chef, v[0], &eux, l, cause); }
         }
         let n = self.payer(Bourse::Lieu(l), Bourse::Personne(chef), (self.lieux[l].or / 2).min(45));
         self.lieux[l].grenier = (self.lieux[l].grenier - 3).max(0);

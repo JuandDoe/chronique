@@ -284,6 +284,11 @@ impl<'a> Plume<'a> {
             let v: Vec<String> = q.liens.iter().filter(|k| k.ami == ami).map(|k| self.p(k.avec)).collect();
             if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
         }
+        for (nom, sien) in [("A juré de retrouver", true), ("Cherché{e} par", false)] {
+            let v: Vec<String> = w.ennemis.iter().filter(|k| p == if sien { k.qui } else { k.cible })
+                .map(|k| format!("{} ({}) : {}", self.p(if sien { k.cible } else { k.qui }), match k.retours { 0 => "pas encore revu".into(), 1 => "une rencontre".into(), n => format!("{n} rencontres") }, self.lien_evt(k.evt))).collect();
+            if !v.is_empty() { let _ = writeln!(o, "- {} : {}", nom.replace("{e}", e), v.join(", ")); }
+        }
         for (nom, sien) in [("A appris auprès de", false), ("A formé", true)] {
             let v: Vec<String> = w.ecoles.iter().filter(|k| p == if sien { k.maitre } else { k.eleve }).map(|k| format!("{} ({}, {}{})", self.p(if sien { k.eleve } else { k.maitre }), k.quoi.nom(), an(k.depuis), if k.fache { ", fâchés" } else { "" })).collect();
             if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
@@ -497,6 +502,7 @@ impl<'a> Plume<'a> {
                 Genre::Age => 22,
                 Genre::Betes => 26,
                 Genre::Fleuve => 24,
+                Genre::Ennemi => 42,
                 Genre::Ruine => 32,
                 Genre::Relique => 36,
                 Genre::Compagnie => 30,

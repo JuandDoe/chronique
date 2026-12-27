@@ -30,6 +30,7 @@ impl Bulle {
                 Some(d) => format!("« {} attend {}. Tu les as, ou on commence par ce que tu as ? »", w.nom(d.a.qui), pieces(d.du)),
                 None => "« On m'a dit que tu devais de l'or. »".into(),
             },
+            Affaire::Retour => self.mots_de_l_ennemi(g.gens[0]),
             Affaire::Purifier => "« On sait ce que tu es. À genoux, et jure que c'est fini. Ou c'est nous qui finirons. »".into(),
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
             _ => match w.pire_contre(g.gens[0], self.moi) { Some(s) => format!("« Tu te souviens ? {}. Moi, je n'ai jamais oublié. »", majuscule(&Plume::new(w).texte(&s.motif, false))), None => "« Toi et moi, on a un compte à régler. »".into() },
@@ -61,7 +62,7 @@ impl Bulle {
         if self.guide(p) { return self.les_miens().into_iter().chain(self.escorte.map(|x| x.qui)).collect(); }
         match &self.groupe { Some(g) if g.gens.contains(&p) => g.gens.clone(), _ => vec![p] }
     }
-    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime | Affaire::Reclamer | Affaire::Recouvrer) && g.cible == b && g.gens.contains(&a)) }
+    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime | Affaire::Reclamer | Affaire::Recouvrer | Affaire::Retour) && g.cible == b && g.gens.contains(&a)) }
 
     // ---------- Arriver ----------
 
@@ -102,6 +103,7 @@ impl Bulle {
         } }
         for &p in &gens { self.faire_venir(p, s); }
         if v.affaire == Affaire::Prime { self.recruter_des_chasseurs(&mut gens, l, s); }
+        if v.affaire == Affaire::Retour { self.armer_l_ennemi(&mut gens, l, s); }
         if v.affaire == Affaire::Purifier { self.lever_la_foule(&mut gens, s); }
         let tete = self.w.prix_de_sa_tete(self.moi);
         let somme = match v.affaire { Affaire::Justice => tete.max(20), Affaire::Prime => tete.max(5), Affaire::Venger => 25, _ => 0 };
@@ -111,6 +113,9 @@ impl Bulle {
     /// Pour une grosse somme, on ne vient pas seul.
     fn recruter_des_chasseurs(&mut self, gens: &mut Vec<Pid>, l: Lid, s: usize) {
         let n = (self.w.prix_de_sa_tete(self.moi) / 30).min(2) as usize;
+        self.recruter(gens, l, s, n);
+    }
+    pub(super) fn recruter(&mut self, gens: &mut Vec<Pid>, l: Lid, s: usize, n: usize) {
         let mut v: Vec<Pid> = self.w.par_lieu[l].iter().copied().filter(|&p| p != gens[0] && self.w.adulte(p) && self.w.age(p) < 50 && self.w.personnes[p].maison.is_none() && self.w.personnes[p].traits.courage > 50 && !self.guide(p) && self.libre(p)).collect();
         v.sort_by_key(|&p| (std::cmp::Reverse(self.w.personnes[p].traits.armes), p));
         for p in v.into_iter().take(n) { self.faire_venir(p, s); gens.push(p); }
@@ -340,6 +345,7 @@ impl Bulle {
                 Affaire::Justice => format!("{nom} vient te demander des comptes."),
                 Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)),
                 Affaire::Prime => format!("{nom} vient pour ta tête."),
+                Affaire::Retour => format!("{nom} est revenu{}{}.", self.w.e(a), if g.gens.len() > 1 { ", et pas seul".to_string() + self.w.e(a) } else { String::new() }),
                 Affaire::Purifier => format!("{nom} et les siens t'entourent, des torches à la main."),
                 Affaire::Recouvrer => format!("{nom} vient pour l'or que tu dois."),
                 Affaire::Reclamer => format!("{nom} regarde ta lame avant de te regarder{}.", if self.w.femme(moi) { ", toi" } else { "" }),
@@ -388,6 +394,12 @@ impl Bulle {
         if g.affaire == Affaire::Reclamer {
             self.querelles.retain(|q| q.evt != g.evt);
             if let Some(r) = self.w.relique_de(moi, Chose::Lame) { self.rendre(a, r); }
+            self.groupe = self.clore(g);
+            return;
+        }
+        if g.affaire == Affaire::Retour {
+            self.querelles.retain(|q| q.evt != g.evt);
+            self.plier(a, g.evt);
             self.groupe = self.clore(g);
             return;
         }

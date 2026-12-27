@@ -497,6 +497,7 @@ impl Bulle {
         // D'une bataille, on ne raconte pas chaque chute.
         if self.en_ligne(b).is_some() && !self.guide(a) && !self.guide(b) { return; }
         if self.bataille.is_some() {} else if let Some(q) = self.querelle(a, b) { let e = self.querelles[q].evt; self.w.completer_rixe(e, "rixe_chute", a, b); }
+        self.retenir_la_chute(b, a);
         if self.guide(a) && !self.guide(b) { self.regler_les_comptes(b); }
         let t = if b == self.moi { format!("{} te met à terre. Tout devient noir.", self.w.nom(a)) } else { format!("{} s'effondre.", self.w.nom(b)) };
         self.noter(t);
