@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
+pub fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
     let q = &w.personnes[p];
     if w.pelerins.iter().any(|k| k.qui == p) { return Color::srgb(0.36, 0.31, 0.27); }
     // Un masque cache l'habit de tous les jours.

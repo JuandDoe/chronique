@@ -3,7 +3,7 @@
 use super::*;
 
 #[derive(Component)]
-pub struct Bestial { animal: usize, avant: Vec2, apres: Vec2, morte: bool }
+pub struct Bestial { pub animal: usize, avant: Vec2, apres: Vec2, morte: bool }
 /// La selle, qu'on ne voit que lorsqu'on est à pied à côté.
 #[derive(Component)]
 pub struct Selle;

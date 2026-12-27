@@ -22,6 +22,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 8. **Le mode vivant n'efface que ce qu'il a écrit**, et ne touche plus à `.obsidian/` après la création.
 9. **La bulle compte en nombres entiers**, et tout ce que fait le joueur passe par `Bulle::ordonner()` : mêmes ordres aux mêmes tics, même partie. La chronique ne choisit jamais à la place de `joueur`, et ne règle rien avec lui dans son dos : elle envoie quelqu'un (`aller_trouver()`), et la bulle joue la scène.
 10. **Le texte égale le jeu.** Tout ce que le jeu permet au joueur, les habitants le font aussi sans lui, dans `sim/`. Un test vérifie que cela arrive.
+11. **L'image suit la charte.** Lire [jeu/CHARTE_GRAPHIQUE.md](jeu/CHARTE_GRAPHIQUE.md) avant de toucher à ce qui se voit. Toute chose visible se dessine dans les deux rendus, le simple d'abord, puis le pixel.
 
 ## Où est quoi
 
@@ -84,6 +85,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/interieur.rs` | qui est dedans et ce qu'on en voit, les portes fermées, les coffres, les dormeurs, l'évasion |
 | `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
 | `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
+| `jeu/CHARTE_GRAPHIQUE.md` | le style du rendu pixel : palette, proportions, lumière, interdits, marche à suivre |
+| `jeu/src/pixel/` | le rendu `--rendu pixel` : `mod.rs` (lumière, caméra, fumées), `decor.rs` (le lieu en volume), `gens.rs` (gens et bêtes), `effets.rs` (flèches, sang, feux, peste), `glaise.rs` (la pâte à modeler), `matiere.wesl` (vent, eau, neige), `ecran.wesl` (contours, reflets, palette). Il double les silhouettes du rendu simple, qui reste la référence |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
 | `src/alea.rs` | le hasard, reproductible |
 | `src/export.rs` | les pages markdown, la recherche des récits |

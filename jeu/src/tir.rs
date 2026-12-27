@@ -5,7 +5,7 @@ use super::*;
 const TRAITS: usize = 48;
 
 #[derive(Component)]
-pub struct Trait(usize);
+pub struct Trait(pub usize);
 
 pub fn preparer(mut c: Commands) {
     for n in 0..TRAITS {

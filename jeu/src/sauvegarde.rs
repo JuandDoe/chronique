@@ -52,8 +52,10 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     let patienter = |b: &mut Bulle| if let Some(h) = o.heure { while b.heure().0 != h { b.tic(); } };
     // Une image de démonstration ne laisse pas de partie derrière elle.
     if o.photo.is_some() && o.reprendre.is_none() {
-        let d = depart()?;
-        let mut b = Bulle::new(Depart::monde(d.graine, d.annees), d.lieu);
+        let mut w = Depart::monde(o.graine.unwrap_or(1), o.annees.unwrap_or(50));
+        w.avancer(o.mois.unwrap_or(1).saturating_sub(1) as i32);
+        let lieu = lieu_de(&w, &o.lieu)?;
+        let mut b = Bulle::new(w, lieu);
         patienter(&mut b);
         return Ok((b, coffre(None)));
     }
