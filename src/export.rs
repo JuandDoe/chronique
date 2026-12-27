@@ -8,8 +8,12 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-/// En dessous de ce poids, un événement vit dans les annales de l'année plutôt que dans sa propre page.
+/// À partir de ce poids, un événement reçoit ses détails (qui, pourquoi, suites) dans les annales.
 const SEUIL_PAGE: i32 = 20;
+/// Les recueils regroupent les vies nées dans une même tranche d'années et de même initiale.
+const TRANCHE_RECUEIL: i32 = 5;
+/// Les rumeurs sont rangées par volumes de vingt ans.
+const TRANCHE_RUMEURS: i32 = 20;
 
 /// Chemin relatif au dossier du monde, et contenu.
 pub type Pages = BTreeMap<String, String>;
@@ -18,10 +22,39 @@ pub type Pages = BTreeMap<String, String>;
 pub struct Plume<'a> {
     w: &'a Monde,
     index: std::cell::OnceCell<Index>,
+    titres: std::cell::RefCell<Vec<Option<String>>>,
+    liens_e: std::cell::RefCell<Vec<Option<String>>>,
+    sujets: std::cell::RefCell<Vec<Option<String>>>,
 }
 
-/// Le nom des pages et les suites de chaque événement. Relire toute la chronique coûte cher : on ne le fait que si un lien en a besoin.
-struct Index { p: Vec<String>, e: Vec<Option<String>>, suites: Vec<Vec<Eid>> }
+/// Les noms des pages, les recueils et volumes, et les relations lues souvent.
+/// Relire toute la chronique coûte cher : on ne le fait que si un lien en a besoin.
+struct Index {
+    p: Vec<String>,
+    liens_p: Vec<String>,
+    livres: Vec<(String, Vec<Pid>)>,
+    r: Vec<String>,
+    rumeurs: Vec<(String, Vec<Cid>)>,
+    suites: Vec<Vec<Eid>>,
+    ennemis_qui: Vec<Vec<usize>>,
+    ennemis_cible: Vec<Vec<usize>>,
+    ecoles_maitre: Vec<Vec<usize>>,
+    ecoles_eleve: Vec<Vec<usize>>,
+    meurtres: Vec<Vec<Pid>>,
+    croyants: Vec<Vec<Pid>>,
+    rumeurs_par_evt: Vec<Vec<Cid>>,
+    actes_par: Vec<Vec<Eid>>,
+    reliques_par_main: Vec<Vec<usize>>,
+    chevaux: Vec<Option<usize>>,
+    chiens: Vec<Option<usize>>,
+    eclats: Vec<i32>,
+    captifs: Vec<Option<usize>>,
+    bandes: Vec<Option<usize>>,
+    compagnies: Vec<Option<usize>>,
+    projets: Vec<Option<usize>>,
+    promesses: Vec<Option<usize>>,
+    tetes: Vec<Option<usize>>,
+}
 
 /// Ce que désigne un jeton : on l'habille en lien dans le dossier, en couleur dans le terminal.
 #[derive(Clone, Copy)]
@@ -48,8 +81,25 @@ fn article(nom: &str, prep: &str) -> (String, String) {
     (d[..d.len() - nom.len()].into(), nom.into())
 }
 
+fn initiale(nom: &str) -> String {
+    let c = nom.chars().next().unwrap_or('?');
+    let u = c.to_uppercase().next().unwrap_or(c);
+    match u {
+        'À' | 'Â' | 'Ä' | 'Á' | 'Ã' | 'Å' | 'Æ' => "A",
+        'Ç' => "C",
+        'É' | 'È' | 'Ê' | 'Ë' => "E",
+        'Î' | 'Ï' | 'Í' | 'Ì' => "I",
+        'Ñ' => "N",
+        'Ô' | 'Ö' | 'Ó' | 'Ò' | 'Õ' | 'Œ' => "O",
+        'Ù' | 'Û' | 'Ü' | 'Ú' => "U",
+        'Ý' | 'Ÿ' => "Y",
+        x if x.is_ascii_alphabetic() => return x.to_string(),
+        _ => "Autres",
+    }.to_string()
+}
+
 impl<'a> Plume<'a> {
-    pub fn new(w: &'a Monde) -> Self { Plume { w, index: std::cell::OnceCell::new() } }
+    pub fn new(w: &'a Monde) -> Self { Plume { w, index: std::cell::OnceCell::new(), titres: std::cell::RefCell::new(vec![]), liens_e: std::cell::RefCell::new(vec![]), sujets: std::cell::RefCell::new(vec![]) } }
     fn index(&self) -> &Index { self.index.get_or_init(|| self.indexer()) }
     fn indexer(&self) -> Index {
         let w = self.w;
@@ -63,15 +113,80 @@ impl<'a> Plume<'a> {
         };
         for l in &w.lieux { unique(l.nom.clone()); }
         for m in 0..w.maisons.len() { unique(format!("Maison {}", w.nom_maison(m))); }
-        let p: Vec<String> = (0..w.personnes.len()).map(|p| unique(format!("{} {}", w.nom(p), an(w.personnes[p].naissance)))).collect();
+        let mut groupes: BTreeMap<(String, i32), Vec<Pid>> = BTreeMap::new();
+        for p in 0..w.personnes.len() {
+            let debut = an(w.personnes[p].naissance).div_euclid(TRANCHE_RECUEIL) * TRANCHE_RECUEIL;
+            groupes.entry((initiale(&w.nom(p)), debut)).or_default().push(p);
+        }
+        let mut p = vec![String::new(); w.personnes.len()];
+        let mut livres = vec![];
+        for ((lettre, debut), pids) in groupes {
+            let nom = unique(nom_fichier(&format!("Recueil {lettre} {debut}-{}", debut + TRANCHE_RECUEIL - 1)));
+            for &x in &pids { p[x] = format!("{nom}#^p{x}"); }
+            livres.push((nom, pids));
+        }
+        let liens_p: Vec<String> = p.iter().enumerate().map(|(x, page)| format!("[[{page}|{}]]", w.nom(x))).collect();
+        let mut par_rumeur: BTreeMap<i32, Vec<Cid>> = BTreeMap::new();
+        for (c, r) in w.rumeurs.iter().enumerate() {
+            let debut = an(r.date).div_euclid(TRANCHE_RUMEURS) * TRANCHE_RUMEURS;
+            par_rumeur.entry(debut).or_default().push(c);
+        }
+        let mut r = vec![String::new(); w.rumeurs.len()];
+        let mut rumeurs = vec![];
+        for (debut, cids) in par_rumeur {
+            let nom = unique(nom_fichier(&format!("Rumeurs {debut}-{}", debut + TRANCHE_RUMEURS - 1)));
+            for &c in &cids { r[c] = format!("{nom}#^r{c}"); }
+            rumeurs.push((nom, cids));
+        }
         let mut suites = vec![vec![]; w.evts.len()];
-        let pages_e: Vec<Option<String>> = (0..w.evts.len()).map(|e| {
-            (w.evts[e].poids >= SEUIL_PAGE).then(|| unique(nom_fichier(&format!("{} {}", an(w.evts[e].date), majuscule(&self.texte(&w.evts[e].titre, false))))))
-        }).collect();
         for (i, e) in w.evts.iter().enumerate() {
             for &c in &e.causes { suites[c].push(i); }
         }
-        Index { p, e: pages_e, suites }
+        let mut ennemis_qui = vec![vec![]; w.personnes.len()];
+        let mut ennemis_cible = vec![vec![]; w.personnes.len()];
+        for (i, k) in w.ennemis.iter().enumerate() { ennemis_qui[k.qui].push(i); ennemis_cible[k.cible].push(i); }
+        let mut ecoles_maitre = vec![vec![]; w.personnes.len()];
+        let mut ecoles_eleve = vec![vec![]; w.personnes.len()];
+        for (i, k) in w.ecoles.iter().enumerate() { ecoles_maitre[k.maitre].push(i); ecoles_eleve[k.eleve].push(i); }
+        let mut meurtres = vec![vec![]; w.personnes.len()];
+        let mut croyants = vec![vec![]; w.rumeurs.len()];
+        let mut rumeurs_par_evt = vec![vec![]; w.evts.len()];
+        for (c, r) in w.rumeurs.iter().enumerate() {
+            if r.vraie { if let Sujet::Meurtre { tueur, victime } = r.sujet { meurtres[tueur].push(victime); } }
+            rumeurs_par_evt[r.evt].push(c);
+        }
+        for (p, q) in w.personnes.iter().enumerate() { for &c in q.croyances.keys() { if c < croyants.len() { croyants[c].push(p); } } }
+        let np = w.personnes.len();
+        let mut actes_par = vec![vec![]; np];
+        for (i, e) in w.evts.iter().enumerate() {
+            for &(r, p) in &e.acteurs { if r == Role::Acteur && !actes_par[p].contains(&i) { actes_par[p].push(i); } }
+        }
+        let mut reliques_par_main = vec![vec![]; np];
+        for (r, q) in w.reliques.iter().enumerate() { if let Some(p) = q.main { reliques_par_main[p].push(r); } }
+        let mut chevaux = vec![None; np];
+        let mut chiens = vec![None; np];
+        for (i, a) in w.animaux.iter().enumerate() {
+            if a.mort.is_some() { continue; }
+            if let Some(p) = a.maitre {
+                match a.espece { Betail::Cheval => chevaux[p] = Some(i), Betail::Chien => chiens[p] = Some(i) }
+            }
+        }
+        let mut eclats = vec![0; np];
+        for &(p, n) in &w.eclats { eclats[p] = n; }
+        let mut captifs: Vec<Option<usize>> = vec![None; np];
+        for (i, k) in w.captifs.iter().enumerate() { captifs[k.qui].get_or_insert(i); }
+        let mut bandes: Vec<Option<usize>> = vec![None; np];
+        for (i, b) in w.bandes.iter().enumerate() { for &p in &b.gens { bandes[p].get_or_insert(i); } }
+        let mut compagnies: Vec<Option<usize>> = vec![None; np];
+        for (i, c) in w.compagnies.iter().enumerate() { for &(p, _) in &c.gens { compagnies[p].get_or_insert(i); } }
+        let mut projets: Vec<Option<usize>> = vec![None; np];
+        for (i, k) in w.projets.iter().enumerate() { projets[k.qui].get_or_insert(i); }
+        let mut promesses: Vec<Option<usize>> = vec![None; np];
+        for (i, k) in w.promesses.iter().enumerate() { promesses[k.a].get_or_insert(i); promesses[k.b].get_or_insert(i); }
+        let mut tetes: Vec<Option<usize>> = vec![None; np];
+        for (i, t) in w.tetes.iter().enumerate() { tetes[t.qui].get_or_insert(i); }
+        Index { p, liens_p, livres, r, rumeurs, suites, ennemis_qui, ennemis_cible, ecoles_maitre, ecoles_eleve, meurtres, croyants, rumeurs_par_evt,
+            actes_par, reliques_par_main, chevaux, chiens, eclats, captifs, bandes, compagnies, projets, promesses, tetes }
     }
 
     /// Le nom d'une relique, avec un lien vers son histoire.
@@ -221,16 +336,48 @@ impl<'a> Plume<'a> {
         o
     }
 
-    pub fn titre(&self, e: Eid) -> String { majuscule(&self.texte(&self.w.evts[e].titre, false)) }
+    pub fn titre(&self, e: Eid) -> String {
+        let mut c = self.titres.borrow_mut();
+        if c.len() <= e { c.resize(e + 1, None); }
+        if let Some(t) = &c[e] { return t.clone(); }
+        let t = majuscule(&self.texte(&self.w.evts[e].titre, false));
+        c[e] = Some(t.clone());
+        t
+    }
+
+    /// Les événements qui descendent des actes de p depuis sa naissance, hors ceux où il paraît.
+    fn suites_de_personne(&self, p: Pid, debut: Date) -> Vec<Eid> {
+        let w = self.w;
+        let ix = self.index();
+        let mut vu = vec![false; w.evts.len()];
+        let mut pile: Vec<Eid> = vec![];
+        for &e in &ix.actes_par[p] {
+            if w.evts[e].date >= debut && !vu[e] { vu[e] = true; pile.push(e); }
+        }
+        let mut v = vec![];
+        while let Some(e) = pile.pop() {
+            if !w.evts[e].acteurs.iter().any(|a| a.1 == p) { v.push(e); }
+            for &s in &ix.suites[e] {
+                if !vu[s] && w.evts[s].date >= debut { vu[s] = true; pile.push(s); }
+            }
+        }
+        v
+    }
 
     fn lien_evt(&self, e: Eid) -> String {
-        let t = self.titre(e);
-        match &self.index().e[e] {
-            Some(p) => format!("[[{p}|{t}]]"),
-            None => format!("[[{} Annales#^e{e}|{t}]]", an(self.w.evts[e].date)),
+        {
+            let c = self.liens_e.borrow();
+            if let Some(l) = c.get(e).and_then(|x| x.as_ref()) { return l.clone(); }
         }
+        let t = self.titre(e);
+        let l = format!("[[{} Annales#^e{e}|{t}]]", an(self.w.evts[e].date));
+        let mut c = self.liens_e.borrow_mut();
+        if c.len() <= e { c.resize(e + 1, None); }
+        c[e] = Some(l.clone());
+        l
     }
-    fn p(&self, p: Pid) -> String { self.texte(&format!("{{p:{p}}}"), true) }
+    fn lien_rumeur(&self, c: Cid) -> String { format!("[[{}|Rumeur {}]]", self.index().r[c], c + 1) }
+    fn p(&self, p: Pid) -> String { self.index().liens_p[p].clone() }
 
     fn caractere(&self, p: Pid) -> String {
         let t = self.w.personnes[p].traits;
@@ -254,13 +401,21 @@ impl<'a> Plume<'a> {
     }
 
     fn sujet(&self, c: Cid) -> String {
+        {
+            let cache = self.sujets.borrow();
+            if let Some(s) = cache.get(c).and_then(|x| x.as_ref()) { return s.clone(); }
+        }
         let r = &self.w.rumeurs[c];
         let t = match r.sujet {
             Sujet::Meurtre { tueur, victime } => format!("{{p:{tueur}}} a tué {{p:{victime}}}"),
             Sujet::Batard { enfant, pere } => format!("{{p:{enfant}}} serait l'enfant {{dp:{pere}}}"),
             Sujet::Mage { qui } => format!("{{p:{qui}}} porterait le don"),
         };
-        self.texte(&t, true)
+        let s = self.texte(&t, true);
+        let mut cache = self.sujets.borrow_mut();
+        if cache.len() <= c { cache.resize(c + 1, None); }
+        cache[c] = Some(s.clone());
+        s
     }
 
     pub fn metier(&self, p: Pid) -> &'static str {
@@ -283,20 +438,14 @@ impl<'a> Plume<'a> {
     fn page_personne(&self, p: Pid) -> String {
         let w = self.w;
         let q = &w.personnes[p];
-        let mut o = String::from("---\ntype: personnage\n");
-        let _ = writeln!(o, "naissance: {}", an(q.naissance));
-        if let Some(m) = q.mort { let _ = writeln!(o, "mort: {}", an(m)); }
-        let _ = writeln!(o, "vivant: {}\nmétier: {}", q.mort.is_none(), self.metier(p));
-        if let Some(m) = q.maison { let _ = writeln!(o, "maison: \"[[{}]]\"", self.page_maison(m)); }
-        if q.don != Don::Aucun { o.push_str("don: true\n"); }
-        let _ = writeln!(o, "---\n# {}\n", w.nom(p));
+        let mut o = format!("## {}\n\n", w.nom(p));
         let e = w.e(p);
         let vie = match q.mort {
             Some(m) => format!("{} – {}, {}", an(q.naissance), an(m), self.texte(&q.cause_mort, true)),
             None => format!("né{e} en {}, {} ans en l'an {}", an(q.naissance), w.age(p), an(w.date)),
         };
         if let Some(r) = q.renom { let _ = writeln!(o, "**Dit{e} {}.**\n", r.surnom(w.femme(p))); }
-        let _ = writeln!(o, "*{}*\n\n{}\n", majuscule(&format!("{}, {}", self.metier(p), vie)), self.caractere(p));
+        let _ = writeln!(o, "*{}* ^p{p}\n\n{}\n", majuscule(&format!("{}, {}", self.metier(p), vie)), self.caractere(p));
 
         let mut etat = vec![];
         for (k, m) in q.membres.iter().enumerate() {
@@ -307,10 +456,11 @@ impl<'a> Plume<'a> {
         if q.balafres[1] { etat.push("a une cicatrice en travers du torse".into()); }
         if q.mort.is_none() {
             if w.tremblement(p) > 0 { etat.push("a la main qui tremble".into()); }
-            if let Some(k) = w.captif(p).filter(|k| k.mine) { etat.push(format!("creuse, enchaîné{e}, au fond de la mine {}, depuis {}", self.texte(&format!("{{dl:{}}}", k.lieu), true), an(w.evts[k.evt].date))); }
-            else if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
-            if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
-            if let Some(c) = w.compagnie_de(p) {
+            let ix = self.index();
+            if let Some(k) = ix.captifs[p].map(|k| &w.captifs[k]).filter(|k| k.mine) { etat.push(format!("creuse, enchaîné{e}, au fond de la mine {}, depuis {}", self.texte(&format!("{{dl:{}}}", k.lieu), true), an(w.evts[k.evt].date))); }
+            else if let Some(k) = ix.captifs[p].map(|k| &w.captifs[k]) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
+            if let Some(b) = ix.bandes[p].map(|b| &w.bandes[b]) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
+            if let Some(c) = ix.compagnies[p].map(|c| &w.compagnies[c]) {
                 let e = c.gens.iter().find(|g| g.0 == p).unwrap().1;
                 etat.push(if c.gens[0].0 == p {
                     format!("mène une compagnie sur les routes, avec {}", c.gens[1..].iter().map(|g| self.p(g.0)).collect::<Vec<_>>().join(", "))
@@ -318,40 +468,41 @@ impl<'a> Plume<'a> {
                     format!("{} dans la compagnie {}", e.verbe(), self.texte(&format!("{{dp:{}}}", c.gens[0].0), true))
                 });
             }
-            if w.prix_de_sa_tete(p) > 0 { etat.push(format!("a sa tête mise à prix, {} pièces d'or", w.prix_de_sa_tete(p))); }
+            if let Some(t) = ix.tetes[p].map(|t| &w.tetes[t]) { etat.push(format!("a sa tête mise à prix, {} pièces d'or", t.somme)); }
             if let Some((m, _)) = q.serment { etat.push(format!("sert les {}", self.texte(&format!("{{m:{m}}}"), true))); }
-            for r in (0..w.reliques.len()).filter(|&r| w.reliques[r].main == Some(p)) { etat.push(format!("{} {}", if q.mort.is_none() { "porte" } else { "est parti avec" }, self.relique(r))); }
-            for a in [Betail::Cheval, Betail::Chien].into_iter().filter_map(|x| w.bete_de(p, x)) { etat.push(format!("a {}", w.histoire_d_animal(a))); }
+            for &r in &ix.reliques_par_main[p] { etat.push(format!("{} {}", if q.mort.is_none() { "porte" } else { "est parti avec" }, self.relique(r))); }
+            for a in [ix.chevaux[p], ix.chiens[p]].into_iter().flatten() { etat.push(format!("a {}", w.histoire_d_animal(a))); }
             if q.terres > 0 { etat.push(format!("possède {} champ{}", q.terres, if q.terres > 1 { "s" } else { "" })); }
         }
         if !etat.is_empty() { let _ = writeln!(o, "{}.\n", majuscule(&etat.join(", "))); }
 
-        o.push_str("## Famille\n\n");
+        o.push_str("### Famille\n\n");
         if let Some(m) = q.maison { let _ = writeln!(o, "- Maison : [[{}|{}]]", self.page_maison(m), w.nom_maison(m)); }
         let _ = writeln!(o, "- Vit{} : {}", if q.mort.is_some() { " (dernier lieu)" } else { "" }, self.texte(&format!("{{l:{}}}", q.lieu), true));
         if let Some((l, e)) = q.venu { let _ = writeln!(o, "- A quitté : {}, en {}", self.texte(&format!("{{l:{l}}}"), true), an(w.evts[e].date)); }
         for (t, x) in [("Père", q.pere), ("Mère", q.mere)] { if let Some(x) = x { let _ = writeln!(o, "- {t} : {}", self.p(x)); } }
         if !q.unions.is_empty() { let _ = writeln!(o, "- Union : {}", q.unions.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
-        if let Some(k) = w.promis(p) { let _ = writeln!(o, "- Promis{e} à : {}, depuis {}", self.p(if k.a == p { k.b } else { k.a }), an(w.evts[k.evt].date)); }
+        if let Some(k) = self.index().promesses[p].map(|k| &w.promesses[k]) { let _ = writeln!(o, "- Promis{e} à : {}, depuis {}", self.p(if k.a == p { k.b } else { k.a }), an(w.evts[k.evt].date)); }
         for (nom, ami) in [("Amis", true), ("Rivaux", false)] {
             let v: Vec<String> = q.liens.iter().filter(|k| k.ami == ami).map(|k| self.p(k.avec)).collect();
             if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
         }
         for (nom, sien) in [("A juré de retrouver", true), ("Cherché{e} par", false)] {
-            let v: Vec<String> = w.ennemis.iter().filter(|k| p == if sien { k.qui } else { k.cible })
+            let idx = if sien { &self.index().ennemis_qui[p] } else { &self.index().ennemis_cible[p] };
+            let v: Vec<String> = idx.iter().map(|&i| &w.ennemis[i])
                 .map(|k| format!("{} ({}) : {}", self.p(if sien { k.cible } else { k.qui }), match k.retours { 0 => "pas encore revu".into(), 1 => "une rencontre".into(), n => format!("{n} rencontres") }, self.lien_evt(k.evt))).collect();
             if !v.is_empty() { let _ = writeln!(o, "- {} : {}", nom.replace("{e}", e), v.join(", ")); }
         }
         for (nom, sien) in [("A appris auprès de", false), ("A formé", true)] {
-            let v: Vec<String> = w.ecoles.iter().filter(|k| p == if sien { k.maitre } else { k.eleve }).map(|k| format!("{} ({}, {}{})", self.p(if sien { k.eleve } else { k.maitre }), k.quoi.nom(), an(k.depuis), if k.fache { ", fâchés" } else { "" })).collect();
+            let idx = if sien { &self.index().ecoles_maitre[p] } else { &self.index().ecoles_eleve[p] };
+            let v: Vec<String> = idx.iter().map(|&i| &w.ecoles[i]).map(|k| format!("{} ({}, {}{})", self.p(if sien { k.eleve } else { k.maitre }), k.quoi.nom(), an(k.depuis), if k.fache { ", fâchés" } else { "" })).collect();
             if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
         }
         if !q.enfants.is_empty() { let _ = writeln!(o, "- Enfants : {}", q.enfants.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
 
         // Ce que le monde doit à ceux dont on parle : tout ce qui descend de leurs actes.
         if q.renom.is_some() || q.maison.is_some_and(|m| w.maisons[m].chefs.iter().any(|c| c.0 == p)) {
-            let suites = w.suites_de(&[p], q.naissance);
-            let mut v: Vec<Eid> = (0..w.evts.len()).filter(|&e| suites[e] && !w.evts[e].acteurs.iter().any(|a| a.1 == p)).collect();
+            let mut v = self.suites_de_personne(p, q.naissance);
             let n = v.len();
             v.sort_by_key(|&e| (std::cmp::Reverse(w.evts[e].poids), e));
             if n > 0 { let _ = writeln!(o, "- Sans {} : {} n'aurai{}t pas eu lieu, dont {}", if w.femme(p) { "elle" } else { "lui" }, if n > 1 { format!("{n} événements") } else { "un événement".into() }, if n > 1 { "en" } else { "" },
@@ -364,21 +515,20 @@ impl<'a> Plume<'a> {
                 But::Amour(x) => format!("L'amour {}.", self.texte(&format!("{{dp:{x}}}"), true)), But::Devoir => "Faire son devoir.".into(),
                 But::Richesse => "S'enrichir.".into(), But::Survie => "Que personne ne découvre son don.".into(),
             };
-            let _ = writeln!(o, "\n## Ce qui l'anime\n\n{b}");
-            if let Some(k) = w.projet_de(p) { let _ = writeln!(o, "\n{}", self.projet(k)); }
+            let _ = writeln!(o, "\n### Ce qui l'anime\n\n{b}");
+            if let Some(k) = self.index().projets[p].map(|k| &w.projets[k]) { let _ = writeln!(o, "\n{}", self.projet(k)); }
         }
         let mut evts = q.evts.clone();
         evts.sort_unstable();
         evts.dedup();
         if !evts.is_empty() {
-            o.push_str("\n## Sa vie\n\n");
+            o.push_str("\n### Sa vie\n\n");
             for x in evts { let _ = writeln!(o, "- **{}** : {}", an(w.evts[x].date), self.lien_evt(x)); }
         }
-        let fin = q.mort.unwrap_or(w.date);
         let mut s: Vec<&Souvenir> = q.souvenirs.iter().filter(|s| s.poids.abs() >= 25).collect();
         s.sort_by_key(|s| (s.poids, s.evt));
         if !s.is_empty() {
-            let _ = writeln!(o, "\n## Ce qu'{} n'oublie pas\n", w.il(p));
+            let _ = writeln!(o, "\n### Ce qu'{} n'oublie pas\n", w.il(p));
             for s in s.into_iter().take(14) {
                 let h = s.herite_de.map(|h| format!(", rancune héritée {}", self.texte(&format!("{{dp:{h}}}"), true))).unwrap_or_default();
                 let _ = writeln!(o, "- {} envers {} : {} ({}, {}{h})", if s.poids < -70 { "Haine" } else if s.poids < 0 { "Rancune" } else { "Gratitude" },
@@ -386,26 +536,25 @@ impl<'a> Plume<'a> {
             }
         }
         if !q.croyances.is_empty() {
-            let _ = writeln!(o, "\n## Ce qu'{} croit savoir\n", w.il(p));
+            let _ = writeln!(o, "\n### Ce qu'{} croit savoir\n", w.il(p));
             for (&c, k) in &q.croyances {
                 let src = match k.source { Some(x) => format!("appris {}", self.texte(&format!("{{dp:{x}}}"), true)), None => "de première main".into() };
-                let _ = writeln!(o, "- {} ({}, {}) → [[{}]]", self.sujet(c), an(k.date), src, page_rumeur(c));
+                let _ = writeln!(o, "- {} ({}, {}) → {}", self.sujet(c), an(k.date), src, self.lien_rumeur(c));
             }
         }
         let mut sec = vec![];
         if q.pere_reel != q.pere { if let Some(x) = q.pere_reel { sec.push(format!("Son vrai père est {}.", self.p(x))); } }
         if q.don != Don::Aucun { sec.push(format!("Porte le don. Il lui a déjà pris {} an{} de vie. Raison : {}/100.", q.usure, if q.usure > 1 { "s" } else { "" }, q.raison)); }
-        match w.eclats_de(p) { 0 => {} 1 => sec.push("Garde un éclat de verre noir dans un chiffon.".into()), n => sec.push(format!("Garde {n} éclats de verre noir dans un chiffon.")) }
+        match self.index().eclats[p] { 0 => {} 1 => sec.push("Garde un éclat de verre noir dans un chiffon.".into()), n => sec.push(format!("Garde {n} éclats de verre noir dans un chiffon.")) }
         if q.don == Don::Aucun && q.genes > 0 && q.maison.is_some() { sec.push("Le don dort dans son sang.".into()); }
         if let Some(a) = q.amour { sec.push(format!("Aime {}.", self.p(a))); }
-        for r in w.rumeurs.iter().filter(|r| r.vraie) {
-            if let Sujet::Meurtre { tueur, victime } = r.sujet { if tueur == p { sec.push(format!("A fait tuer ou tué {}.", self.p(victime))); } }
+        for &victime in &self.index().meurtres[p] {
+            sec.push(format!("A fait tuer ou tué {}.", self.p(victime)));
         }
         if !sec.is_empty() {
             o.push_str("\n> [!danger]- Ce que la chronique sait, et pas les autres\n");
             for x in sec { let _ = writeln!(o, "> - {x}"); }
         }
-        let _ = fin;
         o
     }
 
@@ -415,13 +564,13 @@ impl<'a> Plume<'a> {
             match k.echecs { 0 => String::new(), 1 => ", 1 échec".into(), n => format!(", {n} échecs") }, self.lien_evt(k.evt))
     }
 
-    fn page_evt(&self, e: Eid) -> String {
+    /// Ce qui entoure un grand événement, dans les annales de son année : qui, pourquoi, suites et rumeurs.
+    fn details_evt(&self, e: Eid) -> String {
         let w = self.w;
         let v = &w.evts[e];
-        let mut o = format!("---\ntype: événement\ngenre: {:?}\nan: {}\nimportance: {}\nlieu: \"[[{}]]\"\n---\n# {}\n\n*{}, {}*\n\n{}\n", v.genre, an(v.date), v.poids,
-            w.lieux[v.lieu].nom, self.titre(e), majuscule(&date_txt(v.date)), self.texte(&format!("{{l:{}}}", v.lieu), true), self.texte(&v.texte, true));
+        let mut o = String::new();
         if !v.acteurs.is_empty() {
-            o.push_str("\n## Qui\n\n");
+            o.push_str("\n**Qui**\n\n");
             let mut vus = BTreeSet::new();
             for &(r, p) in &v.acteurs {
                 if !vus.insert(p) { continue; }
@@ -429,22 +578,22 @@ impl<'a> Plume<'a> {
             }
         }
         if !v.causes.is_empty() {
-            o.push_str("\n## Pourquoi\n\n");
+            o.push_str("\n**Pourquoi**\n\n");
             let mut vus = BTreeSet::new();
             self.arbre(&mut o, e, 0, &mut vus);
         }
         let s = &self.index().suites[e];
         if !s.is_empty() {
-            o.push_str("\n## Ce qui en a découlé\n\n");
+            o.push_str("\n**Ce qui en a découlé**\n\n");
             for &x in s.iter().take(25) {
                 let d = an(w.evts[x].date) - an(v.date);
                 let _ = writeln!(o, "- **{}**{} : {}", an(w.evts[x].date), if d >= 8 { format!(", {d} ans plus tard") } else { String::new() }, self.lien_evt(x));
             }
         }
-        let rs: Vec<Cid> = (0..w.rumeurs.len()).filter(|&c| w.rumeurs[c].evt == e).collect();
+        let rs = &self.index().rumeurs_par_evt[e];
         if !rs.is_empty() {
-            o.push_str("\n## Ce qui s'en dit\n\n");
-            for c in rs { let _ = writeln!(o, "- {} → [[{}]]", self.sujet(c), page_rumeur(c)); }
+            o.push_str("\n**Ce qui s'en dit**\n\n");
+            for &c in rs { let _ = writeln!(o, "- {} → {}", self.sujet(c), self.lien_rumeur(c)); }
         }
         o
     }
@@ -551,18 +700,37 @@ impl<'a> Plume<'a> {
         o
     }
 
-    fn page_rumeur_txt(&self, c: Cid) -> String {
+    fn bloc_rumeur(&self, c: Cid) -> String {
         let w = self.w;
         let r = &w.rumeurs[c];
-        let ceux: Vec<(Pid, &Croyance)> = w.personnes.iter().enumerate().filter_map(|(p, q)| q.croyances.get(&c).map(|k| (p, k))).collect();
-        let mut o = format!("---\ntype: rumeur\nan: {}\ncroyants: {}\n---\n# On dit que…\n\n**{}**\n\nEntendue pour la première fois en {}.\n", an(r.date), ceux.len(), self.sujet(c), date_txt(r.date));
-        let mut l = ceux;
+        let ceux = &self.index().croyants[c];
+        let mut l: Vec<(Pid, &Croyance)> = ceux.iter().map(|&p| (p, &w.personnes[p].croyances[&c])).collect();
+        let mut o = format!("## {}\n\nEntendue pour la première fois en {}. ^r{c}\n", self.sujet(c), date_txt(r.date));
         l.sort_by_key(|x| (x.1.date, x.0));
-        o.push_str("\n## Son chemin\n\n");
+        o.push_str("\n### Son chemin\n\n");
+        let _ = writeln!(o, "{} croyant{}.", l.len(), if l.len() > 1 { "s" } else { "" });
         for (p, k) in l.iter().take(60) {
             let _ = writeln!(o, "- **{}** : {}{}", an(k.date), self.p(*p), k.source.map(|s| format!(", par {}", self.p(s))).unwrap_or_default());
         }
         let _ = writeln!(o, "\n> [!danger]- La vérité\n> {} Origine : {}.\n>\n> Source : {}", if r.vraie { "C'est vrai." } else { "**C'est faux.**" }, self.texte(&r.origine, true), self.lien_evt(r.evt));
+        o
+    }
+
+    fn page_recueil_txt(&self, nom: &str, pids: &[Pid]) -> String {
+        let mut o = format!("---\ntype: recueil\n---\n# {nom}\n\n");
+        for &p in pids {
+            o.push_str(&self.page_personne(p));
+            o.push('\n');
+        }
+        o
+    }
+
+    fn page_rumeurs_txt(&self, nom: &str, cids: &[Cid]) -> String {
+        let mut o = format!("---\ntype: rumeurs\n---\n# {nom}\n\n");
+        for &c in cids {
+            o.push_str(&self.bloc_rumeur(c));
+            o.push('\n');
+        }
         o
     }
 
@@ -795,33 +963,36 @@ impl<'a> Plume<'a> {
         let w = self.w;
         let mut pages = Pages::new();
         let mut poser = |chemin: String, t: String| { pages.insert(chemin, t); };
+        let ix = self.index();
         for m in 0..w.maisons.len() {
             poser(format!("maisons/{}/{}.md", w.nom_maison(m), self.page_maison(m)), self.page_maison_txt(m));
         }
-        for p in 0..w.personnes.len() {
-            let d = match w.personnes[p].maison { Some(m) => format!("maisons/{}/membres", w.nom_maison(m)), None => "personnages".into() };
-            poser(format!("{d}/{}.md", self.index().p[p]), self.page_personne(p));
+        for (nom, pids) in &ix.livres {
+            poser(format!("recueils/{nom}.md"), self.page_recueil_txt(nom, pids));
         }
         for (l, lieu) in w.lieux.iter().enumerate() { poser(format!("lieux/{}.md", lieu.nom), self.page_lieu(l)); }
         poser("Reliques.md".into(), self.page_reliques());
         poser("Chansons.md".into(), self.page_chansons());
         poser("Destins.md".into(), self.page_destins());
         poser("lieux/carte.svg".into(), self.carte());
-        for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c)); }
+        for (nom, cids) in &ix.rumeurs {
+            poser(format!("rumeurs/{nom}.md"), self.page_rumeurs_txt(nom, cids));
+        }
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();
         for (e, ev) in w.evts.iter().enumerate() {
             annees.entry(an(ev.date)).or_default().push(e);
-            if let Some(p) = &self.index().e[e] { poser(format!("evenements/{}/{p}.md", an(ev.date)), self.page_evt(e)); }
         }
         for (a, v) in &annees {
             let mut t = format!("---\ntype: annales\nan: {a}\n---\n# L'an {a}\n\n");
             for &e in v {
-                match &self.index().e[e] {
-                    Some(_) => { let _ = writeln!(t, "- *{}* : **{}**\n", date_txt(w.evts[e].date), self.lien_evt(e)); }
-                    None => {
-                        let _ = write!(t, "- *{}* : {}", date_txt(w.evts[e].date), self.texte(&w.evts[e].texte, true));
-                        let _ = writeln!(t, " ^e{e}\n");
-                    }
+                let ev = &w.evts[e];
+                if ev.poids >= SEUIL_PAGE {
+                    let _ = writeln!(t, "### {}\n\n*{}, {}* ^e{e}\n\n{}\n", self.titre(e), majuscule(&date_txt(ev.date)), self.texte(&format!("{{l:{}}}", ev.lieu), true), self.texte(&ev.texte, true));
+                    t.push_str(&self.details_evt(e));
+                    t.push('\n');
+                } else {
+                    let _ = write!(t, "- *{}* : {}", date_txt(ev.date), self.texte(&ev.texte, true));
+                    let _ = writeln!(t, " ^e{e}\n");
                 }
             }
             poser(format!("evenements/{a}/{a} Annales.md"), t);
@@ -901,8 +1072,6 @@ fn sous(t: &Terminal, texte: &str, retrait: &str) -> String {
     o
 }
 
-fn page_rumeur(c: Cid) -> String { format!("Rumeur {:04}", c + 1) }
-
 /// La couleur de chaque maison, la même sur toutes les cartes. Une maison prend la teinte la moins portée
 /// par celles qui vivent en même temps qu'elle, et la garde. Au-delà de douze, on éclaircit ou on fonce.
 pub fn couleurs(w: &Monde) -> Vec<String> {
@@ -924,7 +1093,7 @@ pub fn couleurs(w: &Monde) -> Vec<String> {
 
 /// Couleurs du graphe Obsidian : un réglage de départ, que le lecteur peut ensuite changer.
 pub fn graphe() -> String {
-    let g = [("path:maisons", 0xB56576), ("path:personnages", 0x8D99AE), ("path:evenements", 0xE09F3E), ("path:rumeurs", 0x9B5DE5), ("path:lieux", 0x4F772D), ("path:recits", 0xD62828)]
+    let g = [("path:maisons", 0xB56576), ("path:recueils", 0x8D99AE), ("path:evenements", 0xE09F3E), ("path:rumeurs", 0x9B5DE5), ("path:lieux", 0x4F772D), ("path:recits", 0xD62828)]
         .iter().map(|(q, c)| format!("{{\"query\":\"{q}\",\"color\":{{\"a\":1,\"rgb\":{c}}}}}")).collect::<Vec<_>>().join(",");
     format!("{{\"showOrphans\":false,\"colorGroups\":[{g}]}}")
 }

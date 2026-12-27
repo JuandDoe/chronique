@@ -27,6 +27,17 @@ Relancer la même commande reprend où l'on s'était arrêté, même après un `
 - **Tes notes** : écris-les dans tes propres fichiers. Le programme n'y touche pas, mais il réécrit ses pages à lui dès qu'elles changent.
 - **Changer de version** : un monde vivant se reprend tant que seul le dernier chiffre a changé, de 0.9.0 à 0.9.1 par exemple. Au-delà, d'autres règles donneraient une autre histoire. Le programme refuse alors sans rien toucher.
 
+## Le dossier
+
+Le dossier est une arborescence de pages markdown, ouverte comme coffre. Chaque page est un fichier, et chaque lien mène à un fichier ou à un endroit précis du fichier.
+
+- `Accueil.md`, `En direct.md`, `Reliques.md`, `Chansons.md` et `Destins.md` à la racine.
+- `lieux/`, `maisons/`, `recueils/`, `rumeurs/` et `recits/`, avec la carte `lieux/carte.svg`.
+- `evenements/<an>/`, un fichier par année : « L'an 1234 Annales.md ».
+- `.obsidian/graph.json` configure l'affichage des liens, mais le programme ne y touche pas : c'est à toi.
+
+Les vies ne sont pas des pages à part : les recueils regroupent celles qui naissent dans la même tranche de cinq ans et la même initiale. Les rumeurs sont rangées en volumes de vingt ans. Un événement lourd (poids ≥ 20) a son bloc dans les annales de son année, avec qui, pourquoi, suites et rumeurs ; les autres passent en une ligne. Chaque personne porte l'ancre `^p<id>`, chaque événement `^e<id>`, chaque rumeur `^r<id>`.
+
 ## Dans une page à garder : l'observatoire
 
 ```sh
