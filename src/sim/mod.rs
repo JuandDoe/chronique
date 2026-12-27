@@ -26,6 +26,7 @@ mod hors_la_loi;
 mod liens;
 mod magie;
 mod mercenaires;
+mod mine;
 pub(crate) mod masques;
 pub(crate) mod peste;
 mod petites_gens;
@@ -46,6 +47,7 @@ pub use genese::creer;
 
 use crate::modele::*;
 pub(crate) use hors_la_loi::AFFICHE;
+pub(crate) use mine::FORCAT;
 use std::collections::BTreeSet;
 
 // Jetons résolus à l'export : lien Obsidian, ou texte simple.
@@ -167,6 +169,7 @@ impl Monde {
         self.vie_des_vieux();
         self.vie_du_fleuve();
         self.vie_des_ennemis();
+        self.vie_des_mines();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

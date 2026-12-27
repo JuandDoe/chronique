@@ -99,6 +99,14 @@ Tu peux aussi prêter, à un voisin sans le sou ou à une maison ruinée. Récla
 
 `K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
 
+## La mine
+
+Un long crime ne se purge pas au cachot. On te rive un fer à la cheville, et tu creuses l'or d'un autre, un mois par jour. Étaye la galerie, ou elle finira par tomber : quand quelqu'un frappe sous les pierres, tu creuses avec les mains ou tu recules, et on s'en souviendra. Ce qui brille peut finir dans ta botte.
+
+Parle bas aux autres, un par un. Certains te vendront pour une double ration. Quand vous êtes assez, donne le signal, et montez.
+
+On descend aussi de son plein gré, pour la paye, ou pour glisser une lime à quelqu'un.
+
 ## La foi
 
 Ta tête a un prix ? À la chapelle, demande asile. Tant que tu restes près de l'autel, les gardes, les chasseurs de primes et les vengeurs s'arrêtent au seuil, puis s'en vont. Les brigands, eux, entrent. Le prêtre peut aussi plaider ta grâce : il faut de l'or, et un seigneur qui veuille bien l'entendre.

@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (16, 6995812388223647174);
+    const TEMOIN: (u32, u64) = (16, 12141303831694655275);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -576,7 +576,7 @@ fn perdre_n_est_pas_la_fin() {
             if t % 100 == 0 { if g % 2 == 0 { querelleur(&mut b, &mut cible); } else { bravache(&mut b); } }
             b.tic();
             let geole = b.captif.map(|k| k.geole);
-            if geole != pris { pris = geole; match geole { Some(Geole::Cachot) => vus[0] += 1, Some(Geole::Brigands) => vus[1] += 1, None => vus[2] += 1 } }
+            if geole != pris { pris = geole; match geole { Some(Geole::Cachot | Geole::Mine) => vus[0] += 1, Some(Geole::Brigands) => vus[1] += 1, None => vus[2] += 1 } }
             if let Some(c) = b.corps_de(b.moi) {
                 if geole == Some(Geole::Cachot) { let k = b.plan.dans((c.x.div_euclid(CASE), c.y.div_euclid(CASE))).map(|k| b.plan.batiments[k].usage); assert!(k == Some(Usage::Manoir) && b.route.is_none(), "graine {g} : un cachot dans {k:?}"); }
                 // Un membre perdu le reste, quoi qu'on fasse, tant qu'on ne s'en fait pas tailler un autre.
@@ -1184,7 +1184,7 @@ fn on_passe_hors_la_loi() {
             for t in 0..JOUR * 40 {
                 let moi = b.moi;
                 if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); n[11] += 1; }
-                else if t % 60 == 0 && b.captif.is_some() { if let Some(k) = b.comptoir.clone().and_then(|c| c.choix.iter().position(|k| k.mots.contains(if t % 7 == 0 { "évader" } else { "purger" }) || k.mots.contains("travailler et"))) { b.ordonner(Ordre::Choisir(k)); } }
+                else if t % 60 == 0 && b.captif.is_some() { if let Some(k) = b.comptoir.clone().and_then(|c| c.choix.iter().position(|k| k.mots.contains(if t % 7 == 0 { "évader" } else { "purger" }) || k.mots.contains("travailler et") || k.mots.contains("et filer, seul"))) { b.ordonner(Ordre::Choisir(k)); } }
                 else if t % 60 == 0 && !b.a_terre(moi) {
                     let c = b.corps_de(moi).unwrap().clone();
                     let (h, au_camp) = (b.heure().0, b.route.is_some() && b.plan.batiments.iter().any(|x| x.usage == Usage::Camp));
@@ -2833,7 +2833,7 @@ fn l_ennemi_jure_revient() {
             let l = peuple(&w);
             let mut b = Bulle::new(w, l);
             let moi = b.moi;
-            let Some(q) = b.w.vivants.iter().copied().find(|&p| p != moi && b.w.adulte(p) && b.w.age(p) < 48 && b.w.personnes[p].maison.is_none() && b.w.personnes[p].metier != Metier::Pretre) else { continue };
+            let Some(q) = b.w.vivants.iter().copied().find(|&p| p != moi && b.w.personnes[p].lieu == l && b.w.adulte(p) && b.w.age(p) < 48 && b.w.personnes[p].maison.is_none() && b.w.personnes[p].metier != Metier::Pretre && !b.w.a_l_ecart(p)) else { continue };
             let e = b.w.evts.len() - 1;
             b.w.personnes[moi].traits.armes = 95;
             b.w.personnes[q].traits.honneur = 95;
@@ -2885,5 +2885,68 @@ fn l_ennemi_jure_revient() {
     let mut s = [0; 6];
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..6 { s[i] += n[i]; } }
     eprintln!("revenu, pas seul, plié, main offerte, main serrée, un nouvel ennemi : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On perd contre des gardes, on se réveille au fond : on pioche, on étaye, on complote, et l'on remonte.
+#[test]
+fn on_descend_a_la_mine() {
+    let fils: Vec<_> = (1..=12u64).map(|g| std::thread::spawn(move || {
+        let mut n = [0; 10];
+        let mut w = monde(g, 60);
+        w.avancer(4);
+        let l = peuple(&w);
+        let fond = w.lieux.iter().position(|l| l.mine).unwrap();
+        let e = w.evts.len() - 1;
+        // Trois forçats y sont déjà.
+        let gens: Vec<Pid> = w.vivants.iter().copied().filter(|&p| w.age(p) > 20 && w.age(p) < 45 && w.personnes[p].maison.is_none() && !w.a_l_ecart(p) && w.compagnie_de(p).is_none()).take(3).collect();
+        for &p in &gens { let chez = w.personnes[p].lieu; w.placer(p, fond); w.captifs.push(Captif { qui: p, par: p, brigands: false, mine: true, mois: 60, somme: 40, evt: e, lieu: fond, chez }); }
+        let garde = w.vivants.iter().copied().find(|&p| w.personnes[p].metier == Metier::Chevalier && w.age(p) < 50 && w.personnes[p].maison.is_none() && !w.a_l_ecart(p));
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let Some(q) = garde else { return n };
+        b.w.tetes.push(Tete { qui: moi, somme: 100, evt: e, par: b.w.lieux[l].proprietaire, depuis: b.w.date });
+        b.w.visites.push(Visite { qui: q, affaire: Affaire::Justice, evt: e });
+        // On y descend aussi de son plein gré, avec une lime dans un pain.
+        let mut choisis: Vec<String> = vec![];
+        for t in 0..JOUR * 30 {
+            if !b.w.vivant(moi) { break; }
+            if t % 20 == 0 {
+                if let Some(k) = b.captif {
+                    if k.geole != Geole::Mine { break; }
+                    n[0] = 1;
+                    if k.en_fuite {
+                        n[6] = 1;
+                        if t % 100 == 0 && !b.a_terre(moi) { let m = b.plan.premier(Usage::Mine).unwrap(); let c = b.plan.batiments[m].porte; b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE)); }
+                    } else if let Some(c) = b.comptoir.clone() {
+                        let libre = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
+                        let k = libre("creuser avec les mains").or(libre("dans ta botte")).or(libre("donner le signal : vous êtes 3")).or(libre("donner le signal : vous êtes 4"))
+                            .or(if choisis.iter().any(|m| m.starts_with("étayer")) { None } else { libre("étayer") }).or(if t % 60 == 0 { libre("parler bas") } else { None }).or(libre("piocher"));
+                        if let Some(k) = k { choisis.push(c.choix[k].mots.clone()); b.ordonner(Ordre::Choisir(k)); }
+                    }
+                } else if n[6] == 1 { n[7] = 1; break; }
+            }
+            b.tic();
+        }
+        for (i, m) in ["piocher", "étayer", "parler bas", "le garder dans ta botte", "creuser avec"].into_iter().enumerate() { if choisis.iter().any(|x| x.starts_with(m)) { n[i + 1] = 1; } }
+        if n[7] == 1 { assert!(b.w.prix_de_sa_tete(moi) > 0 && b.w.captifs.iter().filter(|k| k.mine && gens.contains(&k.qui)).count() < 3, "graine {g} : personne n'est remonté"); }
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        // Libre, on y gagne sa journée, et l'on peut aider quelqu'un à en sortir.
+        let mut w = monde(g, 60);
+        w.avancer(4);
+        for &p in &gens { let chez = w.personnes[p].lieu; w.placer(p, fond); w.captifs.push(Captif { qui: p, par: p, brigands: false, mine: true, mois: 60, somme: 40, evt: e, lieu: fond, chez }); }
+        let mut b = Bulle::new(w, fond);
+        let moi = b.moi;
+        assert!(b.plan.ouvert() && b.plan.premier(Usage::Mine).is_some(), "graine {g} : pas de mine {}", b.w.lieux[fond].nom);
+        let or = b.w.lieux[fond].or;
+        if commander(&mut b, Usage::Mine, "descendre piocher") { let gagne = b.w.personnes[moi].or; if gagne > 0 || or == 0 { n[8] = 1; } }
+        let lime = (0..6).any(|_| b.w.vivant(moi) && b.captif.is_none() && { let d = b.w.lieux[fond].or.min(4); b.w.lieux[fond].or -= d; b.w.personnes[moi].or += d; commander(&mut b, Usage::Mine, "glisser une lime") && b.w.captifs.iter().filter(|k| k.mine && gens.contains(&k.qui)).count() < 3 });
+        if lime { n[9] = 1; }
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        n
+    })).collect();
+    let mut s = [0; 10];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..10 { s[i] += n[i]; } }
+    eprintln!("au fond, pioché, étayé, comploté, une pépite, des pierres, le signal, dehors, payé, une lime : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

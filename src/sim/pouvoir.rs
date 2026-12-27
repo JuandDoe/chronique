@@ -81,8 +81,10 @@ impl Monde {
     pub(super) fn impots(&mut self) {
         for l in 0..self.lieux.len() {
             if self.lieux[l].mine {
-                self.lieux[l].or += 14;
-                self.or_frappe += 14;
+                // Chaque forçat en remonte un peu plus.
+                let n = 14 + self.forcats(l).len().min(6) as i64;
+                self.lieux[l].or += n;
+                self.or_frappe += n;
             }
             let m = self.lieux[l].proprietaire;
             // Celui qui ne paie plus n'a plus à se plaindre des impôts.

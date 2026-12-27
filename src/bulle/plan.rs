@@ -34,6 +34,8 @@ impl Sol {
 pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir, Grenier,
     /// Chez le passeur, au bord du fleuve.
     Port,
+    /// Là où l'on creuse l'or, de gré ou de force.
+    Mine,
     /// Une tente au bord d'une route.
     Camp,
     /// Ce qui reste d'un fort ou d'une tombe.
@@ -90,6 +92,7 @@ impl Plan {
 
         let siege = w.maisons[w.lieux[l].proprietaire].siege == l;
         let mut voulus = vec![(Usage::Chapelle, 8, 12), (Usage::Taverne, 11, 8), (Usage::Forge, 8, 6), (Usage::Atelier, 8, 7)];
+        if w.lieux[l].mine { voulus.insert(0, (Usage::Mine, 13, 17)); }
         if siege { voulus.insert(0, (Usage::Manoir, 18, 12)); }
         for _ in 0..14 { voulus.push((Usage::Logis, a.i32(6, 8), a.i32(5, 7))); }
         for (usage, l, h) in voulus {

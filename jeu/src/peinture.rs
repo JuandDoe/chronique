@@ -174,7 +174,9 @@ pub fn couvrir(b: &Batiment, maison: Teinte, neige: bool) -> (Image, Vec2, Vec2)
 /// Ce qu'on voit une fois le toit levé.
 fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment, ouvert: bool) {
     let Some(p) = &b.piece else { return };
-    let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine);
+    let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine | Usage::Mine);
+    // Au fond, il n'y a que les chandelles.
+    let nuit = if b.usage == Usage::Mine { 0.62 } else { 1.0 };
     let f = FIN as f32;
     for y in b.zone.y..b.zone.y + b.zone.h { for x in b.zone.x..b.zone.x + b.zone.l {
         for j in 0..FIN { for i in 0..FIN {
@@ -202,7 +204,7 @@ fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment, ouvert: bool) {
             };
             // Sans toit, l'herbe revient entre les dalles.
             let tient = if ouvert && plan.sol((x, y)) != Sol::Mur { (bruit(px, py, 1.7) * 2.2 - 0.75).clamp(0.0, 0.92) } else { 1.0 };
-            t.meler(i, j, eclairer(c, grain), tient);
+            t.meler(i, j, eclairer(c, grain * nuit), tient);
         } }
         // L'ombre des murs, au nord et à l'ouest.
         if plan.sol((x, y)) != Sol::Mur {
@@ -255,6 +257,12 @@ fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment, ouvert: bool) {
             Meuble::Tonneau => { t.disque(x + 0.5, y + 0.5, 0.46, eclairer(bois, 0.7), 1.0); t.disque(x + 0.5, y + 0.5, 0.39, eclairer(bois, 1.2), 1.0); t.disque(x + 0.5, y + 0.5, 0.30, eclairer(bois, 0.95), 1.0); }
             Meuble::Foyer => { t.rectangle(x + 0.02, y + 0.02, 0.96, 0.96, [0.34, 0.33, 0.32], 1.0); t.rectangle(x + 0.16, y + 0.16, 0.68, 0.68, [0.10, 0.08, 0.07], 1.0); t.disque(x + 0.5, y + 0.5, 0.30, [0.95, 0.42, 0.10], 0.95); t.disque(x + 0.5, y + 0.54, 0.16, [1.0, 0.82, 0.35], 1.0); }
             Meuble::Enclume => { t.disque(x + 0.5, y + 0.5, 0.42, eclairer(bois, 0.8), 1.0); t.rectangle(x + 0.12, y + 0.36, 0.76, 0.28, [0.24, 0.25, 0.28], 1.0); t.rectangle(x + 0.18, y + 0.39, 0.60, 0.10, [0.52, 0.54, 0.58], 1.0); }
+            Meuble::Filon => {
+                t.rectangle(x - 0.02, y - 0.02, 1.04, 1.04, [0.22, 0.21, 0.21], 1.0);
+                for k in 0..5 { let (a, b) = (hachage(x as i32 * 7 + k, y as i32), hachage(x as i32, y as i32 * 5 + k)); t.disque(x + 0.12 + a * 0.76, y + 0.12 + b * 0.76, 0.17, eclairer([0.34, 0.32, 0.31], 0.8 + 0.5 * a), 1.0); }
+                for k in 0..3 { let (a, b) = (hachage(x as i32 * 3 + k, y as i32 + 9), hachage(x as i32 + 9, y as i32 * 3 + k)); t.disque(x + 0.15 + a * 0.7, y + 0.15 + b * 0.7, 0.055, [0.95, 0.76, 0.26], 0.95); }
+            }
+            Meuble::Etai => { t.rectangle(x + 0.30, y + 0.30, 0.40, 0.40, eclairer(bois, 1.25), 1.0); t.rectangle(x - 0.5, y + 0.42, 2.0, 0.16, eclairer(bois, 0.95), 0.9); t.disque(x + 0.5, y + 0.95, 0.10, [1.0, 0.80, 0.38], 0.9); t.disque(x + 0.5, y + 0.95, 0.5, [1.0, 0.72, 0.30], 0.13); }
             Meuble::Etabli => { t.rectangle(x, y + 0.08, 1.0, 0.84, eclairer(bois, 1.05), 1.0); t.rectangle(x + 0.15, y + 0.3, 0.5, 0.07, [0.62, 0.63, 0.65], 1.0); t.rectangle(x + 0.55, y + 0.5, 0.25, 0.2, [0.55, 0.36, 0.22], 1.0); }
             Meuble::Autel => { t.rectangle(x - 0.3, y + 0.1, 1.6, 0.8, [0.72, 0.70, 0.66], 1.0); t.rectangle(x + 0.3, y + 0.1, 0.4, 0.8, [0.55, 0.16, 0.14], 1.0); for d in [-0.12, 1.12] { t.disque(x + d, y + 0.4, 0.09, [1.0, 0.85, 0.45], 1.0); } }
             Meuble::Tombe => {
@@ -275,7 +283,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte, neige: bool) {
     let couleur = match b.usage {
         Usage::Logis => meler([0.52, 0.41, 0.24], [0.62, 0.50, 0.30], hachage(b.zone.x, b.zone.y)),
         Usage::Taverne => [0.56, 0.27, 0.18], Usage::Forge => [0.31, 0.32, 0.35], Usage::Atelier => [0.44, 0.31, 0.20],
-        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Port => [0.37, 0.44, 0.42], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
+        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Port => [0.37, 0.44, 0.42], Usage::Mine => [0.36, 0.34, 0.33], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
     };
     let couche = l >= h;
     let f = FIN as f32;

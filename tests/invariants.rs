@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8476562156983214896), (10, 500, 1493553058746195083), (7, 2000, 4192052517619096604)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 17166544370517888574), (10, 500, 297521089573809858), (7, 2000, 8765279069036603629)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -841,4 +841,22 @@ fn des_ennemis_se_retrouvent() {
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..5 { s[i] += v[i]; } }
     eprintln!("serments, retours, morts, estimes, abandons : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Un long crime se creuse. Le plafond tombe, on se tire des pierres, on garde une pépite, et l'on remonte parfois tous ensemble.
+#[test]
+fn on_creuse_au_bagne() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for x in &w.galeries { assert!(w.lieux[x.lieu].mine && (0..=100).contains(&x.peril), "graine {g}"); }
+        assert_eq!(w.galeries.len(), w.lieux.iter().filter(|l| l.mine).count(), "graine {g}");
+        for k in w.captifs.iter().filter(|k| k.mine) { assert!(w.lieux[k.lieu].mine && !k.brigands && w.personnes[k.qui].maison.is_none(), "graine {g}"); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Mine && e.titre.contains(t)).count();
+        [n(" à la mine "), n("La mine s'effondre"), n(" de la pierre"), n(" reste sous la pierre"), n(" garde une pépite"), n(" se lèvent"), n(" est maté")]
+    })).collect();
+    let mut s = [0; 7];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
+    eprintln!("condamnés, éboulements, sauvés, ensevelis, pépites, soulèvements, matés : {s:?}");
+    assert!(s.iter().all(|&n| n > 0) && s[5] > s[6], "il manque quelque chose : {s:?}");
 }

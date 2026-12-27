@@ -3,7 +3,9 @@
 use super::plan::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Meuble { Table, Banc, Lit, Coffre, Comptoir, Tonneau, Foyer, Enclume, Etabli, Autel, Trone, Tombe }
+pub enum Meuble { Table, Banc, Lit, Coffre, Comptoir, Tonneau, Foyer, Enclume, Etabli, Autel, Trone, Tombe,
+    /// La veine dans la roche, et le bois qui tient le plafond.
+    Filon, Etai }
 
 impl Meuble { fn solide(self) -> bool { !matches!(self, Meuble::Banc | Meuble::Lit) } }
 
@@ -79,6 +81,13 @@ impl Plan {
             }
             Usage::Grenier => { for b in 0..fond { v.extend([(0, b, Tonneau), (large - 1, b, Tonneau)]); } }
             Usage::Camp => {}
+            Usage::Mine => {
+                for b in 1..fond { if b % 4 != 0 { v.extend([(0, b, Filon), (large - 1, b, Filon)]); } }
+                for b in (2..fond - 1).step_by(3) { v.extend([(3, b, Etai), (large - 4, b, Etai)]); }
+                for u in 2..large - 2 { if u != mu { v.push((u, fond - 1, Filon)); } }
+                v.push((loin, 0, Tonneau));
+                p.service = loc(mu, 1);
+            }
             Usage::Port => { v.extend([(0, fond - 1, Tonneau), (1, fond - 1, Tonneau), (large - 1, fond - 1, Etabli), (loin, 0, Tonneau)]); p.service = loc(mu, fond - 2); }
             Usage::Ruine if large * fond > 60 => { v.extend([(mu, fond - 1, Coffre), (0, fond - 1, Tonneau), (large - 1, 0, Table)]); p.service = loc(mu, fond - 2); }
             Usage::Ruine => { v.push((mu, fond / 2, Tombe)); p.service = loc(mu, fond / 2 - 1); }

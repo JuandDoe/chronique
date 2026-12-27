@@ -132,12 +132,17 @@ impl Monde {
         let (siege, chez, tete) = (self.maisons[m].siege, self.personnes[p].lieu, self.prix_de_sa_tete(p));
         let (mois, somme) = if self.a_du_sang_sur_les_mains(p) { (18, 40) } else { (4, 12) };
         self.quitter_les_bois(p);
-        let evt = self.emprisonner(p, m, siege, cause);
+        let mois = mois.max((tete / 4).min(24) as i32);
+        // Pour un long crime, on creuse.
+        let mine = if self.personnes[p].maison.is_none() && (mois >= mine::FORCAT || self.alea.pct(60)) { self.mine_pour(m) } else { None };
+        let mois = if mine.is_some() { (mois * 2).clamp(18, 48) } else { mois };
+        let evt = match mine { Some(l) => self.envoyer_a_la_mine(p, m, l, cause), None => self.emprisonner(p, m, siege, cause) };
+        let siege = mine.unwrap_or(siege);
         self.placer(p, siege);
-        self.captifs.push(Captif { qui: p, par: d, brigands: false, mois: mois.max((tete / 4).min(24) as i32), somme: somme.max(tete), evt, lieu: siege, chez });
+        self.captifs.push(Captif { qui: p, par: d, brigands: false, mine: mine.is_some(), mois, somme: somme.max(tete), evt, lieu: siege, chez });
     }
 
-    fn relacher(&mut self, p: Pid) {
+    pub(super) fn relacher(&mut self, p: Pid) {
         let Some(k) = self.captif(p).copied() else { return };
         self.captifs.retain(|x| x.qui != p);
         if self.vivant(p) && self.personnes[p].lieu == k.lieu { self.placer(p, k.chez); }
@@ -308,7 +313,7 @@ impl Monde {
         if self.personnes[v].traits.courage > 60 && self.alea.pct(6) { self.tuer_en_rixe(chef, v, e, true, &[]); }
         else if (noble || n >= 12) && self.alea.pct(30) {
             let k = self.enlever(chef, v, l, Some(e));
-            self.captifs.push(Captif { qui: v, par: chef, brigands: true, mois: 6, somme: if noble { 30 } else { 12 }, evt: k, lieu: l, chez: l });
+            self.captifs.push(Captif { qui: v, par: chef, brigands: true, mine: false, mois: 6, somme: if noble { 30 } else { 12 }, evt: k, lieu: l, chez: l });
         } else if self.alea.pct(20) { self.apres_les_coups(chef, v, l, e); }
         false
     }

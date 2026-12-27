@@ -28,6 +28,7 @@ mod foyer;
 pub mod hameau;
 pub mod mercenaires;
 pub mod metiers;
+mod mine;
 pub mod partie;
 pub mod peste;
 pub mod plan;
@@ -274,6 +275,9 @@ pub struct Bulle {
     /// Qui est tombé aujourd'hui, devant qui, et la dernière fois qu'on a tendu la main à son ennemi.
     chutes: Vec<(Pid, Pid, Eid)>,
     main_tendue: Option<Date>,
+    /// Au fond de la mine : ceux qui remonteront avec nous, et le soulèvement en cours.
+    complices: Vec<Pid>,
+    leve: Option<Eid>,
     /// Le dernier jour où l'on a fait travailler son élève, et celui où l'on s'est laissé battre par plus vieux que soi.
     exercice: Option<Date>,
     passe: Option<Date>,
@@ -361,6 +365,8 @@ impl Bulle {
             noye: None,
             chutes: vec![],
             main_tendue: None,
+            complices: vec![],
+            leve: None,
             exercice: None,
             passe: None,
             vies: vec![],
@@ -593,7 +599,7 @@ impl Bulle {
         if self.assiege() { return (logis, Fait::Fuit); }
         // Un garde veille de jour, l'œil sur la route.
         if (7 * 60..20 * 60).contains(&m) && self.w.est_garde(p) { return (Cible::Sortie(p % self.plan.sorties.len()), Fait::Garde); }
-        if self.w.captif(p).is_some() { return (chez(Usage::Manoir), Fait::Attend); }
+        if let Some(k) = self.w.captif(p) { return (chez(if k.mine { Usage::Mine } else { Usage::Manoir }), Fait::Attend); }
         if self.maisonnee.restes.contains(&p) && (7 * 60..19 * 60).contains(&m) {
             let au = |c: Cible| (c, Fait::Travaille);
             match self.maisonnee.emplois.get(&p) {
@@ -634,7 +640,7 @@ impl Bulle {
         if self.corps[i].pause > self.tic || !self.tranquille(i) || self.guide(p) || self.en_visite(p) || self.en_ligne(p).is_some() { return; }
         if !self.habite_ici(p) { return self.partir(i); }
         self.corps[i].degaine = false;
-        if self.tenir_la_cage(i) { return; }
+        if self.tenir_au_fond(i) || self.tenir_la_cage(i) { return; }
         let (cible, fait) = self.emploi(self.corps[i].qui);
         self.corps[i].fait = fait;
         if self.corps[i].cible != Some(cible) { return self.viser(i, cible); }

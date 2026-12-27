@@ -255,7 +255,8 @@ impl<'a> Plume<'a> {
         if q.balafres[1] { etat.push("a une cicatrice en travers du torse".into()); }
         if q.mort.is_none() {
             if w.tremblement(p) > 0 { etat.push("a la main qui tremble".into()); }
-            if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
+            if let Some(k) = w.captif(p).filter(|k| k.mine) { etat.push(format!("creuse, enchaîné{e}, au fond de la mine {}, depuis {}", self.texte(&format!("{{dl:{}}}", k.lieu), true), an(w.evts[k.evt].date))); }
+            else if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
             if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
             if let Some(c) = w.compagnie_de(p) {
                 let e = c.gens.iter().find(|g| g.0 == p).unwrap().1;
@@ -446,7 +447,7 @@ impl<'a> Plume<'a> {
         let q = &w.lieux[l];
         let mut o = format!("---\ntype: lieu\nterrain: {:?}\nhabitants: {}\n---\n# {}\n\n", q.terrain, q.peuple, q.nom);
         let _ = writeln!(o, "Terre des {}. {} habitants, {} mesures de blé en réserve.{}{}\n", self.texte(&format!("{{m:{}}}", q.proprietaire), true), q.peuple, q.grenier,
-            if q.mine { " On y creuse l'or." } else { "" }, if q.colere > 50 { " La colère gronde." } else { "" });
+            if q.mine { match w.forcats(l).len() { 0 => " On y creuse l'or.".into(), 1 => " On y creuse l'or, un forçat au fond.".into(), n => format!(" On y creuse l'or, {n} forçats au fond.") } } else { String::new() }, if q.colere > 50 { " La colère gronde." } else { "" });
         if let Some(k) = w.port(l) {
             let bord = |k: Option<usize>, autre: &str| k.and_then(|k| w.fleuve.get(k)).map_or(autre.to_string(), |&v| format!("[[{}]]", w.lieux[v].nom));
             let _ = writeln!(o, "Au bord du fleuve, entre {} et {}.{}{}\n", bord(k.checked_sub(1), "les montagnes"), bord(Some(k + 1), "la mer"),
@@ -503,6 +504,7 @@ impl<'a> Plume<'a> {
                 Genre::Betes => 26,
                 Genre::Fleuve => 24,
                 Genre::Ennemi => 42,
+                Genre::Mine => 36,
                 Genre::Ruine => 32,
                 Genre::Relique => 36,
                 Genre::Compagnie => 30,

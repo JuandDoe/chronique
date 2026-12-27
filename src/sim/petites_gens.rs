@@ -124,7 +124,7 @@ impl Monde {
     /// d est à terre, de la main de g. Il en meurt, il y laisse un membre, ou quelqu'un le ramasse.
     pub(super) fn apres_les_coups(&mut self, g: Pid, d: Pid, l: Lid, e: Eid) {
         let n = self.alea.i32(0, 99);
-        if n < 3 {
+        if n < 2 {
             let temoins: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != g && q != d && self.disponible(q)).take(2).collect();
             let vu = self.alea.pct(70);
             return self.tuer_en_rixe(g, d, e, true, if vu { &temoins } else { &[] });

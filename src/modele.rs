@@ -291,6 +291,8 @@ pub struct Tete { pub qui: Pid, pub somme: i64, pub evt: Eid, pub par: Mid, pub 
 /// Quelqu'un qu'on tient enfermé : un seigneur dans son cachot, ou une bande dans les bois.
 #[derive(Clone, Copy, Debug)]
 pub struct Captif { pub qui: Pid, pub par: Pid, pub brigands: bool, pub mois: i32, pub somme: i64, pub evt: Eid,
+    /// Au fond d'une mine plutôt qu'au cachot.
+    pub mine: bool,
     /// Où il est tenu, et où il vivait.
     pub lieu: Lid, pub chez: Lid }
 
@@ -405,6 +407,10 @@ pub struct Peage { pub lieu: Lid, pub somme: i64, pub evt: Eid }
 /// L'eau dans les rues d'un village, et jusqu'à quand.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Crue { pub lieu: Lid, pub evt: Eid, pub jusque: Date }
+
+/// Une mine d'or : ce que risque le plafond, et ce que ruminent ceux qu'on y enchaîne, sur cent.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Galerie { pub lieu: Lid, pub peril: i32, pub hargne: i32 }
 
 /// Quelqu'un que les coups ont lié à un autre. `qui` cherche `cible`, s'entraîne, et revient en `quand`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -674,6 +680,8 @@ pub enum Genre {
     Fleuve,
     /// Ceux qui reviennent, et ce que cela finit par faire d'eux.
     Ennemi,
+    /// Les forçats, les éboulements, et ceux qui remontent.
+    Mine,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -861,6 +869,7 @@ pub struct Monde {
     pub crues: Vec<Crue>,
     /// Ceux qui ont juré de retrouver quelqu'un, un par personne au plus.
     pub ennemis: Vec<Ennemi>,
+    pub galeries: Vec<Galerie>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
