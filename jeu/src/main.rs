@@ -11,6 +11,7 @@ mod feu;
 mod foire;
 mod guilde;
 mod lointain;
+mod manette;
 mod mer;
 mod fanions;
 mod murs;
@@ -26,6 +27,7 @@ mod silhouettes;
 use bevy::{camera::ScalingMode, input::mouse::AccumulatedMouseScroll, prelude::*, render::view::screenshot::{save_to_disk, Screenshot}, sprite::Anchor, window::PrimaryWindow};
 use chronique::{bulle::{combat::*, plan::{Usage, COTE}, *}, export::couleurs, modele::*};
 use commandes::*;
+use manette::Manette;
 use panneaux::*;
 use sauvegarde::*;
 use silhouettes::*;
@@ -181,12 +183,13 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
+        .init_resource::<Manette>()
         .init_resource::<Relief>()
-        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, fanions::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
+        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, fanions::preparer, feu::preparer, guilde::preparer, manette::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
+        .add_systems(Update, (manette::lire, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
             fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
-            ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+            ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);
     if o.pixel { jeu.add_plugins(pixel::Pixel); }
     jeu.run();
@@ -368,8 +371,8 @@ fn planter(
     fenetre.title = format!("Chronique — {}", b.endroit());
 }
 
-fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut gens: Query<&mut Silhouette>) {
-    if p.pause || p.page.is_some() || coffre.menu.is_some() { for mut s in &mut gens { s.avant = s.apres; } return; }
+fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, mut gens: Query<&mut Silhouette>) {
+    if p.pause || p.page.is_some() || coffre.menu.is_some() || manette.gestes { for mut s in &mut gens { s.avant = s.apres; } return; }
     for _ in 0..VITESSES[p.vitesse] {
         p.b.tic();
         // Un coup reçu ou une visite ramène à la vitesse normale : on ne meurt pas en accéléré.

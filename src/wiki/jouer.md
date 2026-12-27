@@ -40,6 +40,23 @@ cargo run --release -- --rendu pixel
 | `M`, `L`, `F1` | ta carte, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
 
+### À la manette
+
+Une manette Xbox, ou une autre du même genre, se branche quand on veut. Dès qu'on y touche, l'écran nomme ses boutons ; dès qu'on revient au clavier ou à la souris, il redit les touches.
+
+| Bouton | Effet |
+|---|---|
+| stick gauche | marcher |
+| stick droit | montrer quelque chose de loin ; sans lui, un anneau se pose sur ce que tu as devant toi |
+| `A` | parler, entrer, ouvrir ; dans une liste, choisir |
+| `B` | s'arrêter, fermer |
+| `X` | attaquer, achever, dépecer : d'abord celui qui te menace, sinon celui que montre l'anneau |
+| `Y` | la liste de tous les autres gestes ; le monde attend |
+| `LT` tenu, `RT`, `LB`, `RB` | se garder, bousculer, un pas en arrière, appuyer le prochain coup |
+| croix | crier un ordre, panser, choisir où frapper, diriger chacun des tiens ; dans une liste, monter et descendre |
+| Start, Select | pause, carte |
+| sticks enfoncés | à gauche la vitesse, à droite le zoom |
+
 ## Reprendre la vie d'un autre
 
 Au lieu d'arriver en inconnu, tu peux te réveiller dans la peau de quelqu'un qui vit déjà là, avec son toit, ses proches, ses dettes et ses ennemis. Ce n'est pas un rôle écrit d'avance : tout ce qui pèse sur lui est vraiment arrivé, et le journal dit d'où cela vient.

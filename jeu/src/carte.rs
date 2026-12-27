@@ -11,7 +11,7 @@ const MARGE: f32 = 80.0;
 #[derive(Component)]
 pub struct Carte;
 
-pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffre>, t: Res<ButtonInput<KeyCode>>, la: Query<Entity, With<Carte>>, mut vue: Local<Option<(u32, i32)>>) {
+pub fn ouvrir(mut c: Commands, p: Res<Partie>, manette: Res<crate::Manette>, f: Res<Formes>, coffre: Res<Coffre>, t: Res<ButtonInput<KeyCode>>, la: Query<Entity, With<Carte>>, mut vue: Local<Option<(u32, i32)>>) {
     let b = &p.b;
     let ouverte = !la.is_empty();
     // Le M d'un clavier français est à la place du point-virgule américain.
@@ -112,7 +112,7 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
             let moi = match (b.hors, b.route) { (Some(h), _) => place(centre(h.ou)), (_, Some((a, z))) => (ou(a) + ou(z)) / 2.0, _ => ou(b.lieu) };
             if !perdu { c.spawn((Node { border: UiRect::all(px(4)), ..rond(moi, 20.0) }, BorderColor::all(Color::srgb(0.72, 0.20, 0.12)))); }
             c.spawn((Node { position_type: PositionType::Absolute, left: px(20), top: px(14), ..default() },
-                children![(Text::new(format!("{} La couleur dit à quelle maison était le village, la dernière fois.   M : fermer", if perdu { "Tu ne sais plus où tu es.".into() } else { format!("Tu es ici : {}.", b.endroit()) })), lettre(15.0), encre(1.0))]));
+                children![(Text::new(format!("{} La couleur dit à quelle maison était le village, la dernière fois.   {} : fermer", if perdu { "Tu ne sais plus où tu es.".into() } else { format!("Tu es ici : {}.", b.endroit()) }, if manette.active { "B" } else { "M" })), lettre(15.0), encre(1.0))]));
         });
     });
 }

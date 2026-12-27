@@ -16,18 +16,20 @@ impl Relief {
     pub fn ecart(&self, pieds: Vec2, haut: f32, v: Vec2) -> f32 { let h = (v.y - pieds.y).clamp(0.0, haut * self.biais * METRE); v.distance(pieds + Vec2::Y * h) }
 }
 
-pub fn souris(relief: Res<Relief>, mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, gens: Query<&Silhouette>,
+pub fn souris(relief: Res<Relief>, manette: Res<Manette>, mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, gens: Query<&Silhouette>,
     fauves: Query<&betes::Fauve>) {
-    survol.0 = None;
+    // À la manette, sans rien montrer, c'est ce qu'on a devant soi.
+    survol.0 = manette.devant;
     if coffre.menu.is_some() || p.page.is_some() { return; }
-    let Some(v) = fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok()) else { return };
+    let curseur = || fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok());
+    let Some(v) = (if manette.active { manette.montre } else { curseur() }) else { return };
     // Un toit cache ce qui est derrière lui.
     let toit = (relief.toit)(&p.b, v);
     let vu = |ou: Vec2| toit.is_none_or(|t| ou.y < t.y);
     let taille = |q: Pid| if p.b.troupeau.iter().any(|b| b.monte && b.maitre == q) { 2.9 } else { 2.0 };
     survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none() && !p.b.cache((c.x, c.y)))).filter(|s| vu(s.apres)).map(|s| (relief.ecart(s.apres, taille(s.qui), v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
-    if boutons.just_pressed(MouseButton::Right) {
+    if boutons.just_pressed(MouseButton::Right) || manette.agir {
         let fauve = fauves.iter().filter(|k| vu(k.apres)).map(|k| (relief.ecart(k.apres, 1.0, v), k.id)).filter(|x| x.0 < 1.1 * METRE).min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, id)) = fauve.filter(|_| survol.0.is_none()) { p.b.ordonner(Ordre::Traquer(id)); return; }
         match survol.0.filter(|&q| q != p.b.mene) {
@@ -130,14 +132,15 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     }
 }
 
-pub fn camera(mut p: ResMut<Partie>, t: Res<ButtonInput<KeyCode>>, molette: Res<AccumulatedMouseScroll>, temps: Res<Time>, cam: Single<(&mut Transform, &mut Projection), With<Camera2d>>, gens: Query<&Silhouette>, fenetre: Single<&Window, With<PrimaryWindow>>) {
+pub fn camera(mut p: ResMut<Partie>, mut manette: ResMut<Manette>, t: Res<ButtonInput<KeyCode>>, molette: Res<AccumulatedMouseScroll>, temps: Res<Time>, cam: Single<(&mut Transform, &mut Projection), With<Camera2d>>, gens: Query<&Silhouette>, fenetre: Single<&Window, With<PrimaryWindow>>) {
     let (mut c, mut vue) = cam.into_inner();
     let Projection::Orthographic(o) = &mut *vue else { return };
     // Une molette donne des crans, un pavé tactile des dizaines de pixels.
     if molette.delta.y != 0.0 { o.scale = (o.scale * 0.88f32.powf(molette.delta.y.clamp(-2.0, 2.0))).clamp(0.12, 1.3); }
+    if let Some(z) = manette.zoom.take() { o.scale = z; }
     // Les touches se lisent par leur place : ZQSD sur un clavier français, WASD ailleurs.
     let axe = |a, b, c, d| (t.pressed(a) || t.pressed(b)) as i32 as f32 - (t.pressed(c) || t.pressed(d)) as i32 as f32;
-    let v = if p.page.is_some() { Vec2::ZERO } else { Vec2::new(axe(KeyCode::KeyD, KeyCode::ArrowRight, KeyCode::KeyA, KeyCode::ArrowLeft), axe(KeyCode::KeyW, KeyCode::ArrowUp, KeyCode::KeyS, KeyCode::ArrowDown)) };
+    let v = if p.page.is_some() { Vec2::ZERO } else { Vec2::new(axe(KeyCode::KeyD, KeyCode::ArrowRight, KeyCode::KeyA, KeyCode::ArrowLeft), axe(KeyCode::KeyW, KeyCode::ArrowUp, KeyCode::KeyS, KeyCode::ArrowDown)) + manette.pousse };
     if v != Vec2::ZERO { p.suivre = false; c.translation += (v.normalize() * 900.0 * o.scale * temps.delta_secs()).extend(0.0); }
     // Celui qui est à l'intérieur est caché : on regarde la porte.
     let porte = p.b.corps_de(p.b.mene).and_then(|k| p.b.plan.batiments.get(k.dedans?)).map(|d| ecran(d.porte.0 * CASE, d.porte.1 * CASE));
