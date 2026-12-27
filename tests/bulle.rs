@@ -359,7 +359,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (17, 197035108772670279);
+    const TEMOIN: (u32, u64) = (17, 3977247434545531530);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -847,7 +847,7 @@ fn on_fonde_un_foyer_et_il_continue() {
             let (heritier, foyer) = (b.heritier(), b.foyer.map(|f| (f.lieu, f.terres)));
             // Le grand âge finit par l'emporter.
             b.w.personnes[b.moi].naissance -= 70 * 12;
-            for _ in 0..200 { if b.w.vivant(b.moi) { b.w.avancer(1); } }
+            for _ in 0..400 { if b.w.vivant(b.moi) { b.w.avancer(1); } }
             assert!(!b.w.vivant(b.moi), "graine {g} : le joueur ne vieillit pas");
             let heritier = b.heritier().or(heritier);
             b.ordonner(Ordre::Renaitre);
@@ -2328,7 +2328,7 @@ fn on_doit_et_on_nous_doit() {
         }
         false
     };
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=36).map(|g| std::thread::spawn(move || {
         let w = monde(g, 60);
         // Un manoir où frapper, et le plus de petites gens autour.
         let commun = |q: Pid| w.adulte(q) && w.personnes[q].maison.is_none() && w.personnes[q].metier != Metier::Pretre;
@@ -2406,6 +2406,8 @@ fn on_doit_et_on_nous_doit() {
                 n[12] = 1;
                 for d in &mut b.w.dettes { if d.de.maison == Some(m) { d.quand = date; } }
                 if g % 2 == 0 { b.w.payer(Bourse::Lieu(l), Bourse::Maison(m), 100); }
+                // Il faut trois villages pour en céder un.
+                else { let sieges: Vec<Lid> = b.w.maisons.iter().map(|x| x.siege).collect(); for x in (0..b.w.lieux.len()).filter(|x| !sieges.contains(x) && b.w.lieux[*x].tenure.is_none()).take(4).collect::<Vec<_>>() { b.w.lieux[x].proprietaire = m; } }
                 if faire(&mut b, Ordre::Entrer(v), if g % 2 == 0 { "réclamer ton or" } else { "à la place" }, JOUR / 3) { n[if g % 2 == 0 { 13 } else { 14 }] = 1; }
             }
         }
@@ -2715,7 +2717,7 @@ fn on_vieillit_et_on_transmet() {
             n[4] = 1;
         }
         // Personne d'autre derrière nous : c'est l'élève qui continue.
-        if b.w.personnes[moi].conjoint.is_some() || !b.w.personnes[moi].enfants.is_empty() || !b.bande.is_empty() || !b.w.vivant(jeune) { return n; }
+        if b.w.personnes[moi].conjoint.is_some() || !b.w.personnes[moi].enfants.is_empty() || !b.bande.is_empty() || !b.w.vivant(jeune) || b.w.a_l_ecart(jeune) { return n; }
         assert_eq!(b.heritier(), Some(jeune), "graine {g}");
         b.w.personnes[moi].naissance = date - 95 * 12;
         for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
@@ -3709,7 +3711,7 @@ fn on_cherche_qui_a_tue() {
             let Some(t) = tueur else { continue };
             b.w.tuer_sans_temoin(t, v);
             for _ in 0..JOUR { b.tic(); }
-            if !b.w.vivant(moi) || b.lieu != l { continue; }
+            if !b.w.vivant(moi) || b.lieu != l || b.route.is_some() { continue; }
             if !coupable { assert!(b.traces.iter().any(|x| x.victime == v) || b.w.mysteres.iter().all(|m| m.victime != v), "graine {g} : pas de trace"); }
             let trace = b.traces.iter().find(|x| x.victime == v).copied();
             let mut dits = 0;
@@ -3767,4 +3769,47 @@ fn on_voit_le_monde_sans_soi() {
     })).collect();
     let n: usize = fils.into_iter().map(|f| f.join().unwrap()).sum();
     assert!(n > 0, "personne ne manque nulle part");
+}
+
+/// Une carte blanche au départ. On y met ce qu'on voit, ce qu'on nous raconte, et on la corrige en marchant.
+#[test]
+fn on_se_fait_une_carte() {
+    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 30);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        assert!(b.carte.iter().filter(|c| c.1.vu).map(|c| *c.0).eq([l]) && b.carte.len() <= 1 + b.plan.sorties.len(), "graine {g} : la carte n'est pas vide");
+        let mut n = [0; 6];
+        enrichir(&mut b.w, moi, 60);
+        let enseignes = b.carte.len();
+        for t in 0..JOUR * 24 {
+            if !b.w.vivant(moi) { break; }
+            if t % 60 == 0 && b.captif.is_none() && !b.a_terre(moi) {
+                if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+                else if let Some(q) = b.menace() { b.w.personnes[moi].traits.armes = 90; b.ordonner(Ordre::Attaquer(q)); }
+                else if let Some((_, v)) = b.route { let s = b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1; b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                else if let Some(c) = b.comptoir.clone() {
+                    let veut = |m: &str| c.choix.iter().position(|x| x.mots.contains(m) && x.prix <= b.w.personnes[moi].or);
+                    let (avant, k) = (b.carte.len(), [("plus loin", 0), ("copier sa carte", 1), ("déplacé quelques villages", 3), ("vendre ta carte", 2), ("manger", 5)].into_iter().filter(|k| g % 2 == 0 || k.1 != 3).find_map(|(m, k)| veut(m).map(|i| (i, k))));
+                    b.ordonner(k.map_or(Ordre::Arreter, |k| Ordre::Choisir(k.0)));
+                    if let Some((_, k)) = k { n[k] += 1; if k == 0 { assert!(b.carte.len() > avant, "graine {g} : rien appris"); } }
+                }
+                // Un village par jour, après quelques questions.
+                else if t % JOUR < JOUR / 3 { if t % 300 == 0 { let mut v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui)).map(|c| c.qui).collect(); v.sort_by_key(|&q| (b.w.personnes[q].metier != Metier::Marchand, q)); v.truncate(4); if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 300) as usize % v.len()])); } } }
+                else if t % JOUR < JOUR * 5 / 12 { if t % 300 == 0 { let u = if (t / JOUR) % 3 > 0 { Usage::Manoir } else { Usage::Taverne }; if let Some(k) = b.plan.premier(u) { b.ordonner(Ordre::Entrer(k)); } } }
+                else { let v = b.plan.sorties.iter().min_by_key(|s| (b.carte.get(&s.0).is_some_and(|r| r.vu), (s.0 as u64 * 7 + t / JOUR) % 5)).unwrap().1; b.ordonner(Ordre::Aller(v.0 * CASE, v.1 * CASE)); }
+            }
+            b.tic();
+        }
+        n[4] = b.journal.iter().filter(|x| x.1.contains("Tu corriges")).count();
+        for (&l, r) in b.carte.iter().filter(|c| c.1.vu) { assert_eq!(b.w.erreur(l, r), 0, "graine {g}"); }
+        let vus = b.carte.values().filter(|r| r.vu).count();
+        eprintln!("graine {g} : {enseignes} noms au départ, {} à la fin dont {vus} vus, {n:?}", b.carte.len());
+        n
+    })).collect();
+    let mut s = [0; 6];
+    for f in fils { let v = f.join().unwrap(); for i in 0..6 { s[i] += v[i]; } }
+    eprintln!("chemins demandés, cartes copiées, vendues, faussées, corrections : {s:?}");
+    assert!(s[..5].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

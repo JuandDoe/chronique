@@ -10,6 +10,7 @@ mod duels;
 mod age;
 mod chansons;
 mod chasse;
+mod cartes;
 mod compagnies;
 mod coups_bas;
 pub(crate) mod commerce;
@@ -186,6 +187,7 @@ impl Monde {
         self.vie_des_ennemis();
         self.vie_des_mines();
         self.vie_des_jeux();
+        self.vie_des_cartes();
         self.vie_de_la_mer();
         self.vie_de_la_guilde();
         self.vie_des_sieges();

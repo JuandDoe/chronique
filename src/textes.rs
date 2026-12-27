@@ -65,6 +65,30 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "poison_vu" => &["<A> passe la main au-dessus du verre <db>. Quelqu'un lui attrape le poignet.", "« Bois d'abord, toi », dit <b>. <A> ne boit pas.", "Un chien lape ce que <b> a renversé, et se couche. Tout le monde regarde <A>."],
         "poison_rate" => &["<b> vomit toute la nuit, et se relève au matin, très pâle.", "<a> a mal compté les gouttes. <B> s'en tire avec trois jours de lit.", "Le vin était si mauvais que <b> n'en a bu qu'une gorgée."],
         // a comprend ce que b a fait à v.
+        "carte_dressee" => &[
+            "Un an sur les routes, et <a> rentre <al> avec un rouleau sous le bras. Tout y est. <n> n'y sont pas au bon endroit, mais cela, personne ne le sait encore.",
+            "<a> n'a pas pu aller partout. Pour le reste, <il> a demandé aux gens. <n>, sur le parchemin, flottent loin de leur colline.",
+            "« Le royaume entier », dit <a> en déroulant sa carte sur une table <al>. Presque : <n> au jugé, et un lac qui n'existe pas.",
+        ],
+        "carte_juste" => &[
+            "<a> a usé trois paires de bottes, et compté ses pas. Sa carte est juste. Personne <al> ne peut le savoir, à part <il>.",
+            "Un an de marche, une carte, et pas une faute. <a> en est si fier<e> qu'<il> refuse d'abord de la montrer.",
+        ],
+        "carte_joueur" => &["<a> déroule un parchemin taché de pluie. <n> noms, de la même main.", "<n> villages au crayon, repassés à l'encre. <a> souffle dessus une dernière fois."],
+        "carte_vendue" => &[
+            "<n>, et la carte <da> change de table. <b> la fait clouer au mur de la grande salle.",
+            "<b> suit une rivière du doigt, longtemps. Puis paie <n> sans discuter. Les <m> sauront où marcher.",
+            "« Et là, qu'est-ce qu'il y a ? » <a> répond sans ciller. <b> achète, pour <n>.",
+        ],
+        "carte_sert" => &[
+            "La carte <da> disait vrai : les <m> sont arrivés <al> par un chemin que personne ne gardait.",
+            "<b> avait la carte <da>. Les <m> ont dormi une nuit de plus que ceux d'en face.",
+        ],
+        "carte_perd" => &[
+            "Les <m> ont suivi la carte <da>. Elle mettait <l> de l'autre côté d'une forêt. Ils arrivent un jour trop tard, à moitié morts de fatigue.",
+            "Sur la carte <da>, il y avait un gué. Il n'y a pas de gué. Les <m> y ont laissé leurs chariots, et leur sommeil.",
+            "Deux nuits à tourner dans un marais que la carte <da> ne montrait pas. <b> l'a brûlée avant la bataille.",
+        ],
         "enquete_ouvre" => &[
             "On a lavé le corps, on a prié, on a bu. <a> n'a pas bu. Quelqu'un <al> sait qui a tué <lien>.",
             "<a> compte les portes de la rue, et décide de frapper à toutes.",

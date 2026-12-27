@@ -33,6 +33,7 @@ impl Bulle {
         self.w.placer(qui, self.lieu);
         (self.moi, self.mene) = (qui, qui);
         self.tout_laisser();
+        self.se_souvenir_du_pays(qui);
         self.peupler();
         // Son toit et ses champs. Un hameau n'est chez soi que pour celui qui le tient, et un noble a mieux.
         let ici = &self.w.lieux[self.lieu];

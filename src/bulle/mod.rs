@@ -9,6 +9,7 @@ pub mod animaux;
 pub mod bande;
 pub mod bataille;
 pub mod besoins;
+mod cartes;
 pub mod betes;
 mod age;
 mod chansons;
@@ -271,6 +272,13 @@ pub struct Bulle {
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
     pub ruines_vues: std::collections::BTreeSet<Eid>,
+    /// Notre carte, et les routes qu'on y a tracées.
+    pub carte: BTreeMap<Lid, Repere>,
+    pub chemins: std::collections::BTreeSet<(Lid, Lid)>,
+    /// Ceux qui nous ont déjà dit ce qu'ils savaient, ceux dont on a copié la carte, et quand on a vendu la nôtre.
+    renseignes: std::collections::BTreeSet<Pid>,
+    copiees: std::collections::BTreeSet<Pid>,
+    carte_vendue: Option<Date>,
     hantee: Option<u32>,
     /// Les terres mortes déjà vues, la scène où l'on a posé le pied sur l'une d'elles, et le dernier murmure entendu.
     pub friches_vues: std::collections::BTreeSet<Eid>,
@@ -398,6 +406,11 @@ impl Bulle {
             approche: Approche::Parler,
             camp: None,
             ruines_vues: Default::default(),
+            carte: Default::default(),
+            chemins: Default::default(),
+            renseignes: Default::default(),
+            copiees: Default::default(),
+            carte_vendue: None,
             hantee: None,
             friches_vues: Default::default(),
             verre: None,
@@ -475,6 +488,12 @@ impl Bulle {
     fn tout_laisser(&mut self) {
         let moi = self.moi;
         self.depositions.clear();
+        self.carte.clear();
+        self.chemins.clear();
+        self.renseignes.clear();
+        self.copiees.clear();
+        self.carte_vendue = None;
+        self.relever_le_lieu();
         (self.foyer, self.soirees) = (None, BTreeMap::new());
         self.maisonnee = Maisonnee::default();
         self.repas = BTreeMap::from([(moi, self.tic)]);
@@ -594,6 +613,7 @@ impl Bulle {
         self.penser_aux_enfants();
         self.w.penser_au_joueur();
         self.poser_les_traces();
+        self.relever_le_lieu();
         self.ruminer();
         self.enterrer();
         let miens = self.les_miens();
@@ -873,6 +893,7 @@ impl Bulle {
                     self.souffler(q),
                     self.faire_sentir(q),
                     self.parler_des_morts(q),
+                    self.parler_du_pays(q),
                     self.percer(q),
                     (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none())
                         .then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))]),

@@ -531,6 +531,7 @@ impl<'a> Plume<'a> {
                 Genre::Fleuve => 24,
                 Genre::Ennemi | Genre::Enquete => 42,
                 Genre::Mine => 36,
+                Genre::Voyage => 26,
                 Genre::Jeu => 30,
                 Genre::Mer => 42,
                 Genre::Guilde => 36,

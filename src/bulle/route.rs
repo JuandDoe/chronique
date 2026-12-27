@@ -215,6 +215,7 @@ impl Bulle {
         for p in self.w.par_lieu[self.lieu].clone() { if !self.guide(p) && !self.w.dans_les_bois(p) { self.entrer(p, false); } }
         for i in 0..self.corps.len() { self.corps[i].dedans = None; self.occuper(i); self.installer(i); }
         self.poser_les_traces();
+        self.relever_le_lieu();
     }
 
     // ---------- Ce qu'on trouve en chemin ----------

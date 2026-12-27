@@ -34,7 +34,7 @@ cargo run --release -- --rendu pixel
 | `U` | monter à cheval ou en descendre ; de loin, siffler le tien ; près de celui d'un autre, le voler |
 | `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
 | `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
-| `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
+| `M`, `L`, `I`, `F1` | ta carte, le récit de ta vie, ce que tu as entendu sur les morts, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
 
 ## Reprendre la vie d'un autre
@@ -292,6 +292,14 @@ Tu tiens un village et tu as soixante pièces. Dans ta grande salle, tu peux app
 - **La guerre** : soixante pièces au coffre, et une maison qui touche la tienne. Tu mènes les batailles si tu y vas, elles se livrent sans toi sinon. Un drap blanc arrête tout, si ceux d'en face en ont assez.
 - **Le Haut-Siège** : on peut lui faire la guerre d'où qu'on soit. Celui qui s'y assoit lève un impôt sur toutes les maisons ou annonce un tournoi, une fois par an.
 - **Après toi** : la maison va à son héritier, et tu continues avec lui. Si un cousin lui a volé la place, tu continues avec le cousin.
+
+## Ta carte
+
+`M` déroule un parchemin. Le premier jour, il n'y a dessus que le village où tu es, et ce que disent les poteaux à la sortie : un nom, une direction, pas la distance. Ce que tu as vu est à l'encre et au bon endroit. Le reste est au crayon, avec un point d'interrogation.
+
+Demande à quelqu'un ce qu'il y a plus loin. Il te dira où il croit que c'est, et à qui il croit que c'est : plus c'est loin de chez lui, plus il se trompe, et celui qui ne t'aime pas t'enverra de l'autre côté. Un marchand laisse copier sa carte pour huit pièces. Un village que tu n'as pas revu garde la couleur de son ancien maître : la carte ne sait que ce que tu sais.
+
+Quand tu as vu cinq villages, un seigneur paie ta carte au manoir, et ses armées la suivront. Tu peux aussi la lui vendre après avoir déplacé quelques villages. Il finira par savoir qui l'a dessinée.
 
 ## Le monde sans toi
 

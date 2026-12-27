@@ -158,6 +158,7 @@ impl Bulle {
             None => v.push((format!("te mettre au service de la maison {nom}, pour deux pièces par mois"), 0, Offre::Servir(m))),
         }
         if w.maisons[m].siege == self.lieu { v.extend(self.choix_de_la_terre(m)); }
+        v.extend(self.choix_de_la_carte(m));
         v.extend(self.choix_du_contrat(m));
         v.extend(self.choix_du_creancier(m));
         v.extend(self.choix_du_mouchard(m));

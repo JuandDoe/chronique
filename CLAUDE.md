@@ -66,6 +66,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/commerce.rs` | les denrées, les cours, les marchands, les lettres |
 | `src/sim/petites_gens.rs` | métiers, champs, crimes, bagarres, prothèses, serments, harangues des habitants |
 | `src/bulle/coups_bas.rs`, `src/sim/coups_bas.rs` | poison, corps maquillés, innocents accusés, mensonges (`Mystere`, `Rumeur.eventee`) ; la vérité qui ressort |
+| `src/bulle/cartes.rs`, `src/sim/cartes.rs`, `jeu/src/carte.rs` | ce que chacun sait du pays (`Repere`, `de_memoire()`), les cartes qu'on dessine, vend et fausse (`Carte`, `suivre_la_carte()`). `Bulle.carte` est la nôtre : l'image ne montre qu'elle |
 | `src/bulle/ailleurs.rs`, `src/sim/suites.rs`, `jeu/src/ombres.rs` | le monde sans le joueur : la même graine revécue (`sans_moi()`), comparée (`Ecarts`), et ce qui descend de ses actes (`suites_de()`) |
 | `src/bulle/enquetes.rs`, `src/sim/enquetes.rs`, `jeu/src/enquete.rs` | qui a tué (`Enquete`, `Indice`, `Dit`) : témoins qui voient, confondent, couvrent ou mentent ; la trace sur place, le carnet (`I`). Le jeu ne dit jamais si le nom était le bon |
 | `src/bulle/hors_la_loi.rs`, `src/sim/hors_la_loi.rs` | détrousser, forcer une porte, le camp ; têtes à prix, geôles, bandes, chasseurs de primes |

@@ -27,7 +27,10 @@ impl Bulle {
     fn ou_l_on_a_trouve(&self, v: Pid) -> Option<(i32, i32)> {
         if let Some(d) = self.depouilles.iter().find(|d| d.qui == v) { return Some((d.x, d.y)); }
         let portes: Vec<(i32, i32)> = self.plan.batiments.iter().map(|b| b.porte).collect();
-        let &(px, py) = portes.get(v * 7 % portes.len().max(1))?;
+        if portes.is_empty() { return None; }
+        (0..portes.len()).find_map(|k| self.pres_de(v, portes[(v * 7 + k) % portes.len()], &portes))
+    }
+    fn pres_de(&self, v: Pid, (px, py): Case, portes: &[Case]) -> Option<(i32, i32)> {
         (3..9).flat_map(|r| (0..8).map(move |k| (r, (k + v) % 8))).map(|(r, k)| { let d = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)][k]; (px + d.0 * r, py + d.1 * r) })
             .find(|&c| self.plan.sol(c).passe() && !portes.contains(&c) && (0..8).all(|k| self.plan.dans((c.0, c.1 + k)).is_none())).map(|c| (c.0 * CASE + CASE / 2, c.1 * CASE + CASE / 2))
     }

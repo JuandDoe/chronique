@@ -150,6 +150,17 @@ pub struct Enquete { pub qui: Pid, pub victime: Pid, pub tueur: Pid, pub mort: E
     /// Le tueur a arrangé la scène.
     pub brouille: bool }
 
+/// Où l'on croit que se trouve un lieu, à qui on le croit, et depuis quand.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Repere { pub x: i32, pub y: i32, pub maitre: Mid, pub date: Date,
+    /// De ses propres yeux.
+    pub vu: bool }
+/// Une carte du royaume, avec ses erreurs. `main` : la maison qui l'a achetée.
+#[derive(Clone, Debug)]
+pub struct Carte { pub auteur: Pid, pub evt: Eid, pub main: Option<Mid>, pub reperes: BTreeMap<Lid, Repere>,
+    /// On y a déplacé des villages pour nuire.
+    pub expres: bool }
+
 /// Ce que quelqu'un cherche en ce moment.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum But {
@@ -774,6 +785,8 @@ pub enum Genre {
     Ennemi,
     /// Les questions qu'on pose après une mort, et les noms qu'on en tire.
     Enquete,
+    /// Les cartes, les chemins qu'on perd et ceux qu'on trouve.
+    Voyage,
     /// Les forçats, les éboulements, et ceux qui remontent.
     Mine,
     /// Les dés, les bras de fer, et ce qu'on y laisse.
@@ -916,6 +929,7 @@ pub struct Monde {
     pub rumeurs: Vec<Rumeur>,
     pub mysteres: Vec<Mystere>,
     pub enquetes: Vec<Enquete>,
+    pub cartes: Vec<Carte>,
     pub pactes: Vec<Pacte>,
     /// Les fiançailles en cours, et elles seules.
     pub promesses: Vec<Promesse>,

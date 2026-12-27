@@ -411,9 +411,12 @@ impl Monde {
         let (ga, gd) = (meneur(self, &ca, &att, da), meneur(self, &cd, &def, dd));
         let (ma, md) = (self.magie_de_guerre(&ca), self.magie_de_guerre(&cd));
         let mut p = [0i32; 2];
+        let carte = self.suivre_la_carte(if self.lieux[l].proprietaire == att[0] { def[0] } else { att[0] }, l);
+        let guide = |m: Mid| carte.as_ref().filter(|_| self.lieux[l].proprietaire != m).map_or(0, |c| c.0);
+        let guides = [guide(att[0]), guide(def[0])];
         for (i, (camp, mg, mag)) in [(&att, ga, ma), (&def, gd, md)].into_iter().enumerate() {
             let f: i32 = camp.iter().map(|&m| self.force(m)).sum::<i32>() + self.renfort(camp);
-            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { 8 } else { 0 };
+            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { 8 } else { 0 } + guides[i];
             p[i] = f * b / 100;
         }
         let att_gagne = p[0] > p[1];
@@ -427,9 +430,11 @@ impl Monde {
             (Some(x), None) | (None, Some(x)) => format!("En face {}, une armée sans chef.", dp(x)),
             _ => "Deux armées sans chef se cherchent dans la brume.".into(),
         });
+        if let Some((_, t, _)) = &carte { txt = format!("{t} {txt}"); }
         let mut ac: Vec<(Role, Pid)> = mg.into_iter().chain(mp).map(|x| (Role::Acteur, x)).collect();
         let mut causes = vec![guerre];
         causes.extend(self.guerres[g].batailles.last());
+        causes.extend(carte.map(|c| c.2));
         for (i, (q, _)) in [ma, md].into_iter().flatten().enumerate() {
             let quoi = if i == 0 { "lève la main et le ciel s'ouvre ; on reconnaîtra des hommes à leurs bagues" } else { "répond, et la terre avale les premiers rangs" };
             txt.push_str(&format!(" {} {quoi}. {} y laisse six ans de vie.", tp(q), if self.femme(q) { "Elle" } else { "Il" }));
