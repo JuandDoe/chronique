@@ -173,7 +173,8 @@ impl Monde {
         let riche = self.vivants.iter().copied().filter(|&q| self.disponible(q) && self.personnes[q].maison.is_none() && self.personnes[q].or >= 70 && self.opinion(q, p) > -25).max_by_key(|&q| (self.personnes[q].or, q)).map(Compte::de);
         let voisine = (0..self.maisons.len()).filter(|&x| x != m && self.active(x) && self.maisons[x].or >= 260 && !self.guerres.iter().any(|g| !g.finie && (g.attaque.contains(&x) && g.defense.contains(&m) || g.attaque.contains(&m) && g.defense.contains(&x))))
             .filter_map(|x| self.decideur(x).filter(|&q| q != p && self.adulte(q) && !self.joue(q) && self.opinion(q, p) > -5).map(|q| Compte { qui: q, maison: Some(x) })).max_by_key(|c| (self.opinion(c.qui, p), c.qui));
-        let Some(a) = riche.or(voisine) else { return };
+        // Il y a toujours un marchand riche quelque part : sans ce tirage, aucune maison n'en tiendrait jamais une autre.
+        let a = match (riche, voisine) { (Some(r), Some(v)) => if self.alea.pct(35) { v } else { r }, (r, v) => { let Some(a) = r.or(v) else { return }; a } };
         let somme = (self.solde(self.bourse_de(a)) * 6 / 10).min(150);
         let causes: Vec<Eid> = self.guerres.iter().filter(|g| !g.finie && (g.attaque.contains(&m) || g.defense.contains(&m))).map(|g| g.evt).take(1).collect();
         self.preter(a, Compte { qui: p, maison: Some(m) }, somme, Self::interet(somme, Gage::Parole), Gage::Parole, &causes);
