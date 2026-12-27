@@ -13,6 +13,8 @@ pub struct Foyer { pub lieu: Lid, toit: usize, pub terres: i64 }
 impl Foyer {
     /// La première cabane d'un hameau.
     pub(super) fn new(lieu: Lid) -> Foyer { Foyer { lieu, toit: 0, terres: 0 } }
+    /// La maison où quelqu'un vivait déjà.
+    pub(super) fn de(lieu: Lid, toit: usize, terres: i64) -> Foyer { Foyer { lieu, toit, terres } }
     pub(super) fn valeur(&self) -> i64 { MAISON + TERRE * self.terres }
 }
 

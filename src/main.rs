@@ -210,6 +210,8 @@ fn raconter(partie: &Path, sortie: Option<PathBuf>) {
     let r = plume.ecrire(&dossier).map_err(|e| e.to_string());
     #[cfg(feature = "sqlite")]
     let r = r.and_then(|n| base::ecrire(&b.w, &plume, &dossier.join("monde.db")).map(|_| n).map_err(|e| e.to_string()));
+    let sans = format!("[[Mes vies]] · [[Accueil]]\n\n```text\n{}\n```\n", b.sans_moi().recit);
+    let r = r.and_then(|n| std::fs::write(dossier.join("Le monde sans moi.md"), sans).map(|()| n + 1).map_err(|e| e.to_string()));
     let r = r.and_then(|n| std::fs::write(dossier.join("Mes vies.md"), vies.join("\n")).map(|()| n + 1).map_err(|e| e.to_string()))
         .and_then(|n| o.ecrire(&b.w, &dossier.join("carte.html")).map(|_| n + 1));
     match r {

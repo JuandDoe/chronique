@@ -35,9 +35,20 @@ cargo run --release -- --rendu pixel
 | `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
 | `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
 | `Q`, `Z`, Maj, Ctrl | choisir où frapper, appuyer le prochain coup, un pas en arrière, bousculer |
-| `I` | charger sur ton dos quelqu'un qui est à terre, ou le poser |
-| `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
+| `I` | charger sur ton dos quelqu'un qui est à terre, ou le poser ; sinon, ce que tu as entendu sur les morts |
+| `M`, `L`, `F1` | ta carte, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
+
+## Reprendre la vie d'un autre
+
+Au lieu d'arriver en inconnu, tu peux te réveiller dans la peau de quelqu'un qui vit déjà là, avec son toit, ses proches, ses dettes et ses ennemis. Ce n'est pas un rôle écrit d'avance : tout ce qui pèse sur lui est vraiment arrivé, et le journal dit d'où cela vient.
+
+```sh
+cargo run -- --graine 10 --destin mage
+cargo run -- --graine 10 --qui "Oriane Gaudry"
+```
+
+Les destins sont `forcat`, `ruine`, `veuf`, `mage`, `deserteur`, `orphelin` et `traque`. Un monde ne les offre pas tous : s'il en manque un, le jeu dit lesquels il a. `F9` puis `V` montre ceux du monde où tu joues, et quand tu meurs, un chiffre reprend l'une de ces vies là où en est le monde.
 
 ## Survivre
 
@@ -293,6 +304,38 @@ Tu tiens un village et tu as soixante pièces. Dans ta grande salle, tu peux app
 - **La guerre** : soixante pièces au coffre, et une maison qui touche la tienne. Tu mènes les batailles si tu y vas, elles se livrent sans toi sinon. Un drap blanc arrête tout, si ceux d'en face en ont assez.
 - **Le Haut-Siège** : on peut lui faire la guerre d'où qu'on soit. Celui qui s'y assoit lève un impôt sur toutes les maisons ou annonce un tournoi, une fois par an.
 - **Après toi** : la maison va à son héritier, et tu continues avec lui. Si un cousin lui a volé la place, tu continues avec le cousin.
+
+## Ta carte
+
+`M` déroule un parchemin. Le premier jour, il n'y a dessus que le village où tu es, et ce que disent les poteaux à la sortie : un nom, une direction, pas la distance. Ce que tu as vu est à l'encre et au bon endroit. Le reste est au crayon, avec un point d'interrogation.
+
+Demande à quelqu'un ce qu'il y a plus loin. Il te dira où il croit que c'est, et à qui il croit que c'est : plus c'est loin de chez lui, plus il se trompe, et celui qui ne t'aime pas t'enverra de l'autre côté. Un marchand laisse copier sa carte pour huit pièces. Un village que tu n'as pas revu garde la couleur de son ancien maître : la carte ne sait que ce que tu sais.
+
+Quand tu as vu cinq villages, un seigneur paie ta carte au manoir, et ses armées la suivront. Tu peux aussi la lui vendre après avoir déplacé quelques villages. Il finira par savoir qui l'a dessinée.
+
+## Hors des routes
+
+Marche jusqu'au bord de l'herbe, là où il n'y a pas de poteau : tu quittes le chemin. Entre les routes, il y a des bois, des marais, des cols et des landes, une heure de marche après l'autre. Pas de barrière, pas de péage, et peu de gens pour t'y suivre.
+
+On s'y perd. Dans les bois plus que sur la lande, la nuit et dans le brouillard plus qu'en plein jour. Personne ne te prévient : tu marches vers l'est, et tu n'y vas plus. Si l'écran dit « Quelque part », ta carte ne sait plus non plus où te mettre. Grimpe (`N`), attends le soleil, ou continue jusqu'à une route.
+
+`N` sert aussi à tendre une toile et faire un feu : on y dort, et on n'y gèle pas. Chasser et savoir se faire discret aident à garder le nord.
+
+Un coin de pays sur quatre cache quelque chose : une source, une grotte, des pierres debout, un chêne, une charrette couchée. Le premier à le voir lui donne un nom, et ce nom reste. D'autres sont passés là, et n'en sont pas revenus. Tu peux ramener ce qu'il en reste à ceux qui attendent, ou prendre la bourse. Au village, demande des nouvelles des absents : on te dira de quel côté ils sont partis.
+
+## Le monde sans toi
+
+Dans le récit de ta vie (`L`), `Tab` montre le même monde, la même graine et les mêmes années, où personne n'est arrivé ce jour-là. Qui y vit encore, qui y est mort, qui règne, à qui sont les villages, qui a épousé quelqu'un d'autre. Tant que tu ne reprends pas une vie, ceux de ce village qui vivraient encore se tiennent autour de toi.
+
+Deux choses ne se confondent pas. Les événements qui descendent de tes actes, de cause en cause, sont ton œuvre, et le jeu les compte. Le reste a changé parce qu'un seul pas décale tous les tirages qui suivent : personne n'y est pour rien. Une partie écrite avec `raconter` garde cette page dans `Le monde sans moi.md`.
+
+## Chercher qui a tué
+
+Quand quelqu'un est tué sans témoin, il reste sur place une herbe brune, un coin de drap et une chandelle. Va te tenir là pour fouiller, une seule fois, ou demande à ceux qui pleurent le mort. `I` garde tout ce que tu as entendu, mot pour mot.
+
+Un village entier peut répondre, et rien ne distingue celui qui a vu de celui qui se trompe, de celui qui en profite, ou de celui qui se tait pour son frère. Insister fait parfois changer une histoire, et fâche les autres. Dire à quelqu'un en face ce qu'on raconte peut le faire avouer ; un coupable qui n'avoue pas sait désormais que tu cherches. Chaque mois qui passe brouille les souvenirs, et au bout de deux ans il n'y a plus rien à trouver.
+
+Le nom que tu donnes aux proches les met en marche, juste ou non. Le jeu ne te dira pas si tu avais raison. Et si c'est toi le tueur, on viendra te poser les mêmes questions.
 
 ## Vieillir
 

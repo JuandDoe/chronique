@@ -6,13 +6,16 @@ mod betes;
 mod carte;
 mod ciel;
 mod commandes;
+mod enquete;
 mod feu;
 mod foire;
 mod guilde;
+mod lointain;
 mod mer;
 mod murs;
 mod tir;
 mod verre;
+mod ombres;
 mod panneaux;
 mod peinture;
 mod pixel;
@@ -40,6 +43,8 @@ Sans option, reprend la dernière partie jouée, ou en commence une.
   --nouvelle   recommence, sans toucher à l'ancienne partie
   --annees N   ce que le monde a vécu avant ton arrivée (défaut : 50)
   --lieu NOM   où tu arrives (défaut : le lieu le plus peuplé)
+  --destin D   reprend une vie déjà commencée : forcat, ruine, veuf, mage, deserteur, orphelin, traque
+  --qui NOM    reprend la vie de cette personne-là
   --reprendre F  reprend cette partie-là
   --exporter F   copie la partie dans ce fichier, puis quitte
   --importer F   ajoute cette partie aux tiennes, et la reprend
@@ -51,7 +56,8 @@ Sans option, reprend la dernière partie jouée, ou en commence une.
   --mois N     avec --photo, le mois de l'image (défaut : 1, janvier)";
 
 #[derive(Default)]
-struct Options { graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
+struct Options { destin: Option<String>, qui: Option<String>,
+    graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
     mois: Option<u64>, pixel: bool }
 
 fn options() -> Result<Options, String> {
@@ -72,6 +78,8 @@ fn options() -> Result<Options, String> {
             "--heure" => o.heure = Some(nombre(suite()?)? % 24),
             "--mois" => o.mois = Some(nombre(suite()?)?.clamp(1, 12)),
             "--lieu" => o.lieu = Some(suite()?),
+            "--destin" => (o.destin, o.nouvelle) = (Some(suite()?), true),
+            "--qui" => (o.qui, o.nouvelle) = (Some(suite()?), true),
             "--rendu" => o.pixel = match suite()?.as_str() { "pixel" => true, "simple" => false, r => return Err(format!("Rendu inconnu : {r}. Il y a : simple, pixel.")) },
             "--apres" => o.apres = nombre(suite()?)?,
             "--photo" => o.photo = Some(suite()?),
@@ -82,7 +90,9 @@ fn options() -> Result<Options, String> {
 }
 
 #[derive(Resource)]
-struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)> }
+struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)>,
+    /// Le monde sans nous, et le mois où on l'a regardé.
+    ailleurs: Option<(i32, chronique::bulle::Ailleurs)> }
 
 #[derive(Resource)]
 struct Formes {
@@ -150,8 +160,8 @@ struct Foyer(usize);
 #[derive(Component)]
 enum Marque { Croix(usize), Barriere }
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
-#[derive(Clone, Copy)]
-enum Page { Aide, Vie(usize) }
+#[derive(Clone, Copy, PartialEq)]
+enum Page { Aide, Vie(usize), Carnet, Ailleurs }
 
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
@@ -166,14 +176,15 @@ fn main() {
     jeu.add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: "Chronique".into(), resolution: (1440, 900).into(), ..default() }), ..default() }))
         .insert_resource(ClearColor(Color::srgb(0.10, 0.12, 0.09)))
         .insert_resource(Time::<Fixed>::from_hz(TICS_PAR_SECONDE as f64))
-        .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo: o.photo.map(|f| (f, o.apres as f32)) })
+        .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo: o.photo.map(|f| (f, o.apres as f32)), ailleurs: None })
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
         .init_resource::<Relief>()
         .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller),
+        .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
+            enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);
     if o.pixel { jeu.add_plugins(pixel::Pixel); }
@@ -312,7 +323,8 @@ fn planter(
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
         c.spawn((Decor, Text2d::new(format!("Chantier : {}", quoi.nom())), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.70)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.32))));
     }
-    for &(l, bout) in &b.plan.sorties {
+    // Hors des routes, aucun poteau.
+    for &(l, bout) in b.plan.sorties.iter().filter(|_| b.hors.is_none()) {
         let l = if b.route.is_some() { l } else { b.w.etape(b.lieu, l) };
         let v = milieu(bout);
         // À côté du chemin, tourné vers l'intérieur.

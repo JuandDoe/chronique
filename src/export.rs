@@ -75,6 +75,17 @@ impl<'a> Plume<'a> {
     }
 
     /// Le nom d'une relique, avec un lien vers son histoire.
+    /// Les vies les plus lourdes à porter en ce moment, et d'où vient ce poids.
+    fn page_destins(&self) -> String {
+        let w = self.w;
+        let mut o = String::from("---\ntype: destins\n---\n# Destins\n\nCeux qui portent le plus lourd en ce moment, et d'où cela leur vient. Le jeu permet de reprendre leur vie.\n");
+        for s in w.sorts() {
+            let _ = write!(o, "\n## {}\n\n{}, {}\n", s.destin.nom(w.femme(s.qui)), self.texte(&format!("{{p:{}}}", s.qui), true), self.texte(&w.conter(s), true));
+            if let Some(e) = s.evt { let _ = write!(o, "\nCela vient de là : {} ({}).\n", self.lien_evt(e), an(w.evts[e].date)); }
+        }
+        o
+    }
+
     fn relique(&self, r: usize) -> String { let n = majuscule(&self.texte(&self.w.nom_de_relique(r), false)); format!("[[Reliques#{n}|{n}]]") }
     fn page_reliques(&self) -> String {
         let w = self.w;
@@ -337,6 +348,16 @@ impl<'a> Plume<'a> {
         }
         if !q.enfants.is_empty() { let _ = writeln!(o, "- Enfants : {}", q.enfants.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
 
+        // Ce que le monde doit à ceux dont on parle : tout ce qui descend de leurs actes.
+        if q.renom.is_some() || q.maison.is_some_and(|m| w.maisons[m].chefs.iter().any(|c| c.0 == p)) {
+            let suites = w.suites_de(&[p], q.naissance);
+            let mut v: Vec<Eid> = (0..w.evts.len()).filter(|&e| suites[e] && !w.evts[e].acteurs.iter().any(|a| a.1 == p)).collect();
+            let n = v.len();
+            v.sort_by_key(|&e| (std::cmp::Reverse(w.evts[e].poids), e));
+            if n > 0 { let _ = writeln!(o, "- Sans {} : {} n'aurai{}t pas eu lieu, dont {}", if w.femme(p) { "elle" } else { "lui" }, if n > 1 { format!("{n} événements") } else { "un événement".into() }, if n > 1 { "en" } else { "" },
+                v.iter().take(3).map(|&e| self.lien_evt(e)).collect::<Vec<_>>().join(", ")); }
+        }
+
         if q.mort.is_none() && w.adulte(p) {
             let b = match q.but {
                 But::Pouvoir => "Le pouvoir.".into(), But::Vengeance(x) => format!("Se venger {}.", self.texte(&format!("{{dp:{x}}}"), true)),
@@ -513,6 +534,8 @@ impl<'a> Plume<'a> {
             let vers = if r.entre.0 == l { r.entre.1 } else { r.entre.0 };
             let _ = writeln!(o, "À l'écart de la route {} : {} ({}).{}\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_ruine(n), true), self.lien_evt(r.evt), match r.vide { Some((d, _)) => format!(" On l'a vidé en {}.", an(d)), None => String::new() });
         }
+        for t in w.trouvailles.iter().filter(|t| w.plus_proche(t.ou) == l) { let _ = writeln!(o, "Loin des routes : {}, que {} a trouvé{} ({}).\n", t.nom, self.p(t.par), match t.quoi { Merveille::Pierres => "es", Merveille::Arbre => "", _ => "e" }, self.lien_evt(t.evt)); }
+        for x in w.perdus.iter().filter(|x| x.trouve.is_none() && w.personnes[x.qui].lieu == l) { let _ = writeln!(o, "On attend toujours {} ({}).\n", self.p(x.qui), self.lien_evt(x.evt)); }
         for (n, f) in w.friches.iter().enumerate().filter(|(_, f)| f.entre.0 == l || f.entre.1 == l) {
             let vers = if f.entre.0 == l { f.entre.1 } else { f.entre.0 };
             let _ = writeln!(o, "Sur la route {} : {} ({}). Rien n'y pousse.\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_friche(n), true), self.lien_evt(f.evt));
@@ -554,8 +577,9 @@ impl<'a> Plume<'a> {
                 Genre::Age => 22,
                 Genre::Betes => 26,
                 Genre::Fleuve => 24,
-                Genre::Ennemi => 42,
+                Genre::Ennemi | Genre::Enquete => 42,
                 Genre::Mine => 36,
+                Genre::Voyage => 26,
                 Genre::Jeu => 30,
                 Genre::Mer => 42,
                 Genre::Guilde => 36,
@@ -778,6 +802,7 @@ impl<'a> Plume<'a> {
         for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
         poser("Reliques.md".into(), self.page_reliques());
         poser("Chansons.md".into(), self.page_chansons());
+        poser("Destins.md".into(), self.page_destins());
         poser("lieux/carte.svg".into(), self.carte());
         for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c)); }
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();
@@ -854,6 +879,7 @@ impl<'a> Plume<'a> {
             c(Genre::Eveil),
             w.rumeurs.len()
         );
+        o.push_str("[[Destins|Ceux qui portent le plus lourd en ce moment]] · [[Reliques]] · [[Chansons]]\n\n");
         if !w.projets.is_empty() {
             o.push_str("## Projets en cours\n\n");
             for k in &w.projets { let _ = writeln!(o, "- {} : {}", self.p(k.qui), self.projet(k).replacen("**Projet** : ", "", 1)); }

@@ -19,7 +19,9 @@ pub struct Incendie(usize);
 pub struct Poutres(pub usize);
 
 #[derive(Resource)]
-pub struct Stock { fleche: Handle<Mesh>, sang: Vec<Handle<Mesh>>, cendre: Handle<Mesh>, eclat: Handle<Mesh>, croix: Handle<Mesh>, charrette: Handle<Mesh>, bateau: Handle<Mesh>, attelage: Handle<Mesh>, belier: Handle<Mesh>, tronc: Handle<Mesh>, echelle: Handle<Mesh>, verre: Handle<Mesh> }
+pub struct Stock {
+    ombre: Handle<Mesh>, trace: Handle<Mesh>, endroits: Vec<Handle<Mesh>>,
+    fleche: Handle<Mesh>, sang: Vec<Handle<Mesh>>, cendre: Handle<Mesh>, eclat: Handle<Mesh>, croix: Handle<Mesh>, charrette: Handle<Mesh>, bateau: Handle<Mesh>, attelage: Handle<Mesh>, belier: Handle<Mesh>, tronc: Handle<Mesh>, echelle: Handle<Mesh>, verre: Handle<Mesh> }
 
 pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
     let mut f = Glaise::default();
@@ -55,7 +57,9 @@ pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
     }
     for k in 0..3 { b.boule(Vec3::new(-0.9 + 0.8 * k as f32, 1.15, 0.0), Vec3::new(0.48, 0.32, 0.5), rvb(0xad814e)); }
     let [bateau, attelage, belier, tronc, echelle, verre] = [passages::bateau(), passages::attelage(), passages::belier(), passages::tronc(), passages::echelle(), passages::eclat()].map(|g| mailles.add(g.maille()));
-    c.insert_resource(Stock { bateau, attelage, belier, tronc, echelle, verre, fleche: mailles.add(f.maille()), sang, cendre, eclat: mailles.add(e.maille()), croix: mailles.add(x.maille()), charrette: mailles.add(b.maille()) });
+    c.insert_resource(Stock { ombre: mailles.add(passages::ombre().maille()), trace: mailles.add(passages::trace().maille()),
+        endroits: (0..6).map(|n| mailles.add(if n == 3 { decor::grand_chene() } else { passages::endroit(n).maille() })).collect(),
+        bateau, attelage, belier, tronc, echelle, verre, fleche: mailles.add(f.maille()), sang, cendre, eclat: mailles.add(e.maille()), croix: mailles.add(x.maille()), charrette: mailles.add(b.maille()) });
     for n in 0..6 { c.spawn((Incendie(n), PointLight { color: Color::srgb(1.0, 0.55, 0.25), range: 34.0, intensity: 0.0, ..default() }, Transform::default(), Visibility::Hidden)); }
 }
 
@@ -86,12 +90,17 @@ pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Que
 
 /// Double ce qui vient d'apparaître, retire ce qui n'est plus.
 pub fn doubler(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, fleches: Query<Entity, Added<tir::Trait>>, taches: Query<(Entity, &Tache), Added<Tache>>, eclats: Query<(Entity, &Transform), Added<Eclat>>, la: Query<(Entity, &Double)>, restent: Query<(), Or<(With<tir::Trait>,
-    With<Tache>, With<Eclat>, With<mer::Bateau>, With<guilde::Charrette>, With<murs::Belier>, With<murs::Tronc>, With<murs::Echelle>, With<verre::Eclat>)>>) {
+    With<Tache>, With<Eclat>, With<mer::Bateau>, With<guilde::Charrette>, With<murs::Belier>, With<murs::Tronc>, With<murs::Echelle>, With<verre::Eclat>, With<enquete::Trace>, With<ombres::Ombre>, With<lointain::Endroit>)>>,
+    traces: Query<Entity, Added<enquete::Trace>>, morts: Query<Entity, Added<ombres::Ombre>>, endroits: Query<(Entity, &lointain::Endroit), Added<lointain::Endroit>>) {
     for (e, d) in &la { if !restent.contains(d.de) { c.entity(e).despawn(); } }
     let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>| c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(a.gens.clone()), NotShadowCaster, Transform::default(), Visibility::Hidden)).id();
     for e in &fleches { poser(e, Quoi::Fleche, &s.fleche); }
+    for e in &morts { poser(e, Quoi::Pose, &s.ombre); }
+    for (e, x) in &endroits { poser(e, Quoi::Pose, &s.endroits[lointain::rang(x.0)]); }
+    let bougies: Vec<Entity> = traces.iter().map(|e| poser(e, Quoi::Pose, &s.trace)).collect();
     for (e, t) in &taches { poser(e, Quoi::Tache, if t.0 { &s.sang[e.index_u32() as usize % 4] } else { &s.cendre }); }
     let feux: Vec<Entity> = eclats.iter().map(|(e, _)| poser(e, Quoi::Eclat, &s.eclat)).collect();
+    for e in bougies { c.entity(e).with_children(|c| { c.spawn((PointLight { color: Color::srgb(1.0, 0.70, 0.38), range: 7.0, intensity: 60_000.0, ..default() }, Transform::from_xyz(0.74, 0.7, 0.32))); }); }
     for e in feux { c.entity(e).insert(PointLight { color: Color::srgb(1.0, 0.62, 0.30), range: 26.0, intensity: 0.0, ..default() }); }
 }
 

@@ -42,6 +42,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/haut_siege.rs` | charges, arbitrages, otages |
 | `src/sim/magie.rs` | le don et son prix |
 | `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/bulle/sauvage.rs`, `src/sim/sauvage.rs`, `jeu/src/lointain.rs` | hors des routes : le pays découpé en carrés (`Pan`, `nature()`, `merveille()`, calculés sans tirage), les endroits qu'on y trouve (`Trouvaille`), ceux qui s'y perdent (`Perdu`). Dans la bulle, `Bulle.hors` dit où l'on est ; `route` reste remplie avec les deux villages les plus proches, et `en_chemin()` dit si l'on est vraiment sur une route |
+| `src/bulle/destins.rs`, `src/sim/destins.rs` | reprendre la vie d'un habitant (`Destin`, `Sort`, `vie_libre()`), au départ (`Depart.qui`) ou à la mort (`Ordre::Incarner`) ; la page Destins |
 | `src/bulle/affaires.rs`, `src/sim/affaires.rs` | lettres, vengeances confiées, secrets, serments : la scène, et ce que la chronique en retient |
 | `src/bulle/bande.rs` | ceux qui nous suivent : recruter, équiper, disputes, vieux comptes, escortes |
 | `src/bulle/taches.rs`, `src/sim/compagnies.rs` | la tâche de chacun (`Emploi`) : nos compagnons, ceux qui tiennent la maison, les vivres ; les compagnies d'habitants sur les routes |
@@ -66,6 +68,9 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/commerce.rs` | les denrées, les cours, les marchands, les lettres |
 | `src/sim/petites_gens.rs` | métiers, champs, crimes, bagarres, prothèses, serments, harangues des habitants |
 | `src/bulle/coups_bas.rs`, `src/sim/coups_bas.rs` | poison, corps maquillés, innocents accusés, mensonges (`Mystere`, `Rumeur.eventee`) ; la vérité qui ressort |
+| `src/bulle/cartes.rs`, `src/sim/cartes.rs`, `jeu/src/carte.rs` | ce que chacun sait du pays (`Repere`, `de_memoire()`), les cartes qu'on dessine, vend et fausse (`Carte`, `suivre_la_carte()`). `Bulle.carte` est la nôtre : l'image ne montre qu'elle |
+| `src/bulle/ailleurs.rs`, `src/sim/suites.rs`, `jeu/src/ombres.rs` | le monde sans le joueur : la même graine revécue (`sans_moi()`), comparée (`Ecarts`), et ce qui descend de ses actes (`suites_de()`) |
+| `src/bulle/enquetes.rs`, `src/sim/enquetes.rs`, `jeu/src/enquete.rs` | qui a tué (`Enquete`, `Indice`, `Dit`) : témoins qui voient, confondent, couvrent ou mentent ; la trace sur place, le carnet (`I`). Le jeu ne dit jamais si le nom était le bon |
 | `src/bulle/hors_la_loi.rs`, `src/sim/hors_la_loi.rs` | détrousser, forcer une porte, le camp ; têtes à prix, geôles, bandes, chasseurs de primes |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
 | `src/bulle/mains.rs` | ce qui décide d'un coup en plus du hasard (`Main`) : souffle, côté, parade, coup appuyé, membre visé (`ou_frapper()`, commun avec la chronique), bousculer, porter |

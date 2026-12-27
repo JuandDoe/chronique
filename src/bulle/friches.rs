@@ -5,7 +5,7 @@ use crate::sim::friches::{ECLAT, REFERMER};
 
 impl Bulle {
     /// La terre morte de la route où l'on marche.
-    pub fn friche(&self) -> Option<usize> { let (a, b) = self.route?; self.w.friche_sur(a, b) }
+    pub fn friche(&self) -> Option<usize> { let (a, b) = self.en_chemin()?; self.w.friche_sur(a, b) }
     fn dans_le_verre(&self, i: usize) -> bool { self.plan.sol(self.case(i)) == Sol::Verre }
 
     pub(super) fn deviner_la_friche(&mut self) {

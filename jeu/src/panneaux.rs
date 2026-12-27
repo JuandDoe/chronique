@@ -4,14 +4,14 @@ use super::*;
 
 const TOUCHES: &str = "LES TOUCHES
 
-Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs.
+Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs ; le reste du bord aussi, mais sans route.
 Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
 F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   Y : l'arc au dos, ou en main.   B : panser.   E : fouiller, ou équiper un des tiens.
-Q : choisir où frapper.   Z : appuyer le prochain coup.   Maj : un pas en arrière.   Ctrl : bousculer.   I : charger un blessé sur ton dos, ou le poser.
+Q : choisir où frapper.   Z : appuyer le prochain coup.   Maj : un pas en arrière.   Ctrl : bousculer.   I : charger un blessé sur ton dos, ou le poser ; sans blessé à portée, ce que tu as entendu sur les morts.
 En plein combat, un clic droit tout près change de place sans rompre.
 K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
-N : la terre. Au bord d'une route, un hameau ou un camp ; chez toi, bâtir ou gouverner ; ailleurs, prendre.
+N : la terre. Au bord d'une route, un hameau ou un camp ; hors des routes, grimper ou camper ; chez toi, bâtir ou gouverner ; ailleurs, prendre.
 U : monter à cheval, ou en descendre. De loin, tu siffles le tien ; près de celui d'un autre, tu le voles.
 O : changer d'habit et de nom, si tu as de quoi ; encore, reprendre les tiens.
 J : le don, si tu le portes. Chaque fois, il te prend des années.
@@ -72,8 +72,14 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
             Ecrit::Menu => match (&coffre.menu, p.page) {
                 (Some(m), _) => m.clone(),
                 (_, Some(Page::Aide)) => TOUCHES.into(),
+                (_, Some(Page::Ailleurs)) => format!("{}\nTab : revenir au récit.   L : fermer", p.ailleurs.as_ref().map_or("", |a| a.1.recit.as_str())),
+                (_, Some(Page::Carnet)) => format!("{}\nI : fermer", b.carnet()),
                 // Relu quand on tourne la page, pas à chaque image.
-                (_, Some(Page::Vie(n))) if *lue != Some(n) || t.0.is_empty() => { *lue = Some(n); format!("{}\n{}L : fermer", b.recit(n), if b.vies.len() > 1 { format!("Vie {} sur {}, flèches gauche et droite.   ", n + 1, b.vies.len()) } else { String::new() }) }
+                (_, Some(Page::Vie(n))) if *lue != Some(n) || t.0.is_empty() => {
+                    *lue = Some(n);
+                    let vies = if b.vies.len() > 1 { format!("Vie {} sur {}, flèches gauche et droite.   ", n + 1, b.vies.len()) } else { String::new() };
+                    format!("{}\n{vies}Tab : le même monde, sans toi (quelques secondes).   L : fermer", b.recit(n))
+                }
                 (_, Some(Page::Vie(_))) => continue,
                 _ => String::new(),
             },
@@ -98,7 +104,7 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
                 format!("{}\n\nClic droit : aller, parler, entrer.   F1 : toutes les touches", v.join("\n"))
             }
             Ecrit::Parole if !b.w.vivant(b.moi) => format!(
-                "{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.",
+                "{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.{}",
                 b.w.nom(b.moi),
                 b.w.e(b.moi),
                 match b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()) {
@@ -107,7 +113,8 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
                         Some(q) => format!("continuer avec {}{}", b.w.nom(q), if b.w.adulte(q) { "" } else { ", quand viendront ses dix-huit ans" }),
                         None => "un autre inconnu arrive".into(),
                     },
-                }
+                },
+                b.autres_vies().iter().enumerate().map(|(i, s)| format!("\n{} : {}, {} ({})", i + 1, b.w.nom(s.qui), s.destin.nom(b.w.femme(s.qui)).to_lowercase(), b.w.lieux[b.w.personnes[s.qui].lieu].nom)).collect::<String>()
             ),
             Ecrit::Parole if b.exigence().is_some() => {
                 let x = b.exigence().unwrap();

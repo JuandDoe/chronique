@@ -136,7 +136,7 @@ impl Bulle {
 
     // ---------- Le camp ----------
 
-    pub(super) fn au_camp(&self) -> bool { self.camp.is_some_and(|k| self.route.is_some_and(|(a, b)| k.entre == (a.min(b), a.max(b)))) }
+    pub(super) fn au_camp(&self) -> bool { self.camp.is_some_and(|k| self.en_chemin().is_some_and(|(a, b)| k.entre == (a.min(b), a.max(b)))) }
     /// À chaque arrivée sur la route où l'on a planté sa tente.
     pub(super) fn dresser_le_camp(&mut self) { if self.au_camp() { self.plan.camper(); } }
     /// On est plus nombreux quand on a où se cacher.
@@ -149,6 +149,7 @@ impl Bulle {
 
     pub(super) fn choix_du_camp(&self) -> Vec<(String, i64, Offre)> {
         let (w, moi) = (&self.w, self.moi);
+        if self.hors.is_some() { return vec![("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser)]; }
         let mut v = vec![("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser), ("rester terrés un mois, le temps qu'on t'oublie".into(), 0, Offre::Terrer)];
         if w.personnes[moi].or > 0 { v.push((format!("enterrer ton or : {}", pieces(w.personnes[moi].or)), 0, Offre::Enterrer)); }
         if w.personnes[moi].cache > 0 { v.push((format!("déterrer ton or : {}", pieces(w.personnes[moi].cache)), 0, Offre::Deterrer)); }

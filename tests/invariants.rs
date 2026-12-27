@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15366495293034961723), (10, 500, 5272175418040190883), (7, 2000, 1084640170154559699)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 11816721778997842039), (10, 500, 16815646458450264137), (7, 2000, 14317048580625668367)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1046,10 +1046,113 @@ fn on_fonde_sa_maison_sans_joueur() {
     assert!(s[..6].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
 
+/// Des forçats, des ruinés, des veufs endettés : à tout moment, quelqu'un porte une vie qu'on pourrait reprendre, et l'on sait d'où elle vient.
+#[test]
+fn des_vies_attendent_quelqu_un() {
+    use chronique::sim::destins::Destin;
+    let mut s = [0; 7];
+    let mut mondes = 0;
+    for a in [50, 120, 105, 90, 130] {
+        let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+            let mut n = [0; 7];
+            let w = monde(g, a, 500);
+            let pl = chronique::export::Plume::new(&w);
+            for s in w.sorts() {
+                let t = pl.texte(&w.conter(s), false);
+                assert!(w.vie_libre(s.qui) && w.age(s.qui) >= 18 && !t.contains('{') && s.evt.is_none_or(|e| e < w.evts.len()), "graine {g} : {t}");
+                if g < 4 { eprintln!("{} : {} — {t} [{}]", s.destin.nom(w.femme(s.qui)), w.nom(s.qui), s.evt.map_or(String::new(), |e| pl.titre(e))); }
+                n[Destin::TOUS.iter().position(|&d| d == s.destin).unwrap()] += 1;
+            }
+            n
+        })).collect();
+        for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
+        mondes += 30;
+        if s.iter().all(|&n| n > 0) { break; }
+    }
+    eprintln!("forçats, ruinés, endettés, mages, déserteurs, orphelins, traqués, sur {mondes} mondes : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque un destin : {s:?}");
+}
+
+/// On frappe aux portes, on nous ment, on se trompe de nom ; et parfois les enfants d'un pendu reprennent tout depuis le début.
+#[test]
+fn on_enquete_et_l_on_se_trompe() {
+    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        let mut n = [0; 7];
+        for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Enquete) {
+            assert!(!e.texte.contains('<') && !e.causes.is_empty() && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
+            for (k, t) in [" veut savoir ", " interroge ", " ne saura pas "].iter().enumerate() { n[k] += e.titre.contains(t) as usize; }
+            if e.titre.contains(" accuse ") {
+                n[if e.texte.contains("C'est juste") { 3 } else { 4 }] += 1;
+                n[5] += w.evts.iter().any(|x| x.genre == Genre::Proces && x.causes.contains(&i)) as usize;
+                if g < 4 { let pl = chronique::export::Plume::new(w); eprintln!("{} — {}", pl.titre(i), pl.texte(&e.texte, false)); }
+            }
+            n[6] += e.titre.contains(" ne croit pas ") as usize;
+        }
+        n
+    })).collect();
+    let mut s = [0; 7];
+    for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
+    eprintln!("ouvertes, portes, vaines, justes, fausses, procès, reprises, en 6000 ans : {s:?}");
+    assert!(s.iter().all(|&n| n > 0) && s[3] > s[4] / 2, "il manque quelque chose : {s:?}");
+}
+
+/// Quelqu'un dresse une carte, une maison l'achète, une armée la suit : elle arrive avant tout le monde, ou se perd.
+#[test]
+fn des_armees_suivent_des_cartes() {
+    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        let mut n = [0; 5];
+        for (i, e) in w.evts.iter().enumerate() {
+            if e.titre.contains("dresse la carte") { n[0] += 1; }
+            if e.titre.contains("vend sa carte") {
+                n[1] += 1;
+                assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte);
+                for b in w.evts.iter().filter(|b| b.genre == Genre::Bataille && b.causes.contains(&i)) {
+                    let perdue = ["un jour trop tard", "Il n'y a pas de gué", "Deux nuits à tourner"].iter().any(|t| b.texte.contains(t));
+                    n[if perdue { 3 } else { 2 }] += 1;
+                    if g < 6 { eprintln!("{}", chronique::export::Plume::new(w).texte(&b.texte, false)); }
+                }
+            }
+        }
+        n[4] = w.vivants.iter().filter(|&&p| w.personnes[p].souvenirs.iter().any(|s| s.motif == "une carte fausse")).count();
+        for &p in w.vivants.iter().take(20) { for l in 0..w.lieux.len() { let r = w.de_memoire(p, l); assert!(r == w.de_memoire(p, l) && r.maitre < w.maisons.len() && (l != w.personnes[p].lieu || w.erreur(l, &r) == 0)); } }
+        n
+    })).collect();
+    let mut s = [0; 5];
+    for f in fils { let v = f.join().unwrap(); for i in 0..5 { s[i] += v[i]; } }
+    eprintln!("dressées, vendues, suivies, perdues, rancunes : {s:?}");
+    assert!(s[..4].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Certains coupent à travers. On y trouve des endroits, on s'y perd, et l'on en revient, ou non.
+#[test]
+fn des_gens_quittent_les_routes() {
+    let (mut lieux, mut perdus, mut trouves, mut guides, mut revenus) = (0, 0, 0, 0, 0);
+    for w in (1..=20).map(vu) {
+        verifier(w);
+        lieux += w.trouvailles.len();
+        perdus += w.perdus.len();
+        trouves += w.perdus.iter().filter(|p| p.trouve.is_some()).count();
+        for p in &w.perdus {
+            assert!(!w.vivant(p.qui));
+            if let Some(e) = p.trouve { assert!(w.evts[e].causes.contains(&p.evt)); }
+        }
+        for (k, t) in w.trouvailles.iter().enumerate() {
+            assert_eq!(w.merveille(t.ou), Some(t.quoi));
+            assert!(w.trouvailles[..k].iter().all(|x| x.nom != t.nom && x.ou != t.ou), "deux fois {}", t.nom);
+        }
+        guides += w.evts.iter().filter(|e| e.genre == Genre::Voyage && e.titre.contains(" ramène ")).count();
+        revenus += w.evts.iter().filter(|e| e.genre == Genre::Voyage && e.titre.contains(" se perd ")).count();
+    }
+    eprintln!("hors des routes : {lieux} endroits, {perdus} perdus, {trouves} retrouvés, {guides} ramenés, {revenus} rentrés seuls");
+    assert!(lieux > 60 && perdus > 10 && trouves > 5 && guides > 0 && revenus > 10);
+}
+
 /// Ce qui manque manque pour une raison, et cela se paie : les pénuries ont des causes, et des suites.
 #[test]
 fn la_matiere_vient_de_quelque_part() {
-    let mondes: Vec<&Monde> = (1..=10).map(vu).collect();
+    let mondes: Vec<&Monde> = (1..=20).map(vu).collect();
     let mut s = [0usize; 7];
     // Les bandes ferment des routes, et des villages le paient.
     let mut b = [0usize; 2];
@@ -1071,5 +1174,5 @@ fn la_matiere_vient_de_quelque_part() {
     }
     eprintln!("pénuries, avec cause, marchands bienvenus, famines, batailles et morts qui en viennent, chaînes de trois : {s:?} ; barrages, pénuries qui en viennent : {b:?}");
     assert!(b[0] > 15 && b[1] > 0, "{b:?}");
-    assert!((800..=3500).contains(&s[0]) && s[1] * 10 > s[0] * 7 && s[2] > 400 && s[3] > 5 && s[4] > 30 && s[5] > 30 && s[6] > 300, "{s:?}");
+    assert!((1600..=7000).contains(&s[0]) && s[1] * 10 > s[0] * 7 && s[2] > 800 && s[3] > 10 && s[4] > 60 && s[5] > 60 && s[6] > 600, "{s:?}");
 }

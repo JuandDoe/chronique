@@ -18,9 +18,11 @@ impl Bulle {
                 Motif::Guerre(_) => format!("Bataille {}", crate::sim::dl(l)), Motif::Emeute(_) => format!("Émeute {}", crate::sim::al(l)), Motif::Voiles(_) => format!("Le quai {}", crate::sim::dl(l)), _ => format!("Assaut contre {}", crate::sim::tl(l)) };
             return Plume::new(&self.w).texte(&t, false);
         }
+        if let Some(h) = self.hors { return self.nom_du_pays(h); }
         match self.route { None => self.w.lieux[self.lieu].nom.clone(), Some((_, vers)) => Plume::new(&self.w).texte(&format!("Route {}", crate::sim::dl(vers)), false) }
     }
     pub fn terrain(&self) -> Terrain {
+        if let Some(n) = self.pays() { return match n { Nature::Bois => Terrain::Foret, Nature::Marais => Terrain::Vallee, Nature::Col => Terrain::Montagne, Nature::Lande => Terrain::Plaine }; }
         let t = |l: Lid| self.w.lieux[l].terrain;
         match self.route { None => t(self.lieu), Some((a, b)) => if matches!(t(a), Terrain::Foret | Terrain::Montagne) { t(a) } else { t(b) } }
     }
@@ -38,7 +40,8 @@ impl Bulle {
         let ici = self.case(i);
         // Longer le bord n'est pas partir : il faut que ce soit là qu'on aille.
         let but = self.corps[i].chemin.first().copied().unwrap_or(ici);
-        let Some(&(l, _)) = self.plan.sorties.iter().find(|s| Self::au_bord(s.1, ici) && Self::au_bord(s.1, but)) else { return };
+        if self.hors.is_some() { return self.sortir_du_chemin(i, ici, but); }
+        let Some(&(l, _)) = self.plan.sorties.iter().find(|s| Self::au_bord(s.1, ici) && Self::au_bord(s.1, but)) else { return self.sortir_du_chemin(i, ici, but) };
         if self.route.is_none() && self.retenu_a_la_barriere(i) { return; }
         match self.route { None => self.prendre_la_route(l), Some((de, _)) => self.atteindre(l, l == de) }
     }
@@ -82,6 +85,8 @@ impl Bulle {
 
     /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
     pub(super) fn oublier_la_scene(&mut self) {
+        (self.hors, self.egare) = (None, None);
+        self.curiosites.clear();
         self.abandonner_le_feu();
         self.quitter_le_cercle(true);
         self.gant = None;
@@ -214,6 +219,8 @@ impl Bulle {
         self.corps.clear();
         for p in self.w.par_lieu[self.lieu].clone() { if !self.guide(p) && !self.w.dans_les_bois(p) { self.entrer(p, false); } }
         for i in 0..self.corps.len() { self.corps[i].dedans = None; self.occuper(i); self.installer(i); }
+        self.poser_les_traces();
+        self.relever_le_lieu();
     }
 
     // ---------- Ce qu'on trouve en chemin ----------

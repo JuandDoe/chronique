@@ -100,6 +100,7 @@ impl Monde {
             Affaire::Citer => ("visite_citer", Genre::Proces, format!("{} convoque {} devant le juge", tp(a), tp(b))),
             Affaire::Doleances => ("visite_doleances", Genre::Affront, format!("{} parle pour le village", tp(a))),
             Affaire::Quemander => ("visite_quemander", Genre::Dette, format!("{} demande un prêt à {}", tp(a), tp(b))),
+            Affaire::Questionner => ("visite_questionner", Genre::Enquete, format!("{} interroge {}", tp(a), tp(b))),
             Affaire::Debaucher => ("visite_debaucher", Genre::Mercenaire, format!("{} a une offre pour {}", tp(a), tp(b))),
             Affaire::Pacte => ("visite_pacte", Genre::Alliance, format!("{} vient parler à {}", tp(a), tp(b))),
             Affaire::Appel => ("visite_appel", Genre::Alliance, format!("{} rappelle à {} ce qui fut juré", tp(a), tp(b))),

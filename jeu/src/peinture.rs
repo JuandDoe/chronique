@@ -8,7 +8,7 @@ const FIN: i32 = 16;
 const TAILLE: i32 = COTE * FIN;
 type Teinte = [f32; 3];
 
-fn hachage(x: i32, y: i32) -> f32 {
+pub fn hachage(x: i32, y: i32) -> f32 {
     let mut n = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
     n = (n ^ (n >> 15)).wrapping_mul(0x2C1B_3C6D);
     n = (n ^ (n >> 12)).wrapping_mul(0x297A_2D39);
@@ -343,6 +343,11 @@ fn nature(t: &mut Toile, plan: &Plan, terrain: Terrain, neige: bool) {
                 for n in 0..5 { let a = n as f32 * 1.3 + h * 6.0; t.disque(cx + a.cos() * r * 0.4 - 0.12, cy + a.sin() * r * 0.4 - 0.14, r * 0.42, eclairer(feuille, 1.0 + k * 0.45), 0.55); }
                 if neige { t.disque(cx - 0.1, cy - 0.12, r * 0.72, [0.90, 0.93, 0.97], 0.78); t.disque(cx - 0.22, cy - 0.25, r * 0.42, [0.99, 0.99, 1.0], 0.8); }
             }
+            (Sol::Gue, 1) if plan.marais && h > 0.70 => for n in 0..5 {
+                let (px, py) = (x as f32 + hachage(x * 5 + n, y), y as f32 + hachage(y * 5 + n, x));
+                for d in 0..4 { t.disque(px + 0.03 * d as f32, py - 0.14 * d as f32, 0.075, eclairer([0.42, 0.47, 0.24], 0.7 + 0.18 * d as f32), 1.0); }
+                if n < 2 { t.disque(px + 0.13, py - 0.62, 0.10, [0.30, 0.18, 0.10], 1.0); }
+            },
             (Sol::Pieux, 0) => t.disque(cx + 0.35, cy + 0.4, 0.7, [0.0; 3], 0.4),
             (Sol::Pieux, _) => for d in [0.25, 0.75] { let (px, py) = (x as f32 + d, y as f32 + d); t.disque(px, py, 0.36, eclairer([0.42, 0.29, 0.17], 0.8 + h * 0.4), 1.0); t.disque(px - 0.08, py - 0.08, 0.16, [0.70, 0.55, 0.35], 0.9); },
             // Là où la terre a coulé, elle s'est dressée en aiguilles.

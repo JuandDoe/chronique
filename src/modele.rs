@@ -126,6 +126,57 @@ pub struct Mystere {
     pub brouille: bool,
 }
 
+/// Ce que vaut une parole. Celui qui l'entend n'en sait rien.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Dit {
+    Rien,
+    Vu,
+    /// Il croit avoir vu.
+    Confond,
+    /// Il sait, et se tait pour quelqu'un.
+    Couvre,
+    Ment,
+    /// Il sait seulement qui en voulait au mort.
+    Grief,
+    /// Un objet, une trace : cela ne ment pas, mais on peut l'avoir posé là.
+    Chose,
+}
+/// Une parole ou une trace, et qui elle accable.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Indice { pub de: Option<Pid>, pub contre: Option<Pid>, pub dit: Dit }
+/// `qui` cherche qui a tué `victime`. `evt` : le dernier pas ; `mort` : le meurtre.
+#[derive(Clone, Debug)]
+pub struct Enquete { pub qui: Pid, pub victime: Pid, pub tueur: Pid, pub mort: Eid, pub evt: Eid, pub debut: Date, pub indices: Vec<Indice>, pub nomme: Option<Pid>,
+    /// Le tueur a arrangé la scène.
+    pub brouille: bool }
+
+/// Où l'on croit que se trouve un lieu, à qui on le croit, et depuis quand.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Repere { pub x: i32, pub y: i32, pub maitre: Mid, pub date: Date,
+    /// De ses propres yeux.
+    pub vu: bool }
+/// Une carte du royaume, avec ses erreurs. `main` : la maison qui l'a achetée.
+#[derive(Clone, Debug)]
+pub struct Carte { pub auteur: Pid, pub evt: Eid, pub main: Option<Mid>, pub reperes: BTreeMap<Lid, Repere>,
+    /// On y a déplacé des villages pour nuire.
+    pub expres: bool }
+
+/// Un carré de pays, loin de tout.
+pub type Pan = (i32, i32);
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Nature { Lande, Bois, Marais, Col }
+impl Nature { pub fn nom(self) -> &'static str { match self { Nature::Lande => "la lande", Nature::Bois => "les bois", Nature::Marais => "le marais", Nature::Col => "les cols" } } }
+/// Ce que cachent les endroits où personne ne passe.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Merveille { Source, Grotte, Pierres, Arbre, Epave }
+impl Merveille { pub fn nom(self) -> &'static str { match self { Merveille::Source => "La Source", Merveille::Grotte => "La Grotte", Merveille::Pierres => "Les Pierres", Merveille::Arbre => "Le Chêne", Merveille::Epave => "La Charrette" } } }
+/// Le premier à l'avoir vue lui a laissé un nom.
+#[derive(Clone, Debug)]
+pub struct Trouvaille { pub ou: Pan, pub quoi: Merveille, pub nom: String, pub par: Pid, pub evt: Eid }
+/// Mort hors des routes. Tant qu'on ne l'a pas trouvé, les siens laissent la porte ouverte.
+#[derive(Clone, Copy, Debug)]
+pub struct Perdu { pub qui: Pid, pub ou: Pan, pub evt: Eid, pub trouve: Option<Eid> }
+
 /// Ce que quelqu'un cherche en ce moment.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum But {
@@ -229,6 +280,8 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     Doleances,
     /// Demander un prêt, et venir reprendre ce qui est dû.
     Quemander, Recouvrer,
+    /// Demander où l'on était, cette nuit-là.
+    Questionner,
     /// Des torches, la nuit, pour un mage.
     Purifier,
     /// Dire qu'en face, on paie mieux.
@@ -241,7 +294,7 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     Besogne,
     /// Proposer un pacte à une maison, ou lui rappeler celui qu'elle a juré.
     Pacte, Appel }
-impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Pacte | Affaire::Appel | Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Pacte | Affaire::Appel | Affaire::Questionner | Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -771,6 +824,10 @@ pub enum Genre {
     Fleuve,
     /// Ceux qui reviennent, et ce que cela finit par faire d'eux.
     Ennemi,
+    /// Les questions qu'on pose après une mort, et les noms qu'on en tire.
+    Enquete,
+    /// Les cartes, les chemins qu'on perd et ceux qu'on trouve.
+    Voyage,
     /// Les forçats, les éboulements, et ceux qui remontent.
     Mine,
     /// Les dés, les bras de fer, et ce qu'on y laisse.
@@ -912,6 +969,8 @@ pub struct Monde {
     pub evts: Vec<Evenement>,
     pub rumeurs: Vec<Rumeur>,
     pub mysteres: Vec<Mystere>,
+    pub enquetes: Vec<Enquete>,
+    pub cartes: Vec<Carte>,
     pub pactes: Vec<Pacte>,
     /// Les fiançailles en cours, et elles seules.
     pub promesses: Vec<Promesse>,
@@ -944,6 +1003,8 @@ pub struct Monde {
     /// Combien de meutes ce monde a connues : le numéro de la prochaine.
     pub meutes_vues: usize,
     pub ruines: Vec<Ruine>,
+    pub trouvailles: Vec<Trouvaille>,
+    pub perdus: Vec<Perdu>,
     pub reliques: Vec<Relique>,
     pub animaux: Vec<Animal>,
     pub masques: Vec<Masque>,

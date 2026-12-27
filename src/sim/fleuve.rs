@@ -200,7 +200,7 @@ impl Monde {
 
     /// Un mois de péage : ce qu'il rapporte, et ce que l'on en pense.
     fn compter_les_chaines(&mut self, l: Lid) {
-        let Some(d) = self.maitre_du_port(l) else { return };
+        let Some(d) = self.maitre_du_port(l).filter(|&d| self.vivant(d)) else { return };
         if self.peage_de(l).is_some() {
             let k = self.port(l).unwrap();
             let caisse = self.caisse_du_port(l);

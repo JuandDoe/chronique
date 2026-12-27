@@ -84,6 +84,10 @@ pub struct Plan {
     pub enceinte: Option<Enceinte>,
     /// Ce qui brille sur une terre morte.
     pub eclats: Vec<Case>,
+    /// Hors des routes : ce qu'il y a à trouver, et où l'on est tombé.
+    pub curieux: Option<Case>,
+    pub restes: Option<Case>,
+    pub marais: bool,
     /// Quand un fleuve coupe le plan : ce qu'on atteint à pied. On ne bâtit pas ailleurs.
     rive: Vec<bool>,
 }
@@ -199,7 +203,10 @@ impl Plan {
         (dedans, dehors)
     }
 
-    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, enceinte: None, eclats: vec![], rive: vec![] } }
+    fn nu(place: Zone) -> Plan {
+        Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize],
+            batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, enceinte: None, eclats: vec![], curieux: None, restes: None, marais: false, rive: vec![] }
+    }
 
     /// Les grands chemins, du milieu jusqu'aux bords.
     fn mener_aux_voisins(&mut self, w: &Monde, l: Lid) {
@@ -368,6 +375,62 @@ impl Plan {
     pub(super) fn reverdir(&mut self) {
         for s in &mut self.sols { if *s == Sol::Verre { *s = Sol::Herbe; } }
         self.eclats.clear();
+    }
+
+    /// Un pan de pays sans route ni poteau. On y entre par n'importe quel bord, et l'on en sort de même.
+    pub fn sauvage(w: &Monde, ou: Pan, de: Lid, vers: Lid) -> Plan {
+        let n = w.nature(ou);
+        let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ (ou.0 as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F) ^ (ou.1 as u64).wrapping_mul(0x1656_67B1_9E37_79F9));
+        let mut p = Plan::nu(point(CENTRE));
+        p.marais = n == Nature::Marais;
+        match n {
+            Nature::Bois => for _ in 0..2 { p.planter(&mut a, Terrain::Foret); },
+            Nature::Lande => p.planter(&mut a, Terrain::Plaine),
+            Nature::Col => {
+                // Deux barres rocheuses, et un passage entre elles.
+                let (haut, pente) = (a.i32(18, 34), a.i32(-20, 20));
+                for t in 0..COTE { for s in [-1, 1] { for e in 0..a.i32(5, 9) {
+                    let y = CENTRE.1 + s * (haut + e) + pente * (t - 60) / 60 + a.i32(-1, 1);
+                    if a.pct(82) && t % 23 > 2 { p.poser((t, y), Sol::Rocher); }
+                } } }
+                for _ in 0..2 { p.planter(&mut a, Terrain::Montagne); }
+            }
+            Nature::Marais => {
+                for _ in 0..34 {
+                    let (c, r) = ((a.i32(0, COTE - 1), a.i32(0, COTE - 1)), a.i32(3, 8));
+                    for k in point(c).large(r).cases() {
+                        let d = carre(k, c) + a.i32(-3, 3);
+                        if d <= (r - 3) * (r - 3) && r > 4 { p.poser(k, Sol::Eau); } else if d <= r * r && p.sol(k) == Sol::Herbe { p.poser(k, Sol::Gue); }
+                    }
+                }
+                p.planter(&mut a, Terrain::Vallee);
+            }
+        }
+        for c in point(CENTRE).large(4).cases() { p.poser(c, Sol::Herbe); }
+        let vu = p.atteint(CENTRE);
+        let joint = |c: Case| vu[(c.1 * COTE + c.0) as usize];
+        // Ce qu'il y a à voir est à l'écart du milieu, dans une clairière.
+        let mut coins = vec![];
+        for _ in 0..400 {
+            let c = (a.i32(12, COTE - 13), a.i32(12, COTE - 13));
+            if coins.len() < 2 && eloignement(c, CENTRE) > 16 && joint(c) && p.sol(c) == Sol::Herbe && coins.iter().all(|&k| eloignement(k, c) > 18) { coins.push(c); }
+        }
+        for &c in &coins { for k in point(c).large(3).cases() { if !matches!(p.sol(k), Sol::Herbe) { p.poser(k, Sol::Herbe); } } }
+        (p.curieux, p.restes) = (coins.first().copied(), coins.get(1).copied());
+        // Ceux qui s'en vont s'en vont par le bord le plus proche de chez eux.
+        let (x, y) = crate::sim::sauvage::centre(ou);
+        for l in [de, vers] {
+            let (dx, dy) = (w.lieux[l].x - x, w.lieux[l].y - y);
+            let bord = |k: i32| if dx.abs() >= dy.abs() { (if dx > 0 { COTE - 1 } else { 0 }, k) } else { (k, if dy > 0 { COTE - 1 } else { 0 }) };
+            let c = (0..COTE).map(bord).filter(|&c| joint(c) && p.sorties.iter().all(|s| s.1 != c)).min_by_key(|&c| (carre(c, CENTRE), c)).unwrap_or(CENTRE);
+            p.sorties.push((l, c));
+        }
+        p
+    }
+    /// La case la plus proche d'où l'on peut aller partout, sans être déjà au bord.
+    pub(super) fn entree(&self, c: Case) -> Case {
+        let vu = self.atteint(self.sorties.first().map_or(CENTRE, |s| s.1));
+        (0..COTE * COTE).map(|k| (k % COTE, k / COTE)).filter(|&k| vu[(k.1 * COTE + k.0) as usize] && self.dans(k).is_none() && (4..COTE - 4).contains(&k.0) && (4..COTE - 4).contains(&k.1)).min_by_key(|&k| (carre(k, c), k)).unwrap_or(CENTRE)
     }
 
     fn grand_chemin(w: &Monde, de: Lid, vers: Lid) -> Plan {

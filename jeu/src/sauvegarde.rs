@@ -2,7 +2,7 @@
 
 use crate::{Options, Partie as Jeu};
 use bevy::prelude::*;
-use chronique::{bulle::{partie::*, Bulle}, modele::Monde};
+use chronique::{bulle::{partie::*, Bulle}, export::Plume, modele::Monde, sim::destins::Destin};
 use std::{path::{Path, PathBuf}, sync::Mutex};
 
 /// Secondes entre deux sauvegardes automatiques.
@@ -20,6 +20,8 @@ pub struct Coffre {
     avis: Option<(String, f32)>,
     pub menu: Option<String>,
     choix: Vec<PathBuf>,
+    /// Les vies à reprendre, quand le menu les montre : le nom, et ce qu'on en dit.
+    vies: Vec<(String, String)>,
     /// La touche qui ferme le menu ne doit rien faire d'autre.
     pub vient_de_fermer: bool,
 }
@@ -38,24 +40,40 @@ fn lieu_de(w: &Monde, nom: &Option<String>) -> Result<usize, String> {
     }
 }
 
+/// La vie que demandent `--qui` ou `--destin`.
+fn vie_de(w: &Monde, o: &Options) -> Result<Option<usize>, String> {
+    if let Some(n) = &o.qui {
+        let v: Vec<usize> = w.vivants.iter().copied().filter(|&p| w.nom(p).to_lowercase() == n.to_lowercase()).collect();
+        if v.is_empty() { return Err(format!("Personne de vivant ne s'appelle « {n} » à ce moment-là.")); }
+        return v.into_iter().find(|&p| w.vie_libre(p)).map(Some).ok_or_else(|| format!("La vie de {n} n'est pas à prendre : trop jeune, en route, malade, ou tenue par quelqu'un."));
+    }
+    let Some(d) = &o.destin else { return Ok(None) };
+    let destin = Destin::TOUS.into_iter().find(|x| x.cle() == d).ok_or_else(|| format!("Destin inconnu : {d}. Il y a : {}.", Destin::TOUS.map(|x| x.cle()).join(", ")))?;
+    w.sort(destin).map(|s| Some(s.qui)).ok_or_else(|| {
+        let la = w.sorts().iter().map(|s| s.destin.cle()).collect::<Vec<_>>().join(", ");
+        format!("Personne ne porte ce destin-là dans ce monde. {}", if la.is_empty() { "Essaie une autre graine.".into() } else { format!("Il y a : {la}.") })
+    })
+}
+
 fn progres(jours: u64) { if jours.is_multiple_of(50) { eprintln!("  {jours} journées rejouées…"); } }
 
 pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     let dossier = o.parties.clone().unwrap_or_else(dossier_habituel);
     let auto = !o.sans_auto && !dossier.join("sans-auto").exists();
-    let coffre = |partie| Coffre { dossier: dossier.clone(), partie, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vient_de_fermer: false };
+    let coffre = |partie| Coffre { dossier: dossier.clone(), partie, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vies: vec![], vient_de_fermer: false };
     // Sans précision, le monde 1 après cinquante ans.
     let depart = || -> Result<Depart, String> {
         let (graine, annees) = (o.graine.unwrap_or(1), o.annees.unwrap_or(50));
-        Ok(Depart { graine, annees, lieu: lieu_de(&Depart::monde(graine, annees), &o.lieu)? })
+        let w = Depart::monde(graine, annees);
+        let qui = vie_de(&w, o)?;
+        Ok(Depart { graine, annees, lieu: qui.map_or_else(|| lieu_de(&w, &o.lieu), |q| Ok(w.personnes[q].lieu))?, qui })
     };
     let patienter = |b: &mut Bulle| if let Some(h) = o.heure { while b.heure().0 != h { b.tic(); } };
     // Une image de démonstration ne laisse pas de partie derrière elle.
     if o.photo.is_some() && o.reprendre.is_none() {
         let mut w = Depart::monde(o.graine.unwrap_or(1), o.annees.unwrap_or(50));
         w.avancer(o.mois.unwrap_or(1).saturating_sub(1) as i32);
-        let lieu = lieu_de(&w, &o.lieu)?;
-        let mut b = Bulle::new(w, lieu);
+        let mut b = match vie_de(&w, o)? { Some(q) => Bulle::dans_la_peau(w, q), None => { let l = lieu_de(&w, &o.lieu)?; Bulle::new(w, l) } };
         patienter(&mut b);
         return Ok((b, coffre(None)));
     }
@@ -108,9 +126,22 @@ impl Coffre {
         let mut t = String::from("PARTIES\n\n");
         self.choix = v.into_iter().map(|x| x.0).take(9).collect();
         for (i, f) in self.choix.iter().enumerate() { t += &format!("{} : {}{}\n", i + 1, nom(f), if Some(f) == ici.as_ref() { "   (en cours)" } else { "" }); }
-        t += &format!("\nN : nouvelle partie, dans le même monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
+        t += &format!("\nN : nouvelle partie, dans le même monde\nV : reprendre la vie de quelqu'un de ce monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
         t += &format!("Pour importer une partie, dépose son fichier .{EXTENSION} dans\n{}", self.dossier.display());
         if let Some((a, _)) = &self.avis { t += &format!("\n\n{a}"); }
+        self.vies.clear();
+        self.menu = Some(t);
+    }
+
+    /// Ceux dont on peut reprendre la vie, au jour où commence la partie.
+    fn ecrire_vies(&mut self) {
+        let Some(d) = self.partie.as_ref().map(|p| &p.depart) else { return };
+        let w = Depart::monde(d.graine, d.annees);
+        let pl = Plume::new(&w);
+        let mut t = String::from("LA VIE D'UN AUTRE\n\n");
+        self.vies = w.sorts().into_iter().map(|s| (w.nom(s.qui), format!("{}, {}\n{}", w.nom(s.qui), s.destin.nom(w.femme(s.qui)).to_lowercase(), pl.texte(&w.conter(s), false)))).collect();
+        for (i, (_, v)) in self.vies.iter().enumerate() { t += &format!("{} : {v}\n\n", i + 1); }
+        t += if self.vies.is_empty() { "Personne, dans ce monde, n'a une vie à céder.\n\nÉchap : revenir au jeu" } else { "Un chiffre commence une nouvelle partie.\nÉchap : revenir au jeu" };
         self.menu = Some(t);
     }
 }
@@ -141,9 +172,12 @@ pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, t: Res<ButtonInput<KeyCode>>,
     if c.menu.is_none() { if t.just_pressed(KeyCode::F9) { c.ecrire_menu(); } return; }
     if t.just_pressed(KeyCode::F9) || t.just_pressed(KeyCode::Escape) { c.menu = None; c.vient_de_fermer = true; return; }
     let touches = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
+    if t.just_pressed(KeyCode::KeyV) { c.ecrire_vies(); return; }
     let ici = c.partie.as_ref().unwrap();
-    let autre = touches.into_iter().position(|k| t.just_pressed(k)).and_then(|i| c.choix.get(i)).filter(|f| **f != ici.chemin).map(|f| vec!["--reprendre".to_string(), f.to_string_lossy().into_owned()]);
-    let neuve = t.just_pressed(KeyCode::KeyN).then(|| vec!["--nouvelle".to_string(), "--graine".into(), ici.depart.graine.to_string(), "--annees".into(), ici.depart.annees.to_string(), "--lieu".into(), p.b.w.lieux[ici.depart.lieu].nom.clone()]);
+    let monde = |v: [String; 2]| [vec!["--nouvelle".to_string(), "--graine".into(), ici.depart.graine.to_string(), "--annees".into(), ici.depart.annees.to_string()], v.to_vec()].concat();
+    let chiffre = touches.into_iter().position(|k| t.just_pressed(k));
+    let autre = if !c.vies.is_empty() { chiffre.and_then(|i| c.vies.get(i)).map(|v| monde(["--qui".into(), v.0.clone()])) } else { chiffre.and_then(|i| c.choix.get(i)).filter(|f| **f != ici.chemin).map(|f| vec!["--reprendre".to_string(), f.to_string_lossy().into_owned()]) };
+    let neuve = t.just_pressed(KeyCode::KeyN).then(|| monde(["--lieu".into(), p.b.w.lieux[ici.depart.lieu].nom.clone()]));
     if let Some(mut args) = autre.or(neuve) {
         if !c.auto && ici.en_retard(&p.b) { c.dire("Cette partie n'est pas sauvegardée : F5 d'abord.".into()); c.ecrire_menu(); return; }
         args.extend(["--parties".into(), c.dossier.to_string_lossy().into_owned()]);

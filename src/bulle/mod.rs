@@ -4,10 +4,12 @@
 //! qui avance chaque nuit à trois heures. Mêmes ordres aux mêmes tics, même monde.
 
 pub mod affaires;
+mod ailleurs;
 pub mod animaux;
 pub mod bande;
 pub mod bataille;
 pub mod besoins;
+mod cartes;
 pub mod betes;
 mod age;
 mod chansons;
@@ -17,7 +19,9 @@ pub mod commerce;
 pub mod coups_bas;
 pub mod defaites;
 pub mod don;
+mod destins;
 mod dettes;
+mod enquetes;
 mod ennemis;
 mod duels;
 pub mod feu;
@@ -48,6 +52,7 @@ pub mod interieur;
 pub mod pieces;
 mod route;
 mod ruines;
+pub mod sauvage;
 pub mod siege;
 mod seigneurie;
 pub mod taches;
@@ -58,6 +63,7 @@ use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
 use crate::modele::*;
 use affaires::*;
+pub use ailleurs::Ailleurs;
 use animaux::*;
 use bande::*;
 use bataille::*;
@@ -66,6 +72,7 @@ use betes::*;
 use combat::*;
 use commerce::*;
 use defaites::*;
+use enquetes::*;
 use feu::*;
 use foyer::*;
 use hors_la_loi::*;
@@ -142,6 +149,8 @@ pub enum Ordre {
     Invoquer(Option<Pid>),
     /// Après la mort : reprendre la vie d'un compagnon, ou celle d'un autre inconnu.
     Renaitre,
+    /// Une fois mort, reprendre la vie de quelqu'un d'autre.
+    Incarner(Pid),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -213,6 +222,9 @@ pub struct Bulle {
     dernier_voeu: Option<Date>,
     preches: Vec<(Pid, Date)>,
     pub depouilles: Vec<Depouille>,
+    /// Là où l'on a trouvé des morts que personne n'explique.
+    pub traces: Vec<Trace>,
+    depositions: Vec<Deposition>,
     pub betes: Vec<Bete>,
     /// Les flèches en l'air, et celles qui viennent de se planter.
     pub fleches: Vec<Fleche>,
@@ -274,6 +286,21 @@ pub struct Bulle {
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
     pub ruines_vues: std::collections::BTreeSet<Eid>,
+    /// Notre carte, et les routes qu'on y a tracées.
+    pub carte: BTreeMap<Lid, Repere>,
+    pub chemins: std::collections::BTreeSet<(Lid, Lid)>,
+    /// Hors des routes : où, ce qu'il y a là, et celui qui s'y est perdu avant nous.
+    pub hors: Option<sauvage::Hors>,
+    pub curiosites: Vec<sauvage::Curiosite>,
+    egare: Option<(u32, Pid)>,
+    /// Le pays traversé, là où l'on nous a dit d'aller voir, et ce qu'on a déjà pris.
+    pub explores: std::collections::BTreeSet<Pan>,
+    pub pistes: std::collections::BTreeSet<Pan>,
+    touches: std::collections::BTreeSet<Pan>,
+    /// Ceux qui nous ont déjà dit ce qu'ils savaient, ceux dont on a copié la carte, et quand on a vendu la nôtre.
+    renseignes: std::collections::BTreeSet<Pid>,
+    copiees: std::collections::BTreeSet<Pid>,
+    carte_vendue: Option<Date>,
     hantee: Option<u32>,
     /// Les terres mortes déjà vues, la scène où l'on a posé le pied sur l'une d'elles, et le dernier murmure entendu.
     pub friches_vues: std::collections::BTreeSet<Eid>,
@@ -350,9 +377,17 @@ impl Bulle {
     /// Fait entrer un inconnu dans ce monde, par la première route de ce lieu.
     pub fn new(mut w: Monde, lieu: Lid) -> Bulle {
         let moi = w.incarner(lieu);
+        let mut b = Bulle::vide(w, lieu, moi);
+        b.peupler();
+        b.entrer(moi, true);
+        b.arriver_en_ville(true);
+        b
+    }
+    /// Le lieu, sans personne encore.
+    fn vide(w: Monde, lieu: Lid, moi: Pid) -> Bulle {
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle {
+        Bulle {
             w,
             lieu,
             route: None,
@@ -372,6 +407,8 @@ impl Bulle {
             dernier_voeu: None,
             preches: vec![],
             depouilles: vec![],
+            traces: vec![],
+            depositions: vec![],
             betes: vec![],
             fleches: vec![],
             carquois: BTreeMap::new(),
@@ -391,6 +428,17 @@ impl Bulle {
             approche: Approche::Parler,
             camp: None,
             ruines_vues: Default::default(),
+            carte: Default::default(),
+            chemins: Default::default(),
+            hors: None,
+            curiosites: vec![],
+            egare: None,
+            explores: Default::default(),
+            pistes: Default::default(),
+            touches: Default::default(),
+            renseignes: Default::default(),
+            copiees: Default::default(),
+            carte_vendue: None,
             hantee: None,
             friches_vues: Default::default(),
             verre: None,
@@ -446,11 +494,7 @@ impl Bulle {
             defaite: None,
             reveil: false,
             alea,
-        };
-        b.peupler();
-        b.entrer(moi, true);
-        b.arriver_en_ville(true);
-        b
+        }
     }
 
     /// Le joueur entre par la route, déjà presque au bout.
@@ -462,6 +506,24 @@ impl Bulle {
         (self.corps[i].x, self.corps[i].y) = Self::repere(moi, c);
         if !inconnu { return; }
         self.corps[i].arme = Arme::Poings;
+        self.tout_laisser();
+        let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
+        let t = Plume::new(&self.w).texte(&format!("Tu arrives {} {bourse}. Personne ne te connaît.", crate::sim::al(self.lieu)), false);
+        self.noter(t);
+    }
+
+    /// Ce que l'on avait à la vie d'avant ne suit pas.
+    fn tout_laisser(&mut self) {
+        let moi = self.moi;
+        self.depositions.clear();
+        self.carte.clear();
+        self.chemins.clear();
+        self.explores.clear();
+        self.pistes.clear();
+        self.renseignes.clear();
+        self.copiees.clear();
+        self.carte_vendue = None;
+        self.relever_le_lieu();
         (self.foyer, self.soirees) = (None, BTreeMap::new());
         self.maisonnee = Maisonnee::default();
         self.repas = BTreeMap::from([(moi, self.tic)]);
@@ -472,9 +534,6 @@ impl Bulle {
         (self.missions, self.serment, self.harangue, self.lecon) = (vec![], None, None, None);
         (self.jugement, self.echafaud, self.exils, self.pari) = (None, None, vec![], None);
         self.malle.clear();
-        let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
-        let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
-        self.noter(t);
     }
 
     pub fn heure(&self) -> (u64, u64) { let m = self.tic % JOUR * 1440 / JOUR; (m / 60, m % 60) }
@@ -485,6 +544,7 @@ impl Bulle {
     /// La seule porte d'entrée du joueur : l'ordre est noté avec son tic, puis suivi.
     pub fn ordonner(&mut self, o: Ordre) {
         self.ordres.push((self.tic, o));
+        if let Ordre::Incarner(q) = o { if self.changer_de_vie(q) { self.parole = None; } return; }
         if o == Ordre::Renaitre && !self.w.vivant(self.moi) {
             self.parole = None;
             // Un nom ne se laisse pas au premier venu, même s'il tenait bien son épée.
@@ -547,7 +607,7 @@ impl Bulle {
         self.voler_droit();
         self.vivre_en_betes();
         self.vivre_avec_les_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.fouler_le_verre(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.fouler_le_verre(); self.attendre_l_effet(); self.devant_une_trace(); self.devant_une_curiosite(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
@@ -584,6 +644,8 @@ impl Bulle {
         self.sentir_le_don(don);
         self.penser_aux_enfants();
         self.w.penser_au_joueur();
+        self.poser_les_traces();
+        self.relever_le_lieu();
         self.ruminer();
         self.enterrer();
         let miens = self.les_miens();
@@ -862,6 +924,9 @@ impl Bulle {
                     self.parler_aux_chandelles(q),
                     self.souffler(q),
                     self.faire_sentir(q),
+                    self.parler_des_morts(q),
+                    self.parler_du_pays(q),
+                    self.parler_du_chemin(q),
                     self.percer(q),
                     (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none())
                         .then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))]),

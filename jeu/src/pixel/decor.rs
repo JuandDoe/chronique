@@ -551,6 +551,9 @@ fn foyer(s: &mut Bati, plan: &Plan, n: usize, nu: bool) {
     }
 }
 
+/// Le même arbre, avec quelques siècles de plus.
+pub fn grand_chene() -> Mesh { let mut g = Glaise::default(); feuillu(&mut g, COTE / 2, COTE / 2, [rvb(0x223522), rvb(0x435d31), rvb(0x768c47)]); g.maille().scaled_by(Vec3::splat(2.3)) }
+
 fn feuillu(g: &mut Glaise, x: i32, y: i32, v: [Teinte; 3]) {
     let s = |k: i32| sort(x, y, k);
     let base = lieu(x as f32 + 0.3 + 0.4 * s(1), y as f32 + 0.3 + 0.4 * s(2));
@@ -641,6 +644,12 @@ pub fn pousser(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Vec<
                 Sol::Rocher => { let r = 0.42 + 0.25 * s(1); g.aller(lieu(fx + 0.5, fy + 0.5), Quat::from_rotation_y(s(2) * TAU)); g.fut(Vec3::ZERO, r * 1.2, r * 0.7, r * 1.1, 6, rvb(0x6a666c)); g.fut(Vec3::new(r * 0.8, 0.0, 0.3), r * 0.6, r * 0.3, r * 0.6, 5, rvb(0x7d7980));
                     g.aller(Vec3::ZERO, Quat::IDENTITY); }
                 Sol::Pieux => for d in [0.25, 0.75] { let h = 2.6 + 0.4 * sort(x, y, (d * 4.0) as i32); let b = lieu(fx + d, fy + d); g.fut(b, 0.27, 0.25, h, 6, eclairer(BOIS_CLAIR, 0.7 + 0.3 * s(3))); g.fut(b + Vec3::Y * h, 0.25, 0.01, 0.5, 6, rvb(0xa97f4b)); },
+                Sol::Gue if plan.marais && s(0) > 0.70 => for k in 0..7 {
+                    let e = sort(x * 7 + k, y, 9);
+                    let p = lieu(fx + sort(x, y, k * 3), fy + sort(x, y, k * 3 + 1));
+                    brin(&mut g, p, e * TAU, 0.05, 0.95 + 0.7 * e, rvb(0x435d31), rvb(0x9aa75a), 0.35);
+                    if k < 2 { g.fut(p + Vec3::Y * (0.85 + 0.3 * e), 0.06, 0.06, 0.26, 5, rvb(0x573826)); }
+                },
                 Sol::Ponton => {
                     for k in 0..3 { let e = lieu(fx + 0.5, fy + k as f32 / 3.0 + 0.16); g.boite(e - Vec3::Y * 0.03, Vec3::new(1.04, 0.10, 0.28), eclairer(BOIS_CLAIR, 0.75 + 0.35 * sort(x, y * 3 + k, 2))); }
                     if (x + y) % 2 == 0 { g.fut(lieu(fx + 0.1, fy + 0.1) - Vec3::Y * 1.0, 0.10, 0.10, 1.25, 5, POUTRE); }
