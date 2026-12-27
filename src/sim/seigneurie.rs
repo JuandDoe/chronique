@@ -89,6 +89,8 @@ impl Monde {
     /// L'automne d'un village qui a son seigneur : il prend, il reverse, il paie ses gardes.
     pub(super) fn lever_la_taille(&mut self, l: Lid) {
         let (m, t) = (self.lieux[l].proprietaire, self.ten(l).clone());
+        // Mort ce mois-ci : son héritier commencera l'an prochain.
+        if !self.vivant(t.maitre) { return; }
         let mut n = self.payer(Bourse::Lieu(l), Bourse::Personne(t.maitre), self.lieux[l].or * t.taille as i64 / 100);
         if t.insoumis.is_none() { n -= self.payer(Bourse::Personne(t.maitre), Bourse::Maison(m), n / PART); }
         for g in t.gardes { if self.vivant(g) { n -= self.payer(Bourse::Personne(t.maitre), Bourse::Personne(g), 3); } }

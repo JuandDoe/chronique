@@ -28,6 +28,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
     Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid), Main(Pid),
     Quai, Tribut, Cacher, Aborder, Large(Pid), Demeurer,
+    Etal(Eid), Receler(Eid), Besogne(Eid, Eid), Livraison(Eid, Eid), Payer(Eid, Pid), Projet(Eid), Partie(Eid), Grille(Eid, Pid), Moucharder(Eid), Chandelle,
     Plomb, Table(Pid), Jeter(Pid, i64, bool), Bride(Pid, bool), Toit(Pid), Dessous(Pid), Debout, Coude(Pid), Serrer(Pid, i64), Pousser(u8),
     Piocher, Etayer, Botte(bool), Comploter(Pid), Signal, Degager(Pid), Reculer, Descendre, Lime(Pid),
     Former(Pid, Matiere), Entrainer, Leguer(Pid), Escrime(Pid), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
@@ -234,7 +235,9 @@ impl Bulle {
         self.proposer(match hote { Some(q) => format!("{titre} : {}", self.w.nom(q)), None => titre.into() }, mots, v);
     }
 
-    pub(super) fn proposer(&mut self, titre: String, mots: String, v: Vec<(String, i64, Offre)>) {
+    pub(super) fn proposer(&mut self, titre: String, mots: String, mut v: Vec<(String, i64, Offre)>) {
+        // Neuf touches, pas une de plus.
+        v.truncate(9);
         self.parole = None;
         self.comptoir = Some(Comptoir { titre, mots, choix: v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect(), don: false });
     }
@@ -290,6 +293,7 @@ impl Bulle {
             Offre::Main(q) => self.tendre_la_main(q),
             Offre::Plomb | Offre::Table(_) | Offre::Jeter(..) | Offre::Bride(..) | Offre::Toit(_) | Offre::Dessous(_) | Offre::Debout | Offre::Coude(_) | Offre::Serrer(..) | Offre::Pousser(_) => self.jouer_son_or(k.offre),
             Offre::Quai | Offre::Tribut | Offre::Cacher | Offre::Aborder | Offre::Large(_) | Offre::Demeurer => self.repondre_aux_voiles(k.offre),
+            Offre::Etal(_) | Offre::Receler(_) | Offre::Besogne(..) | Offre::Livraison(..) | Offre::Payer(..) | Offre::Projet(_) | Offre::Partie(_) | Offre::Grille(..) | Offre::Moucharder(_) | Offre::Chandelle => self.trafiquer(k.offre, k.prix),
             Offre::Descendre | Offre::Lime(_) => self.descendre(k.offre),
             Offre::Piocher | Offre::Etayer | Offre::Botte(_) | Offre::Comploter(_) | Offre::Signal | Offre::Degager(_) | Offre::Reculer => self.trimer(k.offre),
             Offre::Former(..) | Offre::Entrainer | Offre::Leguer(_) | Offre::Escrime(_) => self.transmettre_ou_apprendre(k.offre, k.prix),

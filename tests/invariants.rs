@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 6163002700313372809), (10, 500, 16715563570206994749), (7, 2000, 746650877785508129)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 17361526558165577804), (10, 500, 16913061224604423572), (7, 2000, 16907965609539469899)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -902,5 +902,27 @@ fn des_voiles_remontent_le_fleuve() {
     let mut s = [0; 10];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("équipages, raids, tributs, chaînes, emmenés, revenus, noyés, rameurs, restés, guides : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On vend des chandelles, on rachète, on commande des coups, on en monte à plusieurs, et quelqu'un parle.
+#[test]
+fn la_guilde_vit_sans_joueur() {
+    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        verifier(w);
+        for x in &w.guildes {
+            assert!(x.gens.iter().all(|&p| w.adulte(p) && w.guildes.iter().filter(|y| y.gens.contains(&p)).count() == 1), "graine {g}");
+            assert!(x.commandes.iter().all(|c| !c.prise) && !x.coup.is_some_and(|c| c.attendu), "graine {g} : on attend un joueur qui n'existe pas");
+        }
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Guilde) { assert!(!e.texte.contains('<') && (!e.causes.is_empty() || e.titre.contains("vend des chandelles") || e.titre.contains("sous le comptoir")), "graine {g} : {}", e.texte); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
+        let m = |t: &str, x: &str| w.evts.iter().filter(|e| e.titre.contains(t) && e.texte.contains(x)).count();
+        [n("vend des chandelles"), n("entre dans la guilde"), n("Plus de chandelles"), n("sous le comptoir"), n("paie pour la bourse"), n("paie pour faire rosser"), n("On a payé pour"),
+            n("On guette l'impôt"), n("On parle du coffre"), n("On ira chercher"), n("est vide"), n("Une mauvaise nuit"), n("n'arrive pas"), m("n'arrive pas", "ralenti") + m("n'arrive pas", "plus nombreuses"), n("parle à l'intendant"), n("On les attendait"), n("sait qui a parlé")]
+    })).collect();
+    let mut s = [0; 17];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
+    eprintln!("guildes, entrées, finies, recels, bourses, raclées commandées, raclées, convois guettés, coffres, amis, coffres vides, nuits ratées, convois, convois passés, vendus, pièges, traîtres connus : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

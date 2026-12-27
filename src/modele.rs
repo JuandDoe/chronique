@@ -236,7 +236,9 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Rendre les coups d'il y a des années.
     Retour,
     /// Remonter le fleuve, et se servir.
-    Voiles }
+    Voiles,
+    /// Faire mal, parce qu'un autre a payé pour.
+    Besogne }
 impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
@@ -420,6 +422,21 @@ pub struct Voile { pub gens: Vec<Pid>, pub prises: Vec<Prise>, pub evt: Eid, pub
 /// Quelqu'un qu'ils ont emmené, et d'où.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Prise { pub qui: Pid, pub chez: Lid, pub evt: Eid, pub depuis: Date }
+
+/// Un receleur (le premier des `gens`) et ceux qui travaillent pour lui. `quand` : le mois où l'on repensera à un coup.
+#[derive(Clone, Debug)]
+pub struct Guilde { pub gens: Vec<Pid>, pub lieu: Lid, pub evt: Eid, pub quand: Date, pub coup: Option<Casse>, pub commandes: Vec<Commande> }
+/// Ce qu'on projette à plusieurs : l'impôt sur la route, le coffre d'un manoir, quelqu'un au cachot.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Projete { Convoi, Coffre, Ami(Pid) }
+/// `vendu` : celui qui a parlé, et où c'est écrit. `attendu` : le joueur a dit qu'il viendrait.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Casse { pub quoi: Projete, pub lieu: Lid, pub quand: Date, pub evt: Eid, pub vendu: Option<(Pid, Eid)>, pub attendu: bool }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Besogne { Bourse, Raclee }
+/// Payé d'avance. `prise` : le joueur s'en charge.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Commande { pub par: Pid, pub cible: Pid, pub quoi: Besogne, pub somme: i64, pub evt: Eid, pub quand: Date, pub jusqu: Date, pub prise: bool }
 
 /// Quelqu'un qui ne sait plus se lever de table. `gagnant` : celui qui lui a pris le dernier coup.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -699,6 +716,7 @@ pub enum Genre {
     Jeu,
     /// Les voiles, ceux qu'elles emportent et ceux qui en reviennent.
     Mer,
+    Guilde,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -889,6 +907,7 @@ pub struct Monde {
     pub galeries: Vec<Galerie>,
     pub mordus: Vec<Mordu>,
     pub voiles: Vec<Voile>,
+    pub guildes: Vec<Guilde>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

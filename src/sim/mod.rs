@@ -26,6 +26,7 @@ mod hors_la_loi;
 mod liens;
 mod magie;
 mod mercenaires;
+mod guilde;
 mod jeux;
 mod mer;
 mod mine;
@@ -48,6 +49,7 @@ pub use bataille::{Champ, Motif};
 pub use genese::creer;
 
 use crate::modele::*;
+pub(crate) use guilde::{DELATION, GRILLE, RECEL};
 pub(crate) use hors_la_loi::AFFICHE;
 pub(crate) use mine::FORCAT;
 use std::collections::BTreeSet;
@@ -174,6 +176,7 @@ impl Monde {
         self.vie_des_mines();
         self.vie_des_jeux();
         self.vie_de_la_mer();
+        self.vie_de_la_guilde();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();
@@ -205,6 +208,9 @@ impl Monde {
         let mut malades = std::mem::take(&mut self.malades);
         malades.retain(|m| self.vivant(m.qui));
         self.malades = malades;
+        let mut passeurs = std::mem::take(&mut self.passeurs);
+        passeurs.retain(|&p| self.vivant(p) && self.port(self.personnes[p].lieu).is_some());
+        self.passeurs = passeurs;
         let mut tetes = std::mem::take(&mut self.tetes);
         tetes.retain(|t| self.vivant(t.qui));
         self.tetes = tetes;

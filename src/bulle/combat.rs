@@ -513,6 +513,8 @@ impl Bulle {
     fn triompher(&mut self, i: usize, j: usize) {
         let (a, b) = (self.corps[i].qui, self.corps[j].qui);
         if self.guide(a) || self.duellistes(a, b) { return; }
+        // On l'a payé pour un coup, pas pour deux.
+        if self.affaire_de(a) == Some(Affaire::Besogne) { return; }
         if self.vient_se_servir(a, b) { return self.entreprendre(i, Tache::Fouiller(b)); }
         let w = &self.w;
         let t = w.personnes[a].traits;

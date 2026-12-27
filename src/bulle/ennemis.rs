@@ -5,6 +5,7 @@ use super::*;
 impl Bulle {
     /// Quelqu'un est tombé, de la main de l'autre. On verra cette nuit ce qu'il en pense.
     pub(super) fn retenir_la_chute(&mut self, d: Pid, g: Pid) {
+        if self.guide(g) { self.cocher_la_besogne(d); }
         if d != self.moi && g != self.moi || self.bataille.is_some() || self.duellistes(g, d) { return; }
         let Some(e) = self.querelle(g, d).map(|q| self.querelles[q].evt) else { return };
         self.chutes.retain(|c| (c.0, c.1) != (d, g));

@@ -28,6 +28,7 @@ mod foyer;
 pub mod hameau;
 pub mod mercenaires;
 pub mod metiers;
+mod guilde;
 mod jeux;
 mod mer;
 mod mine;
@@ -277,6 +278,10 @@ pub struct Bulle {
     /// Qui est tombé aujourd'hui, devant qui, et la dernière fois qu'on a tendu la main à son ennemi.
     chutes: Vec<(Pid, Pid, Eid)>,
     voiles: Option<mer::Voiles>,
+    /// Le coup de cette nuit, la scène où l'on a arrêté une charrette, et ceux qu'on a couchés contre de l'or.
+    nuit: Option<guilde::Nuit>,
+    charrette: Option<(u32, Case, (i32, i32))>,
+    couches: Vec<(Pid, Eid)>,
     tapis: Option<jeux::Tapis>,
     bras: Option<jeux::Bras>,
     des_plombes: bool,
@@ -372,6 +377,9 @@ impl Bulle {
             noye: None,
             chutes: vec![],
             voiles: None,
+            nuit: None,
+            charrette: None,
+            couches: vec![],
             tapis: None,
             bras: None,
             des_plombes: false,
@@ -501,6 +509,7 @@ impl Bulle {
         self.voyager();
         self.subir_l_assaut();
         self.guetter_les_voiles();
+        self.veiller_sur_la_nuit();
         self.se_reveiller();
         if self.captif.is_some() { self.garder_captif(); }
     }
@@ -790,6 +799,7 @@ impl Bulle {
                     self.provoquer(q),
                     self.verser(q),
                     self.vendre_une_fiole(q),
+                    self.parler_aux_chandelles(q),
                     self.souffler(q),
                     self.faire_sentir(q),
                     self.percer(q),

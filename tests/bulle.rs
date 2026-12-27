@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (16, 6619730544576553901);
+    const TEMOIN: (u32, u64) = (16, 2314440682792409123);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -3063,4 +3063,119 @@ fn des_voiles_devant_le_quai() {
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..9 { s[i] += n[i]; } }
     eprintln!("bateau vu, gardé, payer, caché, avec eux, emmené, on s'est battu, payé, à la rame : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Les chandelles, une besogne, le coffre d'un manoir, une charrette, un ami derrière une grille, et l'intendant à qui l'on dit tout.
+#[test]
+fn on_passe_la_seconde_porte() {
+    let fils: Vec<_> = (1..=16u64).map(|g| std::thread::spawn(move || {
+        let mut n = [0u32; 14];
+        for mode in 0..5 {
+            let mut w = monde(g, 60);
+            // Une guilde au complet, qui ne prépare rien encore.
+            let pret = |w: &Monde| w.guildes.iter().position(|x| x.coup.is_none() && x.gens.iter().filter(|&&p| !w.a_l_ecart(p)).count() >= 3 && !w.a_l_ecart(x.gens[0]));
+            for _ in 0..1200 { if pret(&w).is_some() { break; } w.avancer(1); }
+            let Some(k) = pret(&w) else { continue };
+            let (evt, l, chef) = (w.guildes[k].evt, w.guildes[k].lieu, w.guildes[k].gens[0]);
+            let m = w.lieux[l].proprietaire;
+            let riche = (0..w.maisons.len()).filter(|&x| x != m).max_by_key(|&x| w.maisons[x].or).unwrap();
+            w.payer(Bourse::Maison(riche), Bourse::Maison(m), 90);
+            let mut b = Bulle::new(w, l);
+            let moi = b.moi;
+            { let t = &mut b.w.personnes[moi].traits; (t.ruse, t.armes) = (90, 85); }
+            b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60);
+            // Une cible, ici, qu'on n'aime pas, et une commande sur son nom.
+            let cible = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && b.w.adulte(q) && !b.w.a_l_ecart(q) && b.w.guilde_de(q).is_none() && b.w.personnes[q].metier != Metier::Chevalier).min_by_key(|&q| (b.w.personnes[q].traits.armes, q)).unwrap();
+            let date = b.w.date;
+            if mode == 0 { b.w.guildes[k].commandes.push(Commande { par: chef, cible, quoi: Besogne::Raclee, somme: 12, evt, quand: date + 99, jusqu: date + 199, prise: false }); }
+            let dessein = |quoi, lieu| Casse { quoi, lieu, quand: date + 1, evt, vendu: None, attendu: false };
+            let siege = b.w.maisons[m].siege;
+            match mode {
+                1 | 4 => b.w.guildes[k].coup = Some(dessein(Projete::Coffre, siege)),
+                2 => b.w.guildes[k].coup = Some(dessein(Projete::Convoi, l)),
+                3 => {
+                    let p = b.w.guildes[k].gens[2];
+                    let par = b.w.decideur(m).unwrap();
+                    b.w.captifs.push(Captif { qui: p, par, brigands: false, mine: false, mois: 30, somme: 90, evt, lieu: siege, chez: l });
+                    b.w.guildes[k].coup = Some(dessein(Projete::Ami(p), siege));
+                }
+                _ => {}
+            }
+            if mode == 4 && g % 2 == 0 { let x = b.w.guildes[k].gens[1]; b.w.guildes[k].coup.as_mut().unwrap().vendu = Some((x, evt)); }
+            let debut = b.w.evts.len();
+            let mut faite = false;
+            for t in 0..JOUR * 5 {
+                if !b.w.vivant(moi) || b.moi != moi { break; }
+                if b.charrette().is_some() { n[10] = 1; }
+                if b.captif.is_some() { n[13] = 1; }
+                if t % 40 == 0 && !b.a_terre(moi) && !captif(&mut b) {
+                    let nuit = b.journal.iter().any(|j| j.1.starts_with("Une heure du matin"));
+                    if let Some(c) = b.comptoir.clone() {
+                        assert!(c.choix.len() <= 9, "graine {g} : trop de choix");
+                        let vu = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
+                        if c.titre.starts_with("Derrière les chandelles") { n[0] = 1; }
+                        let k = vu("« C'est fait. »").inspect(|_| n[3] = 1).or_else(|| vu("vider le coffre")).or_else(|| if mode == 0 { vu(" pour toi") } else { vu("être de la partie") }).or_else(|| vu("autres chandelles"));
+                        b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                    }
+                    else if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+                    else if b.corps_de(moi).unwrap().en_combat() { }
+                    else if nuit && b.route.is_none() {
+                        if let Some(v) = b.plan.premier(Usage::Manoir) {
+                            if t % 200 == 0 {
+                                if mode == 3 { let c = b.plan.batiments[v].piece.as_ref().unwrap().cellule.unwrap().grille; let c = b.plan.praticable((c.0 + 1, c.1 + 1)).unwrap(); b.ordonner(Ordre::Aller(c.0 * CASE + 50, c.1 * CASE + 50)); } else { b.ordonner(Ordre::Ouvrir(v)); }
+                            }
+                        }
+                    }
+                    else if b.assiege() { if let Some(q) = b.corps.iter().map(|c| c.qui).find(|&q| b.camp_adverse(q) == Some(true) && !b.a_terre(q)) { b.ordonner(Ordre::Attaquer(q)); } }
+                    else if b.route.is_none() && b.lieu == l && (8..20).contains(&b.heure().0) {
+                        let prise = b.w.guildes.iter().flat_map(|x| &x.commandes).any(|c| c.prise);
+                        if prise { n[1] = 1; }
+                        if prise && !faite && b.corps_de(cible).is_some() { if b.a_terre(cible) { faite = true; n[2] = 1; } else if t % 200 == 0 { b.ordonner(Ordre::Attaquer(cible)); } }
+                        else if t % 400 == 0 && b.corps_de(chef).is_some() && (mode != 0 || !prise || faite) { b.ordonner(Ordre::Parler(chef)); }
+                    }
+                }
+                b.tic();
+            }
+            let vu = |m: &str| b.journal.iter().any(|j| j.1.contains(m)) as u32;
+            n[4] |= vu("Une heure du matin"); n[5] |= vu("dans le coffre. On compte"); n[6] |= vu("L'arbre est tombé"); n[7] |= vu("Sous la paille, des sacs"); n[8] |= vu("trois tours. "); n[9] |= vu("Vous êtes en retard");
+            n[11] |= b.w.evts[debut..].iter().any(|e| e.genre == Genre::Guilde && e.acteurs.contains(&(Role::Acteur, moi))) as u32;
+            n[12] |= (b.w.prix_de_sa_tete(moi) > 0) as u32;
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe, "graine {g}");
+            for (i, e) in b.w.evts.iter().enumerate().skip(debut) { assert!(e.causes.iter().all(|&c| c < i) && !e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        }
+        n
+    })).collect();
+    let v: Vec<[u32; 14]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    let s: [u32; 14] = v.iter().fold([0; 14], |a, v| std::array::from_fn(|i| a[i] + v[i]));
+    eprintln!("étal, besogne prise, couché, livrée, nuit, coffre, arbre, charrette prise, grille, piège, charrette vue, écrit, tête, captif : {s:?} {v:?}");
+    for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
+}
+
+/// On a payé quelqu'un pour nous coucher. Autant d'or, et l'on sait qui.
+#[test]
+fn on_a_paye_pour_nous() {
+    let (mut coups, mut noms) = (0, 0);
+    for g in 1..=10 {
+        let mut w = monde(g, 60);
+        for _ in 0..900 { if !w.guildes.is_empty() { break; } w.avancer(1); }
+        if w.guildes.is_empty() { continue; }
+        let (x, l) = (w.guildes[0].clone(), w.guildes[0].lieu);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        // La commande est écrite, et quelqu'un est déjà en route.
+        let evt = b.w.evts.len() - 1;
+        let e = b.w.evts.iter().rposition(|e| e.genre == Genre::Guilde && e.titre.contains(" paie pour ")).unwrap_or(evt);
+        b.w.visites.push(Visite { qui: x.gens[1], affaire: Affaire::Besogne, evt: e });
+        for _ in 0..JOUR * 2 {
+            if !b.w.vivant(moi) { break; }
+            if b.exigence().is_some() {
+                coups += 1;
+                if g % 2 == 0 { let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 30); b.ordonner(Ordre::Payer); noms += b.journal.iter().any(|j| j.1.contains("Tu ne le tiens pas de moi")) as u32; }
+                break;
+            }
+            b.tic();
+        }
+    }
+    eprintln!("venus : {coups}, noms : {noms}");
+    assert!(coups > 0 && noms > 0);
 }

@@ -124,6 +124,7 @@ impl Bulle {
         let ecart = part[vainqueur].max(1) * 100 / part[1 - vainqueur].max(20);
         let moi = self.moi;
         let la = self.w.vivant(moi) && self.indice(moi).is_some();
+        let or = self.w.personnes[moi].or;
         self.w.finir_bataille(&champ, vainqueur, ecart, la.then_some(moi));
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
@@ -141,6 +142,7 @@ impl Bulle {
             self.corps.retain(|c| w.vivant(c.qui) && !(w.en_mer(c.qui) && c.sante.sonne == 0));
             return;
         }
+        if matches!(champ.motif, Motif::Convoi(_)) { return self.fouiller_la_charrette(gagne && la, or); }
         if !matches!(champ.motif, Motif::Guerre(_)) { self.remodeler(); return; }
         if !la { return; }
         let solde = self.w.payer(Bourse::Maison(champ.maisons[champ.mien]), Bourse::Personne(moi), if gagne { 14 } else { 5 });
@@ -156,7 +158,12 @@ impl Bulle {
         let v = if part[0] == part[1] { 1 - b.champ.mien } else { (part[1] > part[0]) as usize };
         self.w.finir_bataille(&b.champ, v, 110, None);
         if !self.w.vivant(self.moi) { return; }
-        match b.champ.motif { Motif::Guerre(_) => {} Motif::Prise(_) => return self.noter("Tu t'éloignes. Ceux qui t'ont suivi comprennent trop tard.".into()), _ => return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()) }
+        match b.champ.motif {
+            Motif::Convoi(_) => return self.noter("Tu cours entre les arbres. Derrière toi, quelqu'un appelle, puis plus personne.".into()),
+            Motif::Guerre(_) => {}
+            Motif::Prise(_) => return self.noter("Tu t'éloignes. Ceux qui t'ont suivi comprennent trop tard.".into()),
+            _ => return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()),
+        }
         let (c, m) = (&b.champ, b.champ.mien);
         let chef = self.w.decideur(c.maisons[m]).unwrap_or(self.moi);
         self.w.deserter(self.moi, c.lieu, c.evt, chef, &c.camps[m]);
@@ -185,6 +192,7 @@ impl Bulle {
             self.noter("Tu rouvres les yeux. De la fumée, des plumes d'oreiller partout, et une voile qui s'en va.".into());
             return true;
         }
+        if matches!(self.coup_de_main(), Some(Motif::Convoi(_))) { self.noter("Tu rouvres les yeux dans l'ornière. La charrette est loin.".into()); if self.alea.pct(75) { self.etre_jete_au_cachot_de(m, None); } return true; }
         if matches!(self.coup_de_main(), Some(Motif::Emeute(_))) { self.noter("Tu rouvres les yeux dans un fossé. Le village fête quelque chose.".into()); return true; }
         if self.w.active(m) && self.w.decideur(m).is_some() && self.alea.pct(65) { self.etre_jete_au_cachot_de(m, None); } else { self.noter("Tu rouvres les yeux. On t'a laissé pour mort, et on a eu presque raison.".into()); }
         true

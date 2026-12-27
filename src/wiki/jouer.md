@@ -81,6 +81,17 @@ Des seigneurs tendent une chaîne en travers de l'eau et font payer. De nuit, on
 
 À la fonte et aux pluies d'automne, le fleuve peut monter dans les rues. Une barque se retourne alors facilement, et tes ballots coulent. Quand quelqu'un crie du côté des planches, tu as quelques heures pour plonger. Personne ne t'y oblige.
 
+## Les chandelles
+
+Dans un ou deux villages du royaume, quelqu'un vend des chandelles et s'en sort trop bien. Si tu as volé, si l'on cherche ta tête ou si l'on t'aime bien, on te montre la seconde porte.
+
+- **Racheter** : une lame volée s'y vend, moins cher, mais sans question.
+- **Une besogne** : une bourse à vider, quelqu'un à coucher. On te paie quand c'est fait.
+- **Un nom** : tu paies, et quelqu'un d'autre se salit les mains. Il dit parfois de la part de qui.
+- **Un coup à plusieurs** : le coffre d'un manoir, la charrette de l'impôt, ou un ami à sortir du cachot.
+
+Quelqu'un peut vous avoir vendus à l'intendant. Toi aussi, tu peux le faire : au manoir, on paie pour savoir quelle nuit. La guilde recompte toujours ceux qui savaient.
+
 ## Les voiles
 
 Certains étés, une corne sonne au bord du fleuve. Le bateau met moins d'une minute à toucher le quai. Tu peux rassembler ceux qui tiennent debout, dire au village de payer, filer dans les bois ou leur faire signe. Une chaîne en travers du fleuve les arrête une fois sur deux, pour toi et pour tous ceux d'amont.

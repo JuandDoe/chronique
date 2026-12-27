@@ -105,6 +105,7 @@ impl Bulle {
         let jour = (l, b + 1000, (self.tic - 6 * HEURE) / JOUR);
         if self.forces.contains(&jour) { return self.noter("Il n'y a plus rien.".into()); }
         self.forces.push(jour);
+        if self.vider_a_plusieurs(b) { return; }
         let (dedans, vu): (Vec<Pid>, bool) = {
             let v: Vec<&Corps> = self.corps.iter().filter(|c| self.est_dans(c, b) && self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0).collect();
             (v.iter().map(|c| c.qui).collect(), v.iter().any(|c| c.fait != Fait::Dort))

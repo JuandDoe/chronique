@@ -154,6 +154,7 @@ impl Bulle {
         if w.maisons[m].siege == self.lieu { v.extend(self.choix_de_la_terre(m)); }
         v.extend(self.choix_du_contrat(m));
         v.extend(self.choix_du_creancier(m));
+        v.extend(self.choix_du_mouchard(m));
         for &c in w.personnes[moi].croyances.keys().rev() {
             if let Sujet::Mage { qui } = w.rumeurs[c].sujet {
                 if qui != moi && w.vivant(qui) && w.adulte(qui) && !self.guide(qui) && w.suzerain(qui) == m && v.len() < 6 && !w.deja_juge(qui, "de sorcellerie") { v.push((format!("dénoncer {} pour sorcellerie", w.nom(qui)), 0, Offre::Denoncer(qui, c))); }

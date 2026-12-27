@@ -30,6 +30,7 @@ impl Bulle {
                 Some(d) => format!("« {} attend {}. Tu les as, ou on commence par ce que tu as ? »", w.nom(d.a.qui), pieces(d.du)),
                 None => "« On m'a dit que tu devais de l'or. »".into(),
             },
+            Affaire::Besogne => "« Rien de personnel. On a payé. Mets autant sur la table, et je te dis qui. »".into(),
             Affaire::Retour => self.mots_de_l_ennemi(g.gens[0]),
             Affaire::Purifier => "« On sait ce que tu es. À genoux, et jure que c'est fini. Ou c'est nous qui finirons. »".into(),
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
@@ -107,7 +108,7 @@ impl Bulle {
         if v.affaire == Affaire::Retour { self.armer_l_ennemi(&mut gens, l, s); }
         if v.affaire == Affaire::Purifier { self.lever_la_foule(&mut gens, s); }
         let tete = self.w.prix_de_sa_tete(self.moi);
-        let somme = match v.affaire { Affaire::Justice => tete.max(20), Affaire::Prime => tete.max(5), Affaire::Venger => 25, _ => 0 };
+        let somme = match v.affaire { Affaire::Justice => tete.max(20), Affaire::Prime => tete.max(5), Affaire::Venger => 25, Affaire::Besogne => 20, _ => 0 };
         self.ouvrir(Groupe { gens, affaire: v.affaire, cible: self.moi, evt: v.evt, somme, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
     }
 
@@ -346,6 +347,7 @@ impl Bulle {
                 Affaire::Justice => format!("{nom} vient te demander des comptes."),
                 Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)),
                 Affaire::Prime => format!("{nom} vient pour ta tête."),
+                Affaire::Besogne => format!("{nom} t'attend au coin d'un mur, les manches retroussées."),
                 Affaire::Retour => format!("{nom} est revenu{}{}.", self.w.e(a), if g.gens.len() > 1 { ", et pas seul".to_string() + self.w.e(a) } else { String::new() }),
                 Affaire::Purifier => format!("{nom} et les siens t'entourent, des torches à la main."),
                 Affaire::Recouvrer => format!("{nom} vient pour l'or que tu dois."),
@@ -419,6 +421,10 @@ impl Bulle {
         }
         let vers = if g.affaire == Affaire::Justice { Bourse::Maison(self.w.lieux[self.lieu].proprietaire) } else { Bourse::Personne(a) };
         self.w.payer(Bourse::Personne(moi), vers, g.somme);
+        if g.affaire == Affaire::Besogne {
+            let par = self.w.evts[g.evt].causes.first().and_then(|&c| self.w.evts[c].acteurs.first()).map(|a| a.1);
+            if let Some(p) = par { self.noter(format!("« {}. » On remet ses manches. « Tu ne le tiens pas de moi. »", self.w.nom(p))); }
+        }
         if g.affaire == Affaire::Venger { self.w.acheter_la_paix(a, moi, g.somme, g.evt); }
         self.querelles.retain(|q| q.evt != g.evt);
         if g.affaire == Affaire::Justice { self.w.solder_sa_tete(moi, self.lieu); }
