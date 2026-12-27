@@ -2,7 +2,7 @@
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{bulle::partie::relire, export::Plume, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande, Question}, sim, vivant::Vivant};
+use chronique::{bulle::partie::relire, export::Plume, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande, Question}, sim, terminal::Terminal, vivant::Vivant};
 use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::sync::mpsc::{channel, RecvTimeoutError};
@@ -39,29 +39,33 @@ const RYTHMES: [(i32, u64, &str); 7] = [
 const MARQUANT: i32 = 38;
 
 fn erreur(m: &str) -> ! {
-    eprintln!("{m}\n\n{AIDE}");
+    let t = Terminal::detecter_erreur();
+    eprintln!("{}\n\n{AIDE}", t.erreur(m));
     exit(2)
 }
 
 fn stop(m: String) -> ! {
-    eprintln!("{m}");
+    eprintln!("{}", Terminal::detecter_erreur().erreur(&m));
     exit(1)
 }
 
 /// Joue `n` mois et annonce ce qui s'est passé de marquant.
-fn pas(v: &mut Vivant, n: i32) {
+fn pas(v: &mut Vivant, n: i32, t: &Terminal) {
     let avant = v.w.evts.len();
     if let Err(e) = v.avancer(n) { stop(format!("Écriture impossible : {e}. Relance la même commande pour reprendre.")); }
     let plume = Plume::new(&v.w);
     let marquants: Vec<Eid> = (avant..v.w.evts.len()).filter(|&e| v.w.evts[e].poids >= MARQUANT).collect();
     let tus = marquants.len().saturating_sub(12);
-    if tus > 0 { println!("  … {tus} autres événements marquants"); }
-    for &e in &marquants[tus..] { println!("  {} : {}", date_txt(v.w.evts[e].date), plume.titre(e)); }
+    if tus > 0 { println!("  {}", t.discret_italique(&format!("… {tus} autres événements marquants"))); }
+    for &e in &marquants[tus..] {
+        let evt = &v.w.evts[e];
+        println!("  {} {}  {}", t.marque_genre(evt.genre), t.date(&date_txt(evt.date)), t.titre(&plume.titre(e)));
+    }
 }
 
 fn base_a_jour(v: &Vivant) {
     #[cfg(feature = "sqlite")]
-    if let Err(e) = v.base() { eprintln!("monde.db n'a pas pu être écrite : {e}"); }
+    if let Err(e) = v.base() { eprintln!("{}", Terminal::detecter_erreur().avertissement(&format!("monde.db n'a pas pu être écrite : {e}"))); }
     #[cfg(not(feature = "sqlite"))]
     let _ = v;
 }
@@ -84,6 +88,7 @@ struct Jeu {
     r: usize,
     pause: bool,
     dernier: Instant,
+    t: Terminal,
 }
 
 impl Jeu {
@@ -91,20 +96,26 @@ impl Jeu {
         if pause == self.pause { return; }
         self.pause = pause;
         self.dernier = Instant::now();
-        if pause { base_a_jour(&self.v); println!("Pause en {}. Entrée pour reprendre.", date_txt(self.v.w.date)); } else { println!("Le temps reprend."); }
+        if pause {
+            base_a_jour(&self.v);
+            println!("{} {}. Entrée pour reprendre.", self.t.accent("Pause en"), self.t.date(&date_txt(self.v.w.date)));
+        } else {
+            println!("{}", self.t.italique("Le temps reprend."));
+        }
     }
 
     fn regler(&mut self, r: usize) {
         self.r = r.min(RYTHMES.len() - 1);
-        println!("Vitesse : {}{}.", RYTHMES[self.r].2, if self.pause { " (en pause)" } else { "" });
+        println!("{} : {}{}.", self.t.accent("Vitesse"), RYTHMES[self.r].2, if self.pause { self.t.discret(" (en pause)") } else { String::new() });
     }
 
     fn sauter(&mut self, n: i32) {
-        println!("{n} an{} passe{}…", if n > 1 { "s" } else { "" }, if n > 1 { "nt" } else { "" });
-        pas(&mut self.v, n * 12);
+        println!("{}", self.t.italique(&format!("{n} an{} passe{}…", if n > 1 { "s" } else { "" }, if n > 1 { "nt" } else { "" })));
+        let t = self.t.clone();
+        pas(&mut self.v, n * 12, &t);
         if self.pause { base_a_jour(&self.v); }
         self.dernier = Instant::now();
-        println!("Nous sommes en {}.", date_txt(self.v.w.date));
+        println!("{} {}.", self.t.accent("Nous sommes en"), self.t.date(&date_txt(self.v.w.date)));
     }
 
     /// Ce que la carte doit savoir de la boucle, en JSON.
@@ -133,15 +144,29 @@ impl Jeu {
 fn annees(s: &str) -> Option<i32> { s.parse().ok().filter(|n| (1..=1000).contains(n)) }
 
 fn vivre(dossier: &Path, graine: u64, population: Option<usize>) {
+    let t = Terminal::detecter();
     let mut v = Vivant::ouvrir(dossier, graine, population).unwrap_or_else(|e| stop(e));
-    if v.w.joues == 0 { pas(&mut v, 1); }
-    let mut j = Jeu { v, r: 2, pause: false, dernier: Instant::now() };
+    if v.w.joues == 0 { pas(&mut v, 1, &t); }
+    let mut j = Jeu { v, r: 2, pause: false, dernier: Instant::now(), t: t.clone() };
     let (tx, rx) = channel();
     let carte = match serveur::ouvrir::<Signal>(tx.clone()) {
-        Some(port) => format!("La carte en direct : http://localhost:{port}"),
-        None => "La carte en direct n'a pas pu s'ouvrir : tous ses ports sont pris.".into(),
+        Some(port) => format!("{} {}", t.accent("La carte en direct :"), t.touche(&format!("http://localhost:{port}"))),
+        None => t.avertissement("La carte en direct n'a pas pu s'ouvrir : tous ses ports sont pris."),
     };
-    println!("Le monde {graine} vit dans « {} ». Nous sommes en {}, {}.\n\n{carte}\nDans Obsidian : ouvre ce dossier, puis En direct.md.\n\n{TOUCHES}\n", dossier.display(), date_txt(j.v.w.date), RYTHMES[j.r].2);
+    let lignes = vec![
+        format!("Le monde {graine} vit dans « {} ».", t.titre(&dossier.display().to_string())),
+        format!("Nous sommes en {}, {}.", t.date(&date_txt(j.v.w.date)), RYTHMES[j.r].2),
+        String::new(),
+        carte,
+        format!("Dans Obsidian : ouvre ce dossier, puis {}.", t.titre("En direct.md")),
+        String::new(),
+        t.accent("Tape une commande, puis Entrée :"),
+        format!("{}  pause ou reprise", t.touche("(rien)")),
+        format!("{}  plus vite, moins vite", t.touche("+ ou -")),
+        format!("{} — sauter 10 ans d'un coup", t.touche("10")),
+        format!("{} — quitter ; la même commande reprendra ici", t.touche("q")),
+    ];
+    println!("{}", t.panneau(&format!("{} Monde {graine} en direct", t.symbole()), &lignes));
     std::thread::spawn(move || {
         for l in std::io::stdin().lines().map_while(Result::ok) { if tx.send(Signal::Ligne(l)).is_err() { return; } }
         let _ = tx.send(Signal::Fin);
@@ -151,7 +176,7 @@ fn vivre(dossier: &Path, graine: u64, population: Option<usize>) {
         let signal = if j.pause { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) }
             else { rx.recv_timeout((j.dernier + Duration::from_millis(ms)).saturating_duration_since(Instant::now())) };
         let ligne = match signal {
-            Err(RecvTimeoutError::Timeout) => { j.dernier = Instant::now(); pas(&mut j.v, mois); continue; }
+            Err(RecvTimeoutError::Timeout) => { j.dernier = Instant::now(); let t = j.t.clone(); pas(&mut j.v, mois, &t); continue; }
             Ok(Signal::Web(d)) => { let _ = d.reponse.send(j.repondre(d.question)); continue; }
             Ok(Signal::Ligne(l)) => l,
             Ok(Signal::Fin) | Err(RecvTimeoutError::Disconnected) => "q".into(),
@@ -162,7 +187,7 @@ fn vivre(dossier: &Path, graine: u64, population: Option<usize>) {
             "-" => j.regler(j.r.saturating_sub(1)),
             "q" => {
                 base_a_jour(&j.v);
-                println!("Arrêt en {}. La même commande reprendra ici.", date_txt(j.v.w.date));
+                println!("{} {}. La même commande reprendra ici.", j.t.accent("Arrêt en"), j.t.date(&date_txt(j.v.w.date)));
                 return;
             }
             s => match annees(s) {
@@ -175,9 +200,10 @@ fn vivre(dossier: &Path, graine: u64, population: Option<usize>) {
 
 /// Une partie jouée devient un dossier comme les autres. Le fichier de la partie n'est que lu.
 fn raconter(partie: &Path, sortie: Option<PathBuf>) {
+    let t = Terminal::detecter();
     let dossier = sortie.unwrap_or_else(|| PathBuf::from(partie.file_stem().unwrap_or(partie.as_os_str())));
     if dossier.exists() { stop(format!("« {} » existe déjà. Rien n'a été touché : choisis un autre --sortie.", dossier.display())); }
-    println!("Je rejoue la partie…");
+    println!("{}", t.italique("Je rejoue la partie…"));
     let (b, o) = relire(partie, &mut |_| ()).unwrap_or_else(|e| stop(e));
     let plume = Plume::new(&b.w);
     let vies: Vec<String> = (0..b.vies.len()).map(|v| format!("{}\n\n```text\n{}\n```\n", plume.texte(&format!("{{p:{}}}", b.vies[v].qui), true), b.recit(v))).collect();
@@ -187,7 +213,10 @@ fn raconter(partie: &Path, sortie: Option<PathBuf>) {
     let r = r.and_then(|n| std::fs::write(dossier.join("Mes vies.md"), vies.join("\n")).map(|()| n + 1).map_err(|e| e.to_string()))
         .and_then(|n| o.ecrire(&b.w, &dossier.join("carte.html")).map(|_| n + 1));
     match r {
-        Ok(n) => println!("Ton histoire jusqu'en {}, en {n} fichiers dans « {} ». Dans Obsidian : ouvre ce dossier, puis Accueil.md et Mes vies.md. La carte :\n\n  xdg-open \"{}\"", date_txt(b.w.date), dossier.display(), dossier.join("carte.html").display()),
+        Ok(n) => {
+            let phrase = format!("Ton histoire jusqu'en {}, en {} fichiers dans « {} ». Dans Obsidian : ouvre ce dossier, puis Accueil.md et Mes vies.md. La carte :", t.date(&date_txt(b.w.date)), t.titre(&n.to_string()), t.titre(&dossier.display().to_string()));
+            println!("{}\n\n  {}\n", phrase, t.touche(&format!("xdg-open \"{}\"", dossier.join("carte.html").display())));
+        }
         Err(e) => stop(format!("Écriture impossible : {e}")),
     }
 }
@@ -229,7 +258,10 @@ fn main() {
         let mois = w.cfg.annees * 12;
         o.avancer(&mut w, mois);
         let n = o.ecrire(&w, &f).unwrap_or_else(|e| stop(e));
-        println!("{} ans d'histoire dans « {} » ({:.1} Mo). Ouvre ce fichier dans ton navigateur :\n\n  xdg-open \"{}\"", w.cfg.annees, f.display(), n as f32 / 1e6, f.display());
+        let t = Terminal::detecter();
+        let taille = format!("{:.1}", n as f32 / 1e6).replace('.', ",");
+        let phrase = format!("{} ans d'histoire dans « {} » ({} Mo). Ouvre ce fichier dans ton navigateur :", t.titre(&w.cfg.annees.to_string()), t.titre(&f.display().to_string()), t.date(&taille));
+        println!("{}\n\n  {}", phrase, t.touche(&format!("xdg-open \"{}\"", f.display())));
         return;
     }
     if let Some(f) = partie { return raconter(&f, sortie); }
@@ -241,20 +273,35 @@ fn main() {
     if ecrire && dossier.exists() {
         erreur(&format!("« {} » existe déjà. Rien n'a été touché : choisis un autre --sortie.", dossier.display()));
     }
-    let t = Instant::now();
+    let t = Terminal::detecter();
+    let debut = Instant::now();
     let mut w = sim::creer(cfg);
     w.simuler();
-    println!("Monde {} : {} ans simulés en {:.2} s. {} personnes, {} événements.", w.cfg.graine, w.cfg.annees, t.elapsed().as_secs_f32(), w.personnes.len(), w.evts.len());
+    let duree = format!("{:.2}", debut.elapsed().as_secs_f32()).replace('.', ",");
+    let lignes = vec![
+        format!("{} ans simulés en {} s", t.titre(&w.cfg.annees.to_string()), t.date(&duree)),
+        format!("{} personnes · {} événements", t.titre(&w.personnes.len().to_string()), t.titre(&w.evts.len().to_string())),
+    ];
+    println!("{}", t.panneau(&format!("{} Chronique du monde n° {}", t.symbole(), w.cfg.graine), &lignes));
     let plume = Plume::new(&w);
-    for r in plume.recits(recits) { println!("\n==========\n\n{}", plume.recit_txt(&r, false)); }
+    if recits > 0 {
+        let rs = plume.recits(recits);
+        let titres = plume.titres(&rs);
+        for (i, r) in rs.iter().enumerate() {
+            print!("{}", plume.recit_console(r, &titres[i], i + 1, &t));
+        }
+    }
     if ecrire {
-        let t = Instant::now();
+        let debut = Instant::now();
         let r = plume.ecrire(&dossier).map_err(|e| e.to_string());
         #[cfg(feature = "sqlite")]
         let r = r.and_then(|n| base::ecrire(&w, &plume, &dossier.join("monde.db")).map(|_| n).map_err(|e| e.to_string()));
         match r {
-            Ok(n) => println!("{n} fichiers écrits dans « {} » en {:.1} s. Ouvre ce dossier dans Obsidian, puis Accueil.md.", dossier.display(), t.elapsed().as_secs_f32()),
-            Err(e) => { eprintln!("Écriture impossible : {e}"); exit(1) }
+            Ok(n) => {
+                let duree = format!("{:.1}", debut.elapsed().as_secs_f32()).replace('.', ",");
+                println!("{} fichiers écrits dans « {} » en {} s. Ouvre ce dossier dans Obsidian, puis Accueil.md.", t.titre(&n.to_string()), t.titre(&dossier.display().to_string()), t.date(&duree));
+            }
+            Err(e) => stop(format!("Écriture impossible : {e}")),
         }
     }
 }
