@@ -76,6 +76,9 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
         // On regarde le sol un peu à côté : les bords des chemins cessent d'être des carrés.
         let (dx, dy) = (bruit(x, y, 0.9) - 0.5, bruit(x + 77.0, y, 0.9) - 0.5);
         let sol = plan.sol(((x + dx * 1.3).clamp(0.0, COTE as f32 - 1.0) as i32, (y + dy * 1.3).clamp(0.0, COTE as f32 - 1.0) as i32));
+        // Des planches, elles, sont droites.
+        let droit = plan.sol((x as i32, y as i32));
+        let sol = if droit == Sol::Ponton || sol == Sol::Ponton { droit } else { sol };
         let grain = 0.9 + 0.2 * hachage(i, j) * 0.5 + 0.12 * (bruit(x, y, 0.35) - 0.5);
         let vert = meler(eclairer(herbe, 0.88), eclairer(herbe, 1.16), bruit(x, y, 7.0) * 0.65 + bruit(x, y, 1.6) * 0.35);
         let c = match sol {
@@ -87,24 +90,41 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
                 let pave = meler([0.50, 0.47, 0.41], [0.60, 0.56, 0.48], hachage(((x + decale) * 1.45) as i32, (y * 2.0) as i32));
                 if joint { eclairer(pave, 0.8) } else { pave }
             }
+            // De petites rides, qui vont toutes dans le même sens.
+            Sol::Eau => meler([0.13, 0.25, 0.30], [0.25, 0.40, 0.44], bruit(x, y, 5.0) * 0.6 + bruit(x * 0.5, y * 2.2, 0.9) * 0.4),
+            Sol::Gue => meler(vert, [0.40, 0.38, 0.28], 0.55 + 0.35 * bruit(x, y, 1.8)),
+            Sol::Ponton => if (x + y).fract() < 0.13 { [0.24, 0.17, 0.11] } else { meler([0.46, 0.35, 0.22], [0.57, 0.45, 0.30], hachage((x + y) as i32, 3)) },
             Sol::Champ => { let sillon = (y * std::f32::consts::TAU / 0.9).sin() * 0.5 + 0.5; meler([0.38, 0.29, 0.18], [0.66, 0.57, 0.27], sillon * (0.55 + 0.45 * bruit(x, y, 4.0))) }
             // La terre retournée, et des planches posées là.
             Sol::Chantier => if (x * 0.55).fract() < 0.16 && (y * 0.4).fract() < 0.6 { [0.62, 0.48, 0.30] } else { meler([0.40, 0.31, 0.21], [0.50, 0.40, 0.28], bruit(x, y, 1.4)) },
             _ => vert,
         };
         // La neige tient partout, un peu moins là où l'on marche.
-        let c = if !neige { c } else {
+        let c = if !neige || matches!(sol, Sol::Eau | Sol::Gue) { c } else {
             let blanc = meler([0.80, 0.84, 0.90], [0.95, 0.96, 0.98], bruit(x, y, 3.5) * 0.7 + bruit(x, y, 0.8) * 0.3);
-            meler(c, blanc, match sol { Sol::Chemin | Sol::Place | Sol::Puits => 0.12 + 0.62 * bruit(x + 31.0, y, 1.1), Sol::Champ => 0.80, Sol::Chantier => 0.55, _ => 0.90 + 0.10 * bruit(x, y, 1.7) })
+            meler(c, blanc, match sol { Sol::Chemin | Sol::Place | Sol::Puits | Sol::Ponton => 0.12 + 0.62 * bruit(x + 31.0, y, 1.1), Sol::Champ => 0.80, Sol::Chantier => 0.55, _ => 0.90 + 0.10 * bruit(x, y, 1.7) })
         };
         let c = eclairer(c, grain);
         *p = [c[0], c[1], c[2], 1.0];
     }); });
     if plan.sol(CENTRE) == Sol::Puits { puits(&mut t); }
+    if let Some((c, d)) = plan.quai { barque(&mut t, c, d); }
     for b in plan.batiments.iter().filter(|b| b.usage != Usage::Ruine) { ombre(&mut t, b); }
     for b in &plan.batiments { interieur(&mut t, plan, b, desert || b.usage == Usage::Ruine); }
     nature(&mut t, plan, terrain, neige);
     t.image()
+}
+
+/// Une barque amarrée au bout des planches, dans le sens du courant.
+fn barque(t: &mut Toile, c: (i32, i32), d: (i32, i32)) {
+    let n = ((d.0 * d.0 + d.1 * d.1) as f32).sqrt();
+    let (dx, dy) = (d.0 as f32 / n, d.1 as f32 / n);
+    let (cx, cy) = (c.0 as f32 + 0.5 + dx * 1.7, c.1 as f32 + 0.5 + dy * 1.7);
+    // La coque, plus fine aux deux bouts, puis le fond et les bancs.
+    for (grandeur, teinte) in [(1.0, [0.23, 0.15, 0.09]), (0.76, [0.45, 0.33, 0.20])] {
+        for k in -24..=24 { let u = k as f32 / 24.0; t.disque(cx - dy * u * 2.4, cy + dx * u * 2.4, 0.85 * grandeur * (1.0 - u * u * 0.85), teinte, 1.0); }
+    }
+    for u in [-0.9, 0.1, 1.0] { for k in -5..=5 { let v = k as f32 / 5.0 * 0.5; t.disque(cx - dy * u + dx * v, cy + dx * u + dy * v, 0.13, [0.62, 0.48, 0.31], 1.0); } }
 }
 
 /// Une lueur ronde qui s'éteint doucement.
@@ -255,7 +275,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte, neige: bool) {
     let couleur = match b.usage {
         Usage::Logis => meler([0.52, 0.41, 0.24], [0.62, 0.50, 0.30], hachage(b.zone.x, b.zone.y)),
         Usage::Taverne => [0.56, 0.27, 0.18], Usage::Forge => [0.31, 0.32, 0.35], Usage::Atelier => [0.44, 0.31, 0.20],
-        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
+        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Port => [0.37, 0.44, 0.42], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
     };
     let couche = l >= h;
     let f = FIN as f32;

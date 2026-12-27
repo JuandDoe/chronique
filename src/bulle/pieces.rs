@@ -79,6 +79,7 @@ impl Plan {
             }
             Usage::Grenier => { for b in 0..fond { v.extend([(0, b, Tonneau), (large - 1, b, Tonneau)]); } }
             Usage::Camp => {}
+            Usage::Port => { v.extend([(0, fond - 1, Tonneau), (1, fond - 1, Tonneau), (large - 1, fond - 1, Etabli), (loin, 0, Tonneau)]); p.service = loc(mu, fond - 2); }
             Usage::Ruine if large * fond > 60 => { v.extend([(mu, fond - 1, Coffre), (0, fond - 1, Tonneau), (large - 1, 0, Table)]); p.service = loc(mu, fond - 2); }
             Usage::Ruine => { v.push((mu, fond / 2, Tombe)); p.service = loc(mu, fond / 2 - 1); }
         }

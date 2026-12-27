@@ -256,6 +256,9 @@ function dessiner(ms) {
   const ecart = 150 * vue.z, dedans = l => ex(l.x) > -90 && ex(l.x) < W + 90 && ey(l.y) > -90 && ey(l.y) < H + 90;
   cx.textAlign = "center";
 
+  // Le fleuve, plus large vers la mer.
+  cx.lineCap = cx.lineJoin = "round";
+  (D.fleuve || []).forEach(([x, y], i, f) => { if (!i) return; cx.strokeStyle = "rgba(96,146,176,.75)"; cx.lineWidth = Math.max(1.5, (3 + 7 * i / f.length) * vue.z); cx.beginPath(); cx.moveTo(ex(f[i - 1][0]), ey(f[i - 1][1])); cx.lineTo(ex(x), ey(y)); cx.stroke(); });
   if (ecart > 55) {
     cx.strokeStyle = "rgba(240,232,214,.16)"; cx.lineWidth = 1.2; cx.setLineDash([3, 5]); cx.beginPath();
     L.forEach((l, i) => { for (const v of l.v) if (v > i) { cx.moveTo(ex(l.x), ey(l.y)); cx.lineTo(ex(L[v].x), ey(L[v].y)); } });

@@ -26,7 +26,8 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
-    Etudier(Pid, Savoir), Former(Pid, Matiere), Entrainer, Leguer(Pid), Escrime(Pid), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
+    Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid),
+    Former(Pid, Matiere), Entrainer, Leguer(Pid), Escrime(Pid), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Fiole(Option<Pid>), Verser(Pid), Maquiller(Pid), Accuser(Pid, Pid, i32), Taire, Souffler(Pid, Pid), Nommer(Pid, Pid, Pid),
     Provoquer(Pid), Croiser(Pid, bool, i64), Ramasser(Pid, bool), Decliner, Epargner(Pid), Achever(Pid), Lice, Jouter(bool), Sortir, Saluer(Pid, Eid, bool), Parier(Pid, i64),
@@ -148,6 +149,7 @@ impl Bulle {
             Usage::Logis => "Une maison",
             Usage::Ruine => "Des ruines",
             Usage::Camp => "Le camp",
+            Usage::Port => "Au bord de l'eau",
         };
         if !self.acces(b) { return self.porte_fermee(b); }
         // Au manoir, c'est le maître qui reçoit, où qu'il soit.
@@ -209,6 +211,7 @@ impl Bulle {
                 v = self.choix_du_sac();
             }
             Usage::Camp => v = self.choix_du_camp(),
+            Usage::Port => (mots, v) = self.choix_du_port(),
             Usage::Ruine => return self.devant_la_tombe(),
             Usage::Logis => {}
         }
@@ -275,6 +278,8 @@ impl Bulle {
             Offre::Sentir(q) => self.suivre_la_piste(q),
             Offre::Marche(_) | Offre::Charger(_) | Offre::Ceder(_) | Offre::Mule => self.commercer(k.offre, k.prix),
             Offre::Forcer(_) | Offre::Coffre(_) | Offre::Camper | Offre::Enterrer | Offre::Deterrer | Offre::Chasser | Offre::Terrer | Offre::Rallier(_) | Offre::Laver => self.vivre_en_marge(k.offre, k.prix),
+            Offre::Embarquer(..) | Offre::Barque | Offre::Ramer | Offre::Chaine => self.aller_sur_l_eau(k.offre, k.prix),
+            Offre::Plonger(q) => self.plonger(q),
             Offre::Former(..) | Offre::Entrainer | Offre::Leguer(_) | Offre::Escrime(_) => self.transmettre_ou_apprendre(k.offre, k.prix),
             Offre::Etudier(..) | Offre::Fabriquer(_) => self.exercer(k.offre, k.prix),
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),

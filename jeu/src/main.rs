@@ -276,6 +276,7 @@ fn planter(
             Usage::Chapelle => &chapelle,
             Usage::Manoir => "Manoir",
             Usage::Grenier => "Grenier",
+            Usage::Port => "Le passeur",
             Usage::Camp => "Ton camp",
             Usage::Logis if b.chez_nous() == Some(n) => "Chez toi",
             Usage::Logis if b.a_vendre(n) => "À vendre",

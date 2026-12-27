@@ -14,6 +14,7 @@ mod coups_bas;
 pub(crate) mod commerce;
 mod feu;
 mod fiancailles;
+pub(crate) mod fleuve;
 mod foi;
 mod genese;
 pub(crate) mod hameau;
@@ -163,6 +164,7 @@ impl Monde {
         self.vie_de_la_foi();
         self.vie_des_chansons();
         self.vie_des_vieux();
+        self.vie_du_fleuve();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

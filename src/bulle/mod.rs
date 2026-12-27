@@ -20,6 +20,7 @@ pub mod don;
 mod dettes;
 mod duels;
 pub mod feu;
+mod fleuve;
 mod masques;
 pub mod foi;
 mod foyer;
@@ -267,6 +268,8 @@ pub struct Bulle {
     pub maisonnee: Maisonnee,
     /// La dernière soirée passée avec quelqu'un.
     soirees: BTreeMap<Pid, Date>,
+    /// Celui que le courant emporte, s'il y en a un.
+    noye: Option<fleuve::Noye>,
     /// Le dernier jour où l'on a fait travailler son élève, et celui où l'on s'est laissé battre par plus vieux que soi.
     exercice: Option<Date>,
     passe: Option<Date>,
@@ -351,6 +354,7 @@ impl Bulle {
             maisonnee: Maisonnee::default(),
             passage: None,
             soirees: BTreeMap::new(),
+            noye: None,
             exercice: None,
             passe: None,
             vies: vec![],
@@ -466,7 +470,7 @@ impl Bulle {
         self.devant_le_coffre();
         self.mener_la_mule();
         self.suer();
-        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.etre_reconnu_en_exil(); self.etre_devisage(); self.avoir_froid(); self.avoir_la_fievre(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
+        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.etre_reconnu_en_exil(); self.etre_devisage(); self.avoir_froid(); self.avoir_la_fievre(); self.tenir_la_corde(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1 && !self.guide(self.corps[i].qui))).map(|i| self.corps[i].qui).collect();
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
@@ -488,6 +492,7 @@ impl Bulle {
         self.dire_qui_nous_suit();
         self.w.avancer(1);
         if self.route.is_none() && ouvrages != self.ouvrages() { self.remodeler(); }
+        self.entendre_crier();
         self.garder_sa_raison();
         self.sentir_le_don(don);
         self.w.penser_au_joueur();
@@ -597,6 +602,7 @@ impl Bulle {
         if age < 13 { return if m < 18 * 60 { (Cible::Place, Fait::Joue) } else { (logis, Fait::Mange) }; }
         // Quand la peste est là, la moitié des portes ne s'ouvrent plus.
         if self.peste() && ((p as u64 + jour).is_multiple_of(2) || m >= 1080) && !matches!(q.metier, Metier::Pretre) { return (logis, Fait::Mange); }
+        if (420..1080).contains(&m) && self.w.passeurs.contains(&p) { if let Some(b) = self.plan.premier(Usage::Port) { return (Cible::Batiment(b), Fait::Travaille); } }
         match m {
             ..420 => (Cible::Place, Fait::Flane),
             720..810 => if soir < 50 { (Cible::Place, Fait::Flane) } else { (logis, Fait::Mange) },
@@ -730,6 +736,7 @@ impl Bulle {
         self.interlocuteur = None;
         self.corps[i].chemin.clear();
         self.corps[i].cap = (dx.signum(), dy.signum());
+        if self.dans_l_eau(q) { return self.devant_l_eau(q); }
         let t = if self.corps[j].dedans.is_some() { format!("{} est à l'intérieur, et n'ouvre pas.", self.w.nom(q)) }
         else if self.sonne(j) { "Aucune réponse. À peine un souffle.".into() } else if !self.tranquille(j) { "« Pas maintenant ! »".into() } else {
             self.corps[j].cap = (-dx.signum(), -dy.signum());

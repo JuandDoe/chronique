@@ -442,6 +442,11 @@ impl<'a> Plume<'a> {
         let mut o = format!("---\ntype: lieu\nterrain: {:?}\nhabitants: {}\n---\n# {}\n\n", q.terrain, q.peuple, q.nom);
         let _ = writeln!(o, "Terre des {}. {} habitants, {} mesures de blé en réserve.{}{}\n", self.texte(&format!("{{m:{}}}", q.proprietaire), true), q.peuple, q.grenier,
             if q.mine { " On y creuse l'or." } else { "" }, if q.colere > 50 { " La colère gronde." } else { "" });
+        if let Some(k) = w.port(l) {
+            let bord = |k: Option<usize>, autre: &str| k.and_then(|k| w.fleuve.get(k)).map_or(autre.to_string(), |&v| format!("[[{}]]", w.lieux[v].nom));
+            let _ = writeln!(o, "Au bord du fleuve, entre {} et {}.{}{}\n", bord(k.checked_sub(1), "les montagnes"), bord(Some(k + 1), "la mer"),
+                w.passeur_de(l).map_or(String::new(), |p| format!(" Passeur : {}.", self.p(p))), w.peage_de(l).map_or(String::new(), |k| format!(" Une chaîne barre l'eau depuis l'an {}.", an(w.evts[k.evt].date))));
+        }
         let _ = writeln!(o, "Voisins : {}\n", q.voisins.iter().map(|&v| format!("[[{}]]", w.lieux[v].nom)).collect::<Vec<_>>().join(", "));
         if let (Some(h), Some(t)) = (&q.hameau, &q.tenure) {
             let batis: Vec<String> = crate::modele::Edifice::TOUS.iter().map(|&e| (h.compte(e), e)).filter(|x| x.0 > 0).map(|(n, e)| if n == 1 { e.nom().to_string() } else { format!("{n} {}s", e.nom().split_once(' ').unwrap().1) }).collect();
@@ -491,6 +496,7 @@ impl<'a> Plume<'a> {
                 Genre::Renom => 30,
                 Genre::Age => 22,
                 Genre::Betes => 26,
+                Genre::Fleuve => 24,
                 Genre::Ruine => 32,
                 Genre::Relique => 36,
                 Genre::Compagnie => 30,
@@ -606,6 +612,8 @@ impl<'a> Plume<'a> {
         let y0 = w.lieux.iter().map(|l| l.y).max().unwrap() + 80;
         let mut y = y0;
         let mut o = String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 XX YY\" font-family=\"Georgia, serif\"><rect width=\"XX\" height=\"YY\" fill=\"#efe6d2\"/>");
+        let trace: Vec<String> = w.trace_du_fleuve().iter().map(|(x, y)| format!("{x},{y}")).collect();
+        let _ = write!(o, "<polyline points=\"{}\" fill=\"none\" stroke=\"#8fb3c4\" stroke-width=\"9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", trace.join(" "));
         for (i, l) in w.lieux.iter().enumerate() {
             for &v in &l.voisins { if v > i { let _ = write!(o, "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#b9a988\" stroke-width=\"2\" stroke-dasharray=\"5 5\"/>", l.x, l.y, w.lieux[v].x, w.lieux[v].y); } }
         }

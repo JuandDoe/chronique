@@ -67,6 +67,14 @@ Un parent de ta victime peut mettre des années à se préparer, puis se présen
 
 Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
 
+## Le fleuve
+
+Il descend des montagnes à la mer, de village en village. Entre chez le passeur, près des planches : il t'emmène, toi et les tiens, contre quelques pièces. On va plus vite que par la route, surtout en descendant. Avec ta propre barque, tu voyages sans rien payer au passeur, et tu peux gagner ta journée en menant les gens d'une rive à l'autre.
+
+Des seigneurs tendent une chaîne en travers de l'eau et font payer. De nuit, on peut se glisser dessous, mieux à deux qu'à six ; pris, tu paies quatre fois, ou ta tête est mise à prix. Là où des brigands tiennent la route, ils tirent aussi les barques vers la berge. Si tu tiens un village au bord de l'eau, tends ta propre chaîne : elle rapporte, et tes voisins t'en voudront.
+
+À la fonte et aux pluies d'automne, le fleuve peut monter dans les rues. Une barque se retourne alors facilement, et tes ballots coulent. Quand quelqu'un crie du côté des planches, tu as quelques heures pour plonger. Personne ne t'y oblige.
+
 ## Sous les toits
 
 Le toit se lève sur la pièce où tu entres. À la taverne, on s'attable, on boit, et parfois on se bat. La nuit, les portes se ferment et les gens dorment : force-en une, va jusqu'au coffre, et prie pour que personne ne se réveille. Au cachot, il y a une grille, un geôlier, et une porte au bout de la salle.

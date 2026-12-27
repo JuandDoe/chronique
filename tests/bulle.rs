@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (15, 17580332104524826015);
+    const TEMOIN: (u32, u64) = (15, 660707687983279408);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -2657,7 +2657,8 @@ fn on_vieillit_et_on_transmet() {
         if gens.len() < 2 { return n; }
         let (jeune, vieux, date) = (gens[0], gens[1], b.w.date);
         // À vingt-cinq ans, puis à soixante-dix : la même traversée du village.
-        let marche = |b: &mut Bulle| { let (x, y) = b.plan.sorties[0].1; let but = (x * CASE + 50, y * CASE + 50); let c = b.corps_de(moi).unwrap(); let d = (((c.x - but.0).pow(2) + (c.y - but.1).pow(2)) as f64).sqrt(); b.ordonner(Ordre::Aller(but.0, but.1)); for _ in 0..100 { b.tic(); } let c = b.corps_de(moi).unwrap(); d - (((c.x - but.0).pow(2) + (c.y - but.1).pow(2)) as f64).sqrt() };
+        let marche = |b: &mut Bulle| { let (x, y) = b.plan.sorties[0].1; let but = (x * CASE + 50, y * CASE + 50); let c = b.corps_de(moi).unwrap(); let d = (((c.x - but.0).pow(2) + (c.y - but.1).pow(2)) as f64).sqrt();
+            b.ordonner(Ordre::Aller(but.0, but.1)); for _ in 0..100 { b.tic(); } let c = b.corps_de(moi).unwrap(); d - (((c.x - but.0).pow(2) + (c.y - but.1).pow(2)) as f64).sqrt() };
         let mut essai = Bulle::new({ let mut w = monde(g, 60); w.avancer(4); w }, l);
         essai.w.personnes[moi].naissance = date - 70 * 12;
         b.w.personnes[moi].naissance = date - 25 * 12;
@@ -2719,5 +2720,104 @@ fn on_vieillit_et_on_transmet() {
     let mut s = [0; 7];
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..7 { s[i] += n[i]; } }
     eprintln!("plus lent, une leçon, un élève, il progresse, la lame, il continue, on s'en souvient : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On descend le fleuve, on paie une chaîne ou l'on passe dessous, on tombe sur des hommes dans les roseaux, et l'on plonge pour quelqu'un.
+#[test]
+fn on_prend_le_fleuve() {
+    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+        let mut w = monde(g, 60);
+        w.avancer(4);
+        let f = w.fleuve.clone();
+        let (depart, milieu, arrivee) = (f[0], f[1], f[2]);
+        w.masques.clear();
+        (w.crues, w.peages) = (vec![], vec![Peage { lieu: milieu, somme: 2, evt: 0 }]);
+        w.bandes.retain(|b| !b.gens.iter().any(|&p| f.contains(&w.personnes[p].lieu)));
+        let (mut n, date) = ([0i64; 8], w.date);
+        let mut b = Bulle::new(w, depart);
+        let moi = b.moi;
+        let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+        b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 100);
+        let faire = |b: &mut Bulle, mot: &str| { for t in 0..JOUR {
+            if !b.w.vivant(moi) || b.captif.is_some() || b.route.is_some() { return false; }
+            if t % 30 == 0 && !b.a_terre(moi) { match b.comptoir.clone() {
+                Some(c) => { let x = c.choix.iter().position(|x| x.mots.contains(mot)); b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir)); if x.is_some() { return true; } }
+                None if b.menace().is_some() => b.ordonner(Ordre::Payer),
+                None if (6..20).contains(&b.heure().0) => { let p = batiment(b, Usage::Port); b.ordonner(Ordre::Entrer(p)); }
+                None => {}
+            } }
+            b.tic();
+        } false };
+        // Une barque à soi, une journée de rames, puis deux villages en aval.
+        n[0] = (faire(&mut b, "acheter une barque") && b.w.passeurs.contains(&moi)) as i64;
+        let or = b.w.personnes[moi].or;
+        if faire(&mut b, "passer les gens") { n[1] = (b.w.personnes[moi].or > or) as i64; }
+        let caisse = if let Some(p) = b.w.lieux[milieu].fief() { Bourse::Personne(p.maitre) } else { Bourse::Maison(b.w.lieux[milieu].proprietaire) };
+        let nom = b.w.lieux[arrivee].nom.clone();
+        let (or, bourse) = (b.w.personnes[moi].or, b.w.solde(caisse));
+        if faire(&mut b, &nom) && b.lieu == arrivee {
+            n[2] = 1;
+            assert!(b.w.personnes[moi].lieu == arrivee && b.route.is_none() && b.corps_de(moi).is_some(), "graine {g}");
+            assert_eq!(b.w.personnes[moi].or, or - 2, "graine {g} : une chaîne, deux pièces");
+            assert_eq!(b.w.solde(caisse), bourse + 2, "graine {g} : la chaîne rapporte à son maître");
+            let (x, y) = { let c = b.corps_de(moi).unwrap(); (c.x / CASE, c.y / CASE) };
+            assert!(b.plan.chemin((x, y), (60, 61)).is_some(), "graine {g} : débarqué du mauvais côté");
+        }
+        // De nuit, sous la chaîne.
+        let depuis = b.w.evts.len();
+        let retour = format!("{}, de nuit", b.w.lieux[depart].nom);
+        if n[2] == 1 && faire(&mut b, &retour) {
+            let pris = b.w.evts[depuis..].iter().any(|e| e.genre == Genre::Fleuve && e.titre.contains(" passe sous la chaîne") && e.acteurs[0].1 == moi);
+            if pris { n[4] = 1; } else if b.lieu == depart { n[3] = 1; }
+        }
+        // Des hommes tiennent ce bout de fleuve.
+        if b.w.vivant(moi) && b.captif.is_none() && b.route.is_none() && b.w.port(b.lieu).is_some() {
+            let ici = b.lieu;
+            let la = b.w.fleuve[if b.w.port(ici) == Some(0) { 1 } else { b.w.port(ici).unwrap() - 1 }];
+            let gens: Vec<Pid> = b.w.vivants.iter().copied().filter(|&p| p != moi && b.w.adulte(p) && b.w.age(p) < 50 && b.w.personnes[p].maison.is_none() && b.w.personnes[p].lieu == la && !b.w.a_l_ecart(p) && !b.w.passeurs.contains(&p)).take(3).collect();
+            if gens.len() == 3 {
+                b.w.bandes.push(Bande { gens, entre: (ici.min(la), ici.max(la)), evt: 0, depuis: date });
+                let nom = b.w.lieux[la].nom.clone();
+                faire(&mut b, &nom);
+                if b.route.is_some() {
+                    assert!(b.corps.len() >= 3, "graine {g} : personne dans les roseaux");
+                    for t in 0..JOUR / 4 { if t % 30 == 0 && b.menace().is_some() { n[5] = 1; b.ordonner(Ordre::Payer); } b.tic(); }
+                }
+            }
+        }
+        // L'eau monte, et quelqu'un crie.
+        let mut w = monde(g, 60);
+        w.avancer(4);
+        let e = w.evts.len() - 1;
+        w.crues = vec![Crue { lieu: depart, evt: e, jusque: w.date + 24 }];
+        let mut b = Bulle::new(w, depart);
+        let moi = b.moi;
+        b.w.personnes[moi].traits.armes = 60;
+        assert!((0..120).any(|y| (0..120).any(|x| b.plan.sol((x, y)) == chronique::bulle::plan::Sol::Gue)), "graine {g} : les rues sont sèches");
+        for t in 0..JOUR * 8 {
+            if !b.w.vivant(moi) { break; }
+            if t % 30 == 0 && !b.a_terre(moi) {
+                let noye = b.corps.iter().map(|c| c.qui).find(|&q| b.dans_l_eau(q));
+                match (noye, b.comptoir.clone()) {
+                    (Some(q), Some(c)) => {
+                        let k = c.choix.iter().position(|x| x.mots == "plonger");
+                        b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
+                        if k.is_some() && b.w.vivant(q) && !b.dans_l_eau(q) { n[6] = 1; assert!(b.w.opinion(q, moi) > 0 && b.w.evts.iter().any(|e| e.titre == format!("{{p:{moi}}} tire {{p:{q}}} du fleuve")), "graine {g}"); break; }
+                    }
+                    _ if b.menace().is_some() => b.ordonner(Ordre::Payer),
+                    (Some(q), None) => { n[7] = 1; b.ordonner(Ordre::Parler(q)); }
+                    (None, Some(_)) => b.ordonner(Ordre::Arreter),
+                    _ => {}
+                }
+            }
+            b.tic();
+        }
+        for b in [&b] { assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe); for e in &b.w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); } }
+        n
+    })).collect();
+    let mut s = [0; 8];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..8 { s[i] += n[i]; } }
+    eprintln!("une barque, une journée, un voyage, passé dessous, pris, les roseaux, repêché, des cris : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

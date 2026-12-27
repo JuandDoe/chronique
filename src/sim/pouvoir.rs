@@ -35,6 +35,7 @@ impl Monde {
             if self.lieux[l].hameau.is_some() && self.par_lieu[l].is_empty() { continue; }
             self.vendre_le_surplus(l);
             let besoin = self.lieux[l].peuple;
+            self.grain_par_le_fleuve(l, besoin);
             if self.lieux[l].grenier < besoin {
                 // On achète d'abord aux voisins qui ont trop.
                 for v in self.lieux[l].voisins.clone() {

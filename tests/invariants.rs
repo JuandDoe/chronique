@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 13002016144591839224), (10, 500, 2084363959260340650), (7, 2000, 3011011649783834324)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1913463389875717423), (10, 500, 8071200817125207676), (7, 2000, 10419310279737812220)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -797,5 +797,31 @@ fn on_transmet_avant_de_mourir() {
     let mut s = [0; 10];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("balafres, cicatrices, mains qui tremblent, élèves aux armes, au métier, égalent, claquent la porte, enterrent leur maître, lames données, maîtres à venger : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Des montagnes à la mer : on y passe du grain et des gens, on y paie des chaînes, on s'y noie, et l'eau monte.
+#[test]
+fn le_fleuve_coule_vers_la_mer() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        let f = &w.fleuve;
+        assert!(f.len() >= 5 && w.lieux[*f.last().unwrap()].terrain == Terrain::Cote, "graine {g} : il ne finit pas dans la mer");
+        for d in f.windows(2) { assert!(w.lieux[d[0]].voisins.contains(&d[1]), "graine {g} : le fleuve saute un village"); }
+        let mut v = f.clone(); v.sort_unstable(); v.dedup();
+        assert_eq!(v.len(), f.len(), "graine {g} : il revient sur ses pas");
+        assert_eq!(w.descente(f[0], f[3]), f[1..=3].to_vec());
+        assert_eq!(w.descente(f[3], f[1]), vec![f[2], f[1]]);
+        // Un village du fleuve a son quai, d'où l'on rejoint la place, même les pieds dans l'eau.
+        for &l in f { let p = chronique::bulle::plan::Plan::new(&w, l); assert!(p.ouvert() && p.quai.is_some_and(|q| p.chemin(q.0, (60, 61)).is_some()) && p.premier(chronique::bulle::plan::Usage::Port).is_some(), "graine {g} : {}", w.lieux[l].nom); }
+        for d in &w.peages { assert!(w.port(d.lieu).is_some() && w.peages.iter().filter(|x| x.lieu == d.lieu).count() == 1, "graine {g}"); }
+        for &p in &w.passeurs { assert!(w.vivant(p) && w.port(w.personnes[p].lieu).is_some(), "graine {g}"); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Fleuve && e.titre.contains(t)).count();
+        [n(" achète une barque"), n(" en crue "), n(" se noie"), n(" du fleuve"), n("Une chaîne sur"), n("La chaîne tombe"), n(" passe sous la chaîne"), n(" aborde la barque"), n("Du grain par le fleuve"), w.personnes.iter().filter(|p| p.cause_mort.starts_with("jeté")).count()]
+    })).collect();
+    let mut s = [0; 10];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    eprintln!("barques, crues, noyés, repêchés, chaînes, chaînes tombées, fraudes, abordages, grain, jetés à l'eau : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

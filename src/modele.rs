@@ -396,6 +396,14 @@ pub struct Meute { pub id: usize, pub espece: Espece, pub nombre: i32, pub lieu:
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Denree { Grain, Sel, Fer, Drap, Fourrures }
 
+/// Une chaîne en travers du fleuve, dans ce village, et ce qu'il faut payer pour qu'on la baisse.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Peage { pub lieu: Lid, pub somme: i64, pub evt: Eid }
+
+/// L'eau dans les rues d'un village, et jusqu'à quand.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Crue { pub lieu: Lid, pub evt: Eid, pub jusque: Date }
+
 /// Ce qu'un maître enseigne.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Matiere { Armes, Main(Savoir) }
@@ -652,6 +660,8 @@ pub enum Genre {
     Chanson,
     /// Les cicatrices, les mains qui tremblent, et ceux à qui l'on passe la main.
     Age,
+    /// Les barques, les chaînes, les crues et les noyés.
+    Fleuve,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -831,6 +841,12 @@ pub struct Monde {
     pub chansons: Vec<Chanson>,
     /// Qui a appris de qui, dans l'ordre où cela a commencé.
     pub ecoles: Vec<Ecole>,
+    /// Les villages du fleuve, d'amont en aval.
+    pub fleuve: Vec<Lid>,
+    /// Ceux qui ont une barque.
+    pub passeurs: Vec<Pid>,
+    pub peages: Vec<Peage>,
+    pub crues: Vec<Crue>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
