@@ -34,6 +34,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Taille(i32), Solliciter(Lid), Acquitter(Lid), Prendre, Lever, Juger(Pid), Sentence(Pid, Verdict), Entendre, Raison(Option<bool>, i64),
     Emprunter(Pid, i64, bool), Preter(Pid, i64), Financer(Mid), Rembourser(Eid), Delai(Eid), Effacer(Eid), Exiger(Eid), Saisir(Eid), Absoudre(Eid),
     Asile(Pid), Intercession, Prier(Voeu), Abjurer, Croire(Pid), Precher(Pid), Livrer(Pid),
+    Louer(Mid), Retourner(Mid), Rompre, Sac, Butin(Lid, Eid, bool), Fidele(Pid),
     Torche(usize), Seaux(usize), Flammes(Pid), Sauver(usize, bool), Charpente,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
@@ -199,7 +200,10 @@ impl Bulle {
                 v.extend(x);
             }
             Usage::Manoir => (mots, v) = self.choix_du_manoir(),
-            Usage::Grenier => mots = match self.w.lieux[self.lieu].grenier { 0 | 1 => "Vide. Même les souris sont parties.".into(), n => format!("{n} mesures de grain, au sec.") },
+            Usage::Grenier => {
+                mots = match self.w.lieux[self.lieu].grenier { 0 | 1 => "Vide. Même les souris sont parties.".into(), n => format!("{n} mesures de grain, au sec.") };
+                v = self.choix_du_sac();
+            }
             Usage::Camp => v = self.choix_du_camp(),
             Usage::Ruine => return self.devant_la_tombe(),
             Usage::Logis => {}
@@ -279,6 +283,7 @@ impl Bulle {
             Offre::Taille(_) | Offre::Solliciter(_) | Offre::Acquitter(_) | Offre::Prendre | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..) => self.seigneurier(k.offre, k.prix),
             Offre::Emprunter(..) | Offre::Preter(..) | Offre::Financer(_) | Offre::Rembourser(_) | Offre::Delai(_) | Offre::Effacer(_) | Offre::Exiger(_) | Offre::Saisir(_) | Offre::Absoudre(_) => self.compter(k.offre),
             Offre::Asile(_) | Offre::Intercession | Offre::Prier(_) | Offre::Abjurer | Offre::Croire(_) | Offre::Precher(_) | Offre::Livrer(_) => self.vivre_sa_foi(k.offre),
+            Offre::Louer(_) | Offre::Retourner(_) | Offre::Rompre | Offre::Sac | Offre::Butin(..) | Offre::Fidele(_) => self.vendre_ses_lames(k.offre),
             Offre::Torche(_) | Offre::Seaux(_) | Offre::Flammes(_) | Offre::Sauver(..) | Offre::Charpente => self.jouer_avec_le_feu(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),

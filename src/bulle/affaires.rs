@@ -31,6 +31,7 @@ impl Bulle {
             });
         }
         v.extend(self.comptes());
+        v.extend(self.mon_contrat());
         if let Some((m, _)) = self.serment { v.push(format!("Au service de la maison {}", w.nom_maison(m))); }
         v
     }
@@ -147,9 +148,11 @@ impl Bulle {
                 v.push(("reprendre ta parole, et partir".into(), 0, Offre::Quitter));
             }
             Some(_) => {}
+            None if w.contrat_de(moi).is_some() => {}
             None => v.push((format!("te mettre au service de la maison {nom}, pour deux pièces par mois"), 0, Offre::Servir(m))),
         }
         if w.maisons[m].siege == self.lieu { v.extend(self.choix_de_la_terre(m)); }
+        v.extend(self.choix_du_contrat(m));
         v.extend(self.choix_du_creancier(m));
         for &c in w.personnes[moi].croyances.keys().rev() {
             if let Sujet::Mage { qui } = w.rumeurs[c].sujet {

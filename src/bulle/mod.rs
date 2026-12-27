@@ -22,6 +22,7 @@ mod masques;
 pub mod foi;
 mod foyer;
 pub mod hameau;
+pub mod mercenaires;
 pub mod metiers;
 pub mod partie;
 pub mod peste;
@@ -470,11 +471,14 @@ impl Bulle {
 
     // ---------- Le lien avec la chronique ----------
 
+    /// La chronique ne décide pas à la place de ceux qui nous suivent : elle doit savoir qui.
+    fn dire_qui_nous_suit(&mut self) { self.w.suite = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).chain(self.maisonnee.restes.iter().copied()).collect(); }
+
     /// Un mois passe dans le monde entier, puis on regarde ce qui a changé ici.
     fn mois(&mut self) {
         let (avant, don) = (self.w.evts.len(), self.w.personnes[self.moi].don);
         let ouvrages = self.ouvrages();
-        self.w.suite = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).chain(self.maisonnee.restes.iter().copied()).collect();
+        self.dire_qui_nous_suit();
         self.w.avancer(1);
         if self.route.is_none() && ouvrages != self.ouvrages() { self.remodeler(); }
         self.garder_sa_raison();

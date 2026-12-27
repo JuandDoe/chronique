@@ -35,7 +35,7 @@ impl Monde {
         for evt in self.compagnies.iter().map(|c| c.evt).collect::<Vec<_>>() { self.vivre_en_compagnie(evt); }
     }
 
-    fn fonder_une_compagnie(&mut self) {
+    pub(super) fn fonder_une_compagnie(&mut self) {
         let v: Vec<Pid> = self.vivants.iter().copied().filter(|&p| self.sans_attache(p) && self.personnes[p].traits.courage > 58 && self.vigueur(p) >= 42).collect();
         let Some(a) = self.tirer(&v) else { return };
         let l = self.personnes[a].lieu;
@@ -49,7 +49,7 @@ impl Monde {
         let t = self.dire("compagnie_fondee", Scene { a: Some(a), l: Some(l), mots: &[("r", roles)], ..Default::default() });
         let acteurs: Vec<_> = gens.iter().map(|g| (Role::Acteur, g.0)).collect();
         let evt = self.evt(Genre::Compagnie, l, 22, format!("{} prend la route avec les siens", tp(a)), t, &acteurs, &[]);
-        self.compagnies.push(Compagnie { gens, evt, depuis: self.date, faits: 0 });
+        self.compagnies.push(Compagnie { gens, evt, depuis: self.date, faits: 0, lames: false });
     }
 
     /// Un mois sur la route.
@@ -57,9 +57,11 @@ impl Monde {
         if !self.serrer_les_rangs(evt) { return; }
         let c = self.compagnies.iter().find(|c| c.evt == evt).unwrap().clone();
         let (chef, mut l) = (c.gens[0].0, self.personnes[c.gens[0].0].lieu);
-        if self.date - c.depuis > 36 && self.alea.pct(if self.age(chef) > 48 { 8 } else { 1 }) { return self.poser_les_sacs(&c, l); }
+        // Sous contrat, on reste là où l'on est payé.
+        let loue = self.contrat_de(chef).is_some();
+        if !loue && self.date - c.depuis > 36 && self.alea.pct(if self.age(chef) > 48 { 8 } else { 1 }) { return self.poser_les_sacs(&c, l); }
         // La neige ferme les routes pour tout le monde.
-        if self.alea.pct(14) && !(10..12).contains(&self.date.rem_euclid(12)) {
+        if !loue && self.alea.pct(14) && !(10..12).contains(&self.date.rem_euclid(12)) {
             let v: Vec<Lid> = self.lieux[l].voisins.clone();
             if !v.is_empty() {
                 let vers = *self.alea.choix(&v);

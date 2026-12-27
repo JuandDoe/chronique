@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 7980138934070776082), (10, 500, 11859569113129436064), (7, 2000, 13195779996384611885)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 11619415629323128793), (10, 500, 3797715848648381286), (7, 2000, 9763967198953588793)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -728,5 +728,23 @@ fn on_croit_et_l_on_se_dechire() {
     let mut s = [0; 17];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
     eprintln!("asiles, grâces, viols, saints, départs, retours, restés, prêches, convertis, reniements, jugés, torches, arrêtées, fuites, brûlés, maisons, finis : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On loue des lames, on les perd au plus offrant, et l'on regrette de les avoir laissées sans solde.
+#[test]
+fn des_lames_se_louent() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for k in &w.contrats { assert!(w.vivant(k.chef) && w.active(k.pour) && k.compagnie.is_some_and(|e| w.compagnies.iter().any(|c| c.evt == e)), "graine {g} : un contrat sans compagnie"); }
+        let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Mercenaire).collect();
+        let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
+        let morts = w.evts.iter().filter(|e| e.genre == Genre::Mort && e.titre.contains(" tombe ")).filter(|e| v.iter().any(|x| x.acteurs.first().map(|a| a.1) == e.acteurs.first().map(|a| a.1))).count();
+        [n(" se bat pour l'or "), n(" ne sert plus "), n(" change de camp"), n(" fait les poches "), n(" à sac"), n(" ne se laisse pas piller"), morts]
+    })).collect();
+    let mut s = [0; 7];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
+    eprintln!("contrats, finis, retournés, butins, sacs, repoussés, chefs tués à la bataille : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

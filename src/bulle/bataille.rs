@@ -14,16 +14,18 @@ pub(super) struct Bataille { pub champ: Champ, debut: u64, au_depart: [usize; 2]
 impl Bulle {
     /// On marche jusqu'au lendemain matin, et la ligne se forme.
     pub(super) fn partir_en_campagne(&mut self) {
-        let (Some((m, _)), moi) = (self.serment, self.moi) else { return };
+        let (Some(m), moi) = (self.mon_camp(), self.moi) else { return };
         self.escorte = None;
         let siens = self.les_miens();
         for &p in &siens { if let Some(i) = self.indice(p) { self.cesser(i); } }
         self.tic += JOUR - self.tic % JOUR + 9 * HEURE;
         self.mois();
         self.rassasier();
-        if !self.w.vivant(moi) || self.serment.is_none() { return; }
+        if !self.w.vivant(moi) || self.mon_camp() != Some(m) { return; }
         let siens = self.les_miens();
         let Some(champ) = self.w.livrer_bataille(moi, m, &siens) else { return self.noter("Tu as marché pour rien. Les deux armées se sont manquées.".into()) };
+        let date = self.w.date;
+        if let Some(k) = self.w.contrats.iter_mut().find(|k| k.chef == moi) { k.vu = date; }
         let l = champ.lieu;
         let (avec, _) = self.quitter();
         // Un champ au bord du village, du côté d'où vient l'ennemi.
@@ -135,6 +137,7 @@ impl Bulle {
         if !la { return; }
         let solde = self.w.payer(Bourse::Maison(champ.maisons[champ.mien]), Bourse::Personne(moi), if gagne { 14 } else { 5 });
         if solde > 0 { self.noter(format!("On te compte {} pour cette journée.", pieces(solde))); }
+        if gagne { self.voir_le_butin(champ.lieu, champ.evt); }
     }
 
     /// On s'en va. Si l'on se battait encore, cela s'appelle déserter.
@@ -150,6 +153,7 @@ impl Bulle {
         let chef = self.w.decideur(c.maisons[m]).unwrap_or(self.moi);
         self.w.deserter(self.moi, c.lieu, c.evt, chef, &c.camps[m]);
         self.serment = None;
+        self.w.rompre(self.moi);
         self.noter("Tu tournes le dos à la ligne. On crie ton nom, et ce n'est pas pour t'appeler.".into());
     }
 

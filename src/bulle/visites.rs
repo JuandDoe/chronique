@@ -89,6 +89,7 @@ impl Bulle {
             let gardes: Vec<Pid> = self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.personnes[p].metier == Metier::Chevalier && self.w.adulte(p) && !self.guide(p) && self.libre(p)).take(3).collect();
             if !gardes.is_empty() { gens = gardes; }
         }
+        if v.affaire == Affaire::Piller { return self.recevoir_des_ecorcheurs(v); }
         if v.affaire == Affaire::Recouvrer && self.dette_reclamee(v.evt).is_none() { return; }
         // Il venait pour une lame qu'on n'a plus.
         if v.affaire == Affaire::Reclamer && self.w.relique_de(self.moi, Chose::Lame).is_none_or(|r| self.w.ayant_droit(r) != Some(v.qui)) { return; }
@@ -114,6 +115,24 @@ impl Bulle {
         v.sort_by_key(|&p| (std::cmp::Reverse(self.w.personnes[p].traits.armes), p));
         for p in v.into_iter().take(n) { self.faire_venir(p, s); gens.push(p); }
         for &p in gens.iter() { let i = self.indice(p).unwrap(); if self.corps[i].arme.vaut() < Arme::Gourdin.vaut() { self.corps[i].arme = Arme::Gourdin; } self.corps[i].degaine = true; }
+    }
+
+    /// Une compagnie sans guerre vit sur le pays. Aujourd'hui, le pays, c'est ici.
+    fn recevoir_des_ecorcheurs(&mut self, v: Visite) {
+        let mut gens: Vec<Pid> = self.w.compagnie_de(v.qui).map_or(vec![], |c| c.gens.iter().map(|g| g.0).collect());
+        gens.retain(|&p| self.w.vivant(p) && !self.guide(p) && self.libre(p));
+        gens.truncate(4);
+        let Some(cible) = (gens.len() >= 2).then(|| self.proie(&gens)).flatten() else { return };
+        let s = self.sortie_vers(self.w.personnes[gens[0]].lieu);
+        for &p in &gens {
+            self.faire_venir(p, s);
+            let i = self.indice(p).unwrap();
+            if self.corps[i].arme.vaut() < Arme::Gourdin.vaut() { self.corps[i].arme = Arme::Gourdin; }
+            (self.corps[i].dedans, self.corps[i].degaine) = (None, true);
+        }
+        let evt = self.w.se_presenter(&gens, cible, self.lieu, Affaire::Piller, Some(v.evt));
+        self.noter(format!("{} et les siens n'ont plus de guerre. Ils prennent la place comme s'ils en avaient trouvé une.", self.w.nom(gens[0])));
+        self.ouvrir(Groupe { gens, affaire: Affaire::Piller, cible, evt, somme: 0, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
     }
 
     /// Ceux d'ici qui ont juré de brûler ce qu'on est.
@@ -277,6 +296,11 @@ impl Bulle {
         if g.affaire == Affaire::Quemander {
             self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
             self.ecouter_une_demande(a);
+            return self.clore(g);
+        }
+        if g.affaire == Affaire::Debaucher {
+            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
+            self.ecouter_une_offre(a);
             return self.clore(g);
         }
         if g.affaire == Affaire::Recouvrer {

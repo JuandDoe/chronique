@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (15, 7339037934618741202);
+    const TEMOIN: (u32, u64) = (15, 15614549494742597653);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -2235,7 +2235,7 @@ fn un_toit_brule_sous_nos_yeux() {
         }
         false
     };
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=42).map(|g| std::thread::spawn(move || {
         let mut w = monde(g, 60);
         // Au printemps, une nuit dehors ne tue personne.
         w.avancer(4);
@@ -2481,5 +2481,92 @@ fn on_a_sa_foi() {
     let mut s = [0; 11];
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..11 { s[i] += n[i]; } }
     eprintln!("asile, au seuil, gracié, prié, torches, juré, livré, cru, prêché, converti, renié : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Une écharpe, une solde, et quelqu'un qui paie mieux.
+#[test]
+fn on_se_loue_au_plus_offrant() {
+    let fils: Vec<_> = (1..=32).map(|g| std::thread::spawn(move || {
+        let (mut n, mut w) = ([0i64; 11], monde(g, 30));
+        for _ in 0..400 { if w.guerres.iter().any(|x| !x.finie) && (3..9).contains(&w.date.rem_euclid(12)) { break; } w.avancer(1); }
+        let Some(m) = w.guerres.iter().find(|x| !x.finie).map(|x| if g % 8 < 4 { x.attaque[0] } else { x.defense[0] }) else { return n };
+        let l = w.maisons[m].siege;
+        if w.lieux[l].proprietaire != m || w.decideur(m).is_none() { return n; }
+        // Des bras à louer, venus d'ailleurs s'il le faut.
+        let libre = |w: &Monde, q: Pid| { let x = &w.personnes[q]; w.adulte(q) && w.age(q) < 55 && x.maison.is_none() && x.traits.courage >= 40 && x.conjoint.is_none() && !w.a_l_ecart(q) && w.compagnie_de(q).is_none() && !x.enfants.iter().any(|&e| w.vivant(e) && w.age(e) < 14) };
+        for q in w.vivants.iter().copied().filter(|&q| libre(&w, q)).take(6).collect::<Vec<_>>() { w.placer(q, l); }
+        let mut b = Bulle::new(w, l);
+        let (moi, r) = (b.moi, (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap());
+        b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 150);
+        while b.heure().0 != 8 { b.tic(); }
+        let (date, e) = (b.w.date, b.w.evts.len() - 1);
+        let gens: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && libre(&b.w, q) && b.corps_de(q).is_some()).collect();
+        for &q in &gens {
+            if b.bande.len() >= 3 { break; }
+            b.w.personnes[q].souvenirs.push(Souvenir { cible: moi, poids: 70, evt: e, date, herite_de: None, motif: "un service".into() });
+            for t in 0..JOUR / 4 { if b.bande.contains(&q) || !b.w.vivant(moi) { break; } if t % 60 == 0 { if b.menace().is_some() { b.ordonner(Ordre::Payer); } else { b.ordonner(Ordre::Engager(q)); } } b.tic(); }
+        }
+        if b.bande.len() < 2 || !b.w.en_guerre(m) || b.w.lieux[l].proprietaire != m { return n; }
+        n[0] = 1;
+        while b.heure().0 != 9 { b.tic(); }
+        if !b.w.vivant(moi) || !commander(&mut b, Usage::Manoir, "louer ta bande") { return n; }
+        let k = *b.w.contrat_de(moi).unwrap();
+        assert!(k.pour == m && k.solde == 2 * (1 + b.bande.len() as i64) && b.w.employeur(b.bande[0]) == Some(m), "graine {g}");
+        assert!(b.promesses().iter().any(|p| p.starts_with("Sous contrat")));
+        n[1] = 1;
+        let attendre = |b: &mut Bulle, mot: &str, tics: u64| { for t in 0..tics {
+            if !b.w.vivant(b.moi) || b.captif.is_some() { return false; }
+            if let Some(x) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains(mot))) { b.ordonner(Ordre::Choisir(x)); return true; }
+            if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); }
+            b.tic();
+        } false };
+        match g % 4 {
+            0 | 1 => {
+                let Some(q) = b.w.vivants.iter().copied().find(|&q| b.w.adulte(q) && b.w.age(q) < 60 && b.w.personnes[q].maison.is_none() && b.w.personnes[q].lieu != l && !b.w.a_l_ecart(q) && b.w.compagnie_de(q).is_none()) else { return n };
+                b.w.visites.clear();
+                b.w.visites.push(Visite { qui: q, affaire: Affaire::Debaucher, evt: k.evt });
+                let mot = if g % 4 == 0 { "changer de camp" } else { "déjà une écharpe" };
+                if attendre(&mut b, mot, JOUR) {
+                    n[2 + (g % 4) as usize] = 1;
+                    let pour = b.w.contrat_de(moi).unwrap().pour;
+                    assert!((pour != m) == (g % 4 == 0), "graine {g}");
+                    if g % 4 == 1 && commander(&mut b, Usage::Manoir, "rendre leur écharpe") { n[8] = 1; assert!(b.w.contrat_de(moi).is_none()); }
+                }
+                // Une autre compagnie, sans guerre, passe par ici.
+                let v: Vec<Pid> = b.w.vivants.iter().copied().filter(|&q| b.w.adulte(q) && b.w.age(q) < 50 && b.w.personnes[q].maison.is_none() && b.w.personnes[q].lieu != l && !b.w.a_l_ecart(q) && b.w.compagnie_de(q).is_none() && !b.bande.contains(&q)).take(3).collect();
+                let evt = b.w.evts.len() - 1;
+                b.w.compagnies.push(Compagnie { gens: v.iter().map(|&q| (q, Emploi::Garder)).collect(), evt, depuis: date, faits: 0, lames: true });
+                b.w.visites.clear();
+                b.w.visites.push(Visite { qui: v[0], affaire: Affaire::Piller, evt });
+                for t in 0..JOUR { if b.journal.iter().any(|j| j.1.contains("n'ont plus de guerre")) { n[9] = 1; break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
+            }
+            2 => {
+                for q in b.bande.clone().into_iter().chain([moi]) { b.w.personnes[q].traits.armes = 95; let c = b.corps.iter_mut().find(|c| c.qui == q).unwrap(); (c.arme, c.armure) = (Arme::Epee, Armure::Mailles); }
+                if !commander(&mut b, Usage::Manoir, "te battre pour ceux") || b.forces().is_none() { return n; }
+                n[4] = 1;
+                // En face, des gens qui n'ont jamais tenu une lame : c'est l'après qui nous intéresse.
+                for q in b.corps.iter().map(|c| c.qui).filter(|&q| b.camp_adverse(q) == Some(true)).collect::<Vec<_>>() { b.w.personnes[q].traits.armes = 1; let c = b.corps.iter_mut().find(|c| c.qui == q).unwrap(); (c.arme, c.armure) = (Arme::Poings, Armure::Rien); }
+                for t in 0..JOUR / 2 {
+                    if !b.w.vivant(moi) || b.captif.is_some() || b.forces().is_none() { break; }
+                    let c = b.corps_de(moi).unwrap().clone();
+                    if t % 60 == 0 && !b.a_terre(moi) && !c.en_combat() { if let Some(q) = b.corps.iter().filter(|k| b.camp_adverse(k.qui) == Some(true) && k.sante.sonne == 0).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); } }
+                    b.tic();
+                }
+                if attendre(&mut b, if g % 8 == 2 { "se servir" } else { "tenir tes gens" }, 1500) { n[if g % 8 == 2 { 5 } else { 6 }] = 1; }
+            }
+            _ => {
+                b.w.contrats.iter_mut().find(|k| k.chef == moi).unwrap().impayes = 2;
+                if commander(&mut b, Usage::Manoir, "te payer sur le village") { n[7] = 1; assert!(b.w.contrat_de(moi).is_none() && b.w.prix_de_sa_tete(moi) > 0, "graine {g}"); }
+                n[10] = b.w.evts.iter().any(|e| e.titre.contains("à sac") && e.acteurs[0].1 == moi) as i64;
+            }
+        }
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        for e in &b.w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }
+        n
+    })).collect();
+    let mut s = [0; 11];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..11 { s[i] += n[i]; } }
+    eprintln!("bande, contrat, retourné, fidèle, bataille, butin, retenus, payé sur le village, écharpe rendue, écorcheurs, à sac : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

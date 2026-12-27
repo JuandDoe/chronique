@@ -21,9 +21,9 @@ fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
 fn nom_affiche(b: &Bulle, q: Pid) -> String { if q == b.moi || !b.w.dupe(b.moi, q) { b.w.personnes[q].prenom.clone() } else { b.nom_vu(q).split(' ').next().unwrap_or_default().into() } }
 
 /// Une silhouette par personne présente, ni plus ni moins.
-pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, String)>>) {
+pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, Option<usize>, String)>>) {
     // Qui change d'habit ou de nom se redessine.
-    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), nom_affiche(&p.b, q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
+    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), p.b.w.employeur(q), nom_affiche(&p.b, q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
     let changes: Vec<Pid> = la.0.keys().copied().filter({ let mut change = change; move |&q| change(q) }).collect();
     for q in changes { if let Some(e) = la.0.remove(&q) { c.entity(e).despawn(); } }
     let ici = |q: Pid| p.b.corps_de(q).is_some() || p.b.depouilles.iter().any(|d| d.qui == q);
@@ -54,6 +54,13 @@ pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: R
             (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
             (Nom, Text2d::new(nom_affiche(&p.b, qui)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
         ])).id();
+        // Ceux qu'une maison paie portent son écharpe.
+        if let Some(m) = p.b.w.employeur(qui) {
+            let teinte = f.maisons.get(m).copied().unwrap_or(Color::WHITE);
+            let cle = u32::from_le_bytes(teinte.to_srgba().to_u8_array());
+            let tissu = f.habits.entry(cle).or_insert_with(|| teintes.add(teinte)).clone();
+            c.entity(e).with_child((Mesh2d(f.lame.clone()), MeshMaterial2d(tissu), Transform::from_xyz(0.0, 0.0, 0.05).with_rotation(Quat::from_rotation_z(0.7)).with_scale(Vec3::new(0.72 * METRE, 0.13 * METRE, 1.0))));
+        }
         la.0.insert(qui, e);
     }
 }

@@ -230,8 +230,10 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Demander un prêt, et venir reprendre ce qui est dû.
     Quemander, Recouvrer,
     /// Des torches, la nuit, pour un mage.
-    Purifier }
-impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander) } }
+    Purifier,
+    /// Dire qu'en face, on paie mieux.
+    Debaucher }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -314,7 +316,14 @@ impl Emploi {
 
 /// Des gens sans terre qui marchent ensemble, chacun à sa tâche. Le chef vient en premier.
 #[derive(Clone, Debug)]
-pub struct Compagnie { pub gens: Vec<(Pid, Emploi)>, pub evt: Eid, pub depuis: Date, pub faits: u32 }
+pub struct Compagnie { pub gens: Vec<(Pid, Emploi)>, pub evt: Eid, pub depuis: Date, pub faits: u32,
+    /// Elle s'est déjà battue pour de l'or.
+    pub lames: bool }
+/// Des lames louées à une maison, le temps d'une guerre. `compagnie` : son événement fondateur ; rien, c'est la bande du joueur.
+#[derive(Clone, Copy, Debug)]
+pub struct Contrat { pub chef: Pid, pub compagnie: Option<Eid>, pub pour: Mid, pub solde: i64, pub evt: Eid,
+    /// La dernière fois qu'on les a vus se battre.
+    pub vu: Date, pub impayes: u8 }
 
 /// Le temps qu'il fait.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -616,6 +625,8 @@ pub enum Genre {
     Dette,
     /// L'asile, les tombes où l'on prie, les prêches.
     Foi,
+    /// Les compagnies qui se louent, et ce qu'elles prennent quand on ne les paie plus.
+    Mercenaire,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -789,6 +800,7 @@ pub struct Monde {
     pub pelerins: Vec<Pelerin>,
     /// Les prêches qui courent, avec ceux qui les suivent.
     pub heresies: Vec<Heresie>,
+    pub contrats: Vec<Contrat>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

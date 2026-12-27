@@ -21,6 +21,7 @@ mod haut_siege;
 mod hors_la_loi;
 mod liens;
 mod magie;
+mod mercenaires;
 pub(crate) mod masques;
 pub(crate) mod peste;
 mod petites_gens;
@@ -167,6 +168,8 @@ impl Monde {
         self.intrigues();
         self.regler_successions();
         self.colporter();
+        self.vie_des_mercenaires();
+        self.regler_successions();
         self.campagnes();
         self.regler_successions();
         match self.date.rem_euclid(12) {

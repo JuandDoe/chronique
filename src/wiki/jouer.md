@@ -123,6 +123,12 @@ Quelques habitants du royaume le portent, et le cachent. Il brûle, referme les 
 
 Au service d'une maison en guerre, tu peux rejoindre sa ligne avec ta bande. En face, ce sont de vrais nobles, de vrais chevaliers et des paysans levés dans les villages. Rien n'est joué d'avance : la ligne qui casse perd, les morts sont morts, et la guerre suit. Vaincu, tu risques le cachot ennemi ; parti avant la fin, tu es un déserteur.
 
+## Louer sa bande
+
+Avec deux compagnons ou plus, le manoir d'une maison en guerre te prend à la solde : tant par tête et par mois, et une écharpe à ses couleurs. En échange, va te battre ; six mois sans te voir sur un champ, et l'on cesse de payer. Après une victoire, laisse les tiens vider le village d'à côté, ou tiens-les.
+
+L'autre camp paie parfois mieux, et t'envoie quelqu'un de discret. Changer d'écharpe rapporte quatre mois de solde, et un nom qui te suivra. Si c'est ta maison qui ne paie plus, sers-toi sur son village. Le grenier d'un village sans défense s'ouvre à toute bande armée, guerre ou pas, et ta tête prend de la valeur. D'autres compagnies font la même chose, et passeront un jour par chez toi.
+
 ## Le ciel
 
 Il pleut, le brouillard cache les brigands autant que toi, et l'hiver la neige ferme des villages entiers. Dehors sans manteau, le froid te prend les jambes, puis la vie : marche, trouve un toit ou reste près des tiens. Un manteau s'achète à l'atelier, ou se coud avec une fourrure.
