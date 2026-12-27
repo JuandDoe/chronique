@@ -323,7 +323,8 @@ impl Monde {
             let l = self.personnes[p].lieu;
             let foule: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].croyances.contains_key(&c) && self.opinion(q, p) < 15
                 && (self.heresie_de(q).is_some_and(|h| h.credo == Credo::Flammes) || self.personnes[q].metier == Metier::Pretre && self.personnes[q].traits.compassion < 42)).collect();
-            if foule.is_empty() || !self.alea.pct(1 + 3 * foule.len().min(5) as i32) { continue; }
+            let elan = match self.coutume(l, Usance::Magie) { 1 => 0, 0 => 1, _ => 3 };
+            if foule.is_empty() || !self.alea.pct((1 + 3 * foule.len().min(5) as i32) * elan) { continue; }
             let q = foule.iter().copied().max_by_key(|&q| (self.personnes[q].traits.piete, q)).unwrap();
             if self.joue(p) { if !self.visites.iter().any(|v| v.affaire == Affaire::Purifier) { self.aller_trouver(q, Affaire::Purifier, self.rumeurs[c].evt); } continue; }
             self.lever_les_torches(p, q, c, l);
@@ -333,7 +334,8 @@ impl Monde {
     /// Une foule, la nuit, devant la porte de p.
     fn lever_les_torches(&mut self, p: Pid, q: Pid, c: Cid, l: Lid) {
         let t = self.dire("torches", Scene { a: Some(q), b: Some(p), l: Some(l), ..Default::default() });
-        let causes: Vec<Eid> = [self.rumeurs[c].evt].into_iter().chain(self.heresie_de(q).map(|h| h.evt)).collect();
+        let us = self.origine_de_la_coutume(l, Usance::Magie).filter(|_| self.coutume(l, Usance::Magie) < 0);
+        let causes: Vec<Eid> = [self.rumeurs[c].evt].into_iter().chain(self.heresie_de(q).map(|h| h.evt)).chain(us).collect();
         let e = self.evt(Genre::Foi, l, 28, format!("Les torches devant chez {}", tp(p)), t, &[(Role::Acteur, q), (Role::Victime, p)], &causes);
         self.retenir(p, q, -70, e, "des torches devant la porte".into());
         for x in self.parente(p) { if self.adulte(x) && self.proche(x, p) >= 2 { self.retenir(x, q, -48, e, format!("les torches devant chez {}", tp(p))); } }

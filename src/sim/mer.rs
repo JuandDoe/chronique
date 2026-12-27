@@ -27,6 +27,14 @@ impl Monde {
         for v in self.voiles.clone() { for x in &v.prises { self.vivre_au_large(v.gens[0], *x, mer); } }
     }
 
+    /// Un mort ne tient plus de rame, et ne reste pas en cale.
+    pub(super) fn nettoyer_les_voiles(&mut self) {
+        for v in &mut self.voiles {
+            v.gens.retain(|&p| self.personnes[p].mort.is_none());
+            v.prises.retain(|x| self.personnes[x.qui].mort.is_none());
+        }
+    }
+
     /// Les morts, les vieux. Un équipage trop maigre reste à terre.
     fn compter_l_equipage(&mut self, k: usize, mer: Lid) {
         let mut v = self.voiles[k].clone();

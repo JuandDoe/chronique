@@ -52,6 +52,7 @@ pub mod sauvage;
 mod affaires;
 mod rixe;
 mod siege;
+mod moeurs;
 pub(crate) mod seigneurie;
 mod suites;
 mod vie;
@@ -206,6 +207,7 @@ impl Monde {
         self.vie_du_tournoi();
         self.vie_des_secrets();
         self.vie_des_enquetes();
+        self.vie_des_moeurs();
         self.intrigues();
         self.regler_successions();
         self.colporter();
@@ -237,6 +239,7 @@ impl Monde {
         let mut tetes = std::mem::take(&mut self.tetes);
         tetes.retain(|t| self.vivant(t.qui));
         self.tetes = tetes;
+        self.nettoyer_les_voiles();
     }
 
     pub(crate) fn evt(

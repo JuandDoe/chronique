@@ -66,6 +66,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/matiere.rs`, `src/bulle/matiere.rs` | les réserves de chaque lieu (`Remise`, `besoin()`, `avance()`), les routes coupées (`route_coupee()`), les pénuries et leurs suites ; barrer une route. Tout ce qui se fabrique passe par `puiser()` |
 | `src/bulle/metiers.rs` | forge, soins, champs, discrétion : ce qui s'apprend en le faisant |
 | `src/sim/commerce.rs` | les denrées, les cours, les marchands, les lettres |
+| `src/sim/moeurs.rs` | les usages d'un village (`Usance`, `Pli`, `coutume()`) : héritage, duel, mages, étrangers, sang ; ce qui les fait pencher (`lecon()`), ce qu'ils changent |
 | `src/sim/petites_gens.rs` | métiers, champs, crimes, bagarres, prothèses, serments, harangues des habitants |
 | `src/bulle/coups_bas.rs`, `src/sim/coups_bas.rs` | poison, corps maquillés, innocents accusés, mensonges (`Mystere`, `Rumeur.eventee`) ; la vérité qui ressort |
 | `src/bulle/cartes.rs`, `src/sim/cartes.rs`, `jeu/src/carte.rs` | ce que chacun sait du pays (`Repere`, `de_memoire()`), les cartes qu'on dessine, vend et fausse (`Carte`, `suivre_la_carte()`). `Bulle.carte` est la nôtre : l'image ne montre qu'elle |

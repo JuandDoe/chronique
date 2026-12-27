@@ -12,6 +12,7 @@ Cette page est l'entrée du wiki. Il vient du code et se reconstruit avec `cargo
 
 - [Les causes](crate::wiki::causes) : pourquoi les choses arrivent, et comment on le retrouve.
 - [La matière](crate::wiki::matiere) : sel, fer, drap, fourrures, et ce qui arrive quand une route se ferme.
+- [Les usages](crate::wiki::usages) : ce que chaque village tient pour juste, et pourquoi il change d'avis.
 - [L'or](crate::wiki::or) : d'où il vient, par où il passe.
 - [Le hasard](crate::wiki::hasard) : même graine, même monde.
 - [De la chronique au jeu](crate::wiki::passage) : un seul monde, deux échelles.

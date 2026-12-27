@@ -26,6 +26,8 @@ pub mod wiki {
     pub mod causes {}
     #[doc = include_str!("wiki/matiere.md")]
     pub mod matiere {}
+    #[doc = include_str!("wiki/usages.md")]
+    pub mod usages {}
     #[doc = include_str!("wiki/or.md")]
     pub mod or {}
     #[doc = include_str!("wiki/hasard.md")]

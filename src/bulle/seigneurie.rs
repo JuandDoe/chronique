@@ -24,6 +24,7 @@ impl Bulle {
         v.extend(self.oser_fonder());
         if let Some(k) = w.litiges.iter().find(|k| k.lieu == l) { v.push((format!("entendre {} et {} : {}", w.nom(k.entre.0), w.nom(k.entre.1), k.quoi), 0, Offre::Entendre)); }
         for (n, quoi) in [(LEGERE, "alléger l'impôt"), (JUSTE, "lever l'impôt d'usage"), (LOURDE, "presser le village")] { if n != t.taille { v.push((format!("{quoi} : {n} pièces sur cent"), 0, Offre::Taille(n))); } }
+        v.push(("changer un usage".into(), 0, Offre::Moeurs));
         v.extend(self.choix_de_la_chaine());
         v.extend(self.choix_du_maitre());
         let n = self.mes_hommes().len();
@@ -129,8 +130,15 @@ impl Bulle {
 
     pub(super) fn seigneurier(&mut self, o: Offre, prix: i64) {
         let (moi, l) = (self.moi, self.lieu);
-        if matches!(o, Offre::Taille(_) | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..)) && !self.dans_mon_fief() && !(self.ma_maison().is_some() && matches!(o, Offre::Juger(_) | Offre::Sentence(..))) { return; }
+        if matches!(o, Offre::Taille(_) | Offre::Moeurs | Offre::Edicter(..) | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..)) && !self.dans_mon_fief() && !(self.ma_maison().is_some() && matches!(o, Offre::Juger(_) | Offre::Sentence(..))) { return; }
         match o {
+            Offre::Moeurs => {
+                let l = self.lieu;
+                let v: Choses = Usance::TOUTES.into_iter().map(|u| { let sens = if self.w.coutume(l, u) > 0 { -1 } else { 1 }; (format!("désormais, {}", u.dit(sens)), 0, Offre::Edicter(u, sens)) }).collect();
+                let ici: Vec<&str> = Usance::TOUTES.into_iter().filter(|&u| self.w.coutume(l, u) != 0).map(|u| u.dit(self.w.coutume(l, u))).collect();
+                self.proposer("Les usages".into(), if ici.is_empty() { "Ici, chacun fait à son idée.".into() } else { format!("Ici, {}.", ici.join(" ; ")) }, v);
+            }
+            Offre::Edicter(u, sens) => { self.w.imposer_un_usage(self.moi, self.lieu, u, sens); self.noter("Tu l'as dit une fois, sur la place. On a hoché la tête sans te regarder.".into()); }
             Offre::Taille(n) => {
                 let emeute = self.w.ten(l).emeute;
                 let baisse = n < self.w.ten(l).taille;

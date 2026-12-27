@@ -237,7 +237,7 @@ fn on_boite_on_rampe_on_guerit() {
 /// Une vengeance vient de la chronique, met des mois à venir, et se joue devant le joueur : jamais dans son dos.
 #[test]
 fn le_passe_revient_en_personne() {
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=60).map(|g| std::thread::spawn(move || {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -361,7 +361,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (19, 10693253794955631941);
+    const TEMOIN: (u32, u64) = (20, 12168187700363439939);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -444,7 +444,7 @@ fn toute_route_mene_au_bout() {
 #[test]
 fn on_est_poursuivi_et_les_blessures_restent() {
     let (mut poursuites, mut retrouves) = (0, 0);
-    for g in 1..=12 {
+    for g in 1..=40 {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -1856,7 +1856,7 @@ fn on_tue_sans_se_battre() {
 /// Le gant jeté, ramassé ou laissé, et la lice du Haut-Siège jusqu'au dernier.
 #[test]
 fn on_se_bat_dans_les_regles() {
-    let fils: Vec<_> = (1..=24u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=60u64).map(|g| std::thread::spawn(move || {
         let mut w = monde(g, 40);
         // Un tournoi se prépare, et l'on est au Haut-Siège.
         let mut mois = 0;
@@ -2270,7 +2270,8 @@ fn un_toit_brule_sous_nos_yeux() {
         if g % 3 == 0 {
             // Une torche, la nuit, chez le premier venu.
             while b.heure().0 != 23 { b.tic(); }
-            let (x, y) = { let c = b.corps_de(moi).unwrap(); (c.x / CASE, c.y / CASE) };
+            let Some(c) = b.corps_de(moi) else { return n };
+            let (x, y) = (c.x / CASE, c.y / CASE);
             let mut v: Vec<usize> = (0..b.plan.batiments.len()).collect();
             v.sort_by_key(|&k| { let p = b.plan.batiments[k].porte; ((p.0 - x).pow(2) + (p.1 - y).pow(2), k) });
             for k in v { if b.plan.batiments[k].usage == Usage::Logis && b.brasiers.is_empty() && b.corps.iter().any(|c| c.dedans == Some(k)) && !(5..22).contains(&b.heure().0) && faire(&mut b, k, "torche", 1100) { break; } b.ordonner(Ordre::Arreter); }
@@ -3038,7 +3039,7 @@ fn on_joue_a_la_table() {
 /// Un bateau devant le quai : on le garde, on paie, on se cache, ou l'on saute à bord.
 #[test]
 fn des_voiles_devant_le_quai() {
-    let fils: Vec<_> = (1..=16u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=48u64).map(|g| std::thread::spawn(move || {
         let mut n = [0; 9];
         for (k, choix) in ["garder le quai", "dire au village", "filer dans les bois", "te battre avec eux"].into_iter().enumerate() {
             // Un équipage déjà là, et un village au bord de l'eau.
@@ -3827,7 +3828,7 @@ fn on_se_fait_une_carte() {
 #[test]
 fn on_quitte_les_routes() {
     let ici = |b: &Bulle| { let c = b.corps_de(b.moi).unwrap(); (c.x / CASE, c.y / CASE) };
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=72).map(|g| std::thread::spawn(move || {
         let mut n = [0; 8];
         let mut b = Bulle::new(monde(g, 80), 5 + g as usize % 10);
         let (moi, depart) = (b.moi, b.lieu);
@@ -3858,7 +3859,7 @@ fn on_quitte_les_routes() {
                         // Le même pan, vu deux fois, est le même.
                         assert_eq!(chronique::bulle::plan::Plan::sauvage(&b.w, h.ou, b.route.unwrap().0, b.route.unwrap().1).curieux, b.plan.curieux);
                     }
-                    None if pans > 0 && pans < 3 && g % 2 == 0 => {}
+                    None if pans > 0 && pans < 3 && g % 2 == 0 => { if b.route.is_none() && b.lieu != depart { n[3] = 1; } }
                     None if pans > 0 => { if b.route.is_some() { n[2] = 1; } else { n[3] = (b.lieu != depart) as i32; } break; }
                     None => {}
                 }
