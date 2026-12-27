@@ -21,6 +21,8 @@ impl Monde {
     /// Quelqu'un apprend une chose, vraie ou fausse, et réagit selon ce qu'il croit.
     pub(super) fn apprendre(&mut self, p: Pid, c: Cid, source: Option<Pid>) {
         if !self.vivant(p) || self.personnes[p].croyances.contains_key(&c) || self.rumeurs[c].eventee || self.age(p) < 8 { return; }
+        // Il a vu quelqu'un, mais il ne sait pas qui.
+        if source.is_none() { if let Sujet::Meurtre { tueur, .. } = self.rumeurs[c].sujet { if self.dupe(p, tueur) && self.masque_de(tueur).is_some_and(|m| m.evt < self.rumeurs[c].evt) { return; } } }
         let date = self.date;
         self.personnes[p].croyances.insert(c, Croyance { source, date });
         self.personnes[p].recents.push((c, date));
@@ -321,7 +323,7 @@ impl Monde {
         let cs = self.accorder(c, "assassiné");
         if moyen == Moyen::Lame { self.ensanglanter(p, c, e); }
         self.mourir(c, cs, e);
-        if !vu { self.laisser_un_mystere(p, c, e, moyen == Moyen::Poison); }
+        if !vu && (moyen == Moyen::Poison || !self.frapper_sous_d_autres_couleurs(p, c, e)) { self.laisser_un_mystere(p, c, e, moyen == Moyen::Poison); }
         true
     }
 

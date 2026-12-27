@@ -11,6 +11,7 @@ K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'il
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
 N : la terre. Au bord d'une route, un hameau ou un camp ; chez toi, bâtir ou gouverner ; ailleurs, prendre.
 U : monter à cheval, ou en descendre. De loin, tu siffles le tien ; près de celui d'un autre, tu le voles.
+O : changer d'habit et de nom, si tu as de quoi ; encore, reprendre les tiens.
 J : le don, si tu le portes. Chaque fois, il te prend des années.
 M : la carte.   L : le récit de ta vie.   F9 : les parties.
 Espace : pause.   1 2 3 : vitesse.   C : revenir sur toi.   Molette : zoom.

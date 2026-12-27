@@ -33,10 +33,13 @@ impl Monde {
             let c = self.rumeur(Sujet::Meurtre { tueur: x, victime: v }, true, e, None, if temoins.is_empty() { "personne n'a rien vu" } else { "tout s'est passé devant témoins" }.into());
             self.apprendre(x, c, None);
             for &q in temoins { self.apprendre(q, c, None); }
+            // On a vu un manteau, un faux nom : on cherche le mauvais homme.
+            let couleurs = if let Some(Masque { tenue: Tenue::Couleurs(m), .. }) = self.masque_de(x) { Some(*m) } else { None };
+            if let Some(m) = couleurs.filter(|_| !temoins.is_empty()) { self.accuser_les_couleurs(x, v, m, e); }
             if !temoins.is_empty() { self.reputer(x, Renom::Cruel, 50, e); if self.vivant(x) && self.personnes[x].maison.is_none() { self.mettre_a_prix(x, e, 30); } }
             // Quelqu'un d'honnête ira le dire.
             if self.joue(x) {
-                let juste = temoins.iter().copied().filter(|&q| self.adulte(q) && self.vivant(q) && self.personnes[q].traits.honneur > 45).max_by_key(|&q| (self.personnes[q].traits.honneur, q));
+                let juste = temoins.iter().copied().filter(|&q| self.adulte(q) && self.vivant(q) && !self.dupe(q, x) && self.personnes[q].traits.honneur > 45).max_by_key(|&q| (self.personnes[q].traits.honneur, q));
                 if let Some(q) = juste { self.aller_trouver(q, Affaire::Justice, e); }
             }
         } else {
@@ -45,7 +48,7 @@ impl Monde {
         let cause = self.accorder(v, if meurtre { "battu à mort" } else { "tué dans une rixe" });
         if self.vivant(x) { self.ensanglanter(x, v, e); }
         self.mourir(v, cause, e);
-        if meurtre && temoins.is_empty() { self.laisser_un_mystere(x, v, e, false); }
+        if meurtre && temoins.iter().all(|&q| self.dupe(q, x)) { self.laisser_un_mystere(x, v, e, false); }
     }
 
     /// a panse b, qui perdait son sang.

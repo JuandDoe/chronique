@@ -29,7 +29,7 @@ impl Monde {
             }
         }
         for p in self.vivants.clone() {
-            let chevalier = self.personnes[p].maison.is_some() || self.personnes[p].metier == Metier::Chevalier;
+            let chevalier = self.personnes[p].maison.is_some() || self.personnes[p].metier == Metier::Chevalier || self.personnes[p].or >= 50;
             let espece = if chevalier && self.alea.pct(65) { Betail::Cheval } else { Betail::Chien };
             let chance = if espece == Betail::Cheval { 110 } else if chevalier || self.personnes[p].jet != Jet::Rien { 50 } else { 16 };
             if !self.alea.sur10k(chance) || !self.disponible(p) || self.age(p) > 65 || self.bete_de(p, espece).is_some() { continue; }
@@ -127,7 +127,7 @@ impl Monde {
     /// v allait tomber sous les coups de k : le cheval prend le fer à sa place.
     pub(super) fn sauver_par_son_cheval(&mut self, v: Pid, l: Lid, e: Eid) -> bool {
         let Some(a) = self.bete_de(v, Betail::Cheval) else { return false };
-        if !self.alea.pct(40) { return false; }
+        if !self.alea.pct(28) { return false; }
         self.perdre_la_bete(a, None, l, "cheval_bataille", &[e]);
         true
     }
@@ -135,7 +135,7 @@ impl Monde {
     /// Des brigands barrent la route, et v pique des deux.
     pub(super) fn semer_au_galop(&mut self, v: Pid, e: Eid) -> bool {
         let Some(a) = self.bete_de(v, Betail::Cheval) else { return false };
-        if !self.alea.pct(55) { return false; }
+        if !self.alea.pct(70) { return false; }
         let (nom, acquis) = (self.animaux[a].nom.clone(), self.animaux[a].acquis);
         let t = self.dire("cheval_fuite", Scene { a: Some(v), mots: &[("x", nom)], ..Default::default() });
         self.evts[e].texte.push_str(&format!(" {t}"));

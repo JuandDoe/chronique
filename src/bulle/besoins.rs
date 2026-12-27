@@ -24,7 +24,7 @@ impl Objet {
 pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
-    Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid),
+    Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
     Etudier(Pid, Savoir), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
@@ -181,6 +181,7 @@ impl Bulle {
                 if n > 0 { v.push(("remplir les carquois".into(), PLEIN * n, Offre::Carquois)); }
                 if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) { v.push(("acheter : un manteau fourré".into(), Objet::Manteau.prix(), Offre::Acheter(Objet::Manteau))); }
                 v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
+                v.extend(self.vestiaire());
                 for a in [Armure::Cuir, Armure::Mailles] {
                     if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); }
                 }
@@ -252,6 +253,9 @@ impl Bulle {
             Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
             Offre::Foudroyer(_) | Offre::Refermer(_) | Offre::Rendre(..) | Offre::Maudire => self.user_du_don(k.offre),
             Offre::Betail(e) => self.recevoir_une_bete(e),
+            Offre::Habit(t) => self.acheter_un_habit(t),
+            Offre::Vetir(t) => self.vetir(t),
+            Offre::Demasquer(q, crier) => self.demasquer(q, crier),
             Offre::Sentir(q) => self.suivre_la_piste(q),
             Offre::Marche(_) | Offre::Charger(_) | Offre::Ceder(_) | Offre::Mule => self.commercer(k.offre, k.prix),
             Offre::Forcer(_) | Offre::Coffre(_) | Offre::Camper | Offre::Enterrer | Offre::Deterrer | Offre::Chasser | Offre::Terrer | Offre::Rallier(_) | Offre::Laver => self.vivre_en_marge(k.offre, k.prix),

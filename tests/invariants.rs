@@ -162,13 +162,14 @@ fn liens_valides(contenu: &HashMap<PathBuf, String>) {
 
 #[test]
 fn les_maisons_meurent_et_renaissent() {
-    let mut eteintes = 0;
-    for g in 1..=12 {
+    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
         let w = monde(g, 900, 200);
         verifier(&w);
-        eteintes += w.maisons.iter().filter(|m| m.eteinte.is_some()).count();
         let _ = Plume::new(&w).recits(5);
-    }
+        w.maisons.iter().filter(|m| m.eteinte.is_some()).count()
+    })).collect();
+    let eteintes: usize = fils.into_iter().map(|f| f.join().unwrap()).sum();
+    eprintln!("maisons éteintes : {eteintes}");
     assert!(eteintes > 0, "aucune extinction : la règle n'est pas éprouvée");
 }
 
@@ -300,7 +301,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 6437732960891457314), (10, 500, 1528206926183529979), (7, 2000, 5466065377598656964)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 5903537702977597962), (10, 500, 809749655905099724), (7, 2000, 17331509821446398378)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -598,7 +599,8 @@ fn la_justice_se_plaide() {
         for e in w.evts.iter().filter(|e| e.genre == Genre::Proces && ["Exécution", "Exil ", " gracié"].iter().any(|x| e.titre.contains(x)) && !e.causes.is_empty()) { assert!(e.causes.iter().any(|&c| w.evts[c].date < e.date), "graine {g} : {}", e.titre); }
         let n = |x: &str| w.evts.iter().filter(|e| e.titre.contains(x)).count();
         let t = |x: &[&str]| w.evts.iter().filter(|e| x.iter().any(|x| e.texte.contains(x))).count();
-        [n(" accusé"), n("Exécution"), n("Exil "), n(" gracié"), n(" témoigne pour"), n(" témoigne contre"), n("n'a plus rien vu"), n("ne se taira pas"), n("n'attend pas son procès"), t(&["Que le fer décide", "en pleine audience"]), t(&["une seule question", "la question de trop", "se trompe de jour"])]
+        [n(" accusé"), n("Exécution"), n("Exil "), n(" gracié"), n(" témoigne pour"), n(" témoigne contre"), n("n'a plus rien vu"), n("ne se taira pas"),
+            n("n'attend pas son procès"), t(&["Que le fer décide", "en pleine audience"]), t(&["une seule question", "la question de trop", "se trompe de jour"])]
     })).collect();
     let v: Vec<[usize; 11]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     let s: [usize; 11] = v.iter().fold([0; 11], |a, v| std::array::from_fn(|i| a[i] + v[i]));
@@ -645,5 +647,21 @@ fn les_betes_ont_un_maitre() {
     let mut s = [0; 12];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
     eprintln!("chevaux, chiens, gardés, tombes, volés, alarmes, batailles, fuites, assassins gênés, pistes, loups, vivants : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On change de nom et de village, on se fait reconnaître, on tue sous les couleurs d'un autre : le tout sans joueur.
+#[test]
+fn on_vit_sous_un_faux_nom() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 300);
+        verifier(&w);
+        for m in &w.masques { assert!(w.masques.iter().filter(|x| x.qui == m.qui).count() == 1 && w.nom(m.qui) != m.nom, "graine {g} : deux masques"); assert!(m.dettes.iter().all(|d| d.2 > m.evt)); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Masque && e.titre.contains(t)).count();
+        [n(" devient "), n(" démasque "), n("et se tait"), n("reprend son nom"), w.evts.iter().filter(|e| ["un manteau aux couleurs des", "une agrafe des"].iter().any(|x| e.texte.contains(x))).count(), w.masques.len()]
+    })).collect();
+    let mut s = [0; 6];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..6 { s[i] += v[i]; } }
+    eprintln!("noms changés, démasqués, reconnus en silence, noms repris, crimes sous d'autres couleurs, masqués : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

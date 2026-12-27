@@ -325,6 +325,8 @@ impl Monde {
             self.tenir_tete(l);
             if self.lieux[l].tenure.is_none() { continue; }
             let p = self.ten(l).maitre;
+            // Il vient de tomber sur ses murs : l'héritier jugera le mois prochain.
+            if !self.vivant(p) { continue; }
             if let Some(x) = self.litiges.iter().find(|x| x.lieu == l).copied() {
                 let (a, b) = x.entre;
                 if !self.vivant(a) || !self.vivant(b) { self.litiges.retain(|x| x.lieu != l); }

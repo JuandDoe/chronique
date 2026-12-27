@@ -156,7 +156,8 @@ fn main() {
         .init_resource::<Survol>()
         .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, tir::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, animaux::amener, animaux::trotter, tir::voler, ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, animaux::amener, animaux::trotter, tir::voler,
+            ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();
     relancer();

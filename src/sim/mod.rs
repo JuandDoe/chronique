@@ -18,6 +18,7 @@ mod haut_siege;
 mod hors_la_loi;
 mod liens;
 mod magie;
+pub(crate) mod masques;
 pub(crate) mod peste;
 mod petites_gens;
 mod pouvoir;
@@ -150,6 +151,7 @@ impl Monde {
         self.vie_des_reliques();
         self.vie_des_animaux();
         self.vie_des_geoles();
+        self.vie_des_masques();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();
@@ -222,6 +224,7 @@ impl Monde {
         if p == cible || !self.vivant(p) {
             return;
         }
+        if self.en_vouloir_au_faux_nom(p, cible, poids, evt, &motif) { return; }
         // Un même événement ne pèse qu'une fois sur une même personne.
         let date = self.date;
         if let Some(s) = self.personnes[p].souvenirs.iter_mut()

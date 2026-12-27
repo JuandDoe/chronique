@@ -592,6 +592,13 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
         "grande_chasse" => &["Les cors sonnent dès l'aube <al>. <a> mène, et l'on rentre à la nuit.", "Trois cerfs, un cheval perdu, beaucoup de vin. <a> parle déjà de l'an prochain.", "<a> chasse <al>. C'est <b> qui ramène la plus belle bête, et <a> qui en sourit le moins."],
         "chasse_accident" => &["Quelque chose bouge dans la fougère, et <a> tire. Ce n'était pas un cerf. C'était <b>.", "Une flèche glisse sur une branche. <b> s'assoit, l'air étonné. <a> court, trop tard.", "<a> répète qu'<il> n'a rien vu, que les feuilles bougeaient. <b> est allongé<eb> sous un manteau."],
         "chasse_meurtre" => &["<a> laisse les chiens partir devant, et attend que <b> passe entre deux arbres. On parlera d'un accident.", "Au plus épais des bois, <a> cesse de viser le cerf. « Quel malheur », dira-t-on <al>.", "Tout le monde a entendu le cor. Personne n'a entendu la corde <da>. <b> ne revient pas."],
+        // Les faux noms.
+        "masque_pelerin" => &["<A> laisse son nom <al>, avec ses vieilles bottes. Désormais, c'est <nom>.", "« <nom> », dit <a>, trop vite. Personne ne relève.", "Un manteau de pèlerin, une autre façon de marcher. Qui se soucie de <nom> ?"],
+        "masque_couleurs" => &["<a> passe le manteau des <m>, et redresse la tête. On s'écarte déjà.", "Une livrée, et l'on ne regarde plus le visage. <A> est aux <m>, pour qui demande."],
+        "masque_tombe" => &["« <nom> ? Ce n'est pas ton nom ! » <a> montre <b> du doigt, et la place se tait.", "<a> fixe une cicatrice, une main, un rire. Puis crie le nom <db> à toute la rue.", "<b> avait tout changé, sauf la voix. <a> l'aurait reconnue n'importe où."],
+        "masque_tu" => &["<a> a reconnu <b>. Un long regard, puis : « Bonne route, <nom>. »", "« Tu lui ressembles », dit <a> tout bas. <b> ne répond pas. L'affaire en reste là."],
+        "masque_pose" => &["Personne ne cherche plus <a>. Un soir, <il> dit son vrai nom à voix haute, pour voir.", "« <nom> est parti<e> », dit <a> en riant. Il a fallu des années pour en rire."],
+        "masque_accuse" => &["On a vu un manteau aux couleurs des <m>. On pense tout de suite à <a>.", "Quelqu'un a laissé tomber une agrafe des <m>. Le nom <da> fait le tour de la rue."],
         // Les chevaux et les chiens.
         "cheval_achete" => &["<a> en a fait trotter six avant celui-là. Il s'appelle <x>.", "Le maquignon jure que <x> n'a peur de rien. <a> paie, et vérifie en route.", "<x> mord tout le monde, sauf <a>. L'affaire est faite."],
         "chien_adopte" => &["Il suivait <a> depuis trois jours. On l'appelle <x>.", "<x> dormira devant la porte, dit <a>. Il dort déjà près du feu.", "<a> choisit celui qui n'a pas aboyé. <x> attend son heure."],

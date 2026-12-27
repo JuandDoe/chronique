@@ -24,6 +24,7 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
 | `J` | appeler le don, si tu le portes |
+| `O` | changer d'habit et de nom, ou reprendre les tiens |
 | `U` | monter à cheval ou en descendre ; de loin, siffler le tien ; près de celui d'un autre, le voler |
 | `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
 | `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
@@ -77,6 +78,14 @@ Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et four
 ## Hors la loi
 
 `K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
+
+## Se faire passer pour un autre
+
+L'artisan vend un habit de pèlerin et coud des manteaux aux couleurs de la maison du lieu ; ceux qu'on fouille à terre laissent parfois les leurs. `O` te donne une autre allure et un autre nom. Change-toi sans témoin : qui te regarde faire saura. Tes amis et ta famille ne s'y trompent jamais.
+
+Tant que le masque tient, tes crimes et les rancunes vont au faux nom, et les vengeurs repartent souvent bredouilles. Les couleurs du maître des lieux éloignent les gardes, ouvrent la barrière d'une peste et aident à entrer au manoir la nuit. Tuer devant témoins sous les couleurs d'une maison, c'est faire accuser celui qui la mène.
+
+Mais ceux qui t'ont connu te dévisagent, surtout si tu leur parles, et les gens d'une maison connaissent leurs gens. L'un se taira ; l'autre criera ton nom, et tout ce qu'a fait le faux sera à toi d'un coup. Ôté à l'écart, le masque emporte ses crimes avec lui. D'autres que toi vivent sous un faux nom : si tu les reconnais, tu peux le crier, ou leur promettre le silence.
 
 ## Tuer sans se battre
 

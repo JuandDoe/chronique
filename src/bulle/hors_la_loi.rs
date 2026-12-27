@@ -15,7 +15,8 @@ impl Bulle {
     pub(super) fn commettre(&mut self, e: Eid, n: i64) {
         let moi = self.moi;
         self.w.mettre_a_prix(moi, e, n);
-        self.noter(match self.w.prix_de_sa_tete(moi) { n if n < AFFICHE => "On commence à parler de toi.".into(), n => format!("Ta tête vaut {}.", pieces(n)) });
+        if let Some(t) = self.w.masque_de(moi).map(|m| format!("On cherche {}. Ce nom vaut {}.", m.nom, pieces(m.somme))) { self.noter(t); }
+        else { self.noter(match self.w.prix_de_sa_tete(moi) { n if n < AFFICHE => "On commence à parler de toi.".into(), n => format!("Ta tête vaut {}.", pieces(n)) }); }
         // Les plus droits des tiens n'ont pas signé pour cela.
         for q in self.bande.clone() { if self.w.personnes[q].traits.honneur > 60 { self.w.retenir(q, moi, -9, e, "un sale métier".into()); } }
     }
@@ -85,7 +86,7 @@ impl Bulle {
         self.forces.retain(|x| x.2 == nuit.2);
         self.forces.push(nuit);
         let dedans: Vec<Pid> = self.corps.iter().filter(|c| self.est_dans(c, b) && self.w.adulte(c.qui) && !self.guide(c.qui)).map(|c| c.qui).collect();
-        let chance = 58 + self.w.personnes[moi].traits.ruse / 4 + self.w.savoir(moi, Savoir::Discretion) / 2 - 3 * dedans.len().min(5) as i32 - 6 * self.bande.len() as i32 - if t.usage == Usage::Manoir { 20 } else { 0 };
+        let chance = 58 + self.w.personnes[moi].traits.ruse / 4 + self.w.savoir(moi, Savoir::Discretion) / 2 - 3 * dedans.len().min(5) as i32 - 6 * self.bande.len() as i32 - if t.usage != Usage::Manoir { 0 } else if self.aux_couleurs_d_ici() { -15 } else { 20 };
         self.pratiquer(moi, Savoir::Discretion, 160);
         if !self.alea.pct(chance.clamp(10, 95)) {
             let e = self.w.voler(moi, l, self.chez(b), &dedans, true);
@@ -222,7 +223,9 @@ impl Bulle {
         if n < AFFICHE || self.w.lieux[self.lieu].hameau.is_some() { return; }
         let h = self.heure().0;
         let chance = ((20 + n as i32).min(75) - self.w.savoir(self.moi, Savoir::Discretion) / 3).max(5) / if (7..20).contains(&h) { 1 } else { 4 } * self.visibilite() / 100;
-        if !self.alea.pct(chance) { return; }
+        // Sous un autre habit, il faut un œil bien exercé.
+        if !self.alea.pct(if self.w.masque_de(self.moi).is_some() { chance / 6 } else { chance }) { return; }
+        if self.w.masque_de(self.moi).is_some() { let e = self.w.tete_de(self.moi).map(|t| t.evt); self.w.oter_le_masque(self.moi, e); }
         let e = self.w.tete_de(self.moi).map_or(0, |t| t.evt);
         self.noter("Un garde te regarde deux fois.".into());
         self.donner_l_alarme(e);

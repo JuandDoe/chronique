@@ -43,6 +43,7 @@ impl Bulle {
         // Sans gardes, il reste les gens d'ici qui n'ont pas froid aux yeux.
         let gens = if gens.is_empty() { self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.adulte(p) && self.w.age(p) < 55 && self.w.personnes[p].maison.is_none() && self.w.personnes[p].traits.courage > 62 && !self.guide(p) && self.libre(p)).take(2).collect() } else { gens };
         if gens.is_empty() || self.groupe.is_some() { return; }
+        if self.aux_couleurs_d_ici() && self.alea.pct(60) { return self.noter("« Par là ! » cries-tu. Les gardes voient tes couleurs, et courent où tu montres.".into()); }
         let s = self.sortie_vers(self.lieu);
         for &p in &gens { self.faire_venir(p, s); let i = self.indice(p).unwrap(); self.corps[i].dedans = None; }
         self.noter("On crie derrière toi. Les gardes arrivent !".into());
@@ -69,7 +70,7 @@ impl Bulle {
             // On ne sait jamais à quelle heure.
             if !self.alea.sur10k(120) { return; }
             let v = self.w.visites.remove(0);
-            if self.w.vivant(v.qui) && !self.guide(v.qui) { self.annoncer(v); }
+            if self.w.vivant(v.qui) && !self.guide(v.qui) && !self.egarer(&v) { self.annoncer(v); }
         } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else if self.veilleur().is_some() { 3 } else { 6 }) {
             let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;
             self.piller(self.plan.sorties[s].0, None);

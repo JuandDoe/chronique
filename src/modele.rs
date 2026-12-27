@@ -307,6 +307,16 @@ pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, p
     /// À qui on l'a prise, tant que les siens la réclament.
     pub du: Option<Pid> }
 
+/// L'habit qu'on a mis pour ne plus être soi.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tenue { Pelerin, Couleurs(Mid) }
+
+/// Quelqu'un qui se fait passer pour un autre. `somme` : ce que vaut la tête du faux nom. `connu` : ceux qui savent.
+#[derive(Clone, Debug)]
+pub struct Masque { pub qui: Pid, pub tenue: Tenue, pub nom: String, pub evt: Eid, pub somme: i64, pub connu: Vec<Pid>,
+    /// Ceux qui en veulent au faux nom : combien, depuis quoi, pourquoi.
+    pub dettes: Vec<(Pid, i32, Eid, String)> }
+
 /// Les bêtes qui vivent avec nous.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Betail { Cheval, Chien }
@@ -554,6 +564,8 @@ pub enum Genre {
     Amitie,
     Rivalite,
     Projet,
+    /// Les faux noms, et ceux qui s'y sont trompés.
+    Masque,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -718,6 +730,7 @@ pub struct Monde {
     pub ruines: Vec<Ruine>,
     pub reliques: Vec<Relique>,
     pub animaux: Vec<Animal>,
+    pub masques: Vec<Masque>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

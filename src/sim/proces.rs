@@ -115,7 +115,8 @@ impl Monde {
             }
         }
         // Une vieille rancune vient témoigner, qu'elle sache quelque chose ou non.
-        let haineux = self.par_lieu[a.lieu].iter().copied().filter(|&q| self.disponible(q) && q != accuse && q != a.plaignant && self.personnes[q].traits.honneur < 50 && self.opinion(q, accuse) <= -25).min_by_key(|&q| (a.rumeur.is_some_and(|r| self.personnes[q].croyances.contains_key(&r)), self.opinion(q, accuse), q));
+        let haineux = self.par_lieu[a.lieu].iter().copied().filter(|&q| self.disponible(q) && q != accuse && q != a.plaignant && self.personnes[q].traits.honneur < 50 && self.opinion(q, accuse) <= -25)
+            .min_by_key(|&q| (a.rumeur.is_some_and(|r| self.personnes[q].croyances.contains_key(&r)), self.opinion(q, accuse), q));
         if let Some(q) = haineux { if self.alea.pct(45) { self.temoigner(q, accuse, false); } }
         let sien = self.par_lieu[a.lieu].iter().copied().filter(|&q| self.disponible(q) && q != accuse && q != a.plaignant && self.personnes[q].traits.courage > 45 && self.opinion(q, accuse) >= 45).max_by_key(|&q| (self.opinion(q, accuse), std::cmp::Reverse(q)));
         if let Some(q) = sien { if self.alea.pct(45) { self.temoigner(q, accuse, true); } }
@@ -232,6 +233,8 @@ impl Monde {
                 if self.proche(q, accuse) == 3 { self.retenir(q, j, -38, e, format!("l'exil {}", dp(accuse))); }
             }
             if self.personnes[accuse].maison.is_some() { self.affilier(accuse, None); self.personnes[accuse].metier = Metier::Chevalier; }
+            // Là-bas, personne n'a besoin de savoir.
+            if !self.joue(accuse) && self.adulte(accuse) && self.personnes[accuse].traits.ruse > 42 && self.alea.pct(35) { self.se_masquer(accuse, Tenue::Pelerin, &[], &[e]); }
             self.placer(accuse, v);
             for h in 0..self.maisons.len() { if self.maisons[h].regent == Some(accuse) { self.maisons[h].regent = None; } }
         } else {

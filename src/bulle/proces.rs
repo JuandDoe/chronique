@@ -152,7 +152,7 @@ impl Bulle {
     pub(super) fn etre_reconnu_en_exil(&mut self) {
         let date = self.w.date;
         self.exils.retain(|x| x.1 > date);
-        if self.route.is_some() || self.captif.is_some() || self.groupe.is_some() || !(7..21).contains(&self.heure().0) { return; }
+        if self.route.is_some() || self.captif.is_some() || self.groupe.is_some() || self.w.masque_de(self.moi).is_some() || !(7..21).contains(&self.heure().0) { return; }
         let m = self.w.lieux[self.lieu].proprietaire;
         let Some(&(_, _, e)) = self.exils.iter().find(|x| x.0 == m) else { return };
         if self.indice(self.moi).is_some_and(|i| self.debout(i) && self.tranquille(i)) && self.alea.pct(22) {
@@ -177,7 +177,8 @@ impl Bulle {
                 // Le prix vient d'être versé au village : il repasse par nous pour aller à q.
                 self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(moi), or);
                 let ok = self.w.faire_taire(moi, q, c, or);
-                self.parole = Some((q, match (ok, or) { (true, 0) => "« D'accord. D'accord. Je n'étais pas là. »", (true, _) => "« De quel procès tu parles ? »", (false, 0) => "« Le juge saura cela aussi. »", (false, _) => "« Je garde ton or, et ma langue. » Le sourire ne te plaît pas." }.into(), self.tic));
+                self.parole = Some((q, match (ok, or) { (true, 0) => "« D'accord. D'accord. Je n'étais pas là. »", (true, _) => "« De quel procès tu parles ? »",
+                    (false, 0) => "« Le juge saura cela aussi. »", (false, _) => "« Je garde ton or, et ma langue. » Le sourire ne te plaît pas." }.into(), self.tic));
             }
             Offre::Requerir(q) => {
                 let t = self.w.personnes[q].traits;

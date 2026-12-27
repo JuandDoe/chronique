@@ -14,7 +14,8 @@ impl Monde {
 
     /// Un acte public compte. À force, il donne un nom.
     pub(crate) fn reputer(&mut self, p: Pid, r: Renom, points: i32, acte: Eid) {
-        if !self.vivant(p) || !self.adulte(p) { return; }
+        // Sous un faux nom, la gloire et la honte sont pour le faux nom.
+        if !self.vivant(p) || !self.adulte(p) || self.masque_de(p).is_some() { return; }
         self.personnes[p].actes.push((r, points, acte));
         let ancien = self.personnes[p].renom;
         if ancien.is_some_and(|x| self.total(p, x) >= PERDU && (x == r || self.total(p, r) < GAGNE + 40)) { return; }
