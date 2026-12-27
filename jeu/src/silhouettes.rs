@@ -4,6 +4,8 @@ use super::*;
 
 fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
     let q = &w.personnes[p];
+    // Un masque cache l'habit de tous les jours.
+    match w.masque_de(p).map(|m| m.tenue) { Some(Tenue::Pelerin) => return Color::srgb(0.36, 0.31, 0.27), Some(Tenue::Couleurs(m)) => return maisons.get(m).copied().unwrap_or(Color::WHITE), None => {} }
     let base = if p == moi { Color::srgb(0.88, 0.84, 0.74) } else if let Some(m) = q.maison { maisons.get(m).copied().unwrap_or(Color::WHITE) } else {
         match q.metier {
             _ if w.est_garde(p) => Color::srgb(0.42, 0.50, 0.58),
@@ -14,8 +16,15 @@ fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
     if p == moi || q.maison.is_some() { base } else { base.lighter((p % 5) as f32 * 0.025) }
 }
 
+/// Le prénom, ou celui qu'on nous a donné.
+fn nom_affiche(b: &Bulle, q: Pid) -> String { if q == b.moi || !b.w.dupe(b.moi, q) { b.w.personnes[q].prenom.clone() } else { b.nom_vu(q).split(' ').next().unwrap_or_default().into() } }
+
 /// Une silhouette par personne présente, ni plus ni moins.
-pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>) {
+pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, String)>>) {
+    // Qui change d'habit ou de nom se redessine.
+    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), nom_affiche(&p.b, q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
+    let changes: Vec<Pid> = la.0.keys().copied().filter({ let mut change = change; move |&q| change(q) }).collect();
+    for q in changes { if let Some(e) = la.0.remove(&q) { c.entity(e).despawn(); } }
     let ici = |q: Pid| p.b.corps_de(q).is_some() || p.b.depouilles.iter().any(|d| d.qui == q);
     la.0.retain(|&q, e| { let reste = ici(q); if !reste { c.entity(*e).despawn(); } reste });
     for (qui, x, y) in p.b.corps.iter().map(|k| (k.qui, k.x, k.y)).chain(p.b.depouilles.iter().map(|d| (d.qui, d.x, d.y))) {
@@ -40,7 +49,7 @@ pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: R
             (Piece::Crosse, Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::default(), Visibility::Hidden),
             (Piece::Douleur, Mesh2d(f.corps.clone()), MeshMaterial2d(f.rouge.clone()), Transform::from_xyz(0.0, 0.0, 0.3), Visibility::Hidden),
             (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
-            (Nom, Text2d::new(p.b.w.personnes[qui].prenom.clone()), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
+            (Nom, Text2d::new(nom_affiche(&p.b, qui)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
         ])).id();
         la.0.insert(qui, e);
     }

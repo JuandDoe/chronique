@@ -17,15 +17,16 @@ impl Bulle {
         if !self.tranquille(i) || self.menace().is_some() { return self.noter("Ce n'est pas le moment.".into()); }
         if let Some((a, b)) = self.route {
             let nom = |l: Lid| self.w.lieux[l].nom.clone();
-            let maquis = self.choix_du_maquis();
-            if let (Some(_), Some(m)) = (self.mon_hameau(), maquis.clone()) { return self.proposer("Le bord de la route".into(), "Des arbres, et personne.".into(), vec![m]); }
+            let maquis: Vec<_> = self.choix_du_maquis().into_iter().chain(self.cueillir()).collect();
+            if self.mon_hameau().is_some() && !maquis.is_empty() { return self.proposer("Le bord de la route".into(), "Des arbres, et personne.".into(), maquis); }
             if let Some(l) = self.mon_hameau() { return self.noter(format!("Tu as déjà {}. C'est assez d'ouvrage pour une vie.", nom(l))); }
             if let Some(&l) = [a, b].iter().find(|&&l| self.w.lieux[l].hameau.is_some()) { return self.noter(format!("Trop près : il y a déjà {} sur cette route.", nom(l))); }
             let mut v = vec![("planter un piquet, monter une cabane, et rester : fonder un hameau".to_string(), FONDER, Offre::Fonder)];
             v.extend(maquis);
             return self.proposer("Le bord de la route".into(), "De l'herbe, de l'eau pas loin, et personne.".into(), v);
         }
-        if self.mon_hameau() != Some(self.lieu) { return self.noter("Cette terre n'est pas à toi. Le long d'une route, personne ne dirait rien.".into()); }
+        if self.mon_fief() == Some(self.lieu) { let (mots, mut v) = self.choix_du_seigneur(); v.truncate(9); return self.proposer(self.w.lieux[self.lieu].nom.clone(), mots, v); }
+        if self.mon_hameau() != Some(self.lieu) { return self.lorgner_sur_le_village(); }
         let x = &self.w.lieux[self.lieu];
         let h = x.hameau.as_ref().unwrap();
         let s = |n: usize| if n > 1 { "s" } else { "" };
@@ -83,7 +84,7 @@ impl Bulle {
     }
 
     /// Combien de bâtiments finis et en cours : quand cela change, le plan change.
-    pub(super) fn ouvrages(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or((0, 0), |h| (h.batis.len(), h.chantiers.len())) }
+    pub(super) fn ouvrages(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or((self.w.lieux[self.lieu].fief().is_some() as usize, 0), |h| (h.batis.len(), h.chantiers.len())) }
 
     /// Le hameau a changé pendant qu'on y est. Ceux qui se tenaient là s'écartent.
     pub(super) fn remodeler(&mut self) {

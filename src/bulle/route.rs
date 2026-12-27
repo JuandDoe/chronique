@@ -9,7 +9,12 @@ impl Bulle {
 
     /// Le nom de l'endroit, pour l'afficher.
     pub fn endroit(&self) -> String {
-        if let Some(b) = &self.bataille { return Plume::new(&self.w).texte(&if b.champ.guerre.is_some() { format!("Bataille {}", crate::sim::dl(b.champ.lieu)) } else { format!("Assaut contre {}", crate::sim::tl(b.champ.lieu)) }, false); }
+        if let Some(b) = &self.bataille {
+            use crate::sim::Motif;
+            let l = b.champ.lieu;
+            let t = match b.champ.motif { Motif::Guerre(_) => format!("Bataille {}", crate::sim::dl(l)), Motif::Emeute(_) => format!("Émeute {}", crate::sim::al(l)), _ => format!("Assaut contre {}", crate::sim::tl(l)) };
+            return Plume::new(&self.w).texte(&t, false);
+        }
         match self.route { None => self.w.lieux[self.lieu].nom.clone(), Some((_, vers)) => Plume::new(&self.w).texte(&format!("Route {}", crate::sim::dl(vers)), false) }
     }
     pub fn terrain(&self) -> Terrain {
@@ -38,8 +43,11 @@ impl Bulle {
     /// Vide l'endroit qu'on quitte. Rend le corps de ceux qui voyagent, et ceux qui nous poursuivent.
     pub(super) fn quitter(&mut self) -> (Vec<Corps>, Vec<Pid>) {
         let ici = self.ou(self.indice(self.moi).unwrap());
+        // À cheval, seul un autre cavalier nous rattrape.
+        let sellé = self.a_cheval(self.moi);
         let suiveurs: Vec<Pid> = (0..self.corps.len()).filter(|&k| {
             let c = &self.corps[k];
+            if sellé && !self.a_cheval(c.qui) { return false; }
             !self.guide(c.qui) && !self.sonne(k) && c.sante.jambes_perdues() == 0 && self.ecart(k, ici) < 15 * CASE && (c.combat.contre.is_some_and(|q| self.guide(q)) || self.hostile(c.qui))
         }).map(|k| self.corps[k].qui).collect();
         for q in self.bande.clone().into_iter().chain(self.escorte.map(|x| x.qui)) {
@@ -71,6 +79,8 @@ impl Bulle {
 
     /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
     pub(super) fn oublier_la_scene(&mut self) {
+        self.quitter_le_cercle(true);
+        self.gant = None;
         self.quitter_la_bataille();
         self.querelles.clear();
         self.depouilles.clear();
@@ -88,6 +98,7 @@ impl Bulle {
     fn marche(&mut self, a: Lid, b: Lid, avec: &mut [Corps]) {
         let (x, y) = (&self.w.lieux[a], &self.w.lieux[b]);
         let heures = ((((x.x - y.x).pow(2) + (x.y - y.y).pow(2)) as u32).isqrt() as u64 / 80).clamp(1, 4);
+        let heures = if avec.iter().all(|c| self.a_cheval(c.qui)) { heures.div_ceil(2) } else { heures };
         for _ in 0..heures {
             self.tic += HEURE - self.tic % HEURE;
             if self.tic % JOUR == 3 * HEURE { self.mois(); }
@@ -216,11 +227,11 @@ impl Bulle {
             0..35 => {
                 let l = piste.unwrap_or(if self.alea.pct(50) { de } else { vers });
                 // À couvert, à quelques pas de la route.
-                let garde = self.sentinelle();
+                let garde = self.veilleur();
                 let loin = if self.visibilite() < 60 { 4 } else { 6 } + if garde.is_some() { 5 } else { 0 };
                 let (dx, dy) = (self.alea.i32(loin, loin + 4), self.alea.i32(loin, loin + 4));
                 self.piller(l, Some((milieu.0 + dx, milieu.1 + dy)));
-                if let Some(q) = garde.filter(|_| self.groupe.is_some()) { let t = format!("{} les avait vus bouger, et tu as quelques pas d'avance.", self.w.nom(q)); self.noter(t); }
+                if let Some(q) = garde.filter(|_| self.groupe.is_some()) { let t = format!("{q} les avait vus bouger, et tu as quelques pas d'avance."); self.noter(t); }
             }
             35..60 => self.trouver_un_blesse(de, vers, milieu),
             _ => { let l = if self.alea.pct(50) { de } else { vers }; self.croiser_des_cerfs(l, milieu) }

@@ -79,6 +79,7 @@ impl Bulle {
     /// Peut-on sortir d'ici ? La nuit, ceux qui gardent la charrette dorment. Un seigneur ne se barre pas lui-même.
     pub(super) fn retenu_a_la_barriere(&mut self, i: usize) -> bool {
         if !self.barree() || !(6..22).contains(&self.heure().0) || self.passage == Some(self.scene) || self.menace().is_some() { return false; }
+        if self.aux_couleurs_d_ici() { self.passage = Some(self.scene); self.noter("On écarte la charrette sans un mot. Ce manteau-là ne fait pas la queue.".into()); return false; }
         self.corps[i].chemin.clear();
         if self.comptoir.is_none() { self.proposer("La route est barrée".into(), "Une charrette en travers, trois hommes, un foulard sur la bouche. « Personne ne sort. Ordre du manoir. »".into(), vec![("leur donner de quoi regarder ailleurs".into(), PASSAGE, Offre::Passer)]); }
         true

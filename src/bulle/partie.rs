@@ -12,7 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 13;
+pub const REGLES: u32 = 14;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 
@@ -42,7 +42,7 @@ impl Ordre {
             Ordre::Aller(x, y) => format!("aller {x} {y}"),
             Ordre::Parler(q) => format!("parler {q}"), Ordre::Detrousser(q) => format!("detrousser {q}"), Ordre::Attaquer(q) => format!("attaquer {q}"), Ordre::Traquer(b) => format!("traquer {b}"), Ordre::Panser(q) => format!("panser {q}"),
             Ordre::Fouiller(q) => format!("fouiller {q}"), Ordre::Engager(q) => format!("engager {q}"), Ordre::Mener(q) => format!("mener {q}"),
-            Ordre::Entrer(b) => format!("entrer {b}"), Ordre::Ouvrir(b) => format!("ouvrir {b}"), Ordre::Choisir(n) => format!("choisir {n}"), Ordre::Travailler => "travailler".into(), Ordre::Batir => "batir".into(),
+            Ordre::Entrer(b) => format!("entrer {b}"), Ordre::Ouvrir(b) => format!("ouvrir {b}"), Ordre::Choisir(n) => format!("choisir {n}"), Ordre::Travailler => "travailler".into(), Ordre::Batir => "batir".into(), Ordre::Monter => "monter".into(), Ordre::SeVetir => "vetir".into(),
             Ordre::Equiper(q) => format!("equiper {q}"), Ordre::Tenir(t) => format!("tenir {}", t as u8),
             Ordre::Garde(g) => format!("garde {}", g as u8), Ordre::AuDos(d) => format!("audos {}", d as u8),
             Ordre::Invoquer(q) => q.map_or("invoquer".into(), |q| format!("invoquer {q}")),
@@ -55,7 +55,7 @@ impl Ordre {
             ["aller", x, y] => Ordre::Aller(x.parse().ok()?, y.parse().ok()?),
             ["parler", q] => Ordre::Parler(pid(q)?), ["detrousser", q] => Ordre::Detrousser(pid(q)?), ["attaquer", q] => Ordre::Attaquer(pid(q)?), ["traquer", b] => Ordre::Traquer(pid(b)?), ["panser", q] => Ordre::Panser(pid(q)?),
             ["fouiller", q] => Ordre::Fouiller(pid(q)?), ["engager", q] => Ordre::Engager(pid(q)?), ["mener", q] => Ordre::Mener(pid(q)?),
-            ["entrer", b] => Ordre::Entrer(pid(b)?), ["ouvrir", b] => Ordre::Ouvrir(pid(b)?), ["choisir", n] => Ordre::Choisir(pid(n)?), ["travailler"] => Ordre::Travailler, ["batir"] => Ordre::Batir,
+            ["entrer", b] => Ordre::Entrer(pid(b)?), ["ouvrir", b] => Ordre::Ouvrir(pid(b)?), ["choisir", n] => Ordre::Choisir(pid(n)?), ["travailler"] => Ordre::Travailler, ["batir"] => Ordre::Batir, ["monter"] => Ordre::Monter, ["vetir"] => Ordre::SeVetir,
             ["equiper", q] => Ordre::Equiper(pid(q)?), ["tenir", t] => Ordre::Tenir(*t == "1"),
             ["garde", g] => Ordre::Garde(*g == "1"), ["audos", d] => Ordre::AuDos(*d == "1"),
             ["invoquer"] => Ordre::Invoquer(None), ["invoquer", q] => Ordre::Invoquer(Some(pid(q)?)),

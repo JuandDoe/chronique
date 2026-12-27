@@ -102,7 +102,7 @@ impl Bulle {
     }
     fn poster_garde(&mut self, q: Pid, garde: bool) {
         let Some(l) = self.mon_hameau() else { return };
-        let Some(h) = self.w.lieux[l].hameau.as_mut() else { return };
+        let Some(h) = self.w.lieux[l].tenure.as_mut() else { return };
         h.gardes.retain(|&p| p != q);
         if garde { h.gardes.push(q); }
     }
@@ -324,6 +324,8 @@ impl Bulle {
         }
     }
 
+    /// Le nom de qui veille pour nous : l'un des nôtres, ou un chien.
+    pub(super) fn veilleur(&self) -> Option<String> { self.sentinelle().map(|q| self.w.nom(q)).or_else(|| self.chien_de_garde()) }
     /// Celui des nôtres qui veille en ce moment.
     pub fn sentinelle(&self) -> Option<Pid> { self.bande.iter().copied().find(|q| self.maisonnee.emplois.get(q) == Some(&Emploi::Garder) && self.indice(*q).is_some_and(|i| self.tranquille(i) && !self.corps[i].sante.mal_en_point())) }
 

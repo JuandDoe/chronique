@@ -24,10 +24,14 @@ impl Objet {
 pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
-    Marche(bool), Charger(Denree), Ceder(Denree), Mule,
+    Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
     Etudier(Pid, Savoir), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
+    Fiole(Option<Pid>), Verser(Pid), Maquiller(Pid), Accuser(Pid, Pid, i32), Taire, Souffler(Pid, Pid), Nommer(Pid, Pid, Pid),
+    Provoquer(Pid), Croiser(Pid, bool, i64), Ramasser(Pid, bool), Decliner, Epargner(Pid), Achever(Pid), Lice, Jouter(bool), Sortir, Saluer(Pid, Eid, bool), Parier(Pid, i64),
+    Comparaitre, Plaider(proces::Defense), Temoigner(Pid, bool), Museler(Pid, Pid, i64), Requerir(Pid),
+    Taille(i32), Solliciter(Lid), Acquitter(Lid), Prendre, Lever, Juger(Pid), Sentence(Pid, Verdict), Entendre, Raison(Option<bool>, i64),
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
 #[derive(Clone, Debug)]
@@ -140,8 +144,8 @@ impl Bulle {
         };
         if !self.acces(b) { return self.porte_fermee(b); }
         // Au manoir, c'est le maître qui reçoit, où qu'il soit.
-        let hote = if usage == Usage::Manoir { self.w.decideur(self.w.lieux[self.lieu].proprietaire).filter(|&q| self.w.personnes[q].lieu == self.lieu) } else { hote };
-        if let Some(q) = hote.filter(|&q| usage != Usage::Chapelle && self.w.opinion(q, self.moi) <= -40) {
+        let hote = if usage == Usage::Manoir { self.w.lieux[self.lieu].maitre().filter(|&q| !self.guide(q)).or(self.w.decideur(self.w.lieux[self.lieu].proprietaire)).filter(|&q| self.w.personnes[q].lieu == self.lieu) } else { hote };
+        if let Some(q) = hote.filter(|&q| usage != Usage::Chapelle && !(usage == Usage::Manoir && self.attendu_au_tribunal()) && self.w.opinion(q, self.moi) <= -40) {
             self.parole = Some((q, "« Pas pour toi. Va-t'en. »".into(), self.tic));
             return;
         }
@@ -157,6 +161,9 @@ impl Bulle {
                 v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
                 v.push(("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir));
                 if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
+                let (t, paris) = self.parler_du_tournoi();
+                if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
+                v.extend(paris);
                 match self.prime {
                     Some(p) if p.faite.is_some() && p.de == self.lieu => v.push((format!("toucher ta prime : {}", pieces(p.somme)), 0, Offre::Toucher)),
                     Some(p) => { let t = Plume::new(&self.w).texte(&format!("Tu as promis de chasser les brigands de la route {}.", crate::sim::dl(p.vers)), false); mots = format!("{mots} {t}").trim().into(); }
@@ -174,6 +181,7 @@ impl Bulle {
                 if n > 0 { v.push(("remplir les carquois".into(), PLEIN * n, Offre::Carquois)); }
                 if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) { v.push(("acheter : un manteau fourré".into(), Objet::Manteau.prix(), Offre::Acheter(Objet::Manteau))); }
                 v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
+                v.extend(self.vestiaire());
                 for a in [Armure::Cuir, Armure::Mailles] {
                     if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); }
                 }
@@ -224,7 +232,7 @@ impl Bulle {
         }
         match k.offre {
             Offre::Carquois => { self.remplir_les_carquois(); self.noter("Des flèches bien droites, empennées d'oie. De quoi voir venir.".into()); }
-            Offre::Manger => { self.rassasier(); self.noter("Du pain, une soupe, et le monde va mieux.".into()); }
+            Offre::Manger => { self.rassasier(); self.noter("Du pain, une soupe, et le monde va mieux.".into()); self.gouter(); }
             Offre::Dormir => self.dormir(i),
             Offre::Relever => self.relever(),
             Offre::Reclamer(_) | Offre::Marchander(_) | Offre::Commander(_) => self.marchander(k.offre, k.prix),
@@ -244,13 +252,23 @@ impl Bulle {
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
             Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
             Offre::Foudroyer(_) | Offre::Refermer(_) | Offre::Rendre(..) | Offre::Maudire => self.user_du_don(k.offre),
+            Offre::Betail(e) => self.recevoir_une_bete(e),
+            Offre::Habit(t) => self.acheter_un_habit(t),
+            Offre::Vetir(t) => self.vetir(t),
+            Offre::Demasquer(q, crier) => self.demasquer(q, crier),
+            Offre::Sentir(q) => self.suivre_la_piste(q),
             Offre::Marche(_) | Offre::Charger(_) | Offre::Ceder(_) | Offre::Mule => self.commercer(k.offre, k.prix),
             Offre::Forcer(_) | Offre::Coffre(_) | Offre::Camper | Offre::Enterrer | Offre::Deterrer | Offre::Chasser | Offre::Terrer | Offre::Rallier(_) | Offre::Laver => self.vivre_en_marge(k.offre, k.prix),
             Offre::Etudier(..) | Offre::Fabriquer(_) => self.exercer(k.offre, k.prix),
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),
             Offre::Poster(..) | Offre::Refuser | Offre::Soumettre => self.commander(k.offre, k.prix),
             Offre::Veiller(_) | Offre::Seuil(_) | Offre::Passer => self.affronter_la_peste(k.offre),
+            Offre::Fiole(_) | Offre::Verser(_) | Offre::Maquiller(_) | Offre::Accuser(..) | Offre::Taire | Offre::Souffler(..) | Offre::Nommer(..) => self.faire_un_coup_bas(k.offre, k.prix),
+            Offre::Provoquer(_) | Offre::Croiser(..) | Offre::Ramasser(..) | Offre::Decliner | Offre::Epargner(_) | Offre::Achever(_) => self.tenir_son_rang(k.offre),
+            Offre::Lice | Offre::Jouter(_) | Offre::Sortir | Offre::Saluer(..) | Offre::Parier(..) => self.tenir_son_rang(k.offre),
+            Offre::Comparaitre | Offre::Plaider(_) | Offre::Temoigner(..) | Offre::Museler(..) | Offre::Requerir(_) => self.passer_en_justice(k.offre),
             Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
+            Offre::Taille(_) | Offre::Solliciter(_) | Offre::Acquitter(_) | Offre::Prendre | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..) => self.seigneurier(k.offre, k.prix),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),
             Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),

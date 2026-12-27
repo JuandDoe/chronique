@@ -28,6 +28,7 @@ impl Monde {
 
     /// Un crime de plus. Passé un certain prix, on le crie sur les places.
     pub(crate) fn mettre_a_prix(&mut self, p: Pid, crime: Eid, n: i64) {
+        if self.endosser(p, n) { return; }
         let l = self.evts[crime].lieu;
         let avant = self.prix_de_sa_tete(p);
         let somme = (avant + n).min(150);
@@ -96,11 +97,13 @@ impl Monde {
     /// Un habitant dont la tête a un prix : il paie, on le prend, il file dans les bois, ou quelqu'un vient le chercher.
     fn poursuivre_un_habitant(&mut self, t: Tete) {
         let (p, l) = (t.qui, self.personnes[t.qui].lieu);
+        if self.masque_de(p).is_some() { return; }
         let dans_les_bois = self.bande_de(p).is_some();
         if !dans_les_bois && self.personnes[p].or >= t.somme + 3 && self.alea.pct(12) {
             self.payer(Bourse::Personne(p), Bourse::Maison(t.par), t.somme);
             return self.solder_sa_tete(p, l);
         }
+        if !dans_les_bois && t.somme >= 6 && self.alea.pct(12) && self.disparaitre(p, t.evt) { return; }
         if !dans_les_bois && t.somme >= AFFICHE {
             let gardes = self.par_lieu[l].iter().any(|&q| q != p && self.adulte(q) && self.personnes[q].metier == Metier::Chevalier && self.captif(q).is_none());
             let vu = ((20 + t.somme as i32).min(75) - self.savoir(p, Savoir::Discretion) / 3).max(5) / 6;
@@ -110,6 +113,7 @@ impl Monde {
         if t.somme < TENTANT || !self.alea.pct((4 + t.somme as i32 / 6).min(20) / 3) { return; }
         let Some(q) = self.chasseur(&t) else { return };
         let e = self.se_presenter(&[q], p, l, Affaire::Prime, Some(t.evt));
+        if self.semer_au_galop(p, e) { return; }
         let appui = self.bande_de(p).map_or(0, |b| b.gens.len() as i32 - 1) * 14;
         if self.l_emporte(q, p, -appui) {
             if self.alea.pct(65) { self.livrer(q, p, l, Some(e)); return self.arreter(p, t.par, Some(e)); }
@@ -270,6 +274,9 @@ impl Monde {
     fn guetter_la_route(&mut self, evt: Eid, l: Lid) {
         let Some(gens) = self.bandes.iter().find(|b| b.evt == evt).map(|b| b.gens.iter().copied().filter(|&p| self.vivant(p) && self.captif(p).is_none()).collect::<Vec<_>>()).filter(|v| !v.is_empty()) else { return };
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 65 && self.rang(p) < 3 && (self.personnes[p].or > 3 || self.rang(p) == 2) && gens.iter().all(|&g| self.proche(g, p) < 2)).collect();
+        // Un cheval se voit de loin, et se revend bien.
+        let montes: Vec<Pid> = v.iter().copied().filter(|&p| self.bete_de(p, Betail::Cheval).is_some()).collect();
+        let v = if self.alea.pct(35) && !montes.is_empty() { montes } else { v };
         if let Some(v) = self.tirer(&v) { self.tomber_sur(evt, v, l); }
     }
 
@@ -279,6 +286,7 @@ impl Monde {
         let chef = gens[0];
         let presents = &gens[..gens.len().min(4)];
         let e = self.se_presenter(presents, v, l, Affaire::Piller, Some(evt));
+        if self.semer_au_galop(v, e) { return true; }
         let noble = self.personnes[v].maison.is_some();
         let sauveur: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != v && self.disponible(q) && self.personnes[q].traits.courage > 68 && self.personnes[q].traits.honneur > 45 && !gens.contains(&q)).collect();
         let sauveur = if self.alea.pct(14) { self.tirer(&sauveur) } else { None };
@@ -292,6 +300,7 @@ impl Monde {
         let n = self.payer(Bourse::Personne(v), Bourse::Personne(chef), or);
         for &g in &gens[1..] { self.payer(Bourse::Personne(chef), Bourse::Personne(g), n / gens.len() as i64); }
         self.retenir(v, chef, -35, e, "une bourse volée".into());
+        if let Some(a) = self.bete_de(v, Betail::Cheval) { self.prendre_le_cheval(chef, a, l, &[e]); }
         self.mettre_a_prix(chef, e, 6 + 4 * noble as i64);
         if self.personnes[v].traits.courage > 60 && self.alea.pct(6) { self.tuer_en_rixe(chef, v, e, true, &[]); }
         else if (noble || n >= 12) && self.alea.pct(30) {

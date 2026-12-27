@@ -1,7 +1,7 @@
 //! Une vraie bataille, au milieu des autres. Rien n'y est joué d'avance : si la ligne tient, c'est qu'on l'a tenue.
 
 use super::*;
-use crate::sim::Champ;
+use crate::sim::{Champ, Motif};
 
 /// On se regarde un peu avant de courir.
 const SILENCE: u64 = 6 * TICS_PAR_SECONDE;
@@ -131,7 +131,7 @@ impl Bulle {
         }
         let gagne = vainqueur == champ.mien;
         self.noter(if gagne { "Ils lâchent. D'abord un, puis tous. Le champ est à vous.".into() } else { "La ligne casse. Chacun pour soi.".into() });
-        if champ.guerre.is_none() { self.remodeler(); return; }
+        if !matches!(champ.motif, Motif::Guerre(_)) { self.remodeler(); return; }
         if !la { return; }
         let solde = self.w.payer(Bourse::Maison(champ.maisons[champ.mien]), Bourse::Personne(moi), if gagne { 14 } else { 5 });
         if solde > 0 { self.noter(format!("On te compte {} pour cette journée.", pieces(solde))); }
@@ -145,7 +145,7 @@ impl Bulle {
         let v = if part[0] == part[1] { 1 - b.champ.mien } else { (part[1] > part[0]) as usize };
         self.w.finir_bataille(&b.champ, v, 110, None);
         if !self.w.vivant(self.moi) { return; }
-        if b.champ.guerre.is_none() { return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()); }
+        match b.champ.motif { Motif::Guerre(_) => {} Motif::Prise(_) => return self.noter("Tu t'éloignes. Ceux qui t'ont suivi comprennent trop tard.".into()), _ => return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()) }
         let (c, m) = (&b.champ, b.champ.mien);
         let chef = self.w.decideur(c.maisons[m]).unwrap_or(self.moi);
         self.w.deserter(self.moi, c.lieu, c.evt, chef, &c.camps[m]);
@@ -169,6 +169,7 @@ impl Bulle {
     pub(super) fn etre_pris(&mut self) -> bool {
         let Some((v, mien, m)) = self.bataille.as_ref().and_then(|b| Some((b.fini?, b.champ.mien, b.champ.maisons[1 - b.champ.mien]))) else { return self.bataille.is_some() };
         if v == mien { self.noter("Tu rouvres les yeux. Des corbeaux, et vos bannières encore debout.".into()); return true; }
+        if matches!(self.coup_de_main(), Some(Motif::Emeute(_))) { self.noter("Tu rouvres les yeux dans un fossé. Le village fête quelque chose.".into()); return true; }
         if self.w.active(m) && self.w.decideur(m).is_some() && self.alea.pct(65) { self.etre_jete_au_cachot_de(m, None); } else { self.noter("Tu rouvres les yeux. On t'a laissé pour mort, et on a eu presque raison.".into()); }
         true
     }

@@ -57,8 +57,9 @@ impl Bulle {
         let Some(&but) = self.corps[i].chemin.last() else { return false };
         if self.plan.sol(but) != Sol::Porte || !self.guide(self.corps[i].qui) { return false; }
         let Some(b) = self.plan.dans(but).filter(|&b| self.plan.dans(self.case(i)) != Some(b) && !self.acces(b)) else { return false };
-        self.corps[i].chemin.clear();
-        if self.corps[i].qui == self.moi { self.porte_fermee(b); }
+        // On ne poursuit pas quelqu'un à travers une porte close.
+        self.cesser(i);
+        if self.corps[i].qui == self.moi { self.interlocuteur = None; self.porte_fermee(b); }
         true
     }
 
@@ -81,7 +82,7 @@ impl Bulle {
         if self.plan.batiments[b].usage == Usage::Ruine { return self.devant_la_tombe(); }
         if self.chez_nous() == Some(b) { return self.noter("Ton coffre. Une couverture, un couteau rouillé, et la place pour le reste.".into()); }
         let n = self.eveilles(b).len();
-        self.proposer("Un coffre".into(), match n { 0 => "Personne ne regarde.".into(), 1 => "Quelqu'un te regarde.".into(), n => format!("{n} personnes te regardent.") }, vec![("vider le coffre".into(), 0, Offre::Coffre(b))]);
+        self.proposer("Un coffre".into(), match n { 0 => "Personne ne regarde.".into(), 1 => "Quelqu'un te regarde.".into(), n => format!("{n} personnes te regardent.") }, { let mut v = self.chez_quelqu_un(b); v.insert(0, ("vider le coffre".into(), 0, Offre::Coffre(b))); v });
     }
     /// Ceux qui, dans cette pièce, ont les yeux ouverts.
     fn eveilles(&self, b: usize) -> Vec<Pid> { self.corps.iter().filter(|c| self.w.adulte(c.qui) && !self.guide(c.qui) && c.sante.sonne == 0 && c.fait != Fait::Dort && self.est_dans(c, b)).map(|c| c.qui).collect() }

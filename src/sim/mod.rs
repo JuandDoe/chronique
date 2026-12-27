@@ -1,10 +1,13 @@
 //! Les règles du monde, mois après mois.
 
+pub(crate) mod animaux;
 mod bataille;
 pub(crate) mod betes;
 mod departs;
+mod duels;
 mod chasse;
 mod compagnies;
+mod coups_bas;
 pub(crate) mod commerce;
 mod fiancailles;
 mod genese;
@@ -15,19 +18,22 @@ mod haut_siege;
 mod hors_la_loi;
 mod liens;
 mod magie;
+pub(crate) mod masques;
 pub(crate) mod peste;
 mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
 pub(crate) mod reliques;
+mod proces;
 mod renom;
 mod ruines;
 mod affaires;
 mod rixe;
 mod siege;
+pub(crate) mod seigneurie;
 mod vie;
 
-pub use bataille::Champ;
+pub use bataille::{Champ, Motif};
 pub use genese::creer;
 
 use crate::modele::*;
@@ -132,6 +138,7 @@ impl Monde {
         if self.date.rem_euclid(12) == 3 { self.essaimer(); }
         if self.date.rem_euclid(12) == 2 { self.repeupler(); }
         self.vie_des_hameaux();
+        self.vie_des_fiefs();
         self.regler_successions();
         self.vie_des_marches();
         self.vie_des_petites_gens();
@@ -142,10 +149,15 @@ impl Monde {
         self.vie_des_chasseurs();
         self.vie_des_ruines();
         self.vie_des_reliques();
+        self.vie_des_animaux();
         self.vie_des_geoles();
+        self.vie_des_masques();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();
+        self.vie_du_tribunal();
+        self.vie_du_tournoi();
+        self.vie_des_secrets();
         self.intrigues();
         self.regler_successions();
         self.colporter();
@@ -153,6 +165,7 @@ impl Monde {
         self.regler_successions();
         match self.date.rem_euclid(12) {
             0 => self.meteo_annuelle(),
+            1 => self.donner_des_terres(),
             2 => self.conseils(),
             3 => self.projets_de_fiancailles(),
             5 => { self.grande_cour(); self.vie_du_trone(); }
@@ -164,6 +177,13 @@ impl Monde {
         self.regler_successions();
         self.retours_d_otages();
         self.extinctions();
+        // Un malade meurt parfois d'autre chose, et l'on ne cherche pas un mort.
+        let mut malades = std::mem::take(&mut self.malades);
+        malades.retain(|m| self.vivant(m.qui));
+        self.malades = malades;
+        let mut tetes = std::mem::take(&mut self.tetes);
+        tetes.retain(|t| self.vivant(t.qui));
+        self.tetes = tetes;
     }
 
     pub(crate) fn evt(
@@ -204,6 +224,7 @@ impl Monde {
         if p == cible || !self.vivant(p) {
             return;
         }
+        if self.en_vouloir_au_faux_nom(p, cible, poids, evt, &motif) { return; }
         // Un même événement ne pèse qu'une fois sur une même personne.
         let date = self.date;
         if let Some(s) = self.personnes[p].souvenirs.iter_mut()
@@ -253,7 +274,7 @@ impl Monde {
         }
     }
 
-    pub(crate) fn rang(&self, p: Pid) -> i32 {
+    pub fn rang(&self, p: Pid) -> i32 {
         match self.personnes[p].maison {
             Some(m) if self.maisons[m].chef == Some(p) => if m == self.trone { 4 } else { 3 },
             Some(_) => 2,

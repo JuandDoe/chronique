@@ -27,7 +27,7 @@ impl Monde {
     fn sans_attache(&self, p: Pid) -> bool {
         let q = &self.personnes[p];
         self.disponible(p) && self.age(p) < 45 && q.maison.is_none() && q.conjoint.is_none() && q.serment.is_none() && self.tete_de(p).is_none() && !self.est_garde(p)
-            && self.compagnie_de(p).is_none() && !matches!(q.metier, Metier::Pretre) && !q.enfants.iter().any(|&e| self.vivant(e) && self.age(e) < 16) && !self.lieux.iter().any(|l| l.hameau.as_ref().is_some_and(|h| h.maitre == p))
+            && self.compagnie_de(p).is_none() && !matches!(q.metier, Metier::Pretre) && !q.enfants.iter().any(|&e| self.vivant(e) && self.age(e) < 16) && !self.lieux.iter().any(|l| l.maitre() == Some(p))
     }
 
     pub(super) fn vie_des_compagnies(&mut self) {

@@ -250,6 +250,7 @@ impl<'a> Plume<'a> {
             if w.prix_de_sa_tete(p) > 0 { etat.push(format!("a sa tête mise à prix, {} pièces d'or", w.prix_de_sa_tete(p))); }
             if let Some((m, _)) = q.serment { etat.push(format!("sert les {}", self.texte(&format!("{{m:{m}}}"), true))); }
             for r in (0..w.reliques.len()).filter(|&r| w.reliques[r].main == Some(p)) { etat.push(format!("{} {}", if q.mort.is_none() { "porte" } else { "est parti avec" }, self.relique(r))); }
+            for a in [Betail::Cheval, Betail::Chien].into_iter().filter_map(|x| w.bete_de(p, x)) { etat.push(format!("a {}", w.histoire_d_animal(a))); }
             if q.terres > 0 { etat.push(format!("possède {} champ{}", q.terres, if q.terres > 1 { "s" } else { "" })); }
         }
         if !etat.is_empty() { let _ = writeln!(o, "{}.\n", majuscule(&etat.join(", "))); }
@@ -411,6 +412,8 @@ impl<'a> Plume<'a> {
         o
     }
 
+    fn garde(&self, t: &Tenure) -> String { match t.gardes.iter().filter(|&&g| self.w.vivant(g)).count() { 0 => String::new(), 1 => " Un garde veille.".into(), n => format!(" {n} gardes veillent.") } }
+
     fn page_lieu(&self, l: Lid) -> String {
         let w = self.w;
         let q = &w.lieux[l];
@@ -418,11 +421,12 @@ impl<'a> Plume<'a> {
         let _ = writeln!(o, "Terre des {}. {} habitants, {} mesures de blé en réserve.{}{}\n", self.texte(&format!("{{m:{}}}", q.proprietaire), true), q.peuple, q.grenier,
             if q.mine { " On y creuse l'or." } else { "" }, if q.colere > 50 { " La colère gronde." } else { "" });
         let _ = writeln!(o, "Voisins : {}\n", q.voisins.iter().map(|&v| format!("[[{}]]", w.lieux[v].nom)).collect::<Vec<_>>().join(", "));
-        if let Some(h) = &q.hameau {
+        if let (Some(h), Some(t)) = (&q.hameau, &q.tenure) {
             let batis: Vec<String> = crate::modele::Edifice::TOUS.iter().map(|&e| (h.compte(e), e)).filter(|x| x.0 > 0).map(|(n, e)| if n == 1 { e.nom().to_string() } else { format!("{n} {}s", e.nom().split_once(' ').unwrap().1) }).collect();
-            let _ = writeln!(o, "Un hameau, au bord de la route entre [[{}]] et [[{}]]. {} : {}. On y a bâti {}.{}{}\n", w.lieux[h.entre.0].nom, w.lieux[h.entre.1].nom, if w.vivant(h.maitre) { "À sa tête" } else { "Le dernier à l'avoir tenu" }, self.p(h.maitre), batis.join(", "),
-                match h.gardes.iter().filter(|&&g| w.vivant(g)).count() { 0 => String::new(), 1 => " Un garde veille.".into(), n => format!(" {n} gardes veillent.") },
-                if h.repousses >= 2 { " Il ne doit plus rien à personne." } else if h.insoumis.is_some() { " Il refuse de payer l'impôt." } else { "" });
+            let _ = writeln!(o, "Un hameau, au bord de la route entre [[{}]] et [[{}]]. {} : {}. On y a bâti {}.{}{}\n", w.lieux[h.entre.0].nom, w.lieux[h.entre.1].nom, if w.vivant(t.maitre) { "À sa tête" } else { "Le dernier à l'avoir tenu" }, self.p(t.maitre), batis.join(", "),
+                self.garde(t), if t.repousses >= 2 { " Il ne doit plus rien à personne." } else if t.insoumis.is_some() { " Il refuse de payer l'impôt." } else { "" });
+        } else if let Some(t) = &q.tenure {
+            let _ = writeln!(o, "Seigneur du lieu : {}, {}. L'impôt prend {} pièces sur cent.{}{}\n", self.p(t.maitre), self.lien_evt(t.origine), t.taille, self.garde(t), if t.repousses >= 2 { " La maison a renoncé." } else if t.insoumis.is_some() { " La maison n'en touche rien." } else { "" });
         }
         for r in w.ruines.iter().enumerate().filter(|(_, r)| r.entre.0 == l || r.entre.1 == l) {
             let (n, r) = r;

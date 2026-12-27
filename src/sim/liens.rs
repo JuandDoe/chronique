@@ -41,7 +41,7 @@ impl Monde {
         if a == b || (self.age(a) - self.age(b)).abs() > 15 { return; }
         let f = self.affinite(a, b);
         let ambitieux = |x: Pid| self.personnes[x].traits.ambition > 45;
-        if f >= 80 && self.opinion(a, b) > 0 && self.opinion(b, a) > 0 { self.nouer(a, b, true, "amitie", vec![]); }
+        if f >= 82 && self.opinion(a, b) > 0 && self.opinion(b, a) > 0 { self.nouer(a, b, true, "amitie", vec![]); }
         else if f < 72 && ambitieux(a) && ambitieux(b) { self.nouer(a, b, false, "rivalite", vec![]); }
     }
 

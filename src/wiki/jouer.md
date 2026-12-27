@@ -24,6 +24,8 @@ Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La pr
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
 | `J` | appeler le don, si tu le portes |
+| `O` | changer d'habit et de nom, ou reprendre les tiens |
+| `U` | monter à cheval ou en descendre ; de loin, siffler le tien ; près de celui d'un autre, le voler |
 | `N` | bâtir là où tu te tiens : un hameau ou un camp au bord d'une route, puis tout le reste |
 | `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
 | `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
@@ -41,9 +43,21 @@ Forge, soins, champs, discrétion : on progresse en le faisant, ou en payant une
 
 Chaque membre se blesse à part : on lâche prise, on boite, on rampe, on perd son sang. S'effondrer n'est pas mourir, sauf si personne n'arrête le sang ou si quelqu'un te hait assez pour finir. Tu arrives sans arme et sans savoir te battre ; tu progresses en prenant des coups. La famille, les amis et les chevaliers viennent en aide à ceux que tu frappes, et la chronique s'en souvient. Un membre frappé une fois de trop est perdu pour de bon, à moins de t'en faire tailler un de bois ou de fer. Après ta mort, `R` te fait reprendre la vie d'un compagnon présent, d'un héritier, ou d'un autre inconnu dans le même monde.
 
+## Dans les règles
+
+Parle à quelqu'un qui a une arme et défie-le devant tous : au premier sang, pour dix pièces, ou à mort. Il peut refuser, et on en rira. Dans le cercle, personne ne s'en mêle, et tuer n'est pas un meurtre. Celui que tu tiens à tes pieds, tu peux le laisser vivre. Si c'est toi qu'on défie, ramasse le gant ou porte ta honte.
+
+Le Haut-Siège annonce ses tournois trois mois à l'avance, et toutes les tavernes en parlent. Le mois venu, inscris-toi au manoir : trois adversaires, trois touches chacun. On parie à la taverne, on paie l'écuyer d'en face si l'on n'a pas peur d'être chassé, et l'on tend la main au vaincu, ou pas. Un héritier couché dans la boue ne l'oubliera jamais.
+
 ## Perdre
 
 Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.
+
+## Le procès
+
+Quand on t'accuse, on te convoque : un mois ou deux pour te présenter au manoir. D'ici là, trouve ceux qui parleront contre toi. On achète un silence, on fait peur, on demande à un ami de venir. Devant le juge, nie, avoue, paie, accuse quelqu'un d'autre, ou demande que le fer décide. Au bout, la porte, trois ans d'exil, ou une nuit au cachot avant l'échafaud. Si tu ne viens pas, on te juge sans toi, et ta tête a un prix. Du fond d'un cachot, tu peux aussi exiger d'être jugé.
+
+Les procès des autres se jouent au même endroit : parle pour quelqu'un, ou contre lui, même si tu n'as rien vu.
 
 ## Ce qui revient te chercher
 
@@ -64,6 +78,18 @@ Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et four
 ## Hors la loi
 
 `K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
+
+## Se faire passer pour un autre
+
+L'artisan vend un habit de pèlerin et coud des manteaux aux couleurs de la maison du lieu ; ceux qu'on fouille à terre laissent parfois les leurs. `O` te donne une autre allure et un autre nom. Change-toi sans témoin : qui te regarde faire saura. Tes amis et ta famille ne s'y trompent jamais.
+
+Tant que le masque tient, tes crimes et les rancunes vont au faux nom, et les vengeurs repartent souvent bredouilles. Les couleurs du maître des lieux éloignent les gardes, ouvrent la barrière d'une peste et aident à entrer au manoir la nuit. Tuer devant témoins sous les couleurs d'une maison, c'est faire accuser celui qui la mène.
+
+Mais ceux qui t'ont connu te dévisagent, surtout si tu leur parles, et les gens d'une maison connaissent leurs gens. L'un se taira ; l'autre criera ton nom, et tout ce qu'a fait le faux sera à toi d'un coup. Ôté à l'écart, le masque emporte ses crimes avec lui. D'autres que toi vivent sous un faux nom : si tu les reconnais, tu peux le crier, ou leur promettre le silence.
+
+## Tuer sans se battre
+
+Une fiole s'achète le soir, à quelqu'un de louche, ou se tire de la belladone quand on sait soigner : au bord d'une route, `N`. Elle se vide dans un verre à la taverne, ou dans la cruche d'une maison forcée la nuit, et met des heures à agir. Le premier coup porté dans le dos, ou dans le noir, vaut trois coups. Fouille celui que tu as tué sans témoin : tu peux arranger une mauvaise chute, ou laisser de quoi accuser un autre, une seule fois. Et à celui qui pleure un mort, tu peux dire un nom, n'importe lequel. Un mensonge peut faire s'entretuer deux familles. Il peut aussi éclater, des années après.
 
 ## Les affaires des autres
 
@@ -88,6 +114,12 @@ Des croix à la chaux sur les portes, des rues vides, parfois une charrette en t
 ## Les bêtes
 
 Loups et ours rôdent autour des bois ; l'hiver, les loups viennent gratter aux portes. Clic droit ou `F` pour marcher dessus, puis encore pour dépecer : de quoi manger, et une peau à vendre. Celles qui ont trop tué portent un nom, et leur tête vaut de l'or.
+
+## Chevaux et chiens
+
+Les marchands vendent des chevaux et des chiens. Chacun a un nom, vieillit et meurt pour de bon. En selle, tu vas presque deux fois plus vite, tes jambes blessées ne comptent plus, les trajets sont deux fois plus courts et seul un autre cavalier te rattrape. Un coup porté au galop fait presque le double de dégâts. Mais un coup sur trois tombe sur le cheval, et s'il meurt tu restes un moment à terre. Il t'attend devant les portes, et des brigands qui t'enlèvent le gardent.
+
+Le chien se jette sur ce qui t'attaque, homme ou loup, et grogne avant que des visiteurs n'arrivent, comme une sentinelle. Quand un proche pleure quelqu'un qu'on a tué sans témoin, propose-lui de faire sentir une affaire du mort : dans les six mois, si le tueur vit encore au village, le chien te mène à sa porte. Les habitants ont les leurs, qui les défendent aussi ; tuer la bête de quelqu'un, il ne te le pardonnera pas de sitôt.
 
 ## Tirer de loin
 
@@ -116,6 +148,12 @@ Au bord d'une route entre deux villages, soixante pièces suffisent pour planter
 ## Tenir tête
 
 Chez toi, tu peux cesser de payer l'impôt. Le seigneur prévient, puis envoie des hommes avec des torches. Confie la garde de la route à tes habitants : la forge les arme, l'atelier les protège. Si l'assaut passe, on te pille, des toits brûlent et tu plies. Repousse-le deux fois, et le hameau ne doit plus rien à personne.
+
+## Devenir seigneur
+
+Un village, ses gens, son impôt. Une maison en donne un au chevalier qui l'a servie et qu'elle estime, en vend un quand l'or lui manque : demande au manoir de son siège. Ou bien prends-le : avec deux compagnons au moins, appuie sur `N` au milieu d'un village qui n'est pas un siège. Plus il est en colère, plus on te suivra ; la maison enverra du monde pour le reprendre, comme pour un hameau qui ne paie plus.
+
+Chez toi, `N` ouvre tes affaires. Tu fixes l'impôt, et un tiers va à la maison, à moins de refuser. Tu nommes des gardes et tu peux les emmener. Tu juges ceux qu'on accuse, et les petites querelles : celui qui a tort a parfois une bourse. Si tu ne juges pas, on s'en passe, et on t'en veut. Quand le village n'en peut plus, quelqu'un vient te le dire. Baisse l'impôt, ou attends les fourches.
 
 ## Le temps
 

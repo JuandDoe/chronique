@@ -4,6 +4,7 @@
 //! qui avance chaque nuit à trois heures. Mêmes ordres aux mêmes tics, même monde.
 
 pub mod affaires;
+pub mod animaux;
 pub mod bande;
 pub mod bataille;
 pub mod besoins;
@@ -11,20 +12,25 @@ pub mod betes;
 pub mod ciel;
 pub mod combat;
 pub mod commerce;
+pub mod coups_bas;
 pub mod defaites;
 pub mod don;
+mod duels;
+mod masques;
 pub mod foyer;
 pub mod hameau;
 pub mod metiers;
 pub mod partie;
 pub mod peste;
 pub mod plan;
+mod proces;
 pub mod hors_la_loi;
 pub mod interieur;
 pub mod pieces;
 mod route;
 mod ruines;
 pub mod siege;
+mod seigneurie;
 pub mod taches;
 pub mod tir;
 pub mod visites;
@@ -33,6 +39,7 @@ use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
 use crate::modele::*;
 use affaires::*;
+use animaux::*;
 use bande::*;
 use bataille::*;
 use besoins::*;
@@ -87,12 +94,16 @@ pub enum Ordre {
     Travailler,
     /// Voir ce qu'on peut bâtir là où l'on se tient.
     Batir,
+    /// Monter en selle ou en descendre. De loin, siffler son cheval ; près de celui d'un autre, le voler.
+    Monter,
     /// Aller fouiller le coffre de ce bâtiment.
     Ouvrir(usize),
     /// Exiger la bourse de quelqu'un.
     Detrousser(Pid),
     /// Donner à l'un des nôtres le meilleur de ce qu'on a dans le sac.
     Equiper(Pid),
+    /// Changer d'habit et de nom, ou reprendre les siens.
+    SeVetir,
     /// Vrai : que tous les nôtres restent où ils sont. Faux : qu'ils nous suivent.
     Tenir(bool),
     /// Laisser passer une année, sauf si quelqu'un vient nous trouver.
@@ -174,6 +185,11 @@ pub struct Bulle {
     pub au_dos: Vec<Pid>,
     /// On porte la tête d'une bête célèbre.
     hure: bool,
+    /// Les habits qui ne sont pas les nôtres.
+    pub malle: Vec<Tenue>,
+    /// Les chevaux et les chiens de ceux qui sont là.
+    pub troupeau: Vec<Bestiau>,
+    abattues: Vec<(usize, Option<Pid>)>,
     querelles: Vec<Querelle>,
     /// Ceux qui viennent trouver quelqu'un, une bande à la fois.
     groupe: Option<Groupe>,
@@ -200,6 +216,23 @@ pub struct Bulle {
     pub prime: Option<Prime>,
     /// Ce qu'on a ramassé, à vendre.
     pub sac: Vec<Objet>,
+    /// Les fioles de poison qu'on garde sur soi, et les verres déjà servis.
+    pub fioles: u8,
+    verres: Vec<coups_bas::Verre>,
+    duel: Option<duels::Duel>,
+    lice: Option<duels::Lice>,
+    /// Le tournoi d'où l'on nous a chassé.
+    exclu: Option<Eid>,
+    /// Le gant jeté devant nous : par qui, pourquoi, jusqu'à quand il attend.
+    gant: Option<(Pid, Eid, u64)>,
+    /// Sur qui l'on a misé, et à combien contre un.
+    pari: Option<(Pid, i64)>,
+    /// Le duel en cours vaut jugement : l'affaire, et le juge.
+    jugement: Option<(Audience, Pid)>,
+    /// Condamné : l'heure, le juge, la sentence.
+    pub echafaud: Option<(u64, Pid, Eid)>,
+    /// Les terres d'où l'on nous a chassé, et jusqu'à quand.
+    exils: Vec<(Mid, Date, Eid)>,
     pub commerce: Commerce,
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
@@ -266,6 +299,9 @@ impl Bulle {
             carquois: BTreeMap::new(),
             au_dos: vec![],
             hure: false,
+            malle: vec![],
+            troupeau: vec![],
+            abattues: vec![],
             querelles: vec![],
             groupe: None,
             bataille: None,
@@ -289,7 +325,7 @@ impl Bulle {
             comptoir: None,
             labeur: None,
             prime: None,
-            sac: vec![],
+            sac: vec![], fioles: 0, verres: vec![], duel: None, lice: None, exclu: None, gant: None, pari: None, jugement: None, echafaud: None, exils: vec![],
             commerce: Commerce::default(),
             foyer: None,
             maisonnee: Maisonnee::default(),
@@ -328,6 +364,8 @@ impl Bulle {
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
         (self.bande, self.tiennent, self.hure) = (vec![], vec![], false);
         (self.missions, self.serment, self.harangue, self.lecon) = (vec![], None, None, None);
+        (self.jugement, self.echafaud, self.exils, self.pari) = (None, None, vec![], None);
+        self.malle.clear();
         let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
         let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
         self.noter(t);
@@ -362,6 +400,8 @@ impl Bulle {
         if let Ordre::Invoquer(q) = o { return self.invoquer(q); }
         // On parle toujours soi-même.
         let qui = if matches!(o, Ordre::Parler(_) | Ordre::Detrousser(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Ouvrir(_) | Ordre::Travailler | Ordre::Batir) { self.moi } else { self.mene };
+        if o == Ordre::Monter { return self.monter(); }
+        if o == Ordre::SeVetir { return self.changer_d_habit(); }
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if let Ordre::Garde(g) = o { self.corps[i].garde = g; return; }
         if let Ordre::AuDos(d) = o { self.au_dos.retain(|&q| q != qui); if d { self.au_dos.push(qui); } self.corps[i].combat.vise = None; return; }
@@ -397,13 +437,14 @@ impl Bulle {
         self.violence();
         self.voler_droit();
         self.vivre_en_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); self.hanter(); }
+        self.vivre_avec_les_betes();
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.guetter(); self.hanter(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
         self.mener_la_mule();
         self.suer();
-        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.avoir_froid(); self.avoir_la_fievre(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
+        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.etre_reconnu_en_exil(); self.etre_devisage(); self.avoir_froid(); self.avoir_la_fievre(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1 && !self.guide(self.corps[i].qui))).map(|i| self.corps[i].qui).collect();
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
@@ -443,6 +484,8 @@ impl Bulle {
         self.tenir_ses_promesses();
         self.tenir_le_foyer();
         self.toucher_sa_part();
+        self.tenir_son_rang_de_seigneur();
+        self.toucher_son_pari();
         self.oublier_les_cours();
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
@@ -482,7 +525,7 @@ impl Bulle {
     fn logis(&self, p: Pid) -> usize {
         if let Some(b) = self.sous_notre_toit(p) { return b; }
         let q = &self.w.personnes[p];
-        if q.maison.is_some() { if let Some(m) = self.plan.premier(Usage::Manoir) { return m; } }
+        if q.maison.is_some() || self.w.lieux[self.lieu].maitre() == Some(p) { if let Some(m) = self.plan.premier(Usage::Manoir) { return m; } }
         let ici = |x: &Pid| self.w.vivant(*x) && self.w.personnes[*x].lieu == self.lieu;
         let tete = |x: Pid| self.w.personnes[x].conjoint.filter(ici).map_or(x, |c| c.min(x));
         let foyer = if self.w.adulte(p) { tete(p) } else { q.mere.filter(ici).or(q.pere.filter(ici)).map_or(p, tete) };
@@ -598,10 +641,11 @@ impl Bulle {
     fn marcher(&mut self, i: usize) {
         if self.sonne(i) { return; }
         let (moi, tic) = (self.moi, self.tic);
+        let selle = self.pas_en_selle(self.corps[i].qui);
         let pas = ({
             let c = &self.corps[i];
             let a = self.w.age(c.qui);
-            if c.qui == moi || c.fait == Fait::Suit {
+            if let Some(n) = selle { n } else if c.qui == moi || c.fait == Fait::Suit {
                 if self.commerce.mule { 14 } else { 16 }
             } else if matches!(c.fait, Fait::Joue | Fait::SeBat | Fait::Fuit) {
                 15
@@ -610,8 +654,8 @@ impl Bulle {
             } else {
                 9 + (c.qui % 3) as i32
             }
-        } * self.corps[i].sante.allure()
-            / if self.faim(self.corps[i].qui) >= 2 || self.transi(self.corps[i].qui) > 0 { 125 } else { 100 }
+        } * if selle.is_some() { 100 } else { self.corps[i].sante.allure() }
+            / if selle.is_some() { 100 } else if self.faim(self.corps[i].qui) >= 2 || self.transi(self.corps[i].qui) > 0 { 125 } else { 100 }
             * self.dans_la_neige(self.case(i))
             / 100)
             .max(2);
@@ -664,6 +708,7 @@ impl Bulle {
         else if self.sonne(j) { "Aucune réponse. À peine un souffle.".into() } else if !self.tranquille(j) { "« Pas maintenant ! »".into() } else {
             self.corps[j].cap = (-dx.signum(), -dy.signum());
             self.corps[j].pause = self.tic + 5 * TICS_PAR_SECONDE;
+            if self.approche == Approche::Parler && self.se_trahir_en_parlant(q) { return; }
             if self.approche == Approche::Engager { self.negocier(q) } else if self.approche == Approche::Detrousser { self.detrousser(q) } else {
                 self.corps[j].mots += 1;
                 let n = self.corps[j].mots - 1;
@@ -677,6 +722,13 @@ impl Bulle {
                     self.poster(q),
                     self.parler_des_taches(q),
                     self.enseigner(q),
+                    self.parler_du_proces(q),
+                    self.provoquer(q),
+                    self.verser(q),
+                    self.vendre_une_fiole(q),
+                    self.souffler(q),
+                    self.faire_sentir(q),
+                    self.percer(q),
                     (self.w.personnes[q].metier == Metier::Marchand && self.w.adulte(q) && self.route.is_none())
                         .then(|| vec![("voir ce qui s'achète et se vend".to_string(), 0, Offre::Marche(false))]),
                 ]
@@ -698,6 +750,13 @@ impl Bulle {
         let x = &w.personnes[q];
         let pl = Plume::new(w);
         if w.age(q) < 13 { return ["« T'es qui, toi ? »", "« Tu sais te battre ? Montre ! »", "« Ma mère dit de ne pas parler aux inconnus. »"][n % 3].into(); }
+        if let Some(m) = w.masque_de(self.moi).filter(|_| self.trompe(q)) {
+            return match m.tenue {
+                Tenue::Pelerin => [format!("« {}, c'est ça ? On n'en voit plus guère, des pèlerins. »", m.nom), "« Tu vas loin, comme ça ? »".into(), "« Prie pour nous, si tu y penses. »".into()][n % 3].clone(),
+                Tenue::Couleurs(h) if w.opinion(q, w.decideur(h).unwrap_or(q)) < -15 => format!("« Un manteau des {}. Passe ton chemin. »", w.nom_maison(h)),
+                Tenue::Couleurs(h) => format!("« Que veulent les {}, cette fois ? »", w.nom_maison(h)),
+            };
+        }
         if w.opinion(q, self.moi) <= -40 { return ["« Toi. Ne t'approche pas. »", "« Je n'ai rien oublié. »", "« Un jour, tu paieras. »"][n % 3].into(); }
         if x.souvenirs.iter().any(|s| s.cible == self.moi && w.poids_actuel(s) >= 30) && n == 0 { return "« Sans toi, je serais sous terre. Je ne l'oublie pas. »".into(); }
         let salut = match (x.metier, x.traits.compassion > 50) {
@@ -735,12 +794,13 @@ impl Bulle {
     pub fn fiche(&self, q: Pid) -> Vec<String> {
         let w = &self.w;
         let (x, e, pl) = (&w.personnes[q], w.e(q), Plume::new(w));
-        let mut v = vec![w.nom(q) + &x.renom.map_or(String::new(), |r| format!(", dit{e} {}", r.surnom(w.femme(q))))];
+        let mut v = vec![self.nom_vu(q) + &x.renom.map_or(String::new(), |r| format!(", dit{e} {}", r.surnom(w.femme(q))))];
         let a = w.age(q);
         v.push(format!("{}, {a} an{}", majuscule(if a < 13 { "enfant" } else { pl.metier(q) }), if a > 1 { "s" } else { "" }));
         if let Some(c) = self.corps_de(q).filter(|_| w.adulte(q)) { v.push(format!("Armes {}, {}", x.traits.armes, pl.texte(&self.nom_de_l_arme(q, c.arme), false))); if c.armure != Armure::Rien { v.push(majuscule(c.armure.nom())); } }
         if let Some(r) = w.relique_de(q, Chose::Lame) { v.push(format!("{} : {}", w.nom_de_relique(r), pl.texte(&w.histoire_de_relique(r), false))); }
         v.extend(self.savoirs_de(q));
+        v.extend(self.ses_betes(q));
         if w.malade(q) { v.push(match w.forces_de(q) { 60.. => "Malade, mais la fièvre recule".into(), 25.. => "Malade de la peste".to_string(), _ => "La peste. À peine un souffle".into() }); }
         match self.transi(q) { 0 => {} 1 => v.push(format!("Transi{e}")), _ => v.push(format!("Gelé{e}")) }
         if let Some(r) = w.relique_de(q, Chose::Anneau) { v.push(majuscule(&pl.texte(&w.nom_de_relique(r), false))); }
@@ -752,9 +812,11 @@ impl Bulle {
         v.extend(self.etat_du_don(q));
         if !w.vivant(q) { v.push(format!("Mort{e}, {}", x.cause_mort)); return v; }
         if q == self.moi {
+            if let Some(m) = w.masque_de(q) { v.push(match m.tenue { Tenue::Pelerin => format!("Se fait appeler {}", m.nom), Tenue::Couleurs(h) => format!("Aux couleurs des {}, sous le nom de {}", w.nom_maison(h), m.nom) }); if m.somme > 0 { v.push(format!("Ce nom vaut {}", pieces(m.somme))); } }
             v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
             if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "))); }
             if !self.commerce.cargaison.is_empty() { v.push(format!("Tu portes : {}", self.commerce.cargaison.iter().map(|(d, n)| format!("{n} {}", d.nom())).collect::<Vec<_>>().join(", "))); }
+            if self.fioles > 0 { v.push(if self.fioles == 1 { "Une fiole de poison".into() } else { format!("{} fioles de poison", self.fioles) }); }
             if self.maisonnee.vivres > 0 { v.push(format!("{} repas d'avance", self.maisonnee.vivres)); }
             if w.prix_de_sa_tete(q) > 0 { v.push(format!("Ta tête vaut {}", pieces(w.prix_de_sa_tete(q)))); }
             if self.au_travail() { v.push("Travaille".into()); }

@@ -5,10 +5,19 @@ use super::*;
 /// Le plus d'hommes par camp, sans compter le joueur et les siens.
 const LIGNE: usize = 18;
 
+/// Pourquoi l'on se bat.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Motif { Guerre(usize),
+    /// Une maison vient punir qui ne paie plus.
+    Punir,
+    /// Un village se lève contre son seigneur, derrière quelqu'un.
+    Emeute(Pid),
+    /// Quelqu'un vient prendre un village à la maison.
+    Prise(Pid) }
+
 #[derive(Clone, Debug)]
 pub struct Champ {
-    /// Aucune, quand un seigneur vient seulement punir un hameau.
-    pub(crate) guerre: Option<usize>,
+    pub(crate) motif: Motif,
     pub evt: Eid,
     pub lieu: Lid,
     /// Les maisons qui mènent, l'attaque d'abord.
@@ -71,20 +80,22 @@ impl Monde {
         let e = self.evt(Genre::Bataille, l, 52, format!("Bataille {}", dl(l)), format!("{t} *({nom})*"), &[(Role::Acteur, x), (Role::Acteur, y), (Role::Acteur, p)], &causes);
         for &m in att.iter().chain(&def) { self.lier_maison(e, m); }
         self.guerres[g].batailles.push(e);
-        Some(Champ { guerre: Some(g), evt: e, lieu: l, maisons: [att[0], def[0]], camps, mien: def.contains(&m) as usize })
+        Some(Champ { motif: Motif::Guerre(g), evt: e, lieu: l, maisons: [att[0], def[0]], camps, mien: def.contains(&m) as usize })
     }
 
     /// v tombe, de la main de k.
     pub(crate) fn mourir_au_combat(&mut self, v: Pid, k: Pid, c: &Champ) {
         let adverse = if c.camps[0].contains(&v) || c.mien == 0 && !c.camps[1].contains(&v) { 1 } else { 0 };
-        let ennemi = self.decideur(c.maisons[adverse]).filter(|_| c.guerre.is_some() || adverse == 0).unwrap_or(k);
+        let maison = self.decideur(c.maisons[adverse]);
+        let ennemi = match c.motif { Motif::Guerre(_) => maison, Motif::Punir => maison.filter(|_| adverse == 0), Motif::Emeute(q) => if adverse == 0 { Some(q) } else { self.lieux[c.lieu].maitre() }, Motif::Prise(q) => if adverse == 0 { Some(q) } else { maison } };
+        let ennemi = ennemi.filter(|&x| x != v).unwrap_or(k);
         self.tomber_a_la_bataille(v, k, ennemi, c.lieu, c.evt);
         self.regler_successions();
     }
 
     /// Le camp `vainqueur` tient le terrain. `p` : le joueur, s'il y était encore à la fin.
     pub(crate) fn finir_bataille(&mut self, c: &Champ, vainqueur: usize, ecart: i32, p: Option<Pid>) {
-        let Some(g) = c.guerre else { return self.finir_l_assaut(c, vainqueur) };
+        let Motif::Guerre(g) = c.motif else { return self.finir_l_assaut(c, vainqueur) };
         let issue = self.dire(if ecart > 170 { "massacre" } else if ecart > 125 { "nette" } else { "serree" }, Scene::default());
         let champ = self.dire("champ", Scene { mots: &[("m", tm(c.maisons[vainqueur]))], ..Default::default() });
         self.evts[c.evt].texte.push_str(&format!(" {issue} {champ}"));

@@ -66,6 +66,8 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     if t.just_pressed(KeyCode::KeyH) { let tenir = p.b.tiennent.is_empty(); p.b.ordonner(Ordre::Tenir(tenir)); }
     if t.just_pressed(KeyCode::KeyJ) { let q = vise.or(p.b.menace()); p.b.ordonner(Ordre::Invoquer(q)); }
     if t.just_pressed(KeyCode::KeyV) { p.b.ordonner(Ordre::Travailler); }
+    if t.just_pressed(KeyCode::KeyO) { p.b.ordonner(Ordre::SeVetir); }
+    if t.just_pressed(KeyCode::KeyU) { p.b.ordonner(Ordre::Monter); }
     if t.just_pressed(KeyCode::KeyN) { p.b.ordonner(Ordre::Batir); }
     if t.just_pressed(KeyCode::KeyP) { p.b.ordonner(Ordre::Payer); }
     if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }

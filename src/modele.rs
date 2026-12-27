@@ -107,6 +107,23 @@ pub struct Rumeur {
     /// Qui l'a inventée, si elle est fausse et délibérée.
     pub auteur: Option<Pid>,
     pub origine: String,
+    /// Tout le monde sait maintenant que c'était un mensonge.
+    pub eventee: bool,
+}
+
+/// Un meurtre que personne n'a vu. Tant qu'il est là, on peut encore se tromper, ou comprendre.
+#[derive(Clone, Copy, Debug)]
+pub struct Mystere {
+    pub victime: Pid,
+    pub tueur: Pid,
+    /// Le meurtre, ou ce qu'on a fait depuis pour le cacher.
+    pub evt: Eid,
+    /// On croit à un accident, ou à une fièvre.
+    pub accident: bool,
+    /// Les proches ont déjà cherché un nom.
+    pub cherche: bool,
+    /// Le tueur a déjà tenté de brouiller les pistes : on ne trompe pas deux fois.
+    pub brouille: bool,
 }
 
 /// Ce que quelqu'un cherche en ce moment.
@@ -203,7 +220,28 @@ pub struct Projet {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Reprendre une lame de famille.
-    Reclamer }
+    Reclamer,
+    /// Jeter son gant.
+    Defi,
+    /// Porter une convocation.
+    Citer,
+    /// Dire au seigneur que le village n'en peut plus.
+    Doleances }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances) } }
+
+/// Une lice au Haut-Siège, ouverte pendant le mois `quand`.
+#[derive(Clone, Copy, Debug)]
+pub struct Tournoi { pub lieu: Lid, pub quand: Date, pub evt: Eid }
+
+/// Une affaire qui attend son juge.
+#[derive(Clone, Debug)]
+pub struct Audience { pub accuse: Pid, pub plaignant: Pid, pub rumeur: Option<Cid>, pub severite: i32, pub pourquoi: &'static str, pub evt: Eid, pub lieu: Lid, pub quand: Date,
+    /// Ce qu'on a dit pour lui, moins ce qu'on a dit contre.
+    pub poids: i32,
+    /// Ceux qui ne diront plus rien, et tout ce que chacun a fait avant l'audience.
+    pub tus: Vec<Pid>, pub appuis: Vec<(Pid, Eid)> }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Verdict { Mort, Exil, Grace }
 
 /// Une tête mise à prix.
 #[derive(Clone, Copy, Debug)]
@@ -268,6 +306,24 @@ pub enum Chose { Lame, Anneau }
 pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, pub passe: Vec<(Pid, Eid)>, pub forgeron: Option<(Pid, Eid)>, pub tues: Vec<(Pid, Eid)>,
     /// À qui on l'a prise, tant que les siens la réclament.
     pub du: Option<Pid> }
+
+/// L'habit qu'on a mis pour ne plus être soi.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tenue { Pelerin, Couleurs(Mid) }
+
+/// Quelqu'un qui se fait passer pour un autre. `somme` : ce que vaut la tête du faux nom. `connu` : ceux qui savent.
+#[derive(Clone, Debug)]
+pub struct Masque { pub qui: Pid, pub tenue: Tenue, pub nom: String, pub evt: Eid, pub somme: i64, pub connu: Vec<Pid>,
+    /// Ceux qui en veulent au faux nom : combien, depuis quoi, pourquoi.
+    pub dettes: Vec<(Pid, i32, Eid, String)> }
+
+/// Les bêtes qui vivent avec nous.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Betail { Cheval, Chien }
+
+/// Un cheval ou un chien. `acquis` : comment son maître l'a eu. Sans maître, on l'a perdu de vue.
+#[derive(Clone, Debug)]
+pub struct Animal { pub espece: Betail, pub nom: String, pub robe: u8, pub ne: Date, pub maitre: Option<Pid>, pub acquis: Eid, pub mort: Option<(Date, Eid)> }
 
 /// Des bêtes qui rôdent autour d'un village. `evt` : leur dernier méfait, ou ce qu'on a tenté contre elles.
 #[derive(Clone, Debug)]
@@ -419,6 +475,13 @@ pub struct Lieu {
     pub evts: Vec<Eid>,
     /// Bâti au bord d'une route. Les villages n'en ont pas.
     pub hameau: Option<Hameau>,
+    /// Celui qui la tient. Un hameau en a toujours un, un village rarement.
+    pub tenure: Option<Tenure>,
+}
+impl Lieu {
+    pub fn maitre(&self) -> Option<Pid> { self.tenure.as_ref().map(|t| t.maitre) }
+    /// Un village tenu par quelqu'un, et pas un hameau.
+    pub fn fief(&self) -> Option<&Tenure> { self.tenure.as_ref().filter(|_| self.hameau.is_none()) }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -432,20 +495,37 @@ pub struct Bati { pub quoi: Edifice, pub zone: (i32, i32, i32, i32), pub reste: 
 pub struct Hameau {
     /// Les deux villages que relie la route, le plus petit numéro d'abord.
     pub entre: (Lid, Lid),
-    pub maitre: Pid,
     pub fondation: Eid,
     /// Quand le dernier est parti, s'il n'y a plus personne.
     pub desert: Option<Eid>,
     /// Dans l'ordre où ils ont été finis.
     pub batis: Vec<Bati>,
     pub chantiers: Vec<Bati>,
-    pub gardes: Vec<Pid>,
-    /// Depuis quand on ne paie plus l'impôt.
-    pub insoumis: Option<(Date, Eid)>,
-    /// Le mois où le seigneur viendra.
-    pub menace: Option<(Date, Eid)>,
-    pub repousses: u32,
 }
+
+/// Une terre que quelqu'un tient : un hameau par son maître, un village par le seigneur à qui la maison l'a laissé. Qui le possède en droit reste `proprietaire`.
+#[derive(Clone, Debug)]
+pub struct Tenure {
+    pub maitre: Pid,
+    /// Comment il l'a eue.
+    pub origine: Eid,
+    pub gardes: Vec<Pid>,
+    /// Depuis quand la maison ne touche plus rien.
+    pub insoumis: Option<(Date, Eid)>,
+    /// Le mois où l'on viendra en armes : la maison, ou les villageois si `emeute`.
+    pub menace: Option<(Date, Eid)>,
+    pub emeute: bool,
+    pub repousses: u32,
+    /// L'impôt du village, sur cent. Un hameau n'en a pas.
+    pub taille: i32,
+    /// Ce qu'elle a rapporté au dernier automne.
+    pub rente: i64,
+}
+impl Tenure { pub fn new(maitre: Pid, origine: Eid, taille: i32) -> Tenure { Tenure { maitre, origine, gardes: vec![], insoumis: None, menace: None, emeute: false, repousses: 0, taille, rente: 0 } } }
+
+/// Deux villageois devant leur seigneur. `droit` : le premier a raison.
+#[derive(Clone, Copy, Debug)]
+pub struct Litige { pub lieu: Lid, pub entre: (Pid, Pid), pub quoi: &'static str, pub droit: bool, pub evt: Eid, pub depuis: Date }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Genre {
@@ -484,6 +564,10 @@ pub enum Genre {
     Amitie,
     Rivalite,
     Projet,
+    /// Les faux noms, et ceux qui s'y sont trompés.
+    Masque,
+    /// Les chevaux et les chiens, et ce qu'on leur doit.
+    Animal,
     /// Loups et ours, et ceux qui les chassent.
     Betes,
     /// Les lieux perdus, et ce qu'on y trouve.
@@ -611,6 +695,7 @@ pub struct Monde {
     pub lieux: Vec<Lieu>,
     pub evts: Vec<Evenement>,
     pub rumeurs: Vec<Rumeur>,
+    pub mysteres: Vec<Mystere>,
     pub pactes: Vec<Pacte>,
     /// Les fiançailles en cours, et elles seules.
     pub promesses: Vec<Promesse>,
@@ -618,6 +703,11 @@ pub struct Monde {
     pub projets: Vec<Projet>,
     pub guerres: Vec<Guerre>,
     pub trone: Mid,
+    pub audiences: Vec<Audience>,
+    pub litiges: Vec<Litige>,
+    /// Le tournoi qu'on prépare, puis celui qu'on a gagné en dernier : quand, qui, où c'est écrit.
+    pub tournoi: Option<Tournoi>,
+    pub palmares: Option<(Date, Pid, Eid)>,
     /// Qui tient les sceaux du Haut-Siège, et depuis quand.
     pub senechal: Option<(Pid, Date)>,
     /// La personne que le joueur incarne : ses choix ne se tirent pas au sort.
@@ -639,6 +729,8 @@ pub struct Monde {
     pub meutes_vues: usize,
     pub ruines: Vec<Ruine>,
     pub reliques: Vec<Relique>,
+    pub animaux: Vec<Animal>,
+    pub masques: Vec<Masque>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
@@ -661,6 +753,8 @@ impl Monde {
     pub fn joue(&self, p: Pid) -> bool {
         self.joueur == Some(p)
     }
+    /// Le cheval ou le chien de p, s'il en a un.
+    pub fn bete_de(&self, p: Pid, espece: Betail) -> Option<usize> { self.animaux.iter().rposition(|a| a.maitre == Some(p) && a.espece == espece && a.mort.is_none()) }
     pub fn age(&self, p: Pid) -> i32 {
         (self.personnes[p].mort.unwrap_or(self.date) - self.personnes[p].naissance).div_euclid(12)
     }

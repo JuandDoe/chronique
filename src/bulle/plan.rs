@@ -95,6 +95,11 @@ impl Plan {
             p.tracer(coin);
             p.champs.push(z);
         }
+        // Le seigneur d'un village s'y fait bâtir un toit, sans déplacer ceux des autres.
+        if w.lieux[l].fief().is_some() && !siege {
+            let mut b = Alea::new(w.cfg.graine ^ (l as u64 + 77));
+            if let Some(zone) = p.chercher(&mut b, 18, 12, 30, 2) { p.batir(Usage::Manoir, zone); p.tracer(p.batiments[p.batiments.len() - 1].porte); }
+        }
         p.planter(&mut a, w.lieux[l].terrain);
         p
     }

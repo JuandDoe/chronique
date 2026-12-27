@@ -131,7 +131,7 @@ impl Monde {
                     && !self.est_garde(p)
                     && !matches!(q.metier, Metier::Pretre | Metier::Chevalier)
                     && q.traits.courage < 48
-                    && !self.lieux[l].hameau.as_ref().is_some_and(|h| h.maitre == p)
+                    && self.lieux[l].maitre() != Some(p)
             })
             .collect();
         for p in v {
