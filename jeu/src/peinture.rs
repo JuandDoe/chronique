@@ -63,6 +63,8 @@ impl Toile {
     }
 }
 
+fn au_verre(plan: &Plan, x: i32, y: i32) -> bool { [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| plan.sol((x + d.0, y + d.1)) == Sol::Verre) }
+
 /// Le sol et ce qui est posé dessus, intérieurs compris. Les toits se posent par-dessus, un par un.
 pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Image {
     let herbe = match terrain { Terrain::Plaine => [0.40, 0.46, 0.24], Terrain::Vallee => [0.34, 0.45, 0.25], Terrain::Cote => [0.45, 0.47, 0.31], Terrain::Montagne => [0.42, 0.43, 0.34], Terrain::Foret => [0.27, 0.37, 0.21] };
@@ -79,6 +81,8 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
         // Des planches, elles, sont droites.
         let droit = plan.sol((x as i32, y as i32));
         let sol = if droit == Sol::Ponton || sol == Sol::Ponton { droit } else { sol };
+        // Au pied d'une aiguille, c'est encore du verre.
+        let sol = if sol == Sol::Rocher && au_verre(plan, (x + dx * 1.3) as i32, (y + dy * 1.3) as i32) { Sol::Verre } else { sol };
         let grain = 0.9 + 0.2 * hachage(i, j) * 0.5 + 0.12 * (bruit(x, y, 0.35) - 0.5);
         let vert = meler(eclairer(herbe, 0.88), eclairer(herbe, 1.16), bruit(x, y, 7.0) * 0.65 + bruit(x, y, 1.6) * 0.35);
         let c = match sol {
@@ -92,6 +96,12 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
             }
             // De petites rides, qui vont toutes dans le même sens.
             Sol::Eau => meler([0.13, 0.25, 0.30], [0.25, 0.40, 0.44], bruit(x, y, 5.0) * 0.6 + bruit(x * 0.5, y * 2.2, 0.9) * 0.4),
+            // Du verre noir, des veines claires, et par endroits un morceau de ciel.
+            Sol::Verre => {
+                let v = (bruit(x, y, 2.4) - 0.5).abs() + (bruit(x + 40.0, y + 9.0, 0.9) - 0.5).abs() * 0.35;
+                let fond = meler([0.05, 0.06, 0.09], [0.16, 0.20, 0.25], bruit(x * 0.6, y * 1.7, 3.0));
+                if v < 0.045 { meler([0.42, 0.62, 0.64], fond, v / 0.045) } else { fond }
+            }
             Sol::Gue => meler(vert, [0.40, 0.38, 0.28], 0.55 + 0.35 * bruit(x, y, 1.8)),
             Sol::Ponton => if (x + y).fract() < 0.13 { [0.24, 0.17, 0.11] } else { meler([0.46, 0.35, 0.22], [0.57, 0.45, 0.30], hachage((x + y) as i32, 3)) },
             Sol::Champ => { let sillon = (y * std::f32::consts::TAU / 0.9).sin() * 0.5 + 0.5; meler([0.38, 0.29, 0.18], [0.66, 0.57, 0.27], sillon * (0.55 + 0.45 * bruit(x, y, 4.0))) }
@@ -100,7 +110,7 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
             _ => vert,
         };
         // La neige tient partout, un peu moins là où l'on marche.
-        let c = if !neige || matches!(sol, Sol::Eau | Sol::Gue) { c } else {
+        let c = if !neige || matches!(sol, Sol::Eau | Sol::Gue | Sol::Verre) { c } else {
             let blanc = meler([0.80, 0.84, 0.90], [0.95, 0.96, 0.98], bruit(x, y, 3.5) * 0.7 + bruit(x, y, 0.8) * 0.3);
             meler(c, blanc, match sol { Sol::Chemin | Sol::Place | Sol::Puits | Sol::Ponton => 0.12 + 0.62 * bruit(x + 31.0, y, 1.1), Sol::Champ => 0.80, Sol::Chantier => 0.55, _ => 0.90 + 0.10 * bruit(x, y, 1.7) })
         };
@@ -174,7 +184,9 @@ pub fn couvrir(b: &Batiment, maison: Teinte, neige: bool) -> (Image, Vec2, Vec2)
 /// Ce qu'on voit une fois le toit levé.
 fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment, ouvert: bool) {
     let Some(p) = &b.piece else { return };
-    let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine);
+    let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine | Usage::Mine);
+    // Au fond, il n'y a que les chandelles.
+    let nuit = if b.usage == Usage::Mine { 0.62 } else { 1.0 };
     let f = FIN as f32;
     for y in b.zone.y..b.zone.y + b.zone.h { for x in b.zone.x..b.zone.x + b.zone.l {
         for j in 0..FIN { for i in 0..FIN {
@@ -202,7 +214,7 @@ fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment, ouvert: bool) {
             };
             // Sans toit, l'herbe revient entre les dalles.
             let tient = if ouvert && plan.sol((x, y)) != Sol::Mur { (bruit(px, py, 1.7) * 2.2 - 0.75).clamp(0.0, 0.92) } else { 1.0 };
-            t.meler(i, j, eclairer(c, grain), tient);
+            t.meler(i, j, eclairer(c, grain * nuit), tient);
         } }
         // L'ombre des murs, au nord et à l'ouest.
         if plan.sol((x, y)) != Sol::Mur {
@@ -255,6 +267,12 @@ fn interieur(t: &mut Toile, plan: &Plan, b: &Batiment, ouvert: bool) {
             Meuble::Tonneau => { t.disque(x + 0.5, y + 0.5, 0.46, eclairer(bois, 0.7), 1.0); t.disque(x + 0.5, y + 0.5, 0.39, eclairer(bois, 1.2), 1.0); t.disque(x + 0.5, y + 0.5, 0.30, eclairer(bois, 0.95), 1.0); }
             Meuble::Foyer => { t.rectangle(x + 0.02, y + 0.02, 0.96, 0.96, [0.34, 0.33, 0.32], 1.0); t.rectangle(x + 0.16, y + 0.16, 0.68, 0.68, [0.10, 0.08, 0.07], 1.0); t.disque(x + 0.5, y + 0.5, 0.30, [0.95, 0.42, 0.10], 0.95); t.disque(x + 0.5, y + 0.54, 0.16, [1.0, 0.82, 0.35], 1.0); }
             Meuble::Enclume => { t.disque(x + 0.5, y + 0.5, 0.42, eclairer(bois, 0.8), 1.0); t.rectangle(x + 0.12, y + 0.36, 0.76, 0.28, [0.24, 0.25, 0.28], 1.0); t.rectangle(x + 0.18, y + 0.39, 0.60, 0.10, [0.52, 0.54, 0.58], 1.0); }
+            Meuble::Filon => {
+                t.rectangle(x - 0.02, y - 0.02, 1.04, 1.04, [0.22, 0.21, 0.21], 1.0);
+                for k in 0..5 { let (a, b) = (hachage(x as i32 * 7 + k, y as i32), hachage(x as i32, y as i32 * 5 + k)); t.disque(x + 0.12 + a * 0.76, y + 0.12 + b * 0.76, 0.17, eclairer([0.34, 0.32, 0.31], 0.8 + 0.5 * a), 1.0); }
+                for k in 0..3 { let (a, b) = (hachage(x as i32 * 3 + k, y as i32 + 9), hachage(x as i32 + 9, y as i32 * 3 + k)); t.disque(x + 0.15 + a * 0.7, y + 0.15 + b * 0.7, 0.055, [0.95, 0.76, 0.26], 0.95); }
+            }
+            Meuble::Etai => { t.rectangle(x + 0.30, y + 0.30, 0.40, 0.40, eclairer(bois, 1.25), 1.0); t.rectangle(x - 0.5, y + 0.42, 2.0, 0.16, eclairer(bois, 0.95), 0.9); t.disque(x + 0.5, y + 0.95, 0.10, [1.0, 0.80, 0.38], 0.9); t.disque(x + 0.5, y + 0.95, 0.5, [1.0, 0.72, 0.30], 0.13); }
             Meuble::Etabli => { t.rectangle(x, y + 0.08, 1.0, 0.84, eclairer(bois, 1.05), 1.0); t.rectangle(x + 0.15, y + 0.3, 0.5, 0.07, [0.62, 0.63, 0.65], 1.0); t.rectangle(x + 0.55, y + 0.5, 0.25, 0.2, [0.55, 0.36, 0.22], 1.0); }
             Meuble::Autel => { t.rectangle(x - 0.3, y + 0.1, 1.6, 0.8, [0.72, 0.70, 0.66], 1.0); t.rectangle(x + 0.3, y + 0.1, 0.4, 0.8, [0.55, 0.16, 0.14], 1.0); for d in [-0.12, 1.12] { t.disque(x + d, y + 0.4, 0.09, [1.0, 0.85, 0.45], 1.0); } }
             Meuble::Tombe => {
@@ -275,7 +293,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte, neige: bool) {
     let couleur = match b.usage {
         Usage::Logis => meler([0.52, 0.41, 0.24], [0.62, 0.50, 0.30], hachage(b.zone.x, b.zone.y)),
         Usage::Taverne => [0.56, 0.27, 0.18], Usage::Forge => [0.31, 0.32, 0.35], Usage::Atelier => [0.44, 0.31, 0.20],
-        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Port => [0.37, 0.44, 0.42], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
+        Usage::Chapelle => [0.40, 0.47, 0.54], Usage::Manoir => [0.47, 0.46, 0.45], Usage::Grenier => [0.60, 0.47, 0.22], Usage::Port => [0.37, 0.44, 0.42], Usage::Mine => [0.36, 0.34, 0.33], Usage::Foire => [0.66, 0.22, 0.18], Usage::Camp | Usage::Ruine => [0.50, 0.46, 0.34],
     };
     let couche = l >= h;
     let f = FIN as f32;
@@ -294,6 +312,7 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte, neige: bool) {
         t.meler((x * f) as i32 + i, (y * f) as i32 + j, meler(eclairer(couleur, k), eclairer([0.93, 0.95, 0.98], if faite { 1.0 } else if bord { 0.78 } else { pan.min(1.0) }), blanc), 1.0);
     } }
     match b.usage {
+        Usage::Foire => { for k in 0..(l * 2.0) as i32 { if k % 2 == 0 { t.rectangle(x + k as f32 * 0.5, y, 0.5, h, [0.93, 0.89, 0.78], 0.85); } } t.disque(x + l / 2.0, y + h / 2.0, 0.35, [0.85, 0.68, 0.25], 1.0); }
         Usage::Chapelle => { let (cx, cy) = (x + l / 2.0, y + h / 2.0); t.rectangle(cx - 0.13, cy - 1.1, 0.26, 2.2, [0.90, 0.86, 0.70], 1.0); t.rectangle(cx - 0.7, cy - 0.5, 1.4, 0.26, [0.90, 0.86, 0.70], 1.0); }
         Usage::Manoir => for (tx, ty) in [(x, y), (x + l, y), (x, y + h), (x + l, y + h)] {
             t.disque(tx + 0.35, ty + 0.35, 2.1, [0.0; 3], 0.3);
@@ -326,6 +345,12 @@ fn nature(t: &mut Toile, plan: &Plan, terrain: Terrain, neige: bool) {
             }
             (Sol::Pieux, 0) => t.disque(cx + 0.35, cy + 0.4, 0.7, [0.0; 3], 0.4),
             (Sol::Pieux, _) => for d in [0.25, 0.75] { let (px, py) = (x as f32 + d, y as f32 + d); t.disque(px, py, 0.36, eclairer([0.42, 0.29, 0.17], 0.8 + h * 0.4), 1.0); t.disque(px - 0.08, py - 0.08, 0.16, [0.70, 0.55, 0.35], 0.9); },
+            // Là où la terre a coulé, elle s'est dressée en aiguilles.
+            (Sol::Rocher, 1) if au_verre(plan, x, y) => {
+                t.disque(cx, cy, 0.5, [0.03, 0.04, 0.06], 1.0);
+                for n in 0..4 { let a = n as f32 * 1.7 + h * 6.0; t.disque(cx + a.cos() * 0.24, cy + a.sin() * 0.24, 0.17, eclairer([0.22, 0.31, 0.35], 0.7 + 0.25 * n as f32), 1.0); }
+                t.disque(cx - 0.05, cy - 0.08, 0.1, [0.72, 0.88, 0.88], 0.9);
+            }
             (Sol::Rocher, 0) => t.disque(cx + 0.2, cy + 0.25, 0.6, [0.0; 3], 0.3),
             (Sol::Rocher, _) => { t.disque(cx, cy, 0.42 + h * 0.2, [0.45, 0.45, 0.43], 1.0); t.disque(cx - 0.12, cy - 0.14, 0.25, [0.62, 0.61, 0.58], 0.8); }
             _ => {}

@@ -7,7 +7,7 @@ use super::*;
 pub(super) struct Defaite { par: Pid, bande: Vec<Pid>, affaire: Option<Affaire>, evt: Eid, commence: bool }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Geole { Cachot, Brigands }
+pub enum Geole { Cachot, Mine, Brigands }
 
 /// Le joueur n'est plus libre. Chaque nuit enlève un mois à sa peine.
 #[derive(Clone, Copy, Debug)]
@@ -30,8 +30,10 @@ impl Bulle {
         let (Some(i), d) = (self.indice(self.moi), self.defaite.take()) else { return };
         if let Some(k) = self.captif.as_mut().filter(|k| k.en_fuite) {
             (k.en_fuite, k.mois) = (false, k.mois + 2);
+            let mine = k.geole == Geole::Mine;
             if let Some(i) = self.indice(self.moi) { self.corps[i].sante.saigne = 0; self.corps[i].sante.guerir(15); }
-            return self.noter("La paille, encore. La grille a un cadenas neuf. Deux mois de plus.".into());
+            self.finir_la_revolte(false);
+            return self.noter(if mine { "Le noir, encore, et un fer plus lourd. On a compté ceux qui restaient. Deux mois de plus." } else { "La paille, encore. La grille a un cadenas neuf. Deux mois de plus." }.into());
         }
         if self.etre_pris() { return; }
         let cause = d.as_ref().map(|d| d.evt).filter(|&e| e > 0);
@@ -78,11 +80,13 @@ impl Bulle {
         let cause = d.as_ref().map(|d| d.evt).or(self.bataille.as_ref().map(|b| b.champ.evt)).filter(|&e| e > 0);
         self.relever_les_siens();
         self.commerce.perdre();
-        if self.lieu != siege || self.route.is_some() { self.etre_emmene(siege); }
         let sang = self.w.a_du_sang_sur_les_mains(moi);
         let tete = self.w.prix_de_sa_tete(moi);
         let (mois, somme) = if sang { (18, 40) } else { (4, 12) };
         let (mois, somme) = (mois.max((tete / 4).min(24) as i32), somme.max(tete));
+        // Un condamné à mort attend au cachot ; les autres longues peines se creusent.
+        if let Some(l) = self.w.mine_pour(m).filter(|_| cause.is_some() && (mois >= crate::sim::FORCAT || tete >= crate::sim::AFFICHE)) { return self.etre_envoye_a_la_mine(l, m, mois.max(12), somme, cause); }
+        if self.lieu != siege || self.route.is_some() { self.etre_emmene(siege); }
         let evt = self.w.emprisonner(moi, m, siege, cause);
         self.captif = Some(Captivite { geole: Geole::Cachot, par: self.w.decideur(m).or(d.map(|d| d.par)).unwrap_or(moi), mois, somme, evt, en_fuite: false });
         self.garder_captif();
@@ -90,6 +94,7 @@ impl Bulle {
         self.noter(t);
     }
 
+    pub(super) fn enlever_le_joueur(&mut self, par: Pid, bande: Vec<Pid>, evt: Eid) { self.etre_enleve(Defaite { par, bande, affaire: None, evt, commence: false }); }
     fn etre_enleve(&mut self, d: Defaite) {
         let chez = self.w.personnes[d.par].lieu;
         self.relever_les_siens();
@@ -127,21 +132,24 @@ impl Bulle {
         self.corps[i].sante.saigne = 0;
         self.corps[i].chemin.clear();
         match k.geole {
+            Geole::Mine => if !self.rester_au_fond() { self.corps[i].dedans = self.plan.premier(Usage::Manoir); },
             Geole::Cachot => if !self.mettre_en_cage() { self.corps[i].dedans = self.plan.premier(Usage::Manoir); },
             Geole::Brigands => for j in 0..self.corps.len() { if self.corps[j].fait == Fait::Garde && !self.habite_ici(self.corps[j].qui) { self.corps[j].pause = self.tic + 40; } },
         }
         if self.comptoir.is_some() || self.sonne(i) { return; }
+        let mots = if k.geole == Geole::Mine { self.craquements() } else { String::new() };
         let ami = self.plus_devoue().map(|q| self.w.nom(q));
         let (titre, mut v) = match k.geole {
             Geole::Cachot if self.echafaud.is_some() => ("Au cachot, jusqu'à l'aube".into(), vec![("tenter de t'évader".to_string(), 0, Offre::Evader)]),
             Geole::Cachot => (format!("Au cachot, encore {} mois", k.mois), vec![
                 ("payer l'amende".to_string(), k.somme, Offre::Racheter), (format!("purger ta peine : {} mois", k.mois), 0, Offre::Purger), ("tenter de t'évader".into(), 0, Offre::Evader)]),
+            Geole::Mine => self.choix_du_forcat(k),
             Geole::Brigands => (format!("Aux mains {}", de(&self.w.nom(k.par))), vec![
                 (format!("travailler et te battre pour eux : {} mois", k.mois), 0, Offre::Purger), ("défier leur chef, contre ta liberté".into(), 0, Offre::Defier), ("couper tes liens et filer dans le noir".into(), 0, Offre::Evader)]),
         };
-        if k.geole == Geole::Cachot && self.echafaud.is_none() && k.somme >= 20 { v.push(("demander à être jugé".into(), 0, Offre::Comparaitre)); }
+        if k.geole != Geole::Brigands && self.echafaud.is_none() && k.somme >= 20 { v.push(("demander à être jugé".into(), 0, Offre::Comparaitre)); }
         if let Some(n) = ami { v.push((format!("attendre que {n} vienne te chercher"), 0, Offre::Esperer)); }
-        self.proposer(titre, String::new(), v);
+        self.proposer(titre, mots, v);
     }
 
     // ---------- En sortir ----------
@@ -150,6 +158,7 @@ impl Bulle {
         let Some(k) = self.captif else { return };
         let (moi, nom) = (self.moi, self.w.nom(k.par));
         if matches!(o, Offre::Comparaitre | Offre::Plaider(_)) { return self.passer_en_justice(o); }
+        if matches!(o, Offre::Piocher | Offre::Etayer | Offre::Botte(_) | Offre::Comploter(_) | Offre::Signal | Offre::Degager(_) | Offre::Reculer) { return self.trimer(o); }
         match o {
             Offre::Racheter => { self.noter("La grille s'ouvre. L'or a parlé.".into()); self.w.solder_sa_tete(moi, self.lieu); self.liberer(); }
             Offre::Purger => {
@@ -173,12 +182,18 @@ impl Bulle {
                     return self.noter("Une main te rattrape par le col. Des coups, et deux mois de plus.".into());
                 }
                 if k.geole == Geole::Cachot && self.sortir_de_la_cage() { return; }
+                if let Some(b) = self.prison().filter(|_| k.geole == Geole::Mine) {
+                    if let Some(k) = &mut self.captif { k.en_fuite = true; }
+                    let (c, i) = (self.plan.batiments[b].porte, self.indice(moi).unwrap());
+                    self.diriger(i, c);
+                    return self.noter("Le fer s'ouvre. Il reste l'échelle, et ceux qui la regardent.".into());
+                }
                 self.w.s_evader(moi, k.par, self.lieu, k.evt);
-                if k.geole == Geole::Cachot { self.w.mettre_a_prix(moi, k.evt, 10); }
+                if k.geole != Geole::Brigands { self.w.mettre_a_prix(moi, k.evt, 10); }
                 self.liberer();
                 self.noter("Le verrou cède, ou la corde. Tu cours sans te retourner.".into());
                 self.eloigner();
-                if k.geole == Geole::Cachot { self.donner_l_alarme(k.evt); }
+                if k.geole != Geole::Brigands { self.donner_l_alarme(k.evt); }
             }
             Offre::Defier => {
                 self.liberer();
@@ -217,8 +232,9 @@ impl Bulle {
         self.captif = Some(k);
         self.comptoir = None;
         if k.mois > 0 { return; }
-        if k.geole == Geole::Cachot { self.w.solder_sa_tete(self.moi, self.lieu); }
-        self.noter(match k.geole { Geole::Cachot => "On te rend la lumière du jour.".into(), Geole::Brigands => "Ils te laissent partir. L'un d'eux te tape même sur l'épaule.".into() });
+        if k.geole != Geole::Brigands { self.w.solder_sa_tete(self.moi, self.lieu); }
+        self.complices.clear();
+        self.noter(match k.geole { Geole::Cachot => "On te rend la lumière du jour.".into(), Geole::Mine => "On fait sauter le fer. En haut, il y a du vent. Tu l'avais oublié.".into(), Geole::Brigands => "Ils te laissent partir. L'un d'eux te tape même sur l'épaule.".into() });
         self.liberer();
     }
 

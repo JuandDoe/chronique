@@ -7,6 +7,7 @@ mod decor;
 mod effets;
 mod gens;
 mod glaise;
+mod passages;
 
 use super::*;
 use bevy::{asset::embedded_asset, camera::{visibility::RenderLayers, Hdr, ImageRenderTarget, RenderTarget}, light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap, GlobalAmbientLight, NotShadowCaster},
@@ -72,7 +73,8 @@ impl Plugin for Pixel {
             .init_resource::<Feux>()
             .insert_resource(Relief { biais: PENTE.cos() / PENTE.sin(), toit: decor::viser })
             .add_systems(Startup, (dresser, effets::preparer, gens::ranger).after(super::preparer))
-            .add_systems(Update, (planter, gens::dresser, gens::lacher, gens::animer, (effets::doubler, effets::placer, decouvrir, effets::marquer, eclairer, fumer, cercler).chain(), cadrer, etiqueter).chain().after(super::camera).after(super::eclairer).before(super::photographier));
+            .add_systems(Update, (planter, gens::dresser, gens::lacher, gens::animer, ((effets::accompagner, effets::doubler).chain(), effets::placer, decouvrir, effets::marquer, eclairer, fumer, cercler).chain(),
+                cadrer, etiqueter).chain().after(super::camera).after(super::eclairer).before(super::photographier));
     }
 }
 
@@ -133,13 +135,16 @@ fn planter(mut c: Commands, p: Res<Partie>, f: Res<Formes>, a: Res<Atelier>, mut
     for g in decor::pousser(plan, p.b.terrain(), neige, desert) { c.spawn((Pousse, Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.solide.clone()))); }
     let (g, torches) = decor::garnir(plan, !desert && p.b.route.is_none());
     if !g.vide() { c.spawn((Pousse, Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.solide.clone()))); }
+    if p.b.foire_ouverte() { c.spawn((Pousse, Mesh3d(mailles.add(passages::foire(plan).maille())), MeshMaterial3d(a.solide.clone()))); }
     let mut lampe = |ou: Vec3, force: f32, piece: Option<usize>| { c.spawn((Clarte { force, piece }, PointLight { color: Color::srgb(1.0, 0.72, 0.42), range: 13.0, radius: 0.1, intensity: 0.0, shadow_maps_enabled: false, ..default() }, Transform::from_translation(ou),
         Visibility::Hidden)); };
     for &t in &torches { lampe(t + Vec3::Y * 0.3, 1.5, None); }
     *feux = Feux { cheminees: vec![], torches };
+    let siege = plan.batiments.iter().position(|t| t.usage == Usage::Manoir).zip(bannieres::drap(&p.b));
     let mut batis = vec![];
     for n in 0..plan.batiments.len() {
-        let b = decor::batir(plan, n, [m.red, m.green, m.blue, 1.0], desert);
+        let mut b = decor::batir(plan, n, [m.red, m.green, m.blue, 1.0], desert);
+        if let Some((_, (_, _, blason))) = siege.filter(|s| s.0 == n && !desert) { passages::draps(&mut b.haut, &plan.batiments[n], blason); }
         for l in &b.lampes { lampe(l.ou, l.force, l.piece); }
         if let Some(v) = b.cheminee { feux.cheminees.push((n, v)); }
         batis.push((n, b));

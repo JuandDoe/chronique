@@ -101,6 +101,7 @@ impl Bulle {
         if self.tic < debut + SILENCE { return; }
         if self.tic < debut + SILENCE + TICS_PAR_SECONDE { self.noter("Quelqu'un crie. Tout le monde court.".into()); }
         if self.assiege() && (self.tic / TICS_PAR_SECONDE).is_multiple_of(8) && self.mettre_le_feu(&lignes[0]) { return; }
+        if self.forcer_les_murs(&lignes) { return; }
         for k in 0..2 {
             for &i in &lignes[k] {
                 let p = self.corps[i].qui;
@@ -124,6 +125,7 @@ impl Bulle {
         let ecart = part[vainqueur].max(1) * 100 / part[1 - vainqueur].max(20);
         let moi = self.moi;
         let la = self.w.vivant(moi) && self.indice(moi).is_some();
+        let or = self.w.personnes[moi].or;
         self.w.finir_bataille(&champ, vainqueur, ecart, la.then_some(moi));
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
@@ -133,8 +135,18 @@ impl Bulle {
         }
         let gagne = vainqueur == champ.mien;
         self.noter(if gagne { "Ils lâchent. D'abord un, puis tous. Le champ est à vous.".into() } else { "La ligne casse. Chacun pour soi.".into() });
+        if let Motif::Voiles(chef) = champ.motif {
+            // Ils ne s'attardent pas, et ne repartent pas toujours sans nous.
+            if champ.mien == 1 && !gagne && la && self.a_terre(moi) && self.alea.pct(60) { if let Some(c) = self.w.releve(chef) { if self.etre_emporte(c) { return; } } }
+            if let Some(c) = self.w.releve(chef).filter(|_| champ.mien == 0 && gagne && la) { self.partager_le_butin(c, champ.evt); }
+            let w = &self.w;
+            self.corps.retain(|c| w.vivant(c.qui) && !(w.en_mer(c.qui) && c.sante.sonne == 0));
+            return;
+        }
+        if matches!(champ.motif, Motif::Convoi(_)) { return self.fouiller_la_charrette(gagne && la, or); }
+        if matches!(champ.motif, Motif::Siege(_)) { self.apres_l_assaut(&champ, gagne && la); }
         if !matches!(champ.motif, Motif::Guerre(_)) { self.remodeler(); return; }
-        if !la { return; }
+        if !la || self.w.personnes[moi].maison.is_some() { return; }
         let solde = self.w.payer(Bourse::Maison(champ.maisons[champ.mien]), Bourse::Personne(moi), if gagne { 14 } else { 5 });
         if solde > 0 { self.noter(format!("On te compte {} pour cette journée.", pieces(solde))); }
         if gagne { self.voir_le_butin(champ.lieu, champ.evt); }
@@ -148,7 +160,13 @@ impl Bulle {
         let v = if part[0] == part[1] { 1 - b.champ.mien } else { (part[1] > part[0]) as usize };
         self.w.finir_bataille(&b.champ, v, 110, None);
         if !self.w.vivant(self.moi) { return; }
-        match b.champ.motif { Motif::Guerre(_) => {} Motif::Prise(_) => return self.noter("Tu t'éloignes. Ceux qui t'ont suivi comprennent trop tard.".into()), _ => return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()) }
+        match b.champ.motif {
+            Motif::Convoi(_) => return self.noter("Tu cours entre les arbres. Derrière toi, quelqu'un appelle, puis plus personne.".into()),
+            Motif::Guerre(_) => {}
+            Motif::Siege(_) => { self.breche = None; return self.noter("Tu t'éloignes à travers le verger. Sur le mur, on crie encore.".into()); }
+            Motif::Prise(_) => return self.noter("Tu t'éloignes. Ceux qui t'ont suivi comprennent trop tard.".into()),
+            _ => return self.noter("Derrière toi, on se bat encore pour ce que tu as bâti.".into()),
+        }
         let (c, m) = (&b.champ, b.champ.mien);
         let chef = self.w.decideur(c.maisons[m]).unwrap_or(self.moi);
         self.w.deserter(self.moi, c.lieu, c.evt, chef, &c.camps[m]);
@@ -173,6 +191,11 @@ impl Bulle {
     pub(super) fn etre_pris(&mut self) -> bool {
         let Some((v, mien, m)) = self.bataille.as_ref().and_then(|b| Some((b.fini?, b.champ.mien, b.champ.maisons[1 - b.champ.mien]))) else { return self.bataille.is_some() };
         if v == mien { self.noter("Tu rouvres les yeux. Des corbeaux, et vos bannières encore debout.".into()); return true; }
+        if matches!(self.coup_de_main(), Some(Motif::Voiles(_))) {
+            self.noter("Tu rouvres les yeux. De la fumée, des plumes d'oreiller partout, et une voile qui s'en va.".into());
+            return true;
+        }
+        if matches!(self.coup_de_main(), Some(Motif::Convoi(_))) { self.noter("Tu rouvres les yeux dans l'ornière. La charrette est loin.".into()); if self.alea.pct(75) { self.etre_jete_au_cachot_de(m, None); } return true; }
         if matches!(self.coup_de_main(), Some(Motif::Emeute(_))) { self.noter("Tu rouvres les yeux dans un fossé. Le village fête quelque chose.".into()); return true; }
         if self.w.active(m) && self.w.decideur(m).is_some() && self.alea.pct(65) { self.etre_jete_au_cachot_de(m, None); } else { self.noter("Tu rouvres les yeux. On t'a laissé pour mort, et on a eu presque raison.".into()); }
         true

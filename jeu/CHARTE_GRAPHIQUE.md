@@ -40,7 +40,7 @@ Changer une teinte change toutes les images : on ne le fait que pour réparer un
 - Un détail plus fin que 6 cm ne se voit pas : on le grossit ou on l'enlève. Une épée est trop large, un œil est un carré : c'est voulu.
 - **Les gens** sont trapus : 1,80 m d'échelle modèle pour une tête de près de 55 cm. Deux yeux carrés, un nez, pas de bouche. On les reconnaît à la silhouette, à l'habit et à la coiffe, jamais au visage. Un enfant est le même, en plus petit.
 - **Un noble** porte une cape et un mince cercle d'or, un garde le fer et la couleur de sa maison, un paysan le chapeau de paille.
-- **Les bâtiments** ont des murs de 2,90 m (le logis) à 4,60 m (le manoir). On sait à quoi sert une maison à son toit : chaume pour le logis et le grenier, tuiles rousses pour la taverne et l'atelier, gris fer pour la forge, ardoise pour la chapelle et le manoir, vert d'eau pour le passeur.
+- **Les bâtiments** ont des murs de 2,90 m (le logis) à 4,60 m (le manoir). On sait à quoi sert une maison à son toit : chaume pour le logis et le grenier, tuiles rousses pour la taverne et l'atelier, gris fer pour la forge, ardoise pour la chapelle et le manoir, vert d'eau pour le passeur. La mine n'a pas de toit : une colline de roche, et des bois autour du trou.
 - **Rien n'est parfaitement droit ni répété** : planches, pierres et chaume varient avec `sort(x, y, n)`, qui rend toujours le même nombre au même endroit. Ce rendu ne touche jamais à `alea` ni à `verbe`.
 - Le volume ne dépasse pas l'emprise du plan au sol, et n'y ajoute aucun obstacle : ce qui a l'air de barrer le passage doit le barrer dans le jeu.
 
@@ -48,6 +48,7 @@ Changer une teinte change toutes les images : on ne le fait que pour réparer un
 
 - La terre et l'herbe se posent **par taches franches**, trois ou quatre tons, sans dégradé.
 - Les habits sont ceux du rendu simple, un peu passés (`teinte()` dans `gens.rs`).
+- **Ce que le don a abîmé est froid** : verre bleu nuit, veines vert pâle, éclats qui luisent en plein jour. C'est la seule lumière froide qui vienne du sol, et la neige n'y tient pas.
 - Pas de blanc pur ni de noir pur. Le linge, l'os et la neige sont teintés.
 - Le rouge vif est réservé au sang, au feu et au blessé qui vient d'être touché.
 
@@ -91,7 +92,7 @@ Et l'opacité de l'image de travail porte la **hauteur** (plus un mètre) : nég
 **Toute chose visible se dessine dans les deux rendus.** Le rendu simple est la référence : il décide de ce qui est là, où, et de ce que cela fait. Le rendu pixel le double.
 
 1. Dessiner la chose dans le rendu simple, avec son composant.
-2. La doubler en volume : `decor.rs` si elle tient au lieu, `gens.rs` si elle vit, `effets.rs` si elle arrive et repart.
+2. La doubler en volume : `decor.rs` si elle tient au lieu, `gens.rs` si elle vit, `effets.rs` si elle arrive et repart (la forme des plus grandes, bateau, bélier ou étals, est dans `passages.rs`).
 3. Si elle dépasse du sol et se clique, vérifier qu'on la vise à l'endroit où on la voit (`Relief`, dans `src/commandes.rs`).
 4. La photographier, de jour, de nuit et par mauvais temps, puis **regarder** les images :
 

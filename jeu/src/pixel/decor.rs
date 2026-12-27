@@ -1,6 +1,6 @@
 //! Un lieu en volume : la terre, l'eau, les maisons, les arbres. Tout vient du plan, rien n'y ajoute d'obstacle.
 
-use super::glaise::*;
+use super::{glaise::*, passages};
 use bevy::{asset::RenderAssetUsages, image::{ImageSampler, TextureFormatPixelInfo}, prelude::*, render::render_resource::{Extent3d, TextureDimension, TextureFormat}};
 use chronique::{bulle::{pieces::Meuble, plan::*}, modele::Terrain};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -77,7 +77,7 @@ pub fn terre(plan: &Plan, terrain: Terrain, rive: &Rive, desert: bool) -> Image 
         let (i, j) = (k as i32 % T, b as i32 * par + k as i32 / T);
         let c = pixel(plan, v, rive, desert, i, j);
         for n in 0..3 { p[n] = (c[n].clamp(0.0, 1.0) * 255.0) as u8; }
-        p[3] = 255;
+        p[3] = if c[3] < 0.5 { 0 } else { 255 };
     }); });
     let mut image = Image::new(Extent3d { width: T as u32, height: T as u32, depth_or_array_layers: 1 }, TextureDimension::D2, d, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
     debug_assert_eq!(image.texture_descriptor.format.pixel_size().unwrap_or(4), 4);
@@ -91,6 +91,8 @@ fn pixel(plan: &Plan, v: &[Teinte; 4], rive: &Rive, desert: bool, i: i32, j: i32
     let borne = |k: f32| k.clamp(0.0, COTE as f32 - 1.0) as i32;
     let (dx, dy) = (bruit(x, y, 0.8) - 0.5 + (bruit(x, y, 0.25) - 0.5) * 0.4, bruit(x + 77.0, y, 0.8) - 0.5 + (bruit(x + 33.0, y, 0.25) - 0.5) * 0.4);
     let flou = plan.sol((borne(x + dx * 1.3), borne(y + dy * 1.3)));
+    // Au pied d'une aiguille, c'est encore du verre.
+    let flou = if flou == Sol::Rocher && passages::au_verre(plan, borne(x + dx * 1.3), borne(y + dy * 1.3)) { Sol::Verre } else { flou };
     let sol = if matches!(droit, Sol::Mur | Sol::Plancher | Sol::Porte | Sol::Meuble | Sol::Grille) || matches!(flou, Sol::Mur | Sol::Plancher | Sol::Porte | Sol::Meuble | Sol::Grille) { droit } else { flou };
     let vert = herbe(v, x, y);
     let choix = |c: [Teinte; 3], k: f32| if k < 0.40 { c[0] } else if k < 0.68 { c[1] } else { c[2] };
@@ -101,10 +103,15 @@ fn pixel(plan: &Plan, v: &[Teinte; 4], rive: &Rive, desert: bool, i: i32, j: i32
         }
         Sol::Place | Sol::Puits => pave(x, y, vert),
         Sol::Champ => { let s = (y * TAU / 0.9).sin(); if s < -0.3 { rvb(0x3a281a) } else if s < 0.5 { rvb(0x4d3624) } else { rvb(0x614630) } }
+        // Du verre noir, des veines claires, et par endroits un morceau de ciel. Opacité nulle : la neige n'y tient pas.
+        Sol::Verre => {
+            let veine = (bruit(x, y, 2.4) - 0.5).abs() + (bruit(x + 40.0, y + 9.0, 0.9) - 0.5).abs() * 0.35;
+            avec(if veine < 0.020 { rvb(0x77a391) } else if veine < 0.045 { rvb(0x326460) } else { choix([rvb(0x0b1026), rvb(0x131c3b), rvb(0x15323a)], bruit(x * 0.6, y * 1.7, 3.0)) }, 0.0)
+        }
         Sol::Gue => if bruit(x, y, 1.4) > 0.55 { rvb(0x3a4c48) } else { rvb(0x4a4130) },
         Sol::Chantier => if (x * 0.55).fract() < 0.16 && (y * 0.4).fract() < 0.6 { rvb(0x9a7748) } else { choix([rvb(0x4a3826), rvb(0x5b4630), rvb(0x6d553b)], bruit(x, y, 0.7)) },
         Sol::Mur | Sol::Plancher | Sol::Porte | Sol::Meuble | Sol::Grille => {
-            let pierre = plan.dans((x as i32, y as i32)).is_none_or(|b| matches!(plan.batiments[b].usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine));
+            let pierre = plan.dans((x as i32, y as i32)).is_none_or(|b| matches!(plan.batiments[b].usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine | Usage::Mine));
             let dalle = if pierre {
                 let (a, b) = ((x * 1.25).floor(), (y * 1.25).floor());
                 if (x * 1.25).fract() < 0.10 || (y * 1.25).fract() < 0.10 { rvb(0x3b3840) } else { choix([rvb(0x55515a), rvb(0x625e66), rvb(0x6f6b72)], sort(a as i32, b as i32, 2)) }
@@ -184,8 +191,8 @@ pub struct Bati { pub haut: Glaise, pub bas: Glaise, pub cheminee: Option<Vec3>,
 
 /// La hauteur des murs, et ce que le toit y ajoute.
 pub fn dimensions(b: &Batiment) -> (f32, f32) {
-    let mur = match b.usage { Usage::Manoir => 4.6, Usage::Chapelle => 4.2, Usage::Taverne => 3.7, Usage::Grenier => 3.0, _ => 2.9 };
-    let pente = match b.usage { Usage::Chapelle => 1.45, Usage::Manoir => 0.95, Usage::Logis | Usage::Grenier => 0.92, _ => 0.82 };
+    let mur = match b.usage { Usage::Manoir => 4.6, Usage::Chapelle => 4.2, Usage::Taverne => 3.7, Usage::Grenier => 3.0, Usage::Mine => 2.4, _ => 2.9 };
+    let pente = match b.usage { Usage::Chapelle => 1.45, Usage::Manoir => 0.95, Usage::Logis | Usage::Grenier => 0.92, Usage::Mine => 0.45, _ => 0.82 };
     (mur, b.zone.l.min(b.zone.h) as f32 / 2.0 * pente)
 }
 
@@ -244,6 +251,8 @@ pub fn batir(plan: &Plan, n: usize, maison: Teinte, desert: bool) -> Bati {
     foyer(&mut s, plan, n, nu);
     if nu { return s; }
     if b.usage == Usage::Camp { tente(&mut s.haut, o, l, h); s.lampes.push(Lampe { ou: o + Vec3::new(l / 2.0, 0.8, h + 1.2), force: 1.0, piece: None }); return s; }
+    if b.usage == Usage::Foire { s.haut.aller(o, Quat::IDENTITY); passages::pavillon(&mut s.haut, l, h); return s; }
+    if b.usage == Usage::Mine { if let Some(ou) = passages::colline(&mut s.haut, b, dimensions(b)) { s.lampes.push(Lampe { ou, force: 1.0, piece: None }); } return s; }
     let alea = |k: i32| sort(z.x, z.y, k);
     let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle);
     let (mur, monte) = dimensions(b);
@@ -462,7 +471,7 @@ fn tente(g: &mut Glaise, o: Vec3, l: f32, h: f32) {
 fn foyer(s: &mut Bati, plan: &Plan, n: usize, nu: bool) {
     let b = &plan.batiments[n];
     let g = &mut s.bas;
-    let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine);
+    let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine | Usage::Mine);
     for y in b.zone.y..b.zone.y + b.zone.h { for x in b.zone.x..b.zone.x + b.zone.l {
         let m = lieu(x as f32 + 0.5, y as f32 + 0.5);
         match plan.sol((x, y)) {
@@ -499,6 +508,11 @@ fn foyer(s: &mut Bati, plan: &Plan, n: usize, nu: bool) {
             Meuble::Autel => { bt(0.0, 0.5, 0.0, 1.6, 1.0, 0.8, rvb(0xa8a29e)); bt(0.0, 0.52, 0.02, 0.45, 1.02, 0.82, rvb(0x872f24)); for a in [-0.6, 0.6] { bt(a, 1.12, 0.0, 0.10, 0.24, 0.10, rvb(0xebe3cc)); bt(a, 1.3, 0.0, 0.09, 0.12, 0.09, [1.0, 0.7, 0.3, 8.0]);
                 } s.lampes.push(Lampe { ou: o + Vec3::Y * 1.7, force: 1.2, piece: Some(n) }); }
             Meuble::Trone => { bt(0.0, 0.3, 0.0, 0.84, 0.6, 0.8, BOIS); bt(0.0, 0.66, 0.05, 0.62, 0.12, 0.6, rvb(0x872f24)); bt(0.0, 1.1, -0.36, 0.84, 1.7, 0.14, BOIS); bt(0.0, 1.1, -0.28, 0.6, 1.2, 0.06, rvb(0x872f24)); bt(0.0, 2.02, -0.36, 0.3, 0.2, 0.16, rvb(0xf9c25c)); }
+            Meuble::Filon => { for k in 0..5 { let (a, b) = (sort(x * 7 + k, y, 3), sort(x, y * 5 + k, 3)); bt((a - 0.5) * 0.55, 0.45 + 0.12 * k as f32, (b - 0.5) * 0.55, 0.62, 0.55 + 0.4 * a, 0.62, eclairer(rvb(0x4a4657), 0.75 + 0.5 * b)); }
+                for k in 0..3 { let (a, b) = (sort(x * 3 + k, y, 4), sort(x, y * 3 + k, 4)); bt((a - 0.5) * 0.8, 1.05 + 0.25 * b, (b - 0.5) * 0.8, 0.16, 0.14, 0.16, rvb(0xf7b14f)); } }
+            // Le bois qui tient le plafond, et la chandelle qu'on y plante.
+            Meuble::Etai => { bt(0.0, 1.0, 0.0, 0.34, 2.0, 0.34, BOIS_CLAIR); bt(0.0, 2.08, 0.0, 2.0, 0.24, 0.30, BOIS); bt(0.0, 1.35, 0.24, 0.14, 0.10, 0.14, FER); bt(0.0, 1.50, 0.24, 0.12, 0.20, 0.12, [1.0, 0.7, 0.3, 8.0]);
+                s.lampes.push(Lampe { ou: o + Vec3::Y * 1.7, force: 0.55, piece: Some(n) }); }
             Meuble::Tombe => { bt(0.0, 0.14, 0.3, 1.5, 0.28, 2.0, eclairer(PIERRE, 0.75)); bt(0.0, 0.32, 0.3, 1.3, 0.12, 1.8, PIERRE); bt(0.0, 0.40, 0.3, 0.14, 0.06, 1.3, eclairer(PIERRE, 0.6)); bt(0.0, 0.40, -0.05, 0.7, 0.06, 0.14, eclairer(PIERRE, 0.6)); }
         }
     }
@@ -590,6 +604,7 @@ pub fn pousser(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Vec<
                     if s(0) < sapins { sapin(&mut g, x, y, [rvb(0x16291f), rvb(0x24402f), rvb(0x3d5c3e)]); } else { feuillu(&mut g, x, y, if s(1) > 0.93 { roux } else { feuilles }); }
                     g.aller(Vec3::ZERO, Quat::IDENTITY);
                 }
+                Sol::Rocher if passages::au_verre(plan, x, y) => passages::aiguilles(&mut g, x, y),
                 Sol::Rocher => { let r = 0.42 + 0.25 * s(1); g.aller(lieu(fx + 0.5, fy + 0.5), Quat::from_rotation_y(s(2) * TAU)); g.fut(Vec3::ZERO, r * 1.2, r * 0.7, r * 1.1, 6, rvb(0x6a666c)); g.fut(Vec3::new(r * 0.8, 0.0, 0.3), r * 0.6, r * 0.3, r * 0.6, 5, rvb(0x7d7980));
                     g.aller(Vec3::ZERO, Quat::IDENTITY); }
                 Sol::Pieux => for d in [0.25, 0.75] { let h = 2.6 + 0.4 * sort(x, y, (d * 4.0) as i32); let b = lieu(fx + d, fy + d); g.fut(b, 0.27, 0.25, h, 6, eclairer(BOIS_CLAIR, 0.7 + 0.3 * s(3))); g.fut(b + Vec3::Y * h, 0.25, 0.01, 0.5, 6, rvb(0xa97f4b)); },

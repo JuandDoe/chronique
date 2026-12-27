@@ -10,7 +10,8 @@ impl Bulle {
 
     pub(super) fn ouvert(&self, u: Usage) -> bool {
         let h = self.heure().0;
-        match u { Usage::Chapelle | Usage::Grenier | Usage::Camp | Usage::Ruine => true, Usage::Taverne => h >= 6, Usage::Port => (5..21).contains(&h), Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false }
+        match u { Usage::Chapelle | Usage::Grenier | Usage::Camp | Usage::Ruine => true, Usage::Taverne => h >= 6, Usage::Port => (5..21).contains(&h),
+            Usage::Mine => (6..20).contains(&h), Usage::Foire => (7..20).contains(&h), Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false }
     }
     /// Peut-on passer cette porte sans la forcer ?
     pub(super) fn acces(&self, b: usize) -> bool {
@@ -25,7 +26,9 @@ impl Bulle {
                 Usage::Atelier => "L'atelier est fermé à cette heure.".into(),
                 Usage::Manoir => "Le manoir est fermé à cette heure.".into(),
                 Usage::Forge => "La forge est fermée à cette heure.".into(),
+                Usage::Mine => "L'échelle est remontée pour la nuit.".into(),
                 Usage::Port => "Pas de lumière chez le passeur.".into(),
+                Usage::Foire => "On a tiré les toiles. Quelqu'un ronfle sur la caisse.".into(),
                 _ => "La taverne est fermée à cette heure.".into(),
             },
         );
@@ -101,9 +104,9 @@ impl Bulle {
             }
         }
         if self.captif.is_some_and(|k| k.en_fuite) {
-            let (Some(i), Some(b)) = (self.indice(self.moi), self.plan.premier(Usage::Manoir)) else { return };
+            let (Some(i), Some(b)) = (self.indice(self.moi), self.prison()) else { return };
             let (ici, adroit) = (self.ou(i), self.w.savoir(self.moi, Savoir::Discretion));
-            let vu = self.eveilles(b).into_iter().find(|&q| { let k = self.indice(q).unwrap(); self.tranquille(k) && self.ecart(k, ici) < 6 * CASE && self.alea.pct(14 - adroit / 10) });
+            let vu = self.eveilles(b).into_iter().find(|&q| self.w.captif(q).is_none() && { let k = self.indice(q).unwrap(); self.tranquille(k) && self.ecart(k, ici) < 6 * CASE && self.alea.pct(14 - adroit / 10) });
             let Some(q) = vu else { return };
             let e = self.captif.map_or(0, |k| k.evt);
             self.noter(format!("« Hé ! Le prisonnier ! » {} t'a vu{}.", self.w.nom(q), self.w.e(self.moi)));
@@ -146,7 +149,7 @@ impl Bulle {
         let Some(b) = self.plan.premier(Usage::Manoir) else { return false };
         let Some(c) = self.plan.batiments[b].piece.as_ref().and_then(|p| p.cellule) else { return false };
         let (p, ici, porte) = (self.corps[i].qui, self.case(i), self.plan.batiments[b].porte);
-        let (pris, dedans) = (self.w.captif(p).is_some(), (ici.0 - c.fond.0).abs() <= 1 && (ici.1 - c.fond.1).abs() <= 1);
+        let (pris, dedans) = (self.w.captif(p).is_some_and(|k| !k.mine), (ici.0 - c.fond.0).abs() <= 1 && (ici.1 - c.fond.1).abs() <= 1);
         if pris == dedans { return pris; }
         (self.corps[i].x, self.corps[i].y) = Self::repere(p, if pris { c.fond } else { porte });
         (self.corps[i].fait, self.corps[i].cible, self.corps[i].dedans) = (Fait::Attend, None, pris.then_some(b));
@@ -174,6 +177,7 @@ impl Bulle {
         self.captif = None;
         self.w.s_evader(self.moi, k.par, self.lieu, k.evt);
         self.w.mettre_a_prix(self.moi, k.evt, 10);
+        self.finir_la_revolte(true);
         self.noter("L'air du dehors. Ne te retourne pas.".into());
         if self.alea.pct(35) { self.donner_l_alarme(k.evt); }
     }

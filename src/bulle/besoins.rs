@@ -26,7 +26,16 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
-    Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid),
+    Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid), Main(Pid),
+    Quai, Tribut, Cacher, Aborder, Large(Pid), Demeurer,
+    Etal(Eid), Receler(Eid), Besogne(Eid, Eid), Livraison(Eid, Eid), Payer(Eid, Pid), Projet(Eid), Partie(Eid), Grille(Eid, Pid), Moucharder(Eid), Chandelle,
+    Montrer(Pid), Poteau(Pid), Raconter(Pid), Envoyer(Pid), Gronder(Pid), ToutLaisser(Pid), Ramener(Pid, bool), Laisser(Pid), Partage(Pid, i64),
+    Eclats(Pid), Refermeture,
+    Peindre, Clouer(usize), Tresor(Option<i64>), Imposer(i32), Declarer(Option<(Mid, Enjeu)>), Treve, Lames, Doter(Option<(Pid, Lid)>), Regner(Option<bool>), Marier(Pid), Pacter(Pid), Repondre(bool),
+    Sciure, Empoigner(u8), Course, Rene(u8), Theriaque, Cotte, Joli, Offrir(Pid), Couteau, Visages, Etals(bool),
+    Murs, Escalade(Voie), Charpenter, Creuser, Siffler, Attendre, Tenir, Brider, Partager, Verrou, Redescendre,
+    Plomb, Table(Pid), Jeter(Pid, i64, bool), Bride(Pid, bool), Toit(Pid), Dessous(Pid), Debout, Coude(Pid), Serrer(Pid, i64), Pousser(u8),
+    Piocher, Etayer, Botte(bool), Comploter(Pid), Signal, Degager(Pid), Reculer, Descendre, Lime(Pid),
     Former(Pid, Matiere), Entrainer, Leguer(Pid), Escrime(Pid), Taches(Pid), Confier(Pid, Option<Emploi>), Rester(Pid), Reprendre(Pid), Vider, Veiller(Pid), Seuil(usize), Passer, Fabriquer(usize), Relever, Reclamer(Pid), Marchander(Pid), Commander(Pid),
     Fonder, Elever(Edifice), Loger(Pid), Poster(Pid, bool), Refuser, Soumettre,
     Fiole(Option<Pid>), Verser(Pid), Maquiller(Pid), Accuser(Pid, Pid, i32), Taire, Souffler(Pid, Pid), Nommer(Pid, Pid, Pid),
@@ -149,6 +158,8 @@ impl Bulle {
             Usage::Logis => "Une maison",
             Usage::Ruine => "Des ruines",
             Usage::Camp => "Le camp",
+            Usage::Foire => "La foire",
+            Usage::Mine => "La mine",
             Usage::Port => "Au bord de l'eau",
         };
         if !self.acces(b) { return self.porte_fermee(b); }
@@ -173,6 +184,7 @@ impl Bulle {
                 let (t, paris) = self.parler_du_tournoi();
                 if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
                 v.extend(paris);
+                v.extend(self.choix_de_la_table(b));
                 let (t, vielle) = self.choix_de_la_vielle();
                 if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
                 match self.prime {
@@ -194,6 +206,7 @@ impl Bulle {
                 if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) { v.push(("acheter : un manteau fourré".into(), Objet::Manteau.prix(), Offre::Acheter(Objet::Manteau))); }
                 v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
                 v.extend(self.vestiaire());
+                v.extend(self.des_a_vendre());
                 for a in [Armure::Cuir, Armure::Mailles] {
                     if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); }
                 }
@@ -205,13 +218,16 @@ impl Bulle {
                 mots = m;
                 v.extend(x);
             }
-            Usage::Manoir => (mots, v) = self.choix_du_manoir(),
+            Usage::Manoir => { (mots, v) = self.choix_du_manoir(); v.splice(0..0, self.porte_des_murs()); }
             Usage::Grenier => {
                 mots = match self.w.lieux[self.lieu].grenier { 0 | 1 => "Vide. Même les souris sont parties.".into(), n => format!("{n} mesures de grain, au sec.") };
                 v = self.choix_du_sac();
             }
+            Usage::Camp if self.route.is_none() && self.w.siege_devant(self.lieu).is_some() => return self.devant_les_pieux(String::new()),
+            Usage::Foire => return self.faire_la_foire(String::new()),
             Usage::Camp => v = self.choix_du_camp(),
             Usage::Port => (mots, v) = self.choix_du_port(),
+            Usage::Mine => (mots, v) = self.choix_de_la_mine(),
             Usage::Ruine => return self.devant_la_tombe(),
             Usage::Logis => {}
         }
@@ -227,7 +243,9 @@ impl Bulle {
         self.proposer(match hote { Some(q) => format!("{titre} : {}", self.w.nom(q)), None => titre.into() }, mots, v);
     }
 
-    pub(super) fn proposer(&mut self, titre: String, mots: String, v: Vec<(String, i64, Offre)>) {
+    pub(super) fn proposer(&mut self, titre: String, mots: String, mut v: Vec<(String, i64, Offre)>) {
+        // Neuf touches, pas une de plus.
+        v.truncate(9);
         self.parole = None;
         self.comptoir = Some(Comptoir { titre, mots, choix: v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect(), don: false });
     }
@@ -280,6 +298,17 @@ impl Bulle {
             Offre::Forcer(_) | Offre::Coffre(_) | Offre::Camper | Offre::Enterrer | Offre::Deterrer | Offre::Chasser | Offre::Terrer | Offre::Rallier(_) | Offre::Laver => self.vivre_en_marge(k.offre, k.prix),
             Offre::Embarquer(..) | Offre::Barque | Offre::Ramer | Offre::Chaine => self.aller_sur_l_eau(k.offre, k.prix),
             Offre::Plonger(q) => self.plonger(q),
+            Offre::Main(q) => self.tendre_la_main(q),
+            Offre::Plomb | Offre::Table(_) | Offre::Jeter(..) | Offre::Bride(..) | Offre::Toit(_) | Offre::Dessous(_) | Offre::Debout | Offre::Coude(_) | Offre::Serrer(..) | Offre::Pousser(_) => self.jouer_son_or(k.offre),
+            Offre::Quai | Offre::Tribut | Offre::Cacher | Offre::Aborder | Offre::Large(_) | Offre::Demeurer => self.repondre_aux_voiles(k.offre),
+            Offre::Etal(_) | Offre::Receler(_) | Offre::Besogne(..) | Offre::Livraison(..) | Offre::Payer(..) | Offre::Projet(_) | Offre::Partie(_) | Offre::Grille(..) | Offre::Moucharder(_) | Offre::Chandelle => self.trafiquer(k.offre, k.prix),
+            Offre::Montrer(_) | Offre::Poteau(_) | Offre::Raconter(_) | Offre::Envoyer(_) | Offre::Gronder(_) | Offre::ToutLaisser(_) | Offre::Ramener(..) | Offre::Laisser(_) | Offre::Partage(..) => self.elever(k.offre),
+            Offre::Peindre | Offre::Clouer(_) | Offre::Tresor(_) | Offre::Imposer(_) | Offre::Declarer(_) | Offre::Treve | Offre::Lames | Offre::Doter(_) | Offre::Regner(_) | Offre::Marier(_) | Offre::Pacter(_) | Offre::Repondre(_) => self.gouverner(k.offre),
+            Offre::Eclats(_) | Offre::Refermeture => self.trafiquer_du_verre(k.offre),
+            Offre::Sciure | Offre::Empoigner(_) | Offre::Course | Offre::Rene(_) | Offre::Theriaque | Offre::Cotte | Offre::Joli | Offre::Offrir(_) | Offre::Couteau | Offre::Visages | Offre::Etals(_) => self.flaner(k.offre),
+            Offre::Murs | Offre::Escalade(_) | Offre::Charpenter | Offre::Creuser | Offre::Siffler | Offre::Attendre | Offre::Tenir | Offre::Brider | Offre::Partager | Offre::Verrou | Offre::Redescendre => self.tenir_un_siege(k.offre),
+            Offre::Descendre | Offre::Lime(_) => self.descendre(k.offre),
+            Offre::Piocher | Offre::Etayer | Offre::Botte(_) | Offre::Comploter(_) | Offre::Signal | Offre::Degager(_) | Offre::Reculer => self.trimer(k.offre),
             Offre::Former(..) | Offre::Entrainer | Offre::Leguer(_) | Offre::Escrime(_) => self.transmettre_ou_apprendre(k.offre, k.prix),
             Offre::Etudier(..) | Offre::Fabriquer(_) => self.exercer(k.offre, k.prix),
             Offre::Fonder | Offre::Elever(_) => self.batir(k.offre, k.prix),

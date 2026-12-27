@@ -119,7 +119,7 @@ impl Bulle {
     fn voguer(&mut self, a: Lid, amont: bool, avec: &mut [Corps]) { self.passer_des_heures(1 + amont as u64 + (amont && self.w.lieux[a].terrain == Terrain::Montagne) as u64, avec); }
 
     /// Pose tout le monde sur le quai de l.
-    fn accoster(&mut self, avec: Vec<Corps>, l: Lid, depuis: Lid) {
+    pub(super) fn accoster(&mut self, avec: Vec<Corps>, l: Lid, depuis: Lid) {
         for c in &avec { if self.w.vivant(c.qui) { self.w.placer(c.qui, l); } }
         self.lieu = l;
         self.peupler();

@@ -326,7 +326,10 @@ impl Bulle {
         let d = ((dx * dx + dy * dy) as u32).isqrt().max(1) as i32;
         let pas = (5 * self.corps[i].sante.allure() / 100).max(1);
         let (nx, ny) = (x + dx * pas / d, y + dy * pas / d);
-        if self.plan.sol((nx.div_euclid(CASE), ny.div_euclid(CASE))).passe() { (self.corps[i].x, self.corps[i].y) = (nx, ny); }
+        let c = (nx.div_euclid(CASE), ny.div_euclid(CASE));
+        // Un coup reçu sur le seuil n'ouvre pas la porte.
+        let close = self.guide(self.corps[i].qui) && self.plan.dans(c).is_some_and(|b| self.plan.dans(self.case(i)) != Some(b) && !self.acces(b));
+        if self.plan.sol(c).passe() && !close { (self.corps[i].x, self.corps[i].y) = (nx, ny); }
     }
 
     /// On ne sort une arme que contre une arme, ou par haine. Le joueur se sert de ce qu'il a.
@@ -497,6 +500,7 @@ impl Bulle {
         // D'une bataille, on ne raconte pas chaque chute.
         if self.en_ligne(b).is_some() && !self.guide(a) && !self.guide(b) { return; }
         if self.bataille.is_some() {} else if let Some(q) = self.querelle(a, b) { let e = self.querelles[q].evt; self.w.completer_rixe(e, "rixe_chute", a, b); }
+        self.retenir_la_chute(b, a);
         if self.guide(a) && !self.guide(b) { self.regler_les_comptes(b); }
         let t = if b == self.moi { format!("{} te met à terre. Tout devient noir.", self.w.nom(a)) } else { format!("{} s'effondre.", self.w.nom(b)) };
         self.noter(t);
@@ -509,6 +513,8 @@ impl Bulle {
     fn triompher(&mut self, i: usize, j: usize) {
         let (a, b) = (self.corps[i].qui, self.corps[j].qui);
         if self.guide(a) || self.duellistes(a, b) { return; }
+        // On l'a payé pour un coup, pas pour deux.
+        if self.affaire_de(a) == Some(Affaire::Besogne) { return; }
         if self.vient_se_servir(a, b) { return self.entreprendre(i, Tache::Fouiller(b)); }
         let w = &self.w;
         let t = w.personnes[a].traits;
@@ -567,7 +573,7 @@ impl Bulle {
                 return self.noter(t);
             };
             self.w.tuer_par_une_bete(v, espece, Some(meute), self.lieu);
-            let mort = match espece { Espece::Loup => "Les loups", _ => "L'ours" };
+            let mort = match espece { Espece::Loup => "Les loups", Espece::Bleme => "La bête blême", _ => "L'ours" };
             let t = if v == self.moi { format!("Tu meurs. {mort} t'{} eu{}.", if espece == Espece::Loup { "ont" } else { "a" }, self.w.e(v)) } else { format!("{} meurt de ses morsures.", self.w.nom(v)) };
             return self.noter(t);
         };

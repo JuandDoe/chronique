@@ -6,7 +6,7 @@ use super::{glaise::{avec, eclairer, rvb, sort, Glaise}, *};
 #[derive(Component)]
 pub struct Double { de: Entity, quoi: Quoi }
 #[derive(Clone, Copy, PartialEq)]
-enum Quoi { Fleche, Tache, Eclat }
+enum Quoi { Fleche, Tache, Eclat, Bateau, Pose, Tronc, Verre }
 /// Une croix à la chaux sur cette porte ; la charrette en travers de la route.
 #[derive(Component)]
 pub struct Croix(pub usize);
@@ -19,7 +19,7 @@ pub struct Incendie(usize);
 pub struct Poutres(pub usize);
 
 #[derive(Resource)]
-pub struct Stock { fleche: Handle<Mesh>, sang: Vec<Handle<Mesh>>, cendre: Handle<Mesh>, eclat: Handle<Mesh>, croix: Handle<Mesh>, charrette: Handle<Mesh> }
+pub struct Stock { fleche: Handle<Mesh>, sang: Vec<Handle<Mesh>>, cendre: Handle<Mesh>, eclat: Handle<Mesh>, croix: Handle<Mesh>, charrette: Handle<Mesh>, bateau: Handle<Mesh>, attelage: Handle<Mesh>, belier: Handle<Mesh>, tronc: Handle<Mesh>, echelle: Handle<Mesh>, verre: Handle<Mesh> }
 
 pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
     let mut f = Glaise::default();
@@ -54,7 +54,8 @@ pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
         b.aller(Vec3::ZERO, Quat::IDENTITY);
     }
     for k in 0..3 { b.boule(Vec3::new(-0.9 + 0.8 * k as f32, 1.15, 0.0), Vec3::new(0.48, 0.32, 0.5), rvb(0xad814e)); }
-    c.insert_resource(Stock { fleche: mailles.add(f.maille()), sang, cendre, eclat: mailles.add(e.maille()), croix: mailles.add(x.maille()), charrette: mailles.add(b.maille()) });
+    let [bateau, attelage, belier, tronc, echelle, verre] = [passages::bateau(), passages::attelage(), passages::belier(), passages::tronc(), passages::echelle(), passages::eclat()].map(|g| mailles.add(g.maille()));
+    c.insert_resource(Stock { bateau, attelage, belier, tronc, echelle, verre, fleche: mailles.add(f.maille()), sang, cendre, eclat: mailles.add(e.maille()), croix: mailles.add(x.maille()), charrette: mailles.add(b.maille()) });
     for n in 0..6 { c.spawn((Incendie(n), PointLight { color: Color::srgb(1.0, 0.55, 0.25), range: 34.0, intensity: 0.0, ..default() }, Transform::default(), Visibility::Hidden)); }
 }
 
@@ -65,9 +66,19 @@ pub fn barrer(c: &mut Commands, s: &Stock, a: &Atelier, bout: Vec3) {
     c.spawn((Barriere, Mesh3d(s.charrette.clone()), MeshMaterial3d(a.solide.clone()), Transform::from_translation(bout * 0.90).with_rotation(Quat::from_rotation_y(travers)), Visibility::Hidden));
 }
 
+/// Les grandes choses du rendu simple ne naissent qu'une fois, et se montrent quand il le faut : leur double aussi.
+pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Query<Entity, Added<mer::Bateau>>, charrettes: Query<Entity, Added<guilde::Charrette>>, beliers: Query<Entity, Added<murs::Belier>>, troncs: Query<Entity, Added<murs::Tronc>>,
+    echelles: Query<Entity, Added<murs::Echelle>>, verres: Query<Entity, Added<verre::Eclat>>) {
+    let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>| { c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(a.solide.clone()), Transform::default(), Visibility::Hidden)); };
+    for e in &bateaux { poser(e, Quoi::Bateau, &s.bateau); }
+    for (q, m) in [(charrettes.iter().collect::<Vec<_>>(), &s.attelage), (beliers.iter().collect(), &s.belier), (echelles.iter().collect(), &s.echelle)] { for e in q { poser(e, Quoi::Pose, m); } }
+    for e in &troncs { poser(e, Quoi::Tronc, &s.tronc); }
+    for e in &verres { poser(e, Quoi::Verre, &s.verre); }
+}
+
 /// Double ce qui vient d'apparaître, retire ce qui n'est plus.
 pub fn doubler(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, fleches: Query<Entity, Added<tir::Trait>>, taches: Query<(Entity, &Tache), Added<Tache>>, eclats: Query<(Entity, &Transform), Added<Eclat>>, la: Query<(Entity, &Double)>, restent: Query<(), Or<(With<tir::Trait>,
-    With<Tache>, With<Eclat>)>>) {
+    With<Tache>, With<Eclat>, With<mer::Bateau>, With<guilde::Charrette>, With<murs::Belier>, With<murs::Tronc>, With<murs::Echelle>, With<verre::Eclat>)>>) {
     for (e, d) in &la { if !restent.contains(d.de) { c.entity(e).despawn(); } }
     let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>| c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(a.gens.clone()), NotShadowCaster, Transform::default(), Visibility::Hidden)).id();
     for e in &fleches { poser(e, Quoi::Fleche, &s.fleche); }
@@ -76,15 +87,20 @@ pub fn doubler(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, fleches: Query<E
     for e in feux { c.entity(e).insert(PointLight { color: Color::srgb(1.0, 0.62, 0.30), range: 26.0, intensity: 0.0, ..default() }); }
 }
 
-pub fn placer(mut doubles: Query<(&Double, &mut Transform, &mut Visibility, Option<&mut PointLight>)>, la: Query<(&Transform, &Visibility, Option<&Eclat>), Without<Double>>) {
+pub fn placer(p: Res<Partie>, mut doubles: Query<(&Double, &mut Transform, &mut Visibility, Option<&mut PointLight>)>, la: Query<(&Transform, &Visibility, Option<&Eclat>), Without<Double>>, parents: Query<&ChildOf>) {
     for (d, mut t, mut v, lampe) in &mut doubles {
         let Ok((s, vu, eclat)) = la.get(d.de) else { continue };
-        v.set_if_neq(*vu);
-        let (ou, tour) = gens::debout(s);
+        // Le tronc pend à son chariot : il va où va le chariot.
+        let porteur = (d.quoi == Quoi::Tronc).then(|| parents.get(d.de).ok().and_then(|p| la.get(p.parent()).ok())).flatten();
+        v.set_if_neq(porteur.map_or(*vu, |p| *p.1));
+        let (ou, tour) = gens::debout(&porteur.map_or(*s, |p| p.0.mul_transform(*s)));
         *t = match d.quoi {
             // En vol à hauteur d'homme ; plantée, la pointe en terre.
             Quoi::Fleche => { let plantee = s.translation.z < 9.0; Transform::from_translation(ou + Vec3::Y * if plantee { 0.28 } else { 1.5 }).with_rotation(Quat::from_rotation_y(tour) * Quat::from_rotation_x(if plantee { 0.85 } else { 0.0 })) }
             Quoi::Tache => Transform::from_translation(ou + Vec3::Y * (0.03 + s.translation.z.fract() * 0.1)).with_rotation(Quat::from_rotation_y(tour)).with_scale(Vec3::new(s.scale.x, 1.0, s.scale.x)),
+            Quoi::Bateau => Transform::from_translation(ou + Vec3::Y * decor::niveau(&p.b.plan)).with_rotation(Quat::from_rotation_y(tour)),
+            Quoi::Pose | Quoi::Tronc => Transform::from_translation(ou).with_rotation(Quat::from_rotation_y(tour)),
+            Quoi::Verre => Transform::from_translation(ou).with_rotation(Quat::from_rotation_y(tour)).with_scale(Vec3::splat(s.scale.x)),
             Quoi::Eclat => { let k = eclat.map_or(0.0, |e| e.0.clamp(0.0, 0.8)); if let Some(mut l) = lampe { l.intensity = 2_500_000.0 * k; } Transform::from_translation(ou).with_scale(Vec3::new(1.0, 1.6, 1.0) * s.scale.x * (0.4 + 2.0 * k)) }
         };
     }

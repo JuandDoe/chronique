@@ -139,8 +139,14 @@ impl Bulle {
             v.truncate(9);
             return (mots, v);
         }
+        if w.maisons[m].siege == self.lieu && self.ma_maison() == Some(m) { return self.choix_de_ma_maison(m); }
         v.extend(self.choix_de_la_lice());
         v.extend(self.choix_du_tribunal());
+        // Né dans cette maison, ou venu par l'anneau : on y dort, on s'y bat.
+        if let Some(x) = w.personnes[moi].maison {
+            if x == m { v.push(("dormir dans ton lit, et te remettre".into(), 0, Offre::Dormir)); if w.en_guerre(m) { v.push(("partir te battre pour la maison, avec les tiens".into(), 0, Offre::Combattre)); } }
+            return (if x == m { "Tu es ici chez toi, à condition de ne pas t'asseoir n'importe où.".into() } else { format!("Tu es de la maison {}. On te sert à boire, et on te surveille.", w.nom_maison(x)) }, v);
+        }
         match self.serment {
             Some((x, depuis)) if x == m => {
                 if w.en_guerre(m) { v.push(("partir te battre pour la maison, avec les tiens".into(), 0, Offre::Combattre)); }
@@ -154,6 +160,7 @@ impl Bulle {
         if w.maisons[m].siege == self.lieu { v.extend(self.choix_de_la_terre(m)); }
         v.extend(self.choix_du_contrat(m));
         v.extend(self.choix_du_creancier(m));
+        v.extend(self.choix_du_mouchard(m));
         for &c in w.personnes[moi].croyances.keys().rev() {
             if let Sujet::Mage { qui } = w.rumeurs[c].sujet {
                 if qui != moi && w.vivant(qui) && w.adulte(qui) && !self.guide(qui) && w.suzerain(qui) == m && v.len() < 6 && !w.deja_juge(qui, "de sorcellerie") { v.push((format!("dénoncer {} pour sorcellerie", w.nom(qui)), 0, Offre::Denoncer(qui, c))); }

@@ -232,8 +232,16 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Des torches, la nuit, pour un mage.
     Purifier,
     /// Dire qu'en face, on paie mieux.
-    Debaucher }
-impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
+    Debaucher,
+    /// Rendre les coups d'il y a des années.
+    Retour,
+    /// Remonter le fleuve, et se servir.
+    Voiles,
+    /// Faire mal, parce qu'un autre a payé pour.
+    Besogne,
+    /// Proposer un pacte à une maison, ou lui rappeler celui qu'elle a juré.
+    Pacte, Appel }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Pacte | Affaire::Appel | Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -289,6 +297,8 @@ pub struct Tete { pub qui: Pid, pub somme: i64, pub evt: Eid, pub par: Mid, pub 
 /// Quelqu'un qu'on tient enfermé : un seigneur dans son cachot, ou une bande dans les bois.
 #[derive(Clone, Copy, Debug)]
 pub struct Captif { pub qui: Pid, pub par: Pid, pub brigands: bool, pub mois: i32, pub somme: i64, pub evt: Eid,
+    /// Au fond d'une mine plutôt qu'au cachot.
+    pub mine: bool,
     /// Où il est tenu, et où il vivait.
     pub lieu: Lid, pub chez: Lid }
 
@@ -340,7 +350,13 @@ pub struct Contrat { pub chef: Pid, pub compagnie: Option<Eid>, pub pour: Mid, p
 pub enum Ciel { Clair, Pluie, Brouillard, Neige, Tempete }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Espece { Loup, Ours, Cerf }
+pub enum Espece { Loup, Ours, Cerf,
+    /// Ce qui sort d'une terre morte.
+    Bleme }
+
+/// Une route que le don a brûlée. `force` : ce qu'il lui reste à vivre, `eclats` : ce qui brille encore par terre.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Friche { pub entre: (Lid, Lid), pub evt: Eid, pub mage: Pid, pub force: i32, pub eclats: i32, pub depuis: Date }
 
 /// Ce qui tue de loin.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -403,6 +419,61 @@ pub struct Peage { pub lieu: Lid, pub somme: i64, pub evt: Eid }
 /// L'eau dans les rues d'un village, et jusqu'à quand.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Crue { pub lieu: Lid, pub evt: Eid, pub jusque: Date }
+
+/// Une mine d'or : ce que risque le plafond, et ce que ruminent ceux qu'on y enchaîne, sur cent.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Galerie { pub lieu: Lid, pub peril: i32, pub hargne: i32 }
+
+/// Un équipage venu de la mer. Le premier des `gens` mène. `quand` : le mois où l'on remet la voile ; `coups` : les villages déjà pris cette saison.
+#[derive(Clone, Debug)]
+pub struct Voile { pub gens: Vec<Pid>, pub prises: Vec<Prise>, pub evt: Eid, pub quand: Date, pub coups: i32 }
+/// Quelqu'un qu'ils ont emmené, et d'où.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Prise { pub qui: Pid, pub chez: Lid, pub evt: Eid, pub depuis: Date }
+
+/// Un enfant parti une nuit. `de` : le village où on l'attend.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Fugue { pub qui: Pid, pub de: Lid, pub vers: Lid, pub depuis: Date, pub evt: Eid }
+
+/// La foire de l'année. `lutte`, `course` : déjà courues, avec le joueur.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Foire { pub lieu: Lid, pub quand: Date, pub evt: Eid, pub lutte: bool, pub course: bool }
+
+/// Par où l'on entre chez quelqu'un qui n'ouvre pas.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Voie { Echelles, Belier, Sape, Poterne }
+/// Une maison devant le manoir d'une autre. `vivres` : les mois qu'il reste à manger dedans ; `sape` : l'avancée de la galerie ;
+/// `assaut` : celui qu'on a annoncé au joueur, et quand ; `camp` : le sien, 0 dehors, 1 derrière les pieux.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Siege { pub guerre: usize, pub lieu: Lid, pub par: Mid, pub contre: Mid, pub evt: Eid, pub depuis: Date, pub vivres: i32, pub sape: i32, pub belier: bool, pub rates: i32,
+    pub assaut: Option<(Date, Voie)>, pub camp: Option<usize> }
+
+/// Un receleur (le premier des `gens`) et ceux qui travaillent pour lui. `quand` : le mois où l'on repensera à un coup.
+#[derive(Clone, Debug)]
+pub struct Guilde { pub gens: Vec<Pid>, pub lieu: Lid, pub evt: Eid, pub quand: Date, pub coup: Option<Casse>, pub commandes: Vec<Commande> }
+/// Ce qu'on projette à plusieurs : l'impôt sur la route, le coffre d'un manoir, quelqu'un au cachot.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Projete { Convoi, Coffre, Ami(Pid) }
+/// `vendu` : celui qui a parlé, et où c'est écrit. `attendu` : le joueur a dit qu'il viendrait.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Casse { pub quoi: Projete, pub lieu: Lid, pub quand: Date, pub evt: Eid, pub vendu: Option<(Pid, Eid)>, pub attendu: bool }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Besogne { Bourse, Raclee }
+/// Payé d'avance. `prise` : le joueur s'en charge.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Commande { pub par: Pid, pub cible: Pid, pub quoi: Besogne, pub somme: i64, pub evt: Eid, pub quand: Date, pub jusqu: Date, pub prise: bool }
+
+/// Quelqu'un qui ne sait plus se lever de table. `gagnant` : celui qui lui a pris le dernier coup.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Mordu { pub qui: Pid, pub perdu: i64, pub gagnant: Pid, pub evt: Eid }
+
+/// Quelqu'un que les coups ont lié à un autre. `qui` cherche `cible`, s'entraîne, et revient en `quand`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Ennemi { pub qui: Pid, pub cible: Pid,
+    /// Leur dernière rencontre.
+    pub evt: Eid, pub retours: u32, pub quand: Date,
+    /// C'est lui qui est tombé, la dernière fois.
+    pub perdu: bool }
 
 /// Ce qu'un maître enseigne.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -504,11 +575,22 @@ pub struct Famille {
     pub gens: Vec<Pid>,
 }
 
+/// Ce qu'on peint sur le drap : un champ, un meuble, et de quel métal.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Blason { pub champ: u8, pub meuble: u8, pub or: bool }
+
+/// Les `par` sont attaqués, et ont fait dire au joueur, qui mène les `allie`, qu'un pacte est un pacte. Passé `quand`, c'est non.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Appel { pub guerre: usize, pub evt: Eid, pub par: Mid, pub allie: Mid, pub quand: Date }
+
 /// Une maison noble : son chef, son or, sa devise.
 pub struct Maison {
     pub famille: Fid,
     pub siege: Lid,
     pub devise: String,
+    pub blason: Blason,
+    /// L'impôt, sur cent, quand c'est le joueur qui l'a fixé.
+    pub taux: Option<i32>,
     pub chef: Option<Pid>,
     pub regent: Option<Pid>,
     pub or: i64,
@@ -662,6 +744,19 @@ pub enum Genre {
     Age,
     /// Les barques, les chaînes, les crues et les noyés.
     Fleuve,
+    /// Ceux qui reviennent, et ce que cela finit par faire d'eux.
+    Ennemi,
+    /// Les forçats, les éboulements, et ceux qui remontent.
+    Mine,
+    /// Les dés, les bras de fer, et ce qu'on y laisse.
+    Jeu,
+    /// Les voiles, ceux qu'elles emportent et ceux qui en reviennent.
+    Mer,
+    Guilde,
+    Siege,
+    Foire,
+    Enfance,
+    Friche,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -847,6 +942,23 @@ pub struct Monde {
     pub passeurs: Vec<Pid>,
     pub peages: Vec<Peage>,
     pub crues: Vec<Crue>,
+    /// Ceux qui ont juré de retrouver quelqu'un, un par personne au plus.
+    pub ennemis: Vec<Ennemi>,
+    pub galeries: Vec<Galerie>,
+    pub mordus: Vec<Mordu>,
+    pub voiles: Vec<Voile>,
+    pub guildes: Vec<Guilde>,
+    pub sieges: Vec<Siege>,
+    pub foire: Option<Foire>,
+    pub fugues: Vec<Fugue>,
+    pub friches: Vec<Friche>,
+    pub appels: Vec<Appel>,
+    /// Les villages où l'on a bâti un manoir après coup, et qui sont devenus le siège d'une maison.
+    pub manoirs: Vec<Lid>,
+    /// Les éclats de verre que chacun a sur lui.
+    pub eclats: Vec<(Pid, i32)>,
+    /// Qui a promis tout ce qu'il a, et à lequel de ses enfants.
+    pub testaments: Vec<(Pid, Pid)>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

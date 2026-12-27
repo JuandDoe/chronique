@@ -8,7 +8,7 @@ const SOLDE: i64 = 2;
 const OISIF: i32 = 6;
 
 /// « une pièce », « 12 pièces »
-fn or(n: i64) -> String { if n == 1 { "une pièce".into() } else { format!("{n} pièces") } }
+pub(super) fn or(n: i64) -> String { if n == 1 { "une pièce".into() } else { format!("{n} pièces") } }
 
 impl Monde {
     pub fn contrat_de(&self, chef: Pid) -> Option<&Contrat> { self.contrats.iter().find(|c| c.chef == chef) }
@@ -31,7 +31,7 @@ impl Monde {
         for k in self.contrats.clone() { self.tenir_un_contrat(k); }
         for g in 0..self.guerres.len() {
             if self.guerres[g].finie { continue; }
-            for m in [self.guerres[g].attaque[0], self.guerres[g].defense[0]] { if self.alea.pct(22) { self.chercher_des_lames(m, self.guerres[g].evt); } }
+            for m in [self.guerres[g].attaque[0], self.guerres[g].defense[0]] { if self.alea.pct(22) && !self.decideur(m).is_some_and(|d| self.joue(d)) { self.chercher_des_lames(m, self.guerres[g].evt); } }
         }
         for evt in self.compagnies.iter().filter(|c| c.lames).map(|c| c.evt).collect::<Vec<_>>() { self.vivre_sur_le_pays(evt); }
     }
@@ -39,7 +39,7 @@ impl Monde {
     // ---------- Le contrat ----------
 
     /// Une maison en guerre cherche des bras. Celle qu'on n'a pas choisie s'en souvient.
-    fn chercher_des_lames(&mut self, m: Mid, guerre: Eid) {
+    pub(super) fn chercher_des_lames(&mut self, m: Mid, guerre: Eid) {
         let Some(d) = self.decideur(m) else { return };
         if self.maisons[m].or < 45 || self.contrats.iter().filter(|c| c.pour == m).count() >= 2 { return; }
         // La guerre fait sortir du bois ceux qui n'ont rien à perdre.
@@ -185,10 +185,10 @@ impl Monde {
         if !joue {
             let eux = self.lames_de(chef);
             let force = |w: &Monde, v: &[Pid]| v.iter().map(|&p| 20 + w.vigueur(p)).sum::<i32>();
-            let mut v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| !eux.contains(&p) && self.disponible(p) && self.age(p) < 56 && self.personnes[p].maison.is_none() && self.personnes[p].traits.courage > 56).collect();
+            let mut v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| !eux.contains(&p) && self.disponible(p) && self.age(p) < 56 && self.personnes[p].maison.is_none() && self.personnes[p].traits.courage > 46).collect();
             v.sort_by_key(|&p| (std::cmp::Reverse(self.vigueur(p)), p));
             v.truncate(4);
-            if v.len() >= 2 && force(self, &v) * self.alea.i32(60, 130) > force(self, &eux) * self.alea.i32(90, 140) { return self.repousser_les_lames(chef, v[0], &eux, l, cause); }
+            if v.len() >= 2 && force(self, &v) * self.alea.i32(65, 145) > force(self, &eux) * self.alea.i32(80, 135) { return self.repousser_les_lames(chef, v[0], &eux, l, cause); }
         }
         let n = self.payer(Bourse::Lieu(l), Bourse::Personne(chef), (self.lieux[l].or / 2).min(45));
         self.lieux[l].grenier = (self.lieux[l].grenier - 3).max(0);

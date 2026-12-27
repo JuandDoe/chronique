@@ -49,6 +49,16 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/chansons.rs`, `src/sim/chansons.rs` | les ménestrels et leurs chansons (`Chanson`, `Ton`, `Ecart`) : un fait vrai, déformé, qui court les villages ; la page Chansons |
 | `src/bulle/age.rs`, `src/sim/age.rs` | vieillir : `declin()`, `tremblement()`, les cicatrices (`marquer()`), maîtres et élèves (`Ecole`, `Matiere`). `savoir()` compte la main qui tremble, `su()` non |
 | `src/bulle/fleuve.rs`, `src/sim/fleuve.rs` | le fleuve (`Monde.fleuve`, d'amont en aval) : passeurs, chaînes (`Peage`), crues (`Crue`), pirates, noyés. Son tracé a son propre hasard ; l'eau du plan est dans `plan.rs` (`Sol::Eau`, `quai`) |
+| `src/bulle/guilde.rs`, `src/sim/guilde.rs`, `jeu/src/guilde.rs` | la guilde (`Guilde`, `Casse`, `Projete`, `Commande`, `Besogne`) : recel, contrats, coups à plusieurs, traîtres ; la charrette de l'impôt (`Motif::Convoi`) |
+| `src/bulle/murs.rs`, `src/sim/murs.rs`, `jeu/src/murs.rs` | les sièges de manoir pendant une guerre (`Siege`, `Voie`) : échelles, bélier, galerie, poterne, faim ; les pieux sont dans `plan.rs` (`Enceinte`). `siege.rs` reste l'assaut d'un seigneur contre un hameau |
+| `src/bulle/foires.rs`, `src/sim/foires.rs`, `jeu/src/foire.rs` | la foire de l'année (`Foire`, `foire_ici()`) : lutte, course, bourses coupées, cadeaux, ennemis qui se croisent ; les gens venus d'ailleurs pour la journée (`Cohue`) |
+| `src/bulle/enfants.rs`, `src/sim/enfants.rs` | élever les siens (`Jour`, `montrer()`), les fugues (`Fugue`), à qui l'on a tout promis (`testaments`, `prefere()`), les héritages disputés ; l'héritier qui refuse la clé (`renier()`) |
+| `src/bulle/friches.rs`, `src/sim/friches.rs`, `jeu/src/verre.rs` | les terres mortes (`Friche`, `friche_sur()`, `Sol::Verre`), leurs bêtes (`Espece::Bleme`), les éclats (`eclats_de()`) que `payer_le_prix()` consomme, la raison qui s'use, ce qu'on oublie |
+| `src/bulle/maisons.rs`, `src/sim/maisons.rs`, `jeu/src/bannieres.rs` | fonder sa maison (`peut_fonder()`, `Blason`), les pactes, les appels d'alliés (`Appel`), les guerres que déclare le joueur, l'héritier d'une maison. Un manoir bâti après coup est dans `Monde.manoirs` : le plan du village n'en bouge pas |
+| `src/bulle/mer.rs`, `src/sim/mer.rs`, `jeu/src/mer.rs` | les gens de la mer (`Voile`, `Prise`, `Motif::Voiles`) : raids, tributs, captifs, rameurs. Au large, ils sont rangés à l'embouchure, et `en_mer()` les cache |
+| `src/bulle/jeux.rs`, `src/sim/jeux.rs` | les dés et les bras de fer : tricheurs, mordus (`Mordu`), ce qu'on mise quand on n'a plus d'or |
+| `src/bulle/mine.rs`, `src/sim/mine.rs` | la mine et le bagne (`Galerie`, `Captif.mine`, `Geole::Mine`) : éboulements, pépites, soulèvements ; y descendre libre. Le bâtiment est `Usage::Mine` |
+| `src/bulle/ennemis.rs`, `src/sim/ennemis.rs` | l'ennemi juré (`Ennemi`) : il s'entraîne, revient (`Affaire::Retour`), renonce ou s'estime (`s_estimer()`). Les chutes du jour attendent la nuit dans `Bulle.chutes` |
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/commerce.rs` | les denrées, leurs prix, la charge et la mule |
 | `src/bulle/metiers.rs` | forge, soins, champs, discrétion : ce qui s'apprend en le faisant |
@@ -86,7 +96,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
 | `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
 | `jeu/CHARTE_GRAPHIQUE.md` | le style du rendu pixel : palette, proportions, lumière, interdits, marche à suivre |
-| `jeu/src/pixel/` | le rendu `--rendu pixel` : `mod.rs` (lumière, caméra, fumées), `decor.rs` (le lieu en volume), `gens.rs` (gens et bêtes), `effets.rs` (flèches, sang, feux, peste), `glaise.rs` (la pâte à modeler), `matiere.wesl` (vent, eau, neige), `ecran.wesl` (contours, reflets, palette). Il double les silhouettes du rendu simple, qui reste la référence |
+| `jeu/src/pixel/` | le rendu `--rendu pixel` : `mod.rs` (lumière, caméra, fumées), `decor.rs` (le lieu en volume), `gens.rs` (gens et bêtes), `effets.rs` (flèches, sang, feux, peste), `passages.rs` (bateau, attelage, siège, foire, draps, mine, verre), `glaise.rs` (la pâte à modeler), `matiere.wesl` (vent, eau, neige), `ecran.wesl` (contours, reflets, palette). Il double les silhouettes du rendu simple, qui reste la référence |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
 | `src/alea.rs` | le hasard, reproductible |
 | `src/export.rs` | les pages markdown, la recherche des récits |

@@ -108,7 +108,7 @@ impl Monde {
         self.changer_de_main(r, p, e);
         self.reliques[r].du = None;
     }
-    fn changer_de_main(&mut self, r: usize, p: Pid, e: Eid) { let k = &mut self.reliques[r]; k.main = Some(p); k.passe.push((p, e)); }
+    pub(super) fn changer_de_main(&mut self, r: usize, p: Pid, e: Eid) { let k = &mut self.reliques[r]; k.main = Some(p); k.passe.push((p, e)); }
 
     /// p l'achète à q. Ce qui était volé l'est toujours.
     pub(crate) fn acheter_la_lame(&mut self, p: Pid, q: Pid, r: usize, l: Lid, bourse: Bourse) {

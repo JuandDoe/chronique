@@ -56,7 +56,7 @@ impl Monde {
         let (Some((depuis, refus)), repousses) = (h.insoumis, h.repousses) else { return };
         if repousses >= TENACITE { return; }
         if self.date - depuis < 4 || self.en_guerre(m) || !self.alea.pct(20) { return; }
-        let Some(d) = self.decideur(m) else { return };
+        let Some(d) = self.decideur(m).filter(|&d| !self.joue(d)) else { return };
         let t = self.dire(if self.lieux[l].hameau.is_some() { "menace_assaut" } else { "menace_fief" }, Scene { a: Some(d), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Complot, l, 24, format!("{} rassemble des hommes contre {}", tp(d), tl(l)), t, &[(Role::Acteur, d)], &[refus]);
         self.lier_maison(e, m);
@@ -86,7 +86,10 @@ impl Monde {
     }
 
     pub(crate) fn finir_l_assaut(&mut self, c: &Champ, vainqueur: usize) {
-        match c.motif { Motif::Emeute(q) => return self.finir_l_emeute(c, q, vainqueur), Motif::Prise(p) => return self.finir_la_prise(c, p, vainqueur), _ => {} }
+        match c.motif {
+            Motif::Emeute(q) => return self.finir_l_emeute(c, q, vainqueur), Motif::Prise(p) => return self.finir_la_prise(c, p, vainqueur),
+            Motif::Voiles(p) => return self.finir_le_raid(c, p, vainqueur), Motif::Convoi(g) => return self.finir_le_convoi(c, g, vainqueur), Motif::Siege(s) => return self.finir_l_escalade(c, s, vainqueur), _ => {}
+        }
         let (l, m) = (c.lieu, c.maisons[0]);
         let (maitre, d) = (self.ten(l).maitre, self.decideur(m));
         if vainqueur == 0 {

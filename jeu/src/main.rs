@@ -1,12 +1,18 @@
 //! Vivre dans un monde de Chronique. Ici, rien que l'image et les commandes : toutes les règles sont dans `chronique::bulle`.
 
 mod animaux;
+mod bannieres;
 mod betes;
 mod carte;
 mod ciel;
 mod commandes;
 mod feu;
+mod foire;
+mod guilde;
+mod mer;
+mod murs;
 mod tir;
+mod verre;
 mod panneaux;
 mod peinture;
 mod pixel;
@@ -165,9 +171,9 @@ fn main() {
         .init_resource::<Presents>()
         .init_resource::<Survol>()
         .init_resource::<Relief>()
-        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, tir::preparer))
+        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, guilde::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, animaux::amener, animaux::trotter, tir::voler,
+        .add_systems(Update, (choisir, souris, clavier, bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller),
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);
     if o.pixel { jeu.add_plugins(pixel::Pixel); }
@@ -177,7 +183,7 @@ fn main() {
 
 fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mesh>>, mut teintes: ResMut<Assets<ColorMaterial>>, mut polices: ResMut<Assets<Font>>, mut images: ResMut<Assets<Image>>) {
     let b = &partie.b;
-    let maisons: Vec<Color> = couleurs(&b.w).iter().map(|h| Srgba::hex(h).map_or(Color::WHITE, Color::from)).collect();
+    let maisons = bannieres::nuancier(&b.w);
     c.spawn((Camera2d, Projection::from(OrthographicProjection { scaling_mode: ScalingMode::WindowSize, scale: 0.55, ..OrthographicProjection::default_2d() })));
     c.spawn((Nuit, Sprite::from_color(Color::NONE, Vec2::splat(COTE as f32 * METRE * 3.0)), Transform::from_xyz(0.0, 0.0, 50.0)));
     let police = polices.add(Font::from_bytes(include_bytes!("../assets/NotoSerif-Regular.ttf").to_vec()));
@@ -246,6 +252,8 @@ fn planter(
     let b = &p.b;
     let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
     c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige, b.desert())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
+    if b.foire_ouverte() { foire::dresser(&mut c, b); }
+    bannieres::pendre(&mut c, b);
     // Les lampes, devant les portes.
     let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
     for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !b.desert() && !matches!(t.usage, Usage::Atelier | Usage::Grenier | Usage::Ruine)) {
@@ -288,6 +296,9 @@ fn planter(
             Usage::Manoir => "Manoir",
             Usage::Grenier => "Grenier",
             Usage::Port => "Le passeur",
+            Usage::Mine => "La mine",
+            Usage::Foire => "La foire",
+            Usage::Camp if b.route.is_none() => "Les tentes",
             Usage::Camp => "Ton camp",
             Usage::Logis if b.chez_nous() == Some(n) => "Chez toi",
             Usage::Logis if b.a_vendre(n) => "À vendre",

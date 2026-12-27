@@ -66,6 +66,13 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
                 let nom = chronique::export::Plume::new(&b.w).texte(&b.w.nom_de_ruine(n), false);
                 c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x + 13.0), top: px(v.y - 7.0), width: px(96), ..default() }, children![(Text::new(nom), lettre(11.0), encre(if r.vide.is_some() { 0.45 } else { 0.8 }))]));
             }
+            // Les terres mortes qu'on a traversées : une tache noire en travers.
+            for (n, x) in b.w.friches.iter().enumerate().filter(|(_, x)| b.friches_vues.contains(&x.evt)) {
+                let v = ou(x.entre.0).lerp(ou(x.entre.1), 0.5);
+                for (dx, dy, t) in [(0.0, 0.0, 9.0), (-6.0, 4.0, 5.0), (7.0, -3.0, 6.0)] { c.spawn((rond(v + Vec2::new(dx, dy), t), BackgroundColor(Color::srgb(0.08, 0.10, 0.14)))); }
+                let nom = chronique::export::Plume::new(&b.w).texte(&b.w.nom_de_friche(n), false);
+                c.spawn((Node { position_type: PositionType::Absolute, left: px(v.x + 13.0), top: px(v.y - 7.0), width: px(96), ..default() }, children![(Text::new(nom), lettre(11.0), encre(0.8))]));
+            }
             let moi = match b.route { Some((a, z)) => (ou(a) + ou(z)) / 2.0, None => ou(b.lieu) };
             c.spawn((Node { border: UiRect::all(px(4)), ..rond(moi, 20.0) }, BorderColor::all(Color::srgb(0.72, 0.20, 0.12))));
             c.spawn((Node { position_type: PositionType::Absolute, left: px(20), top: px(14), ..default() }, children![(Text::new(format!("Tu es ici : {}. La couleur dit à quelle maison est le village.   M : fermer", b.endroit())), lettre(15.0), encre(1.0))]));

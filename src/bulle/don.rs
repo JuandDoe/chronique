@@ -57,6 +57,7 @@ impl Bulle {
             }
         }
         if self.route.is_none() { v.push(("maudire cette terre : cinq ans de ta vie, et ta raison avec".into(), 0, Offre::Maudire)); }
+        v.extend(self.refermer_ici(i));
         self.proposer("Ce qui dort en toi se retourne".into(), String::new(), v);
         if let Some(c) = &mut self.comptoir { c.don = true; }
     }
@@ -64,6 +65,7 @@ impl Bulle {
     pub(super) fn user_du_don(&mut self, o: Offre) {
         let moi = self.moi;
         let Some(i) = self.indice(moi) else { return };
+        let avant = self.w.eclats_de(moi);
         match o {
             Offre::Foudroyer(q) => match self.indice(q).filter(|&j| self.debout(j) && self.ecart(i, self.ou(j)) <= PORTEE_DU_FEU) {
                 Some(j) => self.foudroyer(i, j),
@@ -81,6 +83,7 @@ impl Bulle {
             }
             _ => {}
         }
+        if self.w.eclats_de(moi) < avant { self.noter("L'éclat se fend dans ta poche. Cette fois, tu n'as rien payé.".into()); }
     }
 
     // ---------- Ce que fait le don ----------

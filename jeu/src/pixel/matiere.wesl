@@ -74,6 +74,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
     var eclat = 0.0;
 @if(VERTEX_COLORS)
     eclat = max(in.color.a - 1.0, 0.0);
+    // Du sol qu'on a peint sans opacité : trop lisse, la neige n'y tient pas.
+    let lisse = genre > 0.5 && genre < 1.5 && e.material.base_color.a < 0.5;
     e.material.base_color.a = 1.0;
     let teinte = e.material.base_color.rgb;
 
@@ -92,7 +94,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
         c = mix(c, vec3(0.30, 0.42, 0.40), step(0.80, ecume));
         e.material.base_color = vec4(c, 1.0);
         hauteur = -1.0;
-    } else if m.ciel.y > 0.0 && genre < 2.5 {
+    } else if m.ciel.y > 0.0 && genre < 2.5 && !lisse {
         // La neige se pose sur ce qui regarde le ciel.
         let pose = smoothstep(0.35, 0.6, in.world_normal.y) * step(0.30 + 0.35 * step(genre, 0.5), bruit(ici.xz * 1.3) * 0.5 + bruit(ici.xz * 5.0) * 0.5 + 0.35);
         e.material.base_color = vec4(mix(teinte, vec3(0.19, 0.235, 0.335), pose * m.ciel.y), 1.0);

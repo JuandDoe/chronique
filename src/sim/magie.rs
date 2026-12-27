@@ -37,7 +37,9 @@ impl Monde {
         }
     }
 
-    fn payer_le_prix(&mut self, p: Pid, ans: i32, raison: i32) {
+    pub(super) fn payer_le_prix(&mut self, p: Pid, ans: i32, raison: i32) {
+        // Un éclat se fend, et il ne s'est rien passé.
+        if self.eclats_de(p) > 0 { return self.donner_des_eclats(p, -1); }
         // L'anneau d'un autre mage prend sa part.
         let raison = if self.relique_de(p, Chose::Anneau).is_some() { raison / 2 } else { raison };
         self.personnes[p].usure += ans;
@@ -96,6 +98,7 @@ impl Monde {
         self.lier_maison(e, m);
         self.lieux[l].malheur = Some(e);
         self.exposer(p, e, 8);
+        self.bruler_la_terre(p, l, 55, e);
         e
     }
 
@@ -126,6 +129,7 @@ impl Monde {
         let t = self.dire("feu", Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Magie, l, 34 + self.rang(b) * 4, format!("{} appelle le feu sur {}", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Evoque, b)], &causes);
         self.retenir(b, a, -45, e, "le feu qui l'a pris".into());
+        self.bruler_la_terre(a, l, 9, e);
     }
 
     /// a referme les plaies de b, ou lui rend un membre.
@@ -175,6 +179,7 @@ impl Monde {
             &[(Role::Acteur, p), (Role::Victime, v)], &causes);
         if self.personnes[p].don == Don::Cache { self.personnes[p].don = Don::Connu; }
         self.exposer(p, e, 100);
+        self.bruler_la_terre(p, l, 35, e);
         for q in self.parente(v) {
             let w = match self.proche(q, v) { 3 => -70, 2 => -45, _ => continue };
             self.retenir(q, p, w, e, format!("la mort {} dans les flammes", dp(v)));

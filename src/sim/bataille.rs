@@ -13,7 +13,13 @@ pub enum Motif { Guerre(usize),
     /// Un village se lève contre son seigneur, derrière quelqu'un.
     Emeute(Pid),
     /// Quelqu'un vient prendre un village à la maison.
-    Prise(Pid) }
+    Prise(Pid),
+    /// Des gens de la mer sur le quai, derrière leur chef.
+    Voiles(Pid),
+    /// Une charrette d'impôt, arrêtée par une guilde.
+    Convoi(Eid),
+    /// Des échelles contre les murs d'un manoir.
+    Siege(Eid) }
 
 #[derive(Clone, Debug)]
 pub struct Champ {
@@ -87,7 +93,9 @@ impl Monde {
     pub(crate) fn mourir_au_combat(&mut self, v: Pid, k: Pid, c: &Champ) {
         let adverse = if c.camps[0].contains(&v) || c.mien == 0 && !c.camps[1].contains(&v) { 1 } else { 0 };
         let maison = self.decideur(c.maisons[adverse]);
-        let ennemi = match c.motif { Motif::Guerre(_) => maison, Motif::Punir => maison.filter(|_| adverse == 0), Motif::Emeute(q) => if adverse == 0 { Some(q) } else { self.lieux[c.lieu].maitre() }, Motif::Prise(q) => if adverse == 0 { Some(q) } else { maison } };
+        let ennemi = match c.motif {
+            Motif::Convoi(g) => if adverse == 0 { self.guilde(g).map(|g| g.gens[0]) } else { maison },
+            Motif::Guerre(_) | Motif::Siege(_) => maison, Motif::Punir => maison.filter(|_| adverse == 0), Motif::Emeute(q) => if adverse == 0 { Some(q) } else { self.lieux[c.lieu].maitre() }, Motif::Prise(q) | Motif::Voiles(q) => if adverse == 0 { Some(q) } else { maison } };
         let ennemi = ennemi.filter(|&x| x != v).unwrap_or(k);
         self.tomber_a_la_bataille(v, k, ennemi, c.lieu, c.evt);
         self.regler_successions();

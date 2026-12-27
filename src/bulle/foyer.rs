@@ -64,11 +64,11 @@ impl Bulle {
     pub(super) fn courtiser(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
         let (w, moi) = (&self.w, self.moi);
         let x = &w.personnes[q];
-        if !w.adulte(q) || !w.adulte(moi) || w.personnes[moi].conjoint.is_some() || x.conjoint.is_some() || x.maison.is_some() || w.personnes[moi].maison.is_some() || w.proche(q, moi) > 0 || w.promis(q).is_some() { return None; }
+        if !w.adulte(q) || !w.adulte(moi) || w.personnes[moi].conjoint.is_some() || x.conjoint.is_some() || x.maison.is_some() || w.proche(q, moi) > 0 || w.promis(q).is_some() { return None; }
         if (w.age(q) - w.age(moi)).abs() > 20 || w.opinion(q, moi) < 0 { return None; }
         let mut v = vec![];
         if self.soirees.get(&q) != Some(&w.date) { v.push((format!("proposer à {} de passer la soirée ensemble", x.prenom), 1, Offre::Soiree(q))); }
-        if w.opinion(q, moi) >= 35 && self.foyer.is_some() { v.push((format!("demander {} en mariage", x.prenom), 0, Offre::Epouser(q))); }
+        if w.opinion(q, moi) >= 35 && (self.foyer.is_some() || w.personnes[moi].maison.is_some()) { v.push((format!("demander {} en mariage", x.prenom), 0, Offre::Epouser(q))); }
         (!v.is_empty()).then_some(v)
     }
 
@@ -90,9 +90,10 @@ impl Bulle {
                 self.parole = Some((q, t.into(), self.tic));
             }
             Offre::Epouser(q) => {
-                let Some(f) = self.foyer else { return };
+                let maison = self.w.personnes[moi].maison.map(|m| self.w.maisons[m].siege);
+                let Some(chez) = maison.or(self.foyer.map(|f| f.lieu)) else { return };
                 self.w.epouser(moi, q);
-                self.w.placer(q, f.lieu);
+                self.w.placer(q, chez);
                 self.noter(format!("{} dit oui. Tout le village est venu, même ceux qui ne t'aiment pas.", self.w.nom(q)));
             }
             _ => {}
@@ -102,7 +103,7 @@ impl Bulle {
     /// Chaque mois : la moisson, et ceux qui rentrent à la maison.
     pub(super) fn tenir_le_foyer(&mut self) {
         let Some(f) = self.foyer else { return };
-        if let Some(q) = self.w.personnes[self.moi].conjoint.filter(|&q| self.w.vivant(q) && !self.bande.contains(&q) && self.w.personnes[q].lieu != f.lieu) { self.w.demenager(q, f.lieu); }
+        if let Some(q) = self.w.personnes[self.moi].conjoint.filter(|&q| self.w.personnes[q].maison.is_none() && self.w.vivant(q) && !self.bande.contains(&q) && self.w.personnes[q].lieu != f.lieu) { self.w.demenager(q, f.lieu); }
         if self.w.date.rem_euclid(12) == 8 && f.terres > 0 {
             let n = self.w.payer(Bourse::Lieu(f.lieu), Bourse::Personne(self.moi), 8 * f.terres);
             self.noter(format!("La moisson de tes champs : {}.", pieces(n)));
@@ -115,12 +116,21 @@ impl Bulle {
     pub fn heritier(&self) -> Option<Pid> {
         let w = &self.w;
         let x = &w.personnes[self.moi];
-        let aine = x.enfants.iter().copied().filter(|&e| w.vivant(e) && w.personnes[e].maison.is_none()).max_by_key(|&e| (w.age(e), std::cmp::Reverse(e)));
-        aine.filter(|&e| w.adulte(e)).or_else(|| x.unions.iter().rev().copied().find(|&c| w.vivant(c) && w.adulte(c) && w.personnes[c].maison.is_none())).or(aine).or_else(|| w.eleve_de(self.moi).filter(|&q| w.personnes[q].maison.is_none() && !w.a_l_ecart(q)))
+        // Qui menait une maison laisse la place à celui qui l'a prise, même s'il l'a volée.
+        if let Some(m) = x.maison.filter(|&m| w.active(m) && w.maisons[m].chefs.iter().any(|c| c.0 == self.moi)) {
+            let suivant = w.maisons[m].chef.filter(|&c| c != self.moi).or_else(|| w.heritiers(m).first().copied()).filter(|&c| w.vivant(c));
+            if suivant.is_some() { return suivant; }
+        }
+        let des_notres = |e: Pid| w.personnes[e].maison.is_none() || w.personnes[e].maison == x.maison;
+        let promis = w.prefere(self.moi).filter(|&e| w.testaments.contains(&(self.moi, e)) && des_notres(e));
+        if promis.is_some() { return promis; }
+        let aine = x.enfants.iter().copied().filter(|&e| w.vivant(e) && des_notres(e)).max_by_key(|&e| (w.age(e), std::cmp::Reverse(e)));
+        aine.filter(|&e| w.adulte(e)).or_else(|| x.unions.iter().rev().copied().find(|&c| w.vivant(c) && w.adulte(c) && des_notres(c))).or(aine).or_else(|| w.eleve_de(self.moi).filter(|&q| w.personnes[q].maison.is_none() && !w.a_l_ecart(q)))
     }
 
     /// Reprendre la vie de l'héritier. S'il est trop jeune, on attend qu'il ait dix-huit ans.
     pub(super) fn heriter(&mut self) -> bool {
+        self.w.regler_successions();
         if self.heritier().is_none() { return false; }
         for c in std::mem::take(&mut self.corps) { self.se_souvenir(&c); }
         self.oublier_la_scene();
@@ -138,15 +148,18 @@ impl Bulle {
         };
         let ancien = self.w.nom(self.moi);
         let lien = self.w.lien(q, self.moi).map(str::to_string).or_else(|| (self.w.maitre_de(q) == Some(self.moi)).then(|| "ton maître".into())).map_or(ancien.clone(), |l| format!("{ancien}, {l},"));
+        let siege = self.w.maison_de(q).map(|m| self.w.maisons[m].siege);
+        if siege.is_none() { self.renier(q, self.moi); }
         self.moi = q;
         let ans = (self.w.date - depuis) / 12;
-        self.lieu = self.foyer.map_or(self.w.personnes[q].lieu, |f| f.lieu);
+        self.lieu = siege.or(self.foyer.map(|f| f.lieu)).unwrap_or(self.w.personnes[q].lieu);
         self.w.placer(q, self.lieu);
         self.mene = q;
         (self.missions, self.serment, self.harangue, self.prime, self.escorte) = (vec![], None, None, None, None);
         (self.captif, self.defaite, self.reveil) = (None, None, false);
         self.bande.clear();
         self.sac.clear();
+        self.des_plombes = false;
         self.fioles = 0;
         self.commerce.perdre();
         self.repas = BTreeMap::from([(q, self.tic)]);
@@ -155,6 +168,7 @@ impl Bulle {
         self.arriver_en_ville(false);
         let sien = if ans > 0 { format!("{ans} an{} passent. ", if ans > 1 { "s" } else { "" }) } else { String::new() }.replace("1 an passent", "Un an passe");
         self.noter(format!("{sien}Tu es {}. {lien} t'a laissé ce qui restait : un nom, des dettes, des ennemis.", self.w.nom(q)));
+        if std::mem::take(&mut self.renie) { self.noter("Tu n'es pas venu pour la clé. Qu'on la jette dans le puits.".replace("venu", if self.w.femme(q) { "venue" } else { "venu" })); }
         if don != Don::Aucun { self.noter("Tu portes le don, et tu le sais depuis longtemps.".into()); }
         self.sentir_le_don(don);
         true

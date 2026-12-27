@@ -163,7 +163,7 @@ impl Monde {
         let t = self.personnes[p].traits;
         self.personnes[p].but = self.choisir_but(p);
         // La raison d'un mage peut céder.
-        if self.personnes[p].raison < 35 && self.alea.pct(45) { return self.folie(p); }
+        if self.personnes[p].raison < 35 && self.personnes[p].don != Don::Aucun && self.alea.pct(45) { return self.folie(p); }
 
         if let Some(s) = self.pire(p).filter(|s| !self.poursuit(p, s.cible)) {
             let envie = -self.poids_actuel(&s) + t.courage / 3 + t.ruse / 6 - t.compassion / 3 - t.piete / 6;
@@ -204,7 +204,7 @@ impl Monde {
         // Face à face, tant que le bras suit.
         if self.declin(p) < 15 && t.honneur > 50 && t.armes + t.courage > 113 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
             let tc = self.personnes[c].traits;
-            if tc.courage < 45 && tc.armes < t.armes + 10 && self.alea.pct(80) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
+            if tc.courage < 49 && tc.armes < t.armes + 10 && self.alea.pct(80) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             return true;
         }
         if !self.adulte(c) { return false; }

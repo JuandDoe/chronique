@@ -67,13 +67,13 @@ impl Monde {
             self.personnes[c].conjoint = None;
         }
         let enfants: Vec<Pid> = self.personnes[p].enfants.iter().copied().filter(|&c| self.vivant(c)).collect();
-        // L'or passe à l'aîné, sinon au conjoint, sinon à celui à qui l'on a tout appris, sinon il reste au village.
+        // L'or passe à celui à qui on l'a promis, à l'aîné, sinon au conjoint, sinon à celui à qui l'on a tout appris, sinon il reste au village.
         let suite = conjoint.or_else(|| self.eleve_de(p).filter(|&q| m.is_none() && self.personnes[q].maison.is_none()));
-        let vers = enfants.iter().copied().max_by_key(|&c| self.age(c)).or(suite)
-            .map(Bourse::Personne).unwrap_or(Bourse::Lieu(self.personnes[p].lieu));
+        let h = self.prefere(p).or(suite);
+        let vers = h.map(Bourse::Personne).unwrap_or(Bourse::Lieu(self.personnes[p].lieu));
         let or = self.personnes[p].or;
         self.payer(Bourse::Personne(p), vers, or);
-        let h = enfants.iter().copied().max_by_key(|&c| self.age(c)).or(suite);
+        if let (Some(h), None) = (h, m) { self.se_disputer_l_heritage(p, h, or, e); }
         self.leguer(p, h, e);
         self.leguer_ses_dettes(p, h, e);
         self.reprendre_le_flambeau(p, e);
@@ -226,7 +226,13 @@ impl Monde {
                 return;
             }
         }
-        if self.reserve(p) { return; }
+        // Un enfant du joueur attend qu'on lui en parle.
+        if self.reserve(p) || self.joue(d) { return; }
+        self.chercher_un_parti(p, m, d);
+    }
+
+    /// d fait le tour des bonnes familles pour p. Rend celui ou celle qu'on épouse, si l'on dit oui.
+    pub(crate) fn chercher_un_parti(&mut self, p: Pid, m: Mid, d: Pid) -> Option<Pid> {
         let sexe = self.personnes[p].sexe;
         let mut meilleurs: Vec<(i32, Pid)> = vec![];
         for q in self.vivants.clone() {
@@ -237,7 +243,7 @@ impl Monde {
                 Some(n) if n != m => {
                     let Some(dn) = self.decideur(n) else { continue };
                     // On ne frappe pas deux fois à une porte claquée.
-                    if dn == d || self.pire_contre(d, dn).is_some() { continue; }
+                    if dn == d || self.joue(dn) || self.pire_contre(d, dn).is_some() { continue; }
                     40 + self.terres(n).len() as i32 * 5 + self.opinion(d, dn) / 2 + if n == self.trone { 20 } else { 0 }
                 }
                 Some(_) => continue,
@@ -249,7 +255,7 @@ impl Monde {
             meilleurs.push((s, q));
         }
         meilleurs.sort_unstable_by(|a, b| b.cmp(a));
-        let Some(&(_, q)) = meilleurs.first() else { return };
+        let &(_, q) = meilleurs.first()?;
         if let Some(n) = self.personnes[q].maison {
             let dn = self.decideur(n).unwrap();
             let avis = self.opinion(dn, d) + self.terres(m).len() as i32 * 4 + self.alea.i32(-25, 25);
@@ -264,11 +270,12 @@ impl Monde {
                 let e = self.evt(Genre::Affront, l, 30, format!("Les {} éconduits", tm(m)), texte,
                     &[(Role::Acteur, d), (Role::Acteur, dn), (Role::Evoque, p), (Role::Evoque, q)], &causes);
                 self.retenir(d, dn, -38, e, "une demande en mariage refusée en public".into());
-                return;
+                return None;
             }
         }
         let cause = vec![];
         self.celebrer(p, q, Some(m), cause);
+        Some(q)
     }
 
     pub(super) fn celebrer(&mut self, p: Pid, q: Pid, m: Option<Mid>, causes: Vec<Eid>) -> Eid {
@@ -375,7 +382,7 @@ impl Monde {
         let ancien = maison.chef.or(maison.chefs.last().map(|c| c.0));
         let mut v: Vec<(i32, Date, Pid)> = self.membres(m).into_iter().filter(|&p| Some(p) != maison.chef).map(|p| {
             let q = &self.personnes[p];
-            let r = if q.famille != maison.famille { 9 } else if !self.legitime(p) { 7 } else if let Some(a) = ancien {
+            let r = if ancien.is_some_and(|a| self.testaments.contains(&(a, p))) { -1 } else if q.famille != maison.famille { 9 } else if !self.legitime(p) { 7 } else if let Some(a) = ancien {
                 if q.pere == Some(a) || q.mere == Some(a) { 0 }
                 else if self.parents(p).iter().any(|&x| self.parents(x).contains(&a)) { 1 }
                 else { match self.proche(p, a) { 2 => 2, 1 => 3, _ => 5 } }
@@ -391,7 +398,7 @@ impl Monde {
             .find(|&c| matches!(self.rumeurs[c].sujet, Sujet::Batard { enfant: x, .. } if x == enfant))
     }
 
-    pub(super) fn regler_successions(&mut self) {
+    pub(crate) fn regler_successions(&mut self) {
         while let Some((m, e)) = self.a_regler.pop() {
             if self.active(m) && self.maisons[m].chef.is_none() { self.succession(m, e); }
         }
@@ -466,7 +473,7 @@ impl Monde {
         }
         self.lier_maison(e, m);
         self.maisons[m].chef = Some(gagnant);
-        self.maisons[m].regent = None;
+        (self.maisons[m].regent, self.maisons[m].taux) = (None, None);
         self.maisons[m].chefs.push((gagnant, self.date));
         self.demenager(gagnant, l);
         if !self.adulte(gagnant) { self.nommer_regent(m); }
@@ -474,7 +481,7 @@ impl Monde {
 
     pub(super) fn nommer_regent(&mut self, m: Mid) {
         let Some(c) = self.maisons[m].chef else { return };
-        let r = self.membres(m).into_iter().filter(|&p| self.adulte(p))
+        let r = self.membres(m).into_iter().filter(|&p| self.adulte(p) && !self.joue(p))
             .max_by_key(|&p| (self.proche(p, c) * 20 + self.personnes[p].traits.ambition / 2 + self.age(p) / 4, p));
         self.maisons[m].regent = r;
         if let Some(r) = r {
@@ -519,7 +526,7 @@ impl Monde {
                 }
             }
             self.laisser_un_fort(m, l, fin);
-            self.anoblir(m, fin);
+            if !self.se_partager_les_restes(m, fin) { self.anoblir(m, fin); }
         }
     }
 

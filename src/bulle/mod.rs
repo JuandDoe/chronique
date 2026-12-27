@@ -18,6 +18,7 @@ pub mod coups_bas;
 pub mod defaites;
 pub mod don;
 mod dettes;
+mod ennemis;
 mod duels;
 pub mod feu;
 mod fleuve;
@@ -25,8 +26,17 @@ mod masques;
 pub mod foi;
 mod foyer;
 pub mod hameau;
+mod maisons;
 pub mod mercenaires;
 pub mod metiers;
+mod guilde;
+mod enfants;
+mod foires;
+mod friches;
+mod murs;
+mod jeux;
+mod mer;
+mod mine;
 pub mod partie;
 pub mod peste;
 pub mod plan;
@@ -252,6 +262,10 @@ pub struct Bulle {
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
     pub ruines_vues: std::collections::BTreeSet<Eid>,
     hantee: Option<u32>,
+    /// Les terres mortes déjà vues, la scène où l'on a posé le pied sur l'une d'elles, et le dernier murmure entendu.
+    pub friches_vues: std::collections::BTreeSet<Eid>,
+    verre: Option<u32>,
+    murmure: i32,
     /// Les portes forcées cette nuit : où, laquelle, quelle nuit.
     forces: Vec<(Lid, usize, u64)>,
     /// Les bâtiments où se tient l'un des nôtres : on y voit tout.
@@ -270,6 +284,34 @@ pub struct Bulle {
     soirees: BTreeMap<Pid, Date>,
     /// Celui que le courant emporte, s'il y en a un.
     noye: Option<fleuve::Noye>,
+    /// Qui est tombé aujourd'hui, devant qui, et la dernière fois qu'on a tendu la main à son ennemi.
+    chutes: Vec<(Pid, Pid, Eid)>,
+    voiles: Option<mer::Voiles>,
+    /// Le coup de cette nuit, la scène où l'on a arrêté une charrette, et ceux qu'on a couchés contre de l'or.
+    nuit: Option<guilde::Nuit>,
+    breche: Option<murs::Breche>,
+    cohue: Option<foires::Cohue>,
+    /// Le mois où l'on a pris du temps pour chacun de nos enfants, et depuis combien de mois ils ne nous ont pas vus.
+    /// L'année du dernier caprice de notre règne, et le mois où l'on a cherché un parti à quelqu'un.
+    decret: Option<Date>,
+    demarche: Option<Date>,
+    eduques: BTreeMap<Pid, Date>,
+    loin: BTreeMap<Pid, i32>,
+    renie: bool,
+    lutte: Option<foires::Empoignade>,
+    galop: Option<foires::Galop>,
+    /// Le mois où l'on a sifflé sous une petite porte.
+    sifflet: Option<Date>,
+    charrette: Option<(u32, Case, (i32, i32))>,
+    couches: Vec<(Pid, Eid)>,
+    tapis: Option<jeux::Tapis>,
+    bras: Option<jeux::Bras>,
+    des_plombes: bool,
+    interdit_de_table: Option<(Lid, Date)>,
+    main_tendue: Option<Date>,
+    /// Au fond de la mine : ceux qui remonteront avec nous, et le soulèvement en cours.
+    complices: Vec<Pid>,
+    leve: Option<Eid>,
     /// Le dernier jour où l'on a fait travailler son élève, et celui où l'on s'est laissé battre par plus vieux que soi.
     exercice: Option<Date>,
     passe: Option<Date>,
@@ -337,6 +379,9 @@ impl Bulle {
             camp: None,
             ruines_vues: Default::default(),
             hantee: None,
+            friches_vues: Default::default(),
+            verre: None,
+            murmure: 100,
             forces: vec![],
             pieces: vec![],
             entree: None,
@@ -355,6 +400,28 @@ impl Bulle {
             passage: None,
             soirees: BTreeMap::new(),
             noye: None,
+            chutes: vec![],
+            voiles: None,
+            nuit: None,
+            charrette: None,
+            breche: None,
+            cohue: None,
+            decret: None,
+            demarche: None,
+            eduques: BTreeMap::new(),
+            loin: BTreeMap::new(),
+            renie: false,
+            lutte: None,
+            galop: None,
+            sifflet: None,
+            couches: vec![],
+            tapis: None,
+            bras: None,
+            des_plombes: false,
+            interdit_de_table: None,
+            main_tendue: None,
+            complices: vec![],
+            leve: None,
             exercice: None,
             passe: None,
             vies: vec![],
@@ -407,7 +474,8 @@ impl Bulle {
         self.ordres.push((self.tic, o));
         if o == Ordre::Renaitre && !self.w.vivant(self.moi) {
             self.parole = None;
-            if self.succeder() || self.heriter() { return; }
+            // Un nom ne se laisse pas au premier venu, même s'il tenait bien son épée.
+            if self.w.personnes[self.moi].maison.is_some() && self.heriter() || self.succeder() || self.heriter() { return; }
             self.moi = self.w.incarner(self.lieu);
             self.mene = self.moi;
             // Mort en chemin, on recommence au dernier village.
@@ -464,7 +532,7 @@ impl Bulle {
         self.voler_droit();
         self.vivre_en_betes();
         self.vivre_avec_les_betes();
-        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
+        if self.tic.is_multiple_of(TICS_PAR_SECONDE) { self.bruler_ici(); self.guetter(); self.hanter(); self.fouler_le_verre(); self.attendre_l_effet(); self.arbitrer_le_duel(); }
         self.aborder();
         self.tenir_comptoir();
         self.devant_le_coffre();
@@ -476,6 +544,10 @@ impl Bulle {
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
         self.voyager();
         self.subir_l_assaut();
+        self.attendre_l_escalade();
+        self.tenir_la_foire();
+        self.guetter_les_voiles();
+        self.veiller_sur_la_nuit();
         self.se_reveiller();
         if self.captif.is_some() { self.garder_captif(); }
     }
@@ -488,23 +560,26 @@ impl Bulle {
     /// Un mois passe dans le monde entier, puis on regarde ce qui a changé ici.
     fn mois(&mut self) {
         let (avant, don) = (self.w.evts.len(), self.w.personnes[self.moi].don);
-        let ouvrages = self.ouvrages();
+        let (ouvrages, trone, mienne) = (self.ouvrages(), self.w.trone, self.ma_maison());
         self.dire_qui_nous_suit();
         self.w.avancer(1);
         if self.route.is_none() && ouvrages != self.ouvrages() { self.remodeler(); }
         self.entendre_crier();
         self.garder_sa_raison();
         self.sentir_le_don(don);
+        self.penser_aux_enfants();
         self.w.penser_au_joueur();
+        self.ruminer();
         self.enterrer();
         let miens = self.les_miens();
         self.carquois.retain(|q, _| miens.contains(q));
-        let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || v.lieu == self.lieu && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
+        let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || (v.lieu == self.lieu || mienne.is_some_and(|m| v.maisons.contains(&m))) && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
         if !nouvelles.is_empty() {
             let pl = Plume::new(&self.w);
             let lignes: Vec<String> = nouvelles.iter().map(|&e| format!("{} ({})", pl.titre(e), self.w.lieux[self.w.evts[e].lieu].nom)).collect();
             for t in lignes { self.noter(t); }
         }
+        self.suivre_sa_maison(trone);
         let w = &self.w;
         self.corps.retain(|c| w.vivant(c.qui));
         self.compter_les_siens();
@@ -586,7 +661,7 @@ impl Bulle {
         if self.assiege() { return (logis, Fait::Fuit); }
         // Un garde veille de jour, l'œil sur la route.
         if (7 * 60..20 * 60).contains(&m) && self.w.est_garde(p) { return (Cible::Sortie(p % self.plan.sorties.len()), Fait::Garde); }
-        if self.w.captif(p).is_some() { return (chez(Usage::Manoir), Fait::Attend); }
+        if let Some(k) = self.w.captif(p) { return (chez(if k.mine { Usage::Mine } else { Usage::Manoir }), Fait::Attend); }
         if self.maisonnee.restes.contains(&p) && (7 * 60..19 * 60).contains(&m) {
             let au = |c: Cible| (c, Fait::Travaille);
             match self.maisonnee.emplois.get(&p) {
@@ -625,9 +700,10 @@ impl Bulle {
     fn occuper(&mut self, i: usize) {
         let p = self.corps[i].qui;
         if self.corps[i].pause > self.tic || !self.tranquille(i) || self.guide(p) || self.en_visite(p) || self.en_ligne(p).is_some() { return; }
+        if self.forain(p) { self.corps[i].fait = Fait::Flane; self.corps[i].pause = self.tic + self.alea.entre(4, 25) as u64 * TICS_PAR_SECONDE; return self.viser(i, Cible::Place); }
         if !self.habite_ici(p) { return self.partir(i); }
         self.corps[i].degaine = false;
-        if self.tenir_la_cage(i) { return; }
+        if self.tenir_au_fond(i) || self.tenir_la_cage(i) { return; }
         let (cible, fait) = self.emploi(self.corps[i].qui);
         self.corps[i].fait = fait;
         if self.corps[i].cible != Some(cible) { return self.viser(i, cible); }
@@ -753,16 +829,22 @@ impl Bulle {
                     self.parler_de_foi(q),
                     self.parler_de_chansons(q),
                     self.courtiser(q),
+                    self.parler_d_alliance(q),
                     self.parler_du_don(q),
                     self.inviter(q),
                     self.poster(q),
                     self.parler_des_taches(q),
                     self.enseigner(q),
                     self.parler_de_la_suite(q),
+                    self.parler_a_son_enfant(q),
+                    self.parler_de_l_heritage(q),
+                    self.parler_a_l_ennemi(q),
+                    self.parler_des_eclats(q),
                     self.parler_du_proces(q),
                     self.provoquer(q),
                     self.verser(q),
                     self.vendre_une_fiole(q),
+                    self.parler_aux_chandelles(q),
                     self.souffler(q),
                     self.faire_sentir(q),
                     self.percer(q),
@@ -848,6 +930,7 @@ impl Bulle {
         if let Some(m) = self.corps_de(q).map(|c| c.sante.marques()).filter(|m| !m.is_empty()) { v.push(majuscule(&m)); }
         if w.tremblement(q) > 0 { v.push("La main tremble".into()); }
         if let Some(k) = w.ecole_de(q).map(|k| &w.ecoles[k]) { v.push(if k.maitre == q { format!("Enseigne à {} : {}", w.nom(k.eleve), k.quoi.nom()) } else { format!("Apprend auprès {} : {}", de(&w.nom(k.maitre)), k.quoi.nom()) }); }
+        if let Some(k) = w.ennemi_de(q).filter(|k| k.cible == self.moi) { v.push(match k.retours { 0 => "A juré de te retrouver".into(), 1 => "Ton ennemi, une rencontre".into(), n => format!("Ton ennemi, {n} rencontres") }); }
         v.extend(self.etat_du_don(q));
         if !w.vivant(q) { v.push(format!("Mort{e}, {}", x.cause_mort)); return v; }
         if q == self.moi {
@@ -855,6 +938,7 @@ impl Bulle {
             v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
             if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "))); }
             if !self.commerce.cargaison.is_empty() { v.push(format!("Tu portes : {}", self.commerce.cargaison.iter().map(|(d, n)| format!("{n} {}", d.nom())).collect::<Vec<_>>().join(", "))); }
+            if let Some(k) = w.cherche(q) { v.push(format!("Te cherche : {}", w.nom(k.qui))); }
             if self.fioles > 0 { v.push(if self.fioles == 1 { "Une fiole de poison".into() } else { format!("{} fioles de poison", self.fioles) }); }
             if self.maisonnee.vivres > 0 { v.push(format!("{} repas d'avance", self.maisonnee.vivres)); }
             if w.prix_de_sa_tete(q) > 0 { v.push(format!("Ta tête vaut {}", pieces(w.prix_de_sa_tete(q)))); }

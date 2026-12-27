@@ -255,7 +255,8 @@ impl<'a> Plume<'a> {
         if q.balafres[1] { etat.push("a une cicatrice en travers du torse".into()); }
         if q.mort.is_none() {
             if w.tremblement(p) > 0 { etat.push("a la main qui tremble".into()); }
-            if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
+            if let Some(k) = w.captif(p).filter(|k| k.mine) { etat.push(format!("creuse, enchaîné{e}, au fond de la mine {}, depuis {}", self.texte(&format!("{{dl:{}}}", k.lieu), true), an(w.evts[k.evt].date))); }
+            else if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
             if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
             if let Some(c) = w.compagnie_de(p) {
                 let e = c.gens.iter().find(|g| g.0 == p).unwrap().1;
@@ -283,6 +284,11 @@ impl<'a> Plume<'a> {
         for (nom, ami) in [("Amis", true), ("Rivaux", false)] {
             let v: Vec<String> = q.liens.iter().filter(|k| k.ami == ami).map(|k| self.p(k.avec)).collect();
             if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
+        }
+        for (nom, sien) in [("A juré de retrouver", true), ("Cherché{e} par", false)] {
+            let v: Vec<String> = w.ennemis.iter().filter(|k| p == if sien { k.qui } else { k.cible })
+                .map(|k| format!("{} ({}) : {}", self.p(if sien { k.cible } else { k.qui }), match k.retours { 0 => "pas encore revu".into(), 1 => "une rencontre".into(), n => format!("{n} rencontres") }, self.lien_evt(k.evt))).collect();
+            if !v.is_empty() { let _ = writeln!(o, "- {} : {}", nom.replace("{e}", e), v.join(", ")); }
         }
         for (nom, sien) in [("A appris auprès de", false), ("A formé", true)] {
             let v: Vec<String> = w.ecoles.iter().filter(|k| p == if sien { k.maitre } else { k.eleve }).map(|k| format!("{} ({}, {}{})", self.p(if sien { k.eleve } else { k.maitre }), k.quoi.nom(), an(k.depuis), if k.fache { ", fâchés" } else { "" })).collect();
@@ -327,7 +333,8 @@ impl<'a> Plume<'a> {
         let mut sec = vec![];
         if q.pere_reel != q.pere { if let Some(x) = q.pere_reel { sec.push(format!("Son vrai père est {}.", self.p(x))); } }
         if q.don != Don::Aucun { sec.push(format!("Porte le don. Il lui a déjà pris {} an{} de vie. Raison : {}/100.", q.usure, if q.usure > 1 { "s" } else { "" }, q.raison)); }
-        else if q.genes > 0 && q.maison.is_some() { sec.push("Le don dort dans son sang.".into()); }
+        match w.eclats_de(p) { 0 => {} 1 => sec.push("Garde un éclat de verre noir dans un chiffon.".into()), n => sec.push(format!("Garde {n} éclats de verre noir dans un chiffon.")) }
+        if q.don == Don::Aucun && q.genes > 0 && q.maison.is_some() { sec.push("Le don dort dans son sang.".into()); }
         if let Some(a) = q.amour { sec.push(format!("Aime {}.", self.p(a))); }
         for r in w.rumeurs.iter().filter(|r| r.vraie) {
             if let Sujet::Meurtre { tueur, victime } = r.sujet { if tueur == p { sec.push(format!("A fait tuer ou tué {}.", self.p(victime))); } }
@@ -391,7 +398,7 @@ impl<'a> Plume<'a> {
     fn page_maison_txt(&self, m: Mid) -> String {
         let w = self.w;
         let q = &w.maisons[m];
-        let mut o = format!("---\ntype: maison\nfondée: {}\nactive: {}\n---\n# Maison {}\n\n*« {} »*\n\n", an(q.fondee), q.eteinte.is_none(), w.nom_maison(m), q.devise);
+        let mut o = format!("---\ntype: maison\nfondée: {}\nactive: {}\n---\n# Maison {}\n\n*« {} »*\n\nElle porte {}.\n\n", an(q.fondee), q.eteinte.is_none(), w.nom_maison(m), q.devise, q.blason.dit());
         match q.eteinte {
             Some(d) => { let _ = writeln!(o, "Éteinte en {}.\n", an(d)); }
             None => {
@@ -441,7 +448,7 @@ impl<'a> Plume<'a> {
         let q = &w.lieux[l];
         let mut o = format!("---\ntype: lieu\nterrain: {:?}\nhabitants: {}\n---\n# {}\n\n", q.terrain, q.peuple, q.nom);
         let _ = writeln!(o, "Terre des {}. {} habitants, {} mesures de blé en réserve.{}{}\n", self.texte(&format!("{{m:{}}}", q.proprietaire), true), q.peuple, q.grenier,
-            if q.mine { " On y creuse l'or." } else { "" }, if q.colere > 50 { " La colère gronde." } else { "" });
+            if q.mine { match w.forcats(l).len() { 0 => " On y creuse l'or.".into(), 1 => " On y creuse l'or, un forçat au fond.".into(), n => format!(" On y creuse l'or, {n} forçats au fond.") } } else { String::new() }, if q.colere > 50 { " La colère gronde." } else { "" });
         if let Some(k) = w.port(l) {
             let bord = |k: Option<usize>, autre: &str| k.and_then(|k| w.fleuve.get(k)).map_or(autre.to_string(), |&v| format!("[[{}]]", w.lieux[v].nom));
             let _ = writeln!(o, "Au bord du fleuve, entre {} et {}.{}{}\n", bord(k.checked_sub(1), "les montagnes"), bord(Some(k + 1), "la mer"),
@@ -459,6 +466,10 @@ impl<'a> Plume<'a> {
             let (n, r) = r;
             let vers = if r.entre.0 == l { r.entre.1 } else { r.entre.0 };
             let _ = writeln!(o, "À l'écart de la route {} : {} ({}).{}\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_ruine(n), true), self.lien_evt(r.evt), match r.vide { Some((d, _)) => format!(" On l'a vidé en {}.", an(d)), None => String::new() });
+        }
+        for (n, f) in w.friches.iter().enumerate().filter(|(_, f)| f.entre.0 == l || f.entre.1 == l) {
+            let vers = if f.entre.0 == l { f.entre.1 } else { f.entre.0 };
+            let _ = writeln!(o, "Sur la route {} : {} ({}). Rien n'y pousse.\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_friche(n), true), self.lien_evt(f.evt));
         }
         if let Some(e) = q.hameau.as_ref().and_then(|h| h.desert) { let _ = writeln!(o, "Il n'y a plus personne, depuis {}.\n", an(w.evts[e].date)); }
         if !q.ouvrages.is_empty() { let _ = writeln!(o, "On y voit {}.\n", q.ouvrages.iter().map(|&i| crate::sim::projets::OUVRAGES[i].0).collect::<Vec<_>>().join(", ")); }
@@ -497,6 +508,15 @@ impl<'a> Plume<'a> {
                 Genre::Age => 22,
                 Genre::Betes => 26,
                 Genre::Fleuve => 24,
+                Genre::Ennemi => 42,
+                Genre::Mine => 36,
+                Genre::Jeu => 30,
+                Genre::Mer => 42,
+                Genre::Guilde => 36,
+                Genre::Siege => 48,
+                Genre::Foire => 14,
+                Genre::Enfance => 12,
+                Genre::Friche => 30,
                 Genre::Ruine => 32,
                 Genre::Relique => 36,
                 Genre::Compagnie => 30,

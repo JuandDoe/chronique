@@ -69,6 +69,12 @@ Les procès des autres se jouent au même endroit : parle pour quelqu'un, ou con
 
 Un parent de ta victime peut mettre des années à se préparer, puis se présenter devant toi. Quelqu'un que tu as sauvé peut refaire la route pour te remercier. Des brigands, de vrais habitants des villages voisins, viennent prendre des bourses, la tienne ou celle des autres : paie, bats-toi, ou défends quelqu'un qui s'en souviendra.
 
+## L'ennemi juré
+
+Celui que tu couches dans la boue se relève parfois en jurant quelque chose. Il s'entraîne, et un an ou deux plus tard il revient, mieux armé, avec du monde. À terre, il te prend ta lame et ta bourse ; à terre, c'est lui qui recommencera. `P` te fait plier le genou : il prend tout, on te dira lâche, et cela suffit parfois.
+
+On peut le tuer. On peut aussi le panser après l'avoir battu, ou aller lui tendre la main chez lui, une fois par mois. Plus vous vous êtes battus, plus il hésite à la refuser, et celui qui la prend te suivra pour rien.
+
 ## La route
 
 Marche jusqu'au bout d'un chemin pour partir vers le village voisin. Entre les deux, il y a une route à traverser à pied : des voyageurs, des brigands en embuscade, parfois un blessé que tu peux sauver ou laisser. Fuir ne suffit pas toujours, car celui qui te court après te suit. Un compagnon à terre que tu abandonnes s'en souvient, s'il survit.
@@ -80,6 +86,40 @@ Il descend des montagnes à la mer, de village en village. Entre chez le passeur
 Des seigneurs tendent une chaîne en travers de l'eau et font payer. De nuit, on peut se glisser dessous, mieux à deux qu'à six ; pris, tu paies quatre fois, ou ta tête est mise à prix. Là où des brigands tiennent la route, ils tirent aussi les barques vers la berge. Si tu tiens un village au bord de l'eau, tends ta propre chaîne : elle rapporte, et tes voisins t'en voudront.
 
 À la fonte et aux pluies d'automne, le fleuve peut monter dans les rues. Une barque se retourne alors facilement, et tes ballots coulent. Quand quelqu'un crie du côté des planches, tu as quelques heures pour plonger. Personne ne t'y oblige.
+
+## Les chandelles
+
+Dans un ou deux villages du royaume, quelqu'un vend des chandelles et s'en sort trop bien. Si tu as volé, si l'on cherche ta tête ou si l'on t'aime bien, on te montre la seconde porte.
+
+- **Racheter** : une lame volée s'y vend, moins cher, mais sans question.
+- **Une besogne** : une bourse à vider, quelqu'un à coucher. On te paie quand c'est fait.
+- **Un nom** : tu paies, et quelqu'un d'autre se salit les mains. Il dit parfois de la part de qui.
+- **Un coup à plusieurs** : le coffre d'un manoir, la charrette de l'impôt, ou un ami à sortir du cachot.
+
+Quelqu'un peut vous avoir vendus à l'intendant. Toi aussi, tu peux le faire : au manoir, on paie pour savoir quelle nuit. La guilde recompte toujours ceux qui savaient.
+
+## Les sièges
+
+Une guerre qui tourne mal finit devant une porte : des pieux autour du manoir, des tentes dans le pré. Le siège dure des mois, jusqu'à ce que quelqu'un entre, se rende ou gèle.
+
+- **Dans les tentes**, on propose ses bras : des échelles à l'aube, un bélier à bâtir en une journée, une galerie à creuser sous le mur au risque d'y rester, ou siffler la nuit sous la petite porte des cuisines, au cas où quelqu'un dedans aurait un compte à régler. On peut aussi attendre qu'ils aient faim.
+- **Au manoir**, « monter sur les murs » : tenir avec eux, vider un ballot de grain dans leur cuisine, sortir de nuit brûler le bélier. Ou tirer soi-même le verrou, contre de l'or, et passer pour un parjure le reste de sa vie.
+- **L'assaut** se joue : tant que le mur tient, ce sont des pierres et des flèches ; ensuite, il y a un trou, et tout le monde y court. Deux assauts repoussés, et l'on plie les tentes.
+
+## Les foires
+
+Une fois l'an, à l'automne, un village tient sa foire. Elle dure une journée. On la crie le mois d'avant, et tout le monde vient : ceux qui t'aiment, et ceux qui t'ont juré quelque chose, même de très loin.
+
+- **La sciure** : trois adversaires, du moins fort au plus fort, deux chutes chacun. Regarde comment il se tient avant de bouger ; les malins mentent aussi avec les épaules.
+- **La course**, si tu as un cheval : quatre morceaux de piste, un souffle à ménager, et une botte à placer si personne ne regarde.
+- **Les étals** : une thériaque qui guérit, une cotte à moitié prix, quelque chose de joli à offrir. Pas tout, pas tous les ans.
+- **Les bourses** : la leur, avec un couteau dans la manche. La tienne, quand on te bouscule.
+
+## Les voiles
+
+Certains étés, une corne sonne au bord du fleuve. Le bateau met moins d'une minute à toucher le quai. Tu peux rassembler ceux qui tiennent debout, dire au village de payer, filer dans les bois ou leur faire signe. Une chaîne en travers du fleuve les arrête une fois sur deux, pour toi et pour tous ceux d'amont.
+
+Si tu tombes sur les planches, ils t'emmèneront peut-être. Si tu te bats avec eux, il y a un banc de nage pour toi, et une corde pour toi partout ailleurs.
 
 ## Sous les toits
 
@@ -98,6 +138,20 @@ Tu peux aussi prêter, à un voisin sans le sou ou à une maison ruinée. Récla
 ## Hors la loi
 
 `K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
+
+## La mine
+
+Un long crime ne se purge pas au cachot. On te rive un fer à la cheville, et tu creuses l'or d'un autre, un mois par jour. Étaye la galerie, ou elle finira par tomber : quand quelqu'un frappe sous les pierres, tu creuses avec les mains ou tu recules, et on s'en souviendra. Ce qui brille peut finir dans ta botte.
+
+Parle bas aux autres, un par un. Certains te vendront pour une double ration. Quand vous êtes assez, donne le signal, et montez.
+
+On descend aussi de son plein gré, pour la paye, ou pour glisser une lime à quelqu'un.
+
+## Les dés
+
+À la taverne, on joue ce qu'on a : des pièces, puis un cheval, puis une maison. Les autres aussi. L'atelier vend sous le comptoir des dés qui tombent bien ; chaque coup de plus, on te regarde un peu mieux les mains. Certains trichent aussi. Écoute rouler leurs dés, et ouvre-les au couteau si tu es sûr de toi.
+
+Au bras de fer, regarde son visage plutôt que son bras.
 
 ## La foi
 
@@ -136,6 +190,15 @@ Parle aux gens. Ils te confient des lettres, des vengeances et des noms de meurt
 ## Le don
 
 Quelques habitants du royaume le portent, et le cachent. Il brûle, referme les plaies, rend un bras perdu ou tue une terre, et chaque fois il prend des années de vie et un peu de raison. À bout, une nuit de folie peut emporter quelqu'un. Qui te voit faire le dira : on te craindra, et un dévot finira par te dénoncer. Tu peux chercher un mage pour qu'il te soigne ou t'apprenne à te tenir, le livrer au seigneur, ou naître avec le don en reprenant la vie d'un héritier.
+
+## Le verre
+
+Là où un mage a trop brûlé, l'herbe s'arrête et la route traverse un rond de verre noir. Tu peux le contourner.
+
+- **Ce qui s'y lève** : des bêtes blêmes, plus lentes que toi. Elles ne se fatiguent pas, et ne prennent pas peur.
+- **Ce qui brille** : des éclats, qu'on ramasse en passant dessus. Les marchands en donnent quatorze pièces, les mages ne discutent pas. Si tu as le don, un éclat dans ta poche paie à ta place, une fois.
+- **Ce que tu y laisses** : ta raison, une seconde après l'autre. D'abord on t'appelle, ensuite quelqu'un marche à côté de toi. Ensuite tu te réveilles ailleurs, et il te manque quelqu'un. Tes compagnons tiennent moins longtemps que toi.
+- **La refermer** : un mage debout sur le verre, dix ans de sa vie. Aucun éclat ne paie cela.
 
 ## La guerre
 
@@ -185,6 +248,15 @@ Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se batte
 
 Une maison à vendre s'achète, puis des champs qui paient à la moisson. Tu peux plaire à quelqu'un, l'épouser, avoir des enfants. La vieillesse finit par venir ; ton héritier garde le toit et les terres, et on attend ses dix-huit ans s'il le faut. `L` raconte chaque vie jouée : ses faits marquants, ce qui l'a finie, et ce qui en est né.
 
+## Tes enfants
+
+À partir de six ans, un enfant à toi se parle comme les autres. Une journée par mois et par enfant : lui montrer ton métier, lui donner un bâton et un poteau, lui raconter ce que tu as fait, l'envoyer aux champs des autres pour deux pièces, lui parler durement. Tout s'apprend, et tout se retient. Ton absence aussi.
+
+- **Le lit vide** : passé douze ans, celui qui t'en veut trop part une nuit. Il est dans un village voisin. Va t'asseoir à côté de lui ; ou prends-lui le bras, il s'en souviendra.
+- **Tout à un seul** : tu peux promettre ce que tu as à celui que tu préfères. C'est lui que tu joueras ensuite. Les autres étaient dans la pièce.
+- **La clé** : un héritier qui ne t'a rien pardonné la jette dans le puits, et la maison avec.
+- **Le coffre** : si tu hérites, un frère ou une sœur peut avoir compté sur la moitié. Partage, ou attends-toi à en entendre parler.
+
 ## Un hameau
 
 Au bord d'une route entre deux villages, soixante pièces suffisent pour planter un piquet. Tu poses chaque bâtiment où tu veux, tu y travailles avec `V`, et tes habitants avancent sans toi. Offre un toit à ceux que tu croises, ils viendront avec les leurs. Un champ demande deux paires de bras ; le grain en trop, la taverne et les ateliers remplissent la caisse, dont une part te revient à la moisson. Le hameau est un vrai lieu de la chronique : le seigneur voisin y prend l'impôt, la famine et les guerres y passent, on s'y marie, et sans palissade on le pille. Il reste à ton héritier.
@@ -198,6 +270,17 @@ Chez toi, tu peux cesser de payer l'impôt. Le seigneur prévient, puis envoie d
 Un village, ses gens, son impôt. Une maison en donne un au chevalier qui l'a servie et qu'elle estime, en vend un quand l'or lui manque : demande au manoir de son siège. Ou bien prends-le : avec deux compagnons au moins, appuie sur `N` au milieu d'un village qui n'est pas un siège. Plus il est en colère, plus on te suivra ; la maison enverra du monde pour le reprendre, comme pour un hameau qui ne paie plus.
 
 Chez toi, `N` ouvre tes affaires. Tu fixes l'impôt, et un tiers va à la maison, à moins de refuser. Tu nommes des gardes et tu peux les emmener. Tu juges ceux qu'on accuse, et les petites querelles : celui qui a tort a parfois une bourse. Si tu ne juges pas, on s'en passe, et on t'en veut. Quand le village n'en peut plus, quelqu'un vient te le dire. Baisse l'impôt, ou attends les fourches.
+
+## Ta maison
+
+Tu tiens un village et tu as soixante pièces. Dans ta grande salle, tu peux appeler un peintre.
+
+- **Fonder** : tu choisis un blason et une devise. Le village cesse d'appartenir à la maison qui te l'avait laissé, et elle s'en souviendra. Ton conjoint et tes enfants deviennent nobles avec toi. On te laisse un an de répit.
+- **Chez toi** : au manoir ou avec `N`, le coffre, l'impôt de tous tes villages, ceux que tu dois juger, tes enfants à marier. Tu peux donner une terre à quelqu'un de ta bande : il te versera une pièce sur trois, et ne sera plus à côté de toi quand on tirera les épées.
+- **Les pactes** : parle à un autre chef, ou attends qu'il vienne. Si l'on attaque ton allié, il viendra te le dire en personne. Tu as deux mois pour faire sonner la cloche. Ne rien répondre, c'est répondre non.
+- **La guerre** : soixante pièces au coffre, et une maison qui touche la tienne. Tu mènes les batailles si tu y vas, elles se livrent sans toi sinon. Un drap blanc arrête tout, si ceux d'en face en ont assez.
+- **Le Haut-Siège** : on peut lui faire la guerre d'où qu'on soit. Celui qui s'y assoit lève un impôt sur toutes les maisons ou annonce un tournoi, une fois par an.
+- **Après toi** : la maison va à son héritier, et tu continues avec lui. Si un cousin lui a volé la place, tu continues avec le cousin.
 
 ## Vieillir
 

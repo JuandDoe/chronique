@@ -87,10 +87,10 @@ impl Bulle {
         let mut camps = champ.camps.clone();
         camps[champ.mien].splice(0..0, siens.iter().copied());
         let s = self.sortie_vers(self.w.maisons[champ.maisons[0]].siege);
-        let b = self.plan.sorties[s].1;
+        let b = match (champ.motif, self.plan.quai) { (Motif::Voiles(_), Some((c, _))) => c, (Motif::Convoi(_), _) => (CENTRE.0 - 7, CENTRE.1 - 7), _ => self.plan.sorties[s].1 };
         let axe = ((CENTRE.0 - b.0).signum(), (CENTRE.1 - b.1).signum());
         for (k, &p) in camps[0].iter().enumerate() {
-            let (fond, file) = (6 + 2 * (k as i32 / 4), (k as i32 % 4) * 2 - 3);
+            let (fond, file) = (if matches!(champ.motif, Motif::Voiles(_) | Motif::Convoi(_)) { 1 } else { 6 } + 2 * (k as i32 / 4), (k as i32 % 4) * 2 - 3);
             self.placer_sur(p, (b.0 + axe.0 * fond + axe.1 * file, b.1 + axe.1 * fond + axe.0 * file));
             let i = self.indice(p).unwrap();
             self.cesser(i);
@@ -100,7 +100,7 @@ impl Bulle {
             c.degaine = true;
         }
         for (k, &p) in champ.camps[1].iter().enumerate() {
-            if self.indice(p).is_none() && matches!(champ.motif, Motif::Prise(_)) { self.placer_sur(p, (CENTRE.0 + k as i32 % 4 * 2 - 3, CENTRE.1 + 3 + k as i32 / 4 * 2)); }
+            if self.indice(p).is_none() && matches!(champ.motif, Motif::Prise(_) | Motif::Convoi(_) | Motif::Siege(_)) { self.placer_sur(p, (CENTRE.0 + k as i32 % 4 * 2 - 3, CENTRE.1 + 3 + k as i32 / 4 * 2)); }
             let Some(i) = self.indice(p) else { continue };
             self.cesser(i);
             let c = &mut self.corps[i];

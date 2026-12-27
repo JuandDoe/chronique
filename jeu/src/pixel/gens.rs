@@ -16,7 +16,7 @@ pub enum Membre { Corps, Tete, Bras(f32), Jambe(f32), Arme(usize), Bois(f32, boo
 pub struct Rayon { armes: [Handle<Mesh>; 6], cuir: Handle<Mesh>, mailles: Handle<Mesh>, bras: Handle<Mesh>, jambe: Handle<Mesh>, arc: Handle<Mesh>, arbalete: Handle<Mesh>, seau: Handle<Mesh>, ballots: Handle<Mesh> }
 
 /// Les couleurs des habits, un peu passées : le soleil d'ici est plus fort que celui du rendu simple.
-fn teinte(c: Color) -> Teinte { let s = c.to_srgba(); let g = 0.3 * s.red + 0.6 * s.green + 0.1 * s.blue; let k = |v: f32| (g + (v - g) * 0.74) * 0.80; [k(s.red), k(s.green), k(s.blue), 1.0] }
+pub fn teinte(c: Color) -> Teinte { let s = c.to_srgba(); let g = 0.3 * s.red + 0.6 * s.green + 0.1 * s.blue; let k = |v: f32| (g + (v - g) * 0.74) * 0.80; [k(s.red), k(s.green), k(s.blue), 1.0] }
 
 struct Mise { habit: Teinte, peau: Teinte, poil: Teinte, metier: Metier, femme: bool, noble: bool, garde: bool, robe: bool, pelerin: bool, barbe: bool, balafre: bool, ans: i32, canne: bool, vielle: bool, echarpe: Option<Teinte> }
 
@@ -281,6 +281,8 @@ pub fn lacher(mut c: Commands, p: Res<Partie>, a: Res<Atelier>, r: Res<Rayon>, m
     let mut neuves = vec![];
     for (e, k) in &fauves { if let Some(b) = p.b.betes.iter().find(|b| b.id == k.id) { neuves.push((e, match b.espece {
         Espece::Loup => (rvb(0x5f616b), rvb(0x35363f), 1.25, 0.72, 0.27, false), Espece::Ours => (rvb(0x4d3322), rvb(0x33201a), 1.9, 0.95, 0.58, false), Espece::Cerf => (rvb(0x8a5a34), rvb(0x5a3a22), 1.5, 1.05, 0.30, true),
+        // Trop maigre et trop haute sur pattes, couleur d'os.
+        Espece::Bleme => (rvb(0xc0d3da), rvb(0x8eadc4), 1.7, 1.05, 0.20, false),
     }, b.espece == Espece::Cerf && b.id % 2 == 0, false)); } }
     for (e, k) in &betail {
         let q = &p.b.w.animaux[k.animal];
@@ -294,10 +296,16 @@ pub fn lacher(mut c: Commands, p: Res<Partie>, a: Res<Atelier>, r: Res<Rayon>, m
         quadrupede([&mut corps, &mut x, &mut y], poil, crin, l, h, gros, cheval);
         if selle { corps.boule(Vec3::new(0.0, h + gros * 0.45, -0.05), Vec3::new(gros * 1.02, gros * 0.72, 0.42), rvb(0x872f24)); corps.boule(Vec3::new(0.0, h + gros * 0.75, -0.05), Vec3::new(gros * 0.62, gros * 0.50, 0.32), rvb(0x4d3122)); }
         if ramure { for s in [-1.0, 1.0] { for (a, b, e) in [(0.18, 0.20, 0.45), (0.34, 0.48, 0.40), (0.24, 0.62, 0.35)] { corps.boite(Vec3::new(s * a, h + 1.2 + b, l * 0.55), Vec3::new(0.07, e, 0.07), rvb(0xe0c58a)); } } }
+        // Les blêmes n'ont pas d'ombre.
+        let bleme = fauves.get(de).is_ok_and(|(_, k)| p.b.betes.iter().any(|b| b.id == k.id && b.espece == Espece::Bleme));
         c.spawn((Pantin { de, pas: 0.0, ici: Vec2::ZERO }, Transform::default(), Visibility::Hidden)).with_children(|c| {
-            c.spawn((Membre::Corps, Mesh3d(mailles.add(corps.maille())), MeshMaterial3d(a.gens.clone()), Transform::default()));
+            let mut tronc = c.spawn((Membre::Corps, Mesh3d(mailles.add(corps.maille())), MeshMaterial3d(a.gens.clone()), Transform::default()));
+            if bleme { tronc.insert(NotShadowCaster); }
             if la_mule.contains(&de) { c.spawn((Membre::Ballots, Mesh3d(r.ballots.clone()), MeshMaterial3d(a.gens.clone()), Transform::default(), Visibility::Hidden)); }
-            for (g, s) in [(x, 1.0), (y, -1.0)] { c.spawn((Membre::Jambe(s), Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.gens.clone()), Transform::from_xyz(0.0, h, 0.0))); }
+            for (g, s) in [(x, 1.0), (y, -1.0)] {
+                let mut patte = c.spawn((Membre::Jambe(s), Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.gens.clone()), Transform::from_xyz(0.0, h, 0.0)));
+                if bleme { patte.insert(NotShadowCaster); }
+            }
         });
     }
 }

@@ -81,8 +81,10 @@ impl Monde {
     pub(super) fn impots(&mut self) {
         for l in 0..self.lieux.len() {
             if self.lieux[l].mine {
-                self.lieux[l].or += 14;
-                self.or_frappe += 14;
+                // Chaque forçat en remonte un peu plus.
+                let n = 14 + self.forcats(l).len().min(6) as i64;
+                self.lieux[l].or += n;
+                self.or_frappe += n;
             }
             let m = self.lieux[l].proprietaire;
             // Celui qui ne paie plus n'a plus à se plaindre des impôts.
@@ -91,7 +93,7 @@ impl Monde {
             let Some(d) = self.decideur(m) else { continue };
             // Un domaine trop vaste se gouverne mal.
             let eloignement = (self.terres(m).iter().filter(|&&l| self.lieux[l].hameau.is_none()).count() as i32 - 7).max(0) * 4;
-            let taux = 10 + self.personnes[d].traits.avidite / 7;
+            let taux = self.maisons[m].taux.unwrap_or(if self.joue(d) { seigneurie::JUSTE } else { 10 + self.personnes[d].traits.avidite / 7 });
             self.payer(Bourse::Lieu(l), Bourse::Maison(m), self.lieux[l].or * taux as i64 / 100);
             let x = &mut self.lieux[l];
             x.colere = (x.colere + (taux - 17) * 3 - 6 + eloignement).clamp(0, 150);
@@ -155,6 +157,12 @@ impl Monde {
                 &[(Role::Acteur, q), (Role::Evoque, d), (Role::Evoque, dv)], &causes);
             self.ceder(l, v, e);
             self.retenir(d, dv, -58, e, format!("la perte {}", dl(l)));
+        } else if self.joue(d) {
+            // On ne pend personne au nom du joueur sans le lui demander.
+            self.lieux[l].colere = 55;
+            let t = self.dire("doleances", Scene { a: Some(q), b: Some(d), l: Some(l), ..Default::default() });
+            let e = self.evt(Genre::Revolte, l, 38, format!("On gronde {}", al(l)), t, &[(Role::Acteur, q), (Role::Evoque, d)], &causes);
+            self.lier_maison(e, m);
         } else { self.ecraser(l, q, d, causes); }
     }
 
@@ -187,7 +195,7 @@ impl Monde {
         sol as i32 + chev + (self.maisons[m].or / 12) as i32
     }
 
-    fn voisines(&self, m: Mid, n: Mid) -> bool {
+    pub(super) fn voisines(&self, m: Mid, n: Mid) -> bool {
         self.lieux.iter().any(|l| l.proprietaire == m && l.voisins.iter().any(|&v| self.lieux[v].proprietaire == n))
     }
 
@@ -207,7 +215,7 @@ impl Monde {
         for m in 0..self.maisons.len() {
             if !self.active(m) || self.en_guerre(m) || self.maisons[m].lasse_jusqua > self.date { continue; }
             let Some(d) = self.decideur(m) else { continue };
-            if !self.adulte(d) { continue; }
+            if !self.adulte(d) || self.joue(d) { continue; }
             if !self.projet_de_guerre(m, d) { self.projet_de_pacte(m, d); }
         }
     }
@@ -260,11 +268,7 @@ impl Monde {
                 enjeu = Some(Enjeu::Trone);
             }
             if self.pacte(m, n).is_some() { s -= 30 + t.honneur / 2; }
-            if enjeu.is_none() {
-                let mut f: Vec<Lid> = self.terres(n).into_iter().filter(|&l| l != self.maisons[n].siege).collect();
-                f.sort_by_key(|&l| (-(self.lieux[l].voisins.iter().filter(|&&v| self.lieux[v].proprietaire == m).count() as i32), -self.lieux[l].fertilite, l));
-                enjeu = f.first().map(|&l| Enjeu::Terre(l));
-            }
+            if enjeu.is_none() { enjeu = self.terre_convoitee(m, n).map(Enjeu::Terre); }
             let Some(enjeu) = enjeu else { continue };
             if raisons.is_empty() { raisons.push(String::new()); }
             if meilleur.as_ref().is_none_or(|b| s > b.0) { meilleur = Some((s, n, causes, raisons.join(" ; "), enjeu)); }
@@ -296,21 +300,14 @@ impl Monde {
                 if att.contains(&a) || def.contains(&a) || self.en_guerre(a) || a == autre { continue; }
                 let (Some(da), Some(dc)) = (self.decideur(a), self.decideur(chef)) else { continue };
                 let v = self.opinion(da, dc) + self.personnes[da].traits.honneur / 2 + self.alea.i32(-15, 25) - if camp == 0 { 12 } else { 0 };
-                if v > 32 {
+                // Le joueur n'est pas derrière sa porte à attendre : il faut aller le lui dire.
+                if self.joue(da) {
+                    if camp == 0 { continue; }
+                    self.appels.push(Appel { guerre: self.guerres.len(), evt: e, par: chef, allie: a, quand: self.date + 2 });
+                    self.aller_trouver(dc, Affaire::Appel, e);
+                } else if v > 32 {
                     if camp == 0 { att.push(a) } else { def.push(a) }
-                } else if camp == 1 {
-                    let i = self.pactes.iter().position(|p| !p.rompu && (p.a == a && p.b == chef || p.a == chef && p.b == a)).unwrap();
-                    self.pactes[i].rompu = true;
-                    let pe = self.pactes[i].evt;
-                    let s = self.maisons[a].siege;
-                    let mut cs = vec![e, pe];
-                    cs.extend(self.pire_contre(da, dc).map(|s| s.evt));
-                    let txt = self.dire("sans_reponse", Scene { a: Some(da), b: Some(dc), ..Default::default() });
-                    let t = self.evt(Genre::Trahison, s, 54, format!("Les {} ne viennent pas", tm(a)), txt, &[(Role::Acteur, da), (Role::Victime, dc)], &cs);
-                    self.reputer(da, Renom::Parjure, 30, t);
-                    self.reputer(da, Renom::Lache, 45, t);
-                    for p in self.membres(chef) { if self.adulte(p) { self.retenir(p, da, -56, t, "un appel resté sans réponse".into()); } }
-                }
+                } else if camp == 1 { self.laisser_sans_reponse(Appel { guerre: self.guerres.len(), evt: e, par: chef, allie: a, quand: self.date }); }
             }
         }
         // Contre le trône, les mécontents se comptent.
@@ -319,7 +316,7 @@ impl Monde {
             for x in 0..self.maisons.len() {
                 if !self.active(x) || att.contains(&x) || def.contains(&x) || self.en_guerre(x) || self.maisons[x].lasse_jusqua > self.date { continue; }
                 let Some(dx) = self.decideur(x) else { continue };
-                if self.adulte(dx) && self.opinion(dx, c) < -28 && self.opinion(dx, d) > -30 && self.alea.pct(60) {
+                if self.adulte(dx) && !self.joue(dx) && self.opinion(dx, c) < -28 && self.opinion(dx, d) > -30 && self.alea.pct(60) {
                     if let Some(g) = self.pire_contre(dx, c) { if !self.evts[e].causes.contains(&g.evt) && g.evt < e { self.evts[e].causes.push(g.evt); } }
                     att.push(x);
                     ligue.push(x);
@@ -349,14 +346,10 @@ impl Monde {
             if s > 4 { cand.push((s, n)); }
         }
         let Some(&(_, n)) = cand.iter().max() else { return };
-        let c = self.decideur(n).unwrap();
-        let l = self.maisons[m].siege;
+        // On ne signe pas à la place du joueur : on vient lui en parler.
+        if self.decideur(n).is_some_and(|c| self.joue(c)) { return self.aller_trouver(d, Affaire::Pacte, 0); }
         let ennemi = fort.filter(|&f| f != n).map(|f| format!(" Chacun pense aux {} sans les nommer.", tm(f))).unwrap_or_default();
-        let mut causes: Vec<Eid> = self.personnes[d].souvenirs.iter().filter(|s| s.cible == c && s.poids > 20).map(|s| s.evt).collect();
-        causes.truncate(1);
-        let txt = self.dire("pacte", Scene { a: Some(d), b: Some(c), ..Default::default() });
-        let e = self.evt(Genre::Alliance, l, 30, format!("Pacte des {} et des {}", tm(m), tm(n)), format!("{txt}{ennemi}"), &[(Role::Acteur, d), (Role::Acteur, c)], &causes);
-        self.pactes.push(Pacte { a: m, b: n, evt: e, rompu: false });
+        self.jurer_un_pacte(m, n, ennemi);
     }
 
     // ---------- Guerre ----------
@@ -460,6 +453,7 @@ impl Monde {
         let roi = [chef_g, chef_p].iter().any(|&x| self.rang(x) == 4);
         let e = self.evt(Genre::Bataille, l, 50 + if roi { 6 } else { 0 } + if ma.is_some() || md.is_some() { 10 } else { 0 }, format!("Bataille {}", dl(l)), txt, &ac, &causes);
         self.evts[e].texte.push_str(&format!(" *({nom})*"));
+        for (q, _) in [ma, md].into_iter().flatten() { self.bruler_la_terre(q, l, 30, e); }
         for &m in att.iter().chain(&def) { self.lier_maison(e, m); }
         // Perdre n'est pas une honte. Fuir, si.
         if let Some(x) = mg { self.reputer(x, Renom::Brave, 25, e); }
@@ -498,7 +492,7 @@ impl Monde {
             let (chef, ennemi) = (chefs[camp], chefs[1 - camp]);
             for &a in camps[camp].iter().skip(1) {
                 if self.guerres[g].traitres.contains(&a) { continue; }
-                let Some(x) = self.decideur(a) else { continue };
+                let Some(x) = self.decideur(a).filter(|&x| !self.joue(x)) else { continue };
                 let t = self.personnes[x].traits;
                 let tente = -self.opinion(x, chef) + t.avidite / 3 + t.ruse / 4 - t.honneur * 2 / 3 + self.alea.i32(0, 55);
                 if traitre.is_none() && tente > 38 { traitre = Some(Traitre { maison: a, qui: x, chef, ennemi, camp }); }
@@ -582,7 +576,7 @@ impl Monde {
         self.lieux[l].colere += 12;
     }
 
-    fn paix(&mut self, g: usize) {
+    pub(super) fn paix(&mut self, g: usize) {
         self.guerres[g].finie = true;
         let w = &self.guerres[g];
         let (a, d, enjeu, score, nom) = (w.attaque[0], w.defense[0], w.enjeu, w.score, w.nom.clone());

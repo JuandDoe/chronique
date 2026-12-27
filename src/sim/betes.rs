@@ -8,9 +8,9 @@ const RENOMMEE: i32 = 2;
 pub(crate) const HURE: i64 = 25;
 
 impl Espece {
-    pub fn nom(self) -> &'static str { match self { Espece::Loup => "loup", Espece::Ours => "ours", Espece::Cerf => "cerf" } }
+    pub fn nom(self) -> &'static str { match self { Espece::Loup => "loup", Espece::Ours => "ours", Espece::Cerf => "cerf", Espece::Bleme => "blême" } }
     /// Ce qu'une bête de plus ajoute à la meute.
-    fn force(self) -> i32 { match self { Espece::Loup => 9, Espece::Ours => 45, Espece::Cerf => 0 } }
+    fn force(self) -> i32 { match self { Espece::Loup => 9, Espece::Ours => 45, Espece::Cerf | Espece::Bleme => 0 } }
 }
 
 impl Monde {
@@ -91,6 +91,14 @@ impl Monde {
 
     /// v meurt sous les crocs. À force, la bête gagne un nom.
     pub(crate) fn tuer_par_une_bete(&mut self, v: Pid, espece: Espece, id: Option<usize>, l: Lid) -> Eid {
+        if espece == Espece::Bleme {
+            let causes: Vec<Eid> = self.friches.iter().find(|f| f.entre.0 == l || f.entre.1 == l).map(|f| f.evt).into_iter().collect();
+            let t = self.dire("bleme_tue", Scene { a: Some(v), l: Some(l), ..Default::default() });
+            let e = self.evt(Genre::Mort, l, [12, 14, 26, 44, 50][self.rang(v) as usize], format!("Une bête blême tue {}", tp(v)), t, &[(Role::Victime, v)], &causes);
+            let cs = self.accorder(v, "tué par une bête blême");
+            self.mourir(v, cs, e);
+            return e;
+        }
         let m = id.and_then(|i| self.meute(i)).cloned();
         let causes: Vec<Eid> = m.as_ref().and_then(|m| m.evt).into_iter().collect();
         let nom = m.as_ref().map_or(match espece { Espece::Loup => "les loups", _ => "un ours" }.into(), |m| self.nom_de_meute(m));
