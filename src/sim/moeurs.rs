@@ -76,6 +76,8 @@ impl Monde {
         let mut causes: Vec<Eid> = p.traces.iter().map(|t| t.0).collect();
         // Rien de neuf ne l'a chassé : il s'est perdu, depuis ce qui l'avait fait naître.
         if causes.is_empty() { causes.extend(p.evt); }
+        // Une vieille habitude dont personne ne sait plus l'origine s'en va sans qu'on l'écrive.
+        if causes.is_empty() { let p = &mut self.lieux[l].moeurs[u as usize]; (p.tenu, p.evt) = (neuf, None); return; }
         let t = self.dire(u.cle(neuf), Scene { l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Coutume, l, if neuf == 0 { 14 } else { 26 }, u.titre(neuf, &al(l)), t, &[], &causes);
         let p = &mut self.lieux[l].moeurs[u as usize];
@@ -83,15 +85,16 @@ impl Monde {
         p.traces.clear();
     }
 
-    /// Une fois l'an, chaque village déteint un peu sur ses voisins, et le reste s'use.
+    /// Une fois l'an, chaque village déteint un peu sur ses voisins. Ce que personne ne nourrit s'use, bien plus lentement.
     fn deteindre(&mut self) {
+        let use_ = self.date.div_euclid(12) % 4 == 0;
         let avant: Vec<[i32; 5]> = self.lieux.iter().map(|x| [0, 1, 2, 3, 4].map(|k| x.moeurs[k].tenu)).collect();
         for l in 0..self.lieux.len() {
             if self.lieux[l].hameau.is_some() { continue; }
             for u in Usance::TOUTES {
                 let autour: i32 = self.lieux[l].voisins.iter().map(|&v| avant[v][u as usize]).sum();
                 let p = &mut self.lieux[l].moeurs[u as usize];
-                p.pente = (p.pente - p.pente.signum() + autour.signum()).clamp(-100, 100);
+                p.pente = (p.pente - if use_ { p.pente.signum() } else { 0 } + autour.signum()).clamp(-100, 100);
                 self.changer_d_usage(l, u);
             }
         }

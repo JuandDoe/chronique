@@ -237,7 +237,7 @@ fn on_boite_on_rampe_on_guerit() {
 /// Une vengeance vient de la chronique, met des mois à venir, et se joue devant le joueur : jamais dans son dos.
 #[test]
 fn le_passe_revient_en_personne() {
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=60).map(|g| std::thread::spawn(move || {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -444,7 +444,7 @@ fn toute_route_mene_au_bout() {
 #[test]
 fn on_est_poursuivi_et_les_blessures_restent() {
     let (mut poursuites, mut retrouves) = (0, 0);
-    for g in 1..=12 {
+    for g in 1..=40 {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);

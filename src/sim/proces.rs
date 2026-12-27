@@ -205,7 +205,7 @@ impl Monde {
             return;
         }
         let corde = self.seuil_de_la_corde(a.lieu);
-        if s < corde && self.payer_le_sang(&a, causes.clone()) { return; }
+        if s < 5 && self.payer_le_sang(&a, causes.clone()) { return; }
         if self.coutume(a.lieu, Usance::Sang) < 0 && s < corde { causes.extend(self.origine_de_la_coutume(a.lieu, Usance::Sang)); }
         self.rendre_la_sentence(&a, j, if s < corde { Verdict::Mort } else if s < 5 { Verdict::Exil } else { Verdict::Grace }, causes);
     }
