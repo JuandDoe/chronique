@@ -12,7 +12,7 @@ impl Bulle {
         if let Some(b) = &self.bataille {
             use crate::sim::Motif;
             let l = b.champ.lieu;
-            let t = match b.champ.motif { Motif::Guerre(_) => format!("Bataille {}", crate::sim::dl(l)), Motif::Emeute(_) => format!("Émeute {}", crate::sim::al(l)), _ => format!("Assaut contre {}", crate::sim::tl(l)) };
+            let t = match b.champ.motif { Motif::Guerre(_) => format!("Bataille {}", crate::sim::dl(l)), Motif::Emeute(_) => format!("Émeute {}", crate::sim::al(l)), Motif::Voiles(_) => format!("Le quai {}", crate::sim::dl(l)), _ => format!("Assaut contre {}", crate::sim::tl(l)) };
             return Plume::new(&self.w).texte(&t, false);
         }
         match self.route { None => self.w.lieux[self.lieu].nom.clone(), Some((_, vers)) => Plume::new(&self.w).texte(&format!("Route {}", crate::sim::dl(vers)), false) }

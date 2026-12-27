@@ -133,6 +133,14 @@ impl Bulle {
         }
         let gagne = vainqueur == champ.mien;
         self.noter(if gagne { "Ils lâchent. D'abord un, puis tous. Le champ est à vous.".into() } else { "La ligne casse. Chacun pour soi.".into() });
+        if let Motif::Voiles(chef) = champ.motif {
+            // Ils ne s'attardent pas, et ne repartent pas toujours sans nous.
+            if champ.mien == 1 && !gagne && la && self.a_terre(moi) && self.alea.pct(60) { if let Some(c) = self.w.releve(chef) { if self.etre_emporte(c) { return; } } }
+            if let Some(c) = self.w.releve(chef).filter(|_| champ.mien == 0 && gagne && la) { self.partager_le_butin(c, champ.evt); }
+            let w = &self.w;
+            self.corps.retain(|c| w.vivant(c.qui) && !(w.en_mer(c.qui) && c.sante.sonne == 0));
+            return;
+        }
         if !matches!(champ.motif, Motif::Guerre(_)) { self.remodeler(); return; }
         if !la { return; }
         let solde = self.w.payer(Bourse::Maison(champ.maisons[champ.mien]), Bourse::Personne(moi), if gagne { 14 } else { 5 });
@@ -173,6 +181,10 @@ impl Bulle {
     pub(super) fn etre_pris(&mut self) -> bool {
         let Some((v, mien, m)) = self.bataille.as_ref().and_then(|b| Some((b.fini?, b.champ.mien, b.champ.maisons[1 - b.champ.mien]))) else { return self.bataille.is_some() };
         if v == mien { self.noter("Tu rouvres les yeux. Des corbeaux, et vos bannières encore debout.".into()); return true; }
+        if matches!(self.coup_de_main(), Some(Motif::Voiles(_))) {
+            self.noter("Tu rouvres les yeux. De la fumée, des plumes d'oreiller partout, et une voile qui s'en va.".into());
+            return true;
+        }
         if matches!(self.coup_de_main(), Some(Motif::Emeute(_))) { self.noter("Tu rouvres les yeux dans un fossé. Le village fête quelque chose.".into()); return true; }
         if self.w.active(m) && self.w.decideur(m).is_some() && self.alea.pct(65) { self.etre_jete_au_cachot_de(m, None); } else { self.noter("Tu rouvres les yeux. On t'a laissé pour mort, et on a eu presque raison.".into()); }
         true

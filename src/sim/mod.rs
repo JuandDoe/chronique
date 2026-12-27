@@ -27,6 +27,7 @@ mod liens;
 mod magie;
 mod mercenaires;
 mod jeux;
+mod mer;
 mod mine;
 pub(crate) mod masques;
 pub(crate) mod peste;
@@ -172,6 +173,7 @@ impl Monde {
         self.vie_des_ennemis();
         self.vie_des_mines();
         self.vie_des_jeux();
+        self.vie_de_la_mer();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

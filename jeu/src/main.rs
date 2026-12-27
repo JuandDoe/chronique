@@ -6,6 +6,7 @@ mod carte;
 mod ciel;
 mod commandes;
 mod feu;
+mod mer;
 mod tir;
 mod panneaux;
 mod peinture;
@@ -155,9 +156,9 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
-        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, tir::preparer))
+        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, feu::preparer, mer::preparer, tir::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, animaux::amener, animaux::trotter, tir::voler,
+        .add_systems(Update, (choisir, souris, clavier, carte::ouvrir, planter, peupler, (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, tir::voler,
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, camera, eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour)
         .run();

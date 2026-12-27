@@ -94,6 +94,7 @@ impl Bulle {
         self.noter(t);
     }
 
+    pub(super) fn enlever_le_joueur(&mut self, par: Pid, bande: Vec<Pid>, evt: Eid) { self.etre_enleve(Defaite { par, bande, affaire: None, evt, commence: false }); }
     fn etre_enleve(&mut self, d: Defaite) {
         let chez = self.w.personnes[d.par].lieu;
         self.relever_les_siens();

@@ -326,7 +326,10 @@ impl Bulle {
         let d = ((dx * dx + dy * dy) as u32).isqrt().max(1) as i32;
         let pas = (5 * self.corps[i].sante.allure() / 100).max(1);
         let (nx, ny) = (x + dx * pas / d, y + dy * pas / d);
-        if self.plan.sol((nx.div_euclid(CASE), ny.div_euclid(CASE))).passe() { (self.corps[i].x, self.corps[i].y) = (nx, ny); }
+        let c = (nx.div_euclid(CASE), ny.div_euclid(CASE));
+        // Un coup reçu sur le seuil n'ouvre pas la porte.
+        let close = self.guide(self.corps[i].qui) && self.plan.dans(c).is_some_and(|b| self.plan.dans(self.case(i)) != Some(b) && !self.acces(b));
+        if self.plan.sol(c).passe() && !close { (self.corps[i].x, self.corps[i].y) = (nx, ny); }
     }
 
     /// On ne sort une arme que contre une arme, ou par haine. Le joueur se sert de ce qu'il a.

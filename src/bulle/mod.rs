@@ -29,6 +29,7 @@ pub mod hameau;
 pub mod mercenaires;
 pub mod metiers;
 mod jeux;
+mod mer;
 mod mine;
 pub mod partie;
 pub mod peste;
@@ -275,6 +276,7 @@ pub struct Bulle {
     noye: Option<fleuve::Noye>,
     /// Qui est tombé aujourd'hui, devant qui, et la dernière fois qu'on a tendu la main à son ennemi.
     chutes: Vec<(Pid, Pid, Eid)>,
+    voiles: Option<mer::Voiles>,
     tapis: Option<jeux::Tapis>,
     bras: Option<jeux::Bras>,
     des_plombes: bool,
@@ -369,6 +371,7 @@ impl Bulle {
             soirees: BTreeMap::new(),
             noye: None,
             chutes: vec![],
+            voiles: None,
             tapis: None,
             bras: None,
             des_plombes: false,
@@ -497,6 +500,7 @@ impl Bulle {
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
         self.voyager();
         self.subir_l_assaut();
+        self.guetter_les_voiles();
         self.se_reveiller();
         if self.captif.is_some() { self.garder_captif(); }
     }

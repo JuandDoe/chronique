@@ -8,7 +8,7 @@ const SOLDE: i64 = 2;
 const OISIF: i32 = 6;
 
 /// « une pièce », « 12 pièces »
-fn or(n: i64) -> String { if n == 1 { "une pièce".into() } else { format!("{n} pièces") } }
+pub(super) fn or(n: i64) -> String { if n == 1 { "une pièce".into() } else { format!("{n} pièces") } }
 
 impl Monde {
     pub fn contrat_de(&self, chef: Pid) -> Option<&Contrat> { self.contrats.iter().find(|c| c.chef == chef) }

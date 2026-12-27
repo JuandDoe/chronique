@@ -81,6 +81,12 @@ Des seigneurs tendent une chaîne en travers de l'eau et font payer. De nuit, on
 
 À la fonte et aux pluies d'automne, le fleuve peut monter dans les rues. Une barque se retourne alors facilement, et tes ballots coulent. Quand quelqu'un crie du côté des planches, tu as quelques heures pour plonger. Personne ne t'y oblige.
 
+## Les voiles
+
+Certains étés, une corne sonne au bord du fleuve. Le bateau met moins d'une minute à toucher le quai. Tu peux rassembler ceux qui tiennent debout, dire au village de payer, filer dans les bois ou leur faire signe. Une chaîne en travers du fleuve les arrête une fois sur deux, pour toi et pour tous ceux d'amont.
+
+Si tu tombes sur les planches, ils t'emmèneront peut-être. Si tu te bats avec eux, il y a un banc de nage pour toi, et une corde pour toi partout ailleurs.
+
 ## Sous les toits
 
 Le toit se lève sur la pièce où tu entres. À la taverne, on s'attable, on boit, et parfois on se bat. La nuit, les portes se ferment et les gens dorment : force-en une, va jusqu'au coffre, et prie pour que personne ne se réveille. Au cachot, il y a une grille, un geôlier, et une porte au bout de la salle.

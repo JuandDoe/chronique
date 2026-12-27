@@ -19,9 +19,9 @@ impl Monde {
     pub fn bande_de(&self, p: Pid) -> Option<&Bande> { self.bandes.iter().find(|b| b.gens.contains(&p)) }
     pub fn bande_sur(&self, a: Lid, b: Lid) -> Option<&Bande> { self.bandes.iter().find(|k| k.entre == (a.min(b), a.max(b))) }
     /// Avec une bande, de gré ou de force.
-    pub fn dans_les_bois(&self, p: Pid) -> bool { self.captif(p).is_some_and(|k| k.brigands) || self.bande_de(p).is_some() }
+    pub fn dans_les_bois(&self, p: Pid) -> bool { self.captif(p).is_some_and(|k| k.brigands) || self.bande_de(p).is_some() || self.en_mer(p) }
     /// Dans un cachot ou dans les bois : on ne le croise plus au village.
-    pub fn a_l_ecart(&self, p: Pid) -> bool { self.captif(p).is_some() || self.bande_de(p).is_some() }
+    pub fn a_l_ecart(&self, p: Pid) -> bool { self.captif(p).is_some() || self.bande_de(p).is_some() || self.en_mer(p) }
     /// La chronique peut-elle décider pour p, et p est-il libre d'agir ?
     pub(crate) fn disponible(&self, p: Pid) -> bool { self.adulte(p) && self.vivant(p) && !self.joue(p) && !self.suite.contains(&p) && !self.a_l_ecart(p) }
     pub(super) fn tirer(&mut self, v: &[Pid]) -> Option<Pid> { if v.is_empty() { None } else { Some(*self.alea.choix(v)) } }

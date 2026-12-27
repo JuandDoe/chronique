@@ -113,7 +113,7 @@ impl Bulle {
 
     /// Quelqu'un arrive pour nous, et ne trouve qu'un inconnu. Rend vrai s'il repart.
     pub(super) fn egarer(&mut self, v: &Visite) -> bool {
-        if v.affaire.paisible() || !self.trompe(v.qui) { return false; }
+        if v.affaire == Affaire::Voiles || v.affaire.paisible() || !self.trompe(v.qui) { return false; }
         let nom = self.w.nom(v.qui);
         let flair = if v.affaire == Affaire::Prime { 30 } else if self.w.l_a_connu(v.qui, self.moi) { 45 } else { 15 };
         if self.alea.pct(flair) { if self.w.reconnaitre(v.qui, self.moi) { self.noter(format!("{nom} te cherchait, et ton habit ne trompe personne.")); return false; } return true; }

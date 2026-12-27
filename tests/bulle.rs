@@ -353,7 +353,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (16, 13686563396939743144);
+    const TEMOIN: (u32, u64) = (16, 6619730544576553901);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -1772,6 +1772,8 @@ fn on_tue_sans_se_battre() {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
+        // Quelqu'un, ici, vend de tout.
+        if g % 4 == 1 { let q = b.corps.iter().map(|c| c.qui).find(|&q| q != b.moi && b.w.adulte(q)).unwrap(); let t = &mut b.w.personnes[q].traits; (t.ruse, t.honneur) = (70, 30); }
         let debut = b.w.evts.len();
         let mut n = [0i64; 12];
         for t in 0..JOUR * 12 {
@@ -1784,7 +1786,7 @@ fn on_tue_sans_se_battre() {
                 let nuit = !(5..22).contains(&b.heure().0);
                 let mort = b.depouilles.iter().map(|d| d.qui).find(|&q| b.w.mysteres.iter().any(|m| m.victime == q && m.tueur == moi && !m.brouille && !m.accident));
                 if let Some(c) = b.comptoir.clone() {
-                    let mots: &[&str] = if c.titre == "La taverne" { &["manger"] } else if g % 2 == 0 { &["arranger", "vider ta fiole", "fiole", "mentir", "forcer"] } else { &["accuse", "vider ta fiole", "mentir", "petite fiole", "forcer"] };
+                    let mots: &[&str] = if c.titre == "La taverne" { &["manger"] } else if g % 2 == 0 { &["arranger", "vider ta fiole", "fiole", "mentir", "forcer"] } else { &["accuse", "vider ta fiole", "petite fiole", "mentir", "forcer"] };
                     let k = mots.iter().find_map(|m| c.choix.iter().position(|k| k.mots.contains(m)));
                     // Un nom, quand on nous en demande un.
                     let k = k.or_else(|| c.mots.contains("« Qui ? »").then_some(0));
@@ -3010,5 +3012,55 @@ fn on_joue_a_la_table() {
     let mut s = [0; 9];
     for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..9 { s[i] += n[i]; } }
     eprintln!("dés plombés, tout poussé, triché, ouverts, un cheval en jeu, une maison en jeu, un bras, une triche vue, un cheval gagné : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Un bateau devant le quai : on le garde, on paie, on se cache, ou l'on saute à bord.
+#[test]
+fn des_voiles_devant_le_quai() {
+    let fils: Vec<_> = (1..=16u64).map(|g| std::thread::spawn(move || {
+        let mut n = [0; 9];
+        for (k, choix) in ["garder le quai", "dire au village", "filer dans les bois", "te battre avec eux"].into_iter().enumerate() {
+            // Un équipage déjà là, et un village au bord de l'eau.
+            let mut w = monde(g, 60);
+            for _ in 0..900 { if w.date.rem_euclid(12) == 4 && w.voiles.first().is_some_and(|v| w.vivant(v.gens[0])) { break; } w.avancer(1); }
+            if w.voiles.is_empty() { eprintln!("graine {g} : pas de voile, fleuve {}", w.fleuve.len()); continue; }
+            let l = *w.fleuve.iter().max_by_key(|&&l| w.par_lieu[l].len()).unwrap();
+            let (chef, evt) = (w.voiles[0].gens[0], w.voiles[0].evt);
+            if !w.vivant(chef) { continue; }
+            let mut b = Bulle::new(w, l);
+            let moi = b.moi;
+            b.w.visites.push(Visite { qui: chef, affaire: Affaire::Voiles, evt });
+            b.w.personnes[moi].traits.armes = if k == 0 { 5 } else { 70 };
+            let mut fait = false;
+            for t in 0..JOUR * 5 {
+                if !b.w.vivant(moi) { break; }
+                if t % 20 == 0 {
+                    if b.bateau().is_some_and(|x| x.2 > 0.5) { n[0] = 1; }
+                    if let Some(c) = b.comptoir.clone() {
+                        let vu = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
+                        if c.titre.starts_with("Des voiles") {
+                            if let Some(i) = vu(choix) { b.ordonner(Ordre::Choisir(i)); fait = true; } else { b.ordonner(Ordre::Choisir(0)); }
+                        } else if let Some(i) = vu("prendre la rame") { b.ordonner(Ordre::Choisir(i)); }
+                        else if b.captif.is_none() { b.ordonner(Ordre::Arreter); }
+                    } else if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+                    else if k == 0 && t % 60 == 0 && b.assiege() && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() { if let Some(q) = b.corps.iter().map(|c| c.qui).find(|&q| b.w.equipage_de(q).is_some() && !b.a_terre(q)) { b.ordonner(Ordre::Attaquer(q)); } }
+                    else if let Some(q) = b.menace().filter(|_| !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat()) { b.ordonner(Ordre::Attaquer(q)); }
+                }
+                if b.captif.is_some_and(|k| b.w.equipage_de(k.par).is_some()) { n[5] = 1; break; }
+                b.tic();
+            }
+            if fait { n[1 + k] = 1; }
+            let titre = |t: &str| b.w.evts.iter().skip(evt).any(|e| e.genre == Genre::Mer && e.titre.contains(t) && e.acteurs.iter().any(|a| a.1 == moi));
+            if k == 0 && titre("Les gens de la mer") { n[6] = 1; }
+            if k == 1 && titre("paie les gens") { n[7] = 1; }
+            if k == 3 && titre(" rame avec ") { n[8] = 1; }
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        }
+        n
+    })).collect();
+    let mut s = [0; 9];
+    for (g, f) in fils.into_iter().enumerate() { let n = f.join().unwrap(); eprintln!("graine {} : {n:?}", g + 1); for i in 0..9 { s[i] += n[i]; } }
+    eprintln!("bateau vu, gardé, payer, caché, avec eux, emmené, on s'est battu, payé, à la rame : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

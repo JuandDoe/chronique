@@ -90,6 +90,7 @@ impl Bulle {
             let gardes: Vec<Pid> = self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.personnes[p].metier == Metier::Chevalier && self.w.adulte(p) && !self.guide(p) && self.libre(p)).take(3).collect();
             if !gardes.is_empty() { gens = gardes; }
         }
+        if v.affaire == Affaire::Voiles { return self.voir_les_voiles(v.qui); }
         if v.affaire == Affaire::Piller { return self.recevoir_des_ecorcheurs(v); }
         if v.affaire == Affaire::Recouvrer && self.dette_reclamee(v.evt).is_none() { return; }
         // Il venait pour une lame qu'on n'a plus.

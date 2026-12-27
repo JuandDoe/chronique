@@ -87,10 +87,10 @@ impl Bulle {
         let mut camps = champ.camps.clone();
         camps[champ.mien].splice(0..0, siens.iter().copied());
         let s = self.sortie_vers(self.w.maisons[champ.maisons[0]].siege);
-        let b = self.plan.sorties[s].1;
+        let b = match (champ.motif, self.plan.quai) { (Motif::Voiles(_), Some((c, _))) => c, _ => self.plan.sorties[s].1 };
         let axe = ((CENTRE.0 - b.0).signum(), (CENTRE.1 - b.1).signum());
         for (k, &p) in camps[0].iter().enumerate() {
-            let (fond, file) = (6 + 2 * (k as i32 / 4), (k as i32 % 4) * 2 - 3);
+            let (fond, file) = (if matches!(champ.motif, Motif::Voiles(_)) { 1 } else { 6 } + 2 * (k as i32 / 4), (k as i32 % 4) * 2 - 3);
             self.placer_sur(p, (b.0 + axe.0 * fond + axe.1 * file, b.1 + axe.1 * fond + axe.0 * file));
             let i = self.indice(p).unwrap();
             self.cesser(i);

@@ -234,7 +234,9 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Dire qu'en face, on paie mieux.
     Debaucher,
     /// Rendre les coups d'il y a des années.
-    Retour }
+    Retour,
+    /// Remonter le fleuve, et se servir.
+    Voiles }
 impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
 
 /// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
@@ -411,6 +413,13 @@ pub struct Crue { pub lieu: Lid, pub evt: Eid, pub jusque: Date }
 /// Une mine d'or : ce que risque le plafond, et ce que ruminent ceux qu'on y enchaîne, sur cent.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Galerie { pub lieu: Lid, pub peril: i32, pub hargne: i32 }
+
+/// Un équipage venu de la mer. Le premier des `gens` mène. `quand` : le mois où l'on remet la voile ; `coups` : les villages déjà pris cette saison.
+#[derive(Clone, Debug)]
+pub struct Voile { pub gens: Vec<Pid>, pub prises: Vec<Prise>, pub evt: Eid, pub quand: Date, pub coups: i32 }
+/// Quelqu'un qu'ils ont emmené, et d'où.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Prise { pub qui: Pid, pub chez: Lid, pub evt: Eid, pub depuis: Date }
 
 /// Quelqu'un qui ne sait plus se lever de table. `gagnant` : celui qui lui a pris le dernier coup.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -688,6 +697,8 @@ pub enum Genre {
     Mine,
     /// Les dés, les bras de fer, et ce qu'on y laisse.
     Jeu,
+    /// Les voiles, ceux qu'elles emportent et ceux qui en reviennent.
+    Mer,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -877,6 +888,7 @@ pub struct Monde {
     pub ennemis: Vec<Ennemi>,
     pub galeries: Vec<Galerie>,
     pub mordus: Vec<Mordu>,
+    pub voiles: Vec<Voile>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
