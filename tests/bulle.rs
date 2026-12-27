@@ -332,9 +332,14 @@ fn une_partie_se_sauve_et_se_reprend() {
     // La même graine recommence à côté.
     assert!(Partie::commencer(&d, depart).unwrap().0.chemin != chemin);
 
+    // Une correction du programme garde les parties : seul le dernier chiffre change.
+    let correctif = |t: &str| { let (a, b) = t.split_once("\nversion ").unwrap(); let (v, c) = b.split_once(' ').unwrap(); format!("{a}\nversion {}.999 {c}", v.rsplit_once('.').unwrap().0) };
+    std::fs::write(&copie, correctif(&std::fs::read_to_string(&chemin).unwrap())).unwrap();
+    assert!(relire(&copie, &mut |_| ()).is_ok(), "un simple correctif ne doit pas perdre la partie");
+
     // Un fichier étranger, trafiqué ou d'une autre version est refusé, et laissé tel quel.
     let t = std::fs::read_to_string(&chemin).unwrap();
-    let essais = [("coucou\n".into(), "pas une partie"), (t.replacen("version ", "version 9", 1), "autre version"), (t.replacen("graine 5", "graine 6", 1), "à l'identique"), (t.replacen("lieu 2", "lieu 999", 1), "n'existe pas"), (t.replacen("ordre ", "ordre x", 1), "abîmée")];
+    let essais = [("coucou\n".into(), "pas une partie"), (t.replacen("version ", "version 9", 1), "autre version"), (t.replacen("\ngraine", "9\ngraine", 1), "autre version"), (t.replacen("graine 5", "graine 6", 1), "à l'identique"), (t.replacen("lieu 2", "lieu 999", 1), "n'existe pas"), (t.replacen("ordre ", "ordre x", 1), "abîmée")];
     for (faux, raison) in essais {
         let f = d.join("faux.partie");
         std::fs::write(&f, &faux).unwrap();

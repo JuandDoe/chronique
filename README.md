@@ -48,7 +48,7 @@ cargo wiki
 
 ## Changer de version
 
-Un monde vivant ou une partie ne se reprend qu'avec les règles qui l'ont vu naître. Le programme refuse les autres sans y toucher.
+Un monde vivant ou une partie se reprend tant que seul le dernier chiffre de la version a changé : de 0.9.0 à 0.9.1, oui ; de 0.9 à 0.10, non. Le programme refuse les autres sans y toucher.
 
 ## Modifier le programme
 
