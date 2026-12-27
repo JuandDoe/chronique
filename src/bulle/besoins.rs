@@ -52,6 +52,11 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
 #[derive(Clone, Debug)]
 pub struct Choix { pub mots: String, pub prix: i64, pub(super) offre: Offre }
 
+impl Choix {
+    /// La sorte de choix, sans ses détails : `Manger`, `Defier`… Pour compter ce qui sert.
+    pub fn genre(&self) -> String { format!("{:?}", self.offre).split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default().to_string() }
+}
+
 /// Des choix numérotés, tant qu'on reste devant.
 #[derive(Clone, Debug)]
 pub struct Comptoir { pub titre: String, pub mots: String, pub choix: Vec<Choix>,

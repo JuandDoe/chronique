@@ -104,6 +104,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/observatoire.rs`, `.html` | la carte : `.rs` note ce qui change chaque mois, `.html` l'affiche, en direct ou dans un fichier |
 | `src/serveur.rs` | le serveur local de la carte en direct ; `Jeu`, dans `main.rs`, lui répond |
 | `src/base.rs` | l'export SQLite |
+| `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. À lancer quand une règle de la bulle change |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
 ## Travailler
