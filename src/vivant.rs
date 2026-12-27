@@ -12,7 +12,11 @@ use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Un monde créé par cette version aurait-il ici la même histoire ? Seul le dernier chiffre peut différer : 0.9.0 et 0.9.4 vont ensemble, pas 0.9 et 0.10.
+pub(crate) fn meme_histoire(version: &str) -> bool { version.rsplit_once('.').map(|x| x.0) == VERSION.rsplit_once('.').map(|x| x.0) }
+
 /// Dossier privé du programme. Obsidian ignore ceux qui commencent par un point.
 const PRIVE: &str = ".chronique";
 
@@ -97,7 +101,7 @@ impl Vivant {
         let neuf = etat.is_none();
         let e = etat.unwrap_or_else(|| Etat { version: VERSION.into(), graine, population: population.unwrap_or(500), mois: 0, vise: 0, empreinte: 0 });
         let autres_regles = format!("Ce monde a été créé par une autre version du programme ({}, ici {VERSION}) : son histoire ne serait plus la même. Rien n'a été touché. Lance un nouveau monde avec un autre --sortie.", e.version);
-        if e.version != VERSION { return Err(autres_regles); }
+        if !meme_histoire(&e.version) { return Err(autres_regles); }
         if e.graine != graine { return Err(format!("« {nom} » contient le monde {}, pas le monde {graine}.", e.graine)); }
         if population.is_some_and(|p| p != e.population) { return Err(format!("« {nom} » a été créé avec --population {}.", e.population)); }
 

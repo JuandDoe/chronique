@@ -31,5 +31,5 @@ Le ciel ne tire rien du tout : il se calcule à partir de la graine, du lieu et 
 
 Un test compare le résumé de quelques mondes à des valeurs notées. S'il échoue, l'histoire a changé.
 
-- C'était voulu : recopier les nouvelles empreintes, puis augmenter la version dans `Cargo.toml`. Pour une règle de la bulle, augmenter aussi [`REGLES`](crate::bulle::partie::REGLES).
+- C'était voulu : recopier les nouvelles empreintes, puis augmenter le deuxième chiffre de la version dans `Cargo.toml` : les mondes d'avant ne se reprennent plus. Pour une règle de la bulle, augmenter aussi [`REGLES`](crate::bulle::partie::REGLES).
 - Ce n'était pas voulu : c'est un défaut.

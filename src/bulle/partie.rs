@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::observatoire::Observatoire;
-use crate::vivant::empreinte;
+use crate::vivant::{empreinte, meme_histoire, VERSION};
 use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{Read, Seek, SeekFrom, Write as _};
@@ -95,7 +95,7 @@ fn entete(t: &str) -> Result<(Depart, usize), String> {
     let mut n = suite(ENTETE)?.1;
     let mut champ = |cle: &str| -> Result<String, String> { let (v, k) = suite(cle)?; n += k; Ok(v) };
     let version = champ("version")?;
-    if version != self::version() { return Err(format!("Cette partie vient d'une autre version des règles ({version}, ici {}). Elle ne se rejouerait pas pareil. Le fichier n'a pas été touché.", self::version())); }
+    if !version.split_once(' ').is_some_and(|(v, r)| meme_histoire(v) && r == REGLES.to_string()) { return Err(format!("Cette partie vient d'une autre version des règles ({version}, ici {}). Elle ne se rejouerait pas pareil. Le fichier n'a pas été touché.", self::version())); }
     let illisible = |_| "L'en-tête de cette partie est illisible.".to_string();
     let graine = champ("graine")?.parse().map_err(illisible)?;
     let annees: i32 = champ("annees")?.parse().map_err(illisible)?;
@@ -104,7 +104,7 @@ fn entete(t: &str) -> Result<(Depart, usize), String> {
     Ok((Depart { graine, annees, lieu }, n))
 }
 
-fn version() -> String { format!("{} {REGLES}", env!("CARGO_PKG_VERSION")) }
+fn version() -> String { format!("{} {REGLES}", VERSION) }
 
 fn lire_ligne(t: &str) -> Option<Ligne> {
     let m: Vec<&str> = t.split_whitespace().collect();

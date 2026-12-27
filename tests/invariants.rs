@@ -291,6 +291,11 @@ fn un_dossier_etranger_n_est_pas_touche() {
     assert!(Vivant::ouvrir(&d, 10, Some(900)).is_err(), "une autre population");
     let etat = d.join(".chronique/etat");
     let t = std::fs::read_to_string(&etat).unwrap();
+    let (ici, serie) = (env!("CARGO_PKG_VERSION"), env!("CARGO_PKG_VERSION").rsplit_once('.').unwrap().0);
+    std::fs::write(&etat, t.replace(&format!("version={ici}\n"), "version=0.1.0\n")).unwrap();
+    assert!(Vivant::ouvrir(&d, 10, None).err().unwrap().contains("autre version"));
+    std::fs::write(&etat, t.replace(&format!("version={ici}\n"), &format!("version={serie}.999\n"))).unwrap();
+    assert!(Vivant::ouvrir(&d, 10, None).is_ok(), "un simple correctif ne doit pas perdre le monde");
     std::fs::write(&etat, t.replace("empreinte=", "empreinte=1")).unwrap();
     assert!(Vivant::ouvrir(&d, 10, None).is_err(), "d'autres règles");
     std::fs::remove_dir_all(&d).unwrap();

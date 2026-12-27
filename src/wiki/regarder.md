@@ -25,7 +25,7 @@ Dans le terminal, tape une commande puis Entrée :
 Relancer la même commande reprend où l'on s'était arrêté, même après un `Ctrl+C`. La vitesse, elle, revient à sa valeur de départ. `monde.db` n'est refaite qu'aux pauses et en quittant avec `q`.
 
 - **Tes notes** : écris-les dans tes propres fichiers. Le programme n'y touche pas, mais il réécrit ses pages à lui dès qu'elles changent.
-- **Changer de version** : un monde vivant ne se reprend qu'avec la version du programme qui l'a créé, car d'autres règles donneraient une autre histoire. Le programme refuse alors sans rien toucher.
+- **Changer de version** : un monde vivant se reprend tant que seul le dernier chiffre a changé, de 0.9.0 à 0.9.1 par exemple. Au-delà, d'autres règles donneraient une autre histoire. Le programme refuse alors sans rien toucher.
 
 ## Dans une page à garder : l'observatoire
 
