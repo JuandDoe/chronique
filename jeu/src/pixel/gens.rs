@@ -13,7 +13,7 @@ pub enum Membre { Corps, Tete, Bras(f32), Jambe(f32), Arme(usize), Bois(f32, boo
 
 /// Ce que tout le monde porte pareil : modelé une fois, partagé ensuite.
 #[derive(Resource)]
-pub struct Rayon { armes: [Handle<Mesh>; 6], cuir: Handle<Mesh>, mailles: Handle<Mesh>, bras: Handle<Mesh>, jambe: Handle<Mesh>, arc: Handle<Mesh>, arbalete: Handle<Mesh>, seau: Handle<Mesh>, ballots: Handle<Mesh> }
+pub struct Rayon { armes: [Handle<Mesh>; 7], cuir: Handle<Mesh>, mailles: Handle<Mesh>, bras: Handle<Mesh>, jambe: Handle<Mesh>, arc: Handle<Mesh>, arbalete: Handle<Mesh>, seau: Handle<Mesh>, ballots: Handle<Mesh> }
 
 /// Les couleurs des habits, un peu passées : le soleil d'ici est plus fort que celui du rendu simple.
 pub fn teinte(c: Color) -> Teinte { let s = c.to_srgba(); let g = 0.3 * s.red + 0.6 * s.green + 0.1 * s.blue; let k = |v: f32| (g + (v - g) * 0.74) * 0.80; [k(s.red), k(s.green), k(s.blue), 1.0] }
@@ -85,7 +85,9 @@ fn modeler(k: &Mise) -> [Mesh; 4] {
 pub fn ranger(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
     let (bois, fer, cuir) = (rvb(0x724b30), rvb(0xbdb7b0), rvb(0x573826));
     // Les armes se tiennent par l'origine, et pointent vers le haut.
-    let armes = [Arme::Poings, Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Fourche, Arme::Epee].map(|a| {
+    // La dernière est une lame qui a un nom : elle se reconnaît à sa garde dorée, les autres sont de fer.
+    let armes = [(Arme::Poings, false), (Arme::Gourdin, false), (Arme::Couteau, false), (Arme::Marteau, false), (Arme::Fourche, false), (Arme::Epee, false), (Arme::Epee, true)].map(|(a, celebre)| {
+        let garde = if celebre { rvb(0xf7b14f) } else { rvb(0x4a4657) };
         let mut g = Glaise::default();
         match a {
             Arme::Poings => {}
@@ -93,7 +95,8 @@ pub fn ranger(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
             Arme::Couteau => { g.boite(Vec3::ZERO, Vec3::new(0.07, 0.18, 0.07), cuir); g.boite(Vec3::Y * 0.27, Vec3::new(0.05, 0.36, 0.10), fer); }
             Arme::Marteau => { g.fut(Vec3::Y * -0.1, 0.045, 0.045, 0.75, 5, bois); g.boite(Vec3::Y * 0.65, Vec3::new(0.20, 0.20, 0.38), rvb(0x7f7b82)); }
             Arme::Fourche => { g.fut(Vec3::Y * -0.5, 0.04, 0.04, 1.6, 5, bois); g.boite(Vec3::Y * 1.1, Vec3::new(0.07, 0.07, 0.42), fer); for z in [-0.18, 0.0, 0.18] { g.boite(Vec3::new(0.0, 1.32, z), Vec3::new(0.05, 0.44, 0.05), fer); } }
-            Arme::Epee => { g.boite(Vec3::ZERO, Vec3::new(0.07, 0.24, 0.07), cuir); g.boite(Vec3::Y * 0.15, Vec3::new(0.09, 0.07, 0.36), rvb(0xf7b14f)); g.boite(Vec3::Y * 0.64, Vec3::new(0.05, 0.92, 0.12), fer); g.boite(Vec3::Y * -0.15, Vec3::splat(0.10), rvb(0xf7b14f)); }
+            Arme::Epee => { g.boite(Vec3::ZERO, Vec3::new(0.07, 0.24, 0.07), cuir); g.boite(Vec3::Y * 0.15, Vec3::new(0.09, if celebre { 0.10 } else { 0.07 }, if celebre { 0.44 } else { 0.36 }), garde);
+                g.boite(Vec3::Y * 0.64, Vec3::new(0.05, 0.92, 0.12), fer); g.boite(Vec3::Y * -0.15, Vec3::splat(if celebre { 0.14 } else { 0.10 }), garde); }
         }
         if a == Arme::Poings { g.boite(Vec3::ZERO, Vec3::splat(0.01), cuir); }
         mailles.add(g.maille())
@@ -218,7 +221,7 @@ pub fn animer(
         if couche && !nage { t.translation += Quat::from_rotation_y(tour) * Vec3::Z * 0.9 * taille; }
         // L'arme et le geste : le rendu simple sait déjà où en est le coup.
         let geste = morceau(Piece::Arme).map(|t| t.rotation.to_euler(EulerRot::ZYX).0);
-        let arme = geste.and(corps).map_or(Arme::Poings, |c| p.b.outil(c).filter(|_| allure < 0.15).unwrap_or(c.arme)) as usize;
+        let arme = geste.and(corps).map_or(Arme::Poings, |c| p.b.outil(c).filter(|_| allure < 0.15).unwrap_or(c.arme)) as usize + morceau(Piece::Garde).is_some() as usize;
         let poings = morceau(Piece::Poing).map(|t| t.rotation.to_euler(EulerRot::ZYX).0);
         let (tend, jet) = (p.b.vise(qui), if couche { Jet::Rien } else { q.jet });
         let seau = morceau(Piece::Seau).is_some();

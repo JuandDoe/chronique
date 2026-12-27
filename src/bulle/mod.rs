@@ -31,6 +31,7 @@ pub mod foi;
 mod foyer;
 pub mod hameau;
 mod maisons;
+mod matiere;
 pub mod mercenaires;
 pub mod metiers;
 mod guilde;
@@ -997,7 +998,7 @@ impl Bulle {
         if let Some(k) = w.ecole_de(q).map(|k| &w.ecoles[k]) { v.push(if k.maitre == q { format!("Enseigne à {} : {}", w.nom(k.eleve), k.quoi.nom()) } else { format!("Apprend auprès {} : {}", de(&w.nom(k.maitre)), k.quoi.nom()) }); }
         if let Some(k) = w.ennemi_de(q).filter(|k| k.cible == self.moi) { v.push(match k.retours { 0 => "A juré de te retrouver".into(), 1 => "Ton ennemi, une rencontre".into(), n => format!("Ton ennemi, {n} rencontres") }); }
         v.extend(self.etat_du_don(q));
-        if !w.vivant(q) { v.push(format!("Mort{e}, {}", x.cause_mort)); return v; }
+        if !w.vivant(q) { v.push(format!("Mort{e}, {}", pl.texte(&x.cause_mort, false))); return v; }
         if q == self.moi {
             if let Some(m) = w.masque_de(q) { v.push(match m.tenue { Tenue::Pelerin => format!("Se fait appeler {}", m.nom), Tenue::Couleurs(h) => format!("Aux couleurs des {}, sous le nom de {}", w.nom_maison(h), m.nom) }); if m.somme > 0 { v.push(format!("Ce nom vaut {}", pieces(m.somme))); } }
             v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });

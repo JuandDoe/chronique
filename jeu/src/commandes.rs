@@ -13,7 +13,7 @@ pub struct Relief { pub biais: f32, pub toit: fn(&Bulle, Vec2) -> Option<Vec2> }
 impl Default for Relief { fn default() -> Self { Relief { biais: 0.0, toit: |_, _| None } } }
 impl Relief {
     /// La distance du curseur à quelqu'un debout, des pieds à la tête.
-    fn ecart(&self, pieds: Vec2, haut: f32, v: Vec2) -> f32 { let h = (v.y - pieds.y).clamp(0.0, haut * self.biais * METRE); v.distance(pieds + Vec2::Y * h) }
+    pub fn ecart(&self, pieds: Vec2, haut: f32, v: Vec2) -> f32 { let h = (v.y - pieds.y).clamp(0.0, haut * self.biais * METRE); v.distance(pieds + Vec2::Y * h) }
 }
 
 pub fn souris(relief: Res<Relief>, mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, gens: Query<&Silhouette>,
@@ -24,7 +24,8 @@ pub fn souris(relief: Res<Relief>, mut p: ResMut<Partie>, coffre: Res<Coffre>, m
     // Un toit cache ce qui est derrière lui.
     let toit = (relief.toit)(&p.b, v);
     let vu = |ou: Vec2| toit.is_none_or(|t| ou.y < t.y);
-    survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none() && !p.b.cache((c.x, c.y)))).filter(|s| vu(s.apres)).map(|s| (relief.ecart(s.apres, 2.0, v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
+    let taille = |q: Pid| if p.b.troupeau.iter().any(|b| b.monte && b.maitre == q) { 2.9 } else { 2.0 };
+    survol.0 = gens.iter().filter(|s| p.b.corps_de(s.qui).is_none_or(|c| c.dedans.is_none() && !p.b.cache((c.x, c.y)))).filter(|s| vu(s.apres)).map(|s| (relief.ecart(s.apres, taille(s.qui), v), s.qui)).filter(|x| x.0 < 0.9 * METRE).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
     if boutons.just_pressed(MouseButton::Right) {
         let fauve = fauves.iter().filter(|k| vu(k.apres)).map(|k| (relief.ecart(k.apres, 1.0, v), k.id)).filter(|x| x.0 < 1.1 * METRE).min_by(|a, b| a.0.total_cmp(&b.0));

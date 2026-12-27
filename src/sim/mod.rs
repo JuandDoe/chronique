@@ -32,6 +32,7 @@ mod hors_la_loi;
 mod liens;
 mod magie;
 pub(crate) mod maisons;
+pub(crate) mod matiere;
 mod mercenaires;
 mod guilde;
 mod jeux;
@@ -167,6 +168,7 @@ impl Monde {
         self.vie_des_hameaux();
         self.vie_des_fiefs();
         self.regler_successions();
+        self.vie_de_la_matiere();
         self.vie_des_marches();
         self.vie_des_petites_gens();
         self.vie_des_bandes();

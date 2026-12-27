@@ -337,19 +337,32 @@ mod tests {
     /// Cliquer sur le faîte d'un toit désigne ce bâtiment, ou celui qui le cache.
     #[test]
     fn on_vise_ce_qu_on_voit() {
-        let b = Bulle::new(Depart::monde(1, 1), 0);
+        let mut b = Bulle::new(Depart::monde(1, 1), 0);
+        // Une tente aussi se vise par sa toile.
+        b.plan.camper();
+        assert!(b.plan.batiments.iter().any(|t| t.usage == Usage::Camp));
         let mut nets = 0;
-        let toits: Vec<_> = b.plan.batiments.iter().enumerate().filter(|(_, t)| t.piece.is_some() && t.usage != Usage::Ruine).collect();
+        let toits: Vec<_> = b.plan.batiments.iter().enumerate().filter(|(_, t)| t.usage != Usage::Ruine).collect();
         for &(n, t) in &toits {
             let (mur, monte) = decor::dimensions(t);
             let pied = ecran(t.zone.x * CASE + t.zone.l * CASE / 2, t.zone.y * CASE + t.zone.h * CASE / 2);
             let vu = decor::viser(&b, pied + Vec2::Y * (mur + monte - 0.3) * PENTE.cos() / PENTE.sin() * METRE).expect("un toit qu'on ne peut pas viser");
             let (x, y) = terrain(vu);
-            let m = b.plan.dans((x.div_euclid(CASE), y.div_euclid(CASE))).expect("on vise à côté");
+            let m = decor::bati(&b.plan, (x.div_euclid(CASE), y.div_euclid(CASE))).expect("on vise à côté");
             assert!(m == n || b.plan.batiments[m].zone.y > t.zone.y, "le toit {n} désigne {m}, qui est derrière lui");
             nets += (m == n) as usize;
         }
         assert!(nets * 2 > toits.len(), "{nets} toits visés juste sur {}", toits.len());
         assert!(decor::viser(&b, ecran(CENTRE.0 * CASE, CENTRE.1 * CASE)).is_none(), "la place n'est pas un toit");
     }
+
+    /// De biais, la tête compte autant que les pieds ; vu d'aplomb, il n'y a que les pieds.
+    #[test]
+    fn on_vise_une_tete() {
+        let (pixel, simple) = (Relief { biais: PENTE.cos() / PENTE.sin(), toit: decor::viser }, Relief::default());
+        let (pieds, tete) = (Vec2::new(40.0, -70.0), Vec2::new(40.0, -70.0 + 1.9 * PENTE.cos() / PENTE.sin() * METRE));
+        assert!(pixel.ecart(pieds, 2.0, pieds) < 0.01 && pixel.ecart(pieds, 2.0, tete) < 0.01);
+        assert!(simple.ecart(pieds, 2.0, tete) > 0.9 * METRE);
+    }
 }
+

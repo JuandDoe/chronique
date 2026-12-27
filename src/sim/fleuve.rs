@@ -53,7 +53,7 @@ impl Monde {
     pub fn crue_ici(&self, l: Lid) -> Option<Eid> { self.crues.iter().find(|c| c.lieu == l && c.jusque > self.date).map(|c| c.evt) }
     /// Celui à qui va l'argent des chaînes de l.
     pub(crate) fn caisse_du_port(&self, l: Lid) -> Bourse { self.lieux[l].fief().map_or(Bourse::Maison(self.lieux[l].proprietaire), |t| Bourse::Personne(t.maitre)) }
-    fn maitre_du_port(&self, l: Lid) -> Option<Pid> { self.lieux[l].maitre().or(self.decideur(self.lieux[l].proprietaire)) }
+    fn maitre_du_port(&self, l: Lid) -> Option<Pid> { self.lieux[l].maitre().filter(|&p| self.vivant(p)).or(self.decideur(self.lieux[l].proprietaire)) }
 
     pub(super) fn vie_du_fleuve(&mut self) {
         let mut v = std::mem::take(&mut self.passeurs);

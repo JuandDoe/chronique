@@ -326,6 +326,9 @@ fn le_monde_reste_equilibre() {
         (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 25),
         (Genre::Duel, 15, 50), (Genre::Magie, 7, 30), (Genre::Famine, 12, 45),
         (Genre::Projet, 150, 600), (Genre::Amitie, 130, 450), (Genre::Rivalite, 60, 250),
+        (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 28),
+        (Genre::Duel, 15, 55), (Genre::Magie, 7, 30), (Genre::Famine, 12, 45),
+        (Genre::Projet, 150, 600), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
     ] {
         let n = mondes.iter().flat_map(|w| &w.evts).filter(|e| e.genre == genre).count() as f64 / mondes.len() as f64;
         println!("{genre:?} : {n:.1}");
@@ -1144,4 +1147,26 @@ fn des_gens_quittent_les_routes() {
     }
     eprintln!("hors des routes : {lieux} endroits, {perdus} perdus, {trouves} retrouvés, {guides} ramenés, {revenus} rentrés seuls");
     assert!(lieux > 60 && perdus > 10 && trouves > 5 && guides > 0 && revenus > 10);
+}
+
+/// Ce qui manque manque pour une raison, et cela se paie : les pénuries ont des causes, et des suites.
+#[test]
+fn la_matiere_vient_de_quelque_part() {
+    let mondes: Vec<&Monde> = (1..=10).map(vu).collect();
+    let mut s = [0usize; 7];
+    for w in &mondes {
+        for (l, x) in w.lieux.iter().enumerate() {
+            assert!(x.matiere.reserves.iter().all(|&n| n >= 0) && (0..=100).contains(&x.matiere.outils), "graine {} : {}", w.cfg.graine, x.nom);
+            for d in Denree::MATIERES { assert!(w.cours(l, d) > 0); }
+        }
+        let plus = |e: &Evenement| e.genre == Genre::Matiere && e.titre.starts_with("Plus de ");
+        for e in &w.evts {
+            if plus(e) { s[0] += 1; s[1] += !e.causes.is_empty() as usize; }
+            s[2] += (e.genre == Genre::Matiere && e.titre.contains(" rapporte ")) as usize;
+            if e.causes.iter().any(|&c| plus(&w.evts[c])) { match e.genre { Genre::Famine => s[3] += 1, Genre::Bataille => s[4] += 1, Genre::Mort => s[5] += 1, _ => {} } }
+            s[6] += e.causes.iter().any(|&c| plus(&w.evts[c]) && w.evts[c].causes.iter().any(|&k| matches!(w.evts[k].genre, Genre::Guerre | Genre::Hiver | Genre::Matiere))) as usize;
+        }
+    }
+    eprintln!("pénuries, avec cause, marchands bienvenus, famines, batailles et morts qui en viennent, chaînes de trois : {s:?}");
+    assert!((800..=3500).contains(&s[0]) && s[1] * 10 > s[0] * 7 && s[2] > 400 && s[3] > 5 && s[4] > 30 && s[5] > 30 && s[6] > 300, "{s:?}");
 }

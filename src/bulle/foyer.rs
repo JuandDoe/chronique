@@ -206,7 +206,7 @@ impl Bulle {
         if faits.is_empty() { t += "\nPersonne n'a rien retenu de cette vie. Pas encore.\n"; } else { t += "\n"; for e in faits { t += &(ligne(e) + "\n"); } }
         if let Some(e) = x.evt_mort {
             let par = w.evts[e].acteurs.iter().find(|a| a.0 == Role::Acteur && a.1 != v.qui).map_or(String::new(), |a| format!(", par {}", w.nom(a.1)));
-            t += &format!("\nMort{}, {}{par}.\n", w.e(v.qui), x.cause_mort);
+            t += &format!("\nMort{}, {}{par}.\n", w.e(v.qui), pl.texte(&x.cause_mort, false));
             // Remonter le fil : cette mort vient de quelque part.
             let mut c = e;
             for _ in 0..4 { let Some(&k) = w.evts[c].causes.iter().max_by_key(|&&k| (w.evts[k].poids, k)) else { break }; t += &format!("   parce que : {}\n", ligne(k)); c = k; }

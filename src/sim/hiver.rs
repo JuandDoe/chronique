@@ -46,6 +46,7 @@ impl Monde {
             if q.maison.is_some() || matches!(q.metier, Metier::Chevalier) { self.personnes[p].manteau = true; continue; }
             if !self.disponible(p) || q.or < MANTEAU + 3 || !self.alea.pct(35) { continue; }
             let l = q.lieu;
+            if !self.puiser(l, Denree::Fourrures, 3) && !self.puiser(l, Denree::Drap, 5) { continue; }
             self.payer(Bourse::Personne(p), Bourse::Lieu(l), MANTEAU);
             self.personnes[p].manteau = true;
         }
@@ -57,7 +58,7 @@ impl Monde {
             let montagne = self.lieux[l].terrain == Terrain::Montagne;
             if !self.isole(l) && self.lieux[l].terrain != Terrain::Cote && self.alea.sur10k(match (montagne, dur) { (true, true) => 700, (true, false) => 220, (false, true) => 160, _ => 15 }) { self.fermer_les_cols(l); }
             if self.isole(l) && self.alea.pct(20) { self.forcer_la_neige(l); }
-            if self.alea.sur10k(if self.isole(l) { 900 } else if dur { 130 } else { 45 }) { self.avoir_froid(l); }
+            if self.alea.sur10k(if self.isole(l) { 900 } else if dur { 130 } else { 45 } * if self.sans_rien_sur_le_dos(l).is_some() { 3 } else { 2 } / 2) { self.avoir_froid(l); }
         }
     }
 
@@ -73,7 +74,7 @@ impl Monde {
     fn avoir_froid(&mut self, l: Lid) {
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none() && !self.personnes[p].manteau && (self.age(p) > 50 || self.personnes[p].or < 6)).collect();
         let Some(p) = self.tirer(&v) else { return };
-        let causes: Vec<Eid> = self.lieux[l].neige.filter(|n| n.0 > self.date).map(|n| n.1).into_iter().collect();
+        let causes: Vec<Eid> = self.lieux[l].neige.filter(|n| n.0 > self.date).map(|n| n.1).into_iter().chain(self.sans_rien_sur_le_dos(l)).collect();
         let bon = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].traits.compassion > 62 && self.opinion(q, p) > -20).max_by_key(|&q| (self.opinion(q, p), q));
         if let Some(q) = bon.filter(|_| self.alea.pct(50)) {
             let t = self.dire("feu_partage", Scene { a: Some(q), b: Some(p), l: Some(l), ..Default::default() });

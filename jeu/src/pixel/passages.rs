@@ -232,11 +232,11 @@ pub fn aiguilles(g: &mut Glaise, x: i32, y: i32) {
 /// La colline où l'on a creusé : des blocs de roche, de l'herbe rase dessus, et des bois autour du trou.
 pub fn colline(g: &mut Glaise, b: &Batiment, (mur, monte): (f32, f32)) -> Option<Vec3> {
     let z = b.zone;
+    // Un dos rond, coins compris : ce qui reste de l'emprise est de l'herbe.
     let haut = |i: i32, j: i32| {
-        let bord = i.min(j).min(z.l - i).min(z.h - j);
-        let e = if z.l >= z.h { (j as f32 * 2.0 / z.h as f32 - 1.0).abs() } else { (i as f32 * 2.0 / z.l as f32 - 1.0).abs() };
-        let bout = (if z.l >= z.h { i.min(z.l - i) } else { j.min(z.h - j) }) as f32 / 4.0;
-        if bord <= 0 { 0.0 } else { (mur * 0.86 + monte * (1.0 - e) * bout.min(1.0)) * (0.88 + 0.20 * sort(z.x + i, z.y + j, 65)) }
+        let (u, w) = (i as f32 * 2.0 / z.l as f32 - 1.0, j as f32 * 2.0 / z.h as f32 - 1.0);
+        let d = (u.powi(4) + w.powi(4)).powf(0.25);
+        ((mur + monte) * (1.0 - d.powi(3)).max(0.0).sqrt() * (0.86 + 0.24 * sort(z.x + i, z.y + j, 65))).max(0.02)
     };
     g.aller(decor::lieu(z.x as f32, z.y as f32), Quat::IDENTITY);
     let v = |i: i32, j: i32| { let d = |k: i32, n: i32, t: i32| if k == 0 { 0.08 } else if k == t { t as f32 - 0.08 } else { k as f32 + 0.5 * (sort(z.x + i, z.y + j, n) - 0.5) }; Vec3::new(d(i, 66, z.l), haut(i, j), d(j, 67, z.h)) };
@@ -245,8 +245,9 @@ pub fn colline(g: &mut Glaise, b: &Batiment, (mur, monte): (f32, f32)) -> Option
         for (k, t) in [[a, b, c], [a, c, d]].into_iter().enumerate() {
             let plat = (t[1] - t[0]).cross(t[2] - t[0]).normalize_or(Vec3::Y).y;
             let s = sort(z.x + i * 2 + k as i32, z.y + j, 68);
-            let roche = [rvb(0x4a4657), rvb(0x625f6c), rvb(0x5f4a3a), rvb(0x7b6650)][(s * 3.99) as usize];
-            g.tri(t[0], t[1], t[2], if plat > 0.80 && s > 0.25 { [rvb(0x435d31), rvb(0x5a743a)][(s > 0.6) as usize] } else { eclairer(roche, 0.85 + 0.3 * s) });
+            // L'herbe tient par plaques là où ce n'est pas trop raide ; le reste est une même roche, à peine changeante.
+            let plaque = sort((z.x + i) / 3, (z.y + j) / 3, 71) * 0.6 + s * 0.4;
+            g.tri(t[0], t[1], t[2], if plat > 0.93 || plat > 0.62 && plaque > 0.42 { eclairer([rvb(0x435d31), rvb(0x5a743a)][(plaque > 0.62) as usize], 0.92 + 0.12 * s) } else { eclairer(rvb(0x625f6c), 0.78 + 0.34 * s) });
         }
     } }
     let seuil = (b.porte.0.clamp(z.x, z.x + z.l - 1), b.porte.1.clamp(z.y, z.y + z.h - 1));
@@ -280,6 +281,8 @@ pub fn pavillon(g: &mut Glaise, l: f32, h: f32) {
     }
     g.fut(cime - Vec3::Y * 0.1, 0.07, 0.05, 1.0, 5, SOMBRE);
     for k in 0..3 { g.boite(cime + Vec3::new(0.18 + 0.28 * k as f32, 0.68, 0.0), Vec3::new(0.29, 0.40 - 0.11 * k as f32, 0.06), avec(rvb(0xe58a3c), 0.95 - 0.05 * k as f32)); }
+    g.boite(cime - Vec3::Y * 1.75, Vec3::new(0.05, 0.9, 0.05), SOMBRE);
+    g.boite(cime - Vec3::Y * 2.3, Vec3::new(0.26, 0.32, 0.26), LANTERNE);
     g.boite(Vec3::new(l / 2.0, 0.42, h / 2.0), Vec3::new(1.1, 0.8, 0.7), BOIS);
     g.boite(Vec3::new(l / 2.0, 0.88, h / 2.0), Vec3::new(1.2, 0.12, 0.8), CLAIR);
     g.boite(Vec3::new(l / 2.0, 1.0, h / 2.0), Vec3::new(0.34, 0.14, 0.30), rvb(0xf7b14f));
