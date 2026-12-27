@@ -4,6 +4,7 @@
 //! qui avance chaque nuit à trois heures. Mêmes ordres aux mêmes tics, même monde.
 
 pub mod affaires;
+mod ailleurs;
 pub mod animaux;
 pub mod bande;
 pub mod bataille;
@@ -58,6 +59,7 @@ use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
 use crate::modele::*;
 use affaires::*;
+pub use ailleurs::Ailleurs;
 use animaux::*;
 use bande::*;
 use bataille::*;

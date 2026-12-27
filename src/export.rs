@@ -307,6 +307,16 @@ impl<'a> Plume<'a> {
         }
         if !q.enfants.is_empty() { let _ = writeln!(o, "- Enfants : {}", q.enfants.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
 
+        // Ce que le monde doit à ceux dont on parle : tout ce qui descend de leurs actes.
+        if q.renom.is_some() || q.maison.is_some_and(|m| w.maisons[m].chefs.iter().any(|c| c.0 == p)) {
+            let suites = w.suites_de(&[p], q.naissance);
+            let mut v: Vec<Eid> = (0..w.evts.len()).filter(|&e| suites[e] && !w.evts[e].acteurs.iter().any(|a| a.1 == p)).collect();
+            let n = v.len();
+            v.sort_by_key(|&e| (std::cmp::Reverse(w.evts[e].poids), e));
+            if n > 0 { let _ = writeln!(o, "- Sans {} : {} n'aurai{}t pas eu lieu, dont {}", if w.femme(p) { "elle" } else { "lui" }, if n > 1 { format!("{n} événements") } else { "un événement".into() }, if n > 1 { "en" } else { "" },
+                v.iter().take(3).map(|&e| self.lien_evt(e)).collect::<Vec<_>>().join(", ")); }
+        }
+
         if q.mort.is_none() && w.adulte(p) {
             let b = match q.but {
                 But::Pouvoir => "Le pouvoir.".into(), But::Vengeance(x) => format!("Se venger {}.", self.texte(&format!("{{dp:{x}}}"), true)),

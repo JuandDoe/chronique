@@ -187,6 +187,16 @@ pub fn eclat() -> Glaise {
     g
 }
 
+/// Quelqu'un qui n'est pas là : un drap qui tient debout, et pas de pieds.
+pub fn ombre() -> Glaise {
+    let mut g = Glaise::default();
+    let pale = |k: f32| avec(eclairer(rvb(0xbfd5dd), k), 1.6);
+    for k in 0..5 { let h = 0.22 + 0.26 * k as f32; g.fut(Vec3::new(0.0, h, 0.0), 0.34 - 0.035 * k as f32, 0.31 - 0.035 * k as f32, 0.27, 7, pale(0.62 + 0.09 * k as f32)); }
+    g.boule(Vec3::new(0.0, 1.70, 0.02), Vec3::new(0.17, 0.21, 0.18), pale(1.05));
+    for x in [-0.06, 0.06] { g.boite(Vec3::new(x, 1.72, 0.18), Vec3::new(0.05, 0.07, 0.04), rvb(0x1b1824)); }
+    g
+}
+
 /// Là où l'on a trouvé un mort : l'herbe brune, un drap plié, une chandelle dans son bol.
 pub fn trace() -> Glaise {
     let mut g = Glaise::default();

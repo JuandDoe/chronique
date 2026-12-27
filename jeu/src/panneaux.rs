@@ -69,9 +69,14 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
             Ecrit::Menu => match (&coffre.menu, p.page) {
                 (Some(m), _) => m.clone(),
                 (_, Some(Page::Aide)) => TOUCHES.into(),
+                (_, Some(Page::Ailleurs)) => format!("{}\nTab : revenir au récit.   L : fermer", p.ailleurs.as_ref().map_or("", |a| a.1.recit.as_str())),
                 (_, Some(Page::Carnet)) => format!("{}\nI : fermer", b.carnet()),
                 // Relu quand on tourne la page, pas à chaque image.
-                (_, Some(Page::Vie(n))) if *lue != Some(n) || t.0.is_empty() => { *lue = Some(n); format!("{}\n{}L : fermer", b.recit(n), if b.vies.len() > 1 { format!("Vie {} sur {}, flèches gauche et droite.   ", n + 1, b.vies.len()) } else { String::new() }) }
+                (_, Some(Page::Vie(n))) if *lue != Some(n) || t.0.is_empty() => {
+                    *lue = Some(n);
+                    let vies = if b.vies.len() > 1 { format!("Vie {} sur {}, flèches gauche et droite.   ", n + 1, b.vies.len()) } else { String::new() };
+                    format!("{}\n{vies}Tab : le même monde, sans toi (quelques secondes).   L : fermer", b.recit(n))
+                }
                 (_, Some(Page::Vie(_))) => continue,
                 _ => String::new(),
             },

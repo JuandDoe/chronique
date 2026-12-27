@@ -51,6 +51,14 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     if coffre.menu.is_some() || coffre.vient_de_fermer { return; }
     // Une page ouverte arrête le monde, et ne laisse passer que ses propres touches.
     if let Some(page) = p.page {
+        // Le monde sans nous ne se calcule que si on le demande : quelques secondes.
+        if t.just_pressed(KeyCode::Tab) && matches!(page, Page::Vie(_) | Page::Ailleurs) {
+            if page == Page::Ailleurs { p.page = Some(Page::Vie(p.b.vies.len() - 1)); return; }
+            let mois = p.b.w.date;
+            if p.ailleurs.as_ref().is_none_or(|a| a.0 != mois) { let a = p.b.sans_moi(); p.ailleurs = Some((mois, a)); }
+            p.page = Some(Page::Ailleurs);
+            return;
+        }
         if let Page::Vie(n) = page {
             if t.just_pressed(KeyCode::ArrowLeft) { p.page = Some(Page::Vie(n.saturating_sub(1))); }
             if t.just_pressed(KeyCode::ArrowRight) { p.page = Some(Page::Vie((n + 1).min(p.b.vies.len() - 1))); }
@@ -66,7 +74,7 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     const CHIFFRES: [KeyCode; 9] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
     // Mort, ils choisissent la vie qu'on reprend.
     if !p.b.w.vivant(p.b.moi) && let Some(i) = CHIFFRES.into_iter().position(|k| t.just_pressed(k)) {
-        if let Some(q) = p.b.autres_vies().get(i).map(|s| s.qui) { p.b.ordonner(Ordre::Incarner(q)); (p.choisi, p.suivre, p.vitesse) = (None, true, 0); }
+        if let Some(q) = p.b.autres_vies().get(i).map(|s| s.qui) { p.b.ordonner(Ordre::Incarner(q)); (p.choisi, p.suivre, p.vitesse, p.ailleurs) = (None, true, 0, None); }
         return;
     }
     if let Some(n) = p.b.comptoir.as_ref().map(|c| c.choix.len()) {
@@ -75,7 +83,7 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     if t.just_pressed(KeyCode::KeyC) { p.suivre = true; }
     if t.just_pressed(KeyCode::Escape) { p.choisi = None; }
     if t.just_pressed(KeyCode::KeyX) { p.b.ordonner(Ordre::Arreter); }
-    if !p.b.w.vivant(p.b.moi) { if t.just_pressed(KeyCode::KeyR) { p.b.ordonner(Ordre::Renaitre); (p.choisi, p.suivre, p.vitesse) = (None, true, 0); } return; }
+    if !p.b.w.vivant(p.b.moi) { if t.just_pressed(KeyCode::KeyR) { p.b.ordonner(Ordre::Renaitre); (p.choisi, p.suivre, p.vitesse, p.ailleurs) = (None, true, 0, None); } return; }
     // Sur la personne sous le curseur, sinon sur celle qu'on regarde. Panser sans personne, c'est se panser.
     let moi = p.b.mene;
     let vise = survol.0.or(p.choisi).filter(|&q| q != moi);

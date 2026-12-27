@@ -293,6 +293,12 @@ Tu tiens un village et tu as soixante pièces. Dans ta grande salle, tu peux app
 - **Le Haut-Siège** : on peut lui faire la guerre d'où qu'on soit. Celui qui s'y assoit lève un impôt sur toutes les maisons ou annonce un tournoi, une fois par an.
 - **Après toi** : la maison va à son héritier, et tu continues avec lui. Si un cousin lui a volé la place, tu continues avec le cousin.
 
+## Le monde sans toi
+
+Dans le récit de ta vie (`L`), `Tab` montre le même monde, la même graine et les mêmes années, où personne n'est arrivé ce jour-là. Qui y vit encore, qui y est mort, qui règne, à qui sont les villages, qui a épousé quelqu'un d'autre. Tant que tu ne reprends pas une vie, ceux de ce village qui vivraient encore se tiennent autour de toi.
+
+Deux choses ne se confondent pas. Les événements qui descendent de tes actes, de cause en cause, sont ton œuvre, et le jeu les compte. Le reste a changé parce qu'un seul pas décale tous les tirages qui suivent : personne n'y est pour rien. Une partie écrite avec `raconter` garde cette page dans `Le monde sans moi.md`.
+
 ## Chercher qui a tué
 
 Quand quelqu'un est tué sans témoin, il reste sur place une herbe brune, un coin de drap et une chandelle. Va te tenir là pour fouiller, une seule fois, ou demande à ceux qui pleurent le mort. `I` garde tout ce que tu as entendu, mot pour mot.

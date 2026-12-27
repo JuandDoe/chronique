@@ -3742,3 +3742,29 @@ fn on_cherche_qui_a_tue() {
     eprintln!("herbe, ouvertes, en face, questions, insister, aveux, noms donnés, interrogé, avoué : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
+
+/// Le même monde, sans nous : le même jour de départ, d'autres morts. On le regarde sans rien changer ici.
+#[test]
+fn on_voit_le_monde_sans_soi() {
+    let fils: Vec<_> = (1..=8).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        // Une vie d'inconnu, ou celle de quelqu'un d'ici.
+        let sort = w.sorts().first().map(|s| s.qui).filter(|_| g % 2 == 0);
+        let l = peuple(&w);
+        let mut b = match sort { Some(q) => Bulle::dans_la_peau(w, q), None => Bulle::new(w, l) };
+        let tot = b.sans_moi();
+        assert!(tot.recit.contains("on ne verrait pas la différence") && tot.ombres.is_empty(), "graine {g}, le premier jour : {}", tot.recit);
+        for t in 0..JOUR { if t % 600 == 0 { if let Some(q) = b.corps.iter().find(|c| c.qui != b.moi && b.w.adulte(c.qui)).map(|c| c.qui) { b.ordonner(Ordre::Attaquer(q)); } } b.tic(); }
+        b.w.avancer(25 * 12);
+        let avant = empreinte(&b.w);
+        let a = b.sans_moi();
+        assert_eq!(avant, empreinte(&b.w), "regarder l'autre monde a changé celui-ci");
+        assert!(!a.recit.contains('{') && a.recit.contains("morts ici") && a.recit == b.sans_moi().recit, "graine {g} : {}", a.recit);
+        assert!(a.ombres.iter().all(|&p| !b.w.vivant(p) && b.w.personnes[p].lieu == b.lieu));
+        assert_eq!(sort.is_some(), a.recit.contains(", sans toi : "), "graine {g}");
+        if g < 3 { eprintln!("{}", a.recit); }
+        a.ombres.len()
+    })).collect();
+    let n: usize = fils.into_iter().map(|f| f.join().unwrap()).sum();
+    assert!(n > 0, "personne ne manque nulle part");
+}

@@ -50,6 +50,7 @@ mod affaires;
 mod rixe;
 mod siege;
 pub(crate) mod seigneurie;
+mod suites;
 mod vie;
 
 pub use bataille::{Champ, Motif};
