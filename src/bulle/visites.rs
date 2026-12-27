@@ -25,6 +25,12 @@ impl Bulle {
             Affaire::Reclamer => format!("« {} Elle est à nous. Rends-la. »", w.relique_de(self.moi, Chose::Lame).map_or(String::new(), |r| format!("{}…", w.nom_de_relique(r)))),
             Affaire::Justice if !w.a_du_sang_sur_les_mains(self.moi) => "« On te cherche. Ce que tu dois, ou les coups. »".into(),
             Affaire::Prime => format!("« Ta tête vaut {}. Paie autant, et je ne t'ai jamais vu{}. »", pieces(w.prix_de_sa_tete(self.moi)), w.e(self.moi)),
+            Affaire::Recouvrer => match self.dette_reclamee(g.evt) {
+                Some(d) if g.somme == 0 => format!("« {} attend {}. Tu n'as rien ? On va voir ça. »", w.nom(d.a.qui), pieces(d.du)),
+                Some(d) => format!("« {} attend {}. Tu les as, ou on commence par ce que tu as ? »", w.nom(d.a.qui), pieces(d.du)),
+                None => "« On m'a dit que tu devais de l'or. »".into(),
+            },
+            Affaire::Purifier => "« On sait ce que tu es. À genoux, et jure que c'est fini. Ou c'est nous qui finirons. »".into(),
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
             _ => match w.pire_contre(g.gens[0], self.moi) { Some(s) => format!("« Tu te souviens ? {}. Moi, je n'ai jamais oublié. »", majuscule(&Plume::new(w).texte(&s.motif, false))), None => "« Toi et moi, on a un compte à régler. »".into() },
         };
@@ -55,7 +61,7 @@ impl Bulle {
         if self.guide(p) { return self.les_miens().into_iter().chain(self.escorte.map(|x| x.qui)).collect(); }
         match &self.groupe { Some(g) if g.gens.contains(&p) => g.gens.clone(), _ => vec![p] }
     }
-    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime | Affaire::Reclamer) && g.cible == b && g.gens.contains(&a)) }
+    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime | Affaire::Reclamer | Affaire::Recouvrer) && g.cible == b && g.gens.contains(&a)) }
 
     // ---------- Arriver ----------
 
@@ -83,6 +89,8 @@ impl Bulle {
             let gardes: Vec<Pid> = self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.personnes[p].metier == Metier::Chevalier && self.w.adulte(p) && !self.guide(p) && self.libre(p)).take(3).collect();
             if !gardes.is_empty() { gens = gardes; }
         }
+        if v.affaire == Affaire::Piller { return self.recevoir_des_ecorcheurs(v); }
+        if v.affaire == Affaire::Recouvrer && self.dette_reclamee(v.evt).is_none() { return; }
         // Il venait pour une lame qu'on n'a plus.
         if v.affaire == Affaire::Reclamer && self.w.relique_de(self.moi, Chose::Lame).is_none_or(|r| self.w.ayant_droit(r) != Some(v.qui)) { return; }
         if !self.libre(gens[0]) { return self.w.visites.push(v); }
@@ -94,6 +102,7 @@ impl Bulle {
         } }
         for &p in &gens { self.faire_venir(p, s); }
         if v.affaire == Affaire::Prime { self.recruter_des_chasseurs(&mut gens, l, s); }
+        if v.affaire == Affaire::Purifier { self.lever_la_foule(&mut gens, s); }
         let tete = self.w.prix_de_sa_tete(self.moi);
         let somme = match v.affaire { Affaire::Justice => tete.max(20), Affaire::Prime => tete.max(5), Affaire::Venger => 25, _ => 0 };
         self.ouvrir(Groupe { gens, affaire: v.affaire, cible: self.moi, evt: v.evt, somme, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
@@ -106,6 +115,33 @@ impl Bulle {
         v.sort_by_key(|&p| (std::cmp::Reverse(self.w.personnes[p].traits.armes), p));
         for p in v.into_iter().take(n) { self.faire_venir(p, s); gens.push(p); }
         for &p in gens.iter() { let i = self.indice(p).unwrap(); if self.corps[i].arme.vaut() < Arme::Gourdin.vaut() { self.corps[i].arme = Arme::Gourdin; } self.corps[i].degaine = true; }
+    }
+
+    /// Une compagnie sans guerre vit sur le pays. Aujourd'hui, le pays, c'est ici.
+    fn recevoir_des_ecorcheurs(&mut self, v: Visite) {
+        let mut gens: Vec<Pid> = self.w.compagnie_de(v.qui).map_or(vec![], |c| c.gens.iter().map(|g| g.0).collect());
+        gens.retain(|&p| self.w.vivant(p) && !self.guide(p) && self.libre(p));
+        gens.truncate(4);
+        let Some(cible) = (gens.len() >= 2).then(|| self.proie(&gens)).flatten() else { return };
+        let s = self.sortie_vers(self.w.personnes[gens[0]].lieu);
+        for &p in &gens {
+            self.faire_venir(p, s);
+            let i = self.indice(p).unwrap();
+            if self.corps[i].arme.vaut() < Arme::Gourdin.vaut() { self.corps[i].arme = Arme::Gourdin; }
+            (self.corps[i].dedans, self.corps[i].degaine) = (None, true);
+        }
+        let evt = self.w.se_presenter(&gens, cible, self.lieu, Affaire::Piller, Some(v.evt));
+        self.noter(format!("{} et les siens n'ont plus de guerre. Ils prennent la place comme s'ils en avaient trouvé une.", self.w.nom(gens[0])));
+        self.ouvrir(Groupe { gens, affaire: Affaire::Piller, cible, evt, somme: 0, etat: Etat::Vient, fin: self.tic + 150 * TICS_PAR_SECONDE, aide: false });
+    }
+
+    /// Ceux d'ici qui ont juré de brûler ce qu'on est.
+    fn lever_la_foule(&mut self, gens: &mut Vec<Pid>, s: usize) {
+        let chef = gens[0];
+        let mut v: Vec<Pid> = self.w.heresie_de(chef).map_or(vec![], |h| h.gens.clone());
+        v.retain(|&p| p != chef && self.w.vivant(p) && self.w.adulte(p) && self.w.personnes[p].lieu == self.lieu && !self.guide(p) && self.libre(p) && self.w.age(p) < 60);
+        for p in v.into_iter().take(3) { self.faire_venir(p, s); gens.push(p); }
+        for &p in gens.iter() { let i = self.indice(p).unwrap(); if self.corps[i].arme.vaut() < Arme::Gourdin.vaut() { self.corps[i].arme = Arme::Gourdin; } self.corps[i].dedans = None; self.corps[i].degaine = true; }
     }
 
     /// Sur une route ou au camp : un chasseur de primes nous a suivis jusque-là.
@@ -207,6 +243,10 @@ impl Bulle {
                 if !valides.iter().any(|&i| self.corps[i].en_combat() || self.corps[i].combat.tache.is_some()) { return self.clore(g); }
             }
             _ if frappe => { self.assaillir(&g, &valides); g.etat = Etat::SeBat; }
+            Etat::Vient | Etat::Attend(_) if self.arreter_au_seuil(chef, g.affaire, &mut g.fin) => {
+                if self.tic >= g.fin { return self.clore(g); }
+                g.etat = Etat::Vient;
+            }
             Etat::Vient => {
                 let Some(j) = but else {
                     // Rentré chez lui, ou déjà à terre. Les brigands en trouvent un autre, les autres reviendront.
@@ -253,6 +293,21 @@ impl Bulle {
             self.corps[chef].pause = self.tic + 12 * TICS_PAR_SECONDE;
             return self.clore(g);
         }
+        if g.affaire == Affaire::Quemander {
+            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
+            self.ecouter_une_demande(a);
+            return self.clore(g);
+        }
+        if g.affaire == Affaire::Debaucher {
+            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
+            self.ecouter_une_offre(a);
+            return self.clore(g);
+        }
+        if g.affaire == Affaire::Recouvrer {
+            let Some(d) = self.dette_reclamee(g.evt) else { return self.clore(g) };
+            if self.perdre_sa_maison(&d, a) { return self.clore(g); }
+            g.somme = self.w.personnes[moi].or.min(d.du);
+        }
         if g.affaire == Affaire::Doleances {
             self.recevoir_les_doleances(a);
             self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
@@ -285,6 +340,8 @@ impl Bulle {
                 Affaire::Justice => format!("{nom} vient te demander des comptes."),
                 Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)),
                 Affaire::Prime => format!("{nom} vient pour ta tête."),
+                Affaire::Purifier => format!("{nom} et les siens t'entourent, des torches à la main."),
+                Affaire::Recouvrer => format!("{nom} vient pour l'or que tu dois."),
                 Affaire::Reclamer => format!("{nom} regarde ta lame avant de te regarder{}.", if self.w.femme(moi) { ", toi" } else { "" }),
                 _ => format!("{nom} et sa bande t'entourent."),
             });
@@ -334,6 +391,19 @@ impl Bulle {
             self.groupe = self.clore(g);
             return;
         }
+        if g.affaire == Affaire::Purifier {
+            self.querelles.retain(|q| q.evt != g.evt);
+            self.w.jurer_a_genoux(moi, a, g.evt);
+            self.noter("Tu dis les mots, à genoux dans la boue. Les torches baissent une à une.".into());
+            self.groupe = self.clore(g);
+            return;
+        }
+        if g.affaire == Affaire::Recouvrer {
+            self.querelles.retain(|q| q.evt != g.evt);
+            if let Some(d) = self.dette_reclamee(g.evt) { self.payer_le_recouvreur(&d, a, g.somme); }
+            self.groupe = self.clore(g);
+            return;
+        }
         let vers = if g.affaire == Affaire::Justice { Bourse::Maison(self.w.lieux[self.lieu].proprietaire) } else { Bourse::Personne(a) };
         self.w.payer(Bourse::Personne(moi), vers, g.somme);
         if g.affaire == Affaire::Venger { self.w.acheter_la_paix(a, moi, g.somme, g.evt); }
@@ -351,12 +421,13 @@ impl Bulle {
         let calme = self.groupe.is_none() && !self.bete_aux_trousses() && self.indice(self.moi).is_some_and(|i| self.tranquille(i)) && !self.corps.iter().any(|c| c.combat.contre.is_some_and(|q| self.guide(q)));
         if self.route.is_some() { return self.noter("Pas en pleine route.".into()); }
         if self.les_miens().iter().any(|&p| self.w.malade(p)) { return self.noter("Pas avec cette fièvre. Il faut d'abord en finir, dans un sens ou dans l'autre.".into()); }
-        if !calme || self.captif.is_some() { return self.noter("Ce n'est pas le moment.".into()); }
+        if !calme || self.captif.is_some() || !self.brasiers.is_empty() { return self.noter("Ce n'est pas le moment.".into()); }
         self.escorte = None;
         let (moi, mut mois, mut or) = (self.moi, 0, 0);
         while mois < 12 && self.w.vivant(moi) && (self.w.visites.is_empty() || mois == 0) && (self.menace_du_seigneur().is_none() || mois == 0) {
             self.tic += JOUR;
             self.mois();
+            for f in std::mem::take(&mut self.w.etincelles) { self.w.feu_au_loin(f); }
             self.passer_un_mois_de_travail();
             if self.peste() && self.alea.pct(12) { self.attraper(moi, "Un matin, tu ne te lèves pas. C'est la peste."); if self.w.malade(moi) { mois += 1; break; } }
             mois += 1;

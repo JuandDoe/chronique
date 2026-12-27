@@ -44,6 +44,10 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/affaires.rs`, `src/sim/affaires.rs` | lettres, vengeances confiées, secrets, serments : la scène, et ce que la chronique en retient |
 | `src/bulle/bande.rs` | ceux qui nous suivent : recruter, équiper, disputes, vieux comptes, escortes |
 | `src/bulle/taches.rs`, `src/sim/compagnies.rs` | la tâche de chacun (`Emploi`) : nos compagnons, ceux qui tiennent la maison, les vivres ; les compagnies d'habitants sur les routes |
+| `src/bulle/mercenaires.rs`, `src/sim/mercenaires.rs` | les compagnies à la solde d'une maison en guerre (`Contrat`, `employeur()`), nous compris : butin, surenchères, villages mis à sac |
+| `src/bulle/chansons.rs`, `src/sim/chansons.rs` | les ménestrels et leurs chansons (`Chanson`, `Ton`, `Ecart`) : un fait vrai, déformé, qui court les villages ; la page Chansons |
+| `src/bulle/age.rs`, `src/sim/age.rs` | vieillir : `declin()`, `tremblement()`, les cicatrices (`marquer()`), maîtres et élèves (`Ecole`, `Matiere`). `savoir()` compte la main qui tremble, `su()` non |
+| `src/bulle/fleuve.rs`, `src/sim/fleuve.rs` | le fleuve (`Monde.fleuve`, d'amont en aval) : passeurs, chaînes (`Peage`), crues (`Crue`), pirates, noyés. Son tracé a son propre hasard ; l'eau du plan est dans `plan.rs` (`Sol::Eau`, `quai`) |
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/commerce.rs` | les denrées, leurs prix, la charge et la mule |
 | `src/bulle/metiers.rs` | forge, soins, champs, discrétion : ce qui s'apprend en le faisant |
@@ -57,6 +61,9 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |
 | `src/bulle/animaux.rs`, `src/sim/animaux.rs`, `jeu/src/animaux.rs` | chevaux et chiens (`Animal`, `Bestiau`) : acheter, monter, charger, voler, veiller, suivre une piste |
 | `src/bulle/masques.rs`, `src/sim/masques.rs` | faux noms et couleurs d'emprunt (`Masque`, `dupe()`) : ce qu'on fait sous un masque reste au masque, tant que personne ne nous reconnaît |
+| `src/bulle/dettes.rs`, `src/sim/dettes.rs` | prêts, gages, recouvreurs, héritages (`Dette`, entre deux `Compte` : quelqu'un, ou une maison et celui qui la mène). Ce que doit le joueur se règle toujours dans une scène |
+| `src/bulle/foi.rs`, `src/sim/foi.rs` | l'asile (`Asile`), les tombes et leurs pèlerins (`Saint`, `Pelerin`), les prêches (`Heresie`, `Credo`), les torches contre les mages. Qui a l'asile n'est pas arrêté : `arreter()` le refuse, seul `violer_l_asile()` passe outre |
+| `src/bulle/feu.rs`, `src/sim/feu.rs`, `jeu/src/feu.rs` | les incendies (`Brasier`, `Brulis`, `Etincelle`) : torches, seaux, sauvetages, toits à relever. Si le joueur est là, la chronique n'allume qu'une étincelle, et la bulle joue le feu |
 | `src/bulle/betes.rs`, `src/sim/betes.rs`, `jeu/src/betes.rs` | loups et ours : les mêmes meutes dans la chronique, dans la bulle et à l'écran |
 | `src/bulle/ciel.rs`, `src/sim/hiver.rs`, `jeu/src/ciel.rs` | pluie, neige, brouillard, froid : le même ciel partout, calculé sans tirage (`Monde::ciel()`) |
 | `src/bulle/peste.rs`, `src/sim/peste.rs` | la peste, malade par malade (`Malade`, `Fleau`) : contagion, veilles, fuites, routes barrées, la fièvre du joueur |

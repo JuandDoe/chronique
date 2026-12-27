@@ -12,7 +12,8 @@ pub fn creer(cfg: Config) -> Monde {
         cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
         maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], mysteres: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], compagnies: vec![],
-        fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], reliques: vec![], animaux: vec![], masques: vec![], a_enterrer: vec![],
+        fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], reliques: vec![], animaux: vec![], masques: vec![], brulis: vec![], etincelles: vec![], dettes: vec![], asiles: vec![], saints: vec![], pelerins: vec![],
+        heresies: vec![], contrats: vec![], menestrels: vec![], chansons: vec![], ecoles: vec![], fleuve: vec![], passeurs: vec![], peages: vec![], crues: vec![], a_enterrer: vec![],
         meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![],
         guerres: vec![], trone: 0, senechal: None, audiences: vec![], litiges: vec![], tournoi: None, palmares: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],
@@ -97,6 +98,7 @@ impl Monde {
             let l = *self.alea.choix(&monts);
             self.lieux[l].mine = true;
         }
+        self.creuser_le_fleuve(cols, rangs);
     }
 
     pub(super) fn ajouter_maison(&mut self, famille: Fid, siege: Lid, devise: &str) -> Mid {
@@ -221,7 +223,7 @@ impl Monde {
         self.personnes.push(Personne {
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
-            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], terres: 0, cache: 0, mule: false, manteau: false, jet: Jet::Rien, serment: None, venu: None,
+            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, jet: Jet::Rien, serment: None, venu: None,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
             croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,

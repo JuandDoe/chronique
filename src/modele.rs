@@ -226,8 +226,47 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Porter une convocation.
     Citer,
     /// Dire au seigneur que le village n'en peut plus.
-    Doleances }
-impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances) } }
+    Doleances,
+    /// Demander un prêt, et venir reprendre ce qui est dû.
+    Quemander, Recouvrer,
+    /// Des torches, la nuit, pour un mage.
+    Purifier,
+    /// Dire qu'en face, on paie mieux.
+    Debaucher }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander | Affaire::Debaucher) } }
+
+/// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Compte { pub qui: Pid, pub maison: Option<Mid> }
+impl Compte { pub fn de(qui: Pid) -> Compte { Compte { qui, maison: None } } }
+/// Ce qu'on perd si l'on ne paie pas : rien que sa parole, ou ses champs et sa maison.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Gage { Parole, Champs }
+/// `de` doit `du` à `a`, au mois `quand`.
+#[derive(Clone, Debug)]
+pub struct Dette { pub de: Compte, pub a: Compte, pub du: i64, pub quand: Date, pub gage: Gage, pub evt: Eid,
+    /// Combien de fois on a déjà réclamé.
+    pub relances: u32,
+    /// Il paie de ses bras, mois après mois.
+    pub labeur: bool }
+
+/// Réfugié dans une chapelle, sous la garde d'un prêtre.
+#[derive(Clone, Copy, Debug)]
+pub struct Asile { pub qui: Pid, pub gardien: Pid, pub lieu: Lid, pub evt: Eid, pub depuis: Date }
+/// Un mort sur la tombe de qui l'on prie.
+#[derive(Clone, Copy, Debug)]
+pub struct Saint { pub qui: Pid, pub lieu: Lid, pub evt: Eid }
+/// Ce qu'on va demander à une tombe : un pardon, l'oubli d'une haine, un peu de raison, ou rien.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Voeu { Remords, Rancune, Guerison, Ferveur }
+#[derive(Clone, Copy, Debug)]
+pub struct Pelerin { pub qui: Pid, pub de: Lid, pub vers: Lid, pub retour: Date, pub voeu: Voeu, pub evt: Eid }
+/// L'or est une faute, les mages sont une souillure, ou les mages sont un signe.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Credo { Pauvrete, Flammes, Don }
+/// Un prêche que les prêtres n'aiment pas. `gens` : ceux qui y croient, le fondateur d'abord.
+#[derive(Clone, Debug)]
+pub struct Heresie { pub evt: Eid, pub nom: String, pub credo: Credo, pub gens: Vec<Pid>, pub depuis: Date }
 
 /// Une lice au Haut-Siège, ouverte pendant le mois `quand`.
 #[derive(Clone, Copy, Debug)]
@@ -277,7 +316,24 @@ impl Emploi {
 
 /// Des gens sans terre qui marchent ensemble, chacun à sa tâche. Le chef vient en premier.
 #[derive(Clone, Debug)]
-pub struct Compagnie { pub gens: Vec<(Pid, Emploi)>, pub evt: Eid, pub depuis: Date, pub faits: u32 }
+pub struct Compagnie { pub gens: Vec<(Pid, Emploi)>, pub evt: Eid, pub depuis: Date, pub faits: u32,
+    /// Elle s'est déjà battue pour de l'or.
+    pub lames: bool }
+/// Ce qu'une chanson fait de celui qu'elle raconte.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ton { Gloire, Honte, Larmes }
+/// En quoi elle ment : sur le nombre, sur l'endroit (voici le vrai), ou sur la personne (voici la vraie).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ecart { Nombre, Lieu(Lid), Autre(Pid) }
+/// Un fait arrivé pour de bon, et ce qu'on en chante. `connue` : les villages où on la sait, le premier d'abord.
+#[derive(Clone, Debug)]
+pub struct Chanson { pub sur: Pid, pub fait: Eid, pub ton: Ton, pub titre: String, pub couplets: Vec<String>, pub ecart: Ecart, pub auteur: Pid, pub client: Option<Pid>, pub evt: Eid,
+    pub connue: Vec<Lid>, pub depuis: Date, pub oubliee: Option<Date> }
+/// Des lames louées à une maison, le temps d'une guerre. `compagnie` : son événement fondateur ; rien, c'est la bande du joueur.
+#[derive(Clone, Copy, Debug)]
+pub struct Contrat { pub chef: Pid, pub compagnie: Option<Eid>, pub pour: Mid, pub solde: i64, pub evt: Eid,
+    /// La dernière fois qu'on les a vus se battre.
+    pub vu: Date, pub impayes: u8 }
 
 /// Le temps qu'il fait.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -317,6 +373,13 @@ pub struct Masque { pub qui: Pid, pub tenue: Tenue, pub nom: String, pub evt: Ei
     /// Ceux qui en veulent au faux nom : combien, depuis quoi, pourquoi.
     pub dettes: Vec<(Pid, i32, Eid, String)> }
 
+/// Un toit parti en fumée : celui de ce foyer, et de ceux qui y dormaient. `reste` : les mois qu'il faut pour le relever.
+#[derive(Clone, Debug)]
+pub struct Brulis { pub lieu: Lid, pub foyer: Pid, pub gens: Vec<Pid>, pub evt: Eid, pub reste: i32 }
+/// Un feu que la chronique a décidé là où se tient le joueur : la bulle le fera prendre. `par` : qui l'a mis, et si on l'a vu.
+#[derive(Clone, Debug)]
+pub struct Etincelle { pub chez: Pid, pub par: Option<(Pid, bool)>, pub causes: Vec<Eid> }
+
 /// Les bêtes qui vivent avec nous.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Betail { Cheval, Chien }
@@ -332,6 +395,23 @@ pub struct Meute { pub id: usize, pub espece: Espece, pub nombre: i32, pub lieu:
 /// Ce qui s'achète et se vend d'un village à l'autre.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Denree { Grain, Sel, Fer, Drap, Fourrures }
+
+/// Une chaîne en travers du fleuve, dans ce village, et ce qu'il faut payer pour qu'on la baisse.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Peage { pub lieu: Lid, pub somme: i64, pub evt: Eid }
+
+/// L'eau dans les rues d'un village, et jusqu'à quand.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Crue { pub lieu: Lid, pub evt: Eid, pub jusque: Date }
+
+/// Ce qu'un maître enseigne.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Matiere { Armes, Main(Savoir) }
+
+impl Matiere { pub fn nom(self) -> &'static str { match self { Matiere::Armes => "armes", Matiere::Main(s) => s.nom() } } }
+
+/// Quelqu'un qui apprend de quelqu'un, jusqu'à en savoir autant, claquer la porte (`fache`), ou l'enterrer.
+pub struct Ecole { pub maitre: Pid, pub eleve: Pid, pub quoi: Matiere, pub depuis: Date, pub evt: Eid, pub fin: Option<Date>, pub fache: bool }
 
 /// L'état d'un bras ou d'une jambe : là, perdu, ou remplacé par du bois ou du fer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -381,6 +461,8 @@ pub struct Personne {
     pub savoirs: [i32; 5],
     /// Les bras puis les jambes, dans l'ordre de `MEMBRES_PERDABLES`.
     pub membres: [Moignon; 4],
+    /// Les marques qui ne partiront plus : au visage, en travers du torse.
+    pub balafres: [bool; 2],
     /// Les champs à son nom, et l'or enterré que personne d'autre ne connaît.
     pub terres: i64,
     pub cache: i64,
@@ -566,6 +648,20 @@ pub enum Genre {
     Projet,
     /// Les faux noms, et ceux qui s'y sont trompés.
     Masque,
+    /// Les toits qui brûlent, ceux qui les allument et ceux qui y courent.
+    Feu,
+    /// Ce qu'on doit, ce qu'on réclame, ce qu'on oublie.
+    Dette,
+    /// L'asile, les tombes où l'on prie, les prêches.
+    Foi,
+    /// Les compagnies qui se louent, et ce qu'elles prennent quand on ne les paie plus.
+    Mercenaire,
+    /// Ce que l'on chante, et ce que cela change.
+    Chanson,
+    /// Les cicatrices, les mains qui tremblent, et ceux à qui l'on passe la main.
+    Age,
+    /// Les barques, les chaînes, les crues et les noyés.
+    Fleuve,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -731,6 +827,26 @@ pub struct Monde {
     pub reliques: Vec<Relique>,
     pub animaux: Vec<Animal>,
     pub masques: Vec<Masque>,
+    pub brulis: Vec<Brulis>,
+    pub etincelles: Vec<Etincelle>,
+    pub dettes: Vec<Dette>,
+    pub asiles: Vec<Asile>,
+    pub saints: Vec<Saint>,
+    pub pelerins: Vec<Pelerin>,
+    /// Les prêches qui courent, avec ceux qui les suivent.
+    pub heresies: Vec<Heresie>,
+    pub contrats: Vec<Contrat>,
+    /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.
+    pub menestrels: Vec<Pid>,
+    pub chansons: Vec<Chanson>,
+    /// Qui a appris de qui, dans l'ordre où cela a commencé.
+    pub ecoles: Vec<Ecole>,
+    /// Les villages du fleuve, d'amont en aval.
+    pub fleuve: Vec<Lid>,
+    /// Ceux qui ont une barque.
+    pub passeurs: Vec<Pid>,
+    pub peages: Vec<Peage>,
+    pub crues: Vec<Crue>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
@@ -794,8 +910,13 @@ impl Monde {
     pub fn suzerain(&self, p: Pid) -> Mid {
         self.personnes[p].maison.unwrap_or(self.lieux[self.personnes[p].lieu].proprietaire)
     }
-    /// De 0 à 100 : le métier donne une base, la pratique fait le reste.
+    /// Ce que p tire vraiment de ce qu'il sait : une main qui tremble gâche l'ouvrage fin.
     pub fn savoir(&self, p: Pid, s: Savoir) -> i32 {
+        let fin = matches!(s, Savoir::Forge | Savoir::Soins | Savoir::Tir);
+        (self.su(p, s) - if fin { self.tremblement(p) } else { 0 }).max(0)
+    }
+    /// Ce que p sait, de 0 à 100 : le métier donne une base, la pratique fait le reste. Cela ne se perd pas.
+    pub fn su(&self, p: Pid, s: Savoir) -> i32 {
         let q = &self.personnes[p];
         let base = match (s, q.metier) { (Savoir::Forge, Metier::Artisan) | (Savoir::Soins, Metier::Pretre) => 50, (Savoir::Champs, Metier::Paysan) => 40, (Savoir::Discretion, _) => q.traits.ruse / 6, _ => 0 };
         (base + q.savoirs[s as usize] / 100).clamp(0, 100)

@@ -116,14 +116,16 @@ impl Bulle {
         self.ranger_les_lignes(Champ { camps, ..champ });
     }
 
+    /// Les champs et la palissade ne comptent pas parmi les toits.
+    pub(super) fn bati_du_toit(&self, b: usize) -> Option<usize> { self.w.lieux[self.lieu].hameau.as_ref()?.batis.iter().enumerate().filter(|(_, x)| !matches!(x.quoi, Edifice::Champ | Edifice::Palissade)).nth(b).map(|x| x.0) }
+
     /// Un assaillant près d'un mur, une torche, et le toit part.
     pub(super) fn mettre_le_feu(&mut self, assaillants: &[usize]) -> bool {
         if self.w.lieux[self.lieu].hameau.is_none() { return false; }
         let Some((_, b)) = assaillants.iter().flat_map(|&i| { let c = self.case(i); self.plan.batiments.iter().enumerate().skip(1).map(move |(k, b)| (carre(c, b.porte), k)) }).filter(|x| x.0 < 64).min() else { return false };
         if !self.alea.pct(30) { return false; }
         let (l, z, evt) = (self.lieu, self.plan.batiments[b].zone, self.bataille.as_ref().unwrap().champ.evt);
-        // Les champs et la palissade ne comptent pas parmi les toits.
-        let Some(k) = self.w.lieux[l].hameau.as_ref().unwrap().batis.iter().enumerate().filter(|(_, x)| !matches!(x.quoi, Edifice::Champ | Edifice::Palissade)).nth(b).map(|x| x.0) else { return false };
+        let Some(k) = self.bati_du_toit(b) else { return false };
         self.w.bruler(l, k, evt);
         self.remodeler();
         let (x, y) = ((z.x + z.l / 2) * CASE, (z.y + z.h / 2) * CASE);

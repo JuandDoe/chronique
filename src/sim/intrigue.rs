@@ -201,8 +201,8 @@ impl Monde {
             if t.honneur > 48 && t.ruse < 65 && self.alea.pct(60) { return self.proces(p, c, r, causes); }
         }
         if self.joue(c) { let a = if t.honneur > 50 && t.armes + t.courage > 113 { Affaire::Defi } else { Affaire::Venger }; self.aller_trouver(p, a, s.evt); return true; }
-        // Face à face.
-        if t.honneur > 50 && t.armes + t.courage > 113 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
+        // Face à face, tant que le bras suit.
+        if self.declin(p) < 15 && t.honneur > 50 && t.armes + t.courage > 113 && self.age(c) < 65 && self.adulte(c) && self.personnes[c].traits.armes > 25 {
             let tc = self.personnes[c].traits;
             if tc.courage < 45 && tc.armes < t.armes + 10 && self.alea.pct(80) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             return true;
@@ -211,6 +211,7 @@ impl Monde {
         // Tuer reste l'exception : il faut beaucoup de haine et peu de scrupules.
         let haine = -self.poids_actuel(s);
         if haine < 60 || t.honneur > 55 || t.compassion > 66 || self.alea.pct(54) {
+            if mp.is_none() && t.courage < 62 && self.alea.pct(22) && self.se_venger_par_le_feu(p, c, &causes) { return true; }
             if mp.is_none() && t.courage < 58 && self.alea.pct(35) && self.louer_des_poings(p, c, &causes) { return true; }
             return self.demander_raison(p, c, s, causes);
         }

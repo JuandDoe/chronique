@@ -97,7 +97,7 @@ impl Monde {
     /// Un habitant dont la tête a un prix : il paie, on le prend, il file dans les bois, ou quelqu'un vient le chercher.
     fn poursuivre_un_habitant(&mut self, t: Tete) {
         let (p, l) = (t.qui, self.personnes[t.qui].lieu);
-        if self.masque_de(p).is_some() { return; }
+        if self.masque_de(p).is_some() || self.asile_de(p).is_some() { return; }
         let dans_les_bois = self.bande_de(p).is_some();
         if !dans_les_bois && self.personnes[p].or >= t.somme + 3 && self.alea.pct(12) {
             self.payer(Bourse::Personne(p), Bourse::Maison(t.par), t.somme);
@@ -127,7 +127,8 @@ impl Monde {
     /// p est jeté au cachot de la maison m.
     pub(super) fn arreter(&mut self, p: Pid, m: Mid, cause: Option<Eid>) {
         let Some(d) = self.decideur(m).filter(|&d| self.active(m) && d != p) else { return };
-        if self.captif(p).is_some() || !self.vivant(p) { return; }
+        // On n'arrête personne devant un autel. Celui qui l'ose passe par `violer_l_asile`.
+        if self.captif(p).is_some() || !self.vivant(p) || self.asile_de(p).is_some() { return; }
         let (siege, chez, tete) = (self.maisons[m].siege, self.personnes[p].lieu, self.prix_de_sa_tete(p));
         let (mois, somme) = if self.a_du_sang_sur_les_mains(p) { (18, 40) } else { (4, 12) };
         self.quitter_les_bois(p);
@@ -209,7 +210,9 @@ impl Monde {
     }
     fn rejoindre(&mut self, p: Pid, bande: Eid) {
         let Some(b) = self.bandes.iter().find(|b| b.evt == bande) else { return };
-        let (chef, l) = (b.gens[0], self.personnes[p].lieu);
+        // Son chef a pu mourir ce mois-ci : on suit le premier encore debout.
+        let Some(chef) = b.gens.iter().copied().find(|&q| self.vivant(q)) else { return };
+        let l = self.personnes[p].lieu;
         self.accompagner(p, chef, l);
         if let Some(b) = self.bandes.iter_mut().find(|b| b.evt == bande) { b.gens.push(p); }
     }

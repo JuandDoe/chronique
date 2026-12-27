@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 5903537702977597962), (10, 500, 809749655905099724), (7, 2000, 17331509821446398378)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1913463389875717423), (10, 500, 8071200817125207676), (7, 2000, 10419310279737812220)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -658,7 +658,7 @@ fn les_betes_ont_un_maitre() {
 /// On change de nom et de village, on se fait reconnaître, on tue sous les couleurs d'un autre : le tout sans joueur.
 #[test]
 fn on_vit_sous_un_faux_nom() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=28).map(|g| std::thread::spawn(move || {
         let w = monde(g, 200, 300);
         verifier(&w);
         for m in &w.masques { assert!(w.masques.iter().filter(|x| x.qui == m.qui).count() == 1 && w.nom(m.qui) != m.nom, "graine {g} : deux masques"); assert!(m.dettes.iter().all(|d| d.2 > m.evt)); }
@@ -668,5 +668,160 @@ fn on_vit_sous_un_faux_nom() {
     let mut s = [0; 6];
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..6 { s[i] += v[i]; } }
     eprintln!("noms changés, démasqués, reconnus en silence, noms repris, crimes sous d'autres couleurs, masqués : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Des toits brûlent, par accident ou par vengeance. On y court, on y reste, on se trompe de coupable, et l'on rebâtit.
+#[test]
+fn le_feu_prend_et_l_on_rebatit() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        assert!(w.etincelles.is_empty(), "un feu attend un joueur qui n'existe pas");
+        for b in &w.brulis { assert!(w.evts[b.evt].genre == Genre::Feu && w.lieux[b.lieu].hameau.is_none() && !b.gens.is_empty(), "graine {g}"); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
+        let m = |c: &[&str]| w.evts.iter().filter(|e| e.genre == Genre::Feu && c.iter().any(|c| e.texte.contains(c))).count();
+        [n("Le feu chez "), n(" met le feu chez "), n(" des flammes"), w.personnes.iter().filter(|p| p.cause_mort.ends_with("dans les flammes")).count(), n(" du feu"), n(" quitte ses cendres"), n("Un toit neuf pour "),
+            m(&["jusqu'à l'aube", "la paille à temps", "Tout le puits"]), m(&["a sauté la rue", "De chaume en chaume"]), w.evts.iter().filter(|e| e.texte.contains("pour incendie")).count()]
+    })).collect();
+    let mut s = [0; 10];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    eprintln!("feux, incendiaires vus, sauvés, morts, accusés, partis, toits relevés, éteints, plusieurs toits, procès : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On emprunte, on rend, on efface, on saisit ; les dettes passent aux enfants, et les princes paient en terres, en serments ou pas du tout.
+#[test]
+fn les_dettes_se_paient_toujours_un_peu() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for d in &w.dettes { assert!(d.du > 0 && w.vivant(d.de.qui) && w.vivant(d.a.qui) && d.de.qui != d.a.qui && w.evts[d.evt].genre == Genre::Dette, "graine {g}"); }
+        let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Dette).collect();
+        let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
+        [n(" emprunte à "), n("empruntent à "), n(" rend son dû"), n(" efface la dette"), n(" perd ses champs"), n(" hérite d'une dette"), n(" hérite d'une créance"), n(" réclame son dû"), n(" travaille pour rien"), n(" ne doit plus rien"),
+            n(" paie d'un serment"), n(" se fait donner "), n(" renie sa dette"), n("vaut une dette")]
+    })).collect();
+    let mut s = [0; 14];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..14 { s[i] += v[i]; } }
+    eprintln!("prêts, maisons, rendus, effacés, champs perdus, héritées, créances héritées, recouvreurs, labeur, purgées, serments, villages, reniées, grâces : {s:?}");
+    // La grâce contre une dette se voit surtout dans le jeu : il faut un marchand hors la loi et un prince ruiné.
+    assert!(s[..13].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Des saints qu'on n'attendait pas, des pèlerins, des autels où l'on se cache, des prêches qui courent, et des torches.
+#[test]
+fn on_croit_et_l_on_se_dechire() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for a in &w.asiles { assert!(w.vivant(a.qui) && w.captif(a.qui).is_none(), "graine {g}"); }
+        for s in &w.saints { assert!(!w.vivant(s.qui) && w.saints.iter().filter(|x| x.lieu == s.lieu).count() == 1, "graine {g}"); }
+        for h in &w.heresies { let mut v = h.gens.clone(); v.sort_unstable(); v.dedup(); assert!(v.len() == h.gens.len(), "graine {g} : {} compte deux fois quelqu'un", h.nom); }
+        let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Foi).collect();
+        let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
+        let m = |c: &[&str]| v.iter().filter(|e| c.iter().any(|c| e.texte.contains(c))).count();
+        [n(" demande asile "), n(" obtient la grâce "), n(" viole l'asile "), n("On prie sur la tombe "), n(" part prier "), n(" revient de pèlerinage"), n(" reste prier "), n(" fonde les "), n(" suit les "), n(" renie les "),
+            w.evts.iter().filter(|e| e.titre.contains("d'hérésie")).count(), n("Les torches devant chez "), m(&["n'a plus bougé", "me brûlerez avec"]), m(&["sans bagages", "couru toute la nuit"]), w.personnes.iter().filter(|p| p.cause_mort.ends_with("par la foule")).count(),
+            v.iter().filter(|e| !e.maisons.is_empty() && e.titre.contains(" suit les ")).count(), n("ont leur banc") + n("Il n'y a plus de")]
+    })).collect();
+    let mut s = [0; 17];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
+    eprintln!("asiles, grâces, viols, saints, départs, retours, restés, prêches, convertis, reniements, jugés, torches, arrêtées, fuites, brûlés, maisons, finis : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On loue des lames, on les perd au plus offrant, et l'on regrette de les avoir laissées sans solde.
+#[test]
+fn des_lames_se_louent() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for k in &w.contrats { assert!(w.vivant(k.chef) && w.active(k.pour) && k.compagnie.is_some_and(|e| w.compagnies.iter().any(|c| c.evt == e)), "graine {g} : un contrat sans compagnie"); }
+        let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Mercenaire).collect();
+        let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
+        let morts = w.evts.iter().filter(|e| e.genre == Genre::Mort && e.titre.contains(" tombe ")).filter(|e| v.iter().any(|x| x.acteurs.first().map(|a| a.1) == e.acteurs.first().map(|a| a.1))).count();
+        [n(" se bat pour l'or "), n(" ne sert plus "), n(" change de camp"), n(" fait les poches "), n(" à sac"), n(" ne se laisse pas piller"), morts]
+    })).collect();
+    let mut s = [0; 7];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
+    eprintln!("contrats, finis, retournés, butins, sacs, repoussés, chefs tués à la bataille : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Une chanson part d'un fait, le déforme, court les villages, et survit à ceux qu'elle raconte.
+#[test]
+fn on_chante_ce_qui_est_arrive() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for c in &w.chansons {
+            assert!(c.fait < c.evt && w.evts[c.evt].causes.contains(&c.fait), "graine {g} : une chanson sur rien");
+            assert!(!c.connue.is_empty() && !c.couplets.is_empty() && !c.couplets.iter().any(|x| x.contains('<')) && !c.titre.contains('<'), "graine {g} : {}", c.titre);
+            let mut v = c.connue.clone(); v.sort_unstable(); v.dedup();
+            assert_eq!(v.len(), c.connue.len(), "graine {g} : apprise deux fois");
+            if let Ecart::Lieu(l) = c.ecart { assert_eq!(l, w.evts[c.fait].lieu); }
+        }
+        for &p in &w.menestrels { assert!(w.vivant(p) && w.personnes[p].maison.is_none()); }
+        let n = |f: &dyn Fn(&Chanson) -> bool| w.chansons.iter().filter(|c| f(c)).count();
+        let t = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Chanson && e.titre.contains(t)).count();
+        [t(" prend une vielle"), w.chansons.len(), n(&|c| c.ton == Ton::Honte), n(&|c| c.ton == Ton::Larmes), n(&|c| c.client.is_some()), n(&|c| c.client.is_some() && c.ton == Ton::Honte), n(&|c| matches!(c.ecart, Ecart::Autre(_))), n(&|c| c.connue.len() >= 5),
+            t("On casse la vielle"), t("On chante encore"), n(&|c| c.oubliee.is_some()), w.personnes.iter().flat_map(|p| &p.actes).filter(|a| w.evts[a.2].genre == Genre::Chanson).count()]
+    })).collect();
+    let mut s = [0; 12];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
+    eprintln!("ménestrels, chansons, honte, larmes, payées, contre quelqu'un, mal attribuées, connues loin, vielles cassées, survivent, oubliées, renoms touchés : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Le corps cède, les cicatrices restent, et ce que l'on sait passe à quelqu'un avant de se perdre.
+#[test]
+fn on_transmet_avant_de_mourir() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for k in &w.ecoles {
+            let (a, b) = (&w.personnes[k.maitre], &w.personnes[k.eleve]);
+            assert!(k.maitre != k.eleve && a.naissance + 60 <= b.naissance && k.depuis - b.naissance >= 216, "graine {g} : un drôle d'élève");
+            assert!(k.fin.is_none_or(|f| f >= k.depuis), "graine {g}");
+            // Un seul maître, un seul élève à la fois.
+            if k.fin.is_none() { assert_eq!(w.ecoles.iter().filter(|x| x.fin.is_none() && (x.eleve == k.eleve || x.maitre == k.maitre || x.eleve == k.maitre || x.maitre == k.eleve)).count(), 1, "graine {g}"); }
+        }
+        for &p in &w.vivants { assert!(w.age(p) >= 30 || w.personnes[p].usure > 0 || w.personnes[p].balafres != [false; 2] || w.declin(p) == 0, "graine {g}"); }
+        let t = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Age && e.titre.contains(t)).count();
+        let e = |f: &dyn Fn(&Ecole) -> bool| w.ecoles.iter().filter(|k| f(k)).count();
+        [w.personnes.iter().filter(|p| p.balafres[0]).count(), w.personnes.iter().filter(|p| p.balafres[1]).count(), t(" se met à trembler"), e(&|k| k.quoi == Matiere::Armes), e(&|k| k.quoi != Matiere::Armes),
+            t("plus rien à apprendre"), e(&|k| k.fache), t(" perd son maître"), w.evts.iter().filter(|e| e.genre == Genre::Relique && e.titre.contains(" donne ")).count(),
+            w.personnes.iter().flat_map(|p| &p.souvenirs).filter(|s| s.motif.ends_with(", son maître")).count()]
+    })).collect();
+    let mut s = [0; 10];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    eprintln!("balafres, cicatrices, mains qui tremblent, élèves aux armes, au métier, égalent, claquent la porte, enterrent leur maître, lames données, maîtres à venger : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// Des montagnes à la mer : on y passe du grain et des gens, on y paie des chaînes, on s'y noie, et l'eau monte.
+#[test]
+fn le_fleuve_coule_vers_la_mer() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        let f = &w.fleuve;
+        assert!(f.len() >= 5 && w.lieux[*f.last().unwrap()].terrain == Terrain::Cote, "graine {g} : il ne finit pas dans la mer");
+        for d in f.windows(2) { assert!(w.lieux[d[0]].voisins.contains(&d[1]), "graine {g} : le fleuve saute un village"); }
+        let mut v = f.clone(); v.sort_unstable(); v.dedup();
+        assert_eq!(v.len(), f.len(), "graine {g} : il revient sur ses pas");
+        assert_eq!(w.descente(f[0], f[3]), f[1..=3].to_vec());
+        assert_eq!(w.descente(f[3], f[1]), vec![f[2], f[1]]);
+        // Un village du fleuve a son quai, d'où l'on rejoint la place, même les pieds dans l'eau.
+        for &l in f { let p = chronique::bulle::plan::Plan::new(&w, l); assert!(p.ouvert() && p.quai.is_some_and(|q| p.chemin(q.0, (60, 61)).is_some()) && p.premier(chronique::bulle::plan::Usage::Port).is_some(), "graine {g} : {}", w.lieux[l].nom); }
+        for d in &w.peages { assert!(w.port(d.lieu).is_some() && w.peages.iter().filter(|x| x.lieu == d.lieu).count() == 1, "graine {g}"); }
+        for &p in &w.passeurs { assert!(w.vivant(p) && w.port(w.personnes[p].lieu).is_some(), "graine {g}"); }
+        let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Fleuve && e.titre.contains(t)).count();
+        [n(" achète une barque"), n(" en crue "), n(" se noie"), n(" du fleuve"), n("Une chaîne sur"), n("La chaîne tombe"), n(" passe sous la chaîne"), n(" aborde la barque"), n("Du grain par le fleuve"), w.personnes.iter().filter(|p| p.cause_mort.starts_with("jeté")).count()]
+    })).collect();
+    let mut s = [0; 10];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    eprintln!("barques, crues, noyés, repêchés, chaînes, chaînes tombées, fraudes, abordages, grain, jetés à l'eau : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

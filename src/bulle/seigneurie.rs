@@ -23,6 +23,7 @@ impl Bulle {
         for a in w.audiences.iter().filter(|a| a.lieu == l && w.vivant(a.accuse) && w.juge_de(a) == Some(self.moi)).take(2) { v.push((format!("juger {}, qu'on accuse {}", w.nom(a.accuse), a.pourquoi), 0, Offre::Juger(a.accuse))); }
         if let Some(k) = w.litiges.iter().find(|k| k.lieu == l) { v.push((format!("entendre {} et {} : {}", w.nom(k.entre.0), w.nom(k.entre.1), k.quoi), 0, Offre::Entendre)); }
         for (n, quoi) in [(LEGERE, "alléger l'impôt"), (JUSTE, "lever l'impôt d'usage"), (LOURDE, "presser le village")] { if n != t.taille { v.push((format!("{quoi} : {n} pièces sur cent"), 0, Offre::Taille(n))); } }
+        v.extend(self.choix_de_la_chaine());
         v.extend(self.choix_du_maitre());
         let n = self.mes_hommes().len();
         if n > 0 { v.push((format!("emmener tes gardes ({n})"), 0, Offre::Lever)); }

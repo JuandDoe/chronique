@@ -12,7 +12,7 @@ const QUERELLES: &[&str] = &["une borne déplacée", "une vache morte", "un puit
 
 /// Comment on a eu sa terre.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Titre { Recu, Achete, Pris }
+pub(crate) enum Titre { Recu, Achete, Pris, Saisi }
 
 impl Monde {
     pub fn fief_de(&self, p: Pid) -> Option<Lid> { self.lieux.iter().position(|l| l.fief().is_some_and(|t| t.maitre == p)) }
@@ -34,7 +34,7 @@ impl Monde {
     pub(crate) fn infeoder(&mut self, p: Pid, l: Lid, titre: Titre, causes: Vec<Eid>) -> Eid {
         let m = self.lieux[l].proprietaire;
         let d = self.decideur(m);
-        let (cle, verbe, genre) = match titre { Titre::Recu => ("fief_recu", "reçoit", Genre::Anoblissement), Titre::Achete => ("fief_achete", "achète", Genre::Anoblissement), Titre::Pris => ("fief_pris", "prend", Genre::Revolte) };
+        let (cle, verbe, genre) = match titre { Titre::Recu => ("fief_recu", "reçoit", Genre::Anoblissement), Titre::Achete => ("fief_achete", "achète", Genre::Anoblissement), Titre::Pris => ("fief_pris", "prend", Genre::Revolte), Titre::Saisi => ("fief_saisi", "se fait donner", Genre::Dette) };
         let t = self.dire(cle, Scene { a: Some(p), l: Some(l), mots: &[("m", tm(m))], ..Default::default() });
         let mut acteurs = vec![(Role::Acteur, p)];
         acteurs.extend(d.filter(|&d| d != p).map(|d| (Role::Evoque, d)));
@@ -47,7 +47,7 @@ impl Monde {
         if let Some(d) = d { match titre {
             Titre::Recu => self.retenir(p, d, 35, e, format!("la terre {}", dl(l))),
             Titre::Pris => self.retenir(d, p, -60, e, format!("la perte {}", dl(l))),
-            Titre::Achete => {}
+            Titre::Achete | Titre::Saisi => {}
         } }
         let de = self.personnes[p].lieu;
         if !self.joue(p) && de != l { for x in self.maisonnee(p) { if !self.joue(x) && !self.suite.contains(&x) { self.placer(x, l); self.personnes[x].venu = Some((de, e)); } } }

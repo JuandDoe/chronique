@@ -96,6 +96,21 @@ impl<'a> Plume<'a> {
         o
     }
 
+    /// Chaque chanson, et ce qui s'est vraiment passé.
+    fn page_chansons(&self) -> String {
+        let w = self.w;
+        let mut o = String::from("---\ntype: chansons\n---\n# Chansons\n\nCe qu'on chante dans les tavernes, et ce qui est vraiment arrivé.\n");
+        for c in &w.chansons {
+            let couplets: Vec<String> = c.couplets.iter().map(|t| format!("> {}", self.texte(t, false).replace(" / ", "  \n> "))).collect();
+            let _ = writeln!(o, "\n## {}\n\n{}\n", majuscule(&self.texte(&c.titre, false)), couplets.join("\n>\n"));
+            let _ = writeln!(o, "- **En vérité** : {} ({}){}", self.lien_evt(c.fait), an(w.evts[c.fait].date), match c.ecart {
+                Ecart::Nombre => String::new(), Ecart::Lieu(l) => format!(", et c'était {}", self.texte(&format!("{{al:{l}}}"), true)), Ecart::Autre(p) => format!(", et c'était {}", self.p(p)) });
+            let _ = writeln!(o, "- **De** {}, {}{}", self.p(c.auteur), an(c.depuis), c.client.map_or(String::new(), |p| format!(", pour l'or {}", self.texte(&format!("{{dp:{p}}}"), true))));
+            let _ = writeln!(o, "- **Où l'on sait l'air** : {}{}", c.connue.iter().map(|l| self.texte(&format!("{{l:{l}}}"), true)).collect::<Vec<_>>().join(", "), c.oubliee.map_or(String::new(), |d| format!(". Plus personne ne la chante depuis {}", an(d))));
+        }
+        o
+    }
+
     fn page_maison(&self, m: Mid) -> String { format!("Maison {}", self.w.nom_maison(m)) }
 
     /// Résout les jetons `{p:3}`, `{dl:2}`... en liens ou en texte simple.
@@ -236,7 +251,10 @@ impl<'a> Plume<'a> {
             let nom = MEMBRES_PERDABLES[k];
             match m { Moignon::Entier => {} Moignon::Perdu => etat.push(format!("a perdu {} {nom}", if k < 2 { "le" } else { "la" })), Moignon::Remplace => etat.push(format!("porte {} à la place {} {nom}", if k < 2 { "du fer" } else { "du bois" }, if k < 2 { "du" } else { "de la" })) }
         }
+        if q.balafres[0] { etat.push("a une balafre au visage".into()); }
+        if q.balafres[1] { etat.push("a une cicatrice en travers du torse".into()); }
         if q.mort.is_none() {
+            if w.tremblement(p) > 0 { etat.push("a la main qui tremble".into()); }
             if let Some(k) = w.captif(p) { etat.push(format!("est aux mains {} depuis {}", self.texte(&format!("{{dp:{}}}", k.par), true), an(w.evts[k.evt].date))); }
             if let Some(b) = w.bande_de(p) { etat.push(if b.gens[0] == p { "mène une bande dans les bois".into() } else { format!("vit dans les bois avec {}", self.p(b.gens[0])) }); }
             if let Some(c) = w.compagnie_de(p) {
@@ -264,6 +282,10 @@ impl<'a> Plume<'a> {
         if let Some(k) = w.promis(p) { let _ = writeln!(o, "- Promis{e} à : {}, depuis {}", self.p(if k.a == p { k.b } else { k.a }), an(w.evts[k.evt].date)); }
         for (nom, ami) in [("Amis", true), ("Rivaux", false)] {
             let v: Vec<String> = q.liens.iter().filter(|k| k.ami == ami).map(|k| self.p(k.avec)).collect();
+            if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
+        }
+        for (nom, sien) in [("A appris auprès de", false), ("A formé", true)] {
+            let v: Vec<String> = w.ecoles.iter().filter(|k| p == if sien { k.maitre } else { k.eleve }).map(|k| format!("{} ({}, {}{})", self.p(if sien { k.eleve } else { k.maitre }), k.quoi.nom(), an(k.depuis), if k.fache { ", fâchés" } else { "" })).collect();
             if !v.is_empty() { let _ = writeln!(o, "- {nom} : {}", v.join(", ")); }
         }
         if !q.enfants.is_empty() { let _ = writeln!(o, "- Enfants : {}", q.enfants.iter().map(|&x| self.p(x)).collect::<Vec<_>>().join(", ")); }
@@ -420,6 +442,11 @@ impl<'a> Plume<'a> {
         let mut o = format!("---\ntype: lieu\nterrain: {:?}\nhabitants: {}\n---\n# {}\n\n", q.terrain, q.peuple, q.nom);
         let _ = writeln!(o, "Terre des {}. {} habitants, {} mesures de blé en réserve.{}{}\n", self.texte(&format!("{{m:{}}}", q.proprietaire), true), q.peuple, q.grenier,
             if q.mine { " On y creuse l'or." } else { "" }, if q.colere > 50 { " La colère gronde." } else { "" });
+        if let Some(k) = w.port(l) {
+            let bord = |k: Option<usize>, autre: &str| k.and_then(|k| w.fleuve.get(k)).map_or(autre.to_string(), |&v| format!("[[{}]]", w.lieux[v].nom));
+            let _ = writeln!(o, "Au bord du fleuve, entre {} et {}.{}{}\n", bord(k.checked_sub(1), "les montagnes"), bord(Some(k + 1), "la mer"),
+                w.passeur_de(l).map_or(String::new(), |p| format!(" Passeur : {}.", self.p(p))), w.peage_de(l).map_or(String::new(), |k| format!(" Une chaîne barre l'eau depuis l'an {}.", an(w.evts[k.evt].date))));
+        }
         let _ = writeln!(o, "Voisins : {}\n", q.voisins.iter().map(|&v| format!("[[{}]]", w.lieux[v].nom)).collect::<Vec<_>>().join(", "));
         if let (Some(h), Some(t)) = (&q.hameau, &q.tenure) {
             let batis: Vec<String> = crate::modele::Edifice::TOUS.iter().map(|&e| (h.compte(e), e)).filter(|x| x.0 > 0).map(|(n, e)| if n == 1 { e.nom().to_string() } else { format!("{n} {}s", e.nom().split_once(' ').unwrap().1) }).collect();
@@ -467,7 +494,9 @@ impl<'a> Plume<'a> {
                 Genre::Trahison => 62, Genre::Folie => 58, Genre::Meurtre => 52, Genre::Complot | Genre::Revelation => 46, Genre::Magie | Genre::Duel => 42,
                 Genre::Eveil | Genre::Succession | Genre::Anoblissement => 34,
                 Genre::Renom => 30,
+                Genre::Age => 22,
                 Genre::Betes => 26,
+                Genre::Fleuve => 24,
                 Genre::Ruine => 32,
                 Genre::Relique => 36,
                 Genre::Compagnie => 30,
@@ -583,6 +612,8 @@ impl<'a> Plume<'a> {
         let y0 = w.lieux.iter().map(|l| l.y).max().unwrap() + 80;
         let mut y = y0;
         let mut o = String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 XX YY\" font-family=\"Georgia, serif\"><rect width=\"XX\" height=\"YY\" fill=\"#efe6d2\"/>");
+        let trace: Vec<String> = w.trace_du_fleuve().iter().map(|(x, y)| format!("{x},{y}")).collect();
+        let _ = write!(o, "<polyline points=\"{}\" fill=\"none\" stroke=\"#8fb3c4\" stroke-width=\"9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", trace.join(" "));
         for (i, l) in w.lieux.iter().enumerate() {
             for &v in &l.voisins { if v > i { let _ = write!(o, "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#b9a988\" stroke-width=\"2\" stroke-dasharray=\"5 5\"/>", l.x, l.y, w.lieux[v].x, w.lieux[v].y); } }
         }
@@ -629,6 +660,7 @@ impl<'a> Plume<'a> {
         }
         for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
         poser("Reliques.md".into(), self.page_reliques());
+        poser("Chansons.md".into(), self.page_chansons());
         poser("lieux/carte.svg".into(), self.carte());
         for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c)); }
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();

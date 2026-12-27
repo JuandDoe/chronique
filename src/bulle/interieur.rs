@@ -10,11 +10,11 @@ impl Bulle {
 
     pub(super) fn ouvert(&self, u: Usage) -> bool {
         let h = self.heure().0;
-        match u { Usage::Chapelle | Usage::Grenier | Usage::Camp | Usage::Ruine => true, Usage::Taverne => h >= 6, Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false }
+        match u { Usage::Chapelle | Usage::Grenier | Usage::Camp | Usage::Ruine => true, Usage::Taverne => h >= 6, Usage::Port => (5..21).contains(&h), Usage::Forge | Usage::Atelier => (7..20).contains(&h), Usage::Manoir => (8..20).contains(&h), Usage::Logis => false }
     }
     /// Peut-on passer cette porte sans la forcer ?
     pub(super) fn acces(&self, b: usize) -> bool {
-        self.captif.is_some() || self.desert() || self.pieces.contains(&b) || self.entree == Some((self.scene, b)) || self.chez_nous() == Some(b) || self.route.is_none() && self.mon_hameau() == Some(self.lieu) || self.ouvert(self.plan.batiments[b].usage)
+        self.captif.is_some() || self.desert() || self.en_feu(b) || self.brule(b) || self.pieces.contains(&b) || self.entree == Some((self.scene, b)) || self.chez_nous() == Some(b) || self.route.is_none() && self.mon_hameau() == Some(self.lieu) || self.ouvert(self.plan.batiments[b].usage)
     }
     pub(super) fn porte_fermee(&mut self, b: usize) {
         let u = self.plan.batiments[b].usage;
@@ -25,6 +25,7 @@ impl Bulle {
                 Usage::Atelier => "L'atelier est fermé à cette heure.".into(),
                 Usage::Manoir => "Le manoir est fermé à cette heure.".into(),
                 Usage::Forge => "La forge est fermée à cette heure.".into(),
+                Usage::Port => "Pas de lumière chez le passeur.".into(),
                 _ => "La taverne est fermée à cette heure.".into(),
             },
         );

@@ -4,8 +4,10 @@ use super::*;
 
 fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
     let q = &w.personnes[p];
+    if w.pelerins.iter().any(|k| k.qui == p) { return Color::srgb(0.36, 0.31, 0.27); }
     // Un masque cache l'habit de tous les jours.
     match w.masque_de(p).map(|m| m.tenue) { Some(Tenue::Pelerin) => return Color::srgb(0.36, 0.31, 0.27), Some(Tenue::Couleurs(m)) => return maisons.get(m).copied().unwrap_or(Color::WHITE), None => {} }
+    if p != moi && w.est_menestrel(p) { return Color::srgb(0.70, 0.40, 0.16); }
     let base = if p == moi { Color::srgb(0.88, 0.84, 0.74) } else if let Some(m) = q.maison { maisons.get(m).copied().unwrap_or(Color::WHITE) } else {
         match q.metier {
             _ if w.est_garde(p) => Color::srgb(0.42, 0.50, 0.58),
@@ -20,9 +22,11 @@ fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
 fn nom_affiche(b: &Bulle, q: Pid) -> String { if q == b.moi || !b.w.dupe(b.moi, q) { b.w.personnes[q].prenom.clone() } else { b.nom_vu(q).split(' ').next().unwrap_or_default().into() } }
 
 /// Une silhouette par personne présente, ni plus ni moins.
-pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, String)>>) {
-    // Qui change d'habit ou de nom se redessine.
-    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), nom_affiche(&p.b, q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
+pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, Option<usize>, String, (u8, bool, bool))>>) {
+    // Les cheveux gris puis blancs, la balafre, la canne : ce que les années font à une silhouette.
+    let ans = |q: Pid| { let a = p.b.w.poids_des_ans(q) + (q % 7) as i32; (match a { ..=47 => 0, 48..=60 => 1, _ => 2 }, p.b.w.personnes[q].balafres[0], p.b.w.declin(q) >= 18) };
+    // Qui change d'habit, de nom ou d'âge se redessine.
+    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), p.b.w.employeur(q), nom_affiche(&p.b, q), ans(q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
     let changes: Vec<Pid> = la.0.keys().copied().filter({ let mut change = change; move |&q| change(q) }).collect();
     for q in changes { if let Some(e) = la.0.remove(&q) { c.entity(e).despawn(); } }
     let ici = |q: Pid| p.b.corps_de(q).is_some() || p.b.depouilles.iter().any(|d| d.qui == q);
@@ -47,10 +51,32 @@ pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: R
                 (Mesh2d(f.lame.clone()), MeshMaterial2d(f.acier.clone()), Transform::from_xyz(0.0, -0.03 * METRE, 0.0).with_scale(Vec3::new(0.82 * METRE, 0.025 * METRE, 1.0)))
             ]),
             (Piece::Crosse, Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::default(), Visibility::Hidden),
+            (Piece::Seau, Mesh2d(f.tete.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.44 * METRE, 0.10 * METRE, 0.15), Visibility::Hidden),
+            (Piece::Seau, Mesh2d(f.tete.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(-0.44 * METRE, 0.10 * METRE, 0.15), Visibility::Hidden),
             (Piece::Douleur, Mesh2d(f.corps.clone()), MeshMaterial2d(f.rouge.clone()), Transform::from_xyz(0.0, 0.0, 0.3), Visibility::Hidden),
             (Piece::Tete, Mesh2d(f.tete.clone()), MeshMaterial2d(f.peaux[qui % f.peaux.len()].clone()), Transform::from_xyz(0.0, 0.6, 0.2)),
             (Nom, Text2d::new(nom_affiche(&p.b, qui)), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(28.0), ..default() }, TextColor(Color::WHITE), Anchor::BOTTOM_CENTER, Transform::from_xyz(0.0, 9.0, 60.0).with_scale(Vec3::splat(0.25)), Visibility::Hidden)
         ])).id();
+        let (gris, balafre, canne) = ans(qui);
+        let mut teinte = |r: f32, v: f32, b: f32| { let t = Color::srgb(r, v, b); f.habits.entry(u32::from_le_bytes(t.to_srgba().to_u8_array())).or_insert_with(|| teintes.add(t)).clone() };
+        let (cheveux, plaie) = (if gris == 1 { teinte(0.55, 0.54, 0.52) } else { teinte(0.93, 0.92, 0.90) }, teinte(0.62, 0.16, 0.14));
+        if gris > 0 { c.entity(e).with_child((Piece::Coiffe, Mesh2d(f.tete.clone()), MeshMaterial2d(cheveux), Transform::from_xyz(0.0, 0.0, 0.22).with_scale(Vec3::new(0.95, 0.72, 1.0)))); }
+        if balafre { c.entity(e).with_child((Piece::Coiffe, Mesh2d(f.lame.clone()), MeshMaterial2d(plaie), Transform::from_xyz(0.05 * METRE, 0.0, 0.24).with_rotation(Quat::from_rotation_z(0.5)).with_scale(Vec3::new(0.05 * METRE, 0.26 * METRE, 1.0)))); }
+        if canne { c.entity(e).with_child((Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.36 * METRE, 0.22 * METRE, 0.1).with_scale(Vec3::new(0.06 * METRE, 0.52 * METRE, 1.0)))); }
+        // Une vielle dans le dos.
+        if p.b.w.est_menestrel(qui) {
+            c.entity(e).with_children(|c| {
+                c.spawn((Mesh2d(f.tete.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(-0.08 * METRE, -0.16 * METRE, 0.12).with_scale(Vec3::new(1.0, 1.25, 1.0))));
+                c.spawn((Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.14 * METRE, 0.12 * METRE, 0.13).with_rotation(Quat::from_rotation_z(-0.66)).with_scale(Vec3::new(0.07 * METRE, 0.5 * METRE, 1.0))));
+            });
+        }
+        // Ceux qu'une maison paie portent son écharpe.
+        if let Some(m) = p.b.w.employeur(qui) {
+            let teinte = f.maisons.get(m).copied().unwrap_or(Color::WHITE);
+            let cle = u32::from_le_bytes(teinte.to_srgba().to_u8_array());
+            let tissu = f.habits.entry(cle).or_insert_with(|| teintes.add(teinte)).clone();
+            c.entity(e).with_child((Mesh2d(f.lame.clone()), MeshMaterial2d(tissu), Transform::from_xyz(0.0, 0.0, 0.05).with_rotation(Quat::from_rotation_z(0.7)).with_scale(Vec3::new(0.72 * METRE, 0.13 * METRE, 1.0))));
+        }
         la.0.insert(qui, e);
     }
 }
@@ -78,7 +104,10 @@ pub fn dessiner(
             if let Ok((piece, mut m, mut mv)) = pieces.get_mut(e) {
                 let vu = match piece {
                     Piece::Tete => { m.translation.y = if couche { 0.36 * METRE } else { 0.6 }; true }
+                    // Les cheveux tombent sur la nuque, la balafre barre le front.
+                    Piece::Coiffe => { let base = if couche { 0.36 * METRE } else { 0.6 }; m.translation.y = base + if m.scale.x > 0.5 && m.scale.y < 1.0 { -0.06 * METRE } else { 0.05 * METRE }; true }
                     Piece::Jambes => couche,
+                    Piece::Seau => !couche && p.b.au_seau(s.qui),
                     Piece::Douleur => corps.is_some_and(|c| c.touche > 0 && p.b.tic - c.touche < 4),
                     Piece::Arc | Piece::Crosse => corps.is_some_and(|c| {
                         let jet = p.b.w.personnes[s.qui].jet;

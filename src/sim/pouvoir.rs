@@ -35,6 +35,7 @@ impl Monde {
             if self.lieux[l].hameau.is_some() && self.par_lieu[l].is_empty() { continue; }
             self.vendre_le_surplus(l);
             let besoin = self.lieux[l].peuple;
+            self.grain_par_le_fleuve(l, besoin);
             if self.lieux[l].grenier < besoin {
                 // On achète d'abord aux voisins qui ont trop.
                 for v in self.lieux[l].voisins.clone() {
@@ -383,11 +384,15 @@ impl Monde {
         v.extend((0..self.lieux.len()).filter(|&l| camp.contains(&self.lieux[l].proprietaire)).flat_map(|l| self.par_lieu[l].iter().copied()));
         v.sort_unstable();
         v.dedup();
-        v.into_iter().filter(|&p| {
+        let mut v: Vec<Pid> = v.into_iter().filter(|&p| {
             let q = &self.personnes[p];
             !self.joue(p) && self.captif(p).is_none() && (18..62).contains(&self.age(p)) && camp.contains(&self.suzerain(p))
                 && (q.metier == Metier::Chevalier || q.serment.is_some_and(|s| camp.contains(&s.0)) || q.maison.is_some() && (q.traits.armes > 48 || self.rang(p) >= 3) || q.don == Don::Connu && q.maison.is_some())
-        }).collect()
+        }).collect();
+        v.extend(self.lames_louees(camp));
+        v.sort_unstable();
+        v.dedup();
+        v
     }
 
     fn bataille(&mut self, g: usize) {
@@ -414,7 +419,7 @@ impl Monde {
         let (ma, md) = (self.magie_de_guerre(&ca), self.magie_de_guerre(&cd));
         let mut p = [0i32; 2];
         for (i, (camp, mg, mag)) in [(&att, ga, ma), (&def, gd, md)].into_iter().enumerate() {
-            let f: i32 = camp.iter().map(|&m| self.force(m)).sum();
+            let f: i32 = camp.iter().map(|&m| self.force(m)).sum::<i32>() + self.renfort(camp);
             let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { 8 } else { 0 };
             p[i] = f * b / 100;
         }
@@ -440,6 +445,12 @@ impl Monde {
         }
         if let Some(Traitre { maison: a, qui: x, .. }) = traitre {
             let t = self.dire("defection", Scene { a: Some(x), mots: &[("m", tm(a))], ..Default::default() });
+            txt.push_str(&format!(" {t}"));
+            if !ac.iter().any(|a| a.1 == x) { ac.push((Role::Acteur, x)); }
+        }
+        for camp in [&att, &def] {
+            let Some(&x) = self.lames_louees(camp).first() else { continue };
+            let t = self.dire("lames_en_ligne", Scene { a: Some(x), mots: &[("m", tm(camp[0]))], ..Default::default() });
             txt.push_str(&format!(" {t}"));
             if !ac.iter().any(|a| a.1 == x) { ac.push((Role::Acteur, x)); }
         }
@@ -472,6 +483,7 @@ impl Monde {
         let (cg, cp) = if att_gagne { (ca, cd) } else { (cd, ca) };
         self.compter_les_morts([&cg, &cp], [chef_g, chef_p], ecart, l, e);
         self.ravager(l, e, &gc, &pc);
+        self.piller_le_champ(l, e, &gc);
         let w = &mut self.guerres[g];
         w.attaque = att;
         w.defense = def;
@@ -532,6 +544,10 @@ impl Monde {
                     // On en revient, mais pas entier.
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
                     if let Some(k) = self.tirer(&ev) { self.estropier(k, v, e); if !self.evts[e].acteurs.iter().any(|a| a.1 == v) { self.evts[e].acteurs.push((Role::Evoque, v)); self.personnes[v].evts.push(e); } }
+                } else if self.alea.pct(6) {
+                    let k = self.alea.i32(0, 1) as usize;
+                    self.marquer(v, k, e);
+                    if !self.evts[e].acteurs.iter().any(|a| a.1 == v) { self.evts[e].acteurs.push((Role::Evoque, v)); self.personnes[v].evts.push(e); }
                 } else if self.rang(v) < 2 && self.personnes[v].traits.courage < 38 && self.alea.pct(9) {
                     self.deserter(v, l, e, chef, camp);
                 }

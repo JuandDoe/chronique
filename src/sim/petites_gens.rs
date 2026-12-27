@@ -9,12 +9,12 @@ const JAMBE_DE_BOIS: i64 = 14;
 const LAME: i64 = 25;
 
 impl Monde {
-    /// Ce que p vaut dans un combat. Un membre perdu compte, du bois ou du fer un peu moins.
+    /// Ce que p vaut dans un combat. Un membre perdu compte, du bois ou du fer un peu moins, et les années aussi.
     pub(crate) fn vigueur(&self, p: Pid) -> i32 {
         let q = &self.personnes[p];
         let manque: i32 = q.membres.iter().map(|m| match m { Moignon::Entier => 0, Moignon::Perdu => 18, Moignon::Remplace => 7 }).sum();
         let tir = if q.jet != Jet::Rien { self.savoir(p, Savoir::Tir) / 8 } else { 0 };
-        (q.traits.armes + tir + self.tranchant(p) - manque).max(1)
+        (q.traits.armes + tir + self.tranchant(p) - manque - self.declin(p)).max(1)
     }
     pub(super) fn l_emporte(&mut self, a: Pid, b: Pid, appui: i32) -> bool { self.vigueur(a) + appui + self.alea.i32(0, 60) >= self.vigueur(b) + self.alea.i32(0, 60) }
 
@@ -124,12 +124,12 @@ impl Monde {
     /// d est à terre, de la main de g. Il en meurt, il y laisse un membre, ou quelqu'un le ramasse.
     pub(super) fn apres_les_coups(&mut self, g: Pid, d: Pid, l: Lid, e: Eid) {
         let n = self.alea.i32(0, 99);
-        if n < 4 {
+        if n < 3 {
             let temoins: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != g && q != d && self.disponible(q)).take(2).collect();
             let vu = self.alea.pct(70);
             return self.tuer_en_rixe(g, d, e, true, if vu { &temoins } else { &[] });
         }
-        if n < 9 { self.estropier(g, d, e); }
+        if n < 9 { self.estropier(g, d, e); } else if n < 24 { self.marquer(d, (n % 3 > 0) as usize, e); }
         let bon = self.par_lieu[l].iter().copied().filter(|&q| q != g && q != d && self.disponible(q) && self.personnes[q].maison.is_none() && self.opinion(q, d) > -10).max_by_key(|&q| (self.personnes[q].traits.compassion + self.savoir(q, Savoir::Soins) / 2, q));
         let Some(q) = bon.filter(|&q| self.personnes[q].traits.compassion > 55) else { return };
         if n < 40 { self.secourir(q, d, Some(e)); self.pratiquer(q, Savoir::Soins, 90); } else if n < 50 { self.recueillir(q, d, l, Some(e)); let e = self.evts.len() - 1; self.retenir(d, q, 30, e, "une couverture et une soupe".into()); }
@@ -168,7 +168,7 @@ impl Monde {
 
     /// p apprend en faisant. Plus on en sait, plus c'est lent.
     pub(crate) fn pratiquer(&mut self, p: Pid, s: Savoir, effort: i32) {
-        let avant = self.savoir(p, s);
+        let avant = self.su(p, s);
         if avant < 100 { self.personnes[p].savoirs[s as usize] += effort * (110 - avant) / 100; }
     }
 
@@ -177,9 +177,9 @@ impl Monde {
         for p in self.vivants.clone() {
             let s = match self.personnes[p].metier { Metier::Artisan => Savoir::Forge, Metier::Pretre => Savoir::Soins, Metier::Paysan => Savoir::Champs, _ => continue };
             if !self.disponible(p) { continue; }
-            let avant = self.savoir(p, s);
+            let avant = self.su(p, s);
             self.pratiquer(p, s, 220);
-            let (n, l) = (self.savoir(p, s), self.personnes[p].lieu);
+            let (n, l) = (self.su(p, s), self.personnes[p].lieu);
             // On ne vient de loin que pour qui n'a pas son égal dans les environs.
             let seul = |w: &Monde| std::iter::once(l).chain(w.lieux[l].voisins.iter().copied()).all(|v| w.par_lieu[v].iter().all(|&q| q == p || w.savoir(q, s) < MAITRE));
             if avant < MAITRE && n >= MAITRE && s != Savoir::Champs && seul(self) {

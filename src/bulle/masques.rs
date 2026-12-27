@@ -79,7 +79,7 @@ impl Bulle {
     pub(super) fn etre_devisage(&mut self) {
         let moi = self.moi;
         let Some(t) = self.tenue_de(moi).filter(|_| self.captif.is_none() && self.groupe.is_none() && self.bataille.is_none()) else { return };
-        let adroit = self.w.savoir(moi, Savoir::Discretion) / 12;
+        let adroit = self.w.savoir(moi, Savoir::Discretion) / 12 - if self.w.personnes[moi].balafres[0] { 8 } else { 0 };
         for q in self.regards() {
             if !self.w.adulte(q) || !self.trompe(q) { continue; }
             // Ceux de la maison connaissent leurs gens.

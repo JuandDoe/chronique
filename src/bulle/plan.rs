@@ -17,16 +17,23 @@ const ENCLOS: i32 = 44;
 pub type Case = (i32, i32);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits, Chantier, Pieux, Plancher, Porte, Meuble, Grille }
+pub enum Sol { Herbe, Chemin, Place, Champ, Mur, Arbre, Rocher, Puits, Chantier, Pieux, Plancher, Porte, Meuble, Grille,
+    Eau,
+    /// L'eau dans les rues : on y marche, mal.
+    Gue,
+    /// Des planches au-dessus de l'eau.
+    Ponton }
 
 impl Sol {
-    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits | Sol::Pieux | Sol::Meuble | Sol::Grille) }
+    pub fn passe(self) -> bool { !matches!(self, Sol::Mur | Sol::Arbre | Sol::Rocher | Sol::Puits | Sol::Pieux | Sol::Meuble | Sol::Grille | Sol::Eau) }
     /// On suit les chemins, et on évite de piétiner les semis.
-    fn peine(self) -> i32 { match self { Sol::Chemin | Sol::Place => 10, Sol::Champ => 20, _ => 15 } }
+    fn peine(self) -> i32 { match self { Sol::Chemin | Sol::Place | Sol::Ponton => 10, Sol::Champ => 20, Sol::Gue => 30, _ => 15 } }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Usage { Logis, Taverne, Forge, Atelier, Chapelle, Manoir, Grenier,
+    /// Chez le passeur, au bord du fleuve.
+    Port,
     /// Une tente au bord d'une route.
     Camp,
     /// Ce qui reste d'un fort ou d'une tombe.
@@ -62,6 +69,10 @@ pub struct Plan {
     pub place: Zone,
     /// Les routes vers les lieux voisins, et la case où elles quittent le plan.
     pub sorties: Vec<(Lid, Case)>,
+    /// Où finissent les planches, et de quel côté est l'eau.
+    pub quai: Option<(Case, (i32, i32))>,
+    /// Quand un fleuve coupe le plan : ce qu'on atteint à pied. On ne bâtit pas ailleurs.
+    rive: Vec<bool>,
 }
 
 impl Plan {
@@ -75,6 +86,7 @@ impl Plan {
         p.mener_aux_voisins(w, l);
         for c in place.cases() { p.poser(c, Sol::Place); }
         p.poser(CENTRE, Sol::Puits);
+        let berge = p.creuser(w, l);
 
         let siege = w.maisons[w.lieux[l].proprietaire].siege == l;
         let mut voulus = vec![(Usage::Chapelle, 8, 12), (Usage::Taverne, 11, 8), (Usage::Forge, 8, 6), (Usage::Atelier, 8, 7)];
@@ -95,16 +107,18 @@ impl Plan {
             p.tracer(coin);
             p.champs.push(z);
         }
+        if let Some(c) = berge { p.amarrer(c); }
         // Le seigneur d'un village s'y fait bâtir un toit, sans déplacer ceux des autres.
         if w.lieux[l].fief().is_some() && !siege {
             let mut b = Alea::new(w.cfg.graine ^ (l as u64 + 77));
             if let Some(zone) = p.chercher(&mut b, 18, 12, 30, 2) { p.batir(Usage::Manoir, zone); p.tracer(p.batiments[p.batiments.len() - 1].porte); }
         }
         p.planter(&mut a, w.lieux[l].terrain);
+        if w.crue_ici(l).is_some() { p.inonder(); }
         p
     }
 
-    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![] } }
+    fn nu(place: Zone) -> Plan { Plan { sols: vec![Sol::Herbe; (COTE * COTE) as usize], dans: vec![0; (COTE * COTE) as usize], batiments: vec![], champs: vec![], chantiers: vec![], place, sorties: vec![], quai: None, rive: vec![] } }
 
     /// Les grands chemins, du milieu jusqu'aux bords.
     fn mener_aux_voisins(&mut self, w: &Monde, l: Lid) {
@@ -121,6 +135,64 @@ impl Plan {
             } }
             self.sorties.push((v, bout));
         }
+    }
+
+    /// Le fleuve au bord d'un village : il vient d'un voisin et va vers l'autre. Rend la case de la berge où l'on peut bâtir un quai.
+    fn creuser(&mut self, w: &Monde, l: Lid) -> Option<Case> {
+        let k = w.port(l)?;
+        let (cx, cy) = CENTRE;
+        let vers = |v: Option<&Lid>| v.and_then(|v| self.sorties.iter().find(|s| s.0 == *v)).map(|s| ((s.1.0 - cx).signum() * (s.1.1 == cy) as i32, (s.1.1 - cy).signum() * (s.1.0 == cx) as i32));
+        let (amont, aval) = (vers(k.checked_sub(1).and_then(|k| w.fleuve.get(k))), vers(w.fleuve.get(k + 1)));
+        let d1 = amont.or(aval.map(|d| (-d.0, -d.1)))?;
+        let d2 = aval.unwrap_or((-d1.0, -d1.1));
+        // Tout droit, du côté où aucune route ne part ; ou bien il coupe le coin.
+        let bord = |d: (i32, i32), cote: (i32, i32), loin: i32| (cx + d.0 * 60 + cote.0 * loin, cy + d.1 * 60 + cote.1 * loin);
+        let (a, b, dehors) = if d1.0 * d2.0 + d1.1 * d2.1 != 0 {
+            let prise = |c: (i32, i32)| self.sorties.iter().any(|s| s.1 == ((cx + c.0 * 60).min(COTE - 1), (cy + c.1 * 60).min(COTE - 1)));
+            let c = (d1.1.abs(), d1.0.abs());
+            let c = if prise(c) && !prise((-c.0, -c.1)) || prise(c) == prise((-c.0, -c.1)) && l.is_multiple_of(2) { (-c.0, -c.1) } else { c };
+            (bord(d1, c, 45), bord(d2, c, 45), c)
+        } else { (bord(d1, d2, 16), bord(d2, d1, 16), (d1.0 + d2.0, d1.1 + d2.1)) };
+        let point = |t: i32| { let e = (3.0 * ((t + l as i32 * 7) as f32 / 13.0).sin()) as i32; (a.0 + (b.0 - a.0) * t / 200 + dehors.0 * e, a.1 + (b.1 - a.1) * t / 200 + dehors.1 * e) };
+        for t in -10..=210 {
+            let c = point(t);
+            for k in Zone::large(Zone { x: c.0, y: c.1, l: 1, h: 1 }, 5).cases() {
+                if carre(k, c) > 27 { continue; }
+                // Une route qui rencontre l'eau passe dessus.
+                let s = if matches!(self.sol(k), Sol::Chemin | Sol::Ponton) { Sol::Ponton } else { Sol::Eau };
+                self.poser(k, s);
+            }
+        }
+        // À l'écart du pont, s'il y en a un.
+        let mut c = point(if d1.0 * d2.0 + d1.1 * d2.1 != 0 { 135 } else { 100 });
+        while self.sol(c) == Sol::Eau { c = (c.0 - dehors.0, c.1 - dehors.1); }
+        self.quai = Some((c, dehors));
+        self.rive = self.atteint((cx, cy + 1));
+        Some(c)
+    }
+
+    /// Des planches sur l'eau, et la maison du passeur juste derrière.
+    fn amarrer(&mut self, berge: Case) {
+        let Some((_, (dx, dy))) = self.quai else { return };
+        let mut bout = berge;
+        for n in 1..=5 { for d in 0..2 {
+            // En biais, les planches se touchent quand même par le côté.
+            let c = if dx != 0 && dy != 0 { (berge.0 + n * dx - d * dx, berge.1 + n * dy) } else { (berge.0 + n * dx + d * dy.abs(), berge.1 + n * dy + d * dx.abs()) };
+            if self.sol(c) == Sol::Eau { self.poser(c, Sol::Ponton); bout = c; }
+        } }
+        self.quai = Some((bout, (dx, dy)));
+        let z = (0..COTE * COTE).map(|k| Zone { x: k % COTE, y: k / COTE, l: 7, h: 6 })
+            .filter(|z| z.x > 2 && z.y > 2 && z.x + z.l < COTE - 2 && z.y + z.h < COTE - 2 && z.large(2).cases().all(|c| self.sol(c) == Sol::Herbe) && !z.large(3).contient(berge) && self.rive[((z.y + 3) * COTE + z.x + 3) as usize])
+            .min_by_key(|z| (carre((z.x + 3, z.y + 3), berge), z.x, z.y));
+        if let Some(z) = z { self.batir(Usage::Port, z); self.tracer(self.batiments[self.batiments.len() - 1].porte); }
+        self.degager(berge);
+        self.tracer(berge);
+    }
+
+    /// L'eau passe la berge : dix pas de plus, dans l'herbe, les champs et les rues.
+    fn inonder(&mut self) {
+        let eau: Vec<Case> = (0..COTE * COTE).map(|k| (k % COTE, k / COTE)).filter(|&c| self.sol(c) == Sol::Eau).collect();
+        for c in eau { for k in point(c).large(10).cases() { if carre(k, c) <= 100 && matches!(self.sol(k), Sol::Herbe | Sol::Champ | Sol::Chemin | Sol::Place) { self.poser(k, Sol::Gue); } } }
     }
 
     /// Un hameau : ce que ses gens ont bâti, rien d'autre. `fini` montre ce qu'il sera une fois les chantiers achevés.
@@ -216,6 +288,12 @@ impl Plan {
         let (debut, fin) = (case(0, 0), case(COTE - 1, 0));
         let (pour_l, pour_m) = if if couche { dx > 0 } else { dy > 0 } { (debut, fin) } else { (fin, debut) };
         p.sorties = vec![(l, pour_l), (m, pour_m)];
+        // Le fleuve longe la route de loin, toujours du même côté.
+        if w.au_fil_de_l_eau(l, m) {
+            let s = if a.pct(50) { 1 } else { -1 };
+            let (u, v) = (a.i32(0, 90), a.i32(12, 19));
+            for t in 0..COTE { let e = s * (40 + (4.0 * ((t + u) as f32 / v as f32).sin()) as i32); for d in -5..=5 { p.poser(case(t, e + d), Sol::Eau); } }
+        }
         for t in [w.lieux[l].terrain, w.lieux[m].terrain] { p.planter(&mut a, t); }
         p
     }
@@ -228,7 +306,7 @@ impl Plan {
         let z = (0..600).find_map(|_| {
             let z = Zone { x: a.i32(8, COTE - 9 - l), y: a.i32(8, COTE - 9 - h), l, h };
             let c = (z.x + l / 2, z.y + h / 2);
-            ((26..=46).contains(&eloignement(c, CENTRE)) && z.large(7).cases().all(|c| self.sol(c) != Sol::Chemin) && self.praticable(c).is_some_and(|k| self.chemin(self.sorties[0].1, k).is_some())).then_some(z)
+            ((26..=46).contains(&eloignement(c, CENTRE)) && z.large(7).cases().all(|c| !matches!(self.sol(c), Sol::Chemin | Sol::Eau)) && self.praticable(c).is_some_and(|k| self.chemin(self.sorties[0].1, k).is_some())).then_some(z)
         });
         let Some(z) = z else { return };
         for c in z.large(1).cases() { self.degager(c); }
@@ -244,7 +322,7 @@ impl Plan {
     /// Une tente à l'écart du chemin, là où l'on peut encore venir à pied.
     pub fn camper(&mut self) {
         let z = (11..40).flat_map(|r| [(r, r), (-r, r), (r, -r), (-r, -r), (r, 0), (0, r), (-r, 0), (0, -r)]).map(|(dx, dy)| Zone { x: CENTRE.0 + dx - 2, y: CENTRE.1 + dy - 1, l: 4, h: 3 })
-            .find(|z| z.x > 6 && z.y > 6 && z.x + z.l < COTE - 6 && z.y + z.h < COTE - 6 && z.large(5).cases().all(|c| self.sol(c) != Sol::Chemin && self.dans(c).is_none())
+            .find(|z| z.x > 6 && z.y > 6 && z.x + z.l < COTE - 6 && z.y + z.h < COTE - 6 && z.large(5).cases().all(|c| !matches!(self.sol(c), Sol::Chemin | Sol::Eau) && self.dans(c).is_none())
                 && { let c = (z.x + z.l / 2, z.y + z.h / 2); self.praticable(c).is_some_and(|k| self.chemin(self.sorties[0].1, k).is_some()) });
         let Some(z) = z else { return };
         for c in z.large(2).cases() { self.degager(c); }
@@ -287,7 +365,8 @@ impl Plan {
             let r = (pres + i / 14).min(COTE / 2 - 4);
             let z = Zone { x: CENTRE.0 + a.i32(-r, r) - l / 2, y: CENTRE.1 + a.i32(-r, r) - h / 2, l, h };
             let loin = eloignement((z.x + l / 2, z.y + h / 2), CENTRE) >= pres;
-            (loin && z.x > 3 && z.y > 3 && z.x + l < COTE - 3 && z.y + h < COTE - 3 && z.large(marge).cases().all(|c| self.sol(c) == Sol::Herbe)).then_some(z)
+            let ici = self.rive.is_empty() || self.rive[((z.y + h / 2).clamp(0, COTE - 1) * COTE + (z.x + l / 2).clamp(0, COTE - 1)) as usize];
+            (loin && ici && z.x > 3 && z.y > 3 && z.x + l < COTE - 3 && z.y + h < COTE - 3 && z.large(marge).cases().all(|c| self.sol(c) == Sol::Herbe)).then_some(z)
         })
     }
 

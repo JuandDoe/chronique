@@ -79,6 +79,7 @@ impl Bulle {
 
     /// Ce qui n'avait de sens qu'à l'endroit qu'on quitte.
     pub(super) fn oublier_la_scene(&mut self) {
+        self.abandonner_le_feu();
         self.quitter_le_cercle(true);
         self.gant = None;
         self.quitter_la_bataille();
@@ -99,6 +100,9 @@ impl Bulle {
         let (x, y) = (&self.w.lieux[a], &self.w.lieux[b]);
         let heures = ((((x.x - y.x).pow(2) + (x.y - y.y).pow(2)) as u32).isqrt() as u64 / 80).clamp(1, 4);
         let heures = if avec.iter().all(|c| self.a_cheval(c.qui)) { heures.div_ceil(2) } else { heures };
+        self.passer_des_heures(heures, avec);
+    }
+    pub(super) fn passer_des_heures(&mut self, heures: u64, avec: &mut [Corps]) {
         for _ in 0..heures {
             self.tic += HEURE - self.tic % HEURE;
             if self.tic % JOUR == 3 * HEURE { self.mois(); }
@@ -186,6 +190,10 @@ impl Bulle {
         self.poser(avec, if demi_tour { b } else { a });
         let t = Plume::new(&self.w).texte(&if demi_tour { format!("Tu rebrousses chemin. Te revoilà {}.", crate::sim::al(l)) } else { format!("Tu arrives {}.", crate::sim::al(l)) }, false);
         self.noter(t);
+        self.debarquer();
+    }
+    /// Ce qui nous attend quand on arrive quelque part, à pied ou par l'eau.
+    pub(super) fn debarquer(&mut self) {
         self.entrer_dans_la_peste();
         self.conclure_l_escorte();
         self.reconnaitre();

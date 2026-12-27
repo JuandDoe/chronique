@@ -84,7 +84,8 @@ impl Bulle {
     }
 
     /// Combien de bâtiments finis et en cours : quand cela change, le plan change.
-    pub(super) fn ouvrages(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or((self.w.lieux[self.lieu].fief().is_some() as usize, 0), |h| (h.batis.len(), h.chantiers.len())) }
+    pub(super) fn ouvrages(&self) -> (usize, usize, bool) { let (a, b) = self.batis_et_chantiers(); (a, b, self.w.crue_ici(self.lieu).is_some()) }
+    fn batis_et_chantiers(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or((self.w.lieux[self.lieu].fief().is_some() as usize, 0), |h| (h.batis.len(), h.chantiers.len())) }
 
     /// Le hameau a changé pendant qu'on y est. Ceux qui se tenaient là s'écartent.
     pub(super) fn remodeler(&mut self) {

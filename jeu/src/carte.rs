@@ -33,6 +33,14 @@ pub fn ouvrir(mut c: Commands, p: Res<Partie>, f: Res<Formes>, coffre: Res<Coffr
 
     c.spawn((Carte, GlobalZIndex(4), Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() })).with_children(|c| {
         c.spawn((Node { width: px(LARGE), height: px(HAUT), border_radius: BorderRadius::all(px(8)), ..default() }, BackgroundColor(Color::srgb(0.83, 0.76, 0.61)))).with_children(|c| {
+            // Le fleuve, plus large vers la mer. Il ne sort pas de la carte.
+            let place = |(x, y): (i32, i32)| Vec2::new((MARGE + (x as f32 - x0) / (x1 - x0).max(1.0) * (LARGE - 2.0 * MARGE)).max(8.0), (MARGE + (y as f32 - y0) / (y1 - y0).max(1.0) * (HAUT - 2.0 * MARGE)).clamp(0.0, HAUT));
+            let trace: Vec<Vec2> = b.w.trace_du_fleuve().into_iter().map(place).collect();
+            for (k, d) in trace.windows(2).enumerate() {
+                let (m, long, gros) = ((d[0] + d[1]) / 2.0, d[0].distance(d[1]) + 3.0, 5.0 + 8.0 * k as f32 / trace.len() as f32);
+                c.spawn((Node { position_type: PositionType::Absolute, left: px(m.x - long / 2.0), top: px(m.y - gros / 2.0), width: px(long), height: px(gros), border_radius: BorderRadius::MAX, ..default() },
+                    BackgroundColor(Color::srgb(0.47, 0.63, 0.70)), UiTransform::from_rotation(Rot2::radians((d[1].y - d[0].y).atan2(d[1].x - d[0].x)))));
+            }
             for l in 0..lieux.len() { for &v in lieux[l].voisins.iter().filter(|&&v| v > l) {
                 let (a, z) = (ou(l), ou(v));
                 let (m, long) = ((a + z) / 2.0, a.distance(z));

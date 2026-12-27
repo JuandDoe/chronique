@@ -122,7 +122,7 @@ impl Monde {
     }
 
     /// Le chien de c a-t-il de quoi gêner celui qui vient la nuit ? Ce qu'il retire à ses chances.
-    pub(super) fn chien_de_garde(&self, c: Pid) -> i32 { if self.bete_de(c, Betail::Chien).is_some() { 14 } else { 0 } }
+    pub(crate) fn chien_de_garde(&self, c: Pid) -> i32 { if self.bete_de(c, Betail::Chien).is_some() { 14 } else { 0 } }
 
     /// v allait tomber sous les coups de k : le cheval prend le fer à sa place.
     pub(super) fn sauver_par_son_cheval(&mut self, v: Pid, l: Lid, e: Eid) -> bool {

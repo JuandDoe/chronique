@@ -116,7 +116,9 @@ impl Monde {
             let l = self.personnes[p].lieu;
             // Ceux d'ici qui l'ont connu ailleurs, ou à qui il a fait du tort. Le joueur s'en charge lui-même.
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| self.disponible(q) && self.dupe(q, p) && self.l_a_connu(q, p)).collect();
-            if let Some(q) = self.tirer(&v).filter(|_| self.alea.pct(6)) {
+            // Une balafre au visage ne se laisse pas au vestiaire.
+            let vu = if self.personnes[p].balafres[0] { 12 } else { 6 };
+            if let Some(q) = self.tirer(&v).filter(|_| self.alea.pct(vu)) {
                 if self.reconnaitre(q, p) { if let Some(t) = self.tete_de(p).copied() { if self.alea.pct(50) { self.arreter(p, t.par, Some(self.evts.len() - 1)); } } }
                 continue;
             }
