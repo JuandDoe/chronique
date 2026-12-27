@@ -65,7 +65,7 @@ impl Monde {
             let l = self.fleuve[k];
             if self.passeur_de(l).is_none() { self.acheter_une_barque(l); }
             self.compter_les_chaines(l);
-            if self.alea.sur10k(8) { self.tomber_a_l_eau(l, None); }
+            if self.alea.sur10k(if self.lieux[l].visage.pont.is_some() { 4 } else { 8 }) { self.tomber_a_l_eau(l, None); }
         }
         for p in self.passeurs.clone() { if self.disponible(p) && self.alea.pct(35) { self.descendre_le_fleuve(p); } }
     }

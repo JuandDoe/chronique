@@ -27,7 +27,7 @@ impl Monde {
             let meteo = self.meteo + self.alea.i32(-8, 8);
             let hameau = self.moisson_du_hameau(l);
             let x = &mut self.lieux[l];
-            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite as i64 * 20 * (90 + x.matiere.outils as i64 / 10) / 100 } * meteo as i64 / 100;
+            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite as i64 * 20 * (90 + x.matiere.outils as i64 / 10) / 100 * if x.visage.bourg.is_some() { 114 } else { 100 } / 100 } * meteo as i64 / 100;
             if x.fertilite < x.fertilite_base { x.fertilite += 3; }
         }
         for l in 0..n {
@@ -74,7 +74,7 @@ impl Monde {
                     }
                 }
             } else {
-                let plafond = self.lieux[l].fertilite_base as i64 * 17;
+                let plafond = self.plafond(l);
                 if self.lieux[l].peuple < plafond { self.lieux[l].peuple += self.lieux[l].peuple / 50 + 1; }
             }
         }
@@ -418,7 +418,7 @@ impl Monde {
         let guides = [guide(att[0]), guide(def[0])];
         for (i, (camp, mg, mag)) in [(&att, ga, ma), (&def, gd, md)].into_iter().enumerate() {
             let f: i32 = camp.iter().map(|&m| self.force(m) * self.armement(m).0 / 100).sum::<i32>() + self.renfort(camp);
-            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { 8 } else { 0 } + guides[i];
+            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { if self.emmure(l).is_some() { 18 } else { 8 } } else { 0 } + guides[i];
             p[i] = f * b / 100;
         }
         let att_gagne = p[0] > p[1];

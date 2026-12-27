@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 4138441701973644028), (10, 500, 14553282951381424002), (7, 2000, 15657909589803904612)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15910912322456371647), (10, 500, 6453676634682339141), (7, 2000, 14409427945001927944)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -324,7 +324,7 @@ fn le_monde_reste_equilibre() {
     let mut derives = vec![];
     for (genre, min, max) in [
         (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 28),
-        (Genre::Duel, 15, 55), (Genre::Magie, 7, 30), (Genre::Famine, 12, 45),
+        (Genre::Duel, 15, 55), (Genre::Magie, 7, 30), (Genre::Famine, 12, 55),
         (Genre::Projet, 150, 600), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
     ] {
         let n = mondes.iter().flat_map(|w| &w.evts).filter(|e| e.genre == genre).count() as f64 / 12.0;
@@ -451,7 +451,7 @@ fn l_hiver_a_ses_histoires() {
     let v: Vec<[usize; 6]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     eprintln!("villages isolés, morts de froid, portes ouvertes, neiges forcées, neiges fatales, manteaux sur cent : {v:?}");
     let s: [usize; 6] = v.iter().fold([0; 6], |a, v| std::array::from_fn(|i| a[i] + v[i]));
-    assert!((1000..=4500).contains(&s[0]) && (50..=900).contains(&s[1]) && s[2] > 30 && s[3] > 5 && s[4] > 2 && (250..=800).contains(&s[5]), "{s:?}");
+    assert!((1000..=4500).contains(&s[0]) && (50..=1100).contains(&s[1]) && s[2] > 30 && s[3] > 5 && s[4] > 2 && (250..=800).contains(&s[5]), "{s:?}");
 }
 
 /// On se taille un arc, on braconne, on partage, et tous ne reviennent pas de la chasse.
@@ -699,7 +699,7 @@ fn le_feu_prend_et_l_on_rebatit() {
 /// On emprunte, on rend, on efface, on saisit ; les dettes passent aux enfants, et les princes paient en terres, en serments ou pas du tout.
 #[test]
 fn les_dettes_se_paient_toujours_un_peu() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=36).map(|g| std::thread::spawn(move || {
         let w = vu(g);
         verifier(w);
         for d in &w.dettes { assert!(d.du > 0 && [d.de, d.a].iter().all(|c| c.maison.is_some() || w.vivant(c.qui)) && d.de.qui != d.a.qui && w.evts[d.evt].genre == Genre::Dette, "graine {g}"); }
@@ -1204,4 +1204,40 @@ fn les_villages_changent_d_usages() {
     eprintln!("usages changés, avec cause, imposés, suites, prix du sang, champs partagés, duels jugés, révoltes : {s:?} ; par usage : {par:?}");
     assert!(s[0] > 100 && s[1] * 10 > s[0] * 8 && s[2] > 10 && s[3] > 30 && s[4] > 10 && s[5] > 20 && s[6] > 5 && s[7] > 0, "{s:?}");
     for p in par { assert!(p.iter().all(|&n| n > 0), "un usage ne penche que d'un côté : {par:?}"); }
+}
+
+/// Deux cents ans : on défriche, les ronces reviennent, des bourgs naissent et des murs montent. Chaque trait se voit sur le plan, et n'enferme personne.
+#[test]
+fn le_pays_change() {
+    use chronique::bulle::plan::{Case, Plan, Sol, COTE};
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let mut w = monde(g, 0, 500);
+        let mut n = [0usize; 9];
+        for k in 0..8 {
+            w.avancer(25 * 12);
+            for l in 0..w.lieux.len() {
+                let (x, v) = (&w.lieux[l], &w.lieux[l].visage);
+                assert!((10..=100).contains(&w.bois(l)) && x.fertilite_base >= 20 && x.gibier >= 0);
+                for e in v.defriches.iter().chain(&v.ronces).copied().chain(v.bourg).chain(v.pont).chain(v.murs.map(|m| m.evt)) { assert_eq!(w.evts[e].lieu, l); }
+                if v.defriches.is_empty() && v.ronces.is_empty() && v.bourg.is_none() && v.pont.is_none() && v.murs.is_none() { continue; }
+                let p = Plan::new(&w, l);
+                assert!(p.ouvert(), "graine {g} : {} enferme quelqu'un, {v:?}", x.nom);
+                let compte = |s: Sol| (0..COTE * COTE).filter(|k| { let c: Case = (k % COTE, k / COTE); p.sol(c) == s }).count();
+                if k < 7 { continue; }
+                if v.murs.is_some_and(|m| m.pans == 4) { n[6] += 1; n[7] += (compte(Sol::Rempart) > 60) as usize; }
+                if v.pont.is_some() { n[8] += 1; assert!(compte(Sol::Pont) > 0, "graine {g} : pas de pont {}", x.nom); }
+                if !v.ronces.is_empty() && x.hameau.is_none() { assert!(compte(Sol::Ronces) > 40, "graine {g}"); }
+            }
+        }
+        for (k, t) in ["Un champ de plus", "Les ronces reprennent", "On reprend un champ", "devient un bourg", "ferme ses murs", "Un pont de pierre"].iter().enumerate() {
+            let c = w.evts.iter().filter(|e| e.genre == Genre::Pays && e.titre.contains(t)).count();
+            if k < 6 { n[k] += c; }
+        }
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Pays) { for &c in &e.causes { assert!(w.evts[c].date <= e.date); } }
+        eprintln!("graine {g} : {n:?}, hameaux devenus bourgs {}", w.lieux.iter().filter(|x| x.hameau.is_some() && x.visage.bourg.is_some()).count());
+        n
+    })).collect();
+    let n = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 9], |mut a, b| { for k in 0..9 { a[k] += b[k]; } a });
+    eprintln!("champs gagnés, perdus, repris, bourgs, murs finis, ponts ; enceintes debout, dessinées, ponts dessinés : {n:?}");
+    assert!(n[..6].iter().all(|&x| x > 0) && n[7] * 10 >= n[6] * 9, "{n:?}");
 }

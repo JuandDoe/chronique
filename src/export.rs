@@ -692,6 +692,15 @@ impl<'a> Plume<'a> {
             let _ = writeln!(o, "Sur la route {} : {} ({}). Rien n'y pousse.\n", self.texte(&format!("{{dl:{vers}}}"), true), self.texte(&w.nom_de_friche(n), true), self.lien_evt(f.evt));
         }
         if let Some(e) = q.hameau.as_ref().and_then(|h| h.desert) { let _ = writeln!(o, "Il n'y a plus personne, depuis {}.\n", an(w.evts[e].date)); }
+        let v = &q.visage;
+        let champs = |n: usize| if n > 1 { format!("{n} champs") } else { "un champ".into() };
+        let mut change: Vec<String> = vec![];
+        if let Some(e) = v.bourg { change.push(format!("un bourg ({})", self.lien_evt(e))); }
+        match v.murs { Some(m) if m.pans == crate::sim::pays::PANS => change.push(format!("des murs tout autour ({})", self.lien_evt(m.evt))), Some(m) => change.push(format!("des murs sur {} côté{} ({})", m.pans, if m.pans > 1 { "s" } else { "" }, self.lien_evt(m.evt))), None => {} }
+        if let Some(e) = v.pont { change.push(format!("un pont de pierre ({})", self.lien_evt(e))); }
+        if let Some(&e) = v.defriches.last() { change.push(format!("{} pris sur les arbres, le dernier en {}", champs(v.defriches.len()), an(w.evts[e].date))); }
+        if let Some(&e) = v.ronces.last() { change.push(format!("{} aux ronces ({})", champs(v.ronces.len()), self.lien_evt(e))); }
+        if !change.is_empty() { let _ = writeln!(o, "Ce que les années en ont fait : {}.\n", change.join(", ")); }
         if !q.ouvrages.is_empty() { let _ = writeln!(o, "On y voit {}.\n", q.ouvrages.iter().map(|&i| crate::sim::projets::OUVRAGES[i].0).collect::<Vec<_>>().join(", ")); }
         o.push_str("## Visages\n\n");
         for &p in w.vivants.iter().filter(|&&p| w.personnes[p].lieu == l && w.age(p) >= 14) { let _ = writeln!(o, "- {}, {}", self.p(p), self.metier(p)); }

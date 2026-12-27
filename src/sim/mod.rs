@@ -41,6 +41,7 @@ mod mine;
 mod murs;
 pub(crate) mod masques;
 pub(crate) mod peste;
+pub(crate) mod pays;
 mod petites_gens;
 mod pouvoir;
 pub(crate) mod projets;
@@ -166,6 +167,7 @@ impl Monde {
         self.vie_des_projets();
         if self.date.rem_euclid(12) == 3 { self.essaimer(); }
         if self.date.rem_euclid(12) == 2 { self.repeupler(); }
+        self.vie_du_pays();
         self.vie_des_hameaux();
         self.vie_des_fiefs();
         self.regler_successions();

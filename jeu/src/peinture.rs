@@ -80,7 +80,7 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
         let sol = plan.sol(((x + dx * 1.3).clamp(0.0, COTE as f32 - 1.0) as i32, (y + dy * 1.3).clamp(0.0, COTE as f32 - 1.0) as i32));
         // Des planches, elles, sont droites.
         let droit = plan.sol((x as i32, y as i32));
-        let sol = if droit == Sol::Ponton || sol == Sol::Ponton { droit } else { sol };
+        let sol = if matches!(droit, Sol::Ponton | Sol::Pont) || matches!(sol, Sol::Ponton | Sol::Pont) { droit } else { sol };
         // Au pied d'une aiguille, c'est encore du verre.
         let sol = if sol == Sol::Rocher && au_verre(plan, (x + dx * 1.3) as i32, (y + dy * 1.3) as i32) { Sol::Verre } else { sol };
         let grain = 0.9 + 0.2 * hachage(i, j) * 0.5 + 0.12 * (bruit(x, y, 0.35) - 0.5);
@@ -105,6 +105,13 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
             Sol::Gue => meler(vert, [0.40, 0.38, 0.28], 0.55 + 0.35 * bruit(x, y, 1.8)),
             Sol::Ponton => if (x + y).fract() < 0.13 { [0.24, 0.17, 0.11] } else { meler([0.46, 0.35, 0.22], [0.57, 0.45, 0.30], hachage((x + y) as i32, 3)) },
             Sol::Champ => { let sillon = (y * std::f32::consts::TAU / 0.9).sin() * 0.5 + 0.5; meler([0.38, 0.29, 0.18], [0.66, 0.57, 0.27], sillon * (0.55 + 0.45 * bruit(x, y, 4.0))) }
+            Sol::Ronces => { let sillon = (y * std::f32::consts::TAU / 0.9).sin() * 0.5 + 0.5; meler(vert, [0.38, 0.31, 0.19], 0.18 + 0.22 * sillon * bruit(x, y, 3.0)) }
+            // De la pierre d'une rive à l'autre, en rangs serrés.
+            Sol::Pont => {
+                let decale = if (y * 1.6) as i32 % 2 == 0 { 0.0 } else { 0.5 };
+                let joint = (y * 1.6).fract() < 0.12 || ((x + decale) * 1.1).fract() < 0.09;
+                eclairer(meler([0.52, 0.50, 0.46], [0.64, 0.61, 0.55], hachage(((x + decale) * 1.1) as i32, (y * 1.6) as i32)), if joint { 0.72 } else { 1.0 })
+            }
             // La terre retournée, et des planches posées là.
             Sol::Chantier => if (x * 0.55).fract() < 0.16 && (y * 0.4).fract() < 0.6 { [0.62, 0.48, 0.30] } else { meler([0.40, 0.31, 0.21], [0.50, 0.40, 0.28], bruit(x, y, 1.4)) },
             _ => vert,
@@ -112,7 +119,7 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
         // La neige tient partout, un peu moins là où l'on marche.
         let c = if !neige || matches!(sol, Sol::Eau | Sol::Gue | Sol::Verre) { c } else {
             let blanc = meler([0.80, 0.84, 0.90], [0.95, 0.96, 0.98], bruit(x, y, 3.5) * 0.7 + bruit(x, y, 0.8) * 0.3);
-            meler(c, blanc, match sol { Sol::Chemin | Sol::Place | Sol::Puits | Sol::Ponton => 0.12 + 0.62 * bruit(x + 31.0, y, 1.1), Sol::Champ => 0.80, Sol::Chantier => 0.55, _ => 0.90 + 0.10 * bruit(x, y, 1.7) })
+            meler(c, blanc, match sol { Sol::Chemin | Sol::Place | Sol::Puits | Sol::Ponton | Sol::Pont => 0.12 + 0.62 * bruit(x + 31.0, y, 1.1), Sol::Champ => 0.80, Sol::Chantier => 0.55, _ => 0.90 + 0.10 * bruit(x, y, 1.7) })
         };
         let c = eclairer(c, grain);
         *p = [c[0], c[1], c[2], 1.0];
@@ -330,7 +337,18 @@ fn toit(t: &mut Toile, b: &Batiment, maison: Teinte, neige: bool) {
     t.rectangle(sx + 0.12 + ox, sy + 0.12 + oy, 0.76, 0.76, [0.20, 0.13, 0.08], 1.0);
 }
 
+/// Près d'une ouverture, le mur monte d'un étage : c'est une tour.
+pub fn tour(plan: &Plan, x: i32, y: i32) -> bool { [(1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2)].iter().any(|d| matches!(plan.sol((x + d.0, y + d.1)), Sol::Chemin | Sol::Place)) }
+
 fn nature(t: &mut Toile, plan: &Plan, terrain: Terrain, neige: bool) {
+    // Ce qui reste des arbres abattus : un rond clair, et son ombre.
+    for &(x, y) in &plan.souches {
+        let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+        t.disque(cx + 0.12, cy + 0.14, 0.36, [0.0; 3], 0.35);
+        t.disque(cx, cy, 0.32, [0.30, 0.21, 0.13], 1.0);
+        t.disque(cx - 0.02, cy - 0.03, 0.24, if neige { [0.92, 0.94, 0.97] } else { [0.72, 0.58, 0.38] }, 1.0);
+        if !neige { t.disque(cx - 0.02, cy - 0.03, 0.09, [0.52, 0.38, 0.23], 1.0); }
+    }
     let feuille = if terrain == Terrain::Montagne { [0.17, 0.29, 0.20] } else { [0.21, 0.33, 0.14] };
     for passe in 0..2 { for y in 0..COTE { for x in 0..COTE {
         let (h, k) = (hachage(x + 9, y), hachage(x, y + 5));
@@ -348,6 +366,24 @@ fn nature(t: &mut Toile, plan: &Plan, terrain: Terrain, neige: bool) {
                 for d in 0..4 { t.disque(px + 0.03 * d as f32, py - 0.14 * d as f32, 0.075, eclairer([0.42, 0.47, 0.24], 0.7 + 0.18 * d as f32), 1.0); }
                 if n < 2 { t.disque(px + 0.13, py - 0.62, 0.10, [0.30, 0.18, 0.10], 1.0); }
             },
+            (Sol::Ronces, 1) if h > 0.30 => for n in 0..4 {
+                let (px, py) = (x as f32 + hachage(x * 5 + n, y), y as f32 + hachage(y * 5 + n, x));
+                let r = 0.26 + 0.26 * hachage(x + n, y * 3);
+                t.disque(px + 0.1, py + 0.14, r, [0.03, 0.05, 0.03], 0.35);
+                t.disque(px, py, r, eclairer([0.27, 0.31, 0.16], 0.7 + 0.5 * hachage(x * 7 + n, y)), 1.0);
+                t.disque(px - 0.06, py - 0.08, r * 0.5, if neige { [0.92, 0.94, 0.97] } else { [0.42, 0.46, 0.24] }, 0.7);
+                if !neige && n == 0 && k > 0.6 { t.disque(px + 0.1, py - 0.05, 0.08, [0.36, 0.10, 0.22], 1.0); }
+            },
+            (Sol::Rempart, 0) => { let d = if tour(plan, x, y) { 1.5 } else { 0.95 }; t.rectangle(x as f32 + 0.1, y as f32 + 0.1, 1.0 + d * 0.5, 1.0 + d * 0.5, [0.0; 3], 0.30); }
+            (Sol::Rempart, _) => {
+                // Vu d'en haut : le chemin de ronde, et des créneaux du côté du dehors.
+                let (u, v) = (x as f32, y as f32);
+                let haut = tour(plan, x, y);
+                let c = if haut { [0.66, 0.64, 0.60] } else { [0.54, 0.52, 0.49] };
+                t.rectangle(u - 0.04, v - 0.04, 1.08, 1.08, eclairer(c, 0.55), 1.0);
+                t.rectangle(u + 0.05, v + 0.05, 0.90, 0.90, eclairer(c, 0.85 + 0.25 * h), 1.0);
+                for (a, b) in [(0.02, 0.02), (0.62, 0.02), (0.02, 0.62), (0.62, 0.62)] { t.rectangle(u + a, v + b, 0.34, 0.34, if neige { [0.93, 0.95, 0.98] } else { eclairer(c, 1.28) }, 0.9); }
+            }
             (Sol::Pieux, 0) => t.disque(cx + 0.35, cy + 0.4, 0.7, [0.0; 3], 0.4),
             (Sol::Pieux, _) => for d in [0.25, 0.75] { let (px, py) = (x as f32 + d, y as f32 + d); t.disque(px, py, 0.36, eclairer([0.42, 0.29, 0.17], 0.8 + h * 0.4), 1.0); t.disque(px - 0.08, py - 0.08, 0.16, [0.70, 0.55, 0.35], 0.9); },
             // Là où la terre a coulé, elle s'est dressée en aiguilles.

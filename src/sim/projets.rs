@@ -9,6 +9,8 @@ const ECHECS: u8 = 3;
 const PATIENCE: i32 = 240;
 
 /// Ce qu'on bâtit, puis comment on en parle une fois debout.
+pub(super) const PONT: usize = 0;
+pub(super) const HALLE: usize = 3;
 pub const OUVRAGES: [(&str, &str); 5] = [("un pont", "le pont"), ("un hospice", "l'hospice"), ("une bibliothèque", "la bibliothèque"), ("une halle", "la halle"), ("un beffroi", "le beffroi")];
 
 /// Le but, à l'infinitif : « venger {p:3} ».
@@ -78,6 +80,8 @@ impl Monde {
         if self.maisons[m].or >= 120 && t.compassion + t.piete > 95 && self.alea.pct(12) {
             let l = *self.alea.choix(&self.terres(m));
             let i = self.alea.entre(0, OUVRAGES.len() as i64 - 1) as usize;
+            // Un pont, il faut de l'eau dessous.
+            let i = if i == PONT && self.port(l).is_none() { HALLE } else { i };
             if !self.lieux[l].ouvrages.contains(&i) && !self.deja_tente(p, Dessein::Batir(l, i)) { self.lancer(p, Dessein::Batir(l, i), None, "projet_batir", vec![]); }
         }
     }
@@ -461,6 +465,7 @@ impl Monde {
                 self.lieux[l].ouvrages.push(i);
                 self.lieux[l].colere = (self.lieux[l].colere - 40).max(0);
                 let e = self.raconter(k, "batir_fini", format!("{} achève {} {}", tp(p), OUVRAGES[i].1, dl(l)), 40 + self.rang(p) * 5, vec![]);
+                if i == PONT { self.poser_un_pont(l, e); }
                 self.reputer(p, Renom::Juste, 50, e);
             }
         }

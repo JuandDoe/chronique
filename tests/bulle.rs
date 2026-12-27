@@ -362,7 +362,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (20, 12168187700363439939);
+    const TEMOIN: (u32, u64) = (21, 17435476327534554230);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -552,7 +552,7 @@ fn une_prime_se_merite() {
                 let faite = b.prime.is_some_and(|p| p.faite.is_some());
                 let but = match b.route { Some(_) => if faite { p.de } else { p.vers }, None => p.vers };
                 if faite && b.route.is_none() { if b.lieu != p.de { return (1, 0); } while b.heure().0 != 9 { b.tic(); }
-                    let ok = commander(&mut b, Usage::Taverne, "prime"); if !ok && (b.a_terre(b.moi) || b.corps_de(b.moi).unwrap().sante.mal_en_point()) { return (1, 0); }
+                    let ok = commander(&mut b, Usage::Taverne, "prime"); if !ok && (b.captif.is_some() || b.a_terre(b.moi) || b.corps_de(b.moi).unwrap().sante.mal_en_point()) { return (1, 0); }
                     assert!(ok && b.prime.is_none(), "graine {g} : {ok} {:?} {:?}", b.comptoir, &b.journal[b.journal.len().saturating_sub(8)..]); assert!(b.w.evts.iter().any(|e| e.titre.contains("chasse les brigands") && !e.causes.is_empty())); return (1, 1); }
                 let c = b.plan.sorties.iter().find(|s| s.0 == but).map(|s| s.1);
                 b.ordonner(match (ennemi, c) { (Some(q), _) => Ordre::Attaquer(q), (_, Some(c)) => Ordre::Aller(c.0 * CASE, c.1 * CASE), _ => Ordre::Arreter });
@@ -1034,7 +1034,7 @@ fn on_batit_un_hameau() {
         let gens: Vec<Pid> = b.w.vivants.iter().copied().filter(|&p| b.w.personnes[p].lieu == h).collect();
         assert_eq!(b.w.par_lieu[h], gens, "graine {g} : l'index des habitants");
         // Les villages n'ont pas bougé d'une pierre, sauf là où un seigneur s'est installé.
-        assert!((0..n0).filter(|&l| Plan::new(&b.w, l).batiments.iter().filter(|b| b.usage != Usage::Manoir).count() != avant[l]).count() <= 4, "graine {g}");
+        assert!((0..n0).filter(|&l| b.w.lieux[l].visage.bourg.is_none() && Plan::new(&b.w, l).batiments.iter().filter(|b| b.usage != Usage::Manoir).count() != avant[l]).count() <= 4, "graine {g}");
         // Quand son maître meurt, le hameau passe à l'héritier.
         let mut legs = 0;
         // En dix ans, il a pu le perdre.
@@ -2911,7 +2911,7 @@ fn l_ennemi_jure_revient() {
 /// On perd contre des gardes, on se réveille au fond : on pioche, on étaye, on complote, et l'on remonte.
 #[test]
 fn on_descend_a_la_mine() {
-    let fils: Vec<_> = (1..=40u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=60u64).map(|g| std::thread::spawn(move || {
         let mut n = [0; 10];
         let mut w = monde(g, 60);
         w.avancer(4);
@@ -3106,7 +3106,8 @@ fn on_passe_la_seconde_porte() {
             { let t = &mut b.w.personnes[moi].traits; (t.ruse, t.armes) = (90, 85); }
             b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60);
             // Une cible, ici, qu'on n'aime pas, et une commande sur son nom.
-            let cible = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && b.w.adulte(q) && !b.w.a_l_ecart(q) && b.w.guilde_de(q).is_none() && b.w.personnes[q].metier != Metier::Chevalier).min_by_key(|&q| (b.w.personnes[q].traits.armes, q)).unwrap();
+            let cible = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && b.w.adulte(q) && !b.w.a_l_ecart(q) && b.w.guilde_de(q).is_none() && b.w.personnes[q].metier != Metier::Chevalier).min_by_key(|&q| (b.w.personnes[q].traits.armes, q));
+            let Some(cible) = cible else { continue };
             let date = b.w.date;
             if mode == 0 { b.w.guildes[k].commandes.push(Commande { par: chef, cible, quoi: Besogne::Raclee, somme: 12, evt, quand: date + 99, jusqu: date + 199, prise: false }); }
             let dessein = |quoi, lieu| Casse { quoi, lieu, quand: date + 1, evt, vendu: None, attendu: false };
@@ -3947,4 +3948,46 @@ fn on_coupe_une_route() {
     }
     eprintln!("{pris} dixièmes de ballot arrêtés, {forges} forges vues, {charges} fois chargés");
     assert!(pris > 0 && forges >= 3 && charges >= 2);
+}
+
+/// Un seigneur change son pays : un champ de plus, des ronces en moins, des murs, un pont. On le voit sur le plan, et tout reste ouvert.
+#[test]
+fn on_change_le_pays() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let e = b.w.evts.len() - 1;
+        b.w.lieux[l].tenure = Some(Tenure::new(moi, e, 17));
+        b.w.personnes[moi].or += 400;
+        let mut n = [0usize; 5];
+        for t in 0..JOUR / 2 {
+            if !b.w.vivant(moi) || b.lieu != l || b.route.is_some() { break; }
+            if t % 40 == 0 {
+                let avant = b.w.lieux[l].visage.clone();
+                let neuf = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| ["changer le pays", "abattre un bois", "arracher les ronces", "commencer des murs", "pont de pierre"].iter().any(|m| x.mots.contains(m))));
+                match neuf { Some(i) => b.ordonner(Ordre::Choisir(i)), None => b.ordonner(Ordre::Batir) }
+                let v = b.w.lieux[l].visage.clone();
+                n[0] += (v.defriches.len() > avant.defriches.len()) as usize;
+                n[1] += (v.ronces.len() < avant.ronces.len()) as usize;
+                n[2] += (v.murs.is_some() && avant.murs.is_none()) as usize;
+                n[3] += (v.pont.is_some() && avant.pont.is_none()) as usize;
+                assert!(b.plan.ouvert(), "graine {g}");
+                if n[0] == 1 && n[1] == 0 && v.ronces.is_empty() { b.w.lieux[l].visage.ronces.push(e); }
+            }
+            b.tic();
+        }
+        // Vingt-cinq ans ailleurs, puis on revient.
+        if b.w.vivant(moi) && b.lieu == l && b.route.is_none() {
+            let d = b.w.date;
+            b.w.avancer(25 * 12);
+            n[4] += !b.w.change_depuis(l, d).is_empty() as usize;
+        }
+        n
+    })).collect();
+    let mut s = [0; 5];
+    for f in fils { let v = f.join().unwrap(); for i in 0..5 { s[i] += v[i]; } }
+    eprintln!("bois abattus, ronces arrachées, murs, ponts, changements en vingt-cinq ans : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

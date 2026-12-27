@@ -329,6 +329,14 @@ On s'y perd. Dans les bois plus que sur la lande, la nuit et dans le brouillard 
 
 Un coin de pays sur quatre cache quelque chose : une source, une grotte, des pierres debout, un chêne, une charrette couchée. Le premier à le voir lui donne un nom, et ce nom reste. D'autres sont passés là, et n'en sont pas revenus. Tu peux ramener ce qu'il en reste à ceux qui attendent, ou prendre la bourse. Au village, demande des nouvelles des absents : on te dira de quel côté ils sont partis.
 
+## Un pays qui change
+
+Le pays où tu reviens n'est pas celui que tu as quitté. Un village qui a trop de bouches abat ses arbres et laboure ; un autre, vidé par la peste, laisse un champ aux ronces. Un marché s'ouvre, et le village devient un bourg, avec des maisons de plus. Là où des voiles ou une armée sont passées, on monte des murs, un pan par an. Quand tu n'es pas venu quelque part depuis deux ans, le journal te dit ce qui n'est plus pareil, et ta carte (`M`) entoure de gris les murs que tu as vus.
+
+Tout cela pèse. Moins de bois, c'est moins de gibier et de fourrures. Un bourg vit de ses voisins, et il n'y en a jamais deux côte à côte. Des murs aident à tenir contre les gens de la mer et à gagner une bataille chez soi. En crue, les planches partent et les charrettes attendent ; un pont de pierre reste.
+
+Seigneur d'un village, tu décides : `N`, puis « changer le pays ». Dans un hameau devenu bourg, tu peux remplacer la palissade par de la pierre.
+
 ## Le monde sans toi
 
 Dans le récit de ta vie (`L`), `Tab` montre le même monde, la même graine et les mêmes années, où personne n'est arrivé ce jour-là. Qui y vit encore, qui y est mort, qui règne, à qui sont les villages, qui a épousé quelqu'un d'autre. Tant que tu ne reprends pas une vie, ceux de ce village qui vivraient encore se tiennent autour de toi.

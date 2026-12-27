@@ -667,8 +667,23 @@ pub enum Terrain {
     Foret,
 }
 
+/// Ce que les gens ont fait d'un lieu, et ce que la terre leur a repris. Chaque trait garde l'événement qui l'a tracé.
+#[derive(Clone, Debug, Default)]
+pub struct Visage {
+    /// Les champs gagnés sur les arbres, et ceux que les ronces ont pris.
+    pub defriches: Vec<Eid>,
+    pub ronces: Vec<Eid>,
+    pub bourg: Option<Eid>,
+    pub murs: Option<Murs>,
+    pub pont: Option<Eid>,
+}
+/// Une enceinte de pierre, et combien de ses quatre pans sont debout.
+#[derive(Clone, Copy, Debug)]
+pub struct Murs { pub evt: Eid, pub pans: i32 }
+
 /// Un village ou un hameau.
 pub struct Lieu {
+    pub visage: Visage,
     pub nom: String,
     pub terrain: Terrain,
     pub x: i32,
@@ -863,6 +878,8 @@ pub enum Genre {
     Enquete,
     /// Les cartes, les chemins qu'on perd et ceux qu'on trouve.
     Voyage,
+    /// Les champs gagnés ou perdus, les bourgs, les murs, les ponts.
+    Pays,
     /// Les forçats, les éboulements, et ceux qui remontent.
     Mine,
     /// Les dés, les bras de fer, et ce qu'on y laisse.

@@ -1,7 +1,7 @@
 //! Fonder un hameau au bord d'une route, bâtir là où l'on se tient, y faire venir du monde.
 
 use super::*;
-use crate::sim::hameau::{CAISSE, FONDER, MEFIANCE};
+use crate::sim::{hameau::{CAISSE, FONDER, MEFIANCE}, pays::Travaux};
 
 /// De quoi charger une charrette.
 const CHARRETTE: i64 = 4;
@@ -36,6 +36,9 @@ impl Bulle {
         let mut mots = format!("{ames} âme{}, {lits} lits. {} de grain, {} en caisse.", s(ames), match x.grenier { 0 => "Pas".into(), 1 => "1 mesure".into(), n => format!("{n} mesures") }, pieces(x.or));
         for c in &h.chantiers { mots += &format!("\nEn chantier : {}, encore {} heures d'ouvrage.", c.quoi.nom(), c.reste); }
         let v = Edifice::TOUS.into_iter().filter(|&e| e != Edifice::Palissade || h.batis.iter().chain(&h.chantiers).all(|b| b.quoi != e)).map(|e| (format!("bâtir ici {}", e.nom()), e.prix(), Offre::Elever(e))).collect();
+        let murs = Travaux::Murer;
+        let mut v: Vec<_> = v;
+        if self.w.peut_travailler(self.lieu, murs) { v.push(("remplacer la palissade par des murs".into(), murs.prix(), Offre::Travaux(Some(murs)))); }
         self.proposer(x.nom.clone(), mots, v);
     }
 
@@ -86,7 +89,11 @@ impl Bulle {
     }
 
     /// Combien de bâtiments finis et en cours : quand cela change, le plan change.
-    pub(super) fn ouvrages(&self) -> (usize, usize, [bool; 3]) { let ((a, b), w, l) = (self.batis_et_chantiers(), &self.w, self.lieu); (a, b, [w.crue_ici(l).is_some(), w.siege_devant(l).is_some(), w.foire_ici(l)]) }
+    pub(super) fn ouvrages(&self) -> (usize, usize, [usize; 4], [bool; 3]) {
+        let ((a, b), w, l) = (self.batis_et_chantiers(), &self.w, self.lieu);
+        let v = &w.lieux[l].visage;
+        (a, b, [v.defriches.len(), v.ronces.len(), v.bourg.is_some() as usize + 2 * v.pont.is_some() as usize, v.murs.map_or(0, |m| m.pans as usize)], [w.crue_ici(l).is_some(), w.siege_devant(l).is_some(), w.foire_ici(l)])
+    }
     fn batis_et_chantiers(&self) -> (usize, usize) { self.w.lieux[self.lieu].hameau.as_ref().map_or(((self.w.lieux[self.lieu].fief().is_some() || self.w.manoirs.contains(&self.lieu)) as usize, 0), |h| (h.batis.len(), h.chantiers.len())) }
 
     /// Le hameau a changé pendant qu'on y est. Ceux qui se tenaient là s'écartent.

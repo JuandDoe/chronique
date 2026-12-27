@@ -1,7 +1,7 @@
 //! Tenir un village : ce qu'on y décide, qui l'on y juge, et comment on l'a pris. Les règles sont dans `sim/seigneurie.rs`.
 
 use super::*;
-use crate::sim::{seigneurie::{Titre, JUSTE, LEGERE, LOURDE}, Motif};
+use crate::sim::{seigneurie::{Titre, JUSTE, LEGERE, LOURDE}, pays::Travaux, Motif};
 
 type Choses = Vec<(String, i64, Offre)>;
 
@@ -25,11 +25,20 @@ impl Bulle {
         if let Some(k) = w.litiges.iter().find(|k| k.lieu == l) { v.push((format!("entendre {} et {} : {}", w.nom(k.entre.0), w.nom(k.entre.1), k.quoi), 0, Offre::Entendre)); }
         for (n, quoi) in [(LEGERE, "alléger l'impôt"), (JUSTE, "lever l'impôt d'usage"), (LOURDE, "presser le village")] { if n != t.taille { v.push((format!("{quoi} : {n} pièces sur cent"), 0, Offre::Taille(n))); } }
         v.push(("changer un usage".into(), 0, Offre::Moeurs));
+        if !self.choix_des_travaux().is_empty() { v.push(("changer le pays : les bois, les champs, la pierre".into(), 0, Offre::Travaux(None))); }
         v.extend(self.choix_de_la_chaine());
         v.extend(self.choix_du_maitre());
         let n = self.mes_hommes().len();
         if n > 0 { v.push((format!("emmener tes gardes ({n})"), 0, Offre::Lever)); }
         (mots, v)
+    }
+
+    /// Ce qu'on peut changer au pays, pour de bon.
+    pub(super) fn choix_des_travaux(&self) -> Choses {
+        Travaux::TOUS.into_iter().filter(|&t| self.w.peut_travailler(self.lieu, t)).map(|t| (match t {
+            Travaux::Defricher => "faire abattre un bois, et y labourer", Travaux::Arracher => "faire arracher les ronces d'un champ perdu",
+            Travaux::Murer => "commencer des murs : quatre ans, si la caisse du lieu suit", Travaux::Ponter => "jeter un pont de pierre sur le fleuve",
+        }.into(), t.prix(), Offre::Travaux(Some(t)))).collect()
     }
 
     /// Les gardes d'ici qui peuvent nous suivre tout de suite.
@@ -139,6 +148,23 @@ impl Bulle {
                 self.proposer("Les usages".into(), if ici.is_empty() { "Ici, chacun fait à son idée.".into() } else { format!("Ici, {}.", ici.join(" ; ")) }, v);
             }
             Offre::Edicter(u, sens) => { self.w.imposer_un_usage(self.moi, self.lieu, u, sens); self.noter("Tu l'as dit une fois, sur la place. On a hoché la tête sans te regarder.".into()); }
+            Offre::Travaux(None) => {
+                let (w, v) = (&self.w, &self.w.lieux[l].visage);
+                let n = |n: usize| match n { 0 => "aucun".to_string(), 1 => "un".into(), n => n.to_string() };
+                let murs = match v.murs { None => "Pas de murs.".into(), Some(_) if w.emmure(l).is_some() => "Des murs tout autour.".to_string(), Some(m) => format!("{} pans de mur sur quatre.", m.pans) };
+                let mots = format!("Pris sur les arbres : {}. Laissés aux ronces : {}. {murs}", n(v.defriches.len()), n(v.ronces.len()));
+                let v = self.choix_des_travaux();
+                self.proposer(format!("Le pays autour {}", de(&self.w.lieux[l].nom)), mots, v);
+            }
+            Offre::Travaux(Some(t)) => {
+                if !self.w.peut_travailler(l, t) || self.w.lieux[l].maitre() != Some(moi) { return; }
+                self.w.ordonner_des_travaux(moi, l, t);
+                self.remodeler();
+                self.noter(match t {
+                    Travaux::Defricher => "Les haches sont parties avant le jour. Le soir, on voit plus loin.", Travaux::Arracher => "Sous les ronces, il y avait encore les sillons.",
+                    Travaux::Murer => "On a posé le premier pan. Vu de dehors, il fait déjà réfléchir.", Travaux::Ponter => "De la pierre d'une rive à l'autre. L'eau devra faire avec.",
+                }.into());
+            }
             Offre::Taille(n) => {
                 let emeute = self.w.ten(l).emeute;
                 let baisse = n < self.w.ten(l).taille;

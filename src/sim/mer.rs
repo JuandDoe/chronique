@@ -92,7 +92,9 @@ impl Monde {
     pub(crate) fn subir_un_raid(&mut self, chef: Pid, l: Lid) -> Eid {
         let c = self.debarquer(chef, l, &[]);
         let force = |w: &Monde, v: &[Pid]| v.iter().map(|&p| 20 + w.vigueur(p)).sum::<i32>();
-        let (a, d) = (force(self, &c.camps[0]) * self.alea.i32(75, 125), force(self, &c.camps[1]) * self.alea.i32(65, 135));
+        // Derrière un mur, six fourches en valent dix.
+        let mur = if self.emmure(l).is_some() { 160 } else { 100 };
+        let (a, d) = (force(self, &c.camps[0]) * self.alea.i32(75, 125), force(self, &c.camps[1]) * self.alea.i32(65, 135) * mur / 100);
         let gagne = (d > a) as usize;
         for (n, pct) in [(gagne, 5), (1 - gagne, 16)] {
             for p in c.camps[n].clone() {
