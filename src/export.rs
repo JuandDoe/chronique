@@ -802,16 +802,16 @@ impl<'a> Plume<'a> {
             let d = match w.personnes[p].maison { Some(m) => format!("maisons/{}/membres", w.nom_maison(m)), None => "personnages".into() };
             poser(format!("{d}/{}.md", self.index().p[p]), self.page_personne(p));
         }
-        for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
+        for (l, lieu) in w.lieux.iter().enumerate() { poser(format!("lieux/{}.md", lieu.nom), self.page_lieu(l)); }
         poser("Reliques.md".into(), self.page_reliques());
         poser("Chansons.md".into(), self.page_chansons());
         poser("Destins.md".into(), self.page_destins());
         poser("lieux/carte.svg".into(), self.carte());
         for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c)); }
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();
-        for e in 0..w.evts.len() {
-            annees.entry(an(w.evts[e].date)).or_default().push(e);
-            if let Some(p) = &self.index().e[e] { poser(format!("evenements/{}/{p}.md", an(w.evts[e].date)), self.page_evt(e)); }
+        for (e, ev) in w.evts.iter().enumerate() {
+            annees.entry(an(ev.date)).or_default().push(e);
+            if let Some(p) = &self.index().e[e] { poser(format!("evenements/{}/{p}.md", an(ev.date)), self.page_evt(e)); }
         }
         for (a, v) in &annees {
             let mut t = format!("---\ntype: annales\nan: {a}\n---\n# L'an {a}\n\n");

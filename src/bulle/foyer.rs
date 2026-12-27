@@ -189,7 +189,8 @@ impl Bulle {
         let choisir = |mut v: Vec<Eid>, n: usize| { v.sort_by_key(|&e| (std::cmp::Reverse(w.evts[e].poids), e)); v.truncate(n); v.sort_unstable(); v };
         let siens: Vec<Eid> = x.evts.iter().copied().filter(|&e| w.evts[e].date >= v.debut && Some(e) != x.evt_mort).collect();
         let mut suites: BTreeSet<Eid> = siens.iter().copied().chain(x.evt_mort).collect();
-        for e in suites.first().copied().unwrap_or(w.evts.len())..w.evts.len() { if w.evts[e].causes.iter().any(|c| suites.contains(c)) { suites.insert(e); } }
+        let debut = suites.first().copied().unwrap_or(w.evts.len());
+        for (e, ev) in w.evts.iter().enumerate().skip(debut) { if ev.causes.iter().any(|c| suites.contains(c)) { suites.insert(e); } }
         let nes: Vec<Eid> = suites.into_iter().filter(|e| !x.evts.contains(e)).collect();
         let mut t = format!(
             "LA VIE {}{}\n{} – {}, {}\n",
