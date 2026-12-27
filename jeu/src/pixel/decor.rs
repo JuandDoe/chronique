@@ -112,7 +112,9 @@ fn pixel(plan: &Plan, v: &[Teinte; 4], rive: &Rive, desert: bool, i: i32, j: i32
         Sol::Chantier => if (x * 0.55).fract() < 0.16 && (y * 0.4).fract() < 0.6 { rvb(0x9a7748) } else { choix([rvb(0x4a3826), rvb(0x5b4630), rvb(0x6d553b)], bruit(x, y, 0.7)) },
         Sol::Mur | Sol::Plancher | Sol::Porte | Sol::Meuble | Sol::Grille => {
             let pierre = plan.dans((x as i32, y as i32)).is_none_or(|b| matches!(plan.batiments[b].usage, Usage::Manoir | Usage::Chapelle | Usage::Forge | Usage::Ruine | Usage::Mine));
-            let dalle = if pierre {
+            // Au fond de la mine, de la terre battue et des gravats, noirs hors des chandelles.
+            let fond = plan.dans((x as i32, y as i32)).is_some_and(|b| plan.batiments[b].usage == Usage::Mine);
+            let dalle = if fond { choix([rvb(0x1b1824), rvb(0x282433), rvb(0x33302a)], bruit(x, y, 0.5) * 0.6 + bruit(x, y, 2.1) * 0.4) } else if pierre {
                 let (a, b) = ((x * 1.25).floor(), (y * 1.25).floor());
                 if (x * 1.25).fract() < 0.10 || (y * 1.25).fract() < 0.10 { rvb(0x3b3840) } else { choix([rvb(0x55515a), rvb(0x625e66), rvb(0x6f6b72)], sort(a as i32, b as i32, 2)) }
             } else {
@@ -191,10 +193,14 @@ pub struct Bati { pub haut: Glaise, pub bas: Glaise, pub cheminee: Option<Vec3>,
 
 /// La hauteur des murs, et ce que le toit y ajoute.
 pub fn dimensions(b: &Batiment) -> (f32, f32) {
-    let mur = match b.usage { Usage::Manoir => 4.6, Usage::Chapelle => 4.2, Usage::Taverne => 3.7, Usage::Grenier => 3.0, Usage::Mine => 2.4, _ => 2.9 };
+    let mur = match b.usage { Usage::Manoir => 4.6, Usage::Chapelle => 4.2, Usage::Taverne => 3.7, Usage::Grenier => 3.0, Usage::Mine => 2.4, Usage::Foire => 2.5, Usage::Camp => 0.0, _ => 2.9 };
     let pente = match b.usage { Usage::Chapelle => 1.45, Usage::Manoir => 0.95, Usage::Logis | Usage::Grenier => 0.92, Usage::Mine => 0.45, _ => 0.82 };
-    (mur, b.zone.l.min(b.zone.h) as f32 / 2.0 * pente)
+    // Une toile monte à la même hauteur, quelle que soit son emprise.
+    (mur, match b.usage { Usage::Camp => 2.0, Usage::Foire => 2.1, _ => b.zone.l.min(b.zone.h) as f32 / 2.0 * pente })
 }
+
+/// Ce qui est bâti sur cette case. Le plan ne compte pas les toiles, qu'on traverse : on les cherche à part.
+pub fn bati(plan: &Plan, c: Case) -> Option<usize> { plan.dans(c).or_else(|| plan.batiments.iter().position(|b| b.piece.is_none() && b.zone.contient(c))) }
 
 /// Le bâtiment qu'on voit sous le curseur, et un point de son sol. On descend le long du regard, du plus près de nous au plus loin.
 pub fn viser(b: &chronique::bulle::Bulle, v: Vec2) -> Option<Vec2> {
@@ -205,12 +211,13 @@ pub fn viser(b: &chronique::bulle::Bulle, v: Vec2) -> Option<Vec2> {
         let haut = k as f32 * 0.2;
         let ici = v - Vec2::Y * haut * biais * METRE;
         let (x, y) = (ici.x / METRE + demi, demi - ici.y / METRE);
-        let n = b.plan.dans((x.floor() as i32, y.floor() as i32)).filter(|n| !b.pieces.contains(n) && !b.brule(*n) && !b.desert())?;
+        let n = bati(&b.plan, (x.floor() as i32, y.floor() as i32)).filter(|n| !b.pieces.contains(n) && !b.brule(*n) && !b.desert())?;
         let q = &b.plan.batiments[n];
-        q.piece.as_ref()?;
         let (mur, monte) = dimensions(q);
         let z = q.zone;
-        let e = if z.l >= z.h { (y - z.y as f32 - z.h as f32 / 2.0).abs() / (z.h as f32 / 2.0) } else { (x - z.x as f32 - z.l as f32 / 2.0).abs() / (z.l as f32 / 2.0) };
+        // Un toit a un faîte, la toile de la foire n'a qu'une pointe.
+        let (ex, ey) = ((x - z.x as f32 - z.l as f32 / 2.0).abs() / (z.l as f32 / 2.0), (y - z.y as f32 - z.h as f32 / 2.0).abs() / (z.h as f32 / 2.0));
+        let e = if q.usage == Usage::Foire { ex.max(ey) } else if z.l >= z.h { ey } else { ex };
         (q.usage != Usage::Ruine && haut <= mur + monte * (1.0 - e)).then_some(ici)
     })
 }
@@ -251,7 +258,7 @@ pub fn batir(plan: &Plan, n: usize, maison: Teinte, desert: bool) -> Bati {
     foyer(&mut s, plan, n, nu);
     if nu { return s; }
     if b.usage == Usage::Camp { tente(&mut s.haut, o, l, h); s.lampes.push(Lampe { ou: o + Vec3::new(l / 2.0, 0.8, h + 1.2), force: 1.0, piece: None }); return s; }
-    if b.usage == Usage::Foire { s.haut.aller(o, Quat::IDENTITY); passages::pavillon(&mut s.haut, l, h); return s; }
+    if b.usage == Usage::Foire { s.haut.aller(o, Quat::IDENTITY); passages::pavillon(&mut s.haut, l, h); s.lampes.push(Lampe { ou: o + Vec3::new(l / 2.0, 2.0, h / 2.0), force: 1.2, piece: None }); return s; }
     if b.usage == Usage::Mine { if let Some(ou) = passages::colline(&mut s.haut, b, dimensions(b)) { s.lampes.push(Lampe { ou, force: 1.0, piece: None }); } return s; }
     let alea = |k: i32| sort(z.x, z.y, k);
     let pierre = matches!(b.usage, Usage::Manoir | Usage::Chapelle);
@@ -454,13 +461,33 @@ fn tourelle(g: &mut Glaise, maison: Teinte, x: i32, y: i32) {
 }
 
 fn tente(g: &mut Glaise, o: Vec3, l: f32, h: f32) {
-    let t = rvb(0xa8946a);
-    let (a, b, c, d) = (o, o + Vec3::X * l, o + Vec3::new(l, 0.0, h), o + Vec3::Z * h);
-    let (e, f) = (o + Vec3::new(0.2, 2.0, h / 2.0), o + Vec3::new(l - 0.2, 2.0, h / 2.0));
-    g.quad(d, c, f, e, t);
-    g.quad(b, a, e, f, eclairer(t, 0.9));
-    g.tri(c, b, f, rvb(0x33201a));
-    g.tri(a, d, e, eclairer(t, 0.8));
+    // Des laizes cousues l'une à l'autre, qui creusent un peu entre le faîte et le sol.
+    let n = (l * 1.6).round() as i32;
+    let pan = |x: f32, t: f32, s: f32| { let bas = 0.12 + 0.05 * (x * 4.0).sin(); o + Vec3::new(x, 2.0 + (bas - 2.0) * t - 0.14 * (t * PI).sin(), h / 2.0 + s * (h / 2.0) * t) };
+    for k in 0..n {
+        let (a, b) = (l * k as f32 / n as f32, l * (k + 1) as f32 / n as f32);
+        let c = eclairer(if k % 2 == 0 { rvb(0x978168) } else { rvb(0x7b6650) }, 0.90 + 0.18 * sort(k, 1, 85));
+        for r in 0..3 {
+            let (t0, t1, c) = (r as f32 / 3.0, (r + 1) as f32 / 3.0, eclairer(c, 1.06 - 0.09 * r as f32));
+            g.quad(pan(a, t1, 1.0), pan(b, t1, 1.0), pan(b, t0, 1.0), pan(a, t0, 1.0), c);
+            g.quad(pan(b, t1, -1.0), pan(a, t1, -1.0), pan(a, t0, -1.0), pan(b, t0, -1.0), eclairer(c, 0.9));
+        }
+        // Une corde par laize, et son piquet.
+        if k % 2 == 1 { for s in [-1.0, 1.0] {
+            let (haut, bas) = (pan(a, 0.80, s), pan(a, 1.0, s).with_y(0.05) + Vec3::Z * s * 0.55);
+            for q in 0..5 { g.boite(haut.lerp(bas, q as f32 / 4.0), Vec3::new(0.05, 0.10, 0.16), rvb(0xc9a168)); }
+            g.boite(bas + Vec3::Y * 0.08, Vec3::new(0.10, 0.30, 0.10), POUTRE);
+        } }
+    }
+    // Les deux bouts : la toile, et l'entrée entrouverte.
+    for (x, s) in [(0.0, -1.0f32), (l, 1.0)] {
+        let (d, c, f) = (pan(x, 1.0, s), pan(x, 1.0, -s), pan(x, 0.0, 1.0));
+        g.tri(d, c, f, eclairer(rvb(0x7b6650), 0.8));
+        let e = Vec3::X * s * 0.04;
+        g.tri(d.lerp(c, 0.32) + e, d.lerp(c, 0.68) + e, f - Vec3::Y * 0.35 + e, rvb(0x2b1b16));
+        g.fut(o + Vec3::new(x, 0.0, h / 2.0), 0.07, 0.06, 2.35, 5, BOIS);
+    }
+    g.boite(o + Vec3::new(l / 2.0, 2.02, h / 2.0), Vec3::new(l + 0.3, 0.09, 0.09), BOIS);
     let feu = o + Vec3::new(l / 2.0, 0.1, h + 1.2);
     for k in 0..7 { let a = k as f32 / 7.0 * TAU; g.boite(feu + Vec3::new(a.sin(), 0.0, a.cos()) * 0.5, Vec3::splat(0.26), eclairer(PIERRE, 0.7)); }
     g.boite(feu, Vec3::new(0.7, 0.14, 0.14), POUTRE);
@@ -477,9 +504,9 @@ fn foyer(s: &mut Bati, plan: &Plan, n: usize, nu: bool) {
         match plan.sol((x, y)) {
             Sol::Mur if b.piece.is_some() || nu => {
                 let h = if nu { 0.5 + 2.0 * sort(x, y, 6).powi(2) } else { 1.05 };
-                let c = eclairer(if pierre { rvb(0x6f6b72) } else { rvb(0xa58a64) }, 0.85 + 0.2 * sort(x, y, 7));
+                let c = eclairer(if b.usage == Usage::Mine { rvb(0x373344) } else if pierre { rvb(0x6f6b72) } else { rvb(0xa58a64) }, 0.85 + 0.2 * sort(x, y, 7));
                 g.boite(m + Vec3::Y * h / 2.0, Vec3::new(1.0, h, 1.0), c);
-                g.boite(m + Vec3::Y * (h + 0.04), Vec3::new(1.0, 0.10, 1.0), if pierre { rvb(0x8f8a90) } else { POUTRE });
+                g.boite(m + Vec3::Y * (h + 0.04), Vec3::new(1.0, 0.10, 1.0), if b.usage == Usage::Mine { rvb(0x4a4657) } else if pierre { rvb(0x8f8a90) } else { POUTRE });
                 if nu { for k in 0..2 { g.boite(m + Vec3::new(sort(x, y, k) - 0.5, 0.12, 0.7 * (sort(y, x, k) - 0.2)) * 1.6, Vec3::splat(0.32), eclairer(PIERRE, 0.7)); } }
             }
             Sol::Grille => for k in 0..4 { let e = k as f32 * 0.25 - 0.375; let couche = matches!(plan.sol((x - 1, y)), Sol::Grille | Sol::Mur) || matches!(plan.sol((x + 1, y)), Sol::Grille | Sol::Mur);
@@ -488,6 +515,12 @@ fn foyer(s: &mut Bati, plan: &Plan, n: usize, nu: bool) {
         }
     } }
     let Some(p) = &b.piece else { return };
+    // De la paille dans la cage, poussée vers le fond.
+    if let Some(c) = &p.cellule { for k in 0..46 {
+        let (a, e) = (sort(k, c.fond.0, 81), sort(k, c.fond.1, 82));
+        g.aller(lieu(c.fond.0 as f32 - 0.8 + a * 2.4, c.fond.1 as f32 - 0.6 + e * 2.0), Quat::from_rotation_y(TAU * sort(k, 3, 83)));
+        g.boite(Vec3::Y * (0.05 + 0.10 * sort(k, 4, 84)), Vec3::new(0.50, 0.06, 0.09), [rvb(0xc9a168), rvb(0xad814e), rvb(0xe2c48c)][k as usize % 3]);
+    } g.aller(Vec3::ZERO, Quat::IDENTITY); }
     for &((x, y), m) in &p.meubles {
         let o = lieu(x as f32 + 0.5, y as f32 + 0.5);
         g.aller(o, Quat::from_rotation_y((-p.vers.0 as f32).atan2(-p.vers.1 as f32)));
