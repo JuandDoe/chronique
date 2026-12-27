@@ -1,4 +1,4 @@
-//! Acheter ici, vendre là-bas. Aucun prix n'est inventé : il vient du terrain, de la distance, des greniers, des guerres et des pestes.
+//! Acheter ici, vendre là-bas. Aucun prix n'est inventé : il vient de ce qui reste dans les greniers et les remises (`matiere.rs`).
 
 use super::*;
 
@@ -10,7 +10,7 @@ impl Denree {
     pub const TOUTES: [Denree; 5] = [Denree::Grain, Denree::Sel, Denree::Fer, Denree::Drap, Denree::Fourrures];
     pub fn nom(self) -> &'static str { match self { Denree::Grain => "grain", Denree::Sel => "sel", Denree::Fer => "fer", Denree::Drap => "drap", Denree::Fourrures => "fourrures" } }
     pub(crate) fn du(self) -> &'static str { match self { Denree::Fourrures => "des", _ => "du" } }
-    fn base(self) -> i64 { match self { Denree::Grain => 4, Denree::Sel => 7, Denree::Fer => 10, Denree::Drap => 12, Denree::Fourrures => 14 } }
+    pub(crate) fn base(self) -> i64 { match self { Denree::Grain => 4, Denree::Sel => 7, Denree::Fer => 10, Denree::Drap => 12, Denree::Fourrures => 14 } }
     pub(crate) fn de(t: Terrain) -> Denree { Denree::TOUTES.into_iter().find(|d| d.pays() == t).unwrap_or(Denree::Grain) }
     /// Là où on le trouve.
     fn pays(self) -> Terrain { match self { Denree::Grain => Terrain::Plaine, Denree::Sel => Terrain::Cote, Denree::Fer => Terrain::Montagne, Denree::Drap => Terrain::Vallee, Denree::Fourrures => Terrain::Foret } }
@@ -21,20 +21,18 @@ impl Monde {
     pub fn cours(&self, l: Lid, d: Denree) -> i64 {
         let x = &self.lieux[l];
         let recent = |g: Genre, mois: i32| x.malheur.is_some_and(|e| self.evts[e].genre == g && self.date - self.evts[e].date < mois);
-        let mut p = if d == Denree::Grain {
+        let p = if d == Denree::Grain {
             // Les greniers décident.
             let plein = x.grenier * 100 / x.peuple.max(1);
             let p = (8 - plein.clamp(0, 100) * 6 / 100).max(2);
             p + if recent(Genre::Famine, 12) { 4 } else { 0 } + if self.isole(l) { 3 } else { 0 }
         } else {
-            let loin = x.loin[d as usize].get_or_init(|| self.lieux.iter().filter(|y| y.hameau.is_none() && y.terrain == d.pays()).map(|y| (((y.x - x.x).pow(2) + (y.y - x.y).pow(2)) as u32).isqrt() as i64).min().unwrap_or(300));
-            // Les saisons et les modes : chaque lieu, chaque année, un peu autrement.
-            let mode = ((self.date / 12) as i64 * 7 + l as i64 * 13 + d as i64 * 5) % 5 * 5 - 10;
-            d.base() * (60 + (*loin / 4).min(80) + mode) / 100
+            // Une remise vide vaut plus du double, une remise pleine un peu plus de la moitié.
+            let mois = self.avance(l, d);
+            d.base() * if mois < 60 { 240 - mois * 130 / 60 } else { 110 - (mois.min(180) - 60) * 50 / 120 } / 100
         };
-        if d == Denree::Fer && self.en_guerre(x.proprietaire) { p += 4; }
-        if d == Denree::Sel && recent(Genre::Peste, 18) { p += 4; }
-        (p - self.cours.get(&(l, d)).copied().unwrap_or(0) / 3).max(1)
+        // Au grenier d'un village entier, un sac ne se voit pas : on se souvient seulement qu'on vient d'en vendre.
+        (p - if d == Denree::Grain { self.cours.get(&(l, d)).copied().unwrap_or(0) / 3 } else { 0 }).max(1)
     }
     pub(crate) fn a_faim(&self, l: Lid) -> bool {
         let x = &self.lieux[l];
@@ -46,6 +44,7 @@ impl Monde {
         let prix = self.cours(l, d) + 1;
         // On ne vide pas le grenier de son propre village.
         if self.personnes[p].or < prix || d == Denree::Grain && self.lieux[l].grenier < SAC_DE_GRAIN + self.lieux[l].peuple / 2 { return false; }
+        if d != Denree::Grain && !self.puiser(l, d, matiere::BALLOT) { return false; }
         self.payer(Bourse::Personne(p), Bourse::Lieu(l), prix);
         if d == Denree::Grain { self.lieux[l].grenier -= SAC_DE_GRAIN; }
         *self.cours.entry((l, d)).or_insert(0) -= 1;
@@ -62,7 +61,7 @@ impl Monde {
         let assez = self.joue(p) || self.maisons[self.lieux[l].proprietaire].or >= 200;
         let Some(b) = self.acheteur(l, prix).filter(|b| assez || matches!(b, Bourse::Lieu(_))) else { return false };
         self.payer(b, Bourse::Personne(p), prix);
-        if d == Denree::Grain { self.lieux[l].grenier += SAC_DE_GRAIN; }
+        if d == Denree::Grain { self.lieux[l].grenier += SAC_DE_GRAIN; } else { self.remiser(l, d, matiere::BALLOT); self.soulager(p, l, d); }
         *self.cours.entry((l, d)).or_insert(0) += 1;
         true
     }

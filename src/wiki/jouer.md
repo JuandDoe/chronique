@@ -39,7 +39,7 @@ cargo run --release -- --rendu pixel
 
 ## Survivre
 
-Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Les champs paient selon la saison : de quoi vivre, pas de quoi s'équiper. Pour cela, il y a les primes de la taverne contre les brigands des routes.
+Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Les champs paient selon la saison : de quoi vivre, pas de quoi s'équiper. Un village sans une pièce te paie d'une écuelle, tant qu'il lui reste du grain. Pour cela, il y a les primes de la taverne contre les brigands des routes.
 
 ## Apprendre
 
@@ -127,7 +127,7 @@ Le toit se lève sur la pièce où tu entres. À la taverne, on s'attable, on bo
 
 ## Le commerce
 
-Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et fourrures. Le prix dépend du pays, de la distance, des guerres, des pestes et de ce qui reste vraiment dans les greniers ; trop vendre au même endroit le fait tomber. On porte peu sur le dos, une mule porte douze ballots, mais elle ralentit et se voit de loin. Battu, tu perds tout. Du grain vendu à un village affamé le nourrit pour de bon, et il s'en souvient.
+Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et fourrures. Chaque ballot est venu de quelque part par la route : le prix dépend de ce qui reste dans les greniers et les remises, et trop vendre au même endroit le fait tomber. Un village coupé du monde finit par ne plus rien avoir, et la forge par ne plus vendre d'épées. On te dira pourquoi, et celui qui en rapporte s'y fait des amis. On porte peu sur le dos, une mule porte douze ballots, mais elle ralentit et se voit de loin. Battu, tu perds tout. Du grain vendu à un village affamé le nourrit pour de bon, et il s'en souvient.
 
 ## Devoir et prêter
 
@@ -137,7 +137,7 @@ Tu peux aussi prêter, à un voisin sans le sou ou à une maison ruinée. Récla
 
 ## Hors la loi
 
-`K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
+`K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Avec un compagnon, tu peux y arrêter toutes les charrettes : ce qu'elles portaient est à toi, et finit par manquer aux deux bouts de la route. Pour en finir, paie au manoir ou purge ta peine.
 
 ## La mine
 

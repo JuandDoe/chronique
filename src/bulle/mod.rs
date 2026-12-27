@@ -27,6 +27,7 @@ pub mod foi;
 mod foyer;
 pub mod hameau;
 mod maisons;
+mod matiere;
 pub mod mercenaires;
 pub mod metiers;
 mod guilde;

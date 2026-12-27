@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::sim::commerce::{MULE, SAC_DE_GRAIN};
+use crate::sim::matiere::BALLOT;
 use std::collections::VecDeque;
 
 /// La mule marche dans nos pas, à quelques tics derrière.
@@ -39,7 +40,7 @@ impl Bulle {
             for (&d, &n) in &self.commerce.cargaison { v.push((format!("vendre {} {} : {} le ballot, il t'en reste {n}", d.du(), d.nom(), pieces(self.cours(l, d))), 0, Offre::Ceder(d))); }
             v.push(("voir ce qui s'achète".into(), 0, Offre::Marche(false)));
         } else {
-            for d in Denree::TOUTES { v.push((format!("acheter {} {}", d.du(), d.nom()), self.cours(l, d) + 1, Offre::Charger(d))); }
+            for d in Denree::TOUTES { if d != Denree::Grain && self.w.lieux[l].matiere.reserves[d as usize] < BALLOT { continue; } v.push((format!("acheter {} {}", d.du(), d.nom()), self.cours(l, d) + 1, Offre::Charger(d))); }
             if !self.commerce.mule { v.push(("acheter une mule, qui porte douze ballots".into(), MULE, Offre::Mule)); }
             v.extend(self.acheter_une_bete());
             if charge > 0 { v.push(("vendre ce que tu portes".into(), 0, Offre::Marche(true))); }
@@ -57,7 +58,7 @@ impl Bulle {
         match o {
             Offre::Marche(vendre) => self.tenir_marche(vendre),
             Offre::Charger(d) => {
-                let refus = if self.commerce.charge() >= self.portage() { Some("Tu ne peux rien porter de plus.") } else if d == Denree::Grain && self.w.lieux[l].grenier < SAC_DE_GRAIN { Some("Il n'y a plus de grain à vendre ici, à aucun prix.") } else { None };
+                let refus = if self.commerce.charge() >= self.portage() { Some("Tu ne peux rien porter de plus.") } else if d == Denree::Grain && self.w.lieux[l].grenier < SAC_DE_GRAIN { Some("Il n'y a plus de grain à vendre ici, à aucun prix.") } else if d != Denree::Grain && !self.w.puiser(l, d, BALLOT) { Some("Le dernier ballot vient de partir.") } else { None };
                 if let Some(t) = refus { self.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), prix); self.noter(t.into()); return self.tenir_marche(false); }
                 if d == Denree::Grain { self.w.lieux[l].grenier -= SAC_DE_GRAIN; }
                 *self.commerce.cargaison.entry(d).or_insert(0) += 1;

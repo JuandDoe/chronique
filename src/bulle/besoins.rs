@@ -25,7 +25,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
-    Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver,
+    Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver, Barrer, Debarrer, Prelever,
     Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid), Main(Pid),
     Quai, Tribut, Cacher, Aborder, Large(Pid), Demeurer,
     Etal(Eid), Receler(Eid), Besogne(Eid, Eid), Livraison(Eid, Eid), Payer(Eid, Pid), Projet(Eid), Partie(Eid), Grille(Eid, Pid), Moucharder(Eid), Chandelle,
@@ -200,20 +200,20 @@ impl Bulle {
                 v.extend(vielle);
             }
             Usage::Forge => {
-                for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Arme(a).prix(), Offre::Acheter(Objet::Arme(a)))); } }
-                if manque(Jet::Arbalete) { v.push((format!("acheter : {}, avec un carquois", Jet::Arbalete.nom()), Jet::Arbalete.prix(), Offre::Acheter(Objet::Jet(Jet::Arbalete)))); }
+                for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() && self.en_reste_t_il(Objet::Arme(a)) { v.push((format!("acheter : {}", a.nom()), self.prix_ici(Objet::Arme(a)), Offre::Acheter(Objet::Arme(a)))); } }
+                if manque(Jet::Arbalete) && self.en_reste_t_il(Objet::Jet(Jet::Arbalete)) { v.push((format!("acheter : {}, avec un carquois", Jet::Arbalete.nom()), self.prix_ici(Objet::Jet(Jet::Arbalete)), Offre::Acheter(Objet::Jet(Jet::Arbalete)))); }
                 v.push(("travailler au soufflet, une pièce toutes les deux heures".into(), 0, Offre::Forger));
             }
             Usage::Atelier => {
                 if manque(Jet::Arc) { v.push((format!("acheter : {}, avec un carquois", Jet::Arc.nom()), Jet::Arc.prix(), Offre::Acheter(Objet::Jet(Jet::Arc)))); }
                 let n = self.carquois_entames();
                 if n > 0 { v.push(("remplir les carquois".into(), PLEIN * n, Offre::Carquois)); }
-                if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) { v.push(("acheter : un manteau fourré".into(), Objet::Manteau.prix(), Offre::Acheter(Objet::Manteau))); }
+                if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) && self.en_reste_t_il(Objet::Manteau) { v.push(("acheter : un manteau fourré".into(), self.prix_ici(Objet::Manteau), Offre::Acheter(Objet::Manteau))); }
                 v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
                 v.extend(self.vestiaire());
                 v.extend(self.des_a_vendre());
                 for a in [Armure::Cuir, Armure::Mailles] {
-                    if a.vaut() > self.armure_de(self.moi).vaut() { v.push((format!("acheter : {}", a.nom()), Objet::Armure(a).prix(), Offre::Acheter(Objet::Armure(a)))); }
+                    if a.vaut() > self.armure_de(self.moi).vaut() && self.en_reste_t_il(Objet::Armure(a)) { v.push((format!("acheter : {}", a.nom()), self.prix_ici(Objet::Armure(a)), Offre::Acheter(Objet::Armure(a)))); }
                 }
             }
             Usage::Chapelle => {
@@ -236,6 +236,8 @@ impl Bulle {
             Usage::Ruine => return self.devant_la_tombe(),
             Usage::Logis => {}
         }
+        let t = self.parler_du_manque(usage);
+        if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
         if matches!(usage, Usage::Forge | Usage::Atelier) { v.extend(self.ouvrages_possibles(usage)); }
         // Le bois à l'atelier, le fer à la forge.
         if let Some(s) = self.corps_de(self.moi).map(|c| c.sante.clone()) {
@@ -330,14 +332,16 @@ impl Bulle {
             Offre::Louer(_) | Offre::Retourner(_) | Offre::Rompre | Offre::Sac | Offre::Butin(..) | Offre::Fidele(_) => self.vendre_ses_lames(k.offre),
             Offre::Refrain(_) | Offre::Composer(..) | Offre::Silence => self.chanter(k.offre, k.prix),
             Offre::Torche(_) | Offre::Seaux(_) | Offre::Flammes(_) | Offre::Sauver(..) | Offre::Charpente => self.jouer_avec_le_feu(k.offre),
+            Offre::Barrer | Offre::Debarrer | Offre::Prelever => self.tenir_la_route(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),
             Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),
             Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}
             Offre::Acheter(Objet::Manteau) if self.w.personnes[moi].manteau => if !self.ranger(Objet::Manteau) { self.w.payer(ici, Bourse::Personne(moi), k.prix); self.noter("Ton sac est plein.".into()); },
-            Offre::Acheter(Objet::Manteau) => { self.w.personnes[moi].manteau = true; self.noter("Il pèse, il gratte, et il tient chaud.".into()); }
+            Offre::Acheter(Objet::Manteau) => { self.entamer(Objet::Manteau); self.w.personnes[moi].manteau = true; self.noter("Il pèse, il gratte, et il tient chaud.".into()); }
             Offre::Acheter(Objet::Jet(j)) if self.jet_de(moi) >= j => if !self.ranger(Objet::Jet(j)) { self.w.payer(ici, Bourse::Personne(moi), k.prix); self.noter("Ton sac est plein.".into()); },
             Offre::Acheter(Objet::Jet(j)) => {
+                self.entamer(Objet::Jet(j));
                 let vieux = self.prendre_un_jet(moi, j);
                 self.ranger(Objet::Jet(vieux));
                 self.noter(
@@ -349,6 +353,7 @@ impl Bulle {
                 );
             }
             Offre::Acheter(o) => {
+                self.entamer(o);
                 let c = &mut self.corps[i];
                 let vieux = match o { Objet::Arme(a) => Objet::Arme(std::mem::replace(&mut c.arme, a)), Objet::Armure(a) => Objet::Armure(std::mem::replace(&mut c.armure, a)), Objet::Manteau | Objet::Jet(_) => return };
                 self.ranger(vieux);
@@ -356,7 +361,7 @@ impl Bulle {
             }
             Offre::Vendre => {
                 let mut n = 0;
-                for o in std::mem::take(&mut self.sac) { let k = self.reprise(o); n += self.w.payer(ici, Bourse::Personne(moi), k); }
+                for o in std::mem::take(&mut self.sac) { self.refondre(o); let k = self.reprise(o); n += self.w.payer(ici, Bourse::Personne(moi), k); }
                 self.noter(format!("Tu vends ton butin : {}.", pieces(n)));
             }
             Offre::Forger => self.travailler(i, true),
@@ -452,6 +457,12 @@ impl Bulle {
         if t.fait < self.a_son_rythme(duree * HEURE, savoir) { return; }
         if let Some(l) = &mut self.labeur { l.fait = 0; }
         if self.w.lieux[self.lieu].or <= 5 || self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(self.moi), 1) == 0 {
+            // Plus une pièce au village, mais il reste du grain : on paie en soupe.
+            if self.w.lieux[self.lieu].grenier > self.w.lieux[self.lieu].peuple / 4 && self.faim(self.moi) > 0 {
+                self.w.lieux[self.lieu].grenier -= 1;
+                self.repas.insert(self.moi, self.tic);
+                return self.noter("Personne n'a plus une pièce ici. On te paie d'une écuelle.".into());
+            }
             (self.labeur, self.corps[i].dedans) = (None, None);
             return self.noter("Le village n'a plus de quoi te payer.".into());
         }

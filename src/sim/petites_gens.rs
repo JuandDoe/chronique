@@ -209,6 +209,7 @@ impl Monde {
     fn vendre_une_epee(&mut self, p: Pid, l: Lid) {
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or >= LAME && self.personnes[q].traits.courage > 50).collect();
         let Some(q) = self.tirer(&v) else { return };
+        if !self.puiser(l, Denree::Fer, 2 * matiere::BALLOT) { return; }
         self.payer(Bourse::Personne(q), Bourse::Personne(p), LAME);
         let a = &mut self.personnes[q].traits.armes;
         *a = (*a + 5).min(100);
