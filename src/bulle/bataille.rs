@@ -5,11 +5,13 @@ use crate::sim::{Champ, Motif};
 
 /// On se regarde un peu avant de courir.
 const SILENCE: u64 = 6 * TICS_PAR_SECONDE;
+/// Le joueur qui commande a le temps de dire quelque chose.
+const PAROLE: u64 = 15 * TICS_PAR_SECONDE;
 /// Personne ne se bat plus longtemps que cela.
 const DUREE: u64 = 300 * TICS_PAR_SECONDE;
 
 #[derive(Clone, Debug)]
-pub(super) struct Bataille { pub champ: Champ, debut: u64, au_depart: [usize; 2], debout: [usize; 2], pub fini: Option<usize> }
+pub(super) struct Bataille { pub champ: Champ, debut: u64, au_depart: [usize; 2], debout: [usize; 2], pub fini: Option<usize>, lancee: bool }
 
 impl Bulle {
     /// On marche jusqu'au lendemain matin, et la ligne se forme.
@@ -64,13 +66,18 @@ impl Bulle {
         let t = Plume::new(&self.w).texte(&format!("Le champ de bataille {}. Ils sont {} en face, et {} avec toi. Personne ne parle.", crate::sim::dl(l), n[1 - champ.mien], n[champ.mien] - self.les_miens().len()), false);
         self.noter(t);
         self.alerte = self.tic;
-        self.bataille = Some(Bataille { champ: Champ { camps, ..champ }, debut: self.tic, au_depart: n, debout: n, fini: None });
+        self.ranger_les_lignes(Champ { camps, ..champ });
     }
+
+    /// Le temps des regards et des cris est-il passé ?
+    pub(super) fn la_course_est_lancee(&self) -> bool { self.bataille.as_ref().is_some_and(|b| b.lancee) }
+    fn silence(&self) -> u64 { if self.je_commande() && self.rangs.as_ref().is_some_and(|r| !r.crie) { PAROLE } else { SILENCE } }
 
     /// Un assaut commence : même ordre, mais chez nous.
     pub(super) fn ranger_les_lignes(&mut self, champ: Champ) {
         let n = [champ.camps[0].len(), champ.camps[1].len()];
-        self.bataille = Some(Bataille { champ, debut: self.tic, au_depart: n, debout: n, fini: None });
+        self.bataille = Some(Bataille { champ, debut: self.tic, au_depart: n, debout: n, fini: None, lancee: false });
+        self.former_les_rangs();
     }
 
     /// Dans quel camp est p, si la bataille n'est pas finie ?
@@ -98,14 +105,18 @@ impl Bulle {
         let part = |k: usize| n[k] * 100 / depart[k].max(1);
         let casse = (0..2).filter(|&k| part(k) <= 26).min_by_key(|&k| (part(k), k)).or((self.tic > debut + DUREE).then(|| if part(0) <= part(1) { 0 } else { 1 }));
         if let Some(k) = casse { return self.conclure_bataille(1 - k); }
-        if self.tic < debut + SILENCE { return; }
-        if self.tic < debut + SILENCE + TICS_PAR_SECONDE { self.noter("Quelqu'un crie. Tout le monde court.".into()); }
+        if self.tic < debut + self.silence() { return; }
+        if !std::mem::replace(&mut self.bataille.as_mut().unwrap().lancee, true) {
+            if self.rangs.as_ref().is_none_or(|r| r.suit.contains(&Tactique::Charge)) { self.noter("Quelqu'un crie. Tout le monde court.".into()); }
+            self.sonner_la_charge(&[0, 1]);
+        }
+        self.suivre_les_ordres();
         if self.assiege() && (self.tic / TICS_PAR_SECONDE).is_multiple_of(8) && self.mettre_le_feu(&lignes[0]) { return; }
         if self.forcer_les_murs(&lignes) { return; }
         for k in 0..2 {
             for &i in &lignes[k] {
                 let p = self.corps[i].qui;
-                if self.guide(p) || !self.tranquille(i) { continue; }
+                if self.guide(p) || self.garder_le_rang(k, i) || !self.tranquille(i) { continue; }
                 // Le plus proche, en évitant de s'y mettre à cinq.
                 let ici = self.ou(i);
                 let but = lignes[1 - k].iter().copied().filter(|&j| self.debout(j)).min_by_key(|&j| {
@@ -126,6 +137,7 @@ impl Bulle {
         let moi = self.moi;
         let la = self.w.vivant(moi) && self.indice(moi).is_some();
         let or = self.w.personnes[moi].or;
+        if let Some(r) = self.rangs.take() { self.w.finir_les_plans(&r.plans, vainqueur, champ.evt); }
         self.w.finir_bataille(&champ, vainqueur, ecart, la.then_some(moi));
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
@@ -155,9 +167,11 @@ impl Bulle {
     /// On s'en va. Si l'on se battait encore, cela s'appelle déserter.
     pub(super) fn quitter_la_bataille(&mut self) {
         let Some(b) = self.bataille.take() else { return };
+        let rangs = self.rangs.take();
         if b.fini.is_some() { return; }
         let part = [0, 1].map(|k| b.debout[k] * 100 / b.au_depart[k].max(1));
         let v = if part[0] == part[1] { 1 - b.champ.mien } else { (part[1] > part[0]) as usize };
+        if let Some(r) = rangs { self.w.finir_les_plans(&r.plans, v, b.champ.evt); }
         self.w.finir_bataille(&b.champ, v, 110, None);
         if !self.w.vivant(self.moi) { return; }
         match b.champ.motif {

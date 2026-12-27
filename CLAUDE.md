@@ -79,6 +79,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/duels.rs`, `src/sim/duels.rs` | le gant, le premier sang, la mort dans les règles ; les tournois (`Tournoi`), la triche, les paris |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |
+| `src/bulle/commandement.rs`, `src/sim/tactique.rs`, `jeu/src/fanions.rs` | les ordres : aux siens (`Consigne`), à une ligne (`Tactique`, `Rangs`) ; ce que choisit un meneur (`Plans`) et la défaite dont il se souvient (`Monde.revers`). À l'étroit (`a_l_etroit()`), on ne vient qu'un par un |
 | `src/bulle/animaux.rs`, `src/sim/animaux.rs`, `jeu/src/animaux.rs` | chevaux et chiens (`Animal`, `Bestiau`) : acheter, monter, charger, voler, veiller, suivre une piste |
 | `src/bulle/masques.rs`, `src/sim/masques.rs` | faux noms et couleurs d'emprunt (`Masque`, `dupe()`) : ce qu'on fait sous un masque reste au masque, tant que personne ne nous reconnaît |
 | `src/bulle/dettes.rs`, `src/sim/dettes.rs` | prêts, gages, recouvreurs, héritages (`Dette`, entre deux `Compte` : quelqu'un, ou une maison et celui qui la mène). Ce que doit le joueur se règle toujours dans une scène |

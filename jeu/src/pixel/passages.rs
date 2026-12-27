@@ -178,6 +178,21 @@ pub fn echelle() -> Glaise {
     g
 }
 
+/// Un bâton planté, un chiffon qui tire vers la droite, plus passé au milieu.
+pub fn fanion(notre: bool) -> Glaise {
+    let mut g = Glaise::default();
+    let c = if notre { rvb(0xe0a83c) } else { ROUILLE };
+    for k in 0..5 { let a = k as f32 / 5.0 * TAU; g.boite(Vec3::new(a.cos() * 0.17, 0.05, a.sin() * 0.17), Vec3::new(0.16, 0.12, 0.16), SOMBRE); }
+    g.fut(Vec3::ZERO, 0.07, 0.055, 2.5, 5, CLAIR);
+    let bord = |t: f32| (Vec3::new(0.05 + 1.15 * t, 2.42 - 0.18 * t, 0.10 * (t * 5.0).sin()), Vec3::new(0.05 + 1.15 * t, 1.62 + 0.42 * t, 0.10 * (t * 5.0).sin()));
+    for k in 0..4 {
+        let ((a, b), (d, e), t) = (bord(k as f32 / 4.0), bord((k + 1) as f32 / 4.0), eclairer(c, [1.0, 0.82, 0.94, 0.76][k]));
+        g.quad(b, e, d, a, t);
+        g.quad(a, d, e, b, eclairer(t, 0.8));
+    }
+    g
+}
+
 /// Un éclat tombé là : froid, et jamais éteint.
 pub fn eclat() -> Glaise {
     let mut g = Glaise::default();

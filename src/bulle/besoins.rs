@@ -27,7 +27,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
     Forcer(usize), Coffre(usize), Camper, Enterrer, Deterrer, Chasser, Terrer, Rallier(Pid), Laver, Barrer, Debarrer, Prelever,
     Etudier(Pid, Savoir), Embarquer(Lid, bool), Barque, Ramer, Chaine, Plonger(Pid), Main(Pid),
-    Chemin(Pid), Copier(Pid), VendreCarte(bool),
+    Chemin(Pid), Copier(Pid), VendreCarte(bool), Crier(Cri), Ranger(Tactique),
     Guider(Pid), Attendu(Pid), Grimper, Bivouac, Emporter(Pid), Depouiller(Pid), Boire, Paume, Bache, Souffle,
     Fureter(Pid), Chercher(Pid), Interroger(Pid, Pid), Insister(Pid, Pid), Confronter(Pid, Pid), Designer(Pid, Pid, Pid), Deposer(Pid, Option<Pid>), Avouer(Pid),
     Quai, Tribut, Cacher, Aborder, Large(Pid), Demeurer,
@@ -297,6 +297,7 @@ impl Bulle {
                 );
             }
             Offre::Escorter(x) => self.promettre_d_escorter(x),
+            Offre::Crier(_) | Offre::Ranger(_) => self.faire_passer(k.offre),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
             Offre::Acquerir(_) | Offre::Defricher | Offre::Soiree(_) | Offre::Epouser(_) => self.s_etablir(k.offre),
             Offre::Foudroyer(_) | Offre::Refermer(_) | Offre::Rendre(..) | Offre::Maudire => self.user_du_don(k.offre),

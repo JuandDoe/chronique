@@ -357,14 +357,15 @@ impl Bulle {
         self.declarer(i, j);
         // Déclarer peut décider l'autre à fuir ou à se battre ; le coup est déjà parti.
         let inerte = self.sonne(j);
-        let foule = self.corps.iter().filter(|c| c.combat.contre == Some(b)).count() as i32;
-        let cote = self.cote(i, j);
+        // Dans une porte, il n'en vient qu'un à la fois.
+        let foule = if self.a_l_etroit(self.case(j)) { 1 } else { self.corps.iter().filter(|c| c.combat.contre == Some(b)).count() as i32 };
+        let cote = self.abrite(j, self.cote(i, j));
         let lourd = std::mem::take(&mut self.corps[i].main.lourd);
         if !inerte && !surprise && self.parer(i, j, cote) { return; }
         let couvert = self.corps[j].garde && !inerte && cote == mains::Cote::Face;
         // Une garde tenue depuis longtemps cède sous un coup appuyé.
         let garde = couvert && !lourd;
-        let chance = 65 + self.adresse(i) / 2 - self.adresse(j) / 2 + 5 * (foule - 1).clamp(0, 3) - if garde { 25 } else { 0 } + self.justesse(i, j, cote);
+        let chance = 65 + self.adresse(i) / 2 - self.adresse(j) / 2 + 5 * (foule - 1).clamp(0, 3) - if garde { 25 } else { 0 } + self.justesse(i, j, cote) - if !inerte && self.serre_les_rangs(j) { 10 } else { 0 };
         self.apprendre_a_se_battre(i);
         self.apprendre_a_se_battre(j);
         let (x, y) = self.ou(j);

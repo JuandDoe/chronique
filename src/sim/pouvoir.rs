@@ -413,12 +413,13 @@ impl Monde {
         let (ga, gd) = (meneur(self, &ca, &att, da), meneur(self, &cd, &def, dd));
         let (ma, md) = (self.magie_de_guerre(&ca), self.magie_de_guerre(&cd));
         let mut p = [0i32; 2];
+        let plans = self.dresser_les_plans([ga.unwrap_or(da), gd.unwrap_or(dd)]);
         let carte = self.suivre_la_carte(if self.lieux[l].proprietaire == att[0] { def[0] } else { att[0] }, l);
         let guide = |m: Mid| carte.as_ref().filter(|_| self.lieux[l].proprietaire != m).map_or(0, |c| c.0);
         let guides = [guide(att[0]), guide(def[0])];
         for (i, (camp, mg, mag)) in [(&att, ga, ma), (&def, gd, md)].into_iter().enumerate() {
             let f: i32 = camp.iter().map(|&m| self.force(m) * self.armement(m).0 / 100).sum::<i32>() + self.renfort(camp);
-            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { if self.emmure(l).is_some() { 18 } else { 8 } } else { 0 } + guides[i];
+            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { if self.emmure(l).is_some() { 18 } else { 8 } } else { 0 } + guides[i] + plans.avantage(i);
             p[i] = f * b / 100;
         }
         let att_gagne = p[0] > p[1];
@@ -454,6 +455,10 @@ impl Monde {
             txt.push_str(&format!(" {t}"));
             if !ac.iter().any(|a| a.1 == x) { ac.push((Role::Acteur, x)); }
         }
+        let (t, souvenirs) = self.raconter_les_plans(&plans, 1 - att_gagne as usize);
+        txt.push_str(&t);
+        causes.extend(souvenirs);
+        for &x in &plans.chefs { if (!t.is_empty() || Some(x) == ga || Some(x) == gd) && !ac.iter().any(|a| a.1 == x) { ac.push((Role::Acteur, x)); } }
         let issue = self.dire(if ecart > 170 { "massacre" } else if ecart > 125 { "nette" } else { "serree" }, Scene::default());
         let champ = self.dire("champ", Scene { mots: &[("m", tm(gc[0]))], ..Default::default() });
         txt.push_str(&format!(" {issue} {champ}"));
@@ -462,6 +467,7 @@ impl Monde {
         let roi = [chef_g, chef_p].iter().any(|&x| self.rang(x) == 4);
         let e = self.evt(Genre::Bataille, l, 50 + if roi { 6 } else { 0 } + if ma.is_some() || md.is_some() { 10 } else { 0 }, format!("Bataille {}", dl(l)), txt, &ac, &causes);
         self.evts[e].texte.push_str(&format!(" *({nom})*"));
+        self.retenir_la_lecon(&plans, 1 - att_gagne as usize, e);
         for (q, _) in [ma, md].into_iter().flatten() { self.bruler_la_terre(q, l, 30, e); }
         for &m in att.iter().chain(&def) { self.lier_maison(e, m); }
         // Perdre n'est pas une honte. Fuir, si.

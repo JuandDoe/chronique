@@ -299,11 +299,19 @@ impl Monde {
         let sauveur: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != v && self.disponible(q) && self.personnes[q].traits.courage > 68 && self.personnes[q].traits.honneur > 45 && !gens.contains(&q)).collect();
         let sauveur = if self.alea.pct(14) { self.tirer(&sauveur) } else { None };
         let appui = sauveur.map_or(0, |q| self.vigueur(q) * 2 / 3 + 10) - 12 * (presents.len() as i32 - 1);
-        if self.personnes[v].traits.courage > 50 && self.l_emporte(v, chef, appui) {
+        // Seul contre plusieurs, on cherche l'endroit où ils ne viendront qu'un par un. Eux cherchent son dos.
+        let brave = self.personnes[v].traits.courage > 50;
+        let (dos, derriere) = (brave && presents.len() > 1 && self.crier_aux_siens(v) == Some("cri_passage"), brave && presents.len() > 1 && self.crier_aux_siens(chef) == Some("cri_derriere"));
+        let appui = appui + if dos { 10 * (presents.len() as i32 - 1) } else { 0 } - if derriere { 10 } else { 0 };
+        if brave && self.l_emporte(v, chef, appui) {
+            if dos { self.completer_rixe(e, "cri_seul", v, chef); }
             if let Some(q) = sauveur { self.defendre(q, v, e); }
+            let t = self.personnes[chef].traits;
+            if presents.len() > 1 && self.alea.pct((t.ruse + t.compassion) / 4) { self.completer_rixe(e, "cri_repli", chef, v); self.reputer(v, Renom::Brave, 15, e); return true; }
             if self.alea.pct(12) { self.tuer_en_rixe(v, chef, e, false, &[]); } else { self.completer_rixe(e, "rixe_chute", v, chef); self.reputer(v, Renom::Brave, 15, e); }
             return true;
         }
+        if derriere { self.completer_rixe(e, "cri_derriere", chef, v); }
         let or = self.personnes[v].or;
         let n = self.payer(Bourse::Personne(v), Bourse::Personne(chef), or);
         for &g in &gens[1..] { self.payer(Bourse::Personne(chef), Bourse::Personne(g), n / gens.len() as i64); }

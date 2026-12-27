@@ -57,9 +57,11 @@ mod siege;
 mod moeurs;
 pub(crate) mod seigneurie;
 mod suites;
+mod tactique;
 mod vie;
 
 pub use bataille::{Champ, Motif};
+pub use tactique::Plans;
 pub use genese::creer;
 
 use crate::modele::*;

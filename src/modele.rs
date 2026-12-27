@@ -398,6 +398,10 @@ pub struct Contrat { pub chef: Pid, pub compagnie: Option<Eid>, pub pour: Mid, p
     /// La dernière fois qu'on les a vus se battre.
     pub vu: Date, pub impayes: u8 }
 
+/// Ce qu'un meneur crie avant que tout le monde coure : foncer, serrer les rangs, passer par le côté, reculer pour mieux revenir.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tactique { Charge, Ligne, Flanc, Feinte }
+
 /// Le temps qu'il fait.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ciel { Clair, Pluie, Brouillard, Neige, Tempete }
@@ -1071,6 +1075,8 @@ pub struct Monde {
     pub perdus: Vec<Perdu>,
     pub reliques: Vec<Relique>,
     pub cottes: BTreeMap<Pid, Cotte>,
+    /// L'ordre qui a battu ce meneur la dernière fois, et la bataille où c'était.
+    pub revers: BTreeMap<Pid, (Tactique, Eid)>,
     pub facons: Vec<Facon>,
     pub animaux: Vec<Animal>,
     pub masques: Vec<Masque>,

@@ -15,6 +15,7 @@ mod age;
 mod chansons;
 pub mod ciel;
 pub mod combat;
+mod commandement;
 pub mod commerce;
 pub mod coups_bas;
 pub mod defaites;
@@ -63,6 +64,7 @@ pub mod visites;
 use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
 use crate::modele::*;
+use crate::sim::Motif;
 use affaires::*;
 pub use ailleurs::Ailleurs;
 use animaux::*;
@@ -71,6 +73,7 @@ use bataille::*;
 use besoins::*;
 use betes::*;
 use combat::*;
+use commandement::*;
 pub use harnois::{Harnois, Morceau, EnSac};
 use commerce::*;
 use defaites::*;
@@ -145,6 +148,8 @@ pub enum Ordre {
     SeVetir,
     /// Vrai : que tous les nôtres restent où ils sont. Faux : qu'ils nous suivent.
     Tenir(bool),
+    /// Crier un ordre aux siens, ou à la ligne qu'on mène : voir lesquels. Contre quelqu'un, s'il est montré.
+    Crier(Option<Pid>),
     /// Laisser passer une année, sauf si quelqu'un vient nous trouver.
     Attendre,
     /// Appeler le don, sur quelqu'un ou sur soi.
@@ -252,6 +257,9 @@ pub struct Bulle {
     pub mene: Pid,
     /// Ceux qui restent où on les a envoyés.
     pub tiennent: Vec<Pid>,
+    /// Ce qu'on a crié à chacun, et ce que suivent les deux lignes d'une bataille.
+    consignes: BTreeMap<Pid, Consigne>,
+    rangs: Option<Rangs>,
     /// Le tic de la dernière arrivée à surveiller.
     pub alerte: u64,
     approche: Approche,
@@ -426,6 +434,8 @@ impl Bulle {
             escorte: None,
             mene: moi,
             tiennent: vec![],
+            consignes: BTreeMap::new(),
+            rangs: None,
             alerte: 0,
             approche: Approche::Parler,
             camp: None,
@@ -533,6 +543,7 @@ impl Bulle {
         (self.prime, self.sac, self.comptoir, self.labeur) = (None, vec![], None, None);
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
         (self.bande, self.tiennent, self.hure) = (vec![], vec![], false);
+        self.consignes.clear();
         (self.missions, self.serment, self.harangue, self.lecon) = (vec![], None, None, None);
         (self.jugement, self.echafaud, self.exils, self.pari) = (None, None, vec![], None);
         self.malle.clear();
@@ -561,7 +572,8 @@ impl Bulle {
         }
         if self.captif.is_some_and(|k| !k.en_fuite) { if let Ordre::Choisir(n) = o { self.choisir(n); } return; }
         if let Ordre::Mener(q) = o { if q == self.moi || self.bande.contains(&q) { self.mene = q; self.tiennent.retain(|&p| p != q); } return; }
-        if let Ordre::Tenir(t) = o { self.tiennent = if t { self.bande.clone() } else { vec![] }; return self.noter(if t { "Les tiens t'attendent ici." } else { "Les tiens te suivent." }.into()); }
+        if let Ordre::Crier(q) = o { return self.crier(q); }
+        if let Ordre::Tenir(t) = o { self.consignes.clear(); self.tiennent = if t { self.bande.clone() } else { vec![] }; return self.noter(if t { "Les tiens t'attendent ici." } else { "Les tiens te suivent." }.into()); }
         if let Ordre::Equiper(q) = o { return self.equiper(q); }
         if o == Ordre::Payer { return self.payer(); }
         if o == Ordre::Attendre { return self.laisser_passer(); }
@@ -574,7 +586,8 @@ impl Bulle {
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if self.jouer_de_la_main(i, o) { return; }
         if let Ordre::AuDos(d) = o { self.au_dos.retain(|&q| q != qui); if d { self.au_dos.push(qui); } self.corps[i].combat.vise = None; return; }
-        if qui == self.moi { self.seaux = None; (self.interlocuteur, self.seuil, self.comptoir, self.labeur, self.coffre) = (None, None, None, None, None); self.corps[i].dedans = None; } else { self.tiennent.retain(|&q| q != qui); if matches!(o, Ordre::Aller(..)) { self.tiennent.push(qui); } }
+        if qui == self.moi { self.seaux = None; (self.interlocuteur, self.seuil, self.comptoir, self.labeur, self.coffre) = (None, None, None, None, None); self.corps[i].dedans = None; }
+        else { self.oublier_la_consigne(qui); self.tiennent.retain(|&q| q != qui); if matches!(o, Ordre::Aller(..)) { self.tiennent.push(qui); } }
         self.cesser(i);
         match o {
             Ordre::Aller(x, y) => if let Some(c) = self.plan.praticable((x.div_euclid(CASE), y.div_euclid(CASE))) { self.diriger(i, c); },

@@ -23,7 +23,8 @@ cargo run --release -- --rendu pixel
 | `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
 | `F` | attaquer la personne visée, ou l'achever si elle est à terre |
 | `K` | détrousser la personne visée |
-| `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour, `H` leur dit d'attendre ou de suivre |
+| `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour |
+| `H` | crier un ordre aux tiens, ou à la ligne que tu mènes ; si tu en diriges un, à lui seul |
 | `P` | payer ce qu'on exige de toi |
 | clic droit sur un bâtiment | y entrer, et voir ce qui s'y propose ; les chiffres choisissent. Dedans, sur un coffre : l'ouvrir |
 | `V` | louer tes bras au champ le plus proche |
@@ -232,6 +233,19 @@ Là où un mage a trop brûlé, l'herbe s'arrête et la route traverse un rond d
 ## La guerre
 
 Au service d'une maison en guerre, tu peux rejoindre sa ligne avec ta bande. En face, ce sont de vrais nobles, de vrais chevaliers et des paysans levés dans les villages. Rien n'est joué d'avance : la ligne qui casse perd, les morts sont morts, et la guerre suit. Vaincu, tu risques le cachot ennemi ; parti avant la fin, tu es un déserteur.
+
+Si c'est ta guerre, ton village ou ta solde, la ligne attend que tu cries, avant et pendant :
+
+- **Foncer** passe au milieu de ceux qui se sont coupés en deux.
+- **Serrer les rangs** casse une charge : épaule contre épaule, on n'est pas pris de côté.
+- **Par le côté** tourne une ligne qui ne bouge pas.
+- **Reculer, puis se retourner** prend ceux qui ont couru derrière. S'ils n'ont pas bougé, tu as reculé pour rien.
+
+Celui d'en face choisit aussi, et se souvient de ce qui l'a battu.
+
+## Commander les siens
+
+`H` ouvre les ordres, même au milieu des coups. Tes compagnons **tiennent** la porte, le pont ou la ruelle la plus proche, le plus solide devant : là, on ne vient qu'un par un, et un fuyard ne les fait pas sortir. L'un d'eux peut prendre quelqu'un **par-derrière** pendant que tu l'occupes. Et quand c'est perdu, ils se **replient** sur toi et ne frappent plus que ce qui vous suit. Un fanion marque l'endroit à tenir.
 
 ## Louer sa bande
 

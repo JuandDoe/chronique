@@ -45,6 +45,7 @@ impl Bulle {
     pub(super) fn quitter_la_bande(&mut self, q: Pid) {
         self.bande.retain(|&p| p != q);
         self.tiennent.retain(|&p| p != q);
+        self.oublier_la_consigne(q);
         self.repas.remove(&q);
         self.oublier_sa_tache(q);
         if self.mene == q { self.mene = self.moi; }
@@ -204,8 +205,10 @@ impl Bulle {
         let suite: Vec<Pid> = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).collect();
         for (rang, q) in suite.into_iter().enumerate() {
             let Some(i) = self.indice(q).filter(|&i| q != self.mene || self.corps[i].combat.contre.is_none()) else { continue };
+            self.rappeler(i, q);
             if !self.tranquille(i) || q == self.mene && !self.corps[i].chemin.is_empty() { continue; }
             let combattant = self.bande.contains(&q);
+            if combattant && self.suivre_la_consigne(i, q, &ennemis) { continue; }
             if combattant && !self.corps[i].sante.mal_en_point() {
                 // Chacun prend le plus proche.
                 let ici = self.ou(i);

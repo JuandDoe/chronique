@@ -137,8 +137,11 @@ impl Monde {
         let Some(c) = self.lancer_l_assaut(l, &[]) else { return };
         let force = |w: &Monde, v: &[Pid]| v.iter().map(|&p| 20 + w.personnes[p].traits.armes + if w.est_garde(p) { 25 } else { 0 }).sum::<i32>();
         let mur = if self.a_un(l, Edifice::Palissade) { 140 } else { 100 };
-        let (a, d) = (force(self, &c.camps[0]) * self.alea.i32(75, 125), force(self, &c.camps[1]) * mur * self.alea.i32(75, 125) / 100);
+        let maitre = self.ten(l).maitre;
+        let plans = self.dresser_les_plans([c.camps[0][0], if self.vivant(maitre) { maitre } else { c.camps[1].first().copied().unwrap_or(maitre) }]);
+        let (a, d) = (force(self, &c.camps[0]) * (self.alea.i32(75, 125) + plans.avantage(0)), force(self, &c.camps[1]) * mur * (self.alea.i32(75, 125) + plans.avantage(1)) / 100);
         let v = (d >= a) as usize;
+        self.finir_les_plans(&plans, v, c.evt);
         for (n, pct) in [(v, 6), (1 - v, 18)] {
             for p in c.camps[n].clone() {
                 if !self.vivant(p) || !self.alea.pct(pct) { continue; }

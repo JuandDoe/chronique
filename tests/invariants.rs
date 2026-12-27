@@ -68,8 +68,10 @@ fn verifier(w: &Monde) {
         assert!(k.etape < 3 && k.echecs <= 3 && w.evts[k.evt].date <= w.date);
     }
     // Une promesse unit deux maisons vivantes, et ne devient un mariage qu'entre adultes.
+    // Une mort de ce mois-ci n'a pas encore été annoncée à l'autre famille.
+    let la = |p: Pid| w.vivant(p) || w.personnes[p].evt_mort.is_some_and(|e| w.evts[e].date == w.date);
     for k in &w.promesses {
-        assert!(w.vivant(k.a) && w.vivant(k.b) && w.personnes[k.a].conjoint.is_none() && w.personnes[k.b].conjoint.is_none());
+        assert!(la(k.a) && la(k.b) && w.personnes[k.a].conjoint.is_none() && w.personnes[k.b].conjoint.is_none());
         assert_eq!(w.promesses.iter().filter(|x| [x.a, x.b].contains(&k.a) || [x.a, x.b].contains(&k.b)).count(), 1, "graine {g} : promis deux fois");
     }
     for e in w.evts.iter().filter(|e| e.genre == Genre::Mariage) {
@@ -312,7 +314,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 11719771231918189291), (10, 500, 2674356408370980719), (7, 2000, 12188614199410121797)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15900366831312701569), (10, 500, 16794792721274098729), (7, 2000, 10202933365058194224)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1240,6 +1242,33 @@ fn le_pays_change() {
     let n = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 9], |mut a, b| { for k in 0..9 { a[k] += b[k]; } a });
     eprintln!("champs gagnés, perdus, repris, bourgs, murs finis, ponts ; enceintes debout, dessinées, ponts dessinés : {n:?}");
     assert!(n[..6].iter().all(|&x| x > 0) && n[7] * 10 >= n[6] * 9, "{n:?}");
+}
+
+/// Chaque meneur a son idée, chaque idée en bat une autre, et une défaite sert à la suivante.
+#[test]
+fn les_meneurs_apprennent() {
+    use Tactique::*;
+    for t in Tactique::TOUTES { assert!(!t.bat(t) && Tactique::TOUTES.iter().any(|&o| o.bat(t)), "{t:?} ne craint personne"); }
+    assert!(Ligne.bat(Charge) && Flanc.bat(Ligne) && Charge.bat(Flanc) && Feinte.bat(Charge) && Ligne.bat(Feinte));
+    let v: Vec<[usize; 5]> = (1..=12u64).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        let mut n = [0; 5];
+        for (i, e) in w.evts.iter().enumerate() {
+            if e.genre == Genre::Bataille {
+                n[0] += 1;
+                // Une défaite retenue : la bataille en cite une autre, d'une autre guerre ou d'un autre lieu, et le dit.
+                let dit = ["n'a pas oublié ce que", "« Pas comme ", " regarde le terrain avant"].iter().any(|t| e.texte.contains(t));
+                if dit { n[1] += 1; assert!(e.causes.iter().any(|&c| c < i && w.evts[c].genre == Genre::Bataille), "{}", e.titre); }
+                n[2] += ["plantent les talons", "arrivent un par un", "gênés, et on les attend", "ne court pas", "derrière la haie", "par le bout", "un trou au milieu", "passe au milieu", "où l'on se retourne", "plus de souffle"].iter().any(|t| e.texte.contains(t)) as usize;
+            }
+            n[3] += ["Entre les rochers", "le chemin se resserre", "par le fossé", "Par-derrière !", "se colle au rocher", "jusqu'au petit pont"].iter().any(|t| e.texte.contains(t)) as usize;
+            n[4] += ["le crie assez tôt", "les ramène en courant"].iter().any(|t| e.texte.contains(t)) as usize;
+        }
+        for (&p, &(_, e)) in &w.revers { assert!(e < w.evts.len() && p < w.personnes.len()); }
+        n
+    })).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect();
+    println!("batailles, leçons apprises, ordres qui décident, cris sur la route, replis : {v:?}");
+    for k in 0..5 { assert!(v.iter().map(|n| n[k]).sum::<usize>() > 0, "colonne {k} : {v:?}"); }
 }
 
 /// Du minerai à la lame : on commande, on attend le fer, une armure sauve, une autre lâche, une lame se brise et se reforge.
