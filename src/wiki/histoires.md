@@ -6,6 +6,7 @@
 - **Causes.** Chaque événement garde ce qui l'a provoqué. Les récits sont retrouvés après coup en remontant ces liens.
 - **Rareté.** Le blé, l'or et les terres sont limités. Une mauvaise récolte peut finir en guerre.
 - **Politique.** Le Haut-Siège nomme, taxe et tranche les disputes, et chaque décision fait un déçu. La vengeance passe d'abord par la justice, l'or ou l'humiliation ; le meurtre demande beaucoup de haine et peu de scrupules.
+- **Dettes.** On emprunte pour passer l'hiver ou acheter un champ, et l'on rend, ou pas. Un prêteur efface tout, prend la terre, envoie des poings ou fait travailler pour rien. Les enfants en héritent. Un prince ruiné paie d'un village, d'un serment, ou d'un « quelle dette ? » qu'on ne lui pardonne pas.
 - **Feu.** Une chandelle, un été sec, ou une torche glissée par vengeance. Le village fait la chaîne, quelqu'un entre chercher un enfant et s'en souvient toute sa vie, un innocent est jugé pour incendie. Ceux qui ont tout perdu rebâtissent avec l'aide des voisins, ou s'en vont.
 - **Réputation.** À force d'actes publics, on devient le Juste, la Parjure, le Lâche… Ce nom suit quelqu'un toute sa vie et change la façon dont les autres le traitent. Seuls des actes contraires l'effacent.
 - **Amitiés et rivalités.** Un ami apaise une rancune, plaide au procès ou sent venir le piège. Des rivaux s'affrontent sans se tuer, et finissent par s'estimer ou par s'en vouloir.

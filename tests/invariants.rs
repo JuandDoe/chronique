@@ -306,7 +306,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1892485550914020897), (10, 500, 5584684972673878830), (7, 2000, 273334376577203682)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 12154845430209113985), (10, 500, 4540985507964642264), (7, 2000, 17077446214215256123)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -688,4 +688,23 @@ fn le_feu_prend_et_l_on_rebatit() {
     for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("feux, incendiaires vus, sauvés, morts, accusés, partis, toits relevés, éteints, plusieurs toits, procès : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On emprunte, on rend, on efface, on saisit ; les dettes passent aux enfants, et les princes paient en terres, en serments ou pas du tout.
+#[test]
+fn les_dettes_se_paient_toujours_un_peu() {
+    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 200, 500);
+        verifier(&w);
+        for d in &w.dettes { assert!(d.du > 0 && w.vivant(d.de.qui) && w.vivant(d.a.qui) && d.de.qui != d.a.qui && w.evts[d.evt].genre == Genre::Dette, "graine {g}"); }
+        let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Dette).collect();
+        let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
+        [n(" emprunte à "), n("empruntent à "), n(" rend son dû"), n(" efface la dette"), n(" perd ses champs"), n(" hérite d'une dette"), n(" hérite d'une créance"), n(" réclame son dû"), n(" travaille pour rien"), n(" ne doit plus rien"),
+            n(" paie d'un serment"), n(" se fait donner "), n(" renie sa dette"), n("vaut une dette")]
+    })).collect();
+    let mut s = [0; 14];
+    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..14 { s[i] += v[i]; } }
+    eprintln!("prêts, maisons, rendus, effacés, champs perdus, héritées, créances héritées, recouvreurs, labeur, purgées, serments, villages, reniées, grâces : {s:?}");
+    // La grâce contre une dette se voit surtout dans le jeu : il faut un marchand hors la loi et un prince ruiné.
+    assert!(s[..13].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }

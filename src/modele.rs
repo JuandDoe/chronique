@@ -226,8 +226,25 @@ pub enum Affaire { Piller, Venger, Justice, Remercier, Prime,
     /// Porter une convocation.
     Citer,
     /// Dire au seigneur que le village n'en peut plus.
-    Doleances }
-impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances) } }
+    Doleances,
+    /// Demander un prêt, et venir reprendre ce qui est dû.
+    Quemander, Recouvrer }
+impl Affaire { pub fn paisible(self) -> bool { matches!(self, Affaire::Remercier | Affaire::Citer | Affaire::Doleances | Affaire::Quemander) } }
+
+/// D'où vient l'or, et où il doit revenir : quelqu'un, pour lui-même ou pour la maison qu'il mène.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Compte { pub qui: Pid, pub maison: Option<Mid> }
+impl Compte { pub fn de(qui: Pid) -> Compte { Compte { qui, maison: None } } }
+/// Ce qu'on perd si l'on ne paie pas : rien que sa parole, ou ses champs et sa maison.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Gage { Parole, Champs }
+/// `de` doit `du` à `a`, au mois `quand`.
+#[derive(Clone, Debug)]
+pub struct Dette { pub de: Compte, pub a: Compte, pub du: i64, pub quand: Date, pub gage: Gage, pub evt: Eid,
+    /// Combien de fois on a déjà réclamé.
+    pub relances: u32,
+    /// Il paie de ses bras, mois après mois.
+    pub labeur: bool }
 
 /// Une lice au Haut-Siège, ouverte pendant le mois `quand`.
 #[derive(Clone, Copy, Debug)]
@@ -575,6 +592,8 @@ pub enum Genre {
     Masque,
     /// Les toits qui brûlent, ceux qui les allument et ceux qui y courent.
     Feu,
+    /// Ce qu'on doit, ce qu'on réclame, ce qu'on oublie.
+    Dette,
     /// Les chevaux et les chiens, et ce qu'on leur doit.
     Animal,
     /// Loups et ours, et ceux qui les chassent.
@@ -742,6 +761,7 @@ pub struct Monde {
     pub masques: Vec<Masque>,
     pub brulis: Vec<Brulis>,
     pub etincelles: Vec<Etincelle>,
+    pub dettes: Vec<Dette>,
     /// Les mages et les tués à la guerre du mois, qu'il faut mettre quelque part.
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.

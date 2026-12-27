@@ -32,6 +32,7 @@ pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet
     Provoquer(Pid), Croiser(Pid, bool, i64), Ramasser(Pid, bool), Decliner, Epargner(Pid), Achever(Pid), Lice, Jouter(bool), Sortir, Saluer(Pid, Eid, bool), Parier(Pid, i64),
     Comparaitre, Plaider(proces::Defense), Temoigner(Pid, bool), Museler(Pid, Pid, i64), Requerir(Pid),
     Taille(i32), Solliciter(Lid), Acquitter(Lid), Prendre, Lever, Juger(Pid), Sentence(Pid, Verdict), Entendre, Raison(Option<bool>, i64),
+    Emprunter(Pid, i64, bool), Preter(Pid, i64), Financer(Mid), Rembourser(Eid), Delai(Eid), Effacer(Eid), Exiger(Eid), Saisir(Eid), Absoudre(Eid),
     Torche(usize), Seaux(usize), Flammes(Pid), Sauver(usize, bool), Charpente,
     Foudroyer(Pid), Refermer(Pid), Rendre(Pid, Membre), Maudire, Implorer(Pid, Option<Membre>), Apprendre(Pid) }
 
@@ -272,6 +273,7 @@ impl Bulle {
             Offre::Comparaitre | Offre::Plaider(_) | Offre::Temoigner(..) | Offre::Museler(..) | Offre::Requerir(_) => self.passer_en_justice(k.offre),
             Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
             Offre::Taille(_) | Offre::Solliciter(_) | Offre::Acquitter(_) | Offre::Prendre | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..) => self.seigneurier(k.offre, k.prix),
+            Offre::Emprunter(..) | Offre::Preter(..) | Offre::Financer(_) | Offre::Rembourser(_) | Offre::Delai(_) | Offre::Effacer(_) | Offre::Exiger(_) | Offre::Saisir(_) | Offre::Absoudre(_) => self.compter(k.offre),
             Offre::Torche(_) | Offre::Seaux(_) | Offre::Flammes(_) | Offre::Sauver(..) | Offre::Charpente => self.jouer_avec_le_feu(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),

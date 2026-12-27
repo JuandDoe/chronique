@@ -30,6 +30,7 @@ impl Bulle {
                 (Demande::Avertir, _) => format!("Prévenir {}, à {}", w.nom(m.vers), ou(m.vers)),
             });
         }
+        v.extend(self.comptes());
         if let Some((m, _)) = self.serment { v.push(format!("Au service de la maison {}", w.nom_maison(m))); }
         v
     }
@@ -149,6 +150,7 @@ impl Bulle {
             None => v.push((format!("te mettre au service de la maison {nom}, pour deux pièces par mois"), 0, Offre::Servir(m))),
         }
         if w.maisons[m].siege == self.lieu { v.extend(self.choix_de_la_terre(m)); }
+        v.extend(self.choix_du_creancier(m));
         for &c in w.personnes[moi].croyances.keys().rev() {
             if let Sujet::Mage { qui } = w.rumeurs[c].sujet {
                 if qui != moi && w.vivant(qui) && w.adulte(qui) && !self.guide(qui) && w.suzerain(qui) == m && v.len() < 6 && !w.deja_juge(qui, "de sorcellerie") { v.push((format!("dénoncer {} pour sorcellerie", w.nom(qui)), 0, Offre::Denoncer(qui, c))); }

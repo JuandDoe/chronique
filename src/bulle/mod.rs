@@ -15,6 +15,7 @@ pub mod commerce;
 pub mod coups_bas;
 pub mod defaites;
 pub mod don;
+mod dettes;
 mod duels;
 pub mod feu;
 mod masques;
@@ -489,6 +490,7 @@ impl Bulle {
         self.ceindre_les_lames();
         self.compter_la_peine();
         self.tenir_ses_promesses();
+        self.tenir_ses_comptes();
         self.tenir_le_foyer();
         self.toucher_sa_part();
         self.tenir_son_rang_de_seigneur();
@@ -725,6 +727,7 @@ impl Bulle {
                 let mut demande = self.demander(q, n);
                 for v in [
                     self.parler_de_la_lame(q),
+                    self.parler_d_argent(q),
                     self.courtiser(q),
                     self.parler_du_don(q),
                     self.inviter(q),

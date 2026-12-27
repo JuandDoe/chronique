@@ -25,6 +25,11 @@ impl Bulle {
             Affaire::Reclamer => format!("« {} Elle est à nous. Rends-la. »", w.relique_de(self.moi, Chose::Lame).map_or(String::new(), |r| format!("{}…", w.nom_de_relique(r)))),
             Affaire::Justice if !w.a_du_sang_sur_les_mains(self.moi) => "« On te cherche. Ce que tu dois, ou les coups. »".into(),
             Affaire::Prime => format!("« Ta tête vaut {}. Paie autant, et je ne t'ai jamais vu{}. »", pieces(w.prix_de_sa_tete(self.moi)), w.e(self.moi)),
+            Affaire::Recouvrer => match self.dette_reclamee(g.evt) {
+                Some(d) if g.somme == 0 => format!("« {} attend {}. Tu n'as rien ? On va voir ça. »", w.nom(d.a.qui), pieces(d.du)),
+                Some(d) => format!("« {} attend {}. Tu les as, ou on commence par ce que tu as ? »", w.nom(d.a.qui), pieces(d.du)),
+                None => "« On m'a dit que tu devais de l'or. »".into(),
+            },
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
             _ => match w.pire_contre(g.gens[0], self.moi) { Some(s) => format!("« Tu te souviens ? {}. Moi, je n'ai jamais oublié. »", majuscule(&Plume::new(w).texte(&s.motif, false))), None => "« Toi et moi, on a un compte à régler. »".into() },
         };
@@ -55,7 +60,7 @@ impl Bulle {
         if self.guide(p) { return self.les_miens().into_iter().chain(self.escorte.map(|x| x.qui)).collect(); }
         match &self.groupe { Some(g) if g.gens.contains(&p) => g.gens.clone(), _ => vec![p] }
     }
-    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime | Affaire::Reclamer) && g.cible == b && g.gens.contains(&a)) }
+    pub(super) fn vient_se_servir(&self, a: Pid, b: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| matches!(g.affaire, Affaire::Piller | Affaire::Justice | Affaire::Prime | Affaire::Reclamer | Affaire::Recouvrer) && g.cible == b && g.gens.contains(&a)) }
 
     // ---------- Arriver ----------
 
@@ -83,6 +88,7 @@ impl Bulle {
             let gardes: Vec<Pid> = self.w.par_lieu[self.lieu].iter().copied().filter(|&p| self.w.personnes[p].metier == Metier::Chevalier && self.w.adulte(p) && !self.guide(p) && self.libre(p)).take(3).collect();
             if !gardes.is_empty() { gens = gardes; }
         }
+        if v.affaire == Affaire::Recouvrer && self.dette_reclamee(v.evt).is_none() { return; }
         // Il venait pour une lame qu'on n'a plus.
         if v.affaire == Affaire::Reclamer && self.w.relique_de(self.moi, Chose::Lame).is_none_or(|r| self.w.ayant_droit(r) != Some(v.qui)) { return; }
         if !self.libre(gens[0]) { return self.w.visites.push(v); }
@@ -253,6 +259,16 @@ impl Bulle {
             self.corps[chef].pause = self.tic + 12 * TICS_PAR_SECONDE;
             return self.clore(g);
         }
+        if g.affaire == Affaire::Quemander {
+            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
+            self.ecouter_une_demande(a);
+            return self.clore(g);
+        }
+        if g.affaire == Affaire::Recouvrer {
+            let Some(d) = self.dette_reclamee(g.evt) else { return self.clore(g) };
+            if self.perdre_sa_maison(&d, a) { return self.clore(g); }
+            g.somme = self.w.personnes[moi].or.min(d.du);
+        }
         if g.affaire == Affaire::Doleances {
             self.recevoir_les_doleances(a);
             self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
@@ -285,6 +301,7 @@ impl Bulle {
                 Affaire::Justice => format!("{nom} vient te demander des comptes."),
                 Affaire::Venger => format!("{nom} t'a retrouvé{}.", self.w.e(moi)),
                 Affaire::Prime => format!("{nom} vient pour ta tête."),
+                Affaire::Recouvrer => format!("{nom} vient pour l'or que tu dois."),
                 Affaire::Reclamer => format!("{nom} regarde ta lame avant de te regarder{}.", if self.w.femme(moi) { ", toi" } else { "" }),
                 _ => format!("{nom} et sa bande t'entourent."),
             });
@@ -331,6 +348,12 @@ impl Bulle {
         if g.affaire == Affaire::Reclamer {
             self.querelles.retain(|q| q.evt != g.evt);
             if let Some(r) = self.w.relique_de(moi, Chose::Lame) { self.rendre(a, r); }
+            self.groupe = self.clore(g);
+            return;
+        }
+        if g.affaire == Affaire::Recouvrer {
+            self.querelles.retain(|q| q.evt != g.evt);
+            if let Some(d) = self.dette_reclamee(g.evt) { self.payer_le_recouvreur(&d, a, g.somme); }
             self.groupe = self.clore(g);
             return;
         }

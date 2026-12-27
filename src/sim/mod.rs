@@ -4,6 +4,7 @@ pub(crate) mod animaux;
 mod bataille;
 pub(crate) mod betes;
 mod departs;
+mod dettes;
 mod duels;
 mod chasse;
 mod compagnies;
@@ -154,6 +155,7 @@ impl Monde {
         self.vie_des_geoles();
         self.vie_des_masques();
         self.vie_du_feu();
+        self.vie_des_dettes();
         self.traquer();
         self.trouver_un_tresor();
         self.regler_successions();

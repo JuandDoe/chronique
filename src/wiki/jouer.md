@@ -75,6 +75,12 @@ Le toit se lève sur la pièce où tu entres. À la taverne, on s'attable, on bo
 
 Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et fourrures. Le prix dépend du pays, de la distance, des guerres, des pestes et de ce qui reste vraiment dans les greniers ; trop vendre au même endroit le fait tomber. On porte peu sur le dos, une mule porte douze ballots, mais elle ralentit et se voit de loin. Battu, tu perds tout. Du grain vendu à un village affamé le nourrit pour de bon, et il s'en souvient.
 
+## Devoir et prêter
+
+Parle à quelqu'un qui a de quoi : il te prête une petite somme sur ta parole, une grosse si ta maison sert de gage. Un an plus tard, on vient. Tu paies, tu donnes ce que tu as, ou tu te bats, et l'on reviendra. Au bout de quelques visites, la maison en gage est perdue.
+
+Tu peux aussi prêter, à un voisin sans le sou ou à une maison ruinée. Réclame ton dû, prends des champs, ou dis que c'est oublié : chacun s'en souviendra. Une maison qui ne peut pas payer cède un village, ou oublie tes crimes. Les dettes passent aux enfants, les tiennes aussi.
+
 ## Hors la loi
 
 `K` exige la bourse de quelqu'un : il paie, ou il se bat. Chaque crime dont on t'accuse fait monter le prix de ta tête. Dès lors, des gardes te reconnaissent, et de vrais habitants prennent la route pour toucher la somme. Au bord d'une route, `N` plante un camp à couvert : tu y enterres ton or, tu y fais venir des brigands, tu t'y terres le temps qu'on t'oublie. Pour en finir, paie au manoir ou purge ta peine.
