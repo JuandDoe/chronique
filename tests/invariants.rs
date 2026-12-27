@@ -682,7 +682,7 @@ fn on_vit_sous_un_faux_nom() {
 fn le_feu_prend_et_l_on_rebatit() {
     let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         assert!(w.etincelles.is_empty(), "un feu attend un joueur qui n'existe pas");
         for b in &w.brulis { assert!(w.evts[b.evt].genre == Genre::Feu && w.lieux[b.lieu].hameau.is_none() && !b.gens.is_empty(), "graine {g}"); }
         let n = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
@@ -701,7 +701,7 @@ fn le_feu_prend_et_l_on_rebatit() {
 fn les_dettes_se_paient_toujours_un_peu() {
     let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for d in &w.dettes { assert!(d.du > 0 && [d.de, d.a].iter().all(|c| c.maison.is_some() || w.vivant(c.qui)) && d.de.qui != d.a.qui && w.evts[d.evt].genre == Genre::Dette, "graine {g}"); }
         let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Dette).collect();
         let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
@@ -720,7 +720,7 @@ fn les_dettes_se_paient_toujours_un_peu() {
 fn on_croit_et_l_on_se_dechire() {
     let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for a in &w.asiles { assert!(w.vivant(a.qui) && w.captif(a.qui).is_none(), "graine {g}"); }
         for s in &w.saints { assert!(!w.vivant(s.qui) && w.saints.iter().filter(|x| x.lieu == s.lieu).count() == 1, "graine {g}"); }
         for h in &w.heresies { let mut v = h.gens.clone(); v.sort_unstable(); v.dedup(); assert!(v.len() == h.gens.len(), "graine {g} : {} compte deux fois quelqu'un", h.nom); }
@@ -742,7 +742,7 @@ fn on_croit_et_l_on_se_dechire() {
 fn des_lames_se_louent() {
     let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for k in &w.contrats { assert!(w.vivant(k.chef) && w.active(k.pour) && k.compagnie.is_some_and(|e| w.compagnies.iter().any(|c| c.evt == e)), "graine {g} : un contrat sans compagnie"); }
         let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Mercenaire).collect();
         let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
@@ -760,7 +760,7 @@ fn des_lames_se_louent() {
 fn on_chante_ce_qui_est_arrive() {
     let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for c in &w.chansons {
             assert!(c.fait < c.evt && w.evts[c.evt].causes.contains(&c.fait), "graine {g} : une chanson sur rien");
             assert!(!c.connue.is_empty() && !c.couplets.is_empty() && !c.couplets.iter().any(|x| x.contains('<')) && !c.titre.contains('<'), "graine {g} : {}", c.titre);
@@ -785,7 +785,7 @@ fn on_chante_ce_qui_est_arrive() {
 fn on_transmet_avant_de_mourir() {
     let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for k in &w.ecoles {
             let (a, b) = (&w.personnes[k.maitre], &w.personnes[k.eleve]);
             assert!(k.maitre != k.eleve && a.naissance + 60 <= b.naissance && k.depuis - b.naissance >= 216, "graine {g} : un drôle d'élève");
@@ -811,7 +811,7 @@ fn on_transmet_avant_de_mourir() {
 fn le_fleuve_coule_vers_la_mer() {
     let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         let f = &w.fleuve;
         assert!(f.len() >= 5 && w.lieux[*f.last().unwrap()].terrain == Terrain::Cote, "graine {g} : il ne finit pas dans la mer");
         for d in f.windows(2) { assert!(w.lieux[d[0]].voisins.contains(&d[1]), "graine {g} : le fleuve saute un village"); }
@@ -820,7 +820,7 @@ fn le_fleuve_coule_vers_la_mer() {
         assert_eq!(w.descente(f[0], f[3]), f[1..=3].to_vec());
         assert_eq!(w.descente(f[3], f[1]), vec![f[2], f[1]]);
         // Un village du fleuve a son quai, d'où l'on rejoint la place, même les pieds dans l'eau.
-        for &l in f { let p = chronique::bulle::plan::Plan::new(&w, l); assert!(p.ouvert() && p.quai.is_some_and(|q| p.chemin(q.0, (60, 61)).is_some()) && p.premier(chronique::bulle::plan::Usage::Port).is_some(), "graine {g} : {}", w.lieux[l].nom); }
+        for &l in f { let p = chronique::bulle::plan::Plan::new(w, l); assert!(p.ouvert() && p.quai.is_some_and(|q| p.chemin(q.0, (60, 61)).is_some()) && p.premier(chronique::bulle::plan::Usage::Port).is_some(), "graine {g} : {}", w.lieux[l].nom); }
         for d in &w.peages { assert!(w.port(d.lieu).is_some() && w.peages.iter().filter(|x| x.lieu == d.lieu).count() == 1, "graine {g}"); }
         for &p in &w.passeurs { assert!(w.vivant(p) && w.port(w.personnes[p].lieu).is_some(), "graine {g}"); }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Fleuve && e.titre.contains(t)).count();
@@ -837,7 +837,7 @@ fn le_fleuve_coule_vers_la_mer() {
 fn des_ennemis_se_retrouvent() {
     let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for k in &w.ennemis { assert!(w.vivant(k.qui) && k.qui != k.cible && w.ennemis.iter().filter(|x| x.qui == k.qui).count() == 1, "graine {g}"); }
         for e in w.evts.iter().filter(|e| e.genre == Genre::Ennemi) { assert!(!e.causes.is_empty() && !e.texte.contains('<'), "graine {g} : {}", e.texte); }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Ennemi && e.titre.contains(t)).count();
@@ -854,7 +854,7 @@ fn des_ennemis_se_retrouvent() {
 fn on_creuse_au_bagne() {
     let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for x in &w.galeries { assert!(w.lieux[x.lieu].mine && (0..=100).contains(&x.peril), "graine {g}"); }
         assert_eq!(w.galeries.len(), w.lieux.iter().filter(|l| l.mine).count(), "graine {g}");
         for k in w.captifs.iter().filter(|k| k.mine) { assert!(w.lieux[k.lieu].mine && !k.brigands && w.personnes[k.qui].maison.is_none(), "graine {g}"); }
@@ -872,7 +872,7 @@ fn on_creuse_au_bagne() {
 fn on_joue_a_la_taverne() {
     let fils: Vec<_> = (1..=14).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for m in &w.mordus { assert!(w.vivant(m.qui) && m.perdu > 0 && w.mordus.iter().filter(|x| x.qui == m.qui).count() == 1, "graine {g}"); }
         for e in w.evts.iter().filter(|e| e.genre == Genre::Jeu) { assert!(!e.texte.contains('<') && !e.texte.contains("<x>"), "graine {g} : {}", e.texte); }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Jeu && e.titre.contains(t)).count();
@@ -889,7 +889,7 @@ fn on_joue_a_la_taverne() {
 fn des_voiles_remontent_le_fleuve() {
     let fils: Vec<_> = (1..=14).map(|g| std::thread::spawn(move || {
         let w = vu(g);
-        verifier(&w);
+        verifier(w);
         for v in &w.voiles {
             assert!(v.gens.iter().chain(v.prises.iter().map(|x| &x.qui)).all(|&p| w.vivant(p) && w.adulte(p)), "graine {g} : un mort tient une rame");
             assert!(v.prises.iter().all(|x| !v.gens.contains(&x.qui)), "graine {g}");

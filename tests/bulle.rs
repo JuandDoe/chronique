@@ -1,4 +1,5 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
+#![allow(clippy::possible_missing_else)] // Le style compact enchaîne les gardes sur une même ligne.
 
 use chronique::{bulle::{affaires::*, besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 
@@ -706,11 +707,11 @@ fn aventurier(b: &mut Bulle, t: u64, prises: &mut std::collections::BTreeMap<Str
     }
     if let Some(m) = but {
         let q = if m.faite.is_some() { m.de } else { m.vers };
-        if b.corps_de(q).is_some_and(|c| c.dedans.is_none()) && (9..18).contains(&h) { if t % 300 == 0 { b.ordonner(if m.quoi == Demande::Venger && m.faite.is_none() { Ordre::Attaquer(q) } else { Ordre::Parler(q) }); } return; }
+        if b.corps_de(q).is_some_and(|c| c.dedans.is_none()) && (9..18).contains(&h) { if t.is_multiple_of(300) { b.ordonner(if m.quoi == Demande::Venger && m.faite.is_none() { Ordre::Attaquer(q) } else { Ordre::Parler(q) }); } return; }
     }
-    if t % 2500 == 0 && (8..20).contains(&h) { if let Some(m) = b.plan.batiments.iter().position(|x| x.usage == Usage::Manoir) { return b.ordonner(Ordre::Entrer(m)); } }
-    if t % 5000 == 0 && b.faim(moi) > 0 { let v = batiment(b, Usage::Taverne); return b.ordonner(Ordre::Entrer(v)); }
-    if t % 400 == 0 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui)).map(|k| k.qui).nth((t / 400 % 12) as usize) { b.ordonner(Ordre::Parler(q)); } }
+    if t.is_multiple_of(2500) && (8..20).contains(&h) { if let Some(m) = b.plan.batiments.iter().position(|x| x.usage == Usage::Manoir) { return b.ordonner(Ordre::Entrer(m)); } }
+    if t.is_multiple_of(5000) && b.faim(moi) > 0 { let v = batiment(b, Usage::Taverne); return b.ordonner(Ordre::Entrer(v)); }
+    if t.is_multiple_of(400) { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui)).map(|k| k.qui).nth((t / 400 % 12) as usize) { b.ordonner(Ordre::Parler(q)); } }
 }
 
 #[test]
@@ -814,12 +815,12 @@ fn casanier(b: &mut Bulle, t: u64) {
         return b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
     }
     let h = b.heure().0;
-    if t % 1500 == 0 && (b.foyer.is_none() || b.faim(moi) > 0 || h > 20) {
+    if t.is_multiple_of(1500) && (b.foyer.is_none() || b.faim(moi) > 0 || h > 20) {
         let v: Vec<usize> = (0..b.plan.batiments.len()).filter(|&k| b.plan.batiments[k].usage == Usage::Logis).collect();
         let k = b.foyer.and(b.chez_nous()).unwrap_or(v[(t / 1500) as usize % v.len()]);
         return b.ordonner(Ordre::Entrer(k));
     }
-    if t % 300 == 0 && b.w.personnes[moi].conjoint.is_none() && (9..20).contains(&h) {
+    if t.is_multiple_of(300) && b.w.personnes[moi].conjoint.is_none() && (9..20).contains(&h) {
         let libre = |p: Pid| p != moi && b.w.adulte(p) && b.w.personnes[p].conjoint.is_none() && b.w.personnes[p].maison.is_none() && b.w.femme(p) != b.w.femme(moi) && b.w.opinion(p, moi) > -5 && b.w.age(p) < 38;
         if let Some(q) = b.corps.iter().filter(|c| c.dedans.is_none() && libre(c.qui)).map(|c| c.qui).max_by_key(|&q| (b.w.opinion(q, moi), (q as u64 * 7 + t / 3000) % 13)) { b.ordonner(Ordre::Parler(q)); }
     }
@@ -964,14 +965,14 @@ fn batisseur(b: &mut Bulle, t: u64) {
         return b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE));
     }
     // Les mains bleues, on rentre avant de tomber.
-    if b.transi(moi) > 0 { if t % 500 == 0 { b.ordonner(Ordre::Entrer(0)); } return; }
+    if b.transi(moi) > 0 { if t.is_multiple_of(500) { b.ordonner(Ordre::Entrer(0)); } return; }
     if b.au_travail() { return; }
     if b.lieu == chez {
-        if t % 1500 == 0 && (b.faim(moi) > 0 || h > 20) { return b.ordonner(Ordre::Entrer(0)); }
+        if t.is_multiple_of(1500) && (b.faim(moi) > 0 || h > 20) { return b.ordonner(Ordre::Entrer(0)); }
         if t % 2000 == 100 { let (dx, dy) = [(-20, -20), (22, -18), (-24, 20), (20, 22), (-14, 30), (14, -32), (30, 14), (-32, -10)][(t / 2000) as usize % 8]; return b.ordonner(Ordre::Aller((60 + dx) * CASE, (60 + dy) * CASE)); }
         if t % 2000 == 1100 { return b.ordonner(Ordre::Batir); }
-        if t % 2000 == 1300 && !b.plan.chantiers.is_empty() && (6..18).contains(&h) { return b.ordonner(Ordre::Travailler); }
-    } else if t % 300 == 0 && (8..20).contains(&h) {
+        if t % 2000 == 1300 && !b.plan.chantiers.is_empty() && (6..18).contains(&h) { b.ordonner(Ordre::Travailler); }
+    } else if t.is_multiple_of(300) && (8..20).contains(&h) {
         let v: Vec<Pid> = b.corps.iter().filter(|c| c.dedans.is_none() && c.qui != moi && b.w.adulte(c.qui) && b.w.personnes[c.qui].maison.is_none()).map(|c| c.qui).collect();
         if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 300) as usize % v.len()])); }
     }
@@ -1279,8 +1280,8 @@ fn un_metier_s_apprend() {
                     else if b.au_travail() {}
                     else if t % 600 == 0 && b.faim(moi) > 0 { let v = batiment(&b, Usage::Taverne); b.ordonner(Ordre::Entrer(v)); }
                     else if t % 5400 == 0 && b.heure().0 < 14 { if let Some(q) = b.corps.iter().find(|k| k.dedans.is_none() && b.w.personnes[k.qui].metier == Metier::Artisan && b.w.adulte(k.qui) && b.w.opinion(k.qui, moi) >= 0).map(|k| k.qui) { b.ordonner(Ordre::Parler(q)); } }
-                    else if t % 1800 == 600 && t / JOUR % 4 != 0 { let v = batiment(&b, Usage::Forge); b.ordonner(Ordre::Entrer(v)); }
-                    else if t % 1800 == 1200 && t / JOUR % 4 == 0 { b.ordonner(Ordre::Travailler); }
+                    else if t % 1800 == 600 && !(t / JOUR).is_multiple_of(4) { let v = batiment(&b, Usage::Forge); b.ordonner(Ordre::Entrer(v)); }
+                    else if t % 1800 == 1200 && (t / JOUR).is_multiple_of(4) { b.ordonner(Ordre::Travailler); }
                 }
                 b.tic();
             }
@@ -1399,7 +1400,7 @@ fn les_betes_rodent_et_se_chassent() {
                     else {
                         let s = match b.route { Some((_, v)) => b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1, None => b.plan.sorties[(t / JOUR) as usize % b.plan.sorties.len()].1 };
                         // Une nuit d'hiver sur deux, on reste au village.
-                        if b.route.is_some() || t / JOUR % 2 == 0 { b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                        if b.route.is_some() || (t / JOUR).is_multiple_of(2) { b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
                     }
                 }
                 b.tic();
@@ -1577,13 +1578,12 @@ fn on_fouille_les_lieux_perdus() {
             let moi = b.moi;
             b.w.personnes[moi].manteau = true;
             let s = b.plan.sorties.iter().find(|s| b.w.etape(a, s.0) == v).unwrap().1;
-            let mut lu = false;
             for t in 0..JOUR * 2 {
                 if !b.w.vivant(moi) || b.captif.is_some() { break; }
                 if t % 60 == 0 && !b.a_terre(moi) {
                     if b.menace().is_some() { b.ordonner(Ordre::Payer); }
                     if let Some(c) = b.comptoir.clone().filter(|_| b.ruine().is_some()) {
-                        if !lu { n[1] += 1; lu = true; assert!(c.mots.contains(" – ") && c.choix.iter().any(|x| x.mots.starts_with("prendre") || x.mots.starts_with("retourner")), "graine {g} : {}", c.mots); }
+                        { n[1] += 1; assert!(c.mots.contains(" – ") && c.choix.iter().any(|x| x.mots.starts_with("prendre") || x.mots.starts_with("retourner")), "graine {g} : {}", c.mots); }
                         b.ordonner(Ordre::Choisir(0));
                         n[2] += 1;
                         let x = b.w.ruines[b.ruine().unwrap()].clone();
@@ -2652,7 +2652,7 @@ fn on_entend_chanter_son_nom() {
             assert!(c.ton == Ton::Honte && c.client == Some(moi) && c.sur != moi, "graine {g}");
             n[3] = b.w.personnes[c.sur].souvenirs.iter().any(|s| s.cible == chanteur && s.evt == c.evt) as i64;
         }
-        for _ in 0..JOUR * 12 { b.tic(); if !b.w.vivant(moi) { break; } if b.tic % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } }
+        for _ in 0..JOUR * 12 { b.tic(); if !b.w.vivant(moi) { break; } if b.tic.is_multiple_of(60) && b.menace().is_some() { b.ordonner(Ordre::Payer); } }
         n[4] = b.w.chansons.iter().any(|c| c.sur == moi && c.connue.len() > 1) as i64;
         n[5] = b.w.vivants.iter().any(|&q| b.w.personnes[q].souvenirs.iter().any(|s| s.cible == moi && s.motif == "une chanson sur son compte")) as i64;
         assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
@@ -3006,7 +3006,7 @@ fn on_joue_a_la_table() {
                         libre("ton cheval, contre").or(libre("miser ta maison")).or(if c.mots.contains("ne rebondissent pas") { libre("les ouvrir au couteau") } else { None }).or(if coups % 9 == 4 { libre("avec tes dés à toi") } else { None }).or(libre("tout pousser")).or(libre("miser 8")).or(libre("miser 2")).or(libre("te lever"))
                     } else if c.titre.starts_with("Bras de fer") { if c.mots.contains("cou gonflent") { libre("tenir") } else if c.mots.contains("par la bouche") { libre("tout donner") } else { libre("sa mère") } }
                     else if c.titre.starts_with("Le coude") { Some(0) }
-                    else { let j = if t / 40 % 3 == 0 { libre("poser le coude").or(libre("jouer aux dés")) } else { libre("jouer aux dés") }; j };
+                    else { if t / 40 % 3 == 0 { libre("poser le coude").or(libre("jouer aux dés")) } else { libre("jouer aux dés") } };
                     if let Some(k) = k {
                         let m = &c.choix[k].mots;
                         for (i, x) in [(1, "tout pousser"), (2, "avec tes dés à toi"), (3, "ouvrir au couteau"), (4, "ton cheval, contre"), (5, "miser ta maison")] { if m.contains(x) { n[i] = 1; } }
@@ -3280,7 +3280,7 @@ fn on_va_a_la_foire() {
             enrichir(&mut b.w, moi, 90);
             // Quelqu'un, très loin, qui ne nous a pas oublié ; et un cheval pour nous.
             let l = f.lieu;
-            let loin = b.w.vivants.iter().copied().filter(|&p| b.w.personnes[p].lieu != l && b.w.adulte(p) && b.w.age(p) < 60 && !b.w.a_l_ecart(p)).next().unwrap();
+            let loin = b.w.vivants.iter().copied().find(|&p| b.w.personnes[p].lieu != l && b.w.adulte(p) && b.w.age(p) < 60 && !b.w.a_l_ecart(p)).unwrap();
             let date = b.w.date;
             b.w.personnes[loin].souvenirs.push(Souvenir { cible: moi, poids: -90, evt: 0, date, herite_de: None, motif: "un vieux tort".into() });
             if mode == 1 { if let Some(a) = b.w.animaux.iter().position(|a| a.espece == Betail::Cheval && a.mort.is_none() && a.maitre.is_some()) { b.w.animaux[a].maitre = Some(moi); } }
@@ -3297,7 +3297,7 @@ fn on_va_a_la_foire() {
                         coups = coups.wrapping_add(1);
                         // On lit le corps d'en face.
                         let k = if c.titre.starts_with("Dans la sciure") { n[2] = 1; Some(if c.mots.contains("rentre dans ses") { 1 } else if c.mots.contains("sur l'arrière") { 2 } else { 0 }) }
-                            else if c.titre.starts_with("La course") { n[3] = 1; Some(if c.mots.contains("comme une forge") { 0 } else if coups % 5 == 0 { 3 } else if c.mots.contains("La ruelle") { 2 } else { 1 }) }
+                            else if c.titre.starts_with("La course") { n[3] = 1; Some(if c.mots.contains("comme une forge") { 0 } else if coups.is_multiple_of(5) { 3 } else if c.mots.contains("La ruelle") { 2 } else { 1 }) }
                             else if c.titre.starts_with("Quelque chose") { n[4] = 1; Some(0) }
                             else if c.titre == "La foire" { n[0] = 1; match mode { 0 => vu("descendre dans la sciure"), 1 => vu("inscrire ton cheval"), 2 => vu("un couteau dans la manche"), _ => vu("à offrir").filter(|_| coups < 6).or_else(|| vu("thériaque").filter(|_| coups < 8)).or_else(|| vu("qui est venu").filter(|_| coups < 12)) } }
                             else { None };
@@ -3807,7 +3807,7 @@ fn on_se_fait_une_carte() {
                 }
                 // Un village par jour, après quelques questions.
                 else if t % JOUR < JOUR / 3 { if t % 300 == 0 { let mut v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui)).map(|c| c.qui).collect(); v.sort_by_key(|&q| (b.w.personnes[q].metier != Metier::Marchand, q)); v.truncate(4); if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 300) as usize % v.len()])); } } }
-                else if t % JOUR < JOUR * 5 / 12 { if t % 300 == 0 { let u = if (t / JOUR) % 3 > 0 { Usage::Manoir } else { Usage::Taverne }; if let Some(k) = b.plan.premier(u) { b.ordonner(Ordre::Entrer(k)); } } }
+                else if t % JOUR < JOUR * 5 / 12 { if t % 300 == 0 { let u = if !(t / JOUR).is_multiple_of(3) { Usage::Manoir } else { Usage::Taverne }; if let Some(k) = b.plan.premier(u) { b.ordonner(Ordre::Entrer(k)); } } }
                 else { let v = b.plan.sorties.iter().min_by_key(|s| (b.carte.get(&s.0).is_some_and(|r| r.vu), (s.0 as u64 * 7 + t / JOUR) % 5)).unwrap().1; b.ordonner(Ordre::Aller(v.0 * CASE, v.1 * CASE)); }
             }
             b.tic();
