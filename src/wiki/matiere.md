@@ -3,7 +3,7 @@
 Le sel vient des côtes, le fer des montagnes, le drap des vallées, les fourrures des bois. Rien n'apparaît sur un étal sans avoir fait la route.
 
 - **Chaque village a ses remises.** Il en use un peu chaque mois ; la guerre mange du fer, la peste du sel. [`avance()`](crate::modele::Monde::avance) dit combien de temps il tiendrait.
-- **Les charrettes vont de voisin en voisin**, de ceux qui en ont vers ceux qui en manquent. La neige, une barrière de peste, une guerre entre les deux ou quelqu'un derrière un tronc les arrêtent : voir [`route_coupee()`](crate::modele::Monde::route_coupee). Des brigands en laissent passer un tiers.
+- **Les charrettes vont de voisin en voisin**, de ceux qui en ont vers ceux qui en manquent. La neige, une barrière de peste, une guerre entre les deux ou quelqu'un derrière un tronc les arrêtent : voir [`route_coupee()`](crate::modele::Monde::route_coupee). Des brigands en laissent passer un tiers, et parfois plus rien du tout.
 - **Le prix vient de ce qui reste.** Une remise vide fait plus que doubler un prix. Les marchands déplacent de vrais ballots, et celui qui en apporte là où il n'y avait plus rien s'y fait des amis.
 - **Un pays peut se taire** : un puits s'effondre, la mer reprend des salines, les moutons meurent. Un an passe avant qu'on y retourne.
 

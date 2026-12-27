@@ -205,8 +205,8 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
     c.spawn((cadre(Node { top: px(14), left: px(14), ..default() }), fond, children![(Ecrit::Temps, Text::new(""), lettre(20.0), encre)]));
     c.spawn((cadre(Node { top: px(14), right: px(14), max_width: px(320), ..default() }), fond, children![(Ecrit::Fiche, Text::new(""), lettre(16.0), encre)]));
     c.spawn((cadre(Node { bottom: px(14), right: px(14), flex_direction: FlexDirection::Column, ..default() }), fond)).with_children(|c| {
-        for k in 0..=MEMBRES.len() {
-            let nom = MEMBRES.get(k).map_or("sang", |m| m.nom());
+        for k in 0..=MEMBRES.len() + 1 {
+            let nom = MEMBRES.get(k).map_or(if k > MEMBRES.len() { "souffle" } else { "sang" }, |m| m.nom());
             c.spawn((Node { align_items: AlignItems::Center, column_gap: px(10), margin: UiRect::top(px(1)), ..default() }, children![
                 (Text::new(nom), lettre(13.0), encre, Node { width: px(96), ..default() }),
                 (Node { width: px(150), height: px(7), ..default() }, BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.10)), children![(Jauge(k), Node { width: percent(100), height: percent(100), ..default() }, BackgroundColor(Color::WHITE))]),
@@ -418,7 +418,7 @@ fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vu
     if *scene != p.b.scene { *scene = p.b.scene; for e in taches.drain(..) { c.entity(e).despawn(); } }
     for k in p.b.coups.iter().filter(|k| k.tic > *vu) {
         let v = ecran(k.x, k.y);
-        let (mot, couleur) = if k.degats == 0 { ("paré".into(), Color::srgb(0.80, 0.82, 0.86)) } else if k.sur == p.b.moi { (k.degats.to_string(), Color::srgb(1.0, 0.42, 0.34)) } else { (k.degats.to_string(), Color::srgb(1.0, 0.86, 0.50)) };
+        let (mot, couleur) = if k.degats == PARE { ("paré".into(), Color::srgb(0.98, 0.94, 0.70)) } else if k.degats <= 0 { ("manqué".into(), Color::srgb(0.80, 0.82, 0.86)) } else if k.sur == p.b.moi { (k.degats.to_string(), Color::srgb(1.0, 0.42, 0.34)) } else { (k.degats.to_string(), Color::srgb(1.0, 0.86, 0.50)) };
         let taille = if k.degats >= 20 { 38.0 } else { 26.0 };
         c.spawn((Chiffre(0.9), Text2d::new(mot), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(taille), ..default() }, TextColor(couleur), Transform::from_translation((v + Vec2::new((k.tic % 7) as f32 - 3.0, 14.0)).extend(61.0)).with_scale(Vec3::splat(zoom * 0.95))));
         if k.degats >= 12 || k.sanglant && k.degats > 0 {

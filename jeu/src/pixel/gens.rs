@@ -216,8 +216,9 @@ pub fn animer(
         let case = corps.map(|c| (c.x.div_euclid(CASE), c.y.div_euclid(CASE)));
         let lit = case.and_then(|c| p.b.plan.dans(c).and_then(|b| p.b.plan.batiments[b].piece.as_ref()).map(|b| b.lits.contains(&c))).unwrap_or(false);
         let nage = p.b.dans_l_eau(qui);
-        let haut = if nage { -1.70 } else if couche { if lit { 0.75 } else { 0.28 } } else if a_cheval { 0.85 } else { souffle };
-        *t = Transform::from_translation(ou + Vec3::Y * haut).with_scale(Vec3::splat(taille)).with_rotation(Quat::from_rotation_y(tour) * if couche && !nage { Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2) } else { Quat::IDENTITY });
+        let (epaule, titube) = (p.b.porteur(qui).is_some(), p.b.titube(qui) && !couche);
+        let haut = if nage { -1.70 } else if epaule { 1.25 } else if couche { if lit { 0.75 } else { 0.28 } } else if a_cheval { 0.85 } else { souffle };
+        *t = Transform::from_translation(ou + Vec3::Y * haut).with_scale(Vec3::splat(taille)).with_rotation(Quat::from_rotation_y(tour) * if couche && !nage { Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2) } else if titube { Quat::from_rotation_x(-0.30) } else { Quat::IDENTITY });
         if couche && !nage { t.translation += Quat::from_rotation_y(tour) * Vec3::Z * 0.9 * taille; }
         // L'arme et le geste : le rendu simple sait déjà où en est le coup.
         let geste = morceau(Piece::Arme).map(|t| t.rotation.to_euler(EulerRot::ZYX).0);

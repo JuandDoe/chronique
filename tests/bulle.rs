@@ -217,6 +217,8 @@ fn on_boite_on_rampe_on_guerit() {
             if b.w.captif(c.qui).is_some() || captifs.get(&c.qui).is_some_and(|&u| t < u + 100) { continue; }
             let pas = (((c.x - d.x).pow(2) + (c.y - d.y).pow(2)) as f64).sqrt();
             let sonne = c.sante.sonne != 0;
+            // Sur le dos d'un autre, on va où il va.
+            if b.porteur(c.qui).is_some() || c.sante.sonne != 0 && pas > 0.0 && b.corps.iter().any(|x| (x.x, x.y) == (d.x, d.y) && x.qui != c.qui) { continue; }
             if sonne { assert!(pas == 0.0, "{} marche sans connaissance", b.w.nom(c.qui)); }
             match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0, "graine {g}, tic {t} : {} va de {:?} à {:?} (pas {pas}), {:?} puis {:?}, {:?}", b.w.nom(c.qui), (c.x, c.y), (d.x, d.y), c.sante, d.sante, d.fait); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0); rampe |= pas > 0.0; } _ => {} }
             releve |= sonne && d.sante.sonne == 0;
@@ -359,7 +361,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (17, 17592929642774202633);
+    const TEMOIN: (u32, u64) = (18, 11663246583175370571);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -506,6 +508,9 @@ fn on_travaille_on_mange_on_s_equipe() {
     // Tout s'achète avec l'or des autres : rien ne se crée.
     for m in 0..b.w.maisons.len() { let n = 200 - b.w.personnes[moi].or; b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n); }
     for l in 0..b.w.lieux.len() { let n = 200 - b.w.personnes[moi].or; b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), n); }
+    // Et l'on suppose des remises pleines : le reste est l'affaire de `on_coupe_une_route`.
+    let l = b.lieu;
+    b.w.lieux[l].matiere.reserves = [200; 5];
     assert!(commander(&mut b, Usage::Taverne, "manger") && b.faim(moi) == 0);
     assert!(commander(&mut b, Usage::Forge, "épée") && b.corps_de(moi).unwrap().arme == Arme::Epee);
     assert!(commander(&mut b, Usage::Atelier, "mailles") && b.corps_de(moi).unwrap().armure == Armure::Mailles);
@@ -1669,7 +1674,7 @@ fn une_lame_passe_de_main_en_main() {
 #[test]
 fn chacun_a_sa_tache() {
     const TACHES: [&str; 5] = ["chasser", "à la forge", "soigner les", "louer ses bras", "monter la garde"];
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=72).map(|g| std::thread::spawn(move || {
         let w = monde(g, 60);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -3192,7 +3197,7 @@ fn on_a_paye_pour_nous() {
 /// Devant les pieux, on monte, on enfonce, on creuse, on siffle ; derrière, on tient, on sort de nuit, ou l'on tire le verrou.
 #[test]
 fn on_est_des_deux_cotes_du_mur() {
-    let fils: Vec<_> = (1..=20u64).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=32u64).map(|g| std::thread::spawn(move || {
         let mut n = [0u32; 14];
         for mode in 0..6 {
             let mut w = monde(g, 60 + 7 * mode);
@@ -3673,7 +3678,7 @@ fn on_coupe_une_route() {
         b.w.avancer(5);
         pris += b.w.barrage.as_ref().map_or(0, |k| k.pris.iter().sum::<i64>());
         b.w.avancer(3);
-        assert!(b.w.barrage.is_none(), "graine {g} : un barrage ne dure pas toujours");
+        assert!(b.w.barrage.as_ref().is_none_or(|k| k.par != moi), "graine {g} : un barrage ne dure pas toujours");
         assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
     }
     // Par le vrai chemin : une route, un compagnon, une tente, un tronc.

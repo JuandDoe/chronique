@@ -92,6 +92,8 @@ impl Bulle {
         let sec = matches!(self.w.date.rem_euclid(12), 5..=7) && self.w.meteo < 90;
         let souffle = match ciel { Ciel::Pluie | Ciel::Neige => 3, Ciel::Tempete => 13, _ => 9 } + if sec { 3 } else { 0 };
         for k in (0..self.brasiers.len()).rev() {
+            // La fin d'un feu peut nous emmener ailleurs, et il n'y a plus rien à brûler ici.
+            if k >= self.brasiers.len() { break; }
             let (b, avant) = (self.brasiers[k].toit, self.brasiers[k].force);
             let bras = self.a_la_chaine(b);
             let f = &mut self.brasiers[k];
@@ -100,6 +102,7 @@ impl Bulle {
             let (force, mange) = (f.force, f.mange);
             if avant < FOURNAISE && force >= FOURNAISE { self.noter("Le toit entier est pris. On sent la chaleur de l'autre bout de la place.".into()); }
             self.sortir_des_flammes(k);
+            if k >= self.brasiers.len() { break; }
             if force <= 0 { self.finir_le_feu(k, false); continue; }
             if mange >= CENDRES { self.finir_le_feu(k, true); continue; }
             let saute = match ciel { Ciel::Pluie | Ciel::Neige => 8, Ciel::Tempete => 280, _ => 210 };

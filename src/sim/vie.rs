@@ -59,6 +59,9 @@ impl Monde {
         self.personnes[p].cause_mort = cause;
         self.personnes[p].evt_mort = Some(e);
         oter(&mut self.vivants, p);
+        // Ni les geôles ni les bois ne gardent un mort.
+        self.captifs.retain(|k| k.qui != p);
+        self.quitter_les_bois(p);
         let (l, m) = (self.personnes[p].lieu, self.personnes[p].maison);
         oter(&mut self.par_lieu[l], p);
         if let Some(m) = m { oter(&mut self.par_maison[m], p); }

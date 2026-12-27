@@ -431,7 +431,7 @@ impl Monde {
         let juge = t.honneur > 48 && self.alea.pct(50) && r.is_some_and(|r| self.proces(p, c, r, causes.clone()));
         if !juge {
             let tc = self.personnes[c].traits;
-            if t.honneur > 45 && self.age(c) < 65 && tc.armes > 25 {
+            if t.honneur > 45 && self.age(c) < 65 && !self.a_l_ecart(c) && tc.armes > 25 {
                 if tc.courage < 40 && tc.armes < t.armes && self.alea.pct(75) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             } else { self.assassiner(p, c, motif, causes); }
         }

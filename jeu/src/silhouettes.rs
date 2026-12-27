@@ -96,8 +96,16 @@ pub fn dessiner(
         let dedans = dedans || p.b.cache(ou);
         let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2 || matches!(c.fait, Fait::Dort | Fait::SeRemet) && c.elan().is_none() && s.avant == s.apres && p.b.plan.dans((c.x / CASE, c.y / CASE)).is_some()) || p.b.a_terre(s.qui);
         let ici = s.avant.lerp(s.apres, temps.overstep_fraction());
-        t.translation = ici.extend(if couche { 9.0 } else { 10.0 });
+        let porte = p.b.porteur(s.qui).is_some();
+        t.translation = ici.extend(if porte { 10.5 } else if couche { 9.0 } else { 10.0 });
         if cap != (0, 0) { t.rotation = t.rotation.slerp(Quat::from_rotation_z((-cap.1 as f32).atan2(cap.0 as f32) - std::f32::consts::FRAC_PI_2), 0.2); }
+        // En travers du dos de celui qui le porte ; ou titubant, le temps de retrouver ses pieds.
+        if porte {
+            let vers = Vec2::new(cap.0 as f32, -cap.1 as f32);
+            t.rotation = Quat::from_rotation_z(vers.to_angle());
+            t.translation -= (vers.normalize_or_zero() * 0.45 * METRE).extend(0.0);
+        }
+        else if p.b.titube(s.qui) && !couche { t.rotation *= Quat::from_rotation_z(0.16 * (p.b.tic as f32 * 0.9 + s.qui as f32).sin()); }
         t.scale = Vec3::splat(CARRURE * (0.55 + 0.45 * (p.b.w.age(s.qui).min(17) as f32 / 17.0)));
         v.set_if_neq(if dedans { Visibility::Hidden } else { Visibility::Inherited });
         for e in enfants.iter() {

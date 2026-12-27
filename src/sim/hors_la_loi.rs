@@ -209,7 +209,7 @@ impl Monde {
 
     // ---------- Les bandes ----------
 
-    fn quitter_les_bois(&mut self, p: Pid) {
+    pub(super) fn quitter_les_bois(&mut self, p: Pid) {
         for b in &mut self.bandes { b.gens.retain(|&q| q != p); }
         self.bandes.retain(|b| !b.gens.is_empty());
     }

@@ -7,6 +7,8 @@ const TOUCHES: &str = "LES TOUCHES
 Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs.
 Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
 F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   Y : l'arc au dos, ou en main.   B : panser.   E : fouiller, ou équiper un des tiens.
+Q : choisir où frapper.   Z : appuyer le prochain coup.   Maj : un pas en arrière.   Ctrl : bousculer.   I : charger un blessé sur ton dos, ou le poser.
+En plein combat, un clic droit tout près change de place sans rompre.
 K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : qu'ils attendent ou te suivent.
 V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
 N : la terre. Au bord d'une route, un hameau ou un camp ; chez toi, bâtir ou gouverner ; ailleurs, prendre.
@@ -20,12 +22,13 @@ Une maison vide s'achète : va frapper à sa porte.";
 
 /// Ton corps, toujours sous les yeux : du vert au rouge ; vides quand le membre ne sert plus.
 pub fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundColor)>) {
-    let s = p.b.corps_de(p.b.mene).map(|c| &c.sante);
+    let corps = p.b.corps_de(p.b.mene);
+    let s = corps.map(|c| &c.sante);
     for (j, mut n, mut f) in &mut jauges {
-        let part = s.map_or(0.0, |s| match MEMBRES.get(j.0) { Some(&m) => s.vie(m) as f32 / m.plein() as f32, None => s.sang as f32 / 1000.0 }).clamp(0.0, 1.0);
+        let part = s.map_or(0.0, |s| match MEMBRES.get(j.0) { Some(&m) => s.vie(m) as f32 / m.plein() as f32, None if j.0 > MEMBRES.len() => corps.map_or(0.0, |c| c.souffle() as f32 / 1000.0), None => s.sang as f32 / 1000.0 }).clamp(0.0, 1.0);
         let large = percent(part * 100.0);
         if n.width != large { n.width = large; }
-        let k = if j.0 == MEMBRES.len() { Color::srgb(0.72, 0.16, 0.14) } else { Color::srgb(0.85 - 0.40 * part, 0.30 + 0.38 * part, 0.28) };
+        let k = if j.0 == MEMBRES.len() { Color::srgb(0.72, 0.16, 0.14) } else if j.0 > MEMBRES.len() { Color::srgb(0.62, 0.70, 0.78) } else { Color::srgb(0.85 - 0.40 * part, 0.30 + 0.38 * part, 0.28) };
         if f.0 != k { f.0 = k; }
     }
 }
@@ -80,7 +83,12 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
                 if q != b.mene && b.w.vivant(b.moi) {
                     v.push(if !b.w.vivant(q) { "\nE : fouiller" } else if b.a_terre(q) { "\nB : panser   E : fouiller   F : achever" } else if b.w.adulte(q) { "\nF : attaquer   B : panser" } else { "\nB : panser" }.into());
                     if b.w.vivant(q) && b.w.adulte(q) && !b.a_terre(q) && q != b.moi { v.push(if b.bande.contains(&q) { "Tab : le diriger   E : l'équiper   R : le laisser partir" } else { "R : proposer de te suivre" }.replace("le ", if b.w.femme(q) { "la " } else { "le " })); }
-                } else if b.corps_de(q).is_some_and(|c| c.garde) { v.push("En garde".into()); }
+                } else if let Some(c) = b.corps_de(q) {
+                    if c.garde { v.push("En garde".into()); }
+                    if let Some(m) = c.mire() { v.push(format!("Vise : {}", m.nom())); }
+                    if c.appuie() { v.push("Appuie son coup".into()); }
+                    if let Some(x) = c.porte() { v.push(format!("Porte {}", b.w.nom(x))); }
+                }
                 v.join("\n")
             }
             Ecrit::Fiche => continue,
