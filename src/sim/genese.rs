@@ -86,14 +86,14 @@ impl Monde {
                 mine: false, colere: 10, malheur: None, neige: None, matiere: Remise::neuve(peuple), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None,
             });
         }
-        for i in 0..n {
+        for (i, lieu) in self.lieux.iter_mut().enumerate().take(n) {
             let (cx, cy) = (i % cols, i / cols);
             let mut v = vec![];
             if cx > 0 { v.push(i - 1); }
             if cx + 1 < cols { v.push(i + 1); }
             if cy > 0 { v.push(i - cols); }
             if cy + 1 < rangs { v.push(i + cols); }
-            self.lieux[i].voisins = v;
+            lieu.voisins = v;
         }
         let monts: Vec<Lid> = (0..n).filter(|&l| self.lieux[l].terrain == Terrain::Montagne).collect();
         for _ in 0..n / 12 {
