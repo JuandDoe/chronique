@@ -21,12 +21,15 @@ pub fn habit(w: &Monde, p: Pid, moi: Pid, maisons: &[Color]) -> Color {
 /// Le prénom, ou celui qu'on nous a donné.
 fn nom_affiche(b: &Bulle, q: Pid) -> String { if q == b.moi || !b.w.dupe(b.moi, q) { b.w.personnes[q].prenom.clone() } else { b.nom_vu(q).split(' ').next().unwrap_or_default().into() } }
 
+/// Ce qu'il a sur le dos, pièce par pièce, dans l'ordre de `Morceau::TOUS` : torse, tête, bras, jambes.
+pub fn armure(b: &Bulle, q: Pid) -> [Armure; 4] { b.corps_de(q).map_or([Armure::Rien; 4], |c| Morceau::TOUS.map(|m| c.harnois.piece(m))) }
+
 /// Une silhouette par personne présente, ni plus ni moins.
-pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, Option<usize>, String, (u8, bool, bool))>>) {
+pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: ResMut<Presents>, mut teintes: ResMut<Assets<ColorMaterial>>, mut masques: Local<HashMap<Pid, (Option<Tenue>, Option<usize>, String, (u8, bool, bool), [Armure; 4])>>) {
     // Les cheveux gris puis blancs, la balafre, la canne : ce que les années font à une silhouette.
     let ans = |q: Pid| { let a = p.b.w.poids_des_ans(q) + (q % 7) as i32; (match a { ..=47 => 0, 48..=60 => 1, _ => 2 }, p.b.w.personnes[q].balafres[0], p.b.w.declin(q) >= 18) };
     // Qui change d'habit, de nom ou d'âge se redessine.
-    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), p.b.w.employeur(q), nom_affiche(&p.b, q), ans(q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
+    let change = |q: Pid| { let neuf = (p.b.tenue_de(q), p.b.w.employeur(q), nom_affiche(&p.b, q), ans(q), armure(&p.b, q)); masques.insert(q, neuf.clone()).is_some_and(|v| v != neuf) };
     let changes: Vec<Pid> = la.0.keys().copied().filter({ let mut change = change; move |&q| change(q) }).collect();
     for q in changes { if let Some(e) = la.0.remove(&q) { c.entity(e).despawn(); } }
     let ici = |q: Pid| p.b.corps_de(q).is_some() || p.b.depouilles.iter().any(|d| d.qui == q);
@@ -63,6 +66,12 @@ pub fn peupler(mut c: Commands, p: Res<Partie>, mut f: ResMut<Formes>, mut la: R
         if gris > 0 { c.entity(e).with_child((Piece::Coiffe, Mesh2d(f.tete.clone()), MeshMaterial2d(cheveux), Transform::from_xyz(0.0, 0.0, 0.22).with_scale(Vec3::new(0.95, 0.72, 1.0)))); }
         if balafre { c.entity(e).with_child((Piece::Coiffe, Mesh2d(f.lame.clone()), MeshMaterial2d(plaie), Transform::from_xyz(0.05 * METRE, 0.0, 0.24).with_rotation(Quat::from_rotation_z(0.5)).with_scale(Vec3::new(0.05 * METRE, 0.26 * METRE, 1.0)))); }
         if canne { c.entity(e).with_child((Mesh2d(f.lame.clone()), MeshMaterial2d(f.bois.clone()), Transform::from_xyz(0.36 * METRE, 0.22 * METRE, 0.1).with_scale(Vec3::new(0.06 * METRE, 0.52 * METRE, 1.0)))); }
+        // Le cuir est brun, le fer est gris. Vu d'en haut : des épaules, un casque, deux manches ; les jambes, si l'on est couché.
+        let [torse, tete, bras, jambes] = armure(&p.b, qui).map(|a| match a { Armure::Rien => None, Armure::Cuir => Some(f.bois.clone()), Armure::Mailles => Some(f.acier.clone()) });
+        if let Some(t) = torse { c.entity(e).with_child((Mesh2d(f.corps.clone()), MeshMaterial2d(t), Transform::from_xyz(0.0, 0.0, 0.04).with_scale(Vec3::new(0.74, 0.80, 1.0)))); }
+        if let Some(t) = tete { c.entity(e).with_child((Piece::Casque, Mesh2d(f.tete.clone()), MeshMaterial2d(t), Transform::from_xyz(0.0, 0.0, 0.23).with_scale(Vec3::new(1.02, 0.86, 1.0)))); }
+        if let Some(t) = bras { for x in [-0.34, 0.34] { c.entity(e).with_child((Mesh2d(f.tete.clone()), MeshMaterial2d(t.clone()), Transform::from_xyz(x * METRE, 0.02 * METRE, 0.06).with_scale(Vec3::new(0.52, 0.80, 1.0)))); } }
+        if let Some(t) = jambes { c.entity(e).with_child((Piece::Jambieres, Mesh2d(f.jambes.clone()), MeshMaterial2d(t), Transform::from_xyz(0.0, -0.62 * METRE, -0.05).with_scale(Vec3::new(0.86, 0.62, 1.0)), Visibility::Hidden)); }
         // Une vielle dans le dos.
         if p.b.w.est_menestrel(qui) {
             c.entity(e).with_children(|c| {
@@ -114,7 +123,8 @@ pub fn dessiner(
                     Piece::Tete => { m.translation.y = if couche { 0.36 * METRE } else { 0.6 }; true }
                     // Les cheveux tombent sur la nuque, la balafre barre le front.
                     Piece::Coiffe => { let base = if couche { 0.36 * METRE } else { 0.6 }; m.translation.y = base + if m.scale.x > 0.5 && m.scale.y < 1.0 { -0.06 * METRE } else { 0.05 * METRE }; true }
-                    Piece::Jambes => couche,
+                    Piece::Casque => { m.translation.y = if couche { 0.38 * METRE } else { 0.2 }; true }
+                    Piece::Jambes | Piece::Jambieres => couche,
                     Piece::Seau => !couche && p.b.au_seau(s.qui),
                     Piece::Douleur => corps.is_some_and(|c| c.touche > 0 && p.b.tic - c.touche < 4),
                     Piece::Arc | Piece::Crosse => corps.is_some_and(|c| {

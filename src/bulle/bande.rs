@@ -61,16 +61,11 @@ impl Bulle {
         let Some(j) = self.indice(q).filter(|_| self.bande.contains(&q)) else { return };
         let mut recu = vec![];
         for n in (0..self.sac.len()).rev() {
-            if let Objet::Jet(x) = self.sac[n] { if x > self.jet_de(q) { let vieux = self.prendre_un_jet(q, x); recu.push(self.sac.remove(n).nom()); self.ranger(Objet::Jet(vieux)); } continue; }
-            if self.sac[n] == Objet::Manteau { if !self.w.personnes[q].manteau { self.w.personnes[q].manteau = true; recu.push(self.sac.remove(n).nom()); } continue; }
-            let c = &mut self.corps[j];
-            let vieux = match self.sac[n] {
-                Objet::Arme(a) if a.vaut() > c.arme.vaut() => Objet::Arme(std::mem::replace(&mut c.arme, a)),
-                Objet::Armure(a) if a.vaut() > c.armure.vaut() => Objet::Armure(std::mem::replace(&mut c.armure, a)),
-                _ => continue,
-            };
-            recu.push(self.sac.remove(n).nom());
-            self.ranger(vieux);
+            if let Objet::Jet(x) = self.sac[n].quoi { if x > self.jet_de(q) { let vieux = self.prendre_un_jet(q, x); recu.push(self.sac.remove(n).quoi.nom()); self.ranger(Objet::Jet(vieux)); } continue; }
+            if self.sac[n].quoi == Objet::Manteau { if !self.w.personnes[q].manteau { self.w.personnes[q].manteau = true; recu.push(self.sac.remove(n).quoi.nom()); } continue; }
+            let Some(vieux) = self.endosser(j, self.sac[n]) else { continue };
+            recu.push(self.sac.remove(n).quoi.nom());
+            self.ranger_use(vieux);
         }
         let nom = self.w.nom(q);
         self.noter(if recu.is_empty() { format!("Rien dans ton sac qui vaille mieux que ce que porte {nom}.") } else { format!("Tu donnes à {nom} : {}.", recu.join(", ")) });

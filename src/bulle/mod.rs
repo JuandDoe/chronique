@@ -30,6 +30,7 @@ mod masques;
 pub mod foi;
 mod foyer;
 pub mod hameau;
+pub mod harnois;
 mod mains;
 mod maisons;
 mod matiere;
@@ -70,6 +71,7 @@ use bataille::*;
 use besoins::*;
 use betes::*;
 use combat::*;
+pub use harnois::{Harnois, Morceau, EnSac};
 use commerce::*;
 use defaites::*;
 use enquetes::*;
@@ -178,7 +180,7 @@ pub struct Corps {
     mots: usize,
     pub sante: Sante,
     pub arme: Arme,
-    pub armure: Armure,
+    pub harnois: Harnois,
     /// L'arme est sortie.
     pub degaine: bool,
     /// Le joueur se tient en garde.
@@ -199,7 +201,7 @@ pub struct Bulle {
     /// Change à chaque fois qu'on change d'endroit.
     pub scene: u32,
     /// Les blessures et les armes de ceux qu'on a laissés, et quand.
-    absents: BTreeMap<Pid, (u64, Sante, Arme, Armure)>,
+    absents: BTreeMap<Pid, (u64, Sante, Arme, Harnois)>,
     pub plan: Plan,
     /// Triés par personne.
     pub corps: Vec<Corps>,
@@ -264,7 +266,7 @@ pub struct Bulle {
     labeur: Option<Labeur>,
     pub prime: Option<Prime>,
     /// Ce qu'on a ramassé, à vendre.
-    pub sac: Vec<Objet>,
+    pub sac: Vec<EnSac>,
     /// Les fioles de poison qu'on garde sur soi, et les verres déjà servis.
     pub fioles: u8,
     verres: Vec<coups_bas::Verre>,
@@ -694,15 +696,16 @@ impl Bulle {
         let i = self.corps.partition_point(|k| k.qui < p);
         let dedans = (!par_la_route).then(|| self.logis(p));
         // Les blessures d'hier n'ont pas disparu parce qu'on regardait ailleurs.
-        let (sante, arme, armure) = match self.absents.remove(&p) {
+        let (sante, arme, harnois) = match self.absents.remove(&p) {
             Some((t, mut s, a, b)) if self.tic - t < 3 * JOUR => { if self.tic > t { s.saigne = 0; } s.guerir(((self.tic - t) / HEURE) as i32 * 5); (s, a, b) }
-            Some((_, s, ..)) => (s.refaite(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
-            _ => (Sante::neuve(), Arme::de(self.w.personnes[p].metier), Armure::de(self.w.personnes[p].metier)),
+            Some((_, s, ..)) => (s.refaite(), Arme::de(self.w.personnes[p].metier), self.harnois_de(p)),
+            _ => (Sante::neuve(), Arme::de(self.w.personnes[p].metier), self.harnois_de(p)),
         };
         let sante = sante.selon(&self.w.personnes[p].membres, self.w.personnes[p].balafres);
-        let (arme, armure) = self.armer_un_garde(p).unwrap_or((arme, armure));
-        let arme = if self.w.relique_de(p, Chose::Lame).is_some() && self.w.adulte(p) { Arme::Epee } else { arme };
-        self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None, chemin: vec![], pause: 0, mots: 0, sante, arme, armure, degaine: false, garde: false, touche: 0, main: mains::Main::neuve(), combat: Combat::paix() });
+        let (arme, harnois) = match self.armer_un_garde(p) { Some((a, b)) => { let mut h = harnois; h.au_moins(b); (a, h) } None => (arme, harnois) };
+        let arme = if self.w.relique_de(p, Chose::Lame).is_some_and(|r| self.w.reliques[r].brisee.is_none()) && self.w.adulte(p) { Arme::Epee } else { arme };
+        self.corps.insert(i, Corps { qui: p, x: c.0 * CASE + CASE / 2, y: c.1 * CASE + CASE / 2, cap: (0, 1), dedans, fait: Fait::Attend, cible: None,
+            chemin: vec![], pause: 0, mots: 0, sante, arme, harnois, degaine: false, garde: false, touche: 0, main: mains::Main::neuve(), combat: Combat::paix() });
     }
 
     /// Une famille, un toit. Les nobles vivent au manoir.
@@ -996,7 +999,7 @@ impl Bulle {
         let mut v = vec![self.nom_vu(q) + &x.renom.map_or(String::new(), |r| format!(", dit{e} {}", r.surnom(w.femme(q))))];
         let a = w.age(q);
         v.push(format!("{}, {a} an{}", majuscule(if a < 13 { "enfant" } else { pl.metier(q) }), if a > 1 { "s" } else { "" }));
-        if let Some(c) = self.corps_de(q).filter(|_| w.adulte(q)) { v.push(format!("Armes {}, {}", x.traits.armes, pl.texte(&self.nom_de_l_arme(q, c.arme), false))); if c.armure != Armure::Rien { v.push(majuscule(c.armure.nom())); } }
+        if let Some(c) = self.corps_de(q).filter(|_| w.adulte(q)) { v.push(format!("Armes {}, {}", x.traits.armes, pl.texte(&self.nom_de_l_arme(q, c.arme), false))); v.extend(self.dire_le_harnois(c)); }
         if let Some(r) = w.relique_de(q, Chose::Lame) { v.push(format!("{} : {}", w.nom_de_relique(r), pl.texte(&w.histoire_de_relique(r), false))); }
         v.extend(self.savoirs_de(q));
         v.extend(self.ses_betes(q));
@@ -1016,7 +1019,7 @@ impl Bulle {
         if q == self.moi {
             if let Some(m) = w.masque_de(q) { v.push(match m.tenue { Tenue::Pelerin => format!("Se fait appeler {}", m.nom), Tenue::Couleurs(h) => format!("Aux couleurs des {}, sous le nom de {}", w.nom_maison(h), m.nom) }); if m.somme > 0 { v.push(format!("Ce nom vaut {}", pieces(m.somme))); } }
             v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
-            if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|o| o.nom()).collect::<Vec<_>>().join(", "))); }
+            if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|t| t.quoi.nom()).collect::<Vec<_>>().join(", "))); }
             if !self.commerce.cargaison.is_empty() { v.push(format!("Tu portes : {}", self.commerce.cargaison.iter().map(|(d, n)| format!("{n} {}", d.nom())).collect::<Vec<_>>().join(", "))); }
             if let Some(k) = w.cherche(q) { v.push(format!("Te cherche : {}", w.nom(k.qui))); }
             if self.fioles > 0 { v.push(if self.fioles == 1 { "Une fiole de poison".into() } else { format!("{} fioles de poison", self.fioles) }); }

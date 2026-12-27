@@ -269,6 +269,17 @@ L'arc se vend à l'atelier, l'arbalète à la forge ; on y revient aussi remplir
 
 On en trouve dans les ruines, un maître forgeron en fait sur commande, et l'on peut finir par forger la sienne. Elle frappe plus fort, garde le compte de ses morts et de ses maîtres, et les tiens en héritent. Mais une famille s'en souvient aussi : on viendra peut-être te la réclamer. Rends-la, vends-la, ou bats-toi.
 
+## Ce que tu portes
+
+Une armure se porte pièce par pièce : le torse, la tête, les bras, les jambes, en cuir ou en fer. Chaque coup tombe quelque part : un casque n'aide pas un genou. Le cuir arrête un cinquième d'un coup, le fer deux cinquièmes, mais il pèse sur ton souffle. Un carreau d'arbalète en traverse la moitié.
+
+- **L'usure.** Ce qui prend un coup s'abîme, protège moins, puis tombe. Une lame perd son fil à chaque touche, deux fois plus vite sur du fer, et finit par casser. Ta fiche dit ce qui reste de chaque pièce, sur cent.
+- **Réparer.** La forge refait le fer et le fil des lames, l'atelier le cuir, pour toute ta bande, s'il y a de quoi. Au camp, deux heures de couture et de pierre à aiguiser remontent le tout à la moitié, et plus haut si l'un de vous connaît la forge.
+- **Acheter.** Le fer se vend à la forge, le cuir à l'atelier. `E` sur quelqu'un à terre lui prend tout ce qui rentre dans ton sac, dans l'état où c'est.
+- **Du minerai à la lame.** Hors des routes, un col a des veines de fer et un bois donne du charbon. Deux ballots de l'un et un de l'autre font un ballot de fer à la forge, si tu sais t'y prendre. Le reste est affaire de marteau.
+
+Une lame qui a un nom s'use comme les autres. Si elle se brise, elle garde son nom, et un maître peut la reforger.
+
 ## Une bande
 
 Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. Parle à l'un d'eux pour lui confier une tâche, une fois pour toutes : monter la garde et siffler quand on vient, chasser de quoi nourrir tout le monde, forger avec ton fer, soigner, louer ses bras. Si tu as une maison, il peut aussi la tenir pendant que tu voyages. À plusieurs, on peut escorter un marchand.

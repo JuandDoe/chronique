@@ -14,7 +14,7 @@ pub(crate) enum Reponse { Rend, Vend, Refuse }
 
 impl Monde {
     /// Ce qu'une lame qui a un nom ajoute au bras. On craint celle qui a déjà tué.
-    pub(super) fn tranchant(&self, p: Pid) -> i32 { self.relique_de(p, Chose::Lame).map_or(0, |r| 6 + self.reliques[r].tues.len().min(6) as i32) }
+    pub(super) fn tranchant(&self, p: Pid) -> i32 { self.relique_de(p, Chose::Lame).filter(|&r| self.reliques[r].brisee.is_none()).map_or(0, |r| (6 + self.reliques[r].tues.len().min(6) as i32) * if self.reliques[r].etat < 40 { 1 } else { 2 } / 2) }
 
     /// Tout ce qu'on en sait, en une phrase.
     pub fn histoire_de_relique(&self, r: usize) -> String {
@@ -24,13 +24,16 @@ impl Monde {
         match q.tues.len() { 0 => {} 1 => v.push(format!("a tué {}", tp(q.tues[0].0))), n => v.push(format!("a tué {n} fois, {} en dernier", tp(q.tues[n - 1].0))) }
         if q.passe.len() > 1 && q.du.filter(|&d| q.main != Some(d)) != Some(q.passe[q.passe.len() - 2].0) { v.push(format!("fut {}", dp(q.passe[q.passe.len() - 2].0).replace("{dp:", "à {p:"))); }
         if let Some(d) = q.du.filter(|&d| q.main != Some(d)) { v.push(format!("{} à {}, et on le sait encore", if q.chose == Chose::Lame { "prise" } else { "pris" }, tp(d))); }
+        if let Some((p, e)) = q.reforgee { v.push(format!("reforgée par {} en {}", tp(p), an(e))); }
+        if let Some(e) = q.brisee { v.push(format!("brisée {} en {}", al(self.evts[e].lieu), an(e))); }
         v.join(", ")
     }
 
     /// k a tué v de sa lame.
     pub(super) fn ensanglanter(&mut self, k: Pid, v: Pid, e: Eid) {
-        let Some(r) = self.relique_de(k, Chose::Lame).filter(|_| k != v) else { return };
+        let Some(r) = self.relique_de(k, Chose::Lame).filter(|&r| k != v && self.reliques[r].brisee.is_none()) else { return };
         self.reliques[r].tues.push((v, e));
+        self.reliques[r].etat = (self.reliques[r].etat - 4).max(5);
         if self.verbe.pct(50) { return; }
         let t = self.dire("lame_sert", Scene { a: Some(k), mots: &[("x", self.reliques[r].nom.clone())], ..Default::default() });
         self.evts[e].texte.push_str(&format!(" {t}"));
@@ -127,7 +130,7 @@ impl Monde {
         let mut ac = vec![(Role::Acteur, f)];
         if f != p { ac.push((Role::Acteur, p)); }
         let e = self.evt(Genre::Relique, l, 26, format!("{} forge {nom}", tp(f)), t, &ac, &[]);
-        self.reliques.push(Relique { chose: Chose::Lame, nom, main: Some(p), forgeron: Some((f, e)), tues: vec![], du: None, passe: vec![(p, e)] });
+        self.reliques.push(Relique { chose: Chose::Lame, nom, main: Some(p), forgeron: Some((f, e)), tues: vec![], du: None, etat: 100, brisee: None, reforgee: None, passe: vec![(p, e)] });
         Some(self.reliques.len() - 1)
     }
 

@@ -162,7 +162,7 @@ impl Bulle {
     /// Ce que coûte un coup : le poids de l'arme, celui des mailles, et les ans.
     fn effort(&self, i: usize, arme: Arme, lourd: bool) -> i32 {
         let c = &self.corps[i];
-        let n = arme.coup().3 as i32 * 9 / 2 + c.armure.vaut();
+        let n = arme.coup().3 as i32 * 9 / 2 + c.harnois.poids();
         n * (100 + self.w.declin(c.qui)) / 100 * if lourd { 2 } else { 1 }
     }
 
@@ -369,7 +369,7 @@ mod essais {
             let i = b.indice(p).unwrap();
             b.cesser(i);
             let c = &mut b.corps[i];
-            (c.dedans, c.sante, c.arme, c.armure, c.main) = (None, Sante::neuve(), Arme::Gourdin, Armure::Rien, Main::neuve());
+            (c.dedans, c.sante, c.arme, c.harnois, c.main) = (None, Sante::neuve(), Arme::Gourdin, Harnois::plein(Armure::Rien), Main::neuve());
         }
         let (i, j) = (b.indice(moi).unwrap(), b.indice(q).unwrap());
         let c = b.plan.praticable(CENTRE).unwrap();

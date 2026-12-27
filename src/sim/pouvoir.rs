@@ -541,7 +541,12 @@ impl Monde {
                     if self.sauver_par_son_cheval(v, l, e) { continue; }
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
                     let k = if ev.is_empty() { chef_e } else { *self.alea.choix(&ev) };
+                    if self.sauver_par_sa_cotte(v, k, l, e) { continue; }
                     self.tomber_a_la_bataille(v, k, chef_e, l, e);
+                } else if let Some(casse) = self.la_sangle_lache(v, l, e) {
+                    // Deux fois sur trois, celui d'en face l'a vu aussi.
+                    let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
+                    if let Some(k) = self.tirer(&ev).filter(|_| self.alea.pct(65)) { self.tomber_a_la_bataille(v, k, chef_e, l, casse); }
                 } else if self.alea.pct(4) {
                     // On en revient, mais pas entier.
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();

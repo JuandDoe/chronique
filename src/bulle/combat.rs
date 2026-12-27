@@ -40,7 +40,7 @@ impl Arme {
     }
     pub(super) fn vaut(self) -> i32 { self.coup().1 }
     /// Une lame fait saigner, le reste assomme.
-    fn tranche(self) -> bool { matches!(self, Arme::Couteau | Arme::Fourche | Arme::Epee) }
+    pub(super) fn tranche(self) -> bool { matches!(self, Arme::Couteau | Arme::Fourche | Arme::Epee) }
     pub(super) fn de(m: Metier) -> Arme { match m { Metier::Chevalier | Metier::Noble => Arme::Epee, Metier::Artisan => Arme::Marteau, Metier::Paysan => Arme::Fourche, Metier::Marchand => Arme::Couteau, Metier::Pretre => Arme::Poings } }
 }
 
@@ -49,11 +49,8 @@ impl Arme {
 pub enum Armure { Rien, Cuir, Mailles }
 
 impl Armure {
-    pub fn nom(self) -> &'static str { match self { Armure::Rien => "sans armure", Armure::Cuir => "gilet de cuir", Armure::Mailles => "cotte de mailles" } }
-    /// Ce qui passe d'un coup, sur cent.
-    pub(super) fn reste(self) -> i32 { match self { Armure::Rien => 100, Armure::Cuir => 83, Armure::Mailles => 65 } }
-    pub(super) fn vaut(self) -> i32 { 100 - self.reste() }
-    pub(super) fn de(m: Metier) -> Armure { match m { Metier::Chevalier => Armure::Mailles, Metier::Noble => Armure::Cuir, _ => Armure::Rien } }
+    /// Ce que cela arrête d'un coup, sur cent, quand c'est neuf.
+    pub(super) fn vaut(self) -> i32 { match self { Armure::Rien => 0, Armure::Cuir => 20, Armure::Mailles => 40 } }
 }
 
 /// L'état d'un corps. Un membre à zéro ne sert plus ; la tête ou le torse à zéro, on s'effondre.
@@ -376,15 +373,16 @@ impl Bulle {
         if couvert && lourd { self.enfoncer_la_garde(j); }
         let m = if inerte || surprise { Membre::Torse } else { self.ou_le_coup_tombe(i, j) };
         let (min, max) = self.mordant(self.corps[i].qui, arme);
-        let cuir = self.corps[j].armure.reste();
-        let mut n = self.alea.i32(min, max) * (70 + self.adresse(i).max(0) * 6 / 10) / 100 * cuir / 100;
+        let mut n = self.alea.i32(min, max) * (70 + self.adresse(i).max(0) * 6 / 10) / 100 * self.mord(i, arme) / 100;
         if garde { n = n * 2 / 3; }
         if lourd { n = n * 17 / 10; }
         if self.corps[i].a_court() { n = n * 3 / 4; }
         if surprise { n *= if arme.tranche() { 3 } else { 2 }; self.noter(format!("{} n'a rien vu venir.", self.w.nom(b))); }
         let lice = self.en_lice();
         let n = if lice { n } else { n * self.charger_au_galop(self.corps[i].qui) / 100 };
-        self.blesser(i, j, m, if lice { (n / 2).max(1) } else { n.max(1) }, arme.tranche() && !lice, inerte);
+        self.emousser(i, j, m, arme);
+        let n = self.encaisser(j, m, if lice { n / 2 } else { n }, false);
+        self.blesser(i, j, m, n, arme.tranche() && !lice, inerte);
     }
 
     pub(super) fn membre_au_hasard(&mut self) -> Membre { match self.alea.i32(0, 99) { 0..10 => Membre::Tete, 10..40 => Membre::Torse, 40..54 => Membre::BrasG, 54..68 => Membre::BrasD, 68..84 => Membre::JambeG, _ => Membre::JambeD } }
@@ -672,14 +670,7 @@ impl Bulle {
         let nom = nommee.map(|r| Plume::new(&self.w).texte(&self.w.nom_de_relique(r), false));
         if let Some(r) = nommee.filter(|_| prend) { self.w.arracher_la_lame(a, q, self.lieu, r, "lame_prise"); }
         // Une cotte de mailles, cela se prend aussi.
-        let porte = self.indice(q).map(|j| self.corps[j].armure).filter(|x| *x != Armure::Rien);
-        let i = self.indice(a).unwrap();
-        let mut butin = vec![];
-        if let Some(x) = porte {
-            let vieille = self.corps[i].armure;
-            let garde = if x.vaut() > vieille.vaut() { self.corps[i].armure = x; if a == self.moi { self.ranger(Objet::Armure(vieille)); } true } else { a == self.moi && self.ranger(Objet::Armure(x)) };
-            if garde { let j = self.indice(q).unwrap(); self.corps[j].armure = Armure::Rien; butin.push(format!("un{} {}", if x == Armure::Mailles { "e" } else { "" }, x.nom())); }
-        }
+        let mut butin = self.defaire_son_armure(a, q);
         // Ce qu'on ne porte pas se revend.
         if a == self.moi {
             if prend && trouvee.vaut() > mienne.vaut() { self.ranger(Objet::Arme(mienne)); }

@@ -103,7 +103,7 @@ impl Bulle {
         for (k, &p) in eux.iter().enumerate() {
             let Some(i) = self.indice(p) else { continue };
             let c = &mut self.corps[i];
-            (c.arme, c.armure) = (if k < 3 { Arme::Epee } else { Arme::Marteau }, if k == 0 { Armure::Mailles } else { Armure::Cuir });
+            (c.arme, c.harnois) = (if k < 3 { Arme::Epee } else { Arme::Marteau }, Harnois::plein(if k == 0 { Armure::Mailles } else { Armure::Cuir }));
         }
         self.noter(if mien == 0 { format!("{} te regarde, regarde tes mains, et te lance une hache. « Alors, saute. »", self.w.nom(v.chef)) } else {
             format!("Ils sautent sur les planches. {}", match avec { 0 => "Personne n'est venu avec toi.".into(), 1 => "Un seul des tiens est là.".to_string(), n => format!("Vous êtes {} sur le quai.", n + 1) })

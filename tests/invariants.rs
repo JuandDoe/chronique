@@ -312,7 +312,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15910912322456371647), (10, 500, 6453676634682339141), (7, 2000, 14409427945001927944)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 11719771231918189291), (10, 500, 2674356408370980719), (7, 2000, 12188614199410121797)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1240,4 +1240,23 @@ fn le_pays_change() {
     let n = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 9], |mut a, b| { for k in 0..9 { a[k] += b[k]; } a });
     eprintln!("champs gagnés, perdus, repris, bourgs, murs finis, ponts ; enceintes debout, dessinées, ponts dessinés : {n:?}");
     assert!(n[..6].iter().all(|&x| x > 0) && n[7] * 10 >= n[6] * 9, "{n:?}");
+}
+
+/// Du minerai à la lame : on commande, on attend le fer, une armure sauve, une autre lâche, une lame se brise et se reforge.
+#[test]
+fn le_fer_compte() {
+    let v: Vec<[usize; 10]> = (1..=12u64).map(|g| std::thread::spawn(move || {
+        let w = vu(g);
+        let n = |t: &str| w.evts.iter().filter(|e| matches!(e.genre, Genre::Forge | Genre::Relique) && e.titre.contains(t)).count();
+        for e in w.evts.iter().filter(|e| e.genre == Genre::Forge) {
+            for &c in &e.causes { assert!(w.evts[c].date <= e.date); }
+            // Une armure ne sauve et ne lâche que dans une mêlée, et ne se livre qu'après avoir été commandée.
+            if e.titre.contains(" tient") || e.titre.contains(" lâche") || e.titre.contains("livre une armure") { assert!(!e.causes.is_empty(), "{}", e.titre); }
+        }
+        let mort = w.evts.iter().filter(|e| e.genre == Genre::Mort && e.causes.iter().any(|&c| w.evts[c].genre == Genre::Forge || w.evts[c].titre.contains("se brise"))).count();
+        for c in w.cottes.values() { assert!((0..=100).contains(&c.etat)); }
+        [n("commande une armure"), n("livre une armure"), n("attend du fer"), n("reste au clou") + n("porte l'armure"), n("sans forgeron"), n("Pas de fer"), n(" tient"), n(" lâche"), n("se brise"), n("est reforgée")].into_iter().enumerate().map(|(i, x)| if i == 7 { x * 100 + mort } else { x }).collect::<Vec<_>>().try_into().unwrap()
+    })).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect();
+    println!("commandées, livrées, en retard, client mort, forgeron mort, sans fer, sauvés, lâchées*100+morts, brisées, reforgées : {v:?}");
+    for k in 0..10 { assert!(v.iter().map(|n| n[k]).sum::<usize>() > 0, "colonne {k} : {v:?}"); }
 }

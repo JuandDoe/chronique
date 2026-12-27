@@ -90,8 +90,8 @@ impl Bulle {
             }
             Offre::Cotte => {
                 let Some(i) = self.indice(moi) else { return };
-                let vieux = std::mem::replace(&mut self.corps[i].armure, Armure::Mailles);
-                self.ranger(Objet::Armure(vieux));
+                // Elle a déjà servi, et l'autre n'en est pas revenu.
+                if let Some(v) = self.endosser(i, EnSac { quoi: Objet::Armure(Morceau::Torse, Armure::Mailles), etat: 60 }) { self.ranger_use(v); }
                 self.faire_la_foire("Le trou est juste sous le cœur. Tu le recoudras.".into());
             }
             Offre::Joli => {

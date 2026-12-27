@@ -22,6 +22,7 @@ mod feu;
 mod foires;
 mod fiancailles;
 pub(crate) mod fleuve;
+pub(crate) mod forge;
 mod foi;
 mod genese;
 pub(crate) mod hameau;
@@ -181,6 +182,7 @@ impl Monde {
         self.vie_des_chasseurs();
         self.vie_des_ruines();
         self.vie_des_reliques();
+        self.vie_de_la_forge();
         self.vie_des_animaux();
         self.vie_des_geoles();
         self.vie_des_masques();

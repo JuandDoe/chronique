@@ -48,7 +48,7 @@ impl Bulle {
         let c = &mut self.corps[i];
         if n >= 1 && c.arme.vaut() < Arme::Epee.vaut() { c.arme = Arme::Epee; }
         let mieux = if n >= 2 { Armure::Mailles } else { Armure::Cuir };
-        if n >= 1 && c.armure.vaut() < mieux.vaut() { c.armure = mieux; }
+        if n >= 1 { c.harnois.au_moins(mieux); }
     }
 
     pub(super) fn mots_de_l_ennemi(&self, q: Pid) -> String {

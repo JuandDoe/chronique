@@ -254,7 +254,7 @@ impl Bulle {
                 let (Some(i), Some(j)) = (self.indice(p), self.indice(q)) else { return };
                 if !self.alea.pct(70 - self.adresse(j) / 3) { return; }
                 let m = [Membre::JambeG, Membre::JambeD, Membre::BrasG, Membre::BrasD][self.alea.i32(0, 3) as usize];
-                let n = (n * self.corps[j].armure.reste() / 100).max(1);
+                let n = self.encaisser(j, m, n, false);
                 self.blesser(i, j, m, n, true, false);
                 if rendu && self.indice(q).is_some_and(|j| !self.sonne(j)) { let (min, max, _, _) = self.corps[j].arme.coup(); let n = self.alea.i32(min, max); self.toucher_la_bete(k, Some(q), n); }
             }

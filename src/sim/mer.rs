@@ -100,7 +100,7 @@ impl Monde {
             for p in c.camps[n].clone() {
                 if !self.vivant(p) || !self.alea.pct(pct) { continue; }
                 let face: Vec<Pid> = c.camps[1 - n].iter().copied().filter(|&q| self.vivant(q)).collect();
-                if let Some(q) = self.tirer(&face) { self.mourir_au_combat(p, q, &c); }
+                if let Some(q) = self.tirer(&face).filter(|&q| !self.sauver_par_sa_cotte(p, q, l, c.evt)) { self.mourir_au_combat(p, q, &c); }
             }
         }
         self.finir_le_raid(&c, chef, gagne);

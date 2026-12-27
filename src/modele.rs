@@ -430,7 +430,17 @@ pub enum Chose { Lame, Anneau }
 #[derive(Clone, Debug)]
 pub struct Relique { pub chose: Chose, pub nom: String, pub main: Option<Pid>, pub passe: Vec<(Pid, Eid)>, pub forgeron: Option<(Pid, Eid)>, pub tues: Vec<(Pid, Eid)>,
     /// À qui on l'a prise, tant que les siens la réclament.
-    pub du: Option<Pid> }
+    pub du: Option<Pid>,
+    /// Ce qui lui reste de fil, sur cent ; quand elle s'est brisée ; qui l'a reforgée.
+    pub etat: i32, pub brisee: Option<Eid>, pub reforgee: Option<(Pid, Eid)> }
+
+/// Ce qu'on porte à la guerre. `etat` : sur cent. `de` : qui l'a faite, et quand. `manque` : ce qui a empêché de la réparer.
+#[derive(Clone, Copy, Debug)]
+pub struct Cotte { pub mailles: bool, pub etat: i32, pub de: Option<(Pid, Eid)>, pub manque: Option<Eid> }
+
+/// Une armure commandée, que l'on bat mois après mois. `fer` : ce qu'on y a déjà mis, en dixièmes de ballot.
+#[derive(Clone, Copy, Debug)]
+pub struct Facon { pub pour: Pid, pub artisan: Pid, pub finit: i32, pub evt: Eid, pub retard: Option<Eid>, pub fer: i64 }
 
 /// L'habit qu'on a mis pour ne plus être soi.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -880,6 +890,8 @@ pub enum Genre {
     Voyage,
     /// Les champs gagnés ou perdus, les bourgs, les murs, les ponts.
     Pays,
+    /// Les armures : commandées, attendues, et ce qu'elles valent le jour venu.
+    Forge,
     /// Les forçats, les éboulements, et ceux qui remontent.
     Mine,
     /// Les dés, les bras de fer, et ce qu'on y laisse.
@@ -1058,6 +1070,8 @@ pub struct Monde {
     pub trouvailles: Vec<Trouvaille>,
     pub perdus: Vec<Perdu>,
     pub reliques: Vec<Relique>,
+    pub cottes: BTreeMap<Pid, Cotte>,
+    pub facons: Vec<Facon>,
     pub animaux: Vec<Animal>,
     pub masques: Vec<Masque>,
     pub brulis: Vec<Brulis>,
