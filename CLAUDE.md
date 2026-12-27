@@ -116,7 +116,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/serveur.rs` | le serveur local de la carte en direct ; `Jeu`, dans `main.rs`, lui répond |
 | `src/terminal.rs` | couleurs, cadres, filets et repli du texte dans le terminal, avec `NO_COLOR` et `TERM=dumb` respectés ; rien que la bibliothèque standard |
 | `src/base.rs` | l'export SQLite |
-| `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. À lancer quand une règle de la bulle change |
+| `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Avec `verifier`, échoue si une façon de vivre sort de ses `BORNES` ou si un ordre n'est essayé par aucun robot |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
 ## Travailler
@@ -124,6 +124,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
 - **Chaque fusion dans `main` donne une version** : un tag annoté `vX.Y.Z`, celui de `Cargo.toml`, et une release GitHub aux notes écrites sur le modèle [.github/patchnote.md](.github/patchnote.md). La fusion n'est finie qu'une fois la release en ligne. Le dernier chiffre augmente à chaque fusion ; le deuxième, si les mondes ou les parties d'avant ne se reprennent plus.
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
+- **Toute nouveauté du jeu passe par les robots** : leur apprendre à s'en servir dans `vouloir()`, lancer `cargo run --release --no-default-features --example equilibre -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Une borne ne s'élargit que si c'est voulu. GitHub refait ce contrôle à chaque envoi.
 - Une fonctionnalité et sa documentation vont dans le même commit : `src/wiki/jouer.md` pour le joueur, `src/wiki/histoires.md` pour les habitants. Le README ne change que si la façon de lancer change. Partout, on remplace plutôt qu'on n'ajoute.
 - Une règle qui surprend s'explique dans une page de `src/wiki/`, avec un exemple que `cargo test` exécute. `cargo wiki` ouvre le tout.
 - Supprimer ce qui ne sert plus. Demander à l'utilisateur avant d'ajouter une dépendance.

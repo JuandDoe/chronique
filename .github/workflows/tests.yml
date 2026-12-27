@@ -34,6 +34,15 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo clippy --all-targets --locked --no-default-features -- -D warnings
 
+  equilibre:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # Des robots jouent des centaines de parties : trop sûr, trop mortel, ou un ordre que personne n'essaie, et c'est refusé.
+      - run: cargo run --release --locked --no-default-features --example equilibre -- verifier
+
   jeu:
     runs-on: ubuntu-latest
     timeout-minutes: 45
