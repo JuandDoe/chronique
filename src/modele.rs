@@ -612,8 +612,6 @@ pub enum Terrain {
 
 /// Un village ou un hameau.
 pub struct Lieu {
-    /// La distance au pays de chaque denrée, calculée une fois : les villages ne bougent pas.
-    pub loin: [std::sync::OnceLock<i64>; 5],
     pub nom: String,
     pub terrain: Terrain,
     pub x: i32,
@@ -628,6 +626,8 @@ pub struct Lieu {
     pub fertilite_base: i32,
     pub peuple: i64,
     pub grenier: i64,
+    /// Ce qu'il y a dans les remises : sel, fer, drap, fourrures.
+    pub matiere: Remise,
     /// Ce qui court dans les bois alentour, sur cent.
     pub gibier: i32,
     pub or: i64,
@@ -642,6 +642,25 @@ pub struct Lieu {
     /// Celui qui la tient. Un hameau en a toujours un, un village rarement.
     pub tenure: Option<Tenure>,
 }
+/// Les réserves d'un lieu, en dixièmes de ballot, rangées par denrée. Le grain n'y est pas : il est au grenier.
+#[derive(Clone, Debug)]
+pub struct Remise {
+    pub reserves: [i64; 5],
+    /// Depuis combien de mois chaque remise est vide.
+    pub vides: [i32; 5],
+    /// L'état des outils, sur cent. Sans fer, ils s'usent et la moisson s'en ressent.
+    pub outils: i32,
+    /// Ce qu'on tirait d'ici ne sort plus : jusqu'à quand, et pourquoi.
+    pub arret: Option<(Date, Eid)>,
+}
+/// Un village qui manque de quelque chose, et l'événement qui le dit.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Penurie { pub lieu: Lid, pub quoi: Denree, pub evt: Eid }
+
+/// Quelqu'un arrête les charrettes entre deux villages. `pris` : ce qu'il a gardé, en dixièmes de ballot.
+#[derive(Clone, Debug)]
+pub struct Barrage { pub par: Pid, pub entre: (Lid, Lid), pub evt: Eid, pub jusque: Date, pub pris: [i64; 5] }
+
 impl Lieu {
     pub fn maitre(&self) -> Option<Pid> { self.tenure.as_ref().map(|t| t.maitre) }
     /// Un village tenu par quelqu'un, et pas un hameau.
@@ -738,6 +757,8 @@ pub enum Genre {
     Foi,
     /// Les compagnies qui se louent, et ce qu'elles prennent quand on ne les paie plus.
     Mercenaire,
+    /// Ce qui manque dans un village, pourquoi, et qui le rapporte.
+    Matiere,
     /// Ce que l'on chante, et ce que cela change.
     Chanson,
     /// Les cicatrices, les mains qui tremblent, et ceux à qui l'on passe la main.
@@ -931,6 +952,8 @@ pub struct Monde {
     /// Les prêches qui courent, avec ceux qui les suivent.
     pub heresies: Vec<Heresie>,
     pub contrats: Vec<Contrat>,
+    pub penuries: Vec<Penurie>,
+    pub barrage: Option<Barrage>,
     /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.
     pub menestrels: Vec<Pid>,
     pub chansons: Vec<Chanson>,

@@ -140,11 +140,11 @@ impl Monde {
     fn commander_des_lames(&mut self) {
         for l in 0..self.lieux.len() {
             let f = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].metier == Metier::Artisan && self.savoir(p, Savoir::Forge) >= MAITRE).max_by_key(|&p| (self.savoir(p, Savoir::Forge), p));
-            let Some(f) = f.filter(|_| self.alea.pct(7)) else { continue };
+            let Some(f) = f.filter(|_| self.alea.pct(7) && self.lieux[l].matiere.reserves[Denree::Fer as usize] >= 2 * matiere::BALLOT) else { continue };
             let bourse = |w: &Monde, p: Pid| match w.personnes[p].maison { Some(m) => Bourse::Maison(m), None => Bourse::Personne(p) };
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| p != f && self.disponible(p) && self.age(p) < 55 && self.personnes[p].traits.armes > 48 && self.relique_de(p, Chose::Lame).is_none() && self.solde(bourse(self, p)) >= COMMANDE + 30).collect();
             let Some(p) = self.tirer(&v) else { continue };
-            if self.forger_une_lame(f, p, l).is_some() { let b = bourse(self, p); self.payer(b, Bourse::Personne(f), COMMANDE); }
+            if self.forger_une_lame(f, p, l).is_some() { self.puiser(l, Denree::Fer, 2 * matiere::BALLOT); let b = bourse(self, p); self.payer(b, Bourse::Personne(f), COMMANDE); }
         }
     }
 

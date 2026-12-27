@@ -119,7 +119,7 @@ impl Monde {
         let q = self.personnes[p].souvenirs.iter().filter(|s| self.vivant(s.cible)).max_by_key(|s| (s.poids.abs(), s.evt)).map(|s| s.cible)?;
         let ami = self.opinion(p, q) >= 0;
         self.personnes[p].souvenirs.retain(|s| s.cible != q);
-        self.personnes[p].liens.retain(|k| k.avec != q);
+        self.delier(p, q);
         let l = self.personnes[p].lieu;
         let t = self.dire(if ami { "oubli_ami" } else { "oubli_haine" }, Scene { a: Some(p), b: Some(q), l: Some(l), ..Default::default() });
         self.evt(Genre::Friche, l, 18, format!("{} a oublié {}", tp(p), tp(q)), t, &[(Role::Acteur, p), (Role::Evoque, q)], &cause.into_iter().collect::<Vec<_>>());

@@ -152,6 +152,7 @@ impl Bulle {
         let mut v = vec![("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser), ("rester terrés un mois, le temps qu'on t'oublie".into(), 0, Offre::Terrer)];
         if w.personnes[moi].or > 0 { v.push((format!("enterrer ton or : {}", pieces(w.personnes[moi].or)), 0, Offre::Enterrer)); }
         if w.personnes[moi].cache > 0 { v.push((format!("déterrer ton or : {}", pieces(w.personnes[moi].cache)), 0, Offre::Deterrer)); }
+        v.extend(self.choix_du_barrage());
         if let Some((a, b)) = self.route.filter(|_| self.bande.len() < self.places()) {
             let connu = w.prix_de_sa_tete(moi) >= 30;
             let mut n = 0;

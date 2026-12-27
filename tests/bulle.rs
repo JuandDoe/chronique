@@ -359,7 +359,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (16, 16949356119027212570);
+    const TEMOIN: (u32, u64) = (17, 17592929642774202633);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -3647,4 +3647,56 @@ fn on_fonde_sa_maison() {
     for f in fils { let n = f.join().unwrap(); for i in 0..16 { s[i] += n[i]; } }
     eprintln!("{:?}", T.iter().zip(s).collect::<Vec<_>>());
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On coupe une route : ce qu'elle portait est à nous, et manque ailleurs. Une forge sans fer ne vend pas d'épée.
+#[test]
+fn on_coupe_une_route() {
+    let (mut pris, mut forges) = (0, 0);
+    for g in 1..=6 {
+        let mut b = Bulle::new(monde(g, 40), peuple(&monde(g, 40)));
+        let (moi, l) = (b.moi, b.lieu);
+        enrichir(&mut b.w, moi, 200);
+        b.w.lieux[l].matiere.reserves[Denree::Fer as usize] = 0;
+        let porte = batiment(&b, Usage::Forge);
+        b.ordonner(Ordre::Entrer(porte));
+        for _ in 0..3000 { b.tic(); if b.comptoir.is_some() { break; } }
+        if let Some(c) = b.comptoir.as_ref().filter(|c| c.titre.starts_with("La forge")) {
+            assert!(c.choix.iter().all(|k| !k.mots.contains("épée")), "graine {g} : une épée sans fer");
+            assert!(c.choix.iter().any(|k| k.mots.contains("gourdin")), "graine {g} : le bois ne manque pas");
+            forges += 1;
+        }
+        // Un seul barrage à la fois, sur une seule route, et tout ce qui s'y arrête a quitté un village.
+        let v = b.w.lieux[l].voisins[0];
+        b.w.barrage = Some(Barrage { par: moi, entre: (l.min(v), l.max(v)), evt: b.w.evts.len() - 1, jusque: b.w.date + 6, pris: [0; 5] });
+        assert_eq!(b.w.route_coupee(l, v).map(|c| c.1), Some(0));
+        b.w.avancer(5);
+        pris += b.w.barrage.as_ref().map_or(0, |k| k.pris.iter().sum::<i64>());
+        b.w.avancer(3);
+        assert!(b.w.barrage.is_none(), "graine {g} : un barrage ne dure pas toujours");
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+    }
+    // Par le vrai chemin : une route, un compagnon, une tente, un tronc.
+    let mut charges = 0;
+    for g in 1..=12 {
+        let mut b = Bulle::new(monde(g, 40), peuple(&monde(g, 40)));
+        let moi = b.moi;
+        b.w.personnes[moi].manteau = true;
+        let c = b.plan.sorties[0].1;
+        b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
+        for _ in 0..4000 { b.tic(); if b.route.is_some() { break; } }
+        let Some((a, z)) = b.route else { continue };
+        b.ordonner(Ordre::Batir);
+        let Some(k) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|k| k.mots.contains("tente"))) else { continue };
+        b.ordonner(Ordre::Choisir(k));
+        if !commander(&mut b, Usage::Camp, "dormir") { continue; }
+        let Some(ami) = b.w.par_lieu[a].iter().copied().find(|&p| b.w.adulte(p) && p != moi && b.w.personnes[p].maison.is_none()) else { continue };
+        b.bande.push(ami);
+        if !commander(&mut b, Usage::Camp, "arrêter toutes les charrettes") { continue; }
+        assert!(b.w.barrage.as_ref().is_some_and(|k| k.par == moi) && b.w.route_coupee(a, z).is_some() && b.w.prix_de_sa_tete(moi) > 0, "graine {g}");
+        b.w.barrage.as_mut().unwrap().pris = [0, 25, 0, 10, 0];
+        if commander(&mut b, Usage::Camp, "prendre ce que vous avez arrêté") { assert_eq!((b.commerce.charge(), b.w.barrage.as_ref().unwrap().pris), (3, [0, 5, 0, 0, 0]), "graine {g}"); charges += 1; }
+    }
+    eprintln!("{pris} dixièmes de ballot arrêtés, {forges} forges vues, {charges} fois chargés");
+    assert!(pris > 0 && forges >= 3 && charges >= 2);
 }

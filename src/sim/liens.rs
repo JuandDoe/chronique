@@ -12,7 +12,7 @@ impl Monde {
         self.personnes[p].liens.iter().filter(|x| x.ami && self.vivant(x.avec) && garde(x.avec)).map(|x| x.avec).max_by_key(|&q| (self.rang(q), q))
     }
 
-    fn delier(&mut self, p: Pid, q: Pid) {
+    pub(super) fn delier(&mut self, p: Pid, q: Pid) {
         self.personnes[p].liens.retain(|x| x.avec != q);
         self.personnes[q].liens.retain(|x| x.avec != p);
     }

@@ -5,7 +5,7 @@ use super::seigneurie::Titre;
 
 /// Celui qui change de camp la veille d'une bataille : pour qui il se battait, et à qui il se vend.
 #[derive(Clone, Copy)]
-struct Traitre { maison: Mid, qui: Pid, chef: Pid, ennemi: Pid, camp: usize }
+struct Traitre { maison: Mid, trahie: Mid, qui: Pid, chef: Pid, ennemi: Pid, camp: usize }
 
 impl Monde {
     pub(super) fn meteo_annuelle(&mut self) {
@@ -27,7 +27,7 @@ impl Monde {
             let meteo = self.meteo + self.alea.i32(-8, 8);
             let hameau = self.moisson_du_hameau(l);
             let x = &mut self.lieux[l];
-            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite_base as i64 * 20 * x.fertilite as i64 / x.fertilite_base as i64 } * meteo as i64 / 100;
+            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite as i64 * 20 * (90 + x.matiere.outils as i64 / 10) / 100 } * meteo as i64 / 100;
             if x.fertilite < x.fertilite_base { x.fertilite += 3; }
         }
         for l in 0..n {
@@ -57,6 +57,8 @@ impl Monde {
                 if self.lieux[l].fertilite < self.lieux[l].fertilite_base - 4 || self.meteo > 88 { causes.extend(self.lieux[l].malheur); }
                 let morts = manque / 3;
                 self.lieux[l].peuple -= morts;
+                if self.lieux[l].matiere.outils < 70 { causes.extend(self.penurie(l, Denree::Fer)); }
+                causes.extend(self.penurie(l, Denree::Sel));
                 self.lieux[l].colere += 28;
                 let txt = self.dire(if hameau { "famine_hameau" } else { "famine" }, Scene { l: Some(l), mots: &[("n", morts.to_string())], ..Default::default() });
                 let e = self.evt(Genre::Famine, l, 30 + (manque * 30 / besoin) as i32, format!("Famine {}", al(l)),
@@ -412,7 +414,7 @@ impl Monde {
         let (ma, md) = (self.magie_de_guerre(&ca), self.magie_de_guerre(&cd));
         let mut p = [0i32; 2];
         for (i, (camp, mg, mag)) in [(&att, ga, ma), (&def, gd, md)].into_iter().enumerate() {
-            let f: i32 = camp.iter().map(|&m| self.force(m)).sum::<i32>() + self.renfort(camp);
+            let f: i32 = camp.iter().map(|&m| self.force(m) * self.armement(m).0 / 100).sum::<i32>() + self.renfort(camp);
             let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { 8 } else { 0 };
             p[i] = f * b / 100;
         }
@@ -450,6 +452,8 @@ impl Monde {
         let issue = self.dire(if ecart > 170 { "massacre" } else if ecart > 125 { "nette" } else { "serree" }, Scene::default());
         let champ = self.dire("champ", Scene { mots: &[("m", tm(gc[0]))], ..Default::default() });
         txt.push_str(&format!(" {issue} {champ}"));
+        // Avec des faux et des fourches, on perd ce qu'on aurait pu gagner.
+        if let Some(k) = self.armement(pc[0]).1 { causes.push(k); let t = self.dire("mal_armes", Scene { mots: &[("m", tm(pc[0]))], ..Default::default() }); txt.push_str(&format!(" {t}")); }
         let roi = [chef_g, chef_p].iter().any(|&x| self.rang(x) == 4);
         let e = self.evt(Genre::Bataille, l, 50 + if roi { 6 } else { 0 } + if ma.is_some() || md.is_some() { 10 } else { 0 }, format!("Bataille {}", dl(l)), txt, &ac, &causes);
         self.evts[e].texte.push_str(&format!(" *({nom})*"));
@@ -495,7 +499,7 @@ impl Monde {
                 let Some(x) = self.decideur(a).filter(|&x| !self.joue(x)) else { continue };
                 let t = self.personnes[x].traits;
                 let tente = -self.opinion(x, chef) + t.avidite / 3 + t.ruse / 4 - t.honneur * 2 / 3 + self.alea.i32(0, 55);
-                if traitre.is_none() && tente > 38 { traitre = Some(Traitre { maison: a, qui: x, chef, ennemi, camp }); }
+                if traitre.is_none() && tente > 38 { traitre = Some(Traitre { maison: a, trahie: camps[camp][0], qui: x, chef, ennemi, camp }); }
             }
         }
         traitre
@@ -503,12 +507,11 @@ impl Monde {
 
     /// Le traître touche son prix, rompt son pacte, et personne ne l'oublie.
     fn se_vendre(&mut self, t: Traitre, gagnant: Mid, guerre: Eid, l: Lid, e: Eid) {
-        let Traitre { maison: a, qui: x, chef, ennemi, .. } = t;
+        let Traitre { maison: a, trahie: ma_, qui: x, chef, ennemi, .. } = t;
         let sm = self.decideur(gagnant).and_then(|z| self.personnes[z].maison).filter(|&z| z != a);
         let prix = sm.map_or(0, |z| self.payer(Bourse::Maison(z), Bourse::Maison(a), 50));
         let mut cs = vec![guerre];
         cs.extend(self.pire_contre(x, chef).map(|s| s.evt));
-        let ma_ = self.personnes[chef].maison.unwrap();
         if let Some(i) = self.pactes.iter().position(|p| !p.rompu && (p.a == a && p.b == ma_ || p.b == a && p.a == ma_)) {
             self.pactes[i].rompu = true;
             cs.push(self.pactes[i].evt);
