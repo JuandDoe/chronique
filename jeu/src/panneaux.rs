@@ -90,7 +90,7 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
                 format!("{}\n\nClic droit : aller, parler, entrer.   F1 : toutes les touches", v.join("\n"))
             }
             Ecrit::Parole if !b.w.vivant(b.moi) => format!(
-                "{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.",
+                "{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.{}",
                 b.w.nom(b.moi),
                 b.w.e(b.moi),
                 match b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()) {
@@ -99,7 +99,8 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, temps: Res<Time>, mut attente
                         Some(q) => format!("continuer avec {}{}", b.w.nom(q), if b.w.adulte(q) { "" } else { ", quand viendront ses dix-huit ans" }),
                         None => "un autre inconnu arrive".into(),
                     },
-                }
+                },
+                b.autres_vies().iter().enumerate().map(|(i, s)| format!("\n{} : {}, {} ({})", i + 1, b.w.nom(s.qui), s.destin.nom(b.w.femme(s.qui)).to_lowercase(), b.w.lieux[b.w.personnes[s.qui].lieu].nom)).collect::<String>()
             ),
             Ecrit::Parole if b.exigence().is_some() => {
                 let x = b.exigence().unwrap();

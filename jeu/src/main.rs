@@ -40,6 +40,8 @@ Sans option, reprend la dernière partie jouée, ou en commence une.
   --nouvelle   recommence, sans toucher à l'ancienne partie
   --annees N   ce que le monde a vécu avant ton arrivée (défaut : 50)
   --lieu NOM   où tu arrives (défaut : le lieu le plus peuplé)
+  --destin D   reprend une vie déjà commencée : forcat, ruine, veuf, mage, deserteur, orphelin, traque
+  --qui NOM    reprend la vie de cette personne-là
   --reprendre F  reprend cette partie-là
   --exporter F   copie la partie dans ce fichier, puis quitte
   --importer F   ajoute cette partie aux tiennes, et la reprend
@@ -51,7 +53,8 @@ Sans option, reprend la dernière partie jouée, ou en commence une.
   --mois N     avec --photo, le mois de l'image (défaut : 1, janvier)";
 
 #[derive(Default)]
-struct Options { graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
+struct Options { destin: Option<String>, qui: Option<String>,
+    graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
     mois: Option<u64>, pixel: bool }
 
 fn options() -> Result<Options, String> {
@@ -72,6 +75,8 @@ fn options() -> Result<Options, String> {
             "--heure" => o.heure = Some(nombre(suite()?)? % 24),
             "--mois" => o.mois = Some(nombre(suite()?)?.clamp(1, 12)),
             "--lieu" => o.lieu = Some(suite()?),
+            "--destin" => (o.destin, o.nouvelle) = (Some(suite()?), true),
+            "--qui" => (o.qui, o.nouvelle) = (Some(suite()?), true),
             "--rendu" => o.pixel = match suite()?.as_str() { "pixel" => true, "simple" => false, r => return Err(format!("Rendu inconnu : {r}. Il y a : simple, pixel.")) },
             "--apres" => o.apres = nombre(suite()?)?,
             "--photo" => o.photo = Some(suite()?),

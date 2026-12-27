@@ -37,6 +37,17 @@ cargo run --release -- --rendu pixel
 | `M`, `L`, `F1` | la carte du royaume, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
 
+## Reprendre la vie d'un autre
+
+Au lieu d'arriver en inconnu, tu peux te réveiller dans la peau de quelqu'un qui vit déjà là, avec son toit, ses proches, ses dettes et ses ennemis. Ce n'est pas un rôle écrit d'avance : tout ce qui pèse sur lui est vraiment arrivé, et le journal dit d'où cela vient.
+
+```sh
+cargo run -- --graine 10 --destin mage
+cargo run -- --graine 10 --qui "Oriane Gaudry"
+```
+
+Les destins sont `forcat`, `ruine`, `veuf`, `mage`, `deserteur`, `orphelin` et `traque`. Un monde ne les offre pas tous : s'il en manque un, le jeu dit lesquels il a. `F9` puis `V` montre ceux du monde où tu joues, et quand tu meurs, un chiffre reprend l'une de ces vies là où en est le monde.
+
 ## Survivre
 
 Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Les champs paient selon la saison : de quoi vivre, pas de quoi s'équiper. Pour cela, il y a les primes de la taverne contre les brigands des routes.

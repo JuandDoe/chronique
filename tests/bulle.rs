@@ -294,7 +294,7 @@ fn jouer(b: &mut Bulle, tics: u64) { let mut cible = None; for t in 0..tics { if
 #[test]
 fn une_partie_se_sauve_et_se_reprend() {
     let d = dossier("parties");
-    let depart = Depart { graine: 5, annees: 20, lieu: 2 };
+    let depart = Depart { graine: 5, annees: 20, lieu: 2, qui: None };
     let (mut p, mut b) = Partie::commencer(&d, depart.clone()).unwrap();
     // Personne d'autre ne peut écrire en même temps.
     assert!(Partie::reprendre(&p.chemin, &mut |_| ()).is_err_and(|e| e.contains("déjà ouverte")));
@@ -359,7 +359,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (16, 16949356119027212570);
+    const TEMOIN: (u32, u64) = (17, 16949356119027212570);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -3647,4 +3647,45 @@ fn on_fonde_sa_maison() {
     for f in fils { let n = f.join().unwrap(); for i in 0..16 { s[i] += n[i]; } }
     eprintln!("{:?}", T.iter().zip(s).collect::<Vec<_>>());
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On peut reprendre la vie d'un autre : son toit, sa chaîne, ses dettes. Et la même partie se rejoue.
+#[test]
+fn on_reprend_la_vie_d_un_autre() {
+    // Le premier monde où chaque destin se trouve.
+    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || (g, monde(g, 50).sorts()))).collect();
+    let mut vus = std::collections::BTreeMap::new();
+    for f in fils { let (g, v) = f.join().unwrap(); for s in v { vus.entry(s.destin).or_insert((g, s)); } }
+    assert_eq!(vus.len(), 7, "destins : {vus:?}");
+    let fils: Vec<_> = vus.into_values().map(|(g, s)| std::thread::spawn(move || {
+            let jouer = || {
+                let w = monde(g, 50);
+                let (nom, du, or, mine) = (w.nom(s.qui), w.dettes_de(s.qui).iter().map(|d| d.du).sum::<i64>(), w.personnes[s.qui].or, w.captif(s.qui).is_some());
+                let mut b = Bulle::dans_la_peau(w, s.qui);
+                assert!(b.moi == s.qui && b.w.joue(s.qui) && b.w.nom(s.qui) == nom && b.corps_de(s.qui).is_some(), "graine {g}, {:?}", s.destin);
+                assert_eq!((b.w.dettes_de(s.qui).iter().map(|d| d.du).sum::<i64>(), b.w.personnes[s.qui].or), (du, or), "{:?}", s.destin);
+                assert_eq!(mine, b.captif.is_some(), "graine {g}, {:?}", s.destin);
+                assert_eq!(b.corps.iter().filter(|c| c.qui == s.qui).count(), 1);
+                assert!(b.journal.iter().any(|x| x.1.contains(&nom)) && !b.journal.iter().any(|x| x.1.contains('{')));
+                for t in 0..3 * JOUR { if t % 977 == 0 { b.ordonner(Ordre::Travailler); } b.tic(); }
+                (b.journal, empreinte(&b.w))
+            };
+            assert_eq!(jouer(), jouer(), "graine {g}, {:?}", s.destin);
+    })).collect();
+    for f in fils { f.join().unwrap(); }
+    // Mort, on en prend une autre ; vivant, non.
+    let w = monde(2, 50);
+    let l = peuple(&w);
+    let mut b = Bulle::new(w, l);
+    let s = b.w.sorts()[0];
+    let moi = b.moi;
+    b.ordonner(Ordre::Incarner(s.qui));
+    assert_eq!(b.moi, moi);
+    b.w.personnes[moi].naissance -= 80 * 12;
+    for _ in 0..200 { if b.w.vivant(moi) { b.w.avancer(1); } }
+    assert!(!b.w.vivant(moi));
+    let s = b.autres_vies()[0];
+    b.ordonner(Ordre::Incarner(s.qui));
+    assert!(b.moi == s.qui && b.vies.len() == 2 && b.corps_de(s.qui).is_some());
+    for _ in 0..JOUR { b.tic(); }
 }

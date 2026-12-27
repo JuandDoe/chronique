@@ -70,6 +70,17 @@ impl<'a> Plume<'a> {
     }
 
     /// Le nom d'une relique, avec un lien vers son histoire.
+    /// Les vies les plus lourdes à porter en ce moment, et d'où vient ce poids.
+    fn page_destins(&self) -> String {
+        let w = self.w;
+        let mut o = String::from("---\ntype: destins\n---\n# Destins\n\nCeux qui portent le plus lourd en ce moment, et d'où cela leur vient. Le jeu permet de reprendre leur vie.\n");
+        for s in w.sorts() {
+            let _ = write!(o, "\n## {}\n\n{}, {}\n", s.destin.nom(w.femme(s.qui)), self.texte(&format!("{{p:{}}}", s.qui), true), self.texte(&w.conter(s), true));
+            if let Some(e) = s.evt { let _ = write!(o, "\nCela vient de là : {} ({}).\n", self.lien_evt(e), an(w.evts[e].date)); }
+        }
+        o
+    }
+
     fn relique(&self, r: usize) -> String { let n = majuscule(&self.texte(&self.w.nom_de_relique(r), false)); format!("[[Reliques#{n}|{n}]]") }
     fn page_reliques(&self) -> String {
         let w = self.w;
@@ -681,6 +692,7 @@ impl<'a> Plume<'a> {
         for l in 0..w.lieux.len() { poser(format!("lieux/{}.md", w.lieux[l].nom), self.page_lieu(l)); }
         poser("Reliques.md".into(), self.page_reliques());
         poser("Chansons.md".into(), self.page_chansons());
+        poser("Destins.md".into(), self.page_destins());
         poser("lieux/carte.svg".into(), self.carte());
         for c in 0..w.rumeurs.len() { poser(format!("rumeurs/{}.md", page_rumeur(c)), self.page_rumeur_txt(c)); }
         let mut annees: BTreeMap<i32, Vec<Eid>> = BTreeMap::new();
@@ -757,6 +769,7 @@ impl<'a> Plume<'a> {
             c(Genre::Eveil),
             w.rumeurs.len()
         );
+        o.push_str("[[Destins|Ceux qui portent le plus lourd en ce moment]] · [[Reliques]] · [[Chansons]]\n\n");
         if !w.projets.is_empty() {
             o.push_str("## Projets en cours\n\n");
             for k in &w.projets { let _ = writeln!(o, "- {} : {}", self.p(k.qui), self.projet(k).replacen("**Projet** : ", "", 1)); }

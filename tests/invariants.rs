@@ -1045,3 +1045,27 @@ fn on_fonde_sa_maison_sans_joueur() {
     eprintln!("fondées, transmises, pactes, guerres, éteintes, agrandies, trônes, vivantes : {s:?}");
     assert!(s[..6].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
+
+/// Des forçats, des ruinés, des veufs endettés : à tout moment, quelqu'un porte une vie qu'on pourrait reprendre, et l'on sait d'où elle vient.
+#[test]
+fn des_vies_attendent_quelqu_un() {
+    use chronique::sim::destins::Destin;
+    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+        let mut n = [0; 7];
+        for a in [50, 120] {
+            let w = monde(g, a, 500);
+            let pl = chronique::export::Plume::new(&w);
+            for s in w.sorts() {
+                let t = pl.texte(&w.conter(s), false);
+                assert!(w.vie_libre(s.qui) && w.age(s.qui) >= 18 && !t.contains('{') && s.evt.is_none_or(|e| e < w.evts.len()), "graine {g} : {t}");
+                if g < 4 { eprintln!("{} : {} — {t} [{}]", s.destin.nom(w.femme(s.qui)), w.nom(s.qui), s.evt.map_or(String::new(), |e| pl.titre(e))); }
+                n[Destin::TOUS.iter().position(|&d| d == s.destin).unwrap()] += 1;
+            }
+        }
+        n
+    })).collect();
+    let mut s = [0; 7];
+    for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
+    eprintln!("forçats, ruinés, endettés, mages, déserteurs, orphelins, traqués, sur 60 mondes : {s:?}");
+    assert!(s.iter().all(|&n| n >= 2), "il manque un destin : {s:?}");
+}

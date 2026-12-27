@@ -17,6 +17,7 @@ pub mod commerce;
 pub mod coups_bas;
 pub mod defaites;
 pub mod don;
+mod destins;
 mod dettes;
 mod ennemis;
 mod duels;
@@ -130,6 +131,8 @@ pub enum Ordre {
     Invoquer(Option<Pid>),
     /// Après la mort : reprendre la vie d'un compagnon, ou celle d'un autre inconnu.
     Renaitre,
+    /// Une fois mort, reprendre la vie de quelqu'un d'autre.
+    Incarner(Pid),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -337,9 +340,17 @@ impl Bulle {
     /// Fait entrer un inconnu dans ce monde, par la première route de ce lieu.
     pub fn new(mut w: Monde, lieu: Lid) -> Bulle {
         let moi = w.incarner(lieu);
+        let mut b = Bulle::vide(w, lieu, moi);
+        b.peupler();
+        b.entrer(moi, true);
+        b.arriver_en_ville(true);
+        b
+    }
+    /// Le lieu, sans personne encore.
+    fn vide(w: Monde, lieu: Lid, moi: Pid) -> Bulle {
         let plan = Plan::new(&w, lieu);
         let alea = Alea::new(w.cfg.graine ^ 0x00B0_11E5 ^ lieu as u64);
-        let mut b = Bulle {
+        Bulle {
             w,
             lieu,
             route: None,
@@ -433,11 +444,7 @@ impl Bulle {
             defaite: None,
             reveil: false,
             alea,
-        };
-        b.peupler();
-        b.entrer(moi, true);
-        b.arriver_en_ville(true);
-        b
+        }
     }
 
     /// Le joueur entre par la route, déjà presque au bout.
@@ -449,6 +456,15 @@ impl Bulle {
         (self.corps[i].x, self.corps[i].y) = Self::repere(moi, c);
         if !inconnu { return; }
         self.corps[i].arme = Arme::Poings;
+        self.tout_laisser();
+        let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
+        let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
+        self.noter(t);
+    }
+
+    /// Ce que l'on avait à la vie d'avant ne suit pas.
+    fn tout_laisser(&mut self) {
+        let moi = self.moi;
         (self.foyer, self.soirees) = (None, BTreeMap::new());
         self.maisonnee = Maisonnee::default();
         self.repas = BTreeMap::from([(moi, self.tic)]);
@@ -459,9 +475,6 @@ impl Bulle {
         (self.missions, self.serment, self.harangue, self.lecon) = (vec![], None, None, None);
         (self.jugement, self.echafaud, self.exils, self.pari) = (None, None, vec![], None);
         self.malle.clear();
-        let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
-        let t = format!("Tu arrives à {} {bourse}. Personne ne te connaît.", self.w.lieux[self.lieu].nom);
-        self.noter(t);
     }
 
     pub fn heure(&self) -> (u64, u64) { let m = self.tic % JOUR * 1440 / JOUR; (m / 60, m % 60) }
@@ -472,6 +485,7 @@ impl Bulle {
     /// La seule porte d'entrée du joueur : l'ordre est noté avec son tic, puis suivi.
     pub fn ordonner(&mut self, o: Ordre) {
         self.ordres.push((self.tic, o));
+        if let Ordre::Incarner(q) = o { if self.changer_de_vie(q) { self.parole = None; } return; }
         if o == Ordre::Renaitre && !self.w.vivant(self.moi) {
             self.parole = None;
             // Un nom ne se laisse pas au premier venu, même s'il tenait bien son épée.

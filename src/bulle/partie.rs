@@ -12,13 +12,15 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 16;
+pub const REGLES: u32 = 17;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 
 /// Où et quand commence une partie.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Depart { pub graine: u64, pub annees: i32, pub lieu: Lid }
+pub struct Depart { pub graine: u64, pub annees: i32, pub lieu: Lid,
+    /// La vie qu'on reprend, plutôt que d'arriver en inconnu.
+    pub qui: Option<Pid> }
 
 impl Depart {
     pub fn monde(graine: u64, annees: i32) -> Monde {
@@ -29,6 +31,7 @@ impl Depart {
     fn bulle(&self) -> Result<Bulle, String> {
         let w = Depart::monde(self.graine, self.annees);
         if self.lieu >= w.lieux.len() { return Err("Cette partie commence dans un lieu qui n'existe pas.".into()); }
+        if let Some(q) = self.qui { return if q < w.personnes.len() && w.vie_libre(q) { Ok(Bulle::dans_la_peau(w, q)) } else { Err("Cette partie commence dans la peau de quelqu'un qu'on ne peut pas être.".into()) }; }
         Ok(Bulle::new(w, self.lieu))
     }
 }
@@ -46,7 +49,7 @@ impl Ordre {
             Ordre::Equiper(q) => format!("equiper {q}"), Ordre::Tenir(t) => format!("tenir {}", t as u8),
             Ordre::Garde(g) => format!("garde {}", g as u8), Ordre::AuDos(d) => format!("audos {}", d as u8),
             Ordre::Invoquer(q) => q.map_or("invoquer".into(), |q| format!("invoquer {q}")),
-            Ordre::Arreter => "arreter".into(), Ordre::Payer => "payer".into(), Ordre::Attendre => "attendre".into(), Ordre::Renaitre => "renaitre".into(),
+            Ordre::Arreter => "arreter".into(), Ordre::Payer => "payer".into(), Ordre::Attendre => "attendre".into(), Ordre::Renaitre => "renaitre".into(), Ordre::Incarner(q) => format!("incarner {q}"),
         }
     }
     fn lire(m: &[&str]) -> Option<Ordre> {
@@ -59,7 +62,7 @@ impl Ordre {
             ["equiper", q] => Ordre::Equiper(pid(q)?), ["tenir", t] => Ordre::Tenir(*t == "1"),
             ["garde", g] => Ordre::Garde(*g == "1"), ["audos", d] => Ordre::AuDos(*d == "1"),
             ["invoquer"] => Ordre::Invoquer(None), ["invoquer", q] => Ordre::Invoquer(Some(pid(q)?)),
-            ["arreter"] => Ordre::Arreter, ["payer"] => Ordre::Payer, ["attendre"] => Ordre::Attendre, ["renaitre"] => Ordre::Renaitre,
+            ["arreter"] => Ordre::Arreter, ["payer"] => Ordre::Payer, ["attendre"] => Ordre::Attendre, ["renaitre"] => Ordre::Renaitre, ["incarner", q] => Ordre::Incarner(pid(q)?),
             _ => return None,
         })
     }
@@ -100,8 +103,9 @@ fn entete(t: &str) -> Result<(Depart, usize), String> {
     let graine = champ("graine")?.parse().map_err(illisible)?;
     let annees: i32 = champ("annees")?.parse().map_err(illisible)?;
     let lieu = champ("lieu")?.parse().map_err(illisible)?;
+    let qui = match champ("qui")?.as_str() { "inconnu" => None, q => Some(q.parse().map_err(illisible)?) };
     if !(0..=1000).contains(&annees) { return Err("L'en-tête de cette partie est illisible.".into()); }
-    Ok((Depart { graine, annees, lieu }, n))
+    Ok((Depart { graine, annees, lieu, qui }, n))
 }
 
 fn version() -> String { format!("{} {REGLES}", VERSION) }
@@ -134,7 +138,7 @@ fn rejouer_en_regardant(t: &str, avance: &mut dyn FnMut(u64), voir: &mut dyn FnM
     let (depart, n) = entete(t)?;
     let fin = t.rfind('\n').map_or(0, |i| i + 1);
     let mut lignes = vec![];
-    for (i, l) in t[n..fin].lines().enumerate() { lignes.push(lire_ligne(l).ok_or(format!("La ligne {} de cette partie est abîmée.", i + 6))?); }
+    for (i, l) in t[n..fin].lines().enumerate() { lignes.push(lire_ligne(l).ok_or(format!("La ligne {} de cette partie est abîmée.", i + 7))?); }
     let mut b = depart.bulle()?;
     let depuis = b.tic;
     for l in lignes {
@@ -161,10 +165,11 @@ impl Partie {
     /// Commence une partie, dans un fichier neuf. N'écrase jamais rien.
     pub fn commencer(dossier: &Path, depart: Depart) -> Result<(Partie, Bulle), String> {
         let b = depart.bulle()?;
-        let nom = format!("{}-{}", b.w.lieux[depart.lieu].nom.to_lowercase().replace([' ', '\''], "-"), depart.graine);
+        let nom = depart.qui.map_or(b.w.lieux[depart.lieu].nom.clone(), |q| b.w.nom(q)).to_lowercase().replace([' ', '\''], "-") + &format!("-{}", depart.graine);
         let (chemin, mut fichier) = creer(dossier, &nom)?;
         verrouiller(&fichier, &chemin)?;
-        let t = format!("{ENTETE}\nversion {}\ngraine {}\nannees {}\nlieu {}\n", version(), depart.graine, depart.annees, depart.lieu);
+        let qui = depart.qui.map_or("inconnu".into(), |q| q.to_string());
+        let t = format!("{ENTETE}\nversion {}\ngraine {}\nannees {}\nlieu {}\nqui {qui}\n", version(), depart.graine, depart.annees, depart.lieu);
         fichier.write_all(t.as_bytes()).and_then(|()| fichier.sync_all()).map_err(|e| souci(&chemin, e))?;
         let tic = b.tic;
         Ok((Partie { chemin, depart, fichier, ordres: 0, tic }, b))

@@ -5,6 +5,7 @@ mod bataille;
 pub(crate) mod betes;
 mod departs;
 mod dettes;
+pub mod destins;
 mod duels;
 mod age;
 mod chansons;

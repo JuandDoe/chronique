@@ -63,6 +63,11 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     if t.just_pressed(KeyCode::Space) { p.pause = !p.pause; }
     // Devant un comptoir, les chiffres choisissent ; sinon, ils règlent la vitesse.
     const CHIFFRES: [KeyCode; 9] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
+    // Mort, ils choisissent la vie qu'on reprend.
+    if !p.b.w.vivant(p.b.moi) && let Some(i) = CHIFFRES.into_iter().position(|k| t.just_pressed(k)) {
+        if let Some(q) = p.b.autres_vies().get(i).map(|s| s.qui) { p.b.ordonner(Ordre::Incarner(q)); (p.choisi, p.suivre, p.vitesse) = (None, true, 0); }
+        return;
+    }
     if let Some(n) = p.b.comptoir.as_ref().map(|c| c.choix.len()) {
         if let Some(i) = CHIFFRES.into_iter().take(n).position(|k| t.just_pressed(k)) { p.b.ordonner(Ordre::Choisir(i)); return; }
     } else { for (i, k) in CHIFFRES.into_iter().take(3).enumerate() { if t.just_pressed(k) { p.vitesse = i; p.pause = false; } } }
