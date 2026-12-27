@@ -1,7 +1,7 @@
 //! La chronique : un dossier markdown à ouvrir dans Obsidian.
 
 use crate::modele::*;
-use crate::terminal::Terminal;
+use crate::terminal::{largeur_visible, Famille, Terminal};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -881,6 +881,39 @@ impl<'a> Plume<'a> {
         o
     }
 
+    /// Toute l'histoire en un regard : ce qui s'est passé, siècle après siècle, et qui tient le pays à la fin.
+    pub fn bilan_console(&self, t: &Terminal) -> Vec<String> {
+        let w = self.w;
+        let (Some(debut), Some(fin)) = (w.evts.first().map(|e| an(e.date)), w.evts.last().map(|e| an(e.date))) else { return vec![] };
+        let large = t.largeur().saturating_sub(4);
+        // Le nom, la courbe, le compte. Trop étroit, on se passe de courbe.
+        let noms = Famille::TOUTES.iter().map(|f| f.nom().chars().count()).max().unwrap_or(0) + 3;
+        let cases = large.saturating_sub(noms + 8).min((fin - debut + 1).max(1) as usize);
+        let mut o = vec![];
+        let mut comptes = [[0usize; 96]; 6];
+        for e in &w.evts {
+            let k = Famille::TOUTES.iter().position(|&f| f == Terminal::famille(e.genre)).unwrap();
+            comptes[k][((an(e.date) - debut).max(0) as usize * cases.max(1) / (fin - debut + 1).max(1) as usize).min(95)] += 1;
+        }
+        let ligne = |nom: String, dessin: String, n: usize| { let vide = noms.saturating_sub(largeur_visible(&nom)); format!("{nom}{}{dessin} {}", " ".repeat(vide), t.titre(&format!("{n:>6}"))) };
+        for (k, &f) in Famille::TOUTES.iter().enumerate() {
+            o.push(ligne(format!("{} {}", t.marque_famille(f), f.nom()), if cases < 10 { String::new() } else { t.courbe(&comptes[k][..cases], f) }, comptes[k].iter().sum()));
+        }
+        if cases >= 10 { let (a, z) = (debut.to_string(), fin.to_string()); o.push(format!("{}{}", " ".repeat(noms), t.discret(&format!("{a}{}{z}", " ".repeat(cases.saturating_sub(a.len() + z.len())))))); }
+        let mut maisons: Vec<(usize, Mid)> = (0..w.maisons.len()).filter(|&m| w.active(m)).map(|m| (w.lieux.iter().filter(|l| l.proprietaire == m).count(), m)).filter(|x| x.0 > 0).collect();
+        maisons.sort_by_key(|&(n, m)| (std::cmp::Reverse(n), m));
+        o.extend([String::new(), t.accent(&format!("Qui tient le pays en {fin}, en lieux"))]);
+        let max = maisons.first().map_or(1, |x| x.0);
+        for &(n, m) in maisons.iter().take(5) {
+            let nom: String = w.nom_maison(m).chars().take(noms - 2).collect();
+            let long = (large.saturating_sub(noms + 8).min(40) * n / max).max(1);
+            let vide = noms.saturating_sub(nom.chars().count());
+            o.push(format!("{}{}{} {n}", t.maison(&nom), " ".repeat(vide), t.barre(1.0, long)));
+        }
+        if maisons.len() > 5 { o.push(t.discret_italique(&format!("et {} autres maisons", maisons.len() - 5))); }
+        o
+    }
+
     /// Le même récit, mis en page pour le terminal : couleurs, cadres, filets et texte replié.
     pub fn recit_console(&self, r: &[Eid], titre: &str, numero: usize, terminal: &Terminal) -> String {
         if r.is_empty() { return String::new(); }
@@ -918,9 +951,11 @@ impl<'a> Plume<'a> {
             let mut ligne = format!("{} {}", t.marque_genre(v.genre), t.date(&majuscule(&date_txt(v.date))));
             if let Some(s) = saut { ligne.push_str(&format!(" {} {}", t.discret("·"), t.discret_italique(&s))); }
             ligne.push_str(&format!(" {} {}", t.discret("—"), t.titre(&self.titre(e))));
-            o.push_str(&sous(t, &ligne, "  "));
-            o.push_str(&sous(t, &self.texte_console(&v.texte, t), "    "));
-            o.push('\n');
+            // Un fil relie les épisodes, jusqu'au dernier.
+            let retrait = if Some(&e) == r.last() { "    ".to_string() } else { format!("  {} ", t.fil()) };
+            for (i, l) in t.envelopper(&ligne, t.largeur().saturating_sub(4)).iter().enumerate() { let _ = writeln!(o, "{}{l}", if i == 0 { "  " } else { &retrait }); }
+            o.push_str(&sous(t, &self.texte_console(&v.texte, t), &retrait));
+            let _ = writeln!(o, "{}", retrait.trim_end());
             avant = Some(v.date);
         }
         o
@@ -1075,7 +1110,7 @@ impl<'a> Plume<'a> {
 
 /// Replie un texte sous un retrait, ligne par ligne.
 fn sous(t: &Terminal, texte: &str, retrait: &str) -> String {
-    let largeur = t.largeur().saturating_sub(retrait.chars().count()).max(1);
+    let largeur = t.largeur().saturating_sub(largeur_visible(retrait)).max(1);
     let mut o = String::new();
     for l in t.envelopper(texte, largeur) { o.push_str(retrait); o.push_str(&l); o.push('\n'); }
     o

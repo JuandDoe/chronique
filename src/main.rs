@@ -8,6 +8,12 @@ use std::process::exit;
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
+/// Écrire sans jamais planter : `chronique | head` ferme le tube avant la fin, et ce n'est pas une erreur.
+macro_rules! print { ($($x:tt)*) => {{ use std::io::Write; let _ = write!(std::io::stdout(), $($x)*); }} }
+macro_rules! println { ($($x:tt)*) => {{ use std::io::Write; let _ = writeln!(std::io::stdout(), $($x)*); }} }
+macro_rules! eprint { ($($x:tt)*) => {{ use std::io::Write; let _ = write!(std::io::stderr(), $($x)*); }} }
+macro_rules! eprintln { ($($x:tt)*) => {{ use std::io::Write; let _ = writeln!(std::io::stderr(), $($x)*); }} }
+
 const AIDE: &str = "Usage : chronique [options]          raconte une histoire entière d'un coup
         chronique vivre [options]    fait vivre le monde en direct, avec sa carte, ou le reprend
         chronique observer [options] une page web autonome : la carte rejoue toute une histoire
@@ -38,9 +44,29 @@ const RYTHMES: [(i32, u64, &str); 7] = [
 /// À partir de ce poids, un événement mérite une ligne dans le terminal.
 const MARQUANT: i32 = 38;
 
+/// L'aide, les options en couleur.
+fn aide(t: &Terminal) -> String {
+    AIDE.lines().map(|l| match l.trim_start().split_once("  ") {
+        Some((o, suite)) if o.starts_with("--") => format!("  {}  {suite}", t.touche(o)),
+        _ => match l.split_once(" : ") { Some(("Usage", suite)) => format!("{} : {suite}", t.accent("Usage")), _ if !l.starts_with(' ') => t.envelopper(l, t.largeur()).join("\n"), _ => l.to_string() },
+    }).collect::<Vec<_>>().join("\n")
+}
+
+/// Joue toute l'histoire, année par année. Si quelqu'un attend, il voit où l'on en est ; la barre s'efface ensuite.
+fn derouler(w: &mut Monde, mut annee: impl FnMut(&mut Monde)) {
+    let (t, debut, n) = (Terminal::detecter_erreur(), Instant::now(), w.cfg.annees);
+    let mut dit = Duration::ZERO;
+    for i in 0..n {
+        annee(w);
+        let la = debut.elapsed();
+        if t.anime() && la > Duration::from_millis(400) && la - dit > Duration::from_millis(80) { eprint!("{}", t.avancement(&format!("L'an {}", an(w.date)), (i + 1) as f32 / n as f32)); dit = la; }
+    }
+    if dit > Duration::ZERO { eprint!("{}", t.effacer()); }
+}
+
 fn erreur(m: &str) -> ! {
     let t = Terminal::detecter_erreur();
-    eprintln!("{}\n\n{AIDE}", t.erreur(m));
+    eprintln!("{}\n\n{}", t.erreur(m), aide(&t));
     exit(2)
 }
 
@@ -57,8 +83,11 @@ fn pas(v: &mut Vivant, n: i32, t: &Terminal) {
     let marquants: Vec<Eid> = (avant..v.w.evts.len()).filter(|&e| v.w.evts[e].poids >= MARQUANT).collect();
     let tus = marquants.len().saturating_sub(12);
     if tus > 0 { println!("  {}", t.discret_italique(&format!("… {tus} autres événements marquants"))); }
+    // Une année nouvelle s'annonce une fois.
+    let mut annee = v.w.evts[..avant].iter().rev().find(|e| e.poids >= MARQUANT).map(|e| an(e.date));
     for &e in &marquants[tus..] {
         let evt = &v.w.evts[e];
+        if annee != Some(an(evt.date)) { annee = Some(an(evt.date)); println!("{}", t.filet(&an(evt.date).to_string())); }
         println!("  {} {}  {}", t.marque_genre(evt.genre), t.date(&date_txt(evt.date)), t.titre(&plume.titre(e)));
     }
 }
@@ -161,10 +190,10 @@ fn vivre(dossier: &Path, graine: u64, population: Option<usize>) {
         format!("Dans Obsidian : ouvre ce dossier, puis {}.", t.titre("En direct.md")),
         String::new(),
         t.accent("Tape une commande, puis Entrée :"),
-        format!("{}  pause ou reprise", t.touche("(rien)")),
-        format!("{}  plus vite, moins vite", t.touche("+ ou -")),
-        format!("{} — sauter 10 ans d'un coup", t.touche("10")),
-        format!("{} — quitter ; la même commande reprendra ici", t.touche("q")),
+        format!("{}   pause ou reprise", t.touche("(rien)")),
+        format!("{}   plus vite, moins vite", t.touche("+ ou -")),
+        format!("{}       sauter 10 ans d'un coup", t.touche("10")),
+        format!("{}        quitter ; la même commande reprendra ici", t.touche("q")),
     ];
     println!("{}", t.panneau(&format!("{} Monde {graine} en direct", t.symbole()), &lignes));
     std::thread::spawn(move || {
@@ -244,7 +273,7 @@ fn main() {
             "--recits" => recits = nb(val()),
             "--sortie" => sortie = Some(PathBuf::from(val())),
             "--sans-fichiers" => ecrire = false,
-            "-h" | "--help" | "--aide" => { println!("{AIDE}"); return; }
+            "-h" | "--help" | "--aide" => { println!("{}", aide(&Terminal::detecter())); return; }
             _ => erreur(&format!("Option inconnue : {x}")),
         }
     }
@@ -257,8 +286,7 @@ fn main() {
         observatoire::libre(&f).unwrap_or_else(|e| stop(e));
         let mut w = sim::creer(cfg);
         let mut o = Observatoire::new(&w);
-        let mois = w.cfg.annees * 12;
-        o.avancer(&mut w, mois);
+        derouler(&mut w, |w| o.avancer(w, 12));
         let n = o.ecrire(&w, &f).unwrap_or_else(|e| stop(e));
         let t = Terminal::detecter();
         let taille = format!("{:.1}", n as f32 / 1e6).replace('.', ",");
@@ -278,14 +306,16 @@ fn main() {
     let t = Terminal::detecter();
     let debut = Instant::now();
     let mut w = sim::creer(cfg);
-    w.simuler();
+    derouler(&mut w, |w| w.avancer(12));
     let duree = format!("{:.2}", debut.elapsed().as_secs_f32()).replace('.', ",");
-    let lignes = vec![
+    let mut lignes = vec![
         format!("{} ans simulés en {} s", t.titre(&w.cfg.annees.to_string()), t.date(&duree)),
         format!("{} personnes · {} événements", t.titre(&w.personnes.len().to_string()), t.titre(&w.evts.len().to_string())),
+        String::new(),
     ];
-    println!("{}", t.panneau(&format!("{} Chronique du monde n° {}", t.symbole(), w.cfg.graine), &lignes));
     let plume = Plume::new(&w);
+    lignes.extend(plume.bilan_console(&t));
+    println!("{}", t.panneau(&format!("{} Chronique du monde n° {}", t.symbole(), w.cfg.graine), &lignes));
     if recits > 0 {
         let rs = plume.recits(recits);
         let titres = plume.titres(&rs);
