@@ -3,14 +3,18 @@
 
 use super::*;
 
-const PROMESSES: usize = 5;
+pub(super) const PROMESSES: usize = 5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Demande { Lettre, Venger, Avertir }
+pub enum Demande { Lettre, Venger, Avertir,
+    /// Un paquet, payé à l'arrivée.
+    Paquet }
 
 /// Ce qu'on a promis à `de`, et qui concerne `vers`.
 #[derive(Clone, Copy, Debug)]
-pub struct Mission { pub quoi: Demande, pub de: Pid, pub vers: Pid, evt: Option<Eid>, pub faite: Option<Eid> }
+pub struct Mission { pub quoi: Demande, pub de: Pid, pub vers: Pid, evt: Option<Eid>, pub faite: Option<Eid>,
+    /// Ce qu'on nous donnera, si c'était dit d'avance.
+    pub somme: i64 }
 
 type Proposition = (String, Vec<(String, i64, Offre)>);
 
@@ -26,6 +30,7 @@ impl Bulle {
             v.push(match (m.quoi, m.faite) {
                 (_, Some(_)) => format!("Retrouver {}, à {} : c'est fait", w.nom(m.de), ou(m.de)),
                 (Demande::Lettre, _) => format!("Porter une lettre à {}, à {}", w.nom(m.vers), ou(m.vers)),
+                (Demande::Paquet, _) => format!("Porter le paquet {} à {}, à {}, pour {}", de(&w.nom(m.de)), w.nom(m.vers), ou(m.vers), pieces(m.somme)),
                 (Demande::Venger, _) => format!("Mettre {} à terre, à {}, pour {}", w.nom(m.vers), ou(m.vers), w.nom(m.de)),
                 (Demande::Avertir, _) => format!("Prévenir {}, à {}", w.nom(m.vers), ou(m.vers)),
             });
@@ -37,9 +42,11 @@ impl Bulle {
     }
 
     fn promettre(&mut self, quoi: Demande, de: Pid, vers: Pid, evt: Option<Eid>) {
-        self.missions.push(Mission { quoi, de, vers, evt, faite: None });
+        let somme = if quoi == Demande::Paquet { self.w.prix_du_port(self.lieu, self.w.personnes[vers].lieu) } else { 0 };
+        self.missions.push(Mission { quoi, de, vers, evt, faite: None, somme });
         self.noter(match quoi {
             Demande::Lettre => format!("Tu glisses la lettre dans ta chemise. {} vit à {}.", self.w.nom(vers), self.w.lieux[self.w.personnes[vers].lieu].nom),
+            Demande::Paquet => format!("Ficelé serré, et plus lourd qu'il n'en a l'air. {} vit à {}.", self.w.nom(vers), self.w.lieux[self.w.personnes[vers].lieu].nom),
             Demande::Venger => format!("C'est promis. {} vit à {}.", self.w.nom(vers), self.w.lieux[self.w.personnes[vers].lieu].nom),
             Demande::Avertir => format!("Tu ne dis ni oui ni non. {}, à {}, sera content{} de savoir.", self.w.nom(vers), self.w.lieux[self.w.personnes[vers].lieu].nom, self.w.e(vers)),
         });
@@ -50,7 +57,7 @@ impl Bulle {
     /// Ce qu'on règle avec q rien qu'en se présentant : une lettre à remettre, une promesse tenue.
     pub(super) fn tenir_parole(&mut self, q: Pid) -> Option<String> {
         let moi = self.moi;
-        let n = self.missions.iter().position(|m| m.de == q && m.faite.is_some() || m.vers == q && matches!(m.quoi, Demande::Lettre | Demande::Avertir))?;
+        let n = self.missions.iter().position(|m| m.de == q && m.faite.is_some() || m.vers == q && matches!(m.quoi, Demande::Lettre | Demande::Avertir | Demande::Paquet))?;
         let m = self.missions.remove(n);
         let bourse = self.w.personnes[q].or;
         Some(match (m.quoi, m.faite) {
@@ -63,6 +70,10 @@ impl Bulle {
                 self.w.porter_une_lettre(moi, m.de, q, self.lieu, m.evt);
                 let n = self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), (bourse / 4).min(4));
                 format!("{} lit deux fois la lettre {}, puis la plie. « Merci. Tu ne sais pas ce que cela change. »{}", self.w.personnes[q].prenom, de(&self.w.personnes[m.de].prenom), if n > 0 { format!(" On te glisse {}.", pieces(n)) } else { String::new() })
+            }
+            (Demande::Paquet, _) => {
+                let n = self.w.livrer_un_paquet(moi, m.de, q, self.lieu, m.somme);
+                format!("« Enfin. » {} vérifie la ficelle. {}", self.w.personnes[q].prenom, if n >= m.somme { format!("{}, comme convenu.", majuscule(&pieces(n))) } else { format!("« Il me reste {}. Je n'ai pas mieux. »", pieces(n)) })
             }
             _ => {
                 self.w.trahir_un_projet(moi, m.de, q, self.lieu, m.evt);
@@ -193,7 +204,7 @@ impl Bulle {
         let avant = self.w.evts.len();
         match o {
             Offre::Promettre(quoi, q, z) => {
-                let evt = if quoi == Demande::Lettre { None } else { self.w.pire_contre(q, z).map(|s| s.evt) };
+                let evt = if matches!(quoi, Demande::Lettre | Demande::Paquet) { None } else { self.w.pire_contre(q, z).map(|s| s.evt) };
                 self.promettre(quoi, q, z, evt);
             }
             Offre::Ecouter(c, q) => { self.w.confier_au_joueur(moi, c, q); self.noter("Un nom de plus à garder pour toi. Ou pas : le seigneur écoute, et le coupable paierait.".into()); }

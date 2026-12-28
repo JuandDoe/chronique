@@ -66,6 +66,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/commerce.rs` | les denrées, leurs prix, la charge et la mule |
 | `src/sim/matiere.rs`, `src/bulle/matiere.rs` | les réserves de chaque lieu (`Remise`, `besoin()`, `avance()`), les routes coupées (`route_coupee()`), les pénuries et leurs suites ; barrer une route. Tout ce qui se fabrique passe par `puiser()` |
 | `src/bulle/metiers.rs` | forge, soins, champs, discrétion : ce qui s'apprend en le faisant |
+| `src/bulle/voisinage.rs`, `src/sim/voisinage.rs` | ce qu'un village fait d'un inconnu : quelqu'un vient à lui une fois par jour (`Solliciteur`, `qui_a_a_dire()`) avec un paquet, une brouille, un soupçon, un enrôlement ; la journée de travail qui nourrit et loge (`Journee`) ; où l'on arrive (`lieu_d_arrivee()`) |
 | `src/sim/commerce.rs` | les denrées, les cours, les marchands, les lettres |
 | `src/sim/moeurs.rs` | les usages d'un village (`Usance`, `Pli`, `coutume()`) : héritage, duel, mages, étrangers, sang ; ce qui les fait pencher (`lecon()`), ce qu'ils changent |
 | `src/sim/petites_gens.rs` | métiers, champs, crimes, bagarres, prothèses, serments, harangues des habitants |

@@ -1,6 +1,6 @@
 [package]
 name = "chronique"
-version = "0.17.3"
+version = "0.18.0"
 edition = "2021"
 rust-version = "1.89"
 description = "Un monde médiéval simulé, raconté en markdown"

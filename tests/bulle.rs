@@ -362,7 +362,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (21, 10481244836203729681);
+    const TEMOIN: (u32, u64) = (22, 14318997511108694893);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -557,7 +557,7 @@ fn une_prime_se_merite() {
                 let faite = b.prime.is_some_and(|p| p.faite.is_some());
                 let but = match b.route { Some(_) => if faite { p.de } else { p.vers }, None => p.vers };
                 if faite && b.route.is_none() { if b.lieu != p.de { return (1, 0); } while b.heure().0 != 9 { b.tic(); }
-                    let ok = commander(&mut b, Usage::Taverne, "prime"); if !ok && (b.captif.is_some() || b.a_terre(b.moi) || b.corps_de(b.moi).unwrap().sante.mal_en_point()) { return (1, 0); }
+                    let ok = commander(&mut b, Usage::Taverne, "prime"); if !ok && (b.captif.is_some() || b.a_terre(b.moi) || b.corps_de(b.moi).is_none_or(|c| c.sante.mal_en_point())) { return (1, 0); }
                     assert!(ok && b.prime.is_none(), "graine {g} : {ok} {:?} {:?}", b.comptoir, &b.journal[b.journal.len().saturating_sub(8)..]); assert!(b.w.evts.iter().any(|e| e.titre.contains("chasse les brigands") && !e.causes.is_empty())); return (1, 1); }
                 let c = b.plan.sorties.iter().find(|s| s.0 == but).map(|s| s.1);
                 b.ordonner(match (ennemi, c) { (Some(q), _) => Ordre::Attaquer(q), (_, Some(c)) => Ordre::Aller(c.0 * CASE, c.1 * CASE), _ => Ordre::Arreter });
@@ -2781,10 +2781,13 @@ fn on_prend_le_fleuve() {
         let caisse = if let Some(p) = b.w.lieux[milieu].fief() { Bourse::Personne(p.maitre) } else { Bourse::Maison(b.w.lieux[milieu].proprietaire) };
         let nom = b.w.lieux[arrivee].nom.clone();
         let (or, bourse) = (b.w.personnes[moi].or, b.w.solde(caisse));
+        let voles = |b: &Bulle| b.journal.iter().filter(|x| x.1.starts_with("Tu paies") || x.1.starts_with("On te donne")).count();
+        let avant = voles(&b);
         if faire(&mut b, &nom) && b.lieu == arrivee {
             n[2] = 1;
             assert!(b.w.personnes[moi].lieu == arrivee && b.route.is_none() && b.corps_de(moi).is_some(), "graine {g}");
-            assert_eq!(b.w.personnes[moi].or, or - 2, "graine {g} : une chaîne, deux pièces");
+            // Un brigand a pu passer pendant qu'on cherchait le passeur.
+            if voles(&b) == avant { assert_eq!(b.w.personnes[moi].or, or - 2, "graine {g} : une chaîne, deux pièces"); }
             assert_eq!(b.w.solde(caisse), bourse + 2, "graine {g} : la chaîne rapporte à son maître");
             let (x, y) = { let c = b.corps_de(moi).unwrap(); (c.x / CASE, c.y / CASE) };
             assert!(b.plan.chemin((x, y), (60, 61)).is_some(), "graine {g} : débarqué du mauvais côté");
@@ -3840,7 +3843,7 @@ fn on_se_fait_une_carte() {
 #[test]
 fn on_quitte_les_routes() {
     let ici = |b: &Bulle| { let c = b.corps_de(b.moi).unwrap(); (c.x / CASE, c.y / CASE) };
-    let fils: Vec<_> = (1..=72).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=120).map(|g| std::thread::spawn(move || {
         let mut n = [0; 8];
         let mut b = Bulle::new(monde(g, 80), 5 + g as usize % 10);
         let (moi, depart) = (b.moi, b.lieu);
@@ -4185,4 +4188,89 @@ fn on_mene_la_ligne() {
     for f in fils { if let Some((t, e, gagne, b, r)) = f.join().unwrap() { s[t][e].0 += gagne as u32; s[t][e].1 += 1; bouge[t] += b as u32; reste[t][e] += r; } }
     eprintln!("gagnées sur livrées, foncer/serrer/côté/reculer contre les mêmes : {s:?} ; ceux qui restent, les nôtres moins les leurs : {reste:?} ; ont bougé tout de suite {bouge:?}");
     assert!(s.iter().all(|l| l.iter().map(|x| x.1).sum::<u32>() >= 4) && bouge[0] > 0 && bouge[2] > 0);
+}
+
+/// Dans un village, un inconnu n'attend pas : on lui confie un paquet, on le prend pour juge, on le soupçonne, on l'enrôle. Et ses réponses laissent des traces.
+#[test]
+fn on_vient_trouver_l_inconnu() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let mut w = monde(g, 30);
+        // Une fois sur deux, on attend la guerre : c'est là qu'on enrôle.
+        let front = |w: &Monde| (0..w.lieux.len()).find(|&l| w.lieux[l].hameau.is_none() && w.en_guerre(w.lieux[l].proprietaire));
+        while g % 2 == 0 && front(&w).is_none() { w.avancer(1); }
+        let l = front(&w).unwrap_or(w.lieu_d_arrivee());
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let (mut n, mut titre) = ([0; 6], String::new());
+        while b.tic < JOUR * 14 && b.w.vivant(moi) {
+            b.tic();
+            if b.captif.is_some() || b.route.is_some() { break; }
+            if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+            let Some(c) = b.comptoir.clone().filter(|c| c.titre != titre) else { continue };
+            titre = c.titre.clone();
+            // Une question a toujours de quoi répondre, et personne ne parle de la chronique en jetons.
+            assert!(c.choix.len() >= 2 && !c.mots.contains('{') && !c.mots.contains('<'), "graine {g} : {}", c.mots);
+            let k = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
+            let (avant, or) = (b.w.evts.len(), b.w.or_total());
+            if let Some(i) = k("donner raison à") { b.ordonner(Ordre::Choisir(i)); n[0] += 1; assert!(b.w.evts[avant].titre.contains(" donne raison à ") && b.w.evts[avant].acteurs[0].1 == moi, "graine {g}"); }
+            else if let Some(i) = k("porter un paquet") { b.ordonner(Ordre::Choisir(i)); n[1] += 1; assert!(b.missions.iter().any(|m| m.quoi == Demande::Paquet && m.somme > 0), "graine {g}"); }
+            else if let Some(i) = k("jurer que ce") { b.ordonner(Ordre::Choisir(i)); n[2] += 1; }
+            else if let Some(i) = k("te mettre au service") { b.ordonner(Ordre::Choisir(i)); n[3] += 1; assert!(b.serment.is_some(), "graine {g}"); }
+            else { b.ordonner(Ordre::Arreter); n[4] += 1; }
+            assert_eq!(b.w.or_total(), or, "graine {g}");
+        }
+        n[5] = b.journal.iter().filter(|x| x.1.ends_with(" vient vers toi.")).count();
+        n
+    })).collect();
+    let mut s = [0; 6];
+    for f in fils { let v = f.join().unwrap(); for i in 0..6 { s[i] += v[i]; } }
+    assert!(s[0] > 5 && s[1] > 5 && s[3] > 0 && s[5] > 40, "raisons, paquets, soupçons, enrôlements, autres, visites : {s:?}");
+}
+
+/// Un paquet arrive et se paie, ou se vend à l'atelier et se paie autrement.
+#[test]
+fn un_paquet_se_porte_ou_se_vole() {
+    let mut faits = [0; 2];
+    for g in 1..=12 {
+        let w = monde(g, 30);
+        for l in (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()) {
+            if faits.iter().all(|&n| n > 0) { return; }
+            let mut b = Bulle::new(monde(g, 30), l);
+            let moi = b.moi;
+            let garder = faits[0] > 0;
+            if !commander(&mut b, Usage::Taverne, "porter un paquet") { continue; }
+            let m = *b.missions.last().unwrap();
+            assert!(b.promesses().iter().any(|t| t.contains("Porter le paquet")));
+            let or = b.w.personnes[moi].or;
+            if garder {
+                if !commander(&mut b, Usage::Atelier, "ouvrir le paquet") { continue; }
+                assert!(b.missions.is_empty() && b.w.personnes[moi].or >= or && b.w.prix_de_sa_tete(moi) > 0 && b.w.opinion(m.de, moi) < 0, "graine {g}");
+                faits[1] += 1;
+            } else {
+                // Le voisin est justement de passage.
+                let vers = b.w.personnes[m.vers].lieu;
+                let mut c = Bulle::new(b.w, vers);
+                c.missions = vec![m];
+                let (moi, or) = (c.moi, c.w.personnes[c.moi].or);
+                if c.corps_de(m.vers).is_none() { continue; }
+                for t in 0..JOUR { if t % 400 == 0 && !c.missions.is_empty() { c.ordonner(Ordre::Parler(m.vers)); } c.tic(); if c.missions.is_empty() { break; } }
+                if !c.missions.is_empty() || !c.w.evts.last().unwrap().titre.starts_with("Un paquet ") { continue; }
+                assert!(c.w.personnes[moi].or > or && c.w.opinion(m.de, moi) > 0, "graine {g}");
+                faits[0] += 1;
+            }
+        }
+    }
+    panic!("portés, volés : {faits:?}");
+}
+
+/// Une journée de travail nourrit et loge ; le métier appris paie mieux ; et les poches vides d'un village n'arrêtent pas ceux qui ont encore de quoi.
+#[test]
+fn une_journee_de_travail_nourrit_et_loge() {
+    let mut b = Bulle::new(monde(5, 30), peuple(&monde(5, 30)));
+    let moi = b.moi;
+    while b.tic % JOUR < 14 * (JOUR / 24) { if !b.au_travail() { b.ordonner(Ordre::Travailler); } b.tic(); if b.comptoir.is_some() { b.ordonner(Ordre::Arreter); } if b.exigence().is_some() { b.ordonner(Ordre::Payer); } }
+    assert!(b.journal.iter().any(|x| x.1.contains("tu manges")) && b.faim(moi) == 0);
+    commander(&mut b, Usage::Taverne, "rien de tel");
+    let c = b.comptoir.clone().expect("la taverne");
+    assert!(c.choix.iter().any(|x| x.mots.contains("dormir dans la paille") && x.prix == 0), "{:?}", c.choix);
 }
