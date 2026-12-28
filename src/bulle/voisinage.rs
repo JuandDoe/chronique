@@ -40,8 +40,8 @@ impl Bulle {
         if let Some(s) = self.solliciteur {
             let venu = self.indice(s.qui).filter(|&k| libre && self.debout(k) && self.tranquille(k) && self.tic < s.fin && !self.guide(s.qui));
             let Some(k) = venu else { return self.renvoyer(s.qui) };
-            // Derrière une porte, ou en pleine conversation : on attend dehors.
-            if self.comptoir.is_some() || self.interlocuteur.is_some() || self.plan.dans(self.case(i)).is_some() { self.corps[k].chemin.clear(); return; }
+            // Derrière une porte, en pleine conversation, ou en route vers un comptoir : on attend.
+            if self.comptoir.is_some() || self.interlocuteur.is_some() || self.seuil.is_some() || self.plan.dans(self.case(i)).is_some() { self.corps[k].chemin.clear(); return; }
             let ici = self.ou(i);
             if self.ecart(k, ici) > 3 * CASE { let c = self.case(i); return self.diriger(k, c); }
             self.renvoyer(s.qui);
