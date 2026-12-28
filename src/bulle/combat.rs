@@ -264,6 +264,7 @@ impl Bulle {
             for i in 0..self.corps.len() { if self.corps[i].qui != self.moi { self.s_emouvoir(i); } }
             self.mener_bataille();
             self.recevoir();
+            self.etre_sollicite();
         }
         if self.tic.is_multiple_of(HEURE) { for i in 0..self.corps.len() { self.guerir(i); } }
         let morts: Vec<Pid> = self.corps.iter().filter(|c| c.sante.condamne()).map(|c| c.qui).collect();

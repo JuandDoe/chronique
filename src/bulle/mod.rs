@@ -60,6 +60,7 @@ mod seigneurie;
 pub mod taches;
 pub mod tir;
 pub mod visites;
+pub mod voisinage;
 
 use crate::alea::Alea;
 use crate::export::{majuscule, Plume};
@@ -293,6 +294,9 @@ pub struct Bulle {
     /// Les terres d'où l'on nous a chassé, et jusqu'à quand.
     exils: Vec<(Mid, Date, Eid)>,
     pub commerce: Commerce,
+    /// Celui qui marche vers nous pour nous parler, et ce que la journée a déjà donné.
+    solliciteur: Option<voisinage::Solliciteur>,
+    journee: voisinage::Journee,
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
     pub ruines_vues: std::collections::BTreeSet<Eid>,
@@ -468,6 +472,8 @@ impl Bulle {
             prime: None,
             sac: vec![], fioles: 0, verres: vec![], duel: None, lice: None, exclu: None, gant: None, pari: None, jugement: None, echafaud: None, exils: vec![],
             commerce: Commerce::default(),
+            solliciteur: None,
+            journee: Default::default(),
             foyer: None,
             maisonnee: Maisonnee::default(),
             passage: None,
@@ -540,6 +546,7 @@ impl Bulle {
         self.maisonnee = Maisonnee::default();
         self.repas = BTreeMap::from([(moi, self.tic)]);
         self.commerce = Commerce::default();
+        (self.solliciteur, self.journee) = (None, Default::default());
         (self.prime, self.sac, self.comptoir, self.labeur) = (None, vec![], None, None);
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
         (self.bande, self.tiennent, self.hure) = (vec![], vec![], false);

@@ -22,6 +22,7 @@ impl Objet {
 /// Ce qu'on peut choisir à un comptoir.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
+    Departager(Pid, Pid), Ignorer(Pid), Jurer(Pid, Eid), Dedommager(Pid, Eid), Garder(Pid),
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
     Marche(bool), Charger(Denree), Ceder(Denree), Mule, Betail(Betail), Sentir(Pid), Habit(Tenue), Vetir(Tenue), Demasquer(Pid, bool),
@@ -188,7 +189,8 @@ impl Bulle {
                 let pain = self.pain();
                 if pain > 1 { mots = "Le pain est cher : les greniers sont bas.".into(); }
                 v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
-                v.push(("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir));
+                v.push(if self.a_gagne_son_lit() { ("dormir dans la paille avec ceux qui ont travaillé, et te remettre".into(), 2 * (bouches - 1), Offre::Dormir) } else { ("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir) });
+                v.extend(self.paquet_a_porter());
                 if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
                 let (t, paris) = self.parler_du_tournoi();
                 if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
@@ -211,6 +213,7 @@ impl Bulle {
             }
             Usage::Atelier => {
                 v.extend(self.choix_de_l_armurier(usage));
+                v.extend(self.paquets_a_vendre());
                 if manque(Jet::Arc) { v.push((format!("acheter : {}, avec un carquois", Jet::Arc.nom()), Jet::Arc.prix(), Offre::Acheter(Objet::Jet(Jet::Arc)))); }
                 let n = self.carquois_entames();
                 if n > 0 { v.push(("remplir les carquois".into(), PLEIN * n, Offre::Carquois)); }
@@ -296,6 +299,7 @@ impl Bulle {
                         .replace("une bras", "un bras"),
                 );
             }
+            Offre::Departager(..) | Offre::Ignorer(_) | Offre::Jurer(..) | Offre::Dedommager(..) | Offre::Garder(_) => self.repondre_au_voisin(k.offre),
             Offre::Escorter(x) => self.promettre_d_escorter(x),
             Offre::Crier(_) | Offre::Ranger(_) => self.faire_passer(k.offre),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),
@@ -460,13 +464,15 @@ impl Bulle {
             }
         };
         t.fait += 1;
+        self.peiner();
         self.labeur = Some(t);
         if let Poste::Chantier(k) = t.poste { if t.fait.is_multiple_of(HEURE) { self.bucher(k); } return; }
         let savoir = if t.poste == Poste::Forge { Savoir::Forge } else { Savoir::Champs };
         if t.fait.is_multiple_of(HEURE) { self.pratiquer(self.moi, savoir, 22); }
         if t.fait < self.a_son_rythme(duree * HEURE, savoir) { return; }
         if let Some(l) = &mut self.labeur { l.fait = 0; }
-        if self.w.lieux[self.lieu].or <= 5 || self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(self.moi), 1) == 0 {
+        let n = self.qui_paie().map_or(0, |b| { let n = self.gages(savoir); self.w.payer(b, Bourse::Personne(self.moi), n) });
+        if n == 0 {
             // Plus une pièce au village, mais il reste du grain : on paie en soupe.
             if self.w.lieux[self.lieu].grenier > self.w.lieux[self.lieu].peuple / 4 && self.faim(self.moi) > 0 {
                 self.w.lieux[self.lieu].grenier -= 1;
@@ -474,9 +480,9 @@ impl Bulle {
                 return self.noter("Personne n'a plus une pièce ici. On te paie d'une écuelle.".into());
             }
             (self.labeur, self.corps[i].dedans) = (None, None);
-            return self.noter("Le village n'a plus de quoi te payer.".into());
+            return self.noter(match self.ou_l_on_paie() { Some(v) => format!("Le village n'a plus de quoi te payer. On embauche encore à {}, à ce qu'on dit.", self.w.lieux[v].nom), None => "Le village n'a plus de quoi te payer.".into() });
         }
-        self.noter("On te donne une pièce.".into());
+        self.noter(match n { 1 => "On te donne une pièce.".into(), n => format!("On te donne {n} pièces. Tu les vaux, maintenant.") });
     }
 
     // ---------- Les primes ----------

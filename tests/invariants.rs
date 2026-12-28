@@ -314,7 +314,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9367645530571149035), (10, 500, 16794792721274098729), (7, 2000, 10202933365058194224)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 2761431999712600426), (10, 500, 5899582650571362543), (7, 2000, 16905349009695202677)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -342,7 +342,7 @@ fn tout_ce_que_permet_le_jeu_arrive_sans_joueur() {
     let mondes: Vec<&Monde> = (1..=12).map(vu).collect();
     let titres: Vec<&str> = mondes.iter().flat_map(|w| &w.evts).map(|e| e.titre.as_str()).collect();
     for t in [" fonde {l:", " de plus ", " s'installe ", " ne paie plus l'impôt", "Assaut contre ", " pille {", " frappe {", " secourt {", " détrousse {", "Un vol ", " mise à prix", " veut la tête ", " livre {",
-        " au cachot ", " échappe à {", " rachète la liberté ", " prend le maquis", " fait fortune", " apporte du grain ", "Une lettre ", " entre en apprentissage ", "Une lame pour ", " remet {", " achète un champ",
+        " au cachot ", " échappe à {", " rachète la liberté ", " prend le maquis", " fait fortune", " apporte du grain ", "Une lettre ", "Un paquet ", " n'arrive pas", " donne raison à ", " entre en apprentissage ", "Une lame pour ", " remet {", " achète un champ",
         " se fait tailler ", " entre au service ", " adoubé", " soulève les esprits ", " calme les esprits ", " appelle le feu ", " soigne {", " quitte le champ de bataille", "L'or {"] {
         assert!(titres.iter().any(|x| x.contains(t)), "en 2400 ans, jamais « {t} »");
     }

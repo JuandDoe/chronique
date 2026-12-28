@@ -38,7 +38,7 @@ impl Bulle {
         };
         Some(Exigence { qui: g.gens[0], mots, somme: g.somme, secondes: t.saturating_sub(self.tic) / TICS_PAR_SECONDE })
     }
-    pub(super) fn en_visite(&self, p: Pid) -> bool { self.groupe.as_ref().is_some_and(|g| g.gens.contains(&p)) }
+    pub(super) fn en_visite(&self, p: Pid) -> bool { self.sollicite(p) || self.groupe.as_ref().is_some_and(|g| g.gens.contains(&p)) }
     /// Vient-il avec de mauvaises intentions ?
     pub fn hostile(&self, p: Pid) -> bool { self.camp_adverse(p) == Some(true) || self.groupe.as_ref().is_some_and(|g| !g.affaire.paisible() && g.gens.contains(&p)) }
     /// Celui qui exige quelque chose du joueur, ou qui le frappe.
@@ -79,7 +79,7 @@ impl Bulle {
             if !self.alea.sur10k(120) { return; }
             let v = self.w.visites.remove(0);
             if self.w.vivant(v.qui) && !self.guide(v.qui) && !self.egarer(&v) { self.annoncer(v); }
-        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else if self.veilleur().is_some() { 3 } else { 6 }) {
+        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else if self.veilleur().is_some() { 1 } else { 3 }) {
             let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;
             self.piller(self.plan.sorties[s].0, None);
         }
@@ -207,11 +207,12 @@ impl Bulle {
     fn ouvrir(&mut self, g: Groupe) {
         for &p in &g.gens { let i = self.indice(p).unwrap(); self.cesser(i); self.corps[i].fait = Fait::Vient; self.corps[i].pause = 0; }
         self.alerte = self.tic;
+        if g.cible == self.moi { self.journee_remplie(); }
         self.groupe = Some(g);
     }
 
     /// Ni blessé, ni déjà pris dans autre chose ici.
-    fn libre(&self, p: Pid) -> bool { self.indice(p).is_none_or(|i| self.tranquille(i) && !self.corps[i].sante.mal_en_point() && self.corps[i].fait != Fait::Part) }
+    pub(super) fn libre(&self, p: Pid) -> bool { self.indice(p).is_none_or(|i| self.tranquille(i) && !self.corps[i].sante.mal_en_point() && self.corps[i].fait != Fait::Part) }
 
     /// La route par où l'on arrive de ce lieu.
     pub(super) fn sortie_vers(&self, l: Lid) -> usize {
@@ -345,7 +346,8 @@ impl Bulle {
                     self.querelles.pop();
                     return self.clore(g);
                 }
-                g.somme = self.w.personnes[moi].or;
+                // Ils prennent ce qu'ils voient. Une pièce cousue dans l'ourlet ne se voit pas.
+                g.somme = { let or = self.w.personnes[moi].or; (or * 2 / 3).max(or.min(4)) };
                 if g.somme == 0 && self.commerce.cargaison.is_empty() {
                     self.parole = Some((a, "« Rien ? Garde ta misère, on trouvera mieux. »".into(), self.tic));
                     self.querelles.pop();
@@ -431,6 +433,7 @@ impl Bulle {
         }
         let vers = if g.affaire == Affaire::Justice { Bourse::Maison(self.w.lieux[self.lieu].proprietaire) } else { Bourse::Personne(a) };
         self.w.payer(Bourse::Personne(moi), vers, g.somme);
+        if g.affaire == Affaire::Piller { self.se_faire_prendre_les_paquets(); }
         if g.affaire == Affaire::Besogne {
             let par = self.w.evts[g.evt].causes.first().and_then(|&c| self.w.evts[c].acteurs.first()).map(|a| a.1);
             if let Some(p) = par { self.noter(format!("« {}. » On remet ses manches. « Tu ne le tiens pas de moi. »", self.w.nom(p))); }

@@ -59,6 +59,7 @@ pub(crate) mod seigneurie;
 mod suites;
 mod tactique;
 mod vie;
+mod voisinage;
 
 pub use bataille::{Champ, Motif};
 pub use tactique::Plans;
@@ -177,6 +178,7 @@ impl Monde {
         self.vie_de_la_matiere();
         self.vie_des_marches();
         self.vie_des_petites_gens();
+        self.vie_des_voisins();
         self.vie_des_bandes();
         self.vie_des_compagnies();
         self.vie_de_l_hiver();

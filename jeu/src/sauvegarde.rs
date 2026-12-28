@@ -36,7 +36,7 @@ fn lieu_de(w: &Monde, nom: &Option<String>) -> Result<usize, String> {
     match nom {
         Some(n) => (0..w.lieux.len()).find(|&l| w.lieux[l].nom.to_lowercase() == n.to_lowercase())
             .ok_or_else(|| format!("Aucun lieu ne s'appelle « {n} ». Il y a : {}.", w.lieux.iter().map(|l| l.nom.as_str()).collect::<Vec<_>>().join(", "))),
-        None => Ok((0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap()),
+        None => Ok(w.lieu_d_arrivee()),
     }
 }
 

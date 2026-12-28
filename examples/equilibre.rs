@@ -12,20 +12,24 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Vie { Paysan, Curieux, Bagarreur, Marcheur, Voleur, Meneur }
-const VIES: [Vie; 6] = [Vie::Paysan, Vie::Curieux, Vie::Bagarreur, Vie::Marcheur, Vie::Voleur, Vie::Meneur];
+enum Vie { Paysan, Curieux, Bagarreur, Marcheur, Voleur, Meneur, Sage }
+const VIES: [Vie; 7] = [Vie::Paysan, Vie::Curieux, Vie::Bagarreur, Vie::Marcheur, Vie::Voleur, Vie::Meneur, Vie::Sage];
 
 /// Ce qu'une vie doit rester : morts et chutes en pour cent des parties, de tant à tant. Vivre prudemment doit rester sûr, vivre dangereusement doit rester mortel sans être perdu d'avance.
 /// Élargir une borne se décide : on le dit dans les notes de version.
-struct Bornes { morts: (usize, usize), a_terre: (usize, usize), premier_jour: usize, affames: usize }
+struct Bornes { morts: (usize, usize), a_terre: (usize, usize), premier_jour: usize, affames: usize,
+    /// Ce qu'on a de côté en médiane au jour 5 et au jour 15, et le nombre de choix par jour que quelqu'un vient nous mettre devant, en dixièmes.
+    paliers: Option<[(usize, usize); 3]> }
 fn bornes(v: Vie) -> Bornes {
     match v {
-        Vie::Paysan => Bornes { morts: (0, 10), a_terre: (0, 15), premier_jour: 5, affames: 5 },
-        Vie::Curieux => Bornes { morts: (35, 75), a_terre: (65, 100), premier_jour: 25, affames: 10 },
-        Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 60), premier_jour: 15, affames: 15 },
-        Vie::Marcheur => Bornes { morts: (8, 45), a_terre: (25, 70), premier_jour: 30, affames: 10 },
-        Vie::Voleur => Bornes { morts: (40, 85), a_terre: (75, 100), premier_jour: 85, affames: 10 },
-        Vie::Meneur => Bornes { morts: (0, 20), a_terre: (50, 95), premier_jour: 20, affames: 20 },
+        Vie::Paysan => Bornes { morts: (0, 10), a_terre: (0, 15), premier_jour: 5, affames: 5, paliers: None },
+        Vie::Curieux => Bornes { morts: (35, 75), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
+        Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 60), premier_jour: 15, affames: 15, paliers: None },
+        Vie::Marcheur => Bornes { morts: (8, 45), a_terre: (25, 70), premier_jour: 30, affames: 10, paliers: None },
+        Vie::Voleur => Bornes { morts: (40, 85), a_terre: (75, 100), premier_jour: 85, affames: 10, paliers: None },
+        Vie::Meneur => Bornes { morts: (0, 20), a_terre: (50, 95), premier_jour: 20, affames: 20, paliers: None },
+        // Qui travaille, mange et dort doit pouvoir s'acheter un couteau vers le cinquième jour, et viser une épée avant le vingtième.
+        Vie::Sage => Bornes { morts: (0, 10), a_terre: (0, 25), premier_jour: 5, affames: 5, paliers: Some([(8, 25), (20, 60), (4, 12)]) },
     }
 }
 
@@ -47,7 +51,7 @@ const JAMAIS: [&str; 4] = ["Renaitre", "Incarner", "Attendre", "Tenir"];
 
 /// Ce qu'une partie laisse derrière elle.
 #[derive(Default)]
-struct Bilan { chute: Option<u64>, chutes: u32, par: BTreeMap<String, u32>, mort: Option<(u64, String)>, cachot: u64, or: Vec<i64>, arme: Option<u64>, faim: u64, impayes: u32, payes: u32, vues: BTreeMap<String, u32>, prises: BTreeMap<String, u32>, gestes: BTreeMap<&'static str, u32> }
+struct Bilan { chute: Option<u64>, chutes: u32, par: BTreeMap<String, u32>, mort: Option<(u64, String)>, cachot: u64, or: Vec<i64>, arme: Option<u64>, faim: u64, impayes: u32, payes: u32, sollicite: u32, vues: BTreeMap<String, u32>, prises: BTreeMap<String, u32>, gestes: BTreeMap<&'static str, u32> }
 
 /// Un hasard à part, pour ne rien prendre à celui du jeu.
 struct De(u64);
@@ -92,7 +96,9 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
             // Un cri se choisit au hasard ; le reste, comme un bagarreur qui nourrit les siens.
             Vie::Meneur => k.choix.iter().position(|x| x.genre() == "Crier").map(|n| n + d.tirer(k.choix.iter().filter(|x| x.genre() == "Crier").count())).map(Ordre::Choisir)
                 .or_else(|| trouver(&["Prime", "Toucher", "Acheter", "Armures", "Croiser", "Provoquer", "Servir", "Ranger", "Vendre"])).filter(|_| d.tirer(4) > 0).unwrap_or(Ordre::Arreter),
-            Vie::Marcheur => trouver(if d.tirer(2) == 0 { &["Ceder", "Marche", "Escorter", "Charger", "Mule"] } else { &["Ceder", "Charger", "Marche"] }).filter(|_| d.tirer(6) > 0).unwrap_or(Ordre::Arreter),
+            // Il écoute, rend service quand c'est sans danger, et garde son or.
+            Vie::Sage => trouver(&["Ecouter", "Departager", "Jurer", "Haranguer"]).unwrap_or(Ordre::Arreter),
+            Vie::Marcheur => trouver(if d.tirer(2) == 0 { &["Ceder", "Promettre", "Marche", "Escorter", "Charger", "Mule"] } else { &["Promettre", "Ceder", "Charger", "Marche"] }).filter(|_| d.tirer(6) > 0).unwrap_or(Ordre::Arreter),
             _ if d.tirer(5) == 0 => Ordre::Arreter,
             // On essaie tout, sauf de mourir pour une phrase : sans arme, on ne se bat pas à mort.
             _ => { let v: Vec<usize> = (0..k.choix.len()).filter(|&i| k.choix[i].prix <= or && !(c.arme == Arme::Poings && k.choix[i].mots.contains("mort"))).collect(); if v.is_empty() { Ordre::Arreter } else { Ordre::Choisir(v[d.tirer(v.len())]) } }
@@ -103,6 +109,7 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
         return Some(sortir(b, 0));
     }
     if b.au_travail() { return None; }
+    if vie == Vie::Sage && (6..20).contains(&h) && b.faim(moi) == 0 { return Some(Ordre::Travailler); }
     if b.faim(moi) > 0 && d.tirer(2) == 0 { return porte(b, if or >= 2 { Usage::Taverne } else { Usage::Chapelle }); }
     if c.sante.mal_en_point() { return porte(b, Usage::Chapelle).filter(|_| d.tirer(4) == 0); }
     if !(6..21).contains(&h) { return if vie == Vie::Voleur && d.tirer(3) == 0 { Some(Ordre::Entrer(d.tirer(b.plan.batiments.len()))) } else { porte(b, Usage::Taverne).filter(|_| d.tirer(4) == 0) }; }
@@ -110,7 +117,7 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
     let passant = |d: &mut De| { let v: Vec<Pid> = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui)).map(|k| k.qui).collect(); if v.is_empty() { None } else { Some(v[d.tirer(v.len())]) } };
     match vie {
         Vie::Paysan => if d.tirer(4) > 0 { Some(Ordre::Travailler) } else if d.tirer(2) == 0 { passant(d).map(Ordre::Parler) } else { Some(Ordre::Entrer(d.tirer(b.plan.batiments.len()))) },
-        Vie::Bagarreur => if c.arme == Arme::Poings && or < 6 { Some(Ordre::Travailler) } else if let Some(p) = b.prime { Some(match b.plan.sorties.iter().find(|s| s.0 == p.vers || s.0 == p.de).filter(|_| p.faite.is_none()) { Some(s) => Ordre::Aller(s.1.0 * CASE, s.1.1 * CASE), None => porte(b, Usage::Taverne)? }) } else { porte(b, [Usage::Forge, Usage::Taverne, Usage::Manoir, Usage::Atelier][d.tirer(4)]) },
+        Vie::Bagarreur => if c.arme == Arme::Poings && or < 6 || or < 2 { Some(Ordre::Travailler) } else if let Some(p) = b.prime { Some(match b.plan.sorties.iter().find(|s| s.0 == p.vers || s.0 == p.de).filter(|_| p.faite.is_none()) { Some(s) => Ordre::Aller(s.1.0 * CASE, s.1.1 * CASE), None => porte(b, Usage::Taverne)? }) } else { porte(b, [Usage::Forge, Usage::Taverne, Usage::Manoir, Usage::Atelier][d.tirer(4)]) },
         // Il s'entoure, s'occupe des siens, et va chercher les brigands.
         Vie::Meneur => {
             let siens: Vec<Pid> = b.bande.iter().copied().filter(|&q| b.corps_de(q).is_some()).collect();
@@ -125,7 +132,9 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
                 _ => vouloir(b, Vie::Bagarreur, d),
             }
         }
-        Vie::Marcheur => match d.tirer(6) { 0 => Some(sortir(b, d.tirer(9))), 1 if or < 12 => Some(Ordre::Travailler), 2 | 3 => porte(b, Usage::Atelier), _ => passant(d).map(Ordre::Parler) },
+        // Ce qu'on lui a confié, il le porte.
+        Vie::Marcheur => if let Some(m) = b.missions.iter().find(|m| m.faite.is_none() && b.corps_de(m.vers).is_some()) { Some(Ordre::Parler(m.vers)) } else if let Some(m) = b.missions.iter().find(|m| m.faite.is_none()).filter(|_| (7..14).contains(&h)) { let l = b.w.personnes[m.vers].lieu; Some(b.plan.sorties.iter().find(|s| s.0 == l).map_or_else(|| sortir(b, d.tirer(9)), |s| Ordre::Aller(s.1.0 * CASE, s.1.1 * CASE))) } else { match d.tirer(6) { 0 => Some(sortir(b, d.tirer(9))), 1 if or < 12 => Some(Ordre::Travailler), 2 | 3 => porte(b, Usage::Atelier), _ => passant(d).map(Ordre::Parler) } },
+        Vie::Sage => if (6..20).contains(&h) { Some(Ordre::Travailler) } else { porte(b, Usage::Taverne) },
         Vie::Voleur => match d.tirer(6) { 0 => passant(d).map(Ordre::Detrousser), 1 => Some(sortir(b, d.tirer(9))), 2 | 3 => passant(d).map(Ordre::Parler), _ => Some(Ordre::Entrer(d.tirer(b.plan.batiments.len()))) },
         Vie::Curieux => match d.tirer(8) { 0 => Some(sortir(b, d.tirer(9))), 1 => Some(Ordre::Travailler), 2 => Some(Ordre::Batir), 3 => passant(d).map(Ordre::Engager), 4 | 5 => passant(d).map(Ordre::Parler), _ => Some(Ordre::Entrer(d.tirer(b.plan.batiments.len()))) },
     }
@@ -173,7 +182,7 @@ fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
         b.tic();
     }
     if std::env::var("JOURNAL").is_ok_and(|g| g == format!("{vie:?}{graine}")) { for (t, l) in &b.journal { eprintln!("{}j{:02}h {l}", t / JOUR, t % JOUR * 24 / JOUR); } for o in &b.ordres { eprintln!("{} {:?}", o.0 as f64 / JOUR as f64, o.1); } }
-    for (_, l) in &b.journal { x.impayes += l.contains("n'a plus de quoi te payer") as u32; x.payes += (l == "On te donne une pièce.") as u32; }
+    for (_, l) in &b.journal { x.impayes += l.contains("n'a plus de quoi te payer") as u32; x.payes += l.starts_with("On te donne ") as u32; x.sollicite += l.ends_with(" vient vers toi.") as u32; }
     x
 }
 
@@ -204,6 +213,12 @@ fn main() {
         }
         println!("  à terre : {} % le premier jour, {} % en tout, {:.1} chutes par partie", pour(&|b| b.chute.is_some_and(|t| t < JOUR)), pour(&|b| b.chute.is_some()), x.iter().map(|b| b.chutes as f64).sum::<f64>() / x.len() as f64);
         println!("  morts : {} %, vers le jour {:.0} ; armés : {} %, vers le jour {:.1}", pour(&|b| b.mort.is_some()), mediane(x.iter().filter_map(|b| b.mort.as_ref()).map(|m| jour(m.0)).collect()), pour(&|b| b.arme.is_some()), mediane(x.iter().filter_map(|b| b.arme).map(jour).collect()));
+        let sollicite = (x.iter().map(|b| b.sollicite as f64).sum::<f64>() / (x.len() as u64 * jours) as f64 * 10.0) as usize;
+        println!("  on vient lui parler : {:.1} fois par jour", sollicite as f64 / 10.0);
+        if let Some(p) = l.paliers {
+            let or = |j: usize| mediane(x.iter().filter_map(|b| b.or.get(j)).map(|&o| o as f64).collect()) as usize;
+            for (quoi, n, (bas, haut)) in [("or au jour 5", or(5), p[0]), ("or au jour 15", or(15), p[1]), ("sollicité, en dixièmes par jour", sollicite, p[2])] { if !(bas..=haut).contains(&n) { ecarts.push(format!("{vie:?}, {quoi} : {n}, attendu de {bas} à {haut}")); } }
+        }
         println!("  temps au cachot : {:.0} %, affamé : {:.0} %", x.iter().map(|b| b.cachot as f64).sum::<f64>() / (x.len() as u64 * jours * JOUR) as f64 * 100.0, x.iter().map(|b| b.faim as f64).sum::<f64>() / (x.len() as u64 * jours * JOUR) as f64 * 100.0);
         println!("  journées payées : {}, refusées faute d'or : {} ; parties où l'on refuse plus souvent qu'on ne paie : {} %", x.iter().map(|b| b.payes).sum::<u32>(), x.iter().map(|b| b.impayes).sum::<u32>(), pour(&|b| b.impayes > b.payes));
         println!("  or, au jour 0, 5, 10, 20, dernier : {}", [0, 5, 10, 20, jours as usize - 1].map(|j| format!("{:.0}", mediane(x.iter().filter_map(|b| b.or.get(j)).map(|&o| o as f64).collect()))).join(", "));

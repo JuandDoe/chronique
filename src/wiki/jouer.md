@@ -70,7 +70,11 @@ Les destins sont `forcat`, `ruine`, `veuf`, `mage`, `deserteur`, `orphelin` et `
 
 ## Survivre
 
-Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Les champs paient selon la saison : de quoi vivre, pas de quoi s'équiper. Un village sans une pièce te paie d'une écuelle, tant qu'il lui reste du grain. Pour cela, il y a les primes de la taverne contre les brigands des routes.
+Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Qui travaille mange à la marmite de midi et dort dans la paille sans payer. Les champs paient selon la saison, la forge toute l'année, et des mains habiles valent deux pièces, puis trois. En quelques jours, de quoi s'acheter un couteau ; en trois semaines, une épée. Il y a plus court : porter un paquet au village d'à côté, chasser les brigands d'une route contre une prime, ou ouvrir le paquet et vendre ce qu'il y a dedans.
+
+## On vient te trouver
+
+Tu es sans attache, donc utile. Presque chaque jour, quelqu'un quitte ce qu'il fait et marche vers toi : il a un paquet ou une lettre à faire porter, une brouille à te faire juger, une bourse disparue le jour de ton arrivée, ou une guerre et pas assez de bras. Rien n'est monté pour toi : la brouille est ancienne, le vol a eu lieu. Tu peux répondre que ce n'est pas ton affaire, et l'un d'eux ira peut-être la régler devant toi. Si tu ne dis pas où commencer, tu arrives dans le village où l'air est le plus lourd.
 
 ## Apprendre
 
