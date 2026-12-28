@@ -3,16 +3,14 @@
 
 ```sh
 cd jeu
-cargo run -- --graine 10
+cargo run --release
 ```
 
 Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
 
-Avec `--rendu pixel`, le même jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent avec l'heure, torches, brume et reflets. Il demande une carte graphique. Les parties sont les mêmes d'un rendu à l'autre.
+L'écran de départ propose de reprendre, de commencer dans un monde au choix (son numéro, son âge, la vie qu'on y prend), et de régler l'image, le plein écran et la sauvegarde. `cargo run --release -- --graine 10` y va tout droit.
 
-```sh
-cargo run --release -- --rendu pixel
-```
+Le jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent avec l'heure, torches, brume et reflets. Sans vraie carte graphique, ou si cette image n'a pas pu s'afficher, il passe seul au rendu simple, vu d'aplomb. `F10` change de l'un à l'autre en pleine partie.
 
 ## Les touches
 
@@ -421,7 +419,7 @@ Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance
 
 ## Sauvegardes
 
-La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. `cargo run` reprend la dernière partie ; `F9` ouvre la liste.
+La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. L'écran de départ propose la dernière ; `F9` ouvre la liste sans quitter le jeu, et `F9` puis `Q` ramène à l'écran de départ.
 
 | Pour | Touche | Ou au lancement |
 |---|---|---|

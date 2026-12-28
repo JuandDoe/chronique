@@ -113,7 +113,7 @@ fn rangs(p: &Partie, coffre: &Coffre, gestes: bool) -> Vec<Rang> {
     let chiffres = |n: usize| CHIFFRES.into_iter().take(n);
     if coffre.menu.is_some() {
         let (n, vies) = coffre.nombre();
-        return if vies { chiffres(n).collect() } else { chiffres(n).chain([(KeyCode::KeyN, "N"), (KeyCode::KeyV, "V"), (KeyCode::F5, "F5"), (KeyCode::F6, "F6"), (KeyCode::F8, "F8")]).collect() };
+        return if vies { chiffres(n).collect() } else { chiffres(n).chain([(KeyCode::KeyN, "N"), (KeyCode::KeyV, "V"), (KeyCode::F5, "F5"), (KeyCode::F6, "F6"), (KeyCode::F8, "F8"), (KeyCode::F10, "F10"), (KeyCode::KeyQ, "Q")]).collect() };
     }
     if p.page.is_some() || !gestes && ecrans::tient(p) { return vec![]; }
     if gestes { return GESTES.iter().map(|g| (g.0, g.1)).collect(); }
