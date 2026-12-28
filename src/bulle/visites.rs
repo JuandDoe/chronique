@@ -377,7 +377,7 @@ impl Bulle {
     fn assaillir(&mut self, g: &Groupe, valides: &[usize]) { for &i in valides { if !self.corps[i].en_combat() { self.engager(i, g.cible, false); } } }
 
     /// La visite est finie. Ceux d'ailleurs reprendront la route, ceux d'ici leur journée.
-    fn clore(&mut self, g: Groupe) -> Option<Groupe> {
+    pub(super) fn clore(&mut self, g: Groupe) -> Option<Groupe> {
         if g.aide && g.cible != self.moi && self.w.vivant(g.cible) && self.w.vivant(self.moi) {
             self.w.defendre(self.moi, g.cible, g.evt);
             let t = format!("{} n'oubliera pas ton aide.", self.w.nom(g.cible));

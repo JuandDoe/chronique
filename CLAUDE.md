@@ -83,6 +83,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/mains.rs` | ce qui décide d'un coup en plus du hasard (`Main`) : souffle, côté, parade, coup appuyé, membre visé (`ou_frapper()`, commun avec la chronique), bousculer, porter |
 | `src/bulle/duels.rs`, `src/sim/duels.rs` | le gant, le premier sang, la mort dans les règles ; les tournois (`Tournoi`), la triche, les paris |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
+| `src/bulle/rescapes.rs`, `src/sim/rescapes.rs` | laissé pour mort (`en_rechapper()`) : la chance (`chance_d_en_rechapper()`), et ce qu'elle coûte (`revenir_de_loin()`) : un membre, une dette, un compagnon |
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |
 | `src/bulle/commandement.rs`, `src/sim/tactique.rs`, `jeu/src/fanions.rs` | les ordres : aux siens (`Consigne`), à une ligne (`Tactique`, `Rangs`) ; ce que choisit un meneur (`Plans`) et la défaite dont il se souvient (`Monde.revers`). À l'étroit (`a_l_etroit()`), on ne vient qu'un par un |
 | `src/bulle/animaux.rs`, `src/sim/animaux.rs`, `jeu/src/animaux.rs` | chevaux et chiens (`Animal`, `Bestiau`) : acheter, monter, charger, voler, veiller, suivre une piste |

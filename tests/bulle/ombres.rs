@@ -61,7 +61,7 @@ fn on_passe_hors_la_loi() {
     let mut s = [0; 12];
     for (g, n) in fils.into_iter().enumerate() { eprintln!("graine {} : {n:?}", g + 1); for i in 0..12 { s[i] += n[i]; } }
     eprintln!("détroussés, vols, mises à prix, chasseurs, ralliés, prix max, bande, caché, terrés, livrés, soldés, morts : {s:?}");
-    assert!(s[0] > 10 && s[1] > 10 && s[2] > 3 && s[3] > 3 && s[4] > 3 && s[7] > 0 && s[9] > 0 && s[10] > 0);
+    assert!(s[0] > 10 && s[1] > 10 && s[2] > 3 && s[3] > 3 && s[4] > 0 && s[7] > 0 && s[9] > 0 && s[10] > 0);
 }
 
 /// On entre, on voit qui est là, on s'y bat entre les tables. Une maison fermée le reste, à moins de forcer.

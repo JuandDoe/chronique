@@ -1,6 +1,6 @@
 //! Les bêtes : loups et ours. Une meute rôde d'un village à l'autre, tue, se fait un nom, et finit au bout d'une fourche.
 
-use super::*;
+use super::{rescapes::Peril, *};
 
 /// À partir de tant de morts, on donne un nom à la bête.
 const RENOMMEE: i32 = 2;
@@ -56,7 +56,12 @@ impl Monde {
         let causes: Vec<Eid> = m.evt.into_iter().collect();
         let mots = [("bete", self.nom_de_meute(&m))];
         let (tient, sort) = (self.vigueur(p) + self.alea.i32(0, 60) >= 22 + m.nombre * m.espece.force() / 2 + self.alea.i32(0, 60), self.alea.i32(0, 99));
-        if !tient && sort < 40 && self.bete_de(p, Betail::Chien).is_none() { self.tuer_par_une_bete(p, m.espece, Some(id), l); return; }
+        if !tient && sort < 40 && self.bete_de(p, Betail::Chien).is_none() {
+            // Un estropié fait autant parler d'elle qu'un mort.
+            if self.en_rechapper(p, l, Peril::Crocs, &causes) { if let Some(m) = self.meutes.iter_mut().find(|m| m.id == id) { m.tues += 1; } return; }
+            self.tuer_par_une_bete(p, m.espece, Some(id), l);
+            return;
+        }
         // Le chien s'est jeté devant. Il n'est pas toujours revenu.
         let chien = self.bete_de(p, Betail::Chien).filter(|_| !tient);
         if let Some(a) = chien {
@@ -145,7 +150,7 @@ impl Monde {
         let e = self.evt(Genre::Betes, l, if gagne { poids } else { 9 }, titre, t, &acteurs, &[cause]);
         if gagne { self.meutes.retain(|m| m.id != id); self.recompenser(chef, l, m.nom.is_some(), e); }
         else if let Some(m) = self.meutes.iter_mut().find(|m| m.id == id) { m.evt = Some(e); }
-        if self.alea.pct(if gagne { 6 } else { 14 }) { let x = v[v.len() - 1]; self.tuer_par_une_bete(x, m.espece, Some(id), l); }
+        if self.alea.pct(if gagne { 6 } else { 14 }) { let x = v[v.len() - 1]; if !self.en_rechapper(x, l, Peril::Crocs, &[e]) { self.tuer_par_une_bete(x, m.espece, Some(id), l); } }
     }
 
     /// Une bête qui avait un nom vaut de l'or et de l'estime.

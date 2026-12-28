@@ -41,7 +41,10 @@ impl Bulle {
                 self.noter("Quelque chose se lève, en face, et le verre ne le reflète pas.".into());
             }
         }
+        let scene = self.scene;
         self.murmurer(k);
+        // On s'est perdu : on n'est déjà plus là.
+        if self.scene != scene { return; }
         // Ce qui brille est à portée de main : on se baisse, si l'on en a le temps.
         let ici = self.case(i);
         let Some(n) = self.plan.eclats.iter().position(|c| (c.0 - ici.0).abs() <= 1 && (c.1 - ici.1).abs() <= 1).filter(|_| self.tranquille(i)) else { return };

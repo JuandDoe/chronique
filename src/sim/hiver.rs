@@ -1,6 +1,6 @@
 //! Le ciel et le froid. Le même temps tombe sur la chronique et sur le jeu : il se calcule, il ne se tire pas au sort.
 
-use super::*;
+use super::{rescapes::Peril, *};
 
 /// Un bon manteau, chez l'artisan.
 pub(crate) const MANTEAU: i64 = 9;
@@ -83,7 +83,7 @@ impl Monde {
             self.retenir(q, p, 10, e, "un hiver sous le même toit".into());
             return;
         }
-        self.mourir_de_froid(p, l, &causes);
+        if !self.en_rechapper(p, l, Peril::Froid, &causes) { self.mourir_de_froid(p, l, &causes); }
     }
 
     pub(crate) fn mourir_de_froid(&mut self, p: Pid, l: Lid, causes: &[Eid]) -> Eid {
@@ -106,7 +106,7 @@ impl Monde {
         let mots = [("lien", self.lien(p, q).map_or(if self.femme(q) { "son amie" } else { "son ami" }, |x| x).to_string())];
         let t = self.dire(if passe { "neige_forcee" } else { "neige_fatale" }, Scene { a: Some(p), b: Some(q), l: Some(l), mots: &mots });
         let e = self.evt(Genre::Hiver, l, if passe { 22 } else { 14 }, if passe { format!("{} passe la neige pour {}", tp(p), tp(q)) } else { format!("{} s'enfonce dans la neige", tp(p)) }, t, &[(Role::Acteur, p), (Role::Evoque, q)], &[cause]);
-        if !passe { self.mourir_de_froid(p, l, &[e]); return; }
+        if !passe { if self.en_rechapper(p, l, Peril::Froid, &[e]) { return; } self.mourir_de_froid(p, l, &[e]); return; }
         self.lieux[l].neige = None;
         self.retenir(q, p, 55, e, "un traîneau dans la neige".into());
         self.reputer(p, Renom::Brave, 35, e);

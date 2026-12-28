@@ -902,3 +902,45 @@ fn on_mene_la_ligne() {
     eprintln!("gagnées sur livrées, foncer/serrer/côté/reculer contre les mêmes : {s:?} ; ceux qui restent, les nôtres moins les leurs : {reste:?} ; ont bougé tout de suite {bouge:?}");
     assert!(s.iter().all(|l| l.iter().map(|x| x.1).sum::<u32>() >= 4) && bouge[0] > 0 && bouge[2] > 0);
 }
+
+/// La mort rate parfois son coup : on se réveille chez quelqu'un, avec un membre, de l'or ou un ami en moins. Sur la route, on nous porte au village. Et la chance s'use.
+#[test]
+fn on_revient_de_loin() {
+    let fils = ensemble(1..=16, |g| {
+        let w = monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let moi = b.moi;
+        let mut n = [0; 5];
+        if g % 2 == 0 {
+            let c = b.plan.sorties[0].1;
+            for t in 0..JOUR { if b.route.is_some() || !b.w.vivant(moi) { break; } if t % 100 == 0 { b.ordonner(if b.exigence().is_some() { Ordre::Payer } else { Ordre::Aller(c.0 * CASE, c.1 * CASE) }); } b.tic(); }
+        }
+        for fois in 0..12 {
+            let route = b.route.is_some();
+            let (sante, evts) = (b.w.personnes[moi].membres, b.w.evts.len());
+            let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap();
+            // Exsangue, une jambe et un bras hors d'usage.
+            (c.sante.sang, c.sante.saigne) = (1, 90);
+            for _ in 0..200 { b.tic(); if !b.w.vivant(moi) || b.w.evts[evts..].iter().any(|e| e.titre.contains("revient de loin") && e.acteurs[0].1 == moi) { break; } }
+            if !b.w.vivant(moi) { n[4] += (fois > 0) as u32; break; }
+            let e = (evts..b.w.evts.len()).find(|&e| b.w.evts[e].titre.contains("revient de loin")).unwrap_or_else(|| panic!("graine {g} : ni mort ni sauvé"));
+            let ami = b.w.evts[e].acteurs[1].1;
+            assert!(b.w.vivant(ami) || b.w.personnes[ami].evt_mort.is_some_and(|m| m > e), "graine {g} : veillé par un mort");
+            assert!(b.route.is_none() && b.journal.iter().any(|j| j.1.starts_with("On t'a cru mort")), "graine {g} : pas ramené au village");
+            n[0] += 1;
+            n[1] += route as u32;
+            n[2] += (b.w.personnes[moi].membres != sante) as u32;
+            n[3] += b.w.dettes.iter().any(|d| d.evt == e && d.de.qui == moi && d.a.qui == ami) as u32;
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+            // Ce que la chronique dit perdu l'est aussi sur le corps.
+            for (k, m) in [Membre::BrasG, Membre::BrasD, Membre::JambeG, Membre::JambeD].into_iter().enumerate() { assert_eq!(b.corps_de(moi).unwrap().sante.perdu(m), b.w.personnes[moi].membres[k] == Moignon::Perdu, "graine {g} : {m:?}"); }
+            if b.captif.is_some() { break; }
+        }
+        n
+    });
+    let mut s = [0; 5];
+    for (g, n) in fils.into_iter().enumerate() { eprintln!("graine {} : {n:?}", g + 1); for i in 0..5 { s[i] += n[i]; } }
+    eprintln!("sauvé, depuis la route, un membre perdu, une dette, mort plus tard : {s:?}");
+    assert!(s[0] > 10 && s[1..].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}

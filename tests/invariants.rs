@@ -322,7 +322,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8971451776242830708), (10, 500, 15339302926002477938), (7, 2000, 1497158741497933750)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15216637652266183960), (10, 500, 17704009941737937411), (7, 2000, 979435648758201578)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -349,7 +349,7 @@ fn le_monde_reste_equilibre() {
 fn tout_ce_que_permet_le_jeu_arrive_sans_joueur() {
     let mondes: Vec<&Monde> = (1..=12).map(vu).collect();
     let titres: Vec<&str> = mondes.iter().flat_map(|w| &w.evts).map(|e| e.titre.as_str()).collect();
-    for t in [" fonde {l:", " de plus ", " s'installe ", " ne paie plus l'impôt", "Assaut contre ", " pille {", " frappe {", " secourt {", " détrousse {", "Un vol ", " mise à prix", " veut la tête ", " livre {",
+    for t in [" fonde {l:", " revient de loin", " de plus ", " s'installe ", " ne paie plus l'impôt", "Assaut contre ", " pille {", " frappe {", " secourt {", " détrousse {", "Un vol ", " mise à prix", " veut la tête ", " livre {",
         " au cachot ", " échappe à {", " rachète la liberté ", " prend le maquis", " fait fortune", " apporte du grain ", "Une lettre ", "Un paquet ", " n'arrive pas", " donne raison à ", " n'accepte pas, et frappe ", " se parlent de nouveau", " à tort", " entre en apprentissage ", "Une lame pour ", " remet {", " achète un champ",
         " se fait tailler ", " entre au service ", " adoubé", " soulève les esprits ", " calme les esprits ", " appelle le feu ", " soigne {", " quitte le champ de bataille", "L'or {"] {
         assert!(titres.iter().any(|x| x.contains(t)), "en 2400 ans, jamais « {t} »");
@@ -436,7 +436,7 @@ fn la_carte_en_direct_ne_parle_qu_a_cette_machine() {
 /// Les bêtes tuent, se font un nom, et l'on organise des battues : tout cela sans joueur.
 #[test]
 fn les_betes_ont_leur_histoire() {
-    let fils = ensemble(1..=10, |g| {
+    let fils = ensemble(1..=36, |g| {
         let w = vu(g);
         for m in &w.meutes { assert!(m.nombre > 0 && m.evt.is_none_or(|e| w.evts[e].date <= w.date), "graine {g}"); }
         let c = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| f(e)).count();
@@ -446,7 +446,7 @@ fn les_betes_ont_leur_histoire() {
     let v: Vec<[usize; 4]> = fils;
     eprintln!("morts, bêtes nommées, abattues, belles chasses : {v:?}");
     let s: [usize; 4] = v.iter().fold([0; 4], |a, v| std::array::from_fn(|i| a[i] + v[i]));
-    assert!((80..=600).contains(&s[0]) && s[1] >= 5 && s[2] > 80 && s[3] > 50, "{s:?}");
+    assert!((300..=2000).contains(&s[0]) && s[1] >= 8 && s[2] > 300 && s[3] > 180, "{s:?}");
 }
 
 /// La neige isole des villages, le froid tue, et quelqu'un passe quand même. Le manteau s'achète.
@@ -712,7 +712,7 @@ fn les_dettes_se_paient_toujours_un_peu() {
     let fils = ensemble(1..=36, |g| {
         let w = vu(g);
         verifier(w);
-        for d in &w.dettes { assert!(d.du > 0 && [d.de, d.a].iter().all(|c| c.maison.is_some() || w.vivant(c.qui)) && d.de.qui != d.a.qui && w.evts[d.evt].genre == Genre::Dette, "graine {g}"); }
+        for d in &w.dettes { assert!(d.du > 0 && [d.de, d.a].iter().all(|c| c.maison.is_some() || w.vivant(c.qui)) && d.de.qui != d.a.qui && matches!(w.evts[d.evt].genre, Genre::Dette | Genre::Reconciliation), "graine {g}"); }
         let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Dette).collect();
         let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
         [n(" emprunte à "), n("empruntent à "), n(" rend son dû"), n(" efface la dette"), n(" perd ses champs"), n(" hérite d'une dette"), n(" hérite d'une créance"), n(" réclame son dû"), n(" travaille pour rien"), n(" ne doit plus rien"),
@@ -1259,7 +1259,7 @@ fn les_meneurs_apprennent() {
     use Tactique::*;
     for t in Tactique::TOUTES { assert!(!t.bat(t) && Tactique::TOUTES.iter().any(|&o| o.bat(t)), "{t:?} ne craint personne"); }
     assert!(Ligne.bat(Charge) && Flanc.bat(Ligne) && Charge.bat(Flanc) && Feinte.bat(Charge) && Ligne.bat(Feinte));
-    let v: Vec<[usize; 5]> = ensemble(1..=12u64, |g| {
+    let v: Vec<[usize; 5]> = ensemble(1..=36u64, |g| {
         let w = vu(g);
         let mut n = [0; 5];
         for (i, e) in w.evts.iter().enumerate() {
