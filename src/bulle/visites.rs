@@ -79,7 +79,7 @@ impl Bulle {
             if !self.alea.sur10k(120) { return; }
             let v = self.w.visites.remove(0);
             if self.w.vivant(v.qui) && !self.guide(v.qui) && !self.egarer(&v) { self.annoncer(v); }
-        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) { 1 } else if self.veilleur().is_some() { 1 } else { 3 }) {
+        } else if self.tic.is_multiple_of(HEURE) && self.alea.pct(if self.w.lieux[self.lieu].hameau.as_ref().is_some_and(|h| h.compte(Edifice::Palissade) > 0) || self.veilleur().is_some() { 1 } else { 3 }) {
             let s = self.alea.entre(0, self.plan.sorties.len() as i64 - 1) as usize;
             self.piller(self.plan.sorties[s].0, None);
         }

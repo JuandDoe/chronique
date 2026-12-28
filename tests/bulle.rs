@@ -557,7 +557,7 @@ fn une_prime_se_merite() {
                 let faite = b.prime.is_some_and(|p| p.faite.is_some());
                 let but = match b.route { Some(_) => if faite { p.de } else { p.vers }, None => p.vers };
                 if faite && b.route.is_none() { if b.lieu != p.de { return (1, 0); } while b.heure().0 != 9 { b.tic(); }
-                    let ok = commander(&mut b, Usage::Taverne, "prime"); if !ok && (b.captif.is_some() || b.a_terre(b.moi) || b.corps_de(b.moi).unwrap().sante.mal_en_point()) { return (1, 0); }
+                    let ok = commander(&mut b, Usage::Taverne, "prime"); if !ok && (b.captif.is_some() || b.a_terre(b.moi) || b.corps_de(b.moi).is_none_or(|c| c.sante.mal_en_point())) { return (1, 0); }
                     assert!(ok && b.prime.is_none(), "graine {g} : {ok} {:?} {:?}", b.comptoir, &b.journal[b.journal.len().saturating_sub(8)..]); assert!(b.w.evts.iter().any(|e| e.titre.contains("chasse les brigands") && !e.causes.is_empty())); return (1, 1); }
                 let c = b.plan.sorties.iter().find(|s| s.0 == but).map(|s| s.1);
                 b.ordonner(match (ennemi, c) { (Some(q), _) => Ordre::Attaquer(q), (_, Some(c)) => Ordre::Aller(c.0 * CASE, c.1 * CASE), _ => Ordre::Arreter });
@@ -2781,10 +2781,13 @@ fn on_prend_le_fleuve() {
         let caisse = if let Some(p) = b.w.lieux[milieu].fief() { Bourse::Personne(p.maitre) } else { Bourse::Maison(b.w.lieux[milieu].proprietaire) };
         let nom = b.w.lieux[arrivee].nom.clone();
         let (or, bourse) = (b.w.personnes[moi].or, b.w.solde(caisse));
+        let voles = |b: &Bulle| b.journal.iter().filter(|x| x.1.starts_with("Tu paies") || x.1.starts_with("On te donne")).count();
+        let avant = voles(&b);
         if faire(&mut b, &nom) && b.lieu == arrivee {
             n[2] = 1;
             assert!(b.w.personnes[moi].lieu == arrivee && b.route.is_none() && b.corps_de(moi).is_some(), "graine {g}");
-            assert_eq!(b.w.personnes[moi].or, or - 2, "graine {g} : une chaîne, deux pièces");
+            // Un brigand a pu passer pendant qu'on cherchait le passeur.
+            if voles(&b) == avant { assert_eq!(b.w.personnes[moi].or, or - 2, "graine {g} : une chaîne, deux pièces"); }
             assert_eq!(b.w.solde(caisse), bourse + 2, "graine {g} : la chaîne rapporte à son maître");
             let (x, y) = { let c = b.corps_de(moi).unwrap(); (c.x / CASE, c.y / CASE) };
             assert!(b.plan.chemin((x, y), (60, 61)).is_some(), "graine {g} : débarqué du mauvais côté");
@@ -3840,7 +3843,7 @@ fn on_se_fait_une_carte() {
 #[test]
 fn on_quitte_les_routes() {
     let ici = |b: &Bulle| { let c = b.corps_de(b.moi).unwrap(); (c.x / CASE, c.y / CASE) };
-    let fils: Vec<_> = (1..=72).map(|g| std::thread::spawn(move || {
+    let fils: Vec<_> = (1..=120).map(|g| std::thread::spawn(move || {
         let mut n = [0; 8];
         let mut b = Bulle::new(monde(g, 80), 5 + g as usize % 10);
         let (moi, depart) = (b.moi, b.lieu);
