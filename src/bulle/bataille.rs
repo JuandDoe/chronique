@@ -139,6 +139,8 @@ impl Bulle {
         let or = self.w.personnes[moi].or;
         if let Some(r) = self.rangs.take() { self.w.finir_les_plans(&r.plans, vainqueur, champ.evt); }
         self.w.finir_bataille(&champ, vainqueur, ecart, la.then_some(moi));
+        // Les gens de la mer ont pu emmener l'un des nôtres.
+        for q in self.bande.clone() { if self.w.en_mer(q) { self.noter(format!("{} n'est plus là. Une rame s'éloigne.", self.w.nom(q))); self.quitter_la_bande(q); } }
         for i in 0..self.corps.len() {
             let p = self.corps[i].qui;
             if self.sonne(i) { continue; }

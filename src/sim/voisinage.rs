@@ -50,7 +50,47 @@ impl Monde {
         self.retenir(b, p, -20, e, "une parole contre lui".replace("lui", if self.femme(b) { "elle" } else { "lui" }));
     }
 
+    /// Ce qui sort, dans l'année, d'un jugement entre voisins ou d'un vol que personne n'a vu : quelqu'un n'accepte pas, ou accuse le premier venu.
+    fn suites_entre_voisins(&mut self) {
+        let recents: Vec<Eid> = (0..self.evts.len()).rev().take_while(|&e| self.date - self.evts[e].date <= 10).filter(|&e| self.evts[e].date < self.date).collect();
+        let deja: BTreeSet<Eid> = recents.iter().flat_map(|&e| self.evts[e].causes.iter().copied()).collect();
+        for e in recents.into_iter().rev().filter(|e| !deja.contains(e)) {
+            let (l, titre) = (self.evts[e].lieu, self.evts[e].titre.as_str());
+            if titre.contains(" donne raison à ") {
+                let (a, b) = (self.evts[e].acteurs[1].1, self.evts[e].acteurs[2].1);
+                let ici = |p: Pid| self.disponible(p) && self.personnes[p].lieu == l;
+                if !ici(a) || !ici(b) || !self.alea.sur10k(900) { continue; }
+                if self.personnes[b].traits.courage > 45 && self.opinion(b, a) < 0 { self.contester(b, a, l, e); } else { self.se_reparler(a, b, l, e); }
+            } else if titre.starts_with("Un vol ") || titre.starts_with("Le paquet ") {
+                let v = &self.evts[e];
+                let Some(q) = v.acteurs.iter().find(|a| a.0 == Role::Victime).map(|a| a.1) else { continue };
+                let voleur = v.acteurs[0].1;
+                // On l'a vu : plus besoin de chercher.
+                if !self.disponible(q) || self.personnes[q].lieu != l || self.personnes[q].souvenirs.iter().any(|s| s.evt == e) || !self.alea.sur10k(900) { continue; }
+                let innocent = self.par_lieu[l].iter().copied().filter(|&z| z != q && z != voleur && self.disponible(z) && self.personnes[z].maison.is_none() && self.proche(q, z) < 2).min_by_key(|&z| (self.opinion(q, z), z));
+                if let Some(z) = innocent { self.accuser_sans_preuve(q, z, l, e); }
+            }
+        }
+    }
+    fn contester(&mut self, b: Pid, a: Pid, l: Lid, e: Eid) {
+        let t = self.dire("contester", Scene { a: Some(b), b: Some(a), l: Some(l), ..Default::default() });
+        let f = self.evt(Genre::Affront, l, 14, format!("{} n'accepte pas, et frappe {}", tp(b), tp(a)), t, &[(Role::Acteur, b), (Role::Victime, a)], &[e]);
+        self.retenir(a, b, -26, f, "des coups pour un jugement perdu".into());
+    }
+    fn se_reparler(&mut self, a: Pid, b: Pid, l: Lid, e: Eid) {
+        let t = self.dire("se_reparler", Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });
+        self.evt(Genre::Reconciliation, l, 10, format!("{} et {} se parlent de nouveau", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Acteur, b)], &[e]);
+        for (x, y) in [(a, b), (b, a)] { for s in self.personnes[x].souvenirs.iter_mut().filter(|s| s.cible == y && s.poids < 0) { s.poids /= 3; } }
+    }
+    fn accuser_sans_preuve(&mut self, q: Pid, z: Pid, l: Lid, e: Eid) {
+        let t = self.dire("accuser_a_tort", Scene { a: Some(q), b: Some(z), l: Some(l), ..Default::default() });
+        let f = self.evt(Genre::Affront, l, 14, format!("{} accuse {} à tort", tp(q), tp(z)), t, &[(Role::Acteur, q), (Role::Victime, z)], &[e]);
+        self.retenir(q, z, -22, f, "une bourse disparue".into());
+        self.retenir(z, q, -30, f, "une accusation sans preuve".into());
+    }
+
     pub(super) fn vie_des_voisins(&mut self) {
+        self.suites_entre_voisins();
         for l in 0..self.lieux.len() {
             if self.lieux[l].hameau.is_some() { continue; }
             if self.alea.sur10k(55) {

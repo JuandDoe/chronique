@@ -362,7 +362,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (22, 14318997511108694893);
+    const TEMOIN: (u32, u64) = (23, 12611124197054287644);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -514,7 +514,7 @@ fn on_travaille_on_mange_on_s_equipe() {
     // Et l'on suppose des remises pleines : le reste est l'affaire de `on_coupe_une_route`.
     let l = b.lieu;
     b.w.lieux[l].matiere.reserves = [200; 5];
-    assert!(commander(&mut b, Usage::Taverne, "manger") && b.faim(moi) == 0);
+    assert!(commander(&mut b, Usage::Taverne, "manger") && b.faim(moi) == 0, "{} {:?} {:?}", b.faim(moi), b.comptoir, &b.journal[b.journal.len() - 12..]);
     assert!(commander(&mut b, Usage::Forge, "épée") && b.corps_de(moi).unwrap().arme == Arme::Epee);
     // Le fer s'achète à la forge, pièce par pièce.
     assert!(commander(&mut b, Usage::Forge, "une armure de fer"));
@@ -956,10 +956,15 @@ fn batisseur(b: &mut Bulle, t: u64) {
         return b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
     }
     if b.mon_hameau().is_none() {
-        if b.route.is_some() { return b.ordonner(Ordre::Batir); }
+        if let Some((_, vers)) = b.route {
+            // La place est prise : on va voir plus loin.
+            if !b.journal.iter().rev().take(3).any(|j| j.1.starts_with("Trop près")) { return b.ordonner(Ordre::Batir); }
+            let c = b.plan.sorties.iter().find(|s| s.0 == vers).unwrap_or(&b.plan.sorties[0]).1;
+            return b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
+        }
         // Une route où personne n'a encore planté de piquet.
         let libre = b.plan.sorties.iter().find(|s| b.w.lieux[s.0].hameau.is_none() && b.w.etape(b.lieu, s.0) == s.0);
-        let c = libre.unwrap_or(&b.plan.sorties[0]).1;
+        let c = libre.unwrap_or(&b.plan.sorties[(t / JOUR) as usize % b.plan.sorties.len()]).1;
         return b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
     }
     let chez = b.mon_hameau().unwrap();
@@ -1319,7 +1324,7 @@ fn du_grain_au_pire_moment() {
     b.w.payer(Bourse::Lieu(riche), Bourse::Lieu(l), 60);
     b.commerce.cargaison.insert(Denree::Grain, 4);
     while b.heure().0 != 9 { b.tic(); }
-    let (cher, aimes) = (b.cours(l, Denree::Grain), |b: &Bulle| b.w.par_lieu[l].iter().filter(|&&q| b.w.opinion(q, moi) > 10).count());
+    let (cher, aimes) = (b.cours(l, Denree::Grain), |b: &Bulle| b.w.par_lieu[l].iter().filter(|&&q| b.w.personnes[q].souvenirs.iter().any(|s| s.cible == moi && s.poids > 0)).count());
     let avant = aimes(&b);
     assert!(commander(&mut b, Usage::Atelier, "s'achète et se vend"));
     for mots in ["ce que tu portes", "vendre du grain", "vendre du grain", "vendre du grain"] {
@@ -2890,6 +2895,8 @@ fn l_ennemi_jure_revient() {
                 let mut b = Bulle::new(w, l);
                 let moi = b.moi;
                 b.w.personnes[moi].traits.armes = 95;
+                // De quoi rester debout quand le village s'en mêle.
+                b.corps.iter_mut().find(|c| c.qui == moi).unwrap().harnois = Harnois::plein(Armure::Mailles);
                 let mut vus = vec![];
                 for t in 0..JOUR * 12 {
                     if t % 40 == 0 && !captif(&mut b) && !b.a_terre(moi) && b.w.vivant(moi) {
@@ -3827,6 +3834,7 @@ fn on_se_fait_une_carte() {
             }
             b.tic();
         }
+        for x in b.journal.iter().filter(|x| x.1.contains("vient de toi")) { eprintln!("{}", x.1); }
         n[4] = b.journal.iter().filter(|x| x.1.contains("Tu corriges")).count();
         for (&l, r) in b.carte.iter().filter(|c| c.1.vu) { assert_eq!(b.w.erreur(l, r), 0, "graine {g}"); }
         let vus = b.carte.values().filter(|r| r.vu).count();
@@ -3915,7 +3923,7 @@ fn on_quitte_les_routes() {
 /// On coupe une route : ce qu'elle portait est à nous, et manque ailleurs. Une forge sans fer ne vend pas d'épée.
 #[test]
 fn on_coupe_une_route() {
-    let (mut pris, mut forges) = (0, 0);
+    let (mut pris, mut forges, mut manques) = (0, 0, 0);
     for g in 1..=6 {
         let mut b = Bulle::new(monde(g, 40), peuple(&monde(g, 40)));
         let (moi, l) = (b.moi, b.lieu);
@@ -3933,6 +3941,15 @@ fn on_coupe_une_route() {
         let v = b.w.lieux[l].voisins[0];
         b.w.barrage = Some(Barrage { par: moi, entre: (l.min(v), l.max(v)), evt: b.w.evts.len() - 1, jusque: b.w.date + 6, pris: [0; 5] });
         assert_eq!(b.w.route_coupee(l, v).map(|c| c.1), Some(0));
+        // Quand les remises sont vides, ce qui manque manque à cause du tronc. Une route après l'autre.
+        for z in b.w.lieux[l].voisins.clone() {
+            let mut w = monde(g, 40);
+            let tronc = w.evts.len() - 1;
+            w.barrage = Some(Barrage { par: w.vivants[0], entre: (l.min(z), l.max(z)), evt: tronc, jusque: w.date + 6, pris: [0; 5] });
+            for x in [l, z] { w.lieux[x].matiere.reserves = [0; 5]; }
+            w.avancer(5);
+            manques += w.evts.iter().filter(|e| e.titre.starts_with("Plus de ") && e.causes.contains(&tronc)).count();
+        }
         b.w.avancer(5);
         pris += b.w.barrage.as_ref().map_or(0, |k| k.pris.iter().sum::<i64>());
         b.w.avancer(3);
@@ -3960,8 +3977,8 @@ fn on_coupe_une_route() {
         b.w.barrage.as_mut().unwrap().pris = [0, 25, 0, 10, 0];
         if commander(&mut b, Usage::Camp, "prendre ce que vous avez arrêté") { assert_eq!((b.commerce.charge(), b.w.barrage.as_ref().unwrap().pris), (3, [0, 5, 0, 0, 0]), "graine {g}"); charges += 1; }
     }
-    eprintln!("{pris} dixièmes de ballot arrêtés, {forges} forges vues, {charges} fois chargés");
-    assert!(pris > 0 && forges >= 3 && charges >= 2);
+    eprintln!("{pris} dixièmes de ballot arrêtés, {forges} forges vues, {charges} fois chargés, {manques} pénuries");
+    assert!(pris > 0 && forges >= 3 && charges >= 2 && manques > 1, "{manques} pénuries");
 }
 
 /// Un seigneur change son pays : un champ de plus, des ronces en moins, des murs, un pont. On le voit sur le plan, et tout reste ouvert.
@@ -4273,4 +4290,45 @@ fn une_journee_de_travail_nourrit_et_loge() {
     commander(&mut b, Usage::Taverne, "rien de tel");
     let c = b.comptoir.clone().expect("la taverne");
     assert!(c.choix.iter().any(|x| x.mots.contains("dormir dans la paille") && x.prix == 0), "{:?}", c.choix);
+}
+
+/// On lit sur les visages, mais pas dans les têtes : la raison ne s'affiche que si l'on y était, ou si l'on s'est parlé. De retour, on voit ce qu'on a laissé.
+#[test]
+fn on_sait_pourquoi() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 30);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (moi, mut cible, mut n) = (b.moi, None, [0; 5]);
+        // Les uns frappent deux jours, les autres attendent qu'on les prenne pour juge. Puis la route, et le retour, encore et encore.
+        let juge = |b: &Bulle| b.w.evts.iter().rev().any(|e| e.titre.contains(" donne raison à ") && e.acteurs[0].1 == moi);
+        for t in 0..JOUR * 24 {
+            if let Some(i) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains("donner raison"))) { b.ordonner(Ordre::Choisir(i)); }
+            if t % 100 == 0 && b.w.vivant(moi) {
+                let ici = b.route.is_none() && b.lieu == l;
+                if b.tic < JOUR * 3 && ici && g % 2 == 0 { querelleur(&mut b, &mut cible); } else if b.tic < JOUR * 9 && ici && g % 2 == 1 && !juge(&b) { if b.exigence().is_some() { b.ordonner(Ordre::Payer); } } else if !captif(&mut b) && !b.a_terre(moi) && b.corps_de(moi).is_some_and(|c| c.chemin_vide() && !c.en_combat()) {
+                    if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+                    else if b.tic % JOUR > JOUR / 3 || !ici { let s = b.plan.sorties.iter().find(|s| s.0 == l).unwrap_or(&b.plan.sorties[0]).1; b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                }
+            }
+            b.tic();
+            if t % 500 == 0 {
+                for q in b.corps.iter().map(|c| c.qui).filter(|&q| q != moi).collect::<Vec<_>>() {
+                    let Some(r) = b.regard(q) else { continue };
+                    assert!(!r.contains('{') && !r.contains('<') && b.fiche(q).contains(&r), "graine {g} : {r}");
+                    let n_ = b.w.opinion(q, moi);
+                    assert_eq!(r.starts_with("T'en veut") || r.starts_with("Te hait"), n_ <= -25, "graine {g} : {r}, {n_}");
+                    if r.contains(" : ") { n[0] += 1; } else { n[1] += 1; }
+                }
+            }
+            n[2] += b.parole.as_ref().is_some_and(|p| p.1.contains("oublié") || p.1.contains("de loin") || p.1.contains("On n'est pas quittes") || p.1.contains("Tu oses")) as usize;
+        }
+        n[3] = b.journal.iter().filter(|x| x.1.starts_with("En ton absence")).count();
+        for x in b.journal.iter().filter(|x| x.1.contains("vient de toi")) { eprintln!("{}", x.1); }
+        n[4] = b.journal.iter().filter(|x| x.1.contains("la suite de ceci")).count();
+        n
+    })).collect();
+    let mut s = [0; 5];
+    for f in fils { let v = f.join().unwrap(); for i in 0..5 { s[i] += v[i]; } }
+    assert!(s[0] > 20 && s[1] > 20 && s[3] > 0 && s[4] > 0, "raisons sues, airs sans raison, rappels, absences, suites : {s:?}");
 }

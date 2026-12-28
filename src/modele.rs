@@ -217,7 +217,7 @@ impl Renom {
         }
     }
     /// L'effet de ce nom sur quelqu'un qui a ces traits : on juge selon ce qu'on est.
-    fn regard(self, t: &Traits) -> i32 {
+    pub(crate) fn regard(self, t: &Traits) -> i32 {
         match self {
             Renom::Juste => 8 + t.honneur / 8,
             Renom::Parjure => -10 - t.honneur / 5,
