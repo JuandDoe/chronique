@@ -202,7 +202,8 @@ fn on_batit_un_hameau() {
             // Un héritier trop jeune peut mourir avant ses dix-huit ans, et le hameau est alors perdu pour nous.
             let suite = heritier == Some(b.moi);
             assert!(suite || heritier.is_none_or(|q| !b.w.vivant(q)), "graine {g}");
-            assert_eq!(b.mon_hameau(), suite.then_some(h), "graine {g} : le hameau se transmet");
+            // L'héritier avait peut-être déjà le sien : c'est celui-ci qui doit avoir changé de mains.
+            assert_eq!(b.w.lieux[h].maitre() == Some(b.moi), suite, "graine {g} : le hameau se transmet");
             legs = suite as u32;
             for _ in 0..JOUR { b.tic(); }
         }
@@ -333,7 +334,7 @@ fn la_peste_se_voit_de_pres() {
 /// Un village se reçoit, s'achète ou se prend ; on y juge, on le presse, et un jour il se lève.
 #[test]
 fn on_devient_seigneur() {
-    let fils = ensemble(1..=32u64, |g| {
+    let fils = ensemble(1..=48u64, |g| {
         let w = monde(g, 40);
         let cour = g % 4 < 2;
         let l = if cour { (0..w.maisons.len()).filter(|&m| w.active(m) && w.decideur(m).is_some_and(|d| w.personnes[d].lieu == w.maisons[m].siege)).map(|m| w.maisons[m].siege).max_by_key(|&l| (w.terres(w.lieux[l].proprietaire).len(), l)).unwrap() }
@@ -386,8 +387,15 @@ fn on_devient_seigneur() {
                     accuse = true;
                     // Une fois sur deux, la maison renonce tout de suite : il ne reste que le village à craindre.
                     if g % 8 < 4 { b.w.lieux[l].tenure.as_mut().unwrap().repousses = 2; }
+                    // Et une fois sur quatre, on l'attend sans armes : le village est perdu.
+                    if g % 8 >= 6 { for q in b.bande.clone().into_iter().chain([moi]) { b.w.personnes[q].traits.armes = 1; if let Some(c) = b.corps.iter_mut().find(|c| c.qui == q) { (c.arme, c.harnois) = (Arme::Poings, Harnois::plein(Armure::Rien)); } } }
                     b.w.lieux[l].colere = 150;
                     let (date, e) = (b.w.date, b.w.evts.len() - 1);
+                    // Six d'entre eux ont du cran, et de quoi nous en vouloir.
+                    for q in b.w.par_lieu[l].clone().into_iter().filter(|q| *q != moi && !b.bande.contains(q) && (18..60).contains(&b.w.age(*q)) && b.w.personnes[*q].maison.is_none()).take(6).collect::<Vec<_>>() {
+                        b.w.personnes[q].traits.courage = 80;
+                        b.w.personnes[q].souvenirs.push(Souvenir { cible: moi, poids: -60, evt: e, date, herite_de: None, motif: "un village pris".into() });
+                    }
                     let v: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&p| p != moi && b.w.adulte(p) && b.w.personnes[p].maison.is_none() && !b.bande.contains(&p)).take(2).collect();
                     if v.len() == 2 && !b.w.audiences.iter().any(|a| a.accuse == v[0]) { b.w.audiences.push(Audience { accuse: v[0], plaignant: v[1], rumeur: None, severite: 6, pourquoi: "pour vol", evt: e, lieu: l, quand: date + 1, poids: 0, tus: vec![], appuis: vec![] }); }
                 }
@@ -602,7 +610,7 @@ fn on_entend_chanter_son_nom() {
         let faire = |b: &mut Bulle, geste: Ordre, mot: &str| { for t in 0..JOUR / 2 {
             if !b.w.vivant(moi) || b.captif.is_some() { return false; }
             if t % 30 == 0 && !b.a_terre(moi) { match b.comptoir.clone() {
-                Some(c) => { let x = c.choix.iter().position(|x| x.mots.contains(mot)); b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir)); if x.is_some() { return true; } }
+                Some(c) => { let x = c.choix.iter().position(|x| x.mots.contains(mot) && x.prix <= b.w.personnes[moi].or); b.ordonner(x.map_or(Ordre::Arreter, Ordre::Choisir)); if x.is_some() { return true; } }
                 None if b.menace().is_some() => b.ordonner(Ordre::Payer),
                 None => b.ordonner(geste),
             } }
@@ -886,7 +894,9 @@ fn on_fonde_sa_maison() {
                     (b.w.personnes[c].pere, b.w.personnes[c].mere) = if homme { (Some(moi), None) } else { (None, Some(moi)) };
                     b.w.personnes[c].famille = b.w.personnes[moi].famille;
                     b.w.affilier(c, Some(m));
-                    n[13] += (manoir(&mut b, &["chercher un parti"]) && b.w.personnes[c].conjoint.is_some()) as u32;
+                    // Un refus n'est pas la fin : on redemande, un autre jour.
+                    for _ in 0..8 { if b.w.personnes[c].conjoint.is_some() || !b.w.vivant(moi) || !b.w.vivant(c) { break; } manoir(&mut b, &["chercher un parti"]); if b.w.personnes[c].conjoint.is_none() { for _ in 0..JOUR { b.tic(); } } }
+                    n[13] += b.w.personnes[c].conjoint.is_some() as u32;
                     b.w.personnes[moi].naissance = date - 95 * 12;
                     for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
                     if b.w.vivant(moi) || !b.w.vivant(c) || !b.w.active(m) { continue; }

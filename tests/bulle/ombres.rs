@@ -100,8 +100,9 @@ fn on_passe_la_porte() {
         // Puis on sort : la pièce se referme derrière nous.
         let p = b.plan.batiments[v].porte;
         b.ordonner(Ordre::Aller(p.0 * CASE, p.1 * CASE));
-        for _ in 0..600 { b.tic(); }
-        assert!(b.pieces.is_empty());
+        // On a pu nous retenir au passage : on insiste.
+        for t in 0..6000 { if b.pieces.is_empty() { break; } if t % 300 == 299 { b.ordonner(Ordre::Arreter); b.ordonner(Ordre::Aller(p.0 * CASE, p.1 * CASE)); } b.tic(); }
+        assert!(b.pieces.is_empty(), "graine {g} : {:?}", b.journal.iter().rev().take(4).collect::<Vec<_>>());
         while b.heure().0 != 23 { b.tic(); }
         b.ordonner(Ordre::Entrer(m));
         for _ in 0..2500 {
@@ -256,7 +257,7 @@ fn on_passe_en_justice() {
 /// Changer de peau : le faux nom porte les crimes, les vengeurs se trompent, et quelqu'un finit par savoir.
 #[test]
 fn on_se_fait_passer_pour_un_autre() {
-    let fils = ensemble(1..=24, |g| {
+    let fils = ensemble(1..=36, |g| {
         let w = monde(g, 60);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);

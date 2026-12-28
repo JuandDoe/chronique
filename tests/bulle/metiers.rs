@@ -15,10 +15,11 @@ fn on_travaille_on_mange_on_s_equipe() {
         for _ in 0..5000 { b.tic(); }
         let (moi, total) = (b.moi, b.w.or_total());
         let gagne = b.w.personnes[moi].or;
+        let derange = b.journal.iter().any(|j| j.1.ends_with("vient vers toi.") || j.1.contains("s'en prend à"));
         // Un jour sans manger se sent, deux affaiblissent, quatre font tomber sans tuer.
         let (mut vus, mut tombe) = ([false; 3], false);
         for _ in 0..JOUR * 4 { b.tic(); if b.faim(moi) < 3 { vus[b.faim(moi) as usize] = true; } tombe |= b.a_terre(moi); }
-        (!b.journal.iter().any(|j| j.1.contains("rigand") || j.1.contains("te met à terre") || j.1.contains("neige") || j.1.contains("plus de quoi te payer"))).then_some((b, avant, gagne, total, vus, tombe))
+        (!derange && !b.journal.iter().any(|j| j.1.contains("rigand") || j.1.contains("te met à terre") || j.1.contains("neige") || j.1.contains("plus de quoi te payer"))).then_some((b, avant, gagne, total, vus, tombe))
     }).expect("des journées calmes");
     let moi = b.moi;
     assert!(gagne > avant, "dix heures de travail n'ont rien rapporté : {:?}", b.journal);
@@ -318,7 +319,7 @@ fn chacun_a_sa_tache() {
         let mut b = Bulle::new(w, l);
         let moi = b.moi;
         let mut n = [0u32; 10];
-        let mut fer = false;
+        let (mut fer, mut guet) = (false, false);
         // On nous connaît, ici : on ne refuse pas de nous suivre.
         for q in b.w.par_lieu[l].clone() { b.w.personnes[q].souvenirs.push(Souvenir { cible: moi, poids: 45, evt: 0, date: b.w.date, herite_de: None, motif: "un vieux service".into() }); }
         for t in 0..JOUR * 12 {
@@ -328,6 +329,8 @@ fn chacun_a_sa_tache() {
                 let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
                 if b.w.personnes[moi].or < 60 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 80); }
                 let jour = t / JOUR;
+                // Quelqu'un nous cherche, le jour où l'on a posté un guetteur.
+                if !guet && b.sentinelle().is_some() { guet = true; if let Some(q) = b.w.par_lieu[l].iter().copied().find(|&q| q != moi && b.w.adulte(q) && !b.bande.contains(&q) && !b.w.a_l_ecart(q)) { b.w.visites.push(Visite { qui: q, affaire: Affaire::Venger, evt: 0 }); } }
                 if let Some(c) = b.comptoir.clone() {
                     let sans = b.bande.iter().position(|q| c.titre == b.w.nom(*q));
                     let mut mots: Vec<&str> = vec!["acheter cette maison", "charger ce que"];
@@ -812,7 +815,7 @@ fn un_paquet_se_porte_ou_se_vole() {
                 if c.corps_de(m.vers).is_none() { continue; }
                 for t in 0..JOUR { if t % 400 == 0 && !c.missions.is_empty() { c.ordonner(Ordre::Parler(m.vers)); } c.tic(); if c.missions.is_empty() { break; } }
                 if !c.missions.is_empty() || !c.w.evts.last().unwrap().titre.starts_with("Un paquet ") { continue; }
-                assert!(c.w.personnes[moi].or > or && c.w.opinion(m.de, moi) > 0, "graine {g}");
+                assert!(c.w.personnes[moi].or > or && c.w.personnes[m.de].souvenirs.iter().any(|s| s.cible == moi && s.poids > 0), "graine {g}");
                 faits[0] += 1;
             }
         }

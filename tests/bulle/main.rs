@@ -10,7 +10,7 @@ mod metiers;
 mod ombres;
 mod parties;
 
-use commun::ensemble;
+use commun::{ailleurs, ensemble};
 use chronique::{bulle::{affaires::*, besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 use std::{collections::HashMap, sync::{Arc, LazyLock, Mutex, OnceLock}};
 
@@ -20,7 +20,7 @@ fn monde(graine: u64, annees: i32) -> Monde {
     static MONDES: LazyLock<Mutex<Mondes>> = LazyLock::new(Default::default);
     let ici = MONDES.lock().unwrap().entry((graine, annees)).or_default().clone();
     ici.get_or_init(|| {
-        let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
+        let mut w = sim::creer(Config { graine: graine + ailleurs(), annees: 200, population: 500 });
         w.avancer(annees * 12);
         w
     }).clone()

@@ -12,7 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 28;
+pub const REGLES: u32 = 29;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 

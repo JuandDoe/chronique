@@ -442,7 +442,7 @@ Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance
 
 ## Sauvegardes
 
-La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. L'écran de départ propose la dernière ; `F9` ouvre la liste sans quitter le jeu, et `F9` puis `Q` ramène à l'écran de départ.
+La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. L'écran de départ propose la dernière ; `F9` ouvre la liste sans quitter le jeu, et `F9` puis `F7` ramène à l'écran de départ.
 
 | Pour | Touche | Ou au lancement |
 |---|---|---|

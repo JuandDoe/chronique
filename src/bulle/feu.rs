@@ -77,11 +77,16 @@ impl Bulle {
     /// Ce que la chronique a décidé pour cette nuit, et que nous allons voir.
     pub(super) fn feux_de_la_nuit(&mut self) {
         for f in std::mem::take(&mut self.w.etincelles) {
+            // Celui qui devait venir avec une torche est mort dans la journée.
+            if f.par.is_some_and(|x| !self.w.vivant(x.0)) { continue; }
             if self.route.is_some() { self.w.feu_au_loin(f); continue; }
             let b = self.logis(f.chez);
             if self.captif.is_some() || self.bataille.is_some() || !self.inflammable(b) || !self.w.vivant(f.chez) { self.w.feu_au_loin(f); continue; }
             self.embraser(b, f.par, &f.causes);
         }
+        // Un feu qu'on n'a pas vu a pu prendre quelqu'un d'ici.
+        let w = &self.w;
+        self.corps.retain(|c| w.vivant(c.qui));
     }
 
     // ---------- Les flammes ----------
@@ -99,6 +104,8 @@ impl Bulle {
             let bras = self.a_la_chaine(b);
             let f = &mut self.brasiers[k];
             f.force = (f.force + souffle + f.force / 60 - bras).min(1000);
+            // Ce qui couve sous les seaux finit par s'éteindre : sinon, dix voisins et une braise se tiendraient tête pour toujours.
+            if bras > 0 && f.force < 100 { f.force -= 2; }
             f.mange += f.force.max(0) / 100;
             let (force, mange) = (f.force, f.mange);
             if avant < FOURNAISE && force >= FOURNAISE { self.noter("Le toit entier est pris. On sent la chaleur de l'autre bout de la place.".into()); }
