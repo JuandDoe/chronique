@@ -49,6 +49,7 @@ pub(crate) mod projets;
 pub(crate) mod reliques;
 mod proces;
 mod renom;
+pub(crate) mod rescapes;
 pub(crate) mod serments;
 mod ruines;
 pub mod sauvage;

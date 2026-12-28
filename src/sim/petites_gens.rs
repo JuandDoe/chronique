@@ -2,7 +2,7 @@
 //!
 //! Tout ce que le jeu permet au joueur, n'importe quel habitant peut le tenter ici.
 
-use super::*;
+use super::{rescapes::Peril, *};
 
 const CHAMP: i64 = 30;
 const JAMBE_DE_BOIS: i64 = 14;
@@ -132,6 +132,7 @@ impl Monde {
             if let Some(q) = brave.filter(|_| self.alea.pct(85)) { return self.repecher(q, d, l, &[e]); }
         }
         if n < 2 || eau {
+            if self.en_rechapper(d, l, Peril::Coups, &[e]) { return self.retenir(d, g, -60, e, "laissé pour mort".into()); }
             let temoins: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != g && q != d && self.disponible(q)).take(2).collect();
             let vu = self.alea.pct(70);
             return self.tuer_en_rixe(g, d, e, true, if vu { &temoins } else { &[] });

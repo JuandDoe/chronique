@@ -41,7 +41,8 @@ const ALLONGE: i32 = 150;
 /// Dépecer prend six secondes.
 const DEPECER: u64 = 6 * TICS_PAR_SECONDE;
 
-impl Bete { pub(super) fn court(&self) -> bool { !self.chemin.is_empty() } }
+impl Bete { pub(super) fn oublier(&mut self, p: Pid) { if self.contre == Some(p) { (self.contre, self.elan) = (None, None); } }
+    pub(super) fn court(&self) -> bool { !self.chemin.is_empty() } }
 
 impl Bulle {
     pub(super) fn bete(&self, id: usize) -> Option<usize> { self.betes.iter().position(|b| b.id == id) }

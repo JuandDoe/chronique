@@ -23,11 +23,11 @@ struct Bornes { morts: (usize, usize), a_terre: (usize, usize), premier_jour: us
 fn bornes(v: Vie) -> Bornes {
     match v {
         Vie::Paysan => Bornes { morts: (0, 10), a_terre: (0, 15), premier_jour: 5, affames: 5, paliers: None },
-        Vie::Curieux => Bornes { morts: (35, 75), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
+        Vie::Curieux => Bornes { morts: (20, 55), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
         // Dans un village où il y a du monde dehors, celui qui frappe trouve à qui parler.
         Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 70), premier_jour: 15, affames: 15, paliers: None },
-        Vie::Marcheur => Bornes { morts: (8, 45), a_terre: (25, 85), premier_jour: 30, affames: 10, paliers: None },
-        Vie::Voleur => Bornes { morts: (40, 85), a_terre: (75, 100), premier_jour: 85, affames: 10, paliers: None },
+        Vie::Marcheur => Bornes { morts: (2, 30), a_terre: (25, 85), premier_jour: 30, affames: 10, paliers: None },
+        Vie::Voleur => Bornes { morts: (20, 65), a_terre: (75, 100), premier_jour: 85, affames: 10, paliers: None },
         Vie::Meneur => Bornes { morts: (0, 20), a_terre: (50, 95), premier_jour: 20, affames: 20, paliers: None },
         // Qui travaille, mange et dort doit pouvoir s'acheter un couteau vers le cinquième jour, et viser une épée avant le vingtième.
         Vie::Sage => Bornes { morts: (0, 10), a_terre: (0, 25), premier_jour: 5, affames: 5, paliers: Some([(8, 25), (20, 60), (4, 12)]) },
@@ -52,7 +52,8 @@ const JAMAIS: [&str; 4] = ["Renaitre", "Incarner", "Attendre", "Tenir"];
 
 /// Ce qu'une partie laisse derrière elle.
 #[derive(Default)]
-struct Bilan { chute: Option<u64>, chutes: u32, par: BTreeMap<String, u32>, mort: Option<(u64, String)>, cachot: u64, or: Vec<i64>, arme: Option<u64>, faim: u64, impayes: u32, payes: u32, sollicite: u32, vues: BTreeMap<String, u32>, prises: BTreeMap<String, u32>, gestes: BTreeMap<&'static str, u32> }
+struct Bilan { rescape: bool, entier: bool, chute: Option<u64>, chutes: u32, par: BTreeMap<String, u32>, mort: Option<(u64, String)>, cachot: u64, or: Vec<i64>, arme: Option<u64>,
+    faim: u64, impayes: u32, payes: u32, sollicite: u32, vues: BTreeMap<String, u32>, prises: BTreeMap<String, u32>, gestes: BTreeMap<&'static str, u32> }
 
 /// Un hasard à part, pour ne rien prendre à celui du jeu.
 struct De(u64);
@@ -193,6 +194,8 @@ fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
         }
         b.tic();
     }
+    x.rescape = b.journal.iter().any(|l| l.1.starts_with("On t'a cru mort"));
+    x.entier = b.w.personnes[moi].membres.iter().all(|&m| m == Moignon::Entier);
     if std::env::var("JOURNAL").is_ok_and(|g| g == format!("{vie:?}{graine}")) { for (t, l) in &b.journal { eprintln!("{}j{:02}h {l}", t / JOUR, t % JOUR * 24 / JOUR); } for o in &b.ordres { eprintln!("{} {:?}", o.0 as f64 / JOUR as f64, o.1); } }
     for (_, l) in &b.journal { x.impayes += l.contains("n'a plus de quoi te payer") as u32; x.payes += l.starts_with("On te donne ") as u32; x.sollicite += l.ends_with(" vient vers toi.") as u32; }
     x
@@ -225,6 +228,7 @@ fn main() {
         }
         println!("  à terre : {} % le premier jour, {} % en tout, {:.1} chutes par partie", pour(&|b| b.chute.is_some_and(|t| t < JOUR)), pour(&|b| b.chute.is_some()), x.iter().map(|b| b.chutes as f64).sum::<f64>() / x.len() as f64);
         println!("  morts : {} %, vers le jour {:.0} ; armés : {} %, vers le jour {:.1}", pour(&|b| b.mort.is_some()), mediane(x.iter().filter_map(|b| b.mort.as_ref()).map(|m| jour(m.0)).collect()), pour(&|b| b.arme.is_some()), mediane(x.iter().filter_map(|b| b.arme).map(jour).collect()));
+        println!("  laissés pour morts, et revenus : {} % ; un membre en moins : {} %", pour(&|b| b.rescape), pour(&|b| !b.entier));
         let sollicite = (x.iter().map(|b| b.sollicite as f64).sum::<f64>() / (x.len() as u64 * jours) as f64 * 10.0) as usize;
         println!("  on vient lui parler : {:.1} fois par jour", sollicite as f64 / 10.0);
         if let Some(p) = l.paliers {

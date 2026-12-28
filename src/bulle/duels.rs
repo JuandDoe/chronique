@@ -107,6 +107,8 @@ impl Bulle {
             if b == moi {
                 let t = self.w.personnes[a].traits;
                 if t.compassion + t.honneur > 105 { return self.finir_le_duel(a, false); }
+                // Ni saint ni boucher : il te laisse la vie, et une marque, ou garde la main qui tenait l'arme.
+                if t.compassion + t.honneur > 55 { self.finir_le_duel(a, false); return self.payer_sa_defaite(a); }
                 return self.engager(i, moi, true);
             }
             let q = b;
@@ -122,6 +124,18 @@ impl Bulle {
         self.finir_le_duel(x, true);
         self.noter(if v == self.moi { format!("{} ne t'a pas laissé{} te relever. C'était dit.", self.w.nom(x), self.w.e(v)) } else { format!("{} est mort{}. C'était dit, et tous l'ont entendu.", self.w.nom(v), self.w.e(v)) });
         true
+    }
+
+    pub(super) fn duel_a_mort(&self) -> bool { self.duel.as_ref().is_some_and(|d| d.a_mort) }
+    /// Le sang a trop coulé pour un duel qui devait s'arrêter avant : on sépare tout le monde.
+    pub(super) fn arreter_le_duel(&mut self) { if let Some(d) = &self.duel { let q = d.lui; self.finir_le_duel(q, false); } }
+    fn payer_sa_defaite(&mut self, a: Pid) {
+        let (moi, e, nom) = (self.moi, self.w.evts.len() - 1, self.w.nom(a));
+        if self.w.laisser_une_marque(a, moi, e) { self.noter(format!("{nom} pose sa botte sur ton poignet. « Tu vivras. Mais tu ne lèveras plus rien contre moi. »")); }
+        else { self.noter(format!("{nom} te tourne le visage vers la foule, et y passe sa lame, sans se presser. « Pour qu'on sache. »")); }
+        let Monde { personnes, .. } = &self.w;
+        let (membres, balafres) = (personnes[moi].membres, personnes[moi].balafres);
+        if let Some(i) = self.indice(moi) { self.corps[i].sante = self.corps[i].sante.clone().selon(&membres, balafres); }
     }
 
     fn finir_le_duel(&mut self, g: Pid, mortel: bool) {

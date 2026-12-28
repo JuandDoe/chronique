@@ -452,7 +452,7 @@ fn on_vieillit_et_on_transmet() {
             n[4] = 1;
         }
         // Personne d'autre derrière nous : c'est l'élève qui continue.
-        if b.w.personnes[moi].conjoint.is_some() || !b.w.personnes[moi].enfants.is_empty() || !b.bande.is_empty() || !b.w.vivant(jeune) || b.w.a_l_ecart(jeune) { return n; }
+        if b.w.personnes[moi].conjoint.is_some() || !b.w.personnes[moi].enfants.is_empty() || !b.bande.is_empty() || !b.w.vivant(jeune) || b.w.a_l_ecart(jeune) || b.w.eleve_de(moi) != Some(jeune) || b.w.personnes[jeune].maison.is_some() { return n; }
         assert_eq!(b.heritier(), Some(jeune), "graine {g}");
         b.w.personnes[moi].naissance = date - 95 * 12;
         for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
@@ -682,6 +682,8 @@ fn on_vient_trouver_l_inconnu() {
             assert!(c.choix.len() >= 2 && !c.mots.contains('{') && !c.mots.contains('<'), "graine {g} : {}", c.mots);
             let k = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
             let (avant, or) = (b.w.evts.len(), b.w.or_total());
+            // On ne répond pas au milieu d'une bagarre.
+            if b.corps_de(moi).is_none_or(|c| c.en_combat() || c.occupe()) || b.a_terre(moi) { continue; }
             if let Some(i) = k("donner raison à") { b.ordonner(Ordre::Choisir(i)); n[0] += 1; assert!(b.w.evts[avant].titre.contains(" donne raison à ") && b.w.evts[avant].acteurs[0].1 == moi, "graine {g}"); }
             else if let Some(i) = k("porter un paquet") { b.ordonner(Ordre::Choisir(i)); n[1] += 1; assert!(b.missions.iter().any(|m| m.quoi == Demande::Paquet && m.somme > 0), "graine {g}"); }
             else if let Some(i) = k("jurer que ce") { b.ordonner(Ordre::Choisir(i)); n[2] += 1; }

@@ -2,6 +2,7 @@
 //! et l'on se réveille parfois. Tout est en nombres entiers, comme le reste de la bulle.
 
 use super::*;
+use crate::sim::rescapes::Peril;
 
 /// Une minute à terre, à peu près.
 const MINUTE: u64 = 60 * TICS_PAR_SECONDE;
@@ -119,6 +120,8 @@ impl Sante {
         for m in MEMBRES { let v = &mut self.vie[m as usize]; *v = (*v).max(self.max[m as usize] * 2 / 3); }
         (self.sang, self.saigne, self.sonne) = (self.sang.max(SANG * 4 / 5), 0, 0);
     }
+    /// Debout, mais tout juste.
+    pub(super) fn affaiblie(mut self) -> Sante { for m in MEMBRES { self.vie[m as usize] = self.max[m as usize] / 3; } self.sang = SANG * 3 / 5; self }
     pub(super) fn guerir(&mut self, n: i32) {
         for m in MEMBRES { self.vie[m as usize] = (self.vie[m as usize] + n).min(self.max[m as usize]); }
         if self.saigne == 0 { self.sang = (self.sang + 8 * n).min(SANG); }
@@ -174,7 +177,7 @@ pub(super) struct Combat {
     pub geste: u64,
     /// Le dernier à l'avoir blessé, et s'il a frappé quelqu'un à terre.
     pub(super) dernier: Option<Pid>,
-    acheve: bool,
+    pub(super) acheve: bool,
     lecons: i32,
 }
 
@@ -271,7 +274,10 @@ impl Bulle {
         }
         if self.tic.is_multiple_of(HEURE) { for i in 0..self.corps.len() { self.guerir(i); } }
         let morts: Vec<Pid> = self.corps.iter().filter(|c| c.sante.condamne()).map(|c| c.qui).collect();
-        for v in morts { self.trepasser(v); }
+        for v in morts {
+            if v == self.moi && self.en_rechapper(if self.indice(v).is_some_and(|i| self.corps[i].combat.mordu.is_some()) { Peril::Crocs } else { Peril::Coups }) { continue; }
+            self.trepasser(v);
+        }
         let t = self.tic;
         self.feux.retain(|f| t - f.0 < 2 * TICS_PAR_SECONDE);
         self.coups.retain(|c| t - c.tic < 2 * TICS_PAR_SECONDE);

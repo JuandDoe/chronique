@@ -57,6 +57,7 @@ mod route;
 mod ruines;
 pub mod sauvage;
 pub mod siege;
+mod rescapes;
 mod seigneurie;
 mod serments;
 pub mod taches;

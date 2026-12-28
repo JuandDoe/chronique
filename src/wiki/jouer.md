@@ -121,6 +121,10 @@ Ce que tu fais compte : un mage qui soigne ou qui brûle, un duel de trop, une c
 
 Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.
 
+La mort aussi rate son coup. Laissé pour mort, tu rouvres parfois les yeux chez quelqu'un qui t'a veillé un mois : sans ta bourse, avec une dette envers lui, un bras ou une jambe en moins, ou un compagnon qui n'a pas voulu voir ça deux fois. Tombé sur une route, on te porte au village le plus proche. Mais la chance s'use : chaque membre perdu, chaque balafre en enlève. Du bois ou du fer en rendent la moitié.
+
+Rien ne te rattrape là où tu as choisi de risquer ta vie : une bataille, un duel à mort, l'échafaud. En duel, tout de même, celui qui te tient à sa merci se contente parfois de ta main, ou de ton visage.
+
 ## Le procès
 
 Quand on t'accuse, on te convoque : un mois ou deux pour te présenter au manoir. D'ici là, trouve ceux qui parleront contre toi. On achète un silence, on fait peur, on demande à un ami de venir. Devant le juge, nie, avoue, paie, accuse quelqu'un d'autre, ou demande que le fer décide. Au bout, la porte, trois ans d'exil, ou une nuit au cachot avant l'échafaud. Si tu ne viens pas, on te juge sans toi, et ta tête a un prix. Du fond d'un cachot, tu peux aussi exiger d'être jugé.
