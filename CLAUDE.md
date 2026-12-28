@@ -105,7 +105,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/pieces.rs` | l'intérieur des bâtiments : murs, meubles, coffres, lits, cage |
 | `src/bulle/interieur.rs` | qui est dedans et ce qu'on en voit, les portes fermées, les coffres, les dormeurs, l'évasion |
 | `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
-| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
+| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `manette.rs` (la manette : elle appuie sur les touches du clavier, sans règle à elle), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
 | `jeu/CHARTE_GRAPHIQUE.md` | le style du rendu pixel : palette, proportions, lumière, interdits, marche à suivre |
 | `jeu/src/pixel/` | le rendu `--rendu pixel` : `mod.rs` (lumière, caméra, fumées), `decor.rs` (le lieu en volume), `gens.rs` (gens et bêtes), `effets.rs` (flèches, sang, feux, peste), `passages.rs` (bateau, attelage, siège, foire, draps, mine, verre), `glaise.rs` (la pâte à modeler), `matiere.wesl` (vent, eau, neige), `ecran.wesl` (contours, reflets, palette). Il double les silhouettes du rendu simple, qui reste la référence |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |

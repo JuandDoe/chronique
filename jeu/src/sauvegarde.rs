@@ -119,6 +119,9 @@ impl Coffre {
         match &self.partie { Some(p) if !self.auto => format!("\nSauvegarde auto coupée{}", if p.en_retard(b) { " — F5 : sauver" } else { "" }), _ => String::new() }
     }
 
+    /// Combien de chiffres répondent dans le menu, et si ce sont des vies plutôt que des parties.
+    pub fn nombre(&self) -> (usize, bool) { if self.vies.is_empty() { (self.choix.len(), false) } else { (self.vies.len(), true) } }
+
     fn ecrire_menu(&mut self) {
         let v = parties(&self.dossier);
         let ici = self.partie.as_ref().map(|p| p.chemin.clone());
