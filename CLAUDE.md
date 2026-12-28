@@ -114,7 +114,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/vivant.rs` | le mode vivant : tenir le dossier à jour, reprendre |
 | `src/observatoire.rs`, `.html` | la carte : `.rs` note ce qui change chaque mois, `.html` l'affiche, en direct ou dans un fichier |
 | `src/serveur.rs` | le serveur local de la carte en direct ; `Jeu`, dans `main.rs`, lui répond |
-| `src/terminal.rs` | couleurs, cadres, filets et repli du texte dans le terminal, avec `NO_COLOR` et `TERM=dumb` respectés ; rien que la bibliothèque standard |
+| `src/terminal.rs` | couleurs, cadres, graphiques et repli du texte dans le terminal. `Niveau` et `Signes` disent ce qu'il sait montrer : tout ornement a sa version pauvre ; rien que la bibliothèque standard |
 | `src/base.rs` | l'export SQLite |
 | `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Avec `verifier`, échoue si une façon de vivre sort de ses `BORNES` ou si un ordre n'est essayé par aucun robot |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |

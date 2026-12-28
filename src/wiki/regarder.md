@@ -66,14 +66,19 @@ WHERE p.mort IS NULL AND s.poids < -60 ORDER BY s.poids;
 
 ## Dans le terminal
 
-Quand tu lances une histoire ou que tu la regardes en direct, le texte s'habille selon le terminal : couleurs, cadres, filets, récits repliés à la largeur de la fenêtre. Les gens sont en gras, les lieux en vert, les maisons en bleu, et la couleur d'une marque dit le genre de l'événement.
+Quand tu lances une histoire ou que tu la regardes en direct, le texte s'habille selon le terminal : couleurs, cadres, graphiques, récits repliés à la largeur de la fenêtre. Les gens sont en gras, les lieux en vert, les maisons en bleu. À la fin d'une histoire, un bilan montre ce qui s'est passé au fil des ans et qui tient le pays. Une histoire longue montre une barre qui avance, puis s'efface.
+
+Chaque événement porte le signe et la couleur de sa famille : ▲ le sang, ■ le pouvoir, ● la vie, ◆ le cœur et la magie, † le deuil, ○ le reste.
 
 Rien ne casse quand le terminal ne suit pas :
 
+- les couleurs suivent ce que le terminal annonce : 16 millions, 256, 16 ou aucune. Nos nuances se lisent sur fond clair comme sur fond sombre ;
+- dans la console de Linux, les signes rares cèdent la place à des signes simples ; avec une langue réglée sans UTF-8 (`LC_ALL=C`), tous les ornements sont en ASCII ;
+- `chronique … | head` s'arrête sans erreur ;
 - si la sortie est redirigée ou capturée, tout reste en texte simple, sans code d'échappement ;
 - `NO_COLOR=1` ou `CLICOLOR=0` enlève les couleurs (les cadres restent) ;
 - `TERM=dumb` enlève couleurs et ornements ;
-- `CLICOLOR_FORCE=1` force couleurs et ornements même vers un fichier ou un pager, par exemple `CLICOLOR_FORCE=1 cargo run --release -- --graine 10 --annees 20 --population 100 --sans-fichiers --recits 3 | less -R`.
+- `CLICOLOR_FORCE=1` force couleurs et ornements même vers un fichier ou un pager, `FORCE_COLOR=1`, `2` ou `3` choisit 16, 256 ou 16 millions de couleurs. Par exemple `CLICOLOR_FORCE=1 cargo run --release -- --graine 10 --annees 20 --population 100 --sans-fichiers --recits 3 | less -R`.
 
 Tout est fait avec la bibliothèque standard de Rust, sans dépendance supplémentaire. Sur Windows, le mode ANSI du terminal est activé s'il le permet ; sinon le texte reste simple.
 
