@@ -134,7 +134,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (23, 12611124197054287644);
+    const TEMOIN: (u32, u64) = (24, 2910946720776681214);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -216,7 +216,7 @@ fn on_sait_pourquoi() {
         let w = monde(g, 30);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
-        let (moi, mut cible, mut n) = (b.moi, None, [0; 5]);
+        let (moi, mut cible, mut n, mut suite) = (b.moi, None, [0; 5], false);
         // Les uns frappent deux jours, les autres attendent qu'on les prenne pour juge. Puis la route, et le retour, encore et encore.
         let juge = |b: &Bulle| b.w.evts.iter().rev().any(|e| e.titre.contains(" donne raison à ") && e.acteurs[0].1 == moi);
         for t in 0..JOUR * 24 {
@@ -229,6 +229,13 @@ fn on_sait_pourquoi() {
                 }
             }
             b.tic();
+            // Pendant qu'on est loin, quelque chose arrive au village à cause de nous.
+            if !suite && b.route.is_some() {
+                if let Some(c) = b.w.evts.iter().rposition(|e| e.acteurs.contains(&(Role::Acteur, moi))) {
+                    b.w.evts.push(Evenement { date: b.w.date, genre: Genre::Affront, lieu: l, titre: "On en parle encore".into(), texte: "Cela arrive.".into(), acteurs: vec![], maisons: Default::default(), causes: vec![c], poids: 60 });
+                    suite = true;
+                }
+            }
             if t % 500 == 0 {
                 for q in b.corps.iter().map(|c| c.qui).filter(|&q| q != moi).collect::<Vec<_>>() {
                     let Some(r) = b.regard(q) else { continue };
