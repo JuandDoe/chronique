@@ -251,6 +251,15 @@ pub enum Dessein {
     Batir(Lid, usize),
 }
 
+/// Un but qu'on se donne soi-même.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Envie { Or(i64), Champs, Hameau, Fief, Maison, Nom, Metier(Savoir), Pays,
+    /// Le mort, et celui qu'on tient pour coupable.
+    Venger(Pid, Pid) }
+/// Un but dit tout haut. `vus` : les villages où l'on est passé depuis.
+#[derive(Clone, Debug)]
+pub struct Jure { pub qui: Pid, pub quoi: Envie, pub evt: Eid, pub debut: Date, pub vus: Vec<Lid> }
+
 /// Un projet en cours. Il finit après trois étapes, trois échecs, ou quand son but disparaît.
 #[derive(Clone)]
 pub struct Projet {
@@ -609,7 +618,7 @@ pub struct Personne {
     pub balafres: [bool; 2],
     /// Les champs à son nom, et l'or enterré que personne d'autre ne connaît.
     pub terres: i64,
-    pub cache: i64,
+    cache: i64,
     pub mule: bool,
     pub manteau: bool,
     pub jet: Jet,
@@ -623,7 +632,7 @@ pub struct Personne {
     pub raison: i32,
     /// Années de vie brûlées par la magie.
     pub usure: i32,
-    pub or: i64,
+    or: i64,
     pub souvenirs: Vec<Souvenir>,
     pub croyances: BTreeMap<Cid, Croyance>,
     pub but: But,
@@ -640,6 +649,23 @@ pub struct Personne {
     pub recents: Vec<(Cid, Date)>,
     /// Chez qui l'on grandit en gage de paix.
     pub otage: Option<(Mid, Eid)>,
+}
+
+impl Personne {
+    pub(crate) fn nouvelle(prenom: String, famille: Fid, sexe: Sexe, naissance: Date, lieu: Lid, traits: Traits) -> Personne {
+        Personne {
+            prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
+            evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
+            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, jet: Jet::Rien, serment: None, venu: None,
+            genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
+            croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
+            derniere_action: 0, recents: vec![], otage: None,
+        }
+    }
+    /// Ce qu'il a sur lui. Pour le changer : `Monde::payer`.
+    pub fn or(&self) -> i64 { self.or }
+    /// Ce qu'il a enterré.
+    pub fn cache(&self) -> i64 { self.cache }
 }
 
 /// Les gens du commun qui portent le même nom.
@@ -668,12 +694,23 @@ pub struct Maison {
     pub taux: Option<i32>,
     pub chef: Option<Pid>,
     pub regent: Option<Pid>,
-    pub or: i64,
+    or: i64,
     pub fondee: Date,
     pub eteinte: Option<Date>,
     pub chefs: Vec<(Pid, Date)>,
     pub evts: Vec<Eid>,
     pub lasse_jusqua: Date,
+}
+
+impl Maison {
+    pub(crate) fn neuve(famille: Fid, siege: Lid, devise: &str, blason: Blason, fondee: Date) -> Maison {
+        Maison {
+            famille, siege, devise: devise.into(), blason, taux: None, chef: None, regent: None, or: 0,
+            fondee, eteinte: None, chefs: vec![], evts: vec![], lasse_jusqua: 0,
+        }
+    }
+    /// Son trésor. Pour le changer : `Monde::payer`.
+    pub fn or(&self) -> i64 { self.or }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -723,7 +760,7 @@ pub struct Lieu {
     pub moeurs: [Pli; 5],
     /// Ce qui court dans les bois alentour, sur cent.
     pub gibier: i32,
-    pub or: i64,
+    or: i64,
     pub mine: bool,
     pub colere: i32,
     pub malheur: Option<Eid>,
@@ -734,6 +771,17 @@ pub struct Lieu {
     pub hameau: Option<Hameau>,
     /// Celui qui la tient. Un hameau en a toujours un, un village rarement.
     pub tenure: Option<Tenure>,
+}
+
+impl Lieu {
+    pub(crate) fn neuf(nom: String, terrain: Terrain, (x, y): (i32, i32), fertilite: i32, peuple: i64, grenier: i64) -> Lieu {
+        Lieu {
+            nom, terrain, x, y, voisins: vec![], proprietaire: 0, fertilite, fertilite_base: fertilite, peuple, grenier, gibier: 40, or: 0,
+            mine: false, colere: 0, malheur: None, neige: None, matiere: Remise::neuve(peuple), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None, visage: Visage::default(),
+        }
+    }
+    /// L'or du village. Pour le changer : `Monde::payer`.
+    pub fn or(&self) -> i64 { self.or }
 }
 /// Les réserves d'un lieu, en dixièmes de ballot, rangées par denrée. Le grain n'y est pas : il est au grenier.
 #[derive(Clone, Debug)]
@@ -1054,6 +1102,8 @@ pub struct Monde {
     pub promesses: Vec<Promesse>,
     /// Les projets en cours, un par personne au plus.
     pub projets: Vec<Projet>,
+    /// Ce que chacun s'est juré, un serment par personne au plus. Ceux des morts attendent là qu'on les reprenne.
+    pub jures: Vec<Jure>,
     pub guerres: Vec<Guerre>,
     pub trone: Mid,
     pub audiences: Vec<Audience>,
@@ -1221,6 +1271,18 @@ impl Monde {
             Bourse::Cache(p) => self.personnes[p].cache += n,
         }
     }
+    /// Le trésor de départ, compté dans `or_initial`. Une fois le premier mois passé, plus personne ne reçoit rien d'en haut.
+    pub(crate) fn doter(&mut self, a: Bourse, n: i64) {
+        assert!(self.joues == 0 && n >= 0, "l'or ne naît plus que dans les mines");
+        self.crediter(a, n);
+        self.or_initial += n;
+    }
+    /// Ce qu'une mine remonte : la seule monnaie nouvelle.
+    pub(crate) fn frapper(&mut self, l: Lid, n: i64) {
+        assert!(self.lieux[l].mine && n >= 0, "on ne frappe l'or que dans une mine");
+        self.crediter(Bourse::Lieu(l), n);
+        self.or_frappe += n;
+    }
     /// Tout l'or du jeu passe par ici : rien ne se crée, rien ne se perd.
     pub fn payer(&mut self, de: Bourse, a: Bourse, montant: i64) -> i64 {
         let n = montant.min(self.solde(de)).max(0);
@@ -1369,3 +1431,6 @@ pub fn de(nom: &str) -> String {
         _ => format!("de {nom}"),
     }
 }
+
+#[cfg(kani)]
+mod preuves;

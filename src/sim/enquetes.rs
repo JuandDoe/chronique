@@ -242,7 +242,7 @@ impl Monde {
         let c = self.idx_rumeurs[&Sujet::Meurtre { tueur: y, victime: v }];
         self.apprendre(k, c, Some(j));
         self.retenir(k, j, 38, e, format!("un nom pour la mort {}", dp(v)));
-        let n = self.payer(Bourse::Personne(k), Bourse::Personne(j), (self.personnes[k].or / 3).min(15));
+        let n = self.payer(Bourse::Personne(k), Bourse::Personne(j), (self.personnes[k].or() / 3).min(15));
         if self.personnes[k].traits.honneur > 40 && self.adulte(y) && !self.joue(y) { self.proces(k, y, c, vec![e]); }
         (e, n)
     }

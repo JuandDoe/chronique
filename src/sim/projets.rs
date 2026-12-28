@@ -77,7 +77,7 @@ impl Monde {
                 && self.promis(x).is_none() && !self.deja_tente(p, Dessein::HautSiege(x)) && self.parti_royal(x).is_some());
             if let Some(x) = x { let q = self.parti_royal(x); self.lancer(p, Dessein::HautSiege(x), q, "projet_haut", vec![]); return; }
         }
-        if self.maisons[m].or >= 120 && t.compassion + t.piete > 95 && self.alea.pct(12) {
+        if self.maisons[m].or() >= 120 && t.compassion + t.piete > 95 && self.alea.pct(12) {
             let l = *self.alea.choix(&self.terres(m));
             let i = self.alea.entre(0, OUVRAGES.len() as i64 - 1) as usize;
             // Un pont, il faut de l'eau dessous.
@@ -288,7 +288,7 @@ impl Monde {
                 self.accorder_titre(k);
             }
             1 => {
-                let or = (self.maisons[m].or / 6).min(30);
+                let or = (self.maisons[m].or() / 6).min(30);
                 self.payer(Bourse::Maison(m), Bourse::Lieu(l), or);
                 let ok = self.reussir(p, 45 + self.lieux[l].colere / 4);
                 if ok { self.lieux[l].colere += 20; }
@@ -300,8 +300,8 @@ impl Monde {
                     return;
                 }
                 let t = self.personnes[p].traits;
-                if self.maisons[m].or >= 80 && self.opinion(dn, p) > -25 && self.alea.pct(45) {
-                    let prix = (self.maisons[m].or / 2).min(150);
+                if self.maisons[m].or() >= 80 && self.opinion(dn, p) > -25 && self.alea.pct(45) {
+                    let prix = (self.maisons[m].or() / 2).min(150);
                     self.payer(Bourse::Maison(m), Bourse::Maison(n), prix);
                     k.etape += 1;
                     let e = self.raconter(k, "terre_rachat", format!("{} rachète {}", tp(p), tl(l)), 34, vec![]);
@@ -310,7 +310,7 @@ impl Monde {
                     return;
                 }
                 let libres = [m, n].iter().all(|&x| !self.en_guerre(x) && self.maisons[x].lasse_jusqua <= self.date) && self.pacte(m, n).is_none();
-                if libres && t.ambition + t.courage > 95 && self.maisons[m].or >= 40 && self.force(m) * 10 > self.force(n) * 8 && self.alea.pct(50) {
+                if libres && t.ambition + t.courage > 95 && self.maisons[m].or() >= 40 && self.force(m) * 10 > self.force(n) * 8 && self.alea.pct(50) {
                     let raison = self.dire("terre_guerre", Scene { a: Some(p), l: Some(l), ..Default::default() });
                     self.declarer(m, n, p, Enjeu::Terre(l), vec![k.evt], raison);
                     k.evt = self.guerres.last().unwrap().evt;
@@ -344,7 +344,7 @@ impl Monde {
         let Some(q) = k.cible else { return self.pas(k, false, "haut_personne", "ne trouve personne à marier au Haut-Siège") };
         match k.etape {
             0 => {
-                let or = self.maisons[m].or / 6;
+                let or = self.maisons[m].or() / 6;
                 self.payer(Bourse::Maison(m), Bourse::Maison(self.trone), or);
                 let ok = self.reussir(p, 55 + (self.opinion(roi, p) / 4).clamp(-30, 25));
                 self.pas(k, ok, if ok { "haut_faveur" } else { "haut_faveur_non" }, if ok { "gagne une oreille au Haut-Siège" } else { "attend dans l'antichambre" });
@@ -452,7 +452,7 @@ impl Monde {
 
     fn pour_batir(&mut self, k: &mut Projet, l: Lid, i: usize) {
         let (p, m) = (k.qui, k.maison.unwrap());
-        let prix = (self.maisons[m].or / 5).min(50);
+        let prix = (self.maisons[m].or() / 5).min(50);
         let base = if self.en_guerre(m) { 25 } else { 65 };
         let ok = prix >= 6 && self.reussir(p, base);
         if ok { self.payer(Bourse::Maison(m), Bourse::Lieu(l), prix); }

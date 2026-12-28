@@ -19,7 +19,11 @@ impl Monde {
     /// p change de peau. Ceux qui le regardent faire savent.
     pub(crate) fn se_masquer(&mut self, p: Pid, tenue: Tenue, temoins: &[Pid], causes: &[Eid]) -> Eid {
         let l = self.personnes[p].lieu;
-        let nom = format!("{} {}", self.alea.choix(if self.femme(p) { noms::FEMMES } else { noms::HOMMES }), self.alea.choix(noms::FAMILLES));
+        // Un faux nom qui serait le vrai ne cacherait pas grand-chose.
+        let nom = loop {
+            let n = format!("{} {}", self.alea.choix(if self.femme(p) { noms::FEMMES } else { noms::HOMMES }), self.alea.choix(noms::FAMILLES));
+            if n != self.nom(p) { break n; }
+        };
         let (cle, titre) = match tenue { Tenue::Pelerin => ("masque_pelerin", format!("{} devient {nom}", tp(p))), Tenue::Couleurs(m) => ("masque_couleurs", format!("{} prend les couleurs des {}", tp(p), tm(m))) };
         let mots = [("nom", nom.clone()), ("m", if let Tenue::Couleurs(m) = tenue { tm(m) } else { String::new() })];
         let t = self.dire(cle, Scene { a: Some(p), l: Some(l), mots: &mots, ..Default::default() });
@@ -100,7 +104,7 @@ impl Monde {
         let l = q.lieu;
         let v: Vec<Lid> = (0..self.lieux.len()).filter(|&x| x != l && self.lieux[x].hameau.is_none() && !self.lieux[l].voisins.contains(&x)).collect();
         let Some(&vers) = (!v.is_empty()).then(|| self.alea.choix(&v)) else { return false };
-        let n = self.personnes[p].or.min(HABIT);
+        let n = self.personnes[p].or().min(HABIT);
         self.payer(Bourse::Personne(p), Bourse::Lieu(l), n);
         self.se_masquer(p, Tenue::Pelerin, &[], &[cause]);
         self.placer(p, vers);

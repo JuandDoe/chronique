@@ -143,7 +143,7 @@ impl Monde {
         let Some(h) = self.prefere(p) else { return };
         let v: Vec<Pid> = self.personnes[p].enfants.iter().copied().filter(|&c| c != h && self.vivant(c) && self.personnes[c].maison.is_none()).collect();
         let n = v.len() as i64 + 1;
-        let (or, terres) = (self.personnes[p].or / n, self.personnes[p].terres / n);
+        let (or, terres) = (self.personnes[p].or() / n, self.personnes[p].terres / n);
         if v.is_empty() || or == 0 && self.personnes[p].terres == 0 { return; }
         for &c in &v {
             self.payer(Bourse::Personne(p), Bourse::Personne(c), or);

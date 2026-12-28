@@ -57,7 +57,9 @@ mod route;
 mod ruines;
 pub mod sauvage;
 pub mod siege;
+mod rescapes;
 mod seigneurie;
+mod serments;
 pub mod taches;
 pub mod tir;
 mod regards;
@@ -159,6 +161,8 @@ pub enum Ordre {
     Troquer(Denree, bool),
     /// Changer d'habit et de nom, ou reprendre les siens.
     SeVetir,
+    /// Se demander ce qu'on veut, et le jurer.
+    Jurer,
     /// Vrai : que tous les nôtres restent où ils sont. Faux : qu'ils nous suivent.
     Tenir(bool),
     /// Crier un ordre aux siens, ou à la ligne qu'on mène : voir lesquels. Contre quelqu'un, s'il est montré.
@@ -174,10 +178,14 @@ pub enum Ordre {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Cible { Batiment(usize), Feu(usize), Champ(usize), Chantier(usize), Place, Sortie(usize) }
+enum Cible { Batiment(usize), Feu(usize), Champ(usize), Chantier(usize), Place, Sortie(usize), Puits,
+    /// Devant une porte, à portée de voix.
+    Seuil(usize) }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Fait { Dort, Travaille, Mange, Boit, Prie, Flane, Joue, Garde, Part, Attend, SeBat, Fuit, SeRemet, Suit, Vient, Seaux }
+pub enum Fait { Dort, Travaille, Mange, Boit, Prie, Flane, Joue, Garde, Part, Attend, SeBat, Fuit, SeRemet, Suit, Vient, Seaux,
+    /// Au puits, un seau à la main.
+    Puise }
 
 /// Un vrai habitant, présent ici en chair et en os.
 #[derive(Clone, Debug)]
@@ -240,6 +248,8 @@ pub struct Bulle {
     seaux: Option<usize>,
     /// La dernière fois qu'on s'est agenouillé sur une tombe, et ceux à qui l'on a parlé de sa foi.
     dernier_voeu: Option<Date>,
+    /// Le dernier mois où le prêtre a plaidé pour nous sans être payé.
+    supplie: Option<Date>,
     preches: Vec<(Pid, Date)>,
     pub depouilles: Vec<Depouille>,
     /// Là où l'on a trouvé des morts que personne n'explique.
@@ -436,6 +446,7 @@ impl Bulle {
             brasiers: vec![],
             seaux: None,
             dernier_voeu: None,
+            supplie: None,
             preches: vec![],
             depouilles: vec![],
             traces: vec![],
@@ -540,12 +551,12 @@ impl Bulle {
         let moi = self.moi;
         self.vies.push(Vie { qui: moi, debut: self.w.date });
         let (i, bout) = (self.indice(moi).unwrap(), self.plan.sorties[moi % self.plan.sorties.len()].1);
-        let c = (bout.0 + (CENTRE.0 - bout.0) * 3 / 5, bout.1 + (CENTRE.1 - bout.1) * 3 / 5);
+        let c = (bout.0 + (CENTRE.0 - bout.0) * 4 / 5, bout.1 + (CENTRE.1 - bout.1) * 4 / 5);
         (self.corps[i].x, self.corps[i].y) = Self::repere(moi, c);
         if !inconnu { return; }
         self.corps[i].arme = Arme::Poings;
         self.tout_laisser();
-        let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
+        let bourse = match self.w.personnes[moi].or() { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
         let t = Plume::new(&self.w).texte(&format!("Tu arrives {} {bourse}. Personne ne te connaît.", crate::sim::al(self.lieu)), false);
         self.noter(t);
     }
@@ -610,9 +621,10 @@ impl Bulle {
         if let Ordre::Choisir(n) = o { return self.choisir(n); }
         if let Ordre::Invoquer(q) = o { return self.invoquer(q); }
         // On parle toujours soi-même.
-        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Detrousser(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Ouvrir(_) | Ordre::Travailler | Ordre::Batir) { self.moi } else { self.mene };
+        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Detrousser(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Ouvrir(_) | Ordre::Travailler | Ordre::Batir | Ordre::Jurer) { self.moi } else { self.mene };
         if o == Ordre::Monter { return self.monter(); }
         if o == Ordre::SeVetir { return self.changer_d_habit(); }
+        if o == Ordre::Jurer { return self.penser_a_la_suite(); }
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if self.jouer_de_la_main(i, o) { return; }
         if let Ordre::AuDos(d) = o { self.au_dos.retain(|&q| q != qui); if d { self.au_dos.push(qui); } self.corps[i].combat.vise = None; return; }
@@ -658,7 +670,7 @@ impl Bulle {
         self.devant_le_coffre();
         self.mener_la_mule();
         self.suer();
-        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.etre_reconnu_en_exil(); self.etre_devisage(); self.avoir_froid(); self.avoir_la_fievre(); self.tenir_la_corde(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
+        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.etre_reconnu_en_exil(); self.etre_devisage(); self.avoir_froid(); self.avoir_la_fievre(); self.tenir_la_corde(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); self.tenir_ce_qu_on_a_jure(); }
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1 && !self.guide(self.corps[i].qui))).map(|i| self.corps[i].qui).collect();
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }
@@ -797,11 +809,14 @@ impl Bulle {
                 _ => {}
             }
         }
+        // Les tout-petits prennent l'air devant la porte, quand il fait doux.
+        if (2..5).contains(&age) && (9 * 60..17 * 60).contains(&m) && self.fait_bon() && !self.peste() { return (Cible::Seuil(self.logis(p)), Fait::Joue); }
         if age < 5 || !(6 * 60..22 * 60).contains(&m) { return (logis, Fait::Dort); }
         if age < 13 { return if m < 18 * 60 { (Cible::Place, Fait::Joue) } else { (logis, Fait::Mange) }; }
         // Quand la peste est là, la moitié des portes ne s'ouvrent plus.
         if self.peste() && ((p as u64 + jour).is_multiple_of(2) || m >= 1080) && !matches!(q.metier, Metier::Pretre) { return (logis, Fait::Mange); }
         if (420..1080).contains(&m) && self.w.passeurs.contains(&p) { if let Some(b) = self.plan.premier(Usage::Port) { return (Cible::Batiment(b), Fait::Travaille); } }
+        if let Some(x) = self.corvee(p, jour, m) { return x; }
         match m {
             ..420 => (Cible::Place, Fait::Flane),
             720..810 => if soir < 50 { (Cible::Place, Fait::Flane) } else { (logis, Fait::Mange) },
@@ -819,6 +834,24 @@ impl Bulle {
             },
             _ => match soir { 0..45 => (chez(Usage::Taverne), Fait::Boit), 45..65 => (Cible::Place, Fait::Flane), _ => (logis, Fait::Mange) },
         }
+    }
+
+    /// Ni pluie, ni neige, ni gel : on sort sa chaise.
+    fn fait_bon(&self) -> bool { self.ciel() == Ciel::Clair && !self.enneige() }
+
+    /// Un matin sur trois, chacun apporte sur la place ce qu'il a de trop.
+    pub fn jour_de_marche(&self) -> bool { self.route.is_none() && (self.tic / JOUR + self.lieu as u64).is_multiple_of(3) && !self.desert() && !self.peste() && !self.assiege() && self.ciel() != Ciel::Tempete }
+
+    /// Ce qui fait sortir de chez soi ou quitter l'ouvrage une heure ou deux : l'eau, le bois, le linge, le marché.
+    fn corvee(&self, p: Pid, jour: u64, m: i64) -> Option<(Cible, Fait)> {
+        let metier = self.w.personnes[p].metier;
+        if !(7 * 60..18 * 60).contains(&m) || !matches!(metier, Metier::Paysan | Metier::Artisan | Metier::Marchand) { return None; }
+        if self.jour_de_marche() && (8 * 60..13 * 60).contains(&m) && !(p as u64 + jour / 3).is_multiple_of(3) { return Some((Cible::Place, Fait::Travaille)); }
+        // L'heure tirée d'avance : la même pour tout le monde, à la même date.
+        let h = (p as u64 * 41 + jour * 23 + m as u64 / 60 * 37) % 100;
+        let dehors = if self.fait_bon() { 34 } else { 24 };
+        let vieux = if self.w.age(p) >= 60 { 25 } else { 0 };
+        if h < 14 { Some((Cible::Puits, Fait::Puise)) } else if h < dehors + vieux { Some((Cible::Seuil(self.logis(p)), Fait::Travaille)) } else if h < 40 + vieux && self.fait_bon() { Some((Cible::Place, Fait::Flane)) } else { None }
     }
 
     fn occuper(&mut self, i: usize) {
@@ -849,7 +882,10 @@ impl Bulle {
             Cible::Sortie(s) if self.corps[i].fait == Fait::Garde => { let b = self.plan.sorties[s].1; let c = (CENTRE.0 + (b.0 - CENTRE.0) * 2 / 3, CENTRE.1 + (b.1 - CENTRE.1) * 2 / 3); self.plan.praticable((c.0 + self.alea.i32(-2, 2), c.1 + self.alea.i32(-2, 2))).unwrap_or(CENTRE) }
             Cible::Sortie(s) => self.plan.sorties[s].1,
             Cible::Feu(b) => self.autour_du_feu(b),
-            Cible::Place => self.au_hasard(self.plan.place),
+            Cible::Place => self.parmi_les_autres(i),
+            // Autour de la margelle.
+            Cible::Puits => self.au_hasard(Zone { x: CENTRE.0 - 2, y: CENTRE.1 - 2, l: 5, h: 5 }),
+            Cible::Seuil(b) => self.devant_la_porte(b),
             Cible::Champ(k) => self.au_hasard(self.plan.champs[k]),
             Cible::Chantier(k) => self.au_hasard(self.plan.chantiers[k].1),
         };
@@ -859,6 +895,22 @@ impl Bulle {
     fn au_hasard(&mut self, z: Zone) -> Case {
         let c = (z.x + self.alea.i32(0, z.l - 1), z.y + self.alea.i32(0, z.h - 1));
         self.plan.praticable(c).unwrap_or(CENTRE)
+    }
+
+    /// Sur la place, on va plutôt vers quelqu'un que vers un pavé vide.
+    fn parmi_les_autres(&mut self, i: usize) -> Case {
+        let place = self.plan.place;
+        let la: Vec<Case> = if self.alea.pct(60) { (0..self.corps.len()).filter(|&j| j != i && self.corps[j].cible == Some(Cible::Place) && self.corps[j].chemin.is_empty()).map(|j| self.case(j)).filter(|&c| place.contient(c)).collect() } else { vec![] };
+        if la.is_empty() { return self.au_hasard(place); }
+        let c = la[self.alea.i32(0, la.len() as i32 - 1) as usize];
+        self.au_hasard(Zone { x: c.0 - 1, y: c.1 - 1, l: 3, h: 3 })
+    }
+
+    /// Dehors, à deux pas du seuil.
+    fn devant_la_porte(&mut self, b: usize) -> Case {
+        let p = self.plan.batiments[b].porte;
+        let c = (p.0 + self.alea.i32(-3, 3), p.1 + self.alea.i32(-3, 3));
+        if self.plan.sol(c).passe() && self.plan.dans(c).is_none() && self.plan.chemin(p, c).is_some_and(|v| v.len() < 8) { c } else { p }
     }
 
     fn case(&self, i: usize) -> Case { (self.corps[i].x.div_euclid(CASE), self.corps[i].y.div_euclid(CASE)) }
@@ -902,6 +954,13 @@ impl Bulle {
 
     /// Au bout du chemin, on entre si l'on allait quelque part.
     fn arriver(&mut self, i: usize) {
+        // Debout près d'un autre, on se tourne vers lui.
+        if self.corps[i].cible == Some(Cible::Place) && self.corps[i].fait != Fait::Joue && self.corps[i].qui != self.moi {
+            let (x, y) = (self.corps[i].x, self.corps[i].y);
+            let ecart = |c: &Corps| (c.x - x).pow(2) + (c.y - y).pow(2);
+            let voisin = self.corps.iter().filter(|c| c.qui != self.corps[i].qui && c.dedans.is_none() && ecart(c) < 300 * 300).min_by_key(|c| (ecart(c), c.qui));
+            if let Some(v) = voisin.map(|c| (c.x - x, c.y - y)).filter(|&v| v != (0, 0)) { self.corps[i].cap = (v.0.signum() * v.0.abs().min(9), v.1.signum() * v.1.abs().min(9)); }
+        }
         let Some(Cible::Batiment(b)) = self.corps[i].cible else { return };
         // La tête vers le mur, comme tout le monde.
         if self.corps[i].fait == Fait::Dort { if let Some(p) = &self.plan.batiments[b].piece { self.corps[i].cap = p.vers; } }
@@ -1062,7 +1121,7 @@ impl Bulle {
         if !w.vivant(q) { v.push(format!("Mort{e}, {}", pl.texte(&x.cause_mort, false))); return v; }
         if q == self.moi {
             if let Some(m) = w.masque_de(q) { v.push(match m.tenue { Tenue::Pelerin => format!("Se fait appeler {}", m.nom), Tenue::Couleurs(h) => format!("Aux couleurs des {}, sous le nom de {}", w.nom_maison(h), m.nom) }); if m.somme > 0 { v.push(format!("Ce nom vaut {}", pieces(m.somme))); } }
-            v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
+            v.push(match x.or() { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
             if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|t| t.quoi.nom()).collect::<Vec<_>>().join(", "))); }
             if !self.commerce.cargaison.is_empty() { v.push(format!("Tu portes : {}", self.commerce.cargaison.iter().map(|(d, n)| format!("{n} {}", d.nom())).collect::<Vec<_>>().join(", "))); }
             if let Some(k) = w.cherche(q) { v.push(format!("Te cherche : {}", w.nom(k.qui))); }
@@ -1081,7 +1140,8 @@ impl Bulle {
             if c.sante.sonne != 0 { v.push("Sans connaissance".into()); return v; }
             if let Some(t) = self.occupation(q) { v.push(t.into()); return v; }
             v.push(match (c.fait, c.dedans.is_some()) {
-                (Fait::Dort, true) => "Dort", (Fait::Dort, _) => "Rentre dormir", (Fait::Travaille, _) => "Travaille", (Fait::Mange, true) => "Mange", (Fait::Mange, _) => "Rentre manger",
+                (Fait::Dort, true) => "Dort", (Fait::Dort, _) => "Rentre dormir", (Fait::Travaille, false) if c.chemin.is_empty() && matches!(c.cible, Some(Cible::Seuil(_))) => ["Fend du bois", "File de la laine", "Répare un outil", "Écosse des fèves"][q % 4],
+                (Fait::Travaille, false) if c.cible == Some(Cible::Place) && self.jour_de_marche() => "Fait le marché", (Fait::Travaille, _) => "Travaille", (Fait::Puise, _) => "Tire de l'eau", (Fait::Mange, true) => "Mange", (Fait::Mange, _) => "Rentre manger",
                 (Fait::Boit, true) => "Boit à la taverne", (Fait::Boit, _) => "Va à la taverne", (Fait::Prie, true) => "Prie", (Fait::Prie, _) => "Va prier", (Fait::Flane, _) => "Flâne",
                 (Fait::Joue, _) => "Joue", (Fait::Garde, _) => "Monte la garde", (Fait::Part, _) => if self.route.is_some() { "Voyage" } else { "Quitte le village" }, (Fait::Attend, _) => "Attend",
                 (Fait::Seaux, _) => "Passe des seaux",

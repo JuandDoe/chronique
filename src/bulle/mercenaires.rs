@@ -28,7 +28,7 @@ impl Bulle {
     /// Un grenier, un village sans défense, et des gens armés derrière soi.
     pub(super) fn choix_du_sac(&self) -> Choses {
         let l = &self.w.lieux[self.lieu];
-        if self.bande.len() < 2 || self.route.is_some() || l.hameau.is_some() || l.or < 10 || l.maitre() == Some(self.moi) { return vec![]; }
+        if self.bande.len() < 2 || self.route.is_some() || l.hameau.is_some() || l.or() < 10 || l.maitre() == Some(self.moi) { return vec![]; }
         vec![("mettre le village à sac, avec les tiens".into(), 0, Offre::Sac)]
     }
     /// « Sous contrat », pour la liste de ce qu'on a promis.

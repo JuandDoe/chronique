@@ -43,7 +43,7 @@ impl Monde {
     fn charger(&mut self, p: Pid, l: Lid, d: Denree) -> bool {
         let prix = self.cours(l, d) + 1;
         // On ne vide pas le grenier de son propre village.
-        if self.personnes[p].or < prix || d == Denree::Grain && self.lieux[l].grenier < SAC_DE_GRAIN + self.lieux[l].peuple / 2 { return false; }
+        if self.personnes[p].or() < prix || d == Denree::Grain && self.lieux[l].grenier < SAC_DE_GRAIN + self.lieux[l].peuple / 2 { return false; }
         if d != Denree::Grain && !self.puiser(l, d, matiere::BALLOT) { return false; }
         self.payer(Bourse::Personne(p), Bourse::Lieu(l), prix);
         if d == Denree::Grain { self.lieux[l].grenier -= SAC_DE_GRAIN; }
@@ -53,12 +53,12 @@ impl Monde {
     /// Qui paie un ballot à ce prix ? Le village, ou l'intendant du seigneur quand le village est à sec.
     pub(crate) fn acheteur(&self, l: Lid, prix: i64) -> Option<Bourse> {
         let m = self.lieux[l].proprietaire;
-        if self.lieux[l].or >= prix + 5 { Some(Bourse::Lieu(l)) } else if self.lieux[l].hameau.is_none() && self.maisons[m].or >= prix + 20 { Some(Bourse::Maison(m)) } else { None }
+        if self.lieux[l].or() >= prix + 5 { Some(Bourse::Lieu(l)) } else if self.lieux[l].hameau.is_none() && self.maisons[m].or() >= prix + 20 { Some(Bourse::Maison(m)) } else { None }
     }
     pub(crate) fn ceder_un_ballot(&mut self, p: Pid, l: Lid, d: Denree) -> bool {
         let prix = self.cours(l, d);
         // Un colporteur de passage n'intéresse l'intendant que si les coffres débordent.
-        let assez = self.joue(p) || self.maisons[self.lieux[l].proprietaire].or >= 200;
+        let assez = self.joue(p) || self.maisons[self.lieux[l].proprietaire].or() >= 200;
         let Some(b) = self.acheteur(l, prix).filter(|b| assez || matches!(b, Bourse::Lieu(_))) else { return false };
         self.payer(b, Bourse::Personne(p), prix);
         if d == Denree::Grain { self.lieux[l].grenier += SAC_DE_GRAIN; } else { self.remiser(l, d, matiere::BALLOT); self.soulager(p, l, d); }
@@ -71,7 +71,7 @@ impl Monde {
         self.cours.retain(|_, n| { *n = *n * 2 / 3; *n != 0 });
         if !(2..=10).contains(&self.date.rem_euclid(12)) { return; }
         for p in self.vivants.clone() {
-            if self.personnes[p].metier != Metier::Marchand || self.personnes[p].maison.is_some() || self.personnes[p].or < 5 || self.age(p) > 65 || !self.disponible(p) || !self.alea.pct(16) { continue; }
+            if self.personnes[p].metier != Metier::Marchand || self.personnes[p].maison.is_some() || self.personnes[p].or() < 5 || self.age(p) > 65 || !self.disponible(p) || !self.alea.pct(16) { continue; }
             self.faire_la_route(p);
         }
     }
@@ -81,7 +81,7 @@ impl Monde {
         let l = self.personnes[p].lieu;
         let affaire = self.lieux[l].voisins.iter().flat_map(|&v| Denree::TOUTES.map(|d| (self.cours(v, d) - self.cours(l, d) - 1, v, d))).max_by_key(|x| (x.0, x.1, x.2)).filter(|x| x.0 >= MARGE);
         let Some((_, v, d)) = affaire else { return };
-        let depart = self.personnes[p].or;
+        let depart = self.personnes[p].or();
         if !self.personnes[p].mule && depart >= MULE + 15 && self.alea.pct(25) {
             self.payer(Bourse::Personne(p), Bourse::Lieu(l), MULE);
             self.personnes[p].mule = true;
@@ -105,7 +105,7 @@ impl Monde {
                     .max_by_key(|&q| (self.opinion(q, p), q))
             })
             .flatten()
-            .filter(|_| self.personnes[p].or >= 15);
+            .filter(|_| self.personnes[p].or() >= 15);
         if let Some(q) = garde { self.payer(Bourse::Personne(p), Bourse::Personne(q), 4); }
         let place = 4 + if self.personnes[p].mule { 12 } else { 0 };
         let mut n = 0;
@@ -128,9 +128,9 @@ impl Monde {
         if faim && d == Denree::Grain && vendus >= 2 && self.nourris.get(&v).is_none_or(|&t| self.date - t >= 12) { self.nourrir(p, v); }
         if self.alea.pct(5) { self.confier_une_lettre(p, l, v); }
         // Le péage du seigneur : il protège la route, dit-il.
-        let peage = (self.personnes[p].or - depart) / 3;
+        let peage = (self.personnes[p].or() - depart) / 3;
         self.payer(Bourse::Personne(p), Bourse::Maison(self.lieux[v].proprietaire), peage);
-        let or = self.personnes[p].or;
+        let or = self.personnes[p].or();
         if depart < FORTUNE && or >= FORTUNE && !self.personnes[p].evts.iter().any(|&e| self.evts[e].titre.contains("fait fortune")) {
             let t = self.dire("fortune", Scene { a: Some(p), l: Some(v), mots: &[("d", format!("{} {}", if d == Denree::Fourrures { "des" } else { "du" }, d.nom()))], ..Default::default() });
             self.evt(Genre::Fondation, v, 16, format!("{} fait fortune", tp(p)), t, &[(Role::Acteur, p)], &[]);
@@ -141,7 +141,7 @@ impl Monde {
     pub(super) fn devenir_colporteur(&mut self) {
         for l in 0..self.lieux.len() {
             if self.lieux[l].hameau.is_some() || self.par_lieu[l].iter().any(|&p| self.personnes[p].metier == Metier::Marchand && self.adulte(p)) || !self.alea.pct(12) { continue; }
-            let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && self.age(p) < 40 && q.maison.is_none() && matches!(q.metier, Metier::Paysan | Metier::Artisan) && q.traits.ruse > 48 && q.or >= 5 && q.serment.is_none() }).collect();
+            let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && self.age(p) < 40 && q.maison.is_none() && matches!(q.metier, Metier::Paysan | Metier::Artisan) && q.traits.ruse > 48 && q.or() >= 5 && q.serment.is_none() }).collect();
             let Some(p) = self.tirer(&v) else { continue };
             self.personnes[p].metier = Metier::Marchand;
             let t = self.dire("colporteur", Scene { a: Some(p), l: Some(l), ..Default::default() });

@@ -69,7 +69,7 @@ impl Monde {
         }
         if self.alea.pct(40) { let k = self.alea.i32(0, 1) as usize; self.marquer(d, k, e); }
         if g == a {
-            let or = self.personnes[d].or / 2;
+            let or = self.personnes[d].or() / 2;
             self.payer(Bourse::Personne(d), Bourse::Personne(g), or);
             self.prendre_sa_lame(g, d, l);
         }

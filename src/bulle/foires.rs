@@ -131,7 +131,7 @@ impl Bulle {
     fn couper_une_bourse(&mut self, evt: Eid) {
         let (moi, l) = (self.moi, self.lieu);
         let w = &self.w;
-        let q = self.corps.iter().filter(|c| !self.guide(c.qui) && c.dedans.is_none() && c.sante.sonne == 0 && w.adulte(c.qui) && w.personnes[c.qui].or >= 4 && w.proche(c.qui, moi) < 2).map(|c| c.qui).max_by_key(|&q| (w.personnes[q].or, q));
+        let q = self.corps.iter().filter(|c| !self.guide(c.qui) && c.dedans.is_none() && c.sante.sonne == 0 && w.adulte(c.qui) && w.personnes[c.qui].or() >= 4 && w.proche(c.qui, moi) < 2).map(|c| c.qui).max_by_key(|&q| (w.personnes[q].or(), q));
         let Some(q) = q else { return self.faire_la_foire("Des bourses plates, partout. On a déjà tout dépensé.".into()) };
         let chance = (30 + w.savoir(moi, Savoir::Discretion) / 2 + w.personnes[moi].traits.ruse / 4 - w.personnes[q].traits.ruse / 5).clamp(10, 90);
         let ok = self.alea.pct(chance);
@@ -146,7 +146,7 @@ impl Bulle {
     fn se_faire_lisser(&mut self, evt: Eid) {
         let (moi, l) = (self.moi, self.lieu);
         let w = &self.w;
-        if w.personnes[moi].or < 5 || self.captif.is_some() || self.a_terre(moi) || self.indice(moi).is_none_or(|i| self.corps[i].dedans.is_some()) { return; }
+        if w.personnes[moi].or() < 5 || self.captif.is_some() || self.a_terre(moi) || self.indice(moi).is_none_or(|i| self.corps[i].dedans.is_some()) { return; }
         let p = self.corps.iter().map(|c| c.qui).filter(|&p| w.disponible(p) && !self.guide(p) && w.personnes[p].maison.is_none() && w.personnes[p].traits.honneur < 50 && w.proche(p, moi) < 2).max_by_key(|&p| (w.personnes[p].traits.ruse, p));
         let Some(p) = p.filter(|&p| w.personnes[p].traits.ruse > 45) else { return };
         let ok = !self.alea.pct((20 + w.savoir(moi, Savoir::Discretion) / 2 + w.personnes[moi].traits.ruse / 4).min(85));

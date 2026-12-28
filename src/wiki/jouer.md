@@ -3,16 +3,14 @@
 
 ```sh
 cd jeu
-cargo run -- --graine 10
+cargo run --release
 ```
 
 Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
 
-Avec `--rendu pixel`, le même jeu se peint en gros pixels, vu de biais : les champs et les arbres suivent les mois, les ombres tournent avec l'heure, les fenêtres s'allument le soir, et le toit se lève sur une pièce meublée quand tu entres. Il demande une carte graphique. Les parties sont les mêmes d'un rendu à l'autre.
+L'écran de départ propose de reprendre, de commencer dans un monde au choix (son numéro, son âge, la vie qu'on y prend), et de régler l'image, le plein écran et la sauvegarde. `cargo run --release -- --graine 10` y va tout droit.
 
-```sh
-cargo run --release -- --rendu pixel
-```
+Le jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent avec l'heure, torches, brume et reflets. Sans vraie carte graphique, ou si cette image n'a pas pu s'afficher, il passe seul au rendu simple, vu d'aplomb. `F10` change de l'un à l'autre en pleine partie.
 
 ## Les touches
 
@@ -38,8 +36,13 @@ cargo run --release -- --rendu pixel
 | `Q`, `Z`, Maj, Ctrl | choisir où frapper, appuyer le prochain coup, un pas en arrière, bousculer |
 | `I` | charger sur ton dos quelqu'un qui est à terre, ou le poser ; sinon, ce que tu as entendu sur les morts |
 | `F2`, `F3` | ton sac, et ce que chacun porte ; les tiens, comment ils vont et ce qu'ils font |
-| `M`, `L`, `F1` | ta carte, le récit de ta vie, toutes les touches |
+| `F4` | te demander ce que tu veux, et le jurer |
+| `M`, `L` | ta carte, le récit de ta vie |
 | Espace, `1` `2` `3` | pause, vitesse |
+
+Personne n'a à retenir ce tableau : **`F1` montre ce que tu peux faire, là, maintenant**, avec celui que tu regardes ou sans lui, et le monde attend. Un clic, ou les flèches et Entrée, choisit. Ce qui n'aurait aucun effet ne s'y trouve pas : le cheval n'y est que s'il y en a un, le don que si tu le portes, la garde que si l'on te menace. Sur un clavier français, `Q` et `Z` du tableau sont `A` et `W` ; la liste, elle, nomme les touches de ton clavier.
+
+À un comptoir, ce qui va ensemble tient sur une ligne : la table où l'on joue, les bêtes au bout du champ, le fond de l'échoppe. S'il y a plus de neuf choses à dire, la dernière ligne tourne la page.
 
 ### Le sac, les tiens, l'étal
 
@@ -56,7 +59,7 @@ Une manette Xbox, ou une autre du même genre, se branche quand on veut. Dès qu
 | `A` | parler, entrer, ouvrir ; dans une liste, choisir |
 | `B` | s'arrêter, fermer |
 | `X` | attaquer, achever, dépecer : d'abord celui qui te menace, sinon celui que montre l'anneau |
-| `Y` | la liste de tous les autres gestes ; le monde attend |
+| `Y` | ce que tu peux faire, avec celui que montre l'anneau ou sans lui ; le monde attend |
 | `LT` tenu, `RT`, `LB`, `RB` | se garder, bousculer, un pas en arrière, appuyer le prochain coup |
 | croix | crier un ordre, panser, choisir où frapper, diriger chacun des tiens ; dans une liste, monter et descendre ; sur l'étal, dans le sac, aller d'une case à l'autre |
 | Start, Select | pause, carte |
@@ -123,6 +126,10 @@ Ce que tu fais compte : un mage qui soigne ou qui brûle, un duel de trop, une c
 ## Perdre
 
 Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.
+
+La mort aussi rate son coup. Laissé pour mort, tu rouvres parfois les yeux chez quelqu'un qui t'a veillé un mois : sans ta bourse, avec une dette envers lui, un bras ou une jambe en moins, ou un compagnon qui n'a pas voulu voir ça deux fois. Tombé sur une route, on te porte au village le plus proche. Mais la chance s'use : chaque membre perdu, chaque balafre en enlève. Du bois ou du fer en rendent la moitié.
+
+Rien ne te rattrape là où tu as choisi de risquer ta vie : une bataille, un duel à mort, l'échafaud. En duel, tout de même, celui qui te tient à sa merci se contente parfois de ta main, ou de ton visage.
 
 ## Le procès
 
@@ -220,7 +227,7 @@ Au bras de fer, regarde son visage plutôt que son bras.
 
 ## La foi
 
-Ta tête a un prix ? À la chapelle, demande asile. Tant que tu restes près de l'autel, les gardes, les chasseurs de primes et les vengeurs s'arrêtent au seuil, puis s'en vont. Les brigands, eux, entrent. Le prêtre peut aussi plaider ta grâce : il faut de l'or, et un seigneur qui veuille bien l'entendre.
+Ta tête a un prix ? À la chapelle, demande asile. Tant que tu restes près de l'autel, les gardes, les chasseurs de primes et les vengeurs s'arrêtent au seuil, puis s'en vont. Les brigands, eux, entrent. Le prêtre peut aussi plaider ta grâce, avec ce que tu as : une bourse pleine aide, des mains vides ne se tendent qu'une fois par mois, et il faut un seigneur qui veuille bien l'entendre.
 
 Certaines chapelles portent le nom d'un mort devant qui l'on s'agenouille. Une fois l'an, tu peux y apaiser ceux à qui tu as fait du tort, tes propres haines, ou une tête abîmée par le don.
 
@@ -333,6 +340,12 @@ Une lame qui a un nom s'use comme les autres. Si elle se brise, elle garde son n
 
 Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. Parle à l'un d'eux pour lui confier une tâche, une fois pour toutes : monter la garde et siffler quand on vient, chasser de quoi nourrir tout le monde, forger avec ton fer, soigner, louer ses bras. Si tu as une maison, il peut aussi la tenir pendant que tu voyages. À plusieurs, on peut escorter un marchand.
 
+## Ce que tu veux
+
+Le jeu ne te donne pas de but. Toi, si tu veux : `F4`, et tu le jures tout haut. Mettre de l'or de côté, voir tous les villages, passer maître dans un métier, posséder quatre champs, fonder un hameau, tenir un village, donner ton nom à une maison, te faire un nom, ou faire payer un mort des tiens à celui que tu crois coupable.
+
+Un seul serment à la fois. Il reste écrit en haut à gauche, avec ce qu'il en manque. Le tenir te fait passer pour quelqu'un de juste ; y renoncer, pour quelqu'un dont la parole ne vaut rien. Et si tu meurs avant, celui dont tu prends la suite peut le reprendre : `F4` le lui propose. Personne ne le fera à sa place, sauf peut-être un de tes enfants.
+
 ## Un chez-toi
 
 Une maison à vendre s'achète, puis des champs qui paient à la moisson. Tu peux plaire à quelqu'un, l'épouser, avoir des enfants. La vieillesse finit par venir ; ton héritier garde le toit et les terres, et on attend ses dix-huit ans s'il le faut. `L` raconte chaque vie jouée : ses faits marquants, ce qui l'a finie, et ce qui en est né.
@@ -389,6 +402,12 @@ On s'y perd. Dans les bois plus que sur la lande, la nuit et dans le brouillard 
 
 Un coin de pays sur quatre cache quelque chose : une source, une grotte, des pierres debout, un chêne, une charrette couchée. Le premier à le voir lui donne un nom, et ce nom reste. D'autres sont passés là, et n'en sont pas revenus. Tu peux ramener ce qu'il en reste à ceux qui attendent, ou prendre la bourse. Au village, demande des nouvelles des absents : on te dira de quel côté ils sont partis.
 
+## Un village au travail
+
+Tu arrives en avril, quand les routes sont sèches. De jour, il y a du monde dehors : on tire de l'eau, on fend du bois devant sa porte, les enfants jouent sur la place, les vieux regardent passer. Un matin sur trois, chacun apporte au marché ce qu'il a de trop, et presque tout le village y est. La pluie, le gel ou la peste vident les rues.
+
+Pense à qui te voit : une bagarre trouve du monde pour y répondre, et ce qui se fait en plein marché a des témoins. La nuit et le mauvais temps, eux, ne regardent personne.
+
 ## Un pays qui change
 
 Le pays où tu reviens n'est pas celui que tu as quitté. Un village qui a trop de bouches abat ses arbres et laboure ; un autre, vidé par la peste, laisse un champ aux ronces. Un marché s'ouvre, et le village devient un bourg, avec des maisons de plus. Là où des voiles ou une armée sont passées, on monte des murs, un pan par an. Quand tu n'es pas venu quelque part depuis deux ans, le journal te dit ce qui n'est plus pareil, et ta carte (`M`) entoure de gris les murs que tu as vus.
@@ -423,7 +442,7 @@ Une journée dure dix minutes et vaut un mois : chaque nuit, la chronique avance
 
 ## Sauvegardes
 
-La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. `cargo run` reprend la dernière partie ; `F9` ouvre la liste.
+La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. L'écran de départ propose la dernière ; `F9` ouvre la liste sans quitter le jeu, et `F9` puis `F7` ramène à l'écran de départ.
 
 | Pour | Touche | Ou au lancement |
 |---|---|---|

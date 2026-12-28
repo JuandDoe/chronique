@@ -140,7 +140,7 @@ impl Monde {
         let guide = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.savoir(q, Savoir::Tir) >= 25).min();
         if self.alea.pct(match (hiver, self.nature(ou)) { (true, _) => 46, (_, Nature::Marais) => 34, _ => 18 }) {
             // Sa bourse reste avec lui, jusqu'à ce qu'on le trouve.
-            let n = self.personnes[p].or;
+            let n = self.personnes[p].or();
             self.payer(Bourse::Personne(p), Bourse::Cache(p), n);
             let t = self.dire(if hiver { "perdu_neige" } else { "perdu_mort" }, Scene { a: Some(p), l: Some(l), mots: &[("x", pays)], ..Default::default() });
             let evt = self.evt(Genre::Mort, l, [9, 12, 22, 42, 48][self.rang(p) as usize], format!("{} ne revient pas", tp(p)), t, &[(Role::Victime, p)], &causes);

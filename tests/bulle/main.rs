@@ -10,7 +10,7 @@ mod metiers;
 mod ombres;
 mod parties;
 
-use commun::ensemble;
+use commun::{ailleurs, ensemble};
 use chronique::{bulle::{affaires::*, besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};
 use std::{collections::HashMap, sync::{Arc, LazyLock, Mutex, OnceLock}};
 
@@ -20,7 +20,7 @@ fn monde(graine: u64, annees: i32) -> Monde {
     static MONDES: LazyLock<Mutex<Mondes>> = LazyLock::new(Default::default);
     let ici = MONDES.lock().unwrap().entry((graine, annees)).or_default().clone();
     ici.get_or_init(|| {
-        let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
+        let mut w = sim::creer(Config { graine: graine + ailleurs(), annees: 200, population: 500 });
         w.avancer(annees * 12);
         w
     }).clone()
@@ -31,7 +31,7 @@ fn peuple(w: &Monde) -> Lid { (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.i
 /// De l'or pour p, pris aux maisons, de la plus riche à la plus pauvre.
 fn enrichir(w: &mut Monde, p: Pid, mut n: i64) {
     let mut v: Vec<Mid> = (0..w.maisons.len()).collect();
-    v.sort_by_key(|&m| (-w.maisons[m].or, m));
+    v.sort_by_key(|&m| (-w.maisons[m].or(), m));
     for m in v { n -= w.payer(Bourse::Maison(m), Bourse::Personne(p), n); }
 }
 
@@ -111,8 +111,8 @@ fn bravache(b: &mut Bulle) {
     let moi = b.moi;
     if !b.w.vivant(moi) { return b.ordonner(Ordre::Renaitre); }
     if captif(b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() { return; }
-    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
-    if b.w.personnes[moi].or == 0 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 5); }
+    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap();
+    if b.w.personnes[moi].or() == 0 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 5); }
     if let Some(q) = b.menace() { return b.ordonner(Ordre::Attaquer(q)); }
     let s = match b.route { Some((_, vers)) => vers, None => b.plan.sorties[(b.tic / 5000) as usize % b.plan.sorties.len()].0 };
     let c = b.plan.sorties.iter().find(|x| x.0 == s).unwrap().1;
@@ -138,7 +138,7 @@ fn aventurier(b: &mut Bulle, t: u64, prises: &mut std::collections::BTreeMap<Str
     if let Some(q) = b.menace() { return b.ordonner(Ordre::Attaquer(q)); }
     let h = b.heure().0;
     if let Some(c) = b.comptoir.clone() {
-        let or = b.w.personnes[moi].or;
+        let or = b.w.personnes[moi].or();
         let mots = ["agenouiller", "dénoncer", "battre pour la maison", "au service", "monnayer", "promettre", "porter la lettre", "retenir ce nom", "braises", "manger"];
         let k = mots.iter().filter(|m| **m != "manger" || b.faim(moi) > 0).find_map(|m| c.choix.iter().position(|k| k.prix <= or && k.mots.contains(m)).map(|k| (k, m.to_string())));
         return match k { Some((k, m)) => { *prises.entry(m).or_default() += 1; b.ordonner(Ordre::Choisir(k)) } None => b.ordonner(Ordre::Arreter) };
@@ -166,7 +166,7 @@ fn casanier(b: &mut Bulle, t: u64) {
     if captif(b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() || b.corps_de(moi).unwrap().occupe() { return; }
     if let Some(q) = b.menace() { return b.ordonner(Ordre::Attaquer(q)); }
     if b.route.is_some() { let c = b.plan.sorties[0].1; return b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE)); }
-    let or = b.w.personnes[moi].or;
+    let or = b.w.personnes[moi].or();
     if let Some(c) = b.comptoir.clone() {
         let mots = ["acheter cette maison", "acheter un champ", "en mariage", "soirée ensemble", "manger", "cuisiner", "dormir"];
         let k = mots.iter().filter(|m| !["manger", "cuisiner"].contains(m) || b.faim(moi) > 0).find_map(|m| c.choix.iter().position(|k| k.prix <= or && k.mots.contains(m)));
@@ -190,7 +190,7 @@ fn batisseur(b: &mut Bulle, t: u64) {
     if !b.w.vivant(moi) { return b.ordonner(Ordre::Renaitre); }
     if captif(b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() || b.corps_de(moi).unwrap().occupe() { return; }
     if let Some(q) = b.menace() { return b.ordonner(Ordre::Attaquer(q)); }
-    let (or, h) = (b.w.personnes[moi].or, b.heure().0);
+    let (or, h) = (b.w.personnes[moi].or(), b.heure().0);
     if let Some(c) = b.comptoir.clone() {
         let mots: &[&str] = &["fonder un hameau", "un toit", "manger", "cuisiner", "dormir"];
         let finis = b.w.lieux[b.lieu].hameau.as_ref();
@@ -232,10 +232,18 @@ fn batisseur(b: &mut Bulle, t: u64) {
     }
 }
 
+/// De l'or pour quelqu'un, pris aux plus riches : il ne naît pas ici.
+fn donner(w: &mut Monde, p: Pid, mut n: i64) {
+    let mut v: Vec<Bourse> = (0..w.lieux.len()).map(Bourse::Lieu).chain((0..w.maisons.len()).map(Bourse::Maison)).chain(w.vivants.iter().filter(|&&q| q != p).map(|&q| Bourse::Personne(q))).collect();
+    v.sort_by_key(|&b| std::cmp::Reverse(w.solde(b)));
+    for b in v { n -= w.payer(b, Bourse::Personne(p), n); }
+    assert!(n == 0, "tout le royaume n'y suffit pas");
+}
+
 /// De quoi bâtir, pris aux villages car l'or ne naît pas ici, et de quoi le défendre.
 fn doter(b: &mut Bulle) {
     let moi = b.moi;
-    for l in 0..b.w.lieux.len() { let n = b.w.lieux[l].or / 3; b.w.lieux[l].or -= n; b.w.personnes[moi].or += n; }
+    for l in 0..b.w.lieux.len() { let n = b.w.lieux[l].or() / 3; b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), n); }
     b.w.personnes[moi].traits.armes = 95;
     let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap();
     (c.arme, c.harnois) = (Arme::Epee, Harnois::plein(Armure::Mailles));

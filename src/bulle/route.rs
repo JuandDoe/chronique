@@ -297,7 +297,7 @@ impl Bulle {
         let Some(x) = self.brigands(de).into_iter().find(|&x| x != v && self.indice(x).is_none() && self.w.proche(x, v) < 2) else { return };
         let e = self.w.agresser(x, v);
         self.w.completer_rixe(e, "rixe_chute", x, v);
-        let or = self.w.personnes[v].or;
+        let or = self.w.personnes[v].or();
         self.w.payer(Bourse::Personne(v), Bourse::Personne(x), or);
         self.placer_sur(v, c);
         let i = self.indice(v).unwrap();

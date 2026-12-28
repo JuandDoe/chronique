@@ -82,7 +82,7 @@ impl Monde {
             let Some(p) = self.lieux[l].fief().map(|t| t.maitre) else { continue };
             let t = self.personnes[p].traits;
             let libre = self.ten(l).insoumis.is_some();
-            if !self.disponible(p) || t.ambition < 50 || self.personnes[p].or < FONDER || self.peut_fonder(p) != Some(l) { continue; }
+            if !self.disponible(p) || t.ambition < 50 || self.personnes[p].or() < FONDER || self.peut_fonder(p) != Some(l) { continue; }
             if !self.alea.pct(if libre { 5 } else { 2 }) { continue; }
             let v = self.blasons_libres(self.maisons.len());
             let (b, dv) = *self.alea.choix(&v);
@@ -98,7 +98,7 @@ impl Monde {
         let (d, l) = (self.decideur(n).unwrap(), self.maisons[m].siege);
         let t = self.dire("maison_avalee", Scene { a: Some(d), l: Some(l), mots: &[("m", tm(m)), ("n", tm(n))], ..Default::default() });
         let e = self.evt(Genre::Cour, l, 34, format!("Les {} héritent des {}", tm(n), tm(m)), t, &[(Role::Acteur, d)], &[fin]);
-        let or = self.maisons[m].or;
+        let or = self.maisons[m].or();
         self.payer(Bourse::Maison(m), Bourse::Maison(n), or);
         for t in self.terres(m) { self.ceder(t, n, e); }
         true
@@ -160,7 +160,7 @@ impl Monde {
 
     /// Contre qui m peut marcher, et pour quoi. Le trône est toujours à portée de voix.
     pub(crate) fn guerres_possibles(&self, m: Mid) -> Vec<(Mid, Enjeu)> {
-        if self.en_guerre(m) || self.maisons[m].or < MARCHER { return vec![]; }
+        if self.en_guerre(m) || self.maisons[m].or() < MARCHER { return vec![]; }
         let mut v = vec![];
         for n in 0..self.maisons.len() {
             if n == m || !self.active(n) || self.decideur(n).is_none() { continue; }

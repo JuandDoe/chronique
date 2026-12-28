@@ -76,7 +76,7 @@ impl Bulle {
         vec![(format!("vendre ta carte, {}", pieces(self.valeur(n))), 0, Offre::VendreCarte(false)), ("la vendre, après avoir déplacé quelques villages".into(), 0, Offre::VendreCarte(true))]
     }
     fn pas_a_pas(&self) -> usize { self.carte.values().filter(|r| r.vu).count() }
-    fn valeur(&self, n: usize) -> i64 { (2 * n as i64).min(30).min(self.w.maisons[self.w.lieux[self.lieu].proprietaire].or) }
+    fn valeur(&self, n: usize) -> i64 { (2 * n as i64).min(30).min(self.w.maisons[self.w.lieux[self.lieu].proprietaire].or()) }
 
     pub(super) fn tracer(&mut self, o: Offre, prix: i64) {
         let moi = self.moi;

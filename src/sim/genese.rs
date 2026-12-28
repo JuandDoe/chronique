@@ -5,9 +5,10 @@ use crate::alea::Alea;
 use crate::noms;
 use std::collections::BTreeMap;
 
-pub fn creer(cfg: Config) -> Monde {
+/// Un monde sans rien ni personne.
+pub(crate) fn vide(cfg: Config) -> Monde {
     let alea = Alea::new(cfg.graine);
-    let mut w = Monde {
+    Monde {
         verbe: Alea::new(cfg.graine ^ 0x7E47E5), dits: Default::default(), nb_maisons: 5,
         cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
@@ -16,15 +17,18 @@ pub fn creer(cfg: Config) -> Monde {
         reliques: vec![], cottes: Default::default(), revers: Default::default(), facons: vec![], animaux: vec![], masques: vec![], brulis: vec![], etincelles: vec![], dettes: vec![], asiles: vec![], saints: vec![], pelerins: vec![],
         heresies: vec![], contrats: vec![], penuries: vec![], barrage: None, evts_juges: 0, menestrels: vec![], chansons: vec![], ecoles: vec![], fleuve: vec![], passeurs: vec![], peages: vec![], crues: vec![], ennemis: vec![], galeries: vec![], mordus: vec![], voiles: vec![], guildes: vec![], sieges: vec![], foire: None,
         fugues: vec![], friches: vec![], appels: vec![], manoirs: vec![], eclats: vec![], testaments: vec![], a_enterrer: vec![],
-        meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![],
+        meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![], jures: vec![],
         guerres: vec![], trone: 0, senechal: None, audiences: vec![], litiges: vec![], tournoi: None, palmares: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],
-    };
+    }
+}
+
+pub fn creer(cfg: Config) -> Monde {
+    let mut w = vide(cfg);
     w.lieux_initiaux();
     w.maisons_initiales();
     w.peuple_initial();
     w.premieres_moeurs();
-    w.or_initial = w.or_total();
     w
 }
 
@@ -81,11 +85,9 @@ impl Monde {
             };
             let peuple = f as i64 * self.alea.entre(14, 20);
             self.par_lieu.push(vec![]);
-            self.lieux.push(Lieu {
-                nom: nom.to_string(), terrain, x, y, voisins: vec![], proprietaire: 0,
-                fertilite: f, fertilite_base: f, peuple, grenier: peuple / 2, gibier: 40, or: peuple / 4,
-                mine: false, colere: 10, malheur: None, neige: None, matiere: Remise::neuve(peuple), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None, visage: Visage::default(),
-            });
+            self.lieux.push(Lieu::neuf(nom.to_string(), terrain, (x, y), f, peuple, peuple / 2));
+            self.lieux[i].colere = 10;
+            self.doter(Bourse::Lieu(i), peuple / 4);
         }
         for (i, lieu) in self.lieux.iter_mut().enumerate().take(n) {
             let (cx, cy) = (i % cols, i / cols);
@@ -106,10 +108,7 @@ impl Monde {
 
     pub(super) fn ajouter_maison(&mut self, famille: Fid, siege: Lid, devise: &str) -> Mid {
         let blason = self.blasons_libres(self.maisons.len())[0].0;
-        self.maisons.push(Maison {
-            famille, siege, devise: devise.into(), blason, taux: None, chef: None, regent: None, or: 0,
-            fondee: self.date, eteinte: None, chefs: vec![], evts: vec![], lasse_jusqua: 0,
-        });
+        self.maisons.push(Maison::neuve(famille, siege, devise, blason, self.date));
         self.par_maison.push(vec![]);
         self.maisons.len() - 1
     }
@@ -139,7 +138,8 @@ impl Monde {
             let m = self.ajouter_maison(self.familles.len() - 1, s, devise);
             self.lieux[s].proprietaire = m;
             self.lieux[s].colere = 0;
-            self.maisons[m].or = self.alea.entre(250, 500);
+            let n = self.alea.entre(250, 500);
+            self.doter(Bourse::Maison(m), n);
         }
         // Chaque terre revient au siège le plus proche.
         let mut parts = vec![1; sieges.len()];
@@ -227,14 +227,7 @@ impl Monde {
             prenom = self.prenom(sexe);
         }
         let traits = self.traits_neufs();
-        self.personnes.push(Personne {
-            prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
-            evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
-            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, jet: Jet::Rien, serment: None, venu: None,
-            genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
-            croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
-            derniere_action: 0, recents: vec![], otage: None,
-        });
+        self.personnes.push(Personne::nouvelle(prenom, famille, sexe, naissance, lieu, traits));
         let p = self.personnes.len() - 1;
         self.familles[famille].gens.push(p);
         self.vivants.push(p);

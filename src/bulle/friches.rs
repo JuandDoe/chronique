@@ -41,7 +41,10 @@ impl Bulle {
                 self.noter("Quelque chose se lève, en face, et le verre ne le reflète pas.".into());
             }
         }
+        let scene = self.scene;
         self.murmurer(k);
+        // On s'est perdu : on n'est déjà plus là.
+        if self.scene != scene { return; }
         // Ce qui brille est à portée de main : on se baisse, si l'on en a le temps.
         let ici = self.case(i);
         let Some(n) = self.plan.eclats.iter().position(|c| (c.0 - ici.0).abs() <= 1 && (c.1 - ici.1).abs() <= 1).filter(|_| self.tranquille(i)) else { return };
@@ -91,7 +94,7 @@ impl Bulle {
 
     pub(super) fn parler_des_eclats(&self, q: Pid) -> Option<Choses> {
         let w = &self.w;
-        let n = (w.eclats_de(self.moi) as i64).min(w.personnes[q].or / ECLAT);
+        let n = (w.eclats_de(self.moi) as i64).min(w.personnes[q].or() / ECLAT);
         if n < 1 || !w.adulte(q) || self.guide(q) || !self.sait_mage(q) && w.personnes[q].metier != Metier::Marchand || w.opinion(q, self.moi) < -30 { return None; }
         Some(vec![(format!("ouvrir le chiffon, et lui vendre {} : {}", if n == 1 { "un éclat".into() } else { format!("{n} éclats") }, pieces(n * ECLAT)), 0, Offre::Eclats(q))])
     }

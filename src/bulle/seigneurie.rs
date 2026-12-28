@@ -14,7 +14,7 @@ impl Bulle {
         let (w, l) = (&self.w, self.lieu);
         let (t, x) = (w.ten(l), &w.lieux[l]);
         let humeur = match x.colere { ..=10 => "On te salue.", 11..=45 => "On grogne un peu.", 46..=80 => "Les conversations s'arrêtent quand tu passes.", _ => "Quelqu'un a craché sur ta porte." };
-        let mut mots = format!("{} habitants, {} dans leurs bourses, {} mesures de grain. Tu prends {} pièces sur cent. {humeur}", x.peuple, pieces(x.or), x.grenier, t.taille);
+        let mut mots = format!("{} habitants, {} dans leurs bourses, {} mesures de grain. Tu prends {} pièces sur cent. {humeur}", x.peuple, pieces(x.or()), x.grenier, t.taille);
         if t.emeute { mots += " Le village attend ta réponse, et il n'attendra pas longtemps."; }
         else { mots += &format!("\n{}", self.etat_de_siege()); }
         let mut v: Choses = vec![];
@@ -55,7 +55,8 @@ impl Bulle {
         let nom = &w.lieux[l].nom;
         let mut v = vec![];
         if self.serment.is_some_and(|s| s.0 == m) && w.personnes[moi].metier == Metier::Chevalier && w.opinion(d, moi) >= 30 { v.push((format!("demander une terre, en échange de tes services : {nom}"), 0, Offre::Solliciter(l))); }
-        if w.vendrait(m) && w.opinion(d, moi) > -20 { v.push((format!("acheter {nom}, ses gens et son impôt"), w.prix_d_une_terre(l), Offre::Acquitter(l))); }
+        // On ne parle pas de vendre un village à qui n'en a pas la moitié du prix.
+        if w.vendrait(m) && w.opinion(d, moi) > -20 && w.personnes[moi].or() * 2 >= w.prix_d_une_terre(l) { v.push((format!("acheter {nom}, ses gens et son impôt"), w.prix_d_une_terre(l), Offre::Acquitter(l))); }
         v
     }
 
@@ -109,9 +110,9 @@ impl Bulle {
         // Ce qu'on dit d'eux ne prouve rien, mais c'est tout ce qu'on a.
         let dit = if (ha - hb).abs() < 15 { "Au village, on hausse les épaules : l'un vaut l'autre.".into() } else { let (x, y) = if ha > hb { (a, b) } else { (b, a) }; format!("Au village, on prend plutôt {} au sérieux que {}.", w.nom(x), w.nom(y)) };
         let mut v: Choses = vec![(format!("donner raison à {}", w.nom(a)), 0, Offre::Raison(Some(true), 0)), (format!("donner raison à {}", w.nom(b)), 0, Offre::Raison(Some(false), 0)), ("couper la poire en deux".into(), 0, Offre::Raison(None, 0))];
-        let riche = w.personnes[a].or >= w.personnes[b].or;
+        let riche = w.personnes[a].or() >= w.personnes[b].or();
         let r = if riche { a } else { b };
-        if w.personnes[r].or >= 8 && w.personnes[r].traits.honneur < 60 { v.push((format!("donner raison à {}, qui a posé 6 pièces sur le banc", w.nom(r)), 0, Offre::Raison(Some(riche), 6))); }
+        if w.personnes[r].or() >= 8 && w.personnes[r].traits.honneur < 60 { v.push((format!("donner raison à {}, qui a posé 6 pièces sur le banc", w.nom(r)), 0, Offre::Raison(Some(riche), 6))); }
         self.proposer("Deux villageois, une histoire".into(), format!("{} et {} parlent en même temps. Il s'agit d'{}. {dit}", w.nom(a), w.nom(b), k.quoi), v);
     }
 

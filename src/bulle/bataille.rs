@@ -136,7 +136,7 @@ impl Bulle {
         let ecart = part[vainqueur].max(1) * 100 / part[1 - vainqueur].max(20);
         let moi = self.moi;
         let la = self.w.vivant(moi) && self.indice(moi).is_some();
-        let or = self.w.personnes[moi].or;
+        let or = self.w.personnes[moi].or();
         if let Some(r) = self.rangs.take() { self.w.finir_les_plans(&r.plans, vainqueur, champ.evt); }
         self.w.finir_bataille(&champ, vainqueur, ecart, la.then_some(moi));
         // Les gens de la mer ont pu emmener l'un des nôtres.

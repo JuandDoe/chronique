@@ -69,7 +69,7 @@ impl Bulle {
     // ---------- Être pris ----------
 
     /// Les compagnons tombés avec nous sont emmenés aussi ; ils seront libres avant nous.
-    fn relever_les_siens(&mut self) {
+    pub(super) fn relever_les_siens(&mut self) {
         for q in self.les_miens() { if let Some(k) = self.indice(q) { let s = &mut self.corps[k].sante; (s.sonne, s.saigne) = (0, 0); s.guerir(10); } }
     }
 

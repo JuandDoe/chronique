@@ -13,7 +13,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 ## Règles à ne pas casser
 
 1. **Même graine, même monde.** Tout hasard passe par `alea` (l'histoire) ou `verbe` (les tournures). L'ordre d'une `HashMap` ne doit jamais influencer un résultat.
-2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`.
+2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`. Les champs sont privés : on lit par `or()` et `cache()`. Après avoir touché à `payer()`, relancer sa preuve ([src/wiki/or.md](src/wiki/or.md)).
 3. **Un mort n'agit pas**, et une cause précède toujours son effet. Chaque événement cite ses causes : c'est le cœur du projet.
 4. **Index justes** : déplacer par `placer()`, changer de maison par `affilier()`.
 5. **Mariages, amours et liaisons à partir de 18 ans.** Dans la bulle, personne ne frappe un enfant.
@@ -29,6 +29,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | Fichier | Rôle |
 |---|---|
 | `src/modele.rs` | les données, `opinion()`, `payer()`, les index |
+| `src/modele/preuves.rs` | la preuve de `payer()`, vérifiée par Kani |
 | `src/sim/mod.rs` | la boucle : `avancer()`, `mois()`, `evt()`, `dire()` |
 | `src/sim/genese.rs` | la création du monde |
 | `src/sim/vie.rs` | naissances, mariages, amours, successions |
@@ -37,11 +38,12 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/renom.rs` | la réputation : actes publics et surnoms |
 | `src/sim/liens.rs` | amitiés et rivalités |
 | `src/sim/projets.rs` | les projets de plusieurs années et leurs étapes |
+| `src/bulle/serments.rs`, `src/sim/serments.rs` | le but qu'on se donne et qu'on jure (`Envie`, `Jure`, `avancee()`), tenu, abandonné ou repris après une mort. Celui du joueur ne se règle que dans la bulle |
 | `src/sim/intrigue.rs` | rumeurs, vengeances, meurtres, chantages |
 | `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
 | `src/sim/haut_siege.rs` | charges, arbitrages, otages |
 | `src/sim/magie.rs` | le don et son prix |
-| `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées (`emploi()`, `corvee()`, `jour_de_marche()`), déplacements, paroles |
 | `src/sim/pays.rs` | ce qui change pour de bon (`Visage`, `Travaux`) : champs défrichés, ronces, bourgs, murs (`emmure()`), ponts, bois restants (`bois()`). `Plan::agrandir()` ajoute à la fin, dans l'ordre des années : rien de ce qui était là ne bouge |
 | `src/bulle/sauvage.rs`, `src/sim/sauvage.rs`, `jeu/src/lointain.rs` | hors des routes : le pays découpé en carrés (`Pan`, `nature()`, `merveille()`, calculés sans tirage), les endroits qu'on y trouve (`Trouvaille`), ceux qui s'y perdent (`Perdu`). Dans la bulle, `Bulle.hors` dit où l'on est ; `route` reste remplie avec les deux villages les plus proches, et `en_chemin()` dit si l'on est vraiment sur une route |
 | `src/bulle/destins.rs`, `src/sim/destins.rs` | reprendre la vie d'un habitant (`Destin`, `Sort`, `vie_libre()`), au départ (`Depart.qui`) ou à la mort (`Ordre::Incarner`) ; la page Destins |
@@ -82,6 +84,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/mains.rs` | ce qui décide d'un coup en plus du hasard (`Main`) : souffle, côté, parade, coup appuyé, membre visé (`ou_frapper()`, commun avec la chronique), bousculer, porter |
 | `src/bulle/duels.rs`, `src/sim/duels.rs` | le gant, le premier sang, la mort dans les règles ; les tournois (`Tournoi`), la triche, les paris |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |
+| `src/bulle/rescapes.rs`, `src/sim/rescapes.rs` | laissé pour mort (`en_rechapper()`) : la chance (`chance_d_en_rechapper()`), et ce qu'elle coûte (`revenir_de_loin()`) : un membre, une dette, un compagnon |
 | `src/bulle/bataille.rs`, `src/sim/bataille.rs` | les batailles où se tient le joueur : la mêlée, et ce que la guerre en retient |
 | `src/bulle/commandement.rs`, `src/sim/tactique.rs`, `jeu/src/fanions.rs` | les ordres : aux siens (`Consigne`), à une ligne (`Tactique`, `Rangs`) ; ce que choisit un meneur (`Plans`) et la défaite dont il se souvient (`Monde.revers`). À l'étroit (`a_l_etroit()`), on ne vient qu'un par un |
 | `src/bulle/animaux.rs`, `src/sim/animaux.rs`, `jeu/src/animaux.rs` | chevaux et chiens (`Animal`, `Bestiau`) : acheter, monter, charger, voler, veiller, suivre une piste |
@@ -110,9 +113,10 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/pieces.rs` | l'intérieur des bâtiments : murs, meubles, coffres, lits, cage |
 | `src/bulle/interieur.rs` | qui est dedans et ce qu'on en voit, les portes fermées, les coffres, les dormeurs, l'évasion |
 | `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
-| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `manette.rs` (la manette : elle appuie sur les touches du clavier, sans règle à elle), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto) |
+| `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `manette.rs` (la manette : elle appuie sur les touches du clavier, sans règle à elle), `gestes.rs` (la liste `F1` de ce qu'on peut faire, commune au clavier et à la manette : un nouvel ordre y prend sa ligne), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto), `accueil.rs` (l'écran de départ, les réglages, le repli sur le rendu simple). Ce qui se prépare au début va dans `Lever`, pas dans `Startup` : la partie n'est pas encore là |
+| `jeu/src/basse_cour.rs`, `jeu/src/pixel/cour.rs` | ce qui entoure les maisons, dans les deux rendus : potagers, bois, linge, bancs, poules et cochons, étals du marché. Du décor : rien n'y barre le passage, un test le vérifie |
 | `jeu/CHARTE_GRAPHIQUE.md` | le style du rendu pixel : palette, proportions, lumière, interdits, marche à suivre |
-| `jeu/src/pixel/` | le rendu `--rendu pixel`, qui double les silhouettes du rendu simple et n'invente rien : `mod.rs` (lumière, caméra, fumées), `glaise.rs` (la pâte à modeler et ses peaux), `palette.rs` (les teintes, en rampes). Le lieu : `terre.rs` (le sol peint), `decor.rs` (relief et eau), `batiments.rs`, `interieurs.rs`, `ouvrages.rs` (murs, ponts), `flore.rs`, `saison.rs` (ce que le mois change), `merveilles.rs` (hors des routes), `passages.rs` (bateau, attelage, siège, foire, tentes), `lueurs.rs` (les lampes, cuites d'avance), `volee.rs` (papillons, oiseaux : rien que du décor). Ceux qui y vivent : `gens.rs`, `visages.rs`, `effets.rs` (flèches, sang, feux). L'écran : `interface.rs`, `police.rs` (dessinée lettre par lettre), `parchemin.rs` (la carte). `matiere.wesl` peint les surfaces, `ecran.wesl` fait contours, reflets, brume et palette |
+| `jeu/src/pixel/` | le rendu pixel, celui par défaut, qui double les silhouettes du rendu simple et n'invente rien : `mod.rs` (lumière, caméra, fumées), `glaise.rs` (la pâte à modeler et ses peaux), `palette.rs` (les teintes, en rampes). Le lieu : `terre.rs` (le sol peint), `decor.rs` (relief et eau), `batiments.rs`, `interieurs.rs`, `ouvrages.rs` (murs, ponts), `flore.rs`, `saison.rs` (ce que le mois change), `cour.rs` (potagers, linge, volaille), `merveilles.rs` (hors des routes), `passages.rs` (bateau, attelage, siège, foire, tentes), `lueurs.rs` (les lampes, cuites d'avance), `volee.rs` (papillons, oiseaux : rien que du décor). Ceux qui y vivent : `gens.rs`, `visages.rs`, `effets.rs` (flèches, sang, feux). L'écran : `interface.rs`, `police.rs` (dessinée lettre par lettre), `parchemin.rs` (la carte). `matiere.wesl` peint les surfaces, `ecran.wesl` fait contours, reflets, brume et palette |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |
 | `src/alea.rs` | le hasard, reproductible |
 | `src/export.rs` | les pages markdown, la recherche des récits |
@@ -122,7 +126,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/terminal.rs` | couleurs, cadres, graphiques et repli du texte dans le terminal. `Niveau` et `Signes` disent ce qu'il sait montrer : tout ornement a sa version pauvre ; rien que la bibliothèque standard |
 | `src/base.rs` | l'export SQLite |
 | `tests/bulle/` | les essais de la bulle, un fichier par thème, un seul programme : ils partagent leurs mondes |
-| `tests/commun/mod.rs` | `ensemble()` : une graine par fil, jamais plus de fils que de cœurs. Dans `tests/bulle/main.rs`, `monde()` ne joue un monde qu'une fois et le recopie |
+| `tests/commun/mod.rs` | `ensemble()` : une graine par fil, jamais plus de fils que de cœurs. Dans `tests/bulle/main.rs`, `monde()` ne joue un monde qu'une fois et le recopie. `GRAINES=100 cargo test --release` joue les mêmes essais sur d'autres mondes |
 | `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Trois vies longues (bâtisseur, capitaine, seigneur) essaient la suite du jeu. Avec `verifier`, échoue si une façon de vivre sort de ses `bornes()`, si une journée de prime ne rapporte plus davantage qu'une journée aux champs, ou si un ordre n'est essayé par aucun robot |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
@@ -131,6 +135,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
 - **Chaque fusion dans `main` donne une version** : un tag annoté `vX.Y.Z`, celui de `Cargo.toml`, et une release GitHub aux notes écrites sur le modèle [.github/patchnote.md](.github/patchnote.md). La fusion n'est finie qu'une fois la release en ligne, avec ses deux archives. Le dernier chiffre augmente à chaque fusion ; le deuxième, si les mondes ou les parties d'avant ne se reprennent plus.
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
+- **Un essai pose sa scène, il ne l'attend pas** : donner l'or, l'arme, le caractère qu'il faut, plutôt que d'ajouter des graines jusqu'à ce que cela arrive. Avant une version, lancer deux ou trois autres séries de mondes avec `GRAINES` : ce qui tombe est un essai fragile, ou un vrai bug.
 - **Toute nouveauté du jeu passe par les robots** : leur apprendre à s'en servir dans `vouloir()`, lancer `cargo run --release --no-default-features --example equilibre -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Une borne ne s'élargit que si c'est voulu. GitHub refait ce contrôle à chaque envoi.
 - Une fonctionnalité et sa documentation vont dans le même commit : `src/wiki/jouer.md` pour le joueur, `src/wiki/histoires.md` pour les habitants. Le README ne change que si la façon de lancer change. Partout, on remplace plutôt qu'on n'ajoute.
 - Une règle qui surprend s'explique dans une page de `src/wiki/`, avec un exemple que `cargo test` exécute. `cargo wiki` ouvre le tout.

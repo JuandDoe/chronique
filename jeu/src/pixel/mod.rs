@@ -4,6 +4,7 @@
 //! Le style est fixé dans `jeu/CHARTE_GRAPHIQUE.md`, à lire avant d'y toucher.
 
 mod batiments;
+mod cour;
 mod decor;
 mod effets;
 mod flore;
@@ -108,12 +109,12 @@ impl Plugin for Pixel {
             .init_resource::<Feux>()
             .init_resource::<volee::Coins>()
             .insert_resource(Relief { biais: HAUT / SOL, toit: batiments::viser, ailleurs: terre::AILLEURS as f32, cale: Vec2::ZERO })
-            .add_systems(Startup, ((dresser, volee::eclore).chain(), effets::preparer, gens::ranger, interface::graver).after(super::preparer))
-            .add_systems(Update, regarder.before(super::camera))
-            .add_systems(Update, (planter, gens::dresser, gens::lacher, gens::animer, ((effets::accompagner, effets::doubler).chain(), effets::placer, decouvrir, effets::marquer, eclairer, fumer, volee::vivre, cercler).chain(),
-                cadrer).chain().after(super::poser).after(super::eclairer).before(super::photographier))
+            .add_systems(Lever, ((dresser, volee::eclore).chain(), effets::preparer, gens::ranger, interface::graver).after(super::preparer))
+            .add_systems(Update, regarder.before(super::camera).run_if(resource_exists::<Partie>))
+            .add_systems(Update, (planter, (cour::elever, cour::picorer).chain(), gens::dresser, gens::lacher, gens::animer, ((effets::accompagner, effets::doubler).chain(), effets::placer, decouvrir, effets::marquer, eclairer, fumer, volee::vivre, cercler).chain(),
+                cadrer).chain().after(super::poser).after(super::eclairer).before(super::photographier).run_if(resource_exists::<Partie>))
             .add_systems(Update, (interface::viser, interface::ajuster, interface::ceder, interface::copier, interface::habiller, interface::tenir, interface::etiqueter, interface::suivre, interface::montrer, parchemin::etaler,
-                parchemin::sautiller).chain().after(cadrer).after(super::jauger).before(super::photographier));
+                parchemin::sautiller).chain().after(cadrer).after(super::jauger).before(super::photographier).run_if(resource_exists::<Partie>));
     }
 }
 
@@ -184,6 +185,16 @@ fn planter(mut c: Commands, p: Res<Partie>, f: Res<Formes>, a: Res<Atelier>, mut
     let (g, torches) = decor::garnir(plan, !desert && p.b.route.is_none());
     if !g.vide() { c.spawn((Pousse, Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.solide.clone()))); }
     if p.b.foire_ouverte() { c.spawn((Pousse, Mesh3d(mailles.add(passages::foire(plan).maille())), MeshMaterial3d(a.solide.clone()))); }
+    if !desert && p.b.route.is_none() {
+        let g = cour::garnir(plan, saison.neige);
+        if !g.vide() { c.spawn((Pousse, Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.solide.clone()))); }
+        let etals = basse_cour::etals(&p.b);
+        if !etals.is_empty() {
+            let mut g = Glaise::default();
+            for (n, e) in etals { passages::etal(&mut g, n, e); }
+            c.spawn((Pousse, basse_cour::Marche, Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.solide.clone()), Visibility::Hidden));
+        }
+    }
     let mut lampes: Vec<Lampe> = torches.iter().map(|&t| Lampe { ou: t, force: 1.0, sorte: Sorte::Flamme }).collect();
     *feux = Feux { cheminees: vec![], torches };
     let siege = plan.batiments.iter().position(|t| t.usage == Usage::Manoir).zip(bannieres::drap(&p.b));

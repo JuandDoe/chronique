@@ -1,7 +1,9 @@
 //! Vivre dans un monde de Chronique. Ici, rien que l'image et les commandes : toutes les règles sont dans `chronique::bulle`.
 
+mod accueil;
 mod animaux;
 mod bannieres;
+mod basse_cour;
 mod betes;
 mod carte;
 mod ciel;
@@ -10,6 +12,7 @@ mod ecrans;
 mod enquete;
 mod feu;
 mod foire;
+mod gestes;
 mod guilde;
 mod lointain;
 mod manette;
@@ -28,6 +31,7 @@ mod silhouettes;
 
 use bevy::{camera::ScalingMode, input::mouse::AccumulatedMouseScroll, prelude::*, render::view::screenshot::{save_to_disk, Screenshot}, sprite::Anchor, window::PrimaryWindow};
 use chronique::{bulle::{combat::*, plan::{Usage, COTE}, *}, export::couleurs, modele::*};
+use accueil::{Lever, Reglages};
 use commandes::*;
 use manette::Manette;
 use panneaux::*;
@@ -42,7 +46,8 @@ const METRE: f32 = 16.0;
 const VITESSES: [u32; 3] = [1, 4, 16];
 
 const AIDE: &str = "Usage : cargo run -- [options]
-Sans option, reprend la dernière partie jouée, ou en commence une.
+Sans option, l'écran de départ : reprendre, commencer, choisir sa vie, régler.
+Une de ces options y va droit, et reprend la dernière partie si rien ne s'y oppose.
 
   --graine N   même graine, même monde ; reprend la partie de ce monde s'il y en a une
   --nouvelle   recommence, sans toucher à l'ancienne partie
@@ -55,10 +60,10 @@ Sans option, reprend la dernière partie jouée, ou en commence une.
   --importer F   ajoute cette partie aux tiennes, et la reprend
   --sans-auto    pas de sauvegarde automatique cette fois-ci
   --parties D    le dossier des parties
-  --rendu R    simple (défaut) ou pixel : le même jeu, en volume et en gros pixels ; demande une carte graphique
+  --rendu R    pixel (défaut) ou simple : le même jeu, en volume et en gros pixels, ou à plat, pour toutes les machines
   --photo F    prend une image après trois secondes (ou --apres N), dit combien d'images il a dessinées par seconde, puis quitte
   --heure N    laisse passer les heures avant de commencer
-  --mois N     avec --photo, le mois de l'image (défaut : 1, janvier)
+  --mois N     avec --photo, le mois de l'image (défaut : 4, avril)
   --cadre X,Y,Z  avec --photo, regarde la case X,Y du plan (de 0 à 120), Z fois plus près
   --nu         avec --photo, sans les panneaux
   --page P     avec --photo, ouvre cette page : aide, sac, tiens, carte, vie, parties";
@@ -66,7 +71,13 @@ Sans option, reprend la dernière partie jouée, ou en commence une.
 #[derive(Default)]
 struct Options { destin: Option<String>, qui: Option<String>,
     graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
-    mois: Option<u64>, pixel: bool, pose: Pose }
+    mois: Option<u64>, pixel: Option<bool>, pose: Pose }
+impl Options {
+    /// Rien ne dit quelle partie ouvrir : on passe par l'écran de départ.
+    fn accueil(&self) -> bool {
+        !self.nouvelle && self.graine.is_none() && self.annees.is_none() && self.reprendre.is_none() && self.exporter.is_none() && self.importer.is_none() && self.lieu.is_none() && self.photo.is_none() && self.heure.is_none() && self.mois.is_none()
+    }
+}
 
 /// Ce qu'on demande à une photo : où regarder, de cacher les panneaux, d'appuyer sur la touche d'une page.
 #[derive(Resource, Default, Clone, Copy)]
@@ -92,7 +103,7 @@ fn options() -> Result<Options, String> {
             "--lieu" => o.lieu = Some(suite()?),
             "--destin" => (o.destin, o.nouvelle) = (Some(suite()?), true),
             "--qui" => (o.qui, o.nouvelle) = (Some(suite()?), true),
-            "--rendu" => o.pixel = match suite()?.as_str() { "pixel" => true, "simple" => false, r => return Err(format!("Rendu inconnu : {r}. Il y a : simple, pixel.")) },
+            "--rendu" => o.pixel = match suite()?.as_str() { "pixel" => Some(true), "simple" => Some(false), r => return Err(format!("Rendu inconnu : {r}. Il y a : simple, pixel.")) },
             "--apres" => o.apres = nombre(suite()?)?,
             "--photo" => o.photo = Some(suite()?),
             "--nu" => o.pose.nu = true,
@@ -113,7 +124,9 @@ fn options() -> Result<Options, String> {
 #[derive(Resource)]
 struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)>,
     /// Le monde sans nous, et le mois où on l'a regardé.
-    ailleurs: Option<(i32, chronique::bulle::Ailleurs)> }
+    ailleurs: Option<(i32, chronique::bulle::Ailleurs)>,
+    /// La touche choisie dans la liste des gestes : elle s'enfonce à l'image suivante.
+    geste: Option<KeyCode> }
 
 #[derive(Resource)]
 struct Formes {
@@ -132,6 +145,7 @@ struct Formes {
     habits: HashMap<u32, Handle<ColorMaterial>>,
     police: Handle<Font>,
     halo: Handle<Image>,
+    rond: Handle<Image>,
     maisons: Vec<Color>,
     /// De combien élargir les colonnes : une police de rendu peut être plus large que l'autre.
     ampleur: f32,
@@ -187,7 +201,7 @@ struct Foyer(usize);
 enum Marque { Croix(usize), Barriere }
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Page { Aide, Vie(usize), Carnet, Ailleurs, Sac(Pid), Bande }
+enum Page { Aide, Gestes, Vie(usize), Carnet, Ailleurs, Sac(Pid), Bande }
 
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
@@ -200,28 +214,36 @@ fn terrain(v: Vec2) -> (i32, i32) { let m = COTE * CASE / 2; let k = CASE as f32
 
 fn main() {
     let o = options().unwrap_or_else(|e| { eprintln!("{e}\n\n{AIDE}"); std::process::exit(2) });
-    let (b, coffre) = ouvrir(&o).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) });
+    let (reglages, demarre) = (Reglages::de(&o), o.accueil());
+    let pixel = reglages.rendu(o.pixel);
+    let partie = (!demarre).then(|| ouvrir(&o).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) }));
     let mut jeu = App::new();
-    jeu.add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: "Chronique".into(), resolution: (1440, 900).into(), ..default() }), ..default() }))
+    jeu.add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(Window { title: "Chronique".into(), resolution: (1440, 900).into(), mode: accueil::mode(reglages.plein() && o.photo.is_none()), ..default() }), ..default() }))
         .insert_resource(ClearColor(Color::srgb(0.10, 0.12, 0.09)))
         .insert_resource(Time::<Fixed>::from_hz(TICS_PAR_SECONDE as f64))
-        .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo: o.photo.map(|f| (f, o.apres as f32)), ailleurs: None })
-        .insert_resource(coffre)
+        .insert_resource(accueil::Arrivee(partie))
+        .insert_resource(accueil::Photo(o.photo.clone().map(|f| (f, o.apres as f32))))
         .insert_resource(o.pose)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
+        .init_resource::<gestes::Lettres>()
         .init_resource::<poids::Poids>()
         .init_resource::<ecrans::Ecran>()
         .init_resource::<Manette>()
         .init_resource::<Relief>()
-        .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, fanions::preparer, feu::preparer, guilde::preparer, manette::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
-        .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (manette::lire, feuilleter, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(),
+        // Rien du jeu ne tourne avant qu'une partie soit là.
+        .add_systems(PreUpdate, accueil::recevoir)
+        .add_systems(Lever, (preparer, animaux::preparer, betes::preparer, ciel::preparer, fanions::preparer, feu::preparer, guilde::preparer, manette::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
+        .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain().run_if(resource_exists::<Partie>))
+        .add_systems(Update, (gestes::apprendre, manette::lire, feuilleter, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(),
             (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
             fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
-            ciel::tomber, ciel::voiler).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, poser, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain())
-        .add_systems(Last, tenir_a_jour);
-    if o.pixel { jeu.add_plugins(pixel::Pixel); }
+            ciel::tomber, ciel::voiler,
+            basse_cour::elever, basse_cour::picorer, basse_cour::marcher).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, poser, manette::montrer).chain(), eclairer, ecrire, jauger,
+            photographier).chain().run_if(resource_exists::<Partie>))
+        .add_systems(Last, tenir_a_jour.run_if(resource_exists::<Partie>));
+    if demarre { jeu.insert_resource(accueil::Accueil::new(&o, pixel)).add_systems(Startup, accueil::preparer).add_systems(Update, (accueil::tenir, accueil::glisser).run_if(resource_exists::<accueil::Accueil>)); }
+    if pixel { jeu.add_plugins(pixel::Pixel).insert_resource(accueil::Veille::de(&o)).add_systems(Lever, accueil::essayer).add_systems(Last, accueil::veiller.run_if(resource_exists::<Partie>)); }
     jeu.run();
     relancer();
 }
@@ -270,7 +292,7 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
         jambes: mailles.add(Capsule2d::new(0.17 * METRE, 0.55 * METRE)), lame: mailles.add(Rectangle::new(1.0, 1.0)),
         acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), dorure: teintes.add(Color::srgb(0.95, 0.76, 0.28)), bois: teintes.add(Color::srgb(0.36, 0.22, 0.12)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
-        noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), maisons, ampleur: 1.0,
+        noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), rond: images.add(basse_cour::rond()), maisons, ampleur: 1.0,
     });
 }
 
@@ -297,6 +319,8 @@ fn planter(
     let b = &p.b;
     c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige, b.desert())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
     if b.foire_ouverte() { foire::dresser(&mut c, b); }
+    if !b.desert() && b.route.is_none() { basse_cour::poser(&mut c, b, &f, neige); }
+    for (n, e) in basse_cour::etals(b) { foire::etaler(&mut c, n, e, |e| { e.insert((basse_cour::Marche, Visibility::Hidden)); }); }
     bannieres::pendre(&mut c, b);
     dresser_les_toits(&mut c, b, &f, &mut images, neige);
     planter_les_poteaux(&mut c, b, &f);
@@ -413,12 +437,12 @@ fn planter_les_poteaux(c: &mut Commands, b: &Bulle, f: &Formes) {
     }
 }
 
-fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, mut poids: ResMut<poids::Poids>, mut gens: Query<&mut Silhouette>) {
+fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut poids: ResMut<poids::Poids>, mut gens: Query<&mut Silhouette>) {
     // Un coup lourd arrête tout, le temps qu'on le sente.
     let retenu = poids.retenir();
-    poids.fige = retenu || p.pause || p.page.is_some() || coffre.menu.is_some() || manette.gestes;
+    poids.fige = retenu || p.pause || p.page.is_some() || coffre.menu.is_some();
     if retenu { for mut s in &mut gens { s.avant = s.apres; } return; }
-    if p.pause || p.page.is_some() || coffre.menu.is_some() || manette.gestes { for mut s in &mut gens { s.avant = s.apres; } return; }
+    if p.pause || p.page.is_some() || coffre.menu.is_some() { for mut s in &mut gens { s.avant = s.apres; } return; }
     for _ in 0..VITESSES[p.vitesse] {
         p.b.tic();
         // Un coup reçu ou une visite ramène à la vitesse normale : on ne meurt pas en accéléré.

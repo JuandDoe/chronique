@@ -1,6 +1,7 @@
 //! La pluie, la neige et le froid vus de près. Le temps vient de la chronique ; ici, il entre sous les vêtements.
 
 use super::*;
+use crate::sim::rescapes::Peril;
 
 /// À ce point, les doigts ne répondent plus, puis on s'écroule, puis on ne se relève pas.
 const TRANSI: i32 = 5;
@@ -52,7 +53,7 @@ impl Bulle {
             self.froid.insert(p, apres);
             let (moi, nom) = (p == self.moi, self.w.personnes[p].prenom.clone());
             if avant < TRANSI && apres >= TRANSI { self.noter(if moi { "Tu ne sens plus tes doigts. Il te faut un toit, ou un feu.".into() } else { format!("{nom} claque des dents.") }); }
-            if apres >= PERDU && self.sonne(i) { self.geler(p); continue; }
+            if apres >= PERDU && self.sonne(i) { if moi && self.en_rechapper(Peril::Froid) { return; } self.geler(p); continue; }
             if apres >= GELE && !self.sonne(i) && self.tranquille(i) {
                 self.corps[i].sante.meurtrir(8);
                 self.s_evanouir(i, &if moi { "Tu t'assieds une minute dans la neige. Juste une minute.".into() } else { format!("{nom} s'écroule de froid.") });

@@ -20,11 +20,21 @@ impl Monde {
     }
     pub(super) fn duel(&mut self, p: Pid, c: Pid, motif: String, causes: Vec<Eid>) {
         let (a, b) = (self.vigueur(p) + self.alea.i32(0, 60), self.vigueur(c) + self.alea.i32(0, 60));
-        let mortel = self.alea.pct(65);
-        self.conclure_le_duel(p, c, if a >= b { p } else { c }, mortel, motif, causes);
+        let mortel = self.alea.pct(60);
+        let (g, v) = if a >= b { (p, c) } else { (c, p) };
+        let e = self.conclure_le_duel(p, c, g, mortel, motif, causes);
+        if !mortel && self.personnes[g].traits.compassion + self.personnes[g].traits.honneur <= 105 && self.vivant(v) && self.alea.pct(50) { self.laisser_une_marque(g, v, e); }
     }
 
     /// p avait défié c, et g l'emporte.
+    /// g tient v à sa merci et ne le tue pas : une fois sur trois il lui prend la main qui tenait l'arme, sinon il le marque au visage. Vrai si c'est la main.
+    pub(crate) fn laisser_une_marque(&mut self, g: Pid, v: Pid, e: Eid) -> bool {
+        let entiers = self.personnes[v].membres.iter().filter(|&&m| m == Moignon::Entier).count();
+        let main = self.personnes[v].membres[1] == Moignon::Entier && entiers > 2 && self.alea.pct(33);
+        if main { self.mutiler(g, v, e, MEMBRES_PERDABLES[1]); } else { self.marquer(v, 0, e); }
+        main
+    }
+
     pub(crate) fn conclure_le_duel(&mut self, p: Pid, c: Pid, g: Pid, mortel: bool, motif: String, mut causes: Vec<Eid>) -> Eid {
         let l = self.personnes[c].lieu;
         let v = if g == p { c } else { p };
@@ -145,11 +155,11 @@ impl Monde {
 
     /// Dans les tribunes, on parie. Quelqu'un y laisse toujours trop.
     fn parier(&mut self, l: Lid, e: Eid) {
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].or >= 8 && self.personnes[p].traits.avidite > 45).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].or() >= 8 && self.personnes[p].traits.avidite > 45).collect();
         if v.len() < 2 || !self.alea.pct(60) { return; }
         let (a, b) = (*self.alea.choix(&v), *self.alea.choix(&v));
         if a == b { return; }
-        let n = self.payer(Bourse::Personne(b), Bourse::Personne(a), (self.personnes[b].or * 2 / 3).min(40));
+        let n = self.payer(Bourse::Personne(b), Bourse::Personne(a), (self.personnes[b].or() * 2 / 3).min(40));
         let t = self.dire("pari", Scene { a: Some(a), b: Some(b), l: Some(l), mots: &[("n", n.to_string())] });
         let f = self.evt(Genre::Affront, l, 12, format!("Un pari perdu par {}", tp(b)), t, &[(Role::Acteur, b), (Role::Acteur, a)], &[e]);
         if self.personnes[b].traits.honneur < 50 { self.retenir(b, a, -24, f, "un pari perdu".into()); }

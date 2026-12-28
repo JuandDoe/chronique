@@ -141,23 +141,23 @@ impl Monde {
     pub(crate) fn preteur(&self, l: Lid, p: Pid, somme: i64) -> Option<Pid> {
         self.par_lieu[l].iter().copied().filter(|&q| {
             let x = &self.personnes[q];
-            q != p && self.disponible(q) && x.maison.is_none() && x.or >= somme * 2 + 10 && self.opinion(q, p) > -15 && self.proche(p, q) < 3 && (x.metier == Metier::Marchand || x.traits.avidite.max(x.traits.compassion) > 45)
-        }).max_by_key(|&q| (self.personnes[q].metier == Metier::Marchand, self.opinion(q, p) + self.personnes[q].or.min(60) as i32, q))
+            q != p && self.disponible(q) && x.maison.is_none() && x.or() >= somme * 2 + 10 && self.opinion(q, p) > -15 && self.proche(p, q) < 3 && (x.metier == Metier::Marchand || x.traits.avidite.max(x.traits.compassion) > 45)
+        }).max_by_key(|&q| (self.personnes[q].metier == Metier::Marchand, self.opinion(q, p) + self.personnes[q].or().min(60) as i32, q))
     }
 
     /// Un mois sans rien, ou un champ qu'on voudrait à soi.
     fn demander_un_pret(&mut self, l: Lid) {
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| {
             let q = &self.personnes[p];
-            self.disponible(p) && q.maison.is_none() && self.age(p) < 60 && self.dettes_de(p).is_empty() && !matches!(q.metier, Metier::Pretre) && (q.or < 5 || q.terres == 0 && (12..30).contains(&q.or) && q.traits.ambition > 45)
+            self.disponible(p) && q.maison.is_none() && self.age(p) < 60 && self.dettes_de(p).is_empty() && !matches!(q.metier, Metier::Pretre) && (q.or() < 5 || q.terres == 0 && (12..30).contains(&q.or()) && q.traits.ambition > 45)
         }).collect();
         let Some(p) = self.tirer(&v) else { return };
-        let projet = self.personnes[p].or >= 5;
-        let somme = if projet { 40 - self.personnes[p].or } else { self.alea.entre(6, 14) };
+        let projet = self.personnes[p].or() >= 5;
+        let somme = if projet { 40 - self.personnes[p].or() } else { self.alea.entre(6, 14) };
         let gage = if self.personnes[p].terres > 0 { Gage::Champs } else { Gage::Parole };
         let causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.a_faim(l) && self.date - self.evts[e].date < 12).into_iter().collect();
         // Le joueur est là, et cela se sait qu'il a de quoi : on vient le lui demander.
-        let connu = self.joueur.is_some_and(|j| self.vivant(j) && self.personnes[j].lieu == l && !self.a_l_ecart(j) && self.personnes[j].or >= somme * 3 && self.opinion(p, j) > -10);
+        let connu = self.joueur.is_some_and(|j| self.vivant(j) && self.personnes[j].lieu == l && !self.a_l_ecart(j) && self.personnes[j].or() >= somme * 3 && self.opinion(p, j) > -10);
         if connu && !self.visites.iter().any(|v| v.affaire == Affaire::Quemander) && self.alea.pct(50) { return self.aller_trouver(p, Affaire::Quemander, causes.first().copied().unwrap_or(0)); }
         let Some(a) = self.preteur(l, p, somme) else { return };
         self.preter(Compte::de(a), Compte::de(p), somme, Self::interet(somme, gage), gage, &causes);
@@ -167,11 +167,11 @@ impl Monde {
     /// Une maison à sec, surtout en guerre, frappe à la porte de qui a de l'or.
     fn renflouer(&mut self, m: Mid) {
         let guerre = self.en_guerre(m);
-        if !self.active(m) || self.maisons[m].or >= if guerre { 90 } else { 45 } || self.dettes.iter().any(|d| d.de.maison == Some(m)) || !self.alea.pct(if guerre { 14 } else { 4 }) { return; }
+        if !self.active(m) || self.maisons[m].or() >= if guerre { 90 } else { 45 } || self.dettes.iter().any(|d| d.de.maison == Some(m)) || !self.alea.pct(if guerre { 14 } else { 4 }) { return; }
         let Some(p) = self.decideur(m).filter(|&p| self.adulte(p) && !self.joue(p)) else { return };
         // Un marchand cousu d'or, sinon une autre maison qui ne nous fait pas la guerre.
-        let riche = self.vivants.iter().copied().filter(|&q| self.disponible(q) && self.personnes[q].maison.is_none() && self.personnes[q].or >= 70 && self.opinion(q, p) > -25).max_by_key(|&q| (self.personnes[q].or, q)).map(Compte::de);
-        let voisine = (0..self.maisons.len()).filter(|&x| x != m && self.active(x) && self.maisons[x].or >= 260 && !self.guerres.iter().any(|g| !g.finie && (g.attaque.contains(&x) && g.defense.contains(&m) || g.attaque.contains(&m) && g.defense.contains(&x))))
+        let riche = self.vivants.iter().copied().filter(|&q| self.disponible(q) && self.personnes[q].maison.is_none() && self.personnes[q].or() >= 70 && self.opinion(q, p) > -25).max_by_key(|&q| (self.personnes[q].or(), q)).map(Compte::de);
+        let voisine = (0..self.maisons.len()).filter(|&x| x != m && self.active(x) && self.maisons[x].or() >= 260 && !self.guerres.iter().any(|g| !g.finie && (g.attaque.contains(&x) && g.defense.contains(&m) || g.attaque.contains(&m) && g.defense.contains(&x))))
             .filter_map(|x| self.decideur(x).filter(|&q| q != p && self.adulte(q) && !self.joue(q) && self.opinion(q, p) > -5).map(|q| Compte { qui: q, maison: Some(x) })).max_by_key(|c| (self.opinion(c.qui, p), c.qui));
         // Il y a toujours un marchand riche quelque part : sans ce tirage, aucune maison n'en tiendrait jamais une autre.
         let a = match (riche, voisine) { (Some(r), Some(v)) => if self.alea.pct(35) { v } else { r }, (r, v) => { let Some(a) = r.or(v) else { return }; a } };
@@ -228,7 +228,7 @@ impl Monde {
         if let Some(m) = d.de.maison { return self.tenir_une_maison(d, m); }
         // La famille, les amis, les bons cœurs.
         if self.opinion(a, p) + ta.compassion - ta.avidite > 45 && self.alea.pct(35) || self.proche(a, p) == 3 { self.effacer(evt); return; }
-        let avoir = self.personnes[p].or;
+        let avoir = self.personnes[p].or();
         if avoir > 3 { self.rendre_l_argent(evt, avoir * 2 / 3); }
         if self.creance(evt).is_none() { return; }
         if tp_.honneur < 46 && d.relances > 0 && self.alea.pct(30) && self.disparaitre(p, evt) { self.dettes.retain(|x| x.evt != evt); return; }
@@ -257,7 +257,7 @@ impl Monde {
         let e = self.evt(Genre::Dette, l, 18, format!("{} réclame son dû à {}", tp(q), tp(p)), t, &acteurs, &[evt]);
         self.repousser(evt, 4);
         self.retenir(p, a, -36, e, "des coups pour une dette".into());
-        let or = self.personnes[p].or;
+        let or = self.personnes[p].or();
         self.rendre_l_argent(evt, or);
         // Il y en a qui rendent les coups.
         if self.personnes[p].traits.courage > 55 {
@@ -293,7 +293,7 @@ impl Monde {
             self.retenir(a, p, -55, e, "une dette reniée".into());
             return self.reputer(p, Renom::Parjure, 30, e);
         }
-        let n = (self.maisons[m].or / 3).min(d.du);
+        let n = (self.maisons[m].or() / 3).min(d.du);
         self.rendre_l_argent(evt, n);
         self.repousser(evt, 6);
     }

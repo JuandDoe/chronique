@@ -114,7 +114,7 @@ impl Monde {
         if t.honneur < 58 {
             for q in self.temoins_de(&a).into_iter().take(2) {
                 if !self.alea.pct(30) { continue; }
-                if self.personnes[accuse].or >= 10 { self.faire_taire(accuse, q, accuse, 8); } else if t.armes > 50 && t.compassion < 50 { self.faire_taire(accuse, q, accuse, 0); }
+                if self.personnes[accuse].or() >= 10 { self.faire_taire(accuse, q, accuse, 8); } else if t.armes > 50 && t.compassion < 50 { self.faire_taire(accuse, q, accuse, 0); }
             }
         }
         // Une vieille rancune vient témoigner, qu'elle sache quelque chose ou non.

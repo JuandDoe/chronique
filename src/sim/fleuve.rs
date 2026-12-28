@@ -74,7 +74,7 @@ impl Monde {
 
     fn acheter_une_barque(&mut self, l: Lid) {
         if !self.alea.pct(9) { return; }
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && self.age(p) < 50 && q.maison.is_none() && matches!(q.metier, Metier::Paysan | Metier::Marchand) && q.or >= APPORT && q.traits.courage > 40 }).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && self.age(p) < 50 && q.maison.is_none() && matches!(q.metier, Metier::Paysan | Metier::Marchand) && q.or() >= APPORT && q.traits.courage > 40 }).collect();
         let Some(p) = self.tirer(&v) else { return };
         // Le reste, le village l'avance : tout le monde a besoin d'un passeur.
         self.payer(Bourse::Personne(p), Bourse::Lieu(l), APPORT);
@@ -108,7 +108,7 @@ impl Monde {
         let Some(chef) = self.bandes.iter().find(|b| b.evt == evt).and_then(|b| b.gens.iter().copied().find(|&q| self.vivant(q) && self.captif(q).is_none() && self.proche(q, p) < 2)) else { return };
         let t = self.dire("pirates", Scene { a: Some(chef), b: Some(p), l: Some(v), ..Default::default() });
         let e = self.evt(Genre::Fleuve, l, 18, format!("{} aborde la barque {}", tp(chef), dp(p)), t, &[(Role::Acteur, chef), (Role::Victime, p)], &[evt]);
-        let or = self.personnes[p].or;
+        let or = self.personnes[p].or();
         self.payer(Bourse::Personne(p), Bourse::Personne(chef), or);
         self.retenir(p, chef, -45, e, "une barque vidée".into());
         self.mettre_a_prix(chef, e, 7);
@@ -227,7 +227,7 @@ impl Monde {
         if manque <= besoin / 9 || !self.alea.pct(45) { return; }
         let mer = self.fleuve[self.fleuve.len() - 1];
         let Some(p) = self.passeur_de(l).or(self.passeur_de(mer)) else { return };
-        let q = manque.min(self.lieux[l].or * 8).min(besoin / 3);
+        let q = manque.min(self.lieux[l].or() * 8).min(besoin / 3);
         if q * 14 < besoin { return; }
         self.payer(Bourse::Lieu(l), Bourse::Personne(p), 3);
         self.payer(Bourse::Lieu(l), Bourse::Lieu(mer), q / 10);

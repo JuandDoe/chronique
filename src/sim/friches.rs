@@ -98,12 +98,12 @@ impl Monde {
         let t = self.dire("glaneur", Scene { a: Some(p), l: Some(l), mots: &[("n", if n == 1 { "un éclat".into() } else { format!("{n} éclats") })], ..Default::default() });
         let e = self.evt(Genre::Friche, l, 16, format!("{} revient du verre", tp(p)), t, &[(Role::Acteur, p)], &[f.evt]);
         // Un mage n'en laisse pas passer un. Les marchands non plus.
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && (self.personnes[q].don != Don::Aucun || self.personnes[q].metier == Metier::Marchand) && self.personnes[q].or >= ECLAT && self.opinion(p, q) > -20).collect();
-        if let Some(q) = v.into_iter().max_by_key(|&q| (self.personnes[q].don != Don::Aucun, self.personnes[q].or, q)) { self.vendre_des_eclats(p, q, n, &[e]); }
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && (self.personnes[q].don != Don::Aucun || self.personnes[q].metier == Metier::Marchand) && self.personnes[q].or() >= ECLAT && self.opinion(p, q) > -20).collect();
+        if let Some(q) = v.into_iter().max_by_key(|&q| (self.personnes[q].don != Don::Aucun, self.personnes[q].or(), q)) { self.vendre_des_eclats(p, q, n, &[e]); }
     }
     /// p vend ses éclats à q, autant que q peut en payer. Rend l'or reçu.
     pub(crate) fn vendre_des_eclats(&mut self, p: Pid, q: Pid, n: i32, causes: &[Eid]) -> i64 {
-        let n = (n as i64).min(self.eclats_de(p) as i64).min(self.personnes[q].or / ECLAT);
+        let n = (n as i64).min(self.eclats_de(p) as i64).min(self.personnes[q].or() / ECLAT);
         if n <= 0 { return 0; }
         let or = self.payer(Bourse::Personne(q), Bourse::Personne(p), n * ECLAT);
         self.donner_des_eclats(p, -n as i32);

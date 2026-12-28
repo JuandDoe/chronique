@@ -520,34 +520,38 @@ pub fn pavillon(g: &mut Glaise, l: f32, h: f32) {
     g.boite(Vec3::new(l / 2.0, 1.0, h / 2.0), Vec3::new(0.34, 0.14, 0.30), rvb(0xf7b14f));
 }
 
+/// Un étal, au même endroit que dans `foire.rs`.
+pub fn etal(g: &mut Glaise, n: usize, (x, y, debout): (f32, f32, f32)) {
+    let toiles = toiles();
+    let n = n as u32;
+    g.aller(decor::lieu(x, y), Quat::from_rotation_y(debout * FRAC_PI_2));
+    for k in 0..3 { g.boite(Vec3::new(0.0, 0.84, -0.38 + 0.38 * k as f32), Vec3::new(1.9, 0.10, 0.36), eclairer(CLAIR, 0.85 + 0.3 * sort(n as i32, k, 69))); }
+    for x in [-0.75, 0.75] { g.boite(Vec3::new(x, 0.40, 0.0), Vec3::new(0.12, 0.8, 0.95), SOMBRE); }
+    // Ce qu'on y vend : des miches, des pots, des pommes, des étoffes roulées.
+    for k in 0..8u32 {
+        let (a, q) = (foire::hasard(n * 31 + k), foire::hasard(n * 17 + k * 5));
+        let c = [rvb(0xad814e), rvb(0xa6422b), rvb(0x768c47), rvb(0xe2c48c), rvb(0x42618f), rvb(0x3a2145)][(a * 5.99) as usize];
+        let (ou, r) = (Vec3::new(-0.78 + 0.22 * k as f32, 0.98, 0.34 - 0.40 * a), 0.12 + 0.07 * q);
+        if k % 3 == 0 { g.fut(ou - Vec3::Y * 0.1, r * 0.8, r, 0.30, 6, c); } else if k % 3 == 1 { g.boule(ou, Vec3::new(r * 1.2, r, r), c); } else { g.boite(ou, Vec3::new(r * 1.5, r * 1.4, r * 2.2), c); }
+    }
+    // La toile, rayée, tirée sur une moitié.
+    for x in [-0.95, 0.95] { g.boite(Vec3::new(x, 1.15, -0.62), Vec3::new(0.10, 2.3, 0.10), BOIS); g.boite(Vec3::new(x, 1.0, 0.0), Vec3::new(0.09, 2.0, 0.09), BOIS); }
+    let c = toiles[(foire::hasard(n + 7) * 4.99) as usize];
+    for k in 0..6 {
+        let (x0, x1, c) = (-1.02 + 0.34 * k as f32, -0.68 + 0.34 * k as f32, if k % 2 == 0 { LIN } else { c });
+        let q = [Vec3::new(x0, 2.0, 0.10), Vec3::new(x1, 2.0, 0.10), Vec3::new(x1, 2.4, -0.72), Vec3::new(x0, 2.4, -0.72)];
+        g.quad(q[0], q[1], q[2], q[3], c);
+        g.quad(q[1] - Vec3::Y * 0.04, q[0] - Vec3::Y * 0.04, q[3] - Vec3::Y * 0.04, q[2] - Vec3::Y * 0.04, eclairer(c, 0.5));
+        g.feuille(q[0], (q[0] + q[1]) / 2.0 - Vec3::Y * 0.26, q[1], Vec3::Z, [c, avec(c, 0.94), c]);
+    }
+}
+fn toiles() -> [Teinte; 5] { foire::TOILES.map(|t| gens::teinte(Color::srgb(t.0, t.1, t.2))) }
+
 /// La foire sur la place, aux mêmes endroits que dans `foire.rs`.
 pub fn foire(plan: &Plan) -> Glaise {
     let mut g = Glaise::default();
-    let toiles = foire::TOILES.map(|t| gens::teinte(Color::srgb(t.0, t.1, t.2)));
-    let place = plan.place;
-    for (n, (x, y, debout)) in foire::etals(place).into_iter().enumerate() {
-        let n = n as u32;
-        g.aller(decor::lieu(x, y), Quat::from_rotation_y(debout * FRAC_PI_2));
-        for k in 0..3 { g.boite(Vec3::new(0.0, 0.84, -0.38 + 0.38 * k as f32), Vec3::new(1.9, 0.10, 0.36), eclairer(CLAIR, 0.85 + 0.3 * sort(n as i32, k, 69))); }
-        for x in [-0.75, 0.75] { g.boite(Vec3::new(x, 0.40, 0.0), Vec3::new(0.12, 0.8, 0.95), SOMBRE); }
-        // Ce qu'on y vend : des miches, des pots, des pommes, des étoffes roulées.
-        for k in 0..8u32 {
-            let (a, q) = (foire::hasard(n * 31 + k), foire::hasard(n * 17 + k * 5));
-            let c = [rvb(0xad814e), rvb(0xa6422b), rvb(0x768c47), rvb(0xe2c48c), rvb(0x42618f), rvb(0x3a2145)][(a * 5.99) as usize];
-            let (ou, r) = (Vec3::new(-0.78 + 0.22 * k as f32, 0.98, 0.34 - 0.40 * a), 0.12 + 0.07 * q);
-            if k % 3 == 0 { g.fut(ou - Vec3::Y * 0.1, r * 0.8, r, 0.30, 6, c); } else if k % 3 == 1 { g.boule(ou, Vec3::new(r * 1.2, r, r), c); } else { g.boite(ou, Vec3::new(r * 1.5, r * 1.4, r * 2.2), c); }
-        }
-        // La toile, rayée, tirée sur une moitié.
-        for x in [-0.95, 0.95] { g.boite(Vec3::new(x, 1.15, -0.62), Vec3::new(0.10, 2.3, 0.10), BOIS); g.boite(Vec3::new(x, 1.0, 0.0), Vec3::new(0.09, 2.0, 0.09), BOIS); }
-        let c = toiles[(foire::hasard(n + 7) * 4.99) as usize];
-        for k in 0..6 {
-            let (x0, x1, c) = (-1.02 + 0.34 * k as f32, -0.68 + 0.34 * k as f32, if k % 2 == 0 { LIN } else { c });
-            let q = [Vec3::new(x0, 2.0, 0.10), Vec3::new(x1, 2.0, 0.10), Vec3::new(x1, 2.4, -0.72), Vec3::new(x0, 2.4, -0.72)];
-            g.quad(q[0], q[1], q[2], q[3], c);
-            g.quad(q[1] - Vec3::Y * 0.04, q[0] - Vec3::Y * 0.04, q[3] - Vec3::Y * 0.04, q[2] - Vec3::Y * 0.04, eclairer(c, 0.5));
-            g.feuille(q[0], (q[0] + q[1]) / 2.0 - Vec3::Y * 0.26, q[1], Vec3::Z, [c, avec(c, 0.94), c]);
-        }
-    }
+    let (toiles, place) = (toiles(), plan.place);
+    for (n, e) in foire::etals(place).into_iter().enumerate() { etal(&mut g, n, e); }
     // La fosse, son bord de planches et sa sciure.
     let f = foire::fosse(place);
     g.aller(decor::lieu(f.0, f.1), Quat::IDENTITY);

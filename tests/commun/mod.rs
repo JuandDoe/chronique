@@ -18,6 +18,9 @@ impl Drop for Place {
     fn drop(&mut self) { let (m, c) = PLACES.get().unwrap(); *m.lock().unwrap() += 1; c.notify_one(); }
 }
 
+/// `GRAINES=100 cargo test --release` joue les mêmes essais sur d'autres mondes : celui qui ne tient qu'à ses graines tombe.
+pub fn ailleurs() -> u64 { static A: OnceLock<u64> = OnceLock::new(); *A.get_or_init(|| std::env::var("GRAINES").ok().and_then(|n| n.parse().ok()).unwrap_or(0)) }
+
 /// Joue f sur chacun, tous en même temps, et rend les résultats dans l'ordre.
 pub fn ensemble<G: Send, T: Send>(sur: impl IntoIterator<Item = G>, f: impl Fn(G) -> T + Sync) -> Vec<T> {
     let f = &f;

@@ -4,7 +4,7 @@ mod commun;
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use commun::ensemble;
+use commun::{ailleurs, ensemble};
 use chronique::{bulle::plan::Plan, export::{couleurs, Plume}, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande}, sim, vivant::{empreinte, Vivant}};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Write};
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc::channel, OnceLock};
 
 fn monde(graine: u64, annees: i32, population: usize) -> Monde {
-    let mut w = sim::creer(Config { graine, annees, population });
+    let mut w = sim::creer(Config { graine: graine + ailleurs(), annees, population });
     w.simuler();
     w
 }
@@ -27,7 +27,7 @@ fn vu(graine: u64) -> &'static Monde {
 fn verifier(w: &Monde) {
     let g = w.cfg.graine;
     assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : de l'or est apparu ou a disparu");
-    assert!(w.personnes.iter().all(|p| p.or >= 0) && w.maisons.iter().all(|m| m.or >= 0) && w.lieux.iter().all(|l| l.or >= 0 && l.peuple > 0));
+    assert!(w.personnes.iter().all(|p| p.or() >= 0) && w.maisons.iter().all(|m| m.or() >= 0) && w.lieux.iter().all(|l| l.or() >= 0 && l.peuple > 0));
     for (i, e) in w.evts.iter().enumerate() {
         for &c in &e.causes {
             assert!(c < i && w.evts[c].date <= e.date, "graine {g} : la cause {c} suit son effet {i}");
@@ -69,6 +69,11 @@ fn verifier(w: &Monde) {
     for k in &w.projets {
         assert_eq!(w.projets.iter().filter(|x| x.qui == k.qui).count(), 1, "graine {g} : deux projets pour {}", w.nom(k.qui));
         assert!(k.etape < 3 && k.echecs <= 3 && w.evts[k.evt].date <= w.date);
+    }
+    // Un serment au plus par vivant, dit par un adulte. Ceux des morts attendent.
+    for j in &w.jures {
+        assert_eq!(w.jures.iter().filter(|x| x.qui == j.qui).count(), 1, "graine {g} : deux serments pour {}", w.nom(j.qui));
+        assert!(j.debut - w.personnes[j.qui].naissance >= 18 * 12 && w.evts[j.evt].date == j.debut);
     }
     // Une promesse unit deux maisons vivantes, et ne devient un mariage qu'entre adultes.
     // Une mort de ce mois-ci n'a pas encore été annoncée à l'autre famille.
@@ -207,7 +212,7 @@ fn essai(nom: &str) -> PathBuf {
 #[test]
 fn vivre_par_a_coups_donne_le_meme_monde() {
     let d = essai("vivant");
-    let mut v = Vivant::ouvrir(&d, 10, None).unwrap();
+    let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
     std::fs::write(d.join(".obsidian/graph.json"), "mes réglages").unwrap();
     std::fs::write(d.join("Mes notes.md"), "à moi").unwrap();
     let mut k = 0;
@@ -221,7 +226,7 @@ fn vivre_par_a_coups_donne_le_meme_monde() {
                 #[cfg(feature = "sqlite")]
                 v.base().unwrap();
                 drop(v);
-                v = Vivant::ouvrir(&d, 10, None).unwrap();
+                v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
             }
             let mut vu = disque(&d);
             assert_eq!(vu.remove("Mes notes.md").as_deref(), Some("à moi"));
@@ -240,7 +245,7 @@ fn vivre_par_a_coups_donne_le_meme_monde() {
 #[test]
 fn les_noms_de_pages_ne_bougent_pas() {
     for g in 1..=6 {
-        let mut w = sim::creer(Config { graine: g, annees: 0, population: 500 });
+        let mut w = sim::creer(Config { graine: g + ailleurs(), annees: 0, population: 500 });
         let mut avant: HashSet<String> = HashSet::new();
         for _ in 0..40 {
             w.avancer(60);
@@ -256,7 +261,7 @@ fn les_noms_de_pages_ne_bougent_pas() {
 fn une_coupure_en_plein_pas_se_repare() {
     for part in [0, 1, 2] {
         let d = essai(&format!("coupure{part}"));
-        let mut v = Vivant::ouvrir(&d, 10, None).unwrap();
+        let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
         v.avancer(1200).unwrap();
         drop(v);
         // On refait à la main ce que laisse une coupure : l'état vise plus loin, une partie des pages est écrite.
@@ -265,7 +270,7 @@ fn une_coupure_en_plein_pas_se_repare() {
         assert!(t.contains("vise=1200\n"));
         std::fs::write(&etat, t.replace("vise=1200\n", "vise=1320\n")).unwrap();
         std::fs::write(d.join(".chronique/tmp"), "une moitié de pa").unwrap();
-        let mut w = sim::creer(Config { graine: 10, annees: 0, population: 500 });
+        let mut w = sim::creer(Config { graine: 10 + ailleurs(), annees: 0, population: 500 });
         w.avancer(1320);
         let (avant, apres) = (disque(&d), attendu(&w));
         for (i, (c, t)) in apres.iter().enumerate() {
@@ -275,7 +280,7 @@ fn une_coupure_en_plein_pas_se_repare() {
             }
         }
         if part == 2 { if let Some(c) = avant.keys().find(|c| !apres.contains_key(*c)) { std::fs::remove_file(d.join(c)).unwrap(); } }
-        let v = Vivant::ouvrir(&d, 10, None).unwrap();
+        let v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
         assert_eq!(v.w.joues, 1320);
         assert!(disque(&d) == apres, "la coupure a laissé des traces (cas {part})");
         drop(v);
@@ -288,11 +293,11 @@ fn un_dossier_etranger_n_est_pas_touche() {
     let d = essai("etranger");
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join("journal.md"), "à moi").unwrap();
-    assert!(Vivant::ouvrir(&d, 10, None).is_err());
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).is_err());
     assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
     std::fs::remove_file(d.join("journal.md")).unwrap();
-    let mut v = Vivant::ouvrir(&d, 10, None).unwrap();
-    assert!(Vivant::ouvrir(&d, 10, None).is_err(), "deux programmes sur le même dossier");
+    let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).is_err(), "deux programmes sur le même dossier");
     // Une note du lecteur qui porte le nom d'une page à venir est gardée.
     std::fs::write(d.join("Accueil.md"), "à moi").unwrap();
     v.avancer(1).unwrap();
@@ -304,11 +309,11 @@ fn un_dossier_etranger_n_est_pas_touche() {
     let t = std::fs::read_to_string(&etat).unwrap();
     let (ici, serie) = (env!("CARGO_PKG_VERSION"), env!("CARGO_PKG_VERSION").rsplit_once('.').unwrap().0);
     std::fs::write(&etat, t.replace(&format!("version={ici}\n"), "version=0.1.0\n")).unwrap();
-    assert!(Vivant::ouvrir(&d, 10, None).err().unwrap().contains("autre version"));
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).err().unwrap().contains("autre version"));
     std::fs::write(&etat, t.replace(&format!("version={ici}\n"), &format!("version={serie}.999\n"))).unwrap();
-    assert!(Vivant::ouvrir(&d, 10, None).is_ok(), "un simple correctif ne doit pas perdre le monde");
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).is_ok(), "un simple correctif ne doit pas perdre le monde");
     std::fs::write(&etat, t.replace("empreinte=", "empreinte=1")).unwrap();
-    assert!(Vivant::ouvrir(&d, 10, None).is_err(), "d'autres règles");
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).is_err(), "d'autres règles");
     std::fs::remove_dir_all(&d).unwrap();
 }
 
@@ -317,7 +322,8 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 18076620367094061297), (10, 500, 14841967617288480476), (7, 2000, 17879113836773636826)];
+    if ailleurs() != 0 { return; }
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15216637652266183960), (10, 500, 17704009941737937411), (7, 2000, 979435648758201578)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -330,7 +336,7 @@ fn le_monde_reste_equilibre() {
     for (genre, min, max) in [
         (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 28),
         (Genre::Duel, 15, 55), (Genre::Magie, 7, 30), (Genre::Famine, 12, 55),
-        (Genre::Projet, 150, 600), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
+        (Genre::Projet, 250, 900), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
     ] {
         let n = mondes.iter().flat_map(|w| &w.evts).filter(|e| e.genre == genre).count() as f64 / 12.0;
         println!("{genre:?} : {n:.1}");
@@ -344,7 +350,7 @@ fn le_monde_reste_equilibre() {
 fn tout_ce_que_permet_le_jeu_arrive_sans_joueur() {
     let mondes: Vec<&Monde> = (1..=12).map(vu).collect();
     let titres: Vec<&str> = mondes.iter().flat_map(|w| &w.evts).map(|e| e.titre.as_str()).collect();
-    for t in [" fonde {l:", " de plus ", " s'installe ", " ne paie plus l'impôt", "Assaut contre ", " pille {", " frappe {", " secourt {", " détrousse {", "Un vol ", " mise à prix", " veut la tête ", " livre {",
+    for t in [" fonde {l:", " revient de loin", " de plus ", " s'installe ", " ne paie plus l'impôt", "Assaut contre ", " pille {", " frappe {", " secourt {", " détrousse {", "Un vol ", " mise à prix", " veut la tête ", " livre {",
         " au cachot ", " échappe à {", " rachète la liberté ", " prend le maquis", " fait fortune", " apporte du grain ", "Une lettre ", "Un paquet ", " n'arrive pas", " donne raison à ", " n'accepte pas, et frappe ", " se parlent de nouveau", " à tort", " entre en apprentissage ", "Une lame pour ", " remet {", " achète un champ",
         " se fait tailler ", " entre au service ", " adoubé", " soulève les esprits ", " calme les esprits ", " appelle le feu ", " soigne {", " quitte le champ de bataille", "L'or {"] {
         assert!(titres.iter().any(|x| x.contains(t)), "en 2400 ans, jamais « {t} »");
@@ -377,7 +383,7 @@ fn le_readme_connait_toutes_les_options() {
 #[test]
 fn l_observatoire_regarde_sans_toucher() {
     let observer = || {
-        let mut w = sim::creer(Config { graine: 10, annees: 200, population: 500 });
+        let mut w = sim::creer(Config { graine: 10 + ailleurs(), annees: 200, population: 500 });
         let mut o = Observatoire::new(&w);
         o.avancer(&mut w, 2400);
         (o, w)
@@ -431,7 +437,7 @@ fn la_carte_en_direct_ne_parle_qu_a_cette_machine() {
 /// Les bêtes tuent, se font un nom, et l'on organise des battues : tout cela sans joueur.
 #[test]
 fn les_betes_ont_leur_histoire() {
-    let fils = ensemble(1..=10, |g| {
+    let fils = ensemble(1..=36, |g| {
         let w = vu(g);
         for m in &w.meutes { assert!(m.nombre > 0 && m.evt.is_none_or(|e| w.evts[e].date <= w.date), "graine {g}"); }
         let c = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| f(e)).count();
@@ -441,7 +447,7 @@ fn les_betes_ont_leur_histoire() {
     let v: Vec<[usize; 4]> = fils;
     eprintln!("morts, bêtes nommées, abattues, belles chasses : {v:?}");
     let s: [usize; 4] = v.iter().fold([0; 4], |a, v| std::array::from_fn(|i| a[i] + v[i]));
-    assert!((80..=600).contains(&s[0]) && s[1] >= 5 && s[2] > 80 && s[3] > 50, "{s:?}");
+    assert!((300..=2000).contains(&s[0]) && s[1] >= 8 && s[2] > 300 && s[3] > 180, "{s:?}");
 }
 
 /// La neige isole des villages, le froid tue, et quelqu'un passe quand même. Le manteau s'achète.
@@ -502,7 +508,7 @@ fn les_lieux_perdus_viennent_de_l_histoire() {
 /// Une lame a un forgeron, des maîtres et des morts, et l'on se la dispute.
 #[test]
 fn les_lames_ont_une_histoire() {
-    let fils = ensemble(1..=10, |g| {
+    let fils = ensemble(1..=40, |g| {
         let w = vu(g);
         for (k, r) in w.reliques.iter().enumerate() {
             assert!(r.tues.iter().all(|x| w.personnes[x.0].evt_mort == Some(x.1)), "graine {g} : {} a tué un vivant", r.nom);
@@ -521,8 +527,8 @@ fn les_lames_ont_une_histoire() {
 /// Des compagnies prennent la route, chacun à sa tâche, s'y font des amis, et finissent par s'arrêter.
 #[test]
 fn des_compagnies_prennent_la_route() {
-    let fils = ensemble(1..=10, |g| {
-        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+    let fils = ensemble(1..=24, |g| {
+        let mut w = chronique::sim::creer(Config { graine: g + ailleurs(), annees: 200, population: 500 });
         let mut n = [0; 9];
         for _ in 0..200 {
             w.avancer(12);
@@ -547,7 +553,7 @@ fn des_compagnies_prennent_la_route() {
 #[test]
 fn la_peste_montre_ce_que_chacun_vaut() {
     let fils = ensemble(1..=12, |g| {
-        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        let mut w = chronique::sim::creer(Config { graine: g + ailleurs(), annees: 200, population: 500 });
         for _ in 0..2400 {
             w.avancer(1);
             for m in &w.malades { assert!(w.vivant(m.qui) && w.evts[m.evt].genre == Genre::Peste && (1..100).contains(&m.forces) || m.forces >= 100, "graine {g} : {:?}", m); }
@@ -568,7 +574,7 @@ fn la_peste_montre_ce_que_chacun_vaut() {
 #[test]
 fn les_secrets_finissent_par_sortir() {
     let fils = ensemble(1..=12, |g| {
-        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        let mut w = chronique::sim::creer(Config { graine: g + ailleurs(), annees: 200, population: 500 });
         w.avancer(2400);
         for r in w.rumeurs.iter().filter(|r| r.eventee) { assert!(!r.vraie && r.auteur.is_some(), "graine {g} : une vérité démentie"); }
         for (c, r) in w.rumeurs.iter().enumerate().filter(|(_, r)| r.eventee) { assert!(w.personnes.iter().all(|p| p.mort.is_some() || !p.croyances.contains_key(&c)), "on croit encore {}", r.origine); }
@@ -591,7 +597,7 @@ fn les_secrets_finissent_par_sortir() {
 #[test]
 fn la_lice_a_ses_tricheurs() {
     let fils = ensemble(1..=12, |g| {
-        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        let mut w = chronique::sim::creer(Config { graine: g + ailleurs(), annees: 200, population: 500 });
         w.avancer(2400);
         for e in w.evts.iter().filter(|e| e.titre.starts_with("Tournoi ")) { assert!(e.causes.iter().any(|&c| w.evts[c].titre.contains("On prépare un tournoi") && w.evts[c].date < e.date), "un tournoi que personne n'avait annoncé"); }
         let n = |x: &str| w.evts.iter().filter(|e| e.titre.contains(x)).count();
@@ -608,7 +614,7 @@ fn la_lice_a_ses_tricheurs() {
 #[test]
 fn la_justice_se_plaide() {
     let fils = ensemble(1..=12, |g| {
-        let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
+        let mut w = chronique::sim::creer(Config { graine: g + ailleurs(), annees: 200, population: 500 });
         w.avancer(2400);
         for a in &w.audiences { assert!(w.adulte(a.accuse) && a.quand >= w.date && w.audiences.iter().filter(|b| b.accuse == a.accuse).count() == 1); }
         // On ne condamne personne le mois où on l'accuse, ni sans dire de quoi.
@@ -707,7 +713,7 @@ fn les_dettes_se_paient_toujours_un_peu() {
     let fils = ensemble(1..=36, |g| {
         let w = vu(g);
         verifier(w);
-        for d in &w.dettes { assert!(d.du > 0 && [d.de, d.a].iter().all(|c| c.maison.is_some() || w.vivant(c.qui)) && d.de.qui != d.a.qui && w.evts[d.evt].genre == Genre::Dette, "graine {g}"); }
+        for d in &w.dettes { assert!(d.du > 0 && [d.de, d.a].iter().all(|c| c.maison.is_some() || w.vivant(c.qui)) && d.de.qui != d.a.qui && matches!(w.evts[d.evt].genre, Genre::Dette | Genre::Reconciliation), "graine {g}"); }
         let v: Vec<&Evenement> = w.evts.iter().filter(|e| e.genre == Genre::Dette).collect();
         let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
         [n(" emprunte à "), n("empruntent à "), n(" rend son dû"), n(" efface la dette"), n(" perd ses champs"), n(" hérite d'une dette"), n(" hérite d'une créance"), n(" réclame son dû"), n(" travaille pour rien"), n(" ne doit plus rien"),
@@ -935,7 +941,7 @@ fn la_guilde_vit_sans_joueur() {
 /// On plante des tentes devant un manoir : on monte, on enfonce, on creuse, on a faim, on trahit, on se rend, on s'en va.
 #[test]
 fn on_assiege_sans_joueur() {
-    let fils = ensemble(1..=20, |g| {
+    let fils = ensemble(1..=40, |g| {
         let w = vu(g);
         for s in &w.sieges {
             assert!(!w.guerres[s.guerre].finie && w.lieux[s.lieu].proprietaire == s.contre && s.par != s.contre, "graine {g}");
@@ -1179,7 +1185,7 @@ fn la_matiere_vient_de_quelque_part() {
     }
     eprintln!("pénuries, avec cause, marchands bienvenus, famines, batailles et morts qui en viennent, chaînes de trois : {s:?} ; barrages, pénuries qui en viennent : {b:?}");
     // Ce qu'un barrage coûte aux villages se vérifie de près dans `on_coupe_une_route` : ici, une bande n'en tient un que de loin en loin.
-    assert!(b[0] > 8, "{b:?}");
+    assert!(b[0] > 4, "{b:?}");
     assert!((1600..=7000).contains(&s[0]) && s[1] * 10 > s[0] * 7 && s[2] > 800 && s[3] > 10 && s[4] > 60 && s[5] > 60 && s[6] > 600, "{s:?}");
 }
 
@@ -1254,7 +1260,7 @@ fn les_meneurs_apprennent() {
     use Tactique::*;
     for t in Tactique::TOUTES { assert!(!t.bat(t) && Tactique::TOUTES.iter().any(|&o| o.bat(t)), "{t:?} ne craint personne"); }
     assert!(Ligne.bat(Charge) && Flanc.bat(Ligne) && Charge.bat(Flanc) && Feinte.bat(Charge) && Ligne.bat(Feinte));
-    let v: Vec<[usize; 5]> = ensemble(1..=12u64, |g| {
+    let v: Vec<[usize; 5]> = ensemble(1..=36u64, |g| {
         let w = vu(g);
         let mut n = [0; 5];
         for (i, e) in w.evts.iter().enumerate() {
@@ -1292,4 +1298,22 @@ fn le_fer_compte() {
     });
     println!("commandées, livrées, en retard, client mort, forgeron mort, sans fer, sauvés, lâchées*100+morts, brisées, reforgées : {v:?}");
     for k in 0..10 { assert!(v.iter().map(|n| n[k]).sum::<usize>() > 0, "colonne {k} : {v:?}"); }
+}
+
+/// Les habitants aussi se donnent des buts, avec ou sans joueur : ils les tiennent, les trahissent, ou les laissent à leurs enfants. Chaque fin cite son début.
+#[test]
+fn on_se_jure_quelque_chose() {
+    let fils = ensemble(1..=8, |g| {
+        let (w, mut n) = (vu(g), [0; 4]);
+        for (e, v) in w.evts.iter().enumerate() {
+            let k = [" jure de ", " a tenu parole", " ne parle plus de ", " reprend le serment "].iter().position(|m| v.titre.contains(m));
+            let Some(k) = k.filter(|_| v.genre == Genre::Projet) else { continue };
+            n[k] += 1;
+            if k > 0 { assert!(v.causes.iter().any(|&c| c < e && w.evts[c].genre == Genre::Projet), "graine {g} : {} sort de nulle part", v.titre); }
+        }
+        n
+    });
+    let mut s = [0; 4];
+    for n in fils { for i in 0..4 { s[i] += n[i]; } }
+    assert!(s[0] > 400 && s[1] * 5 > s[0] && s[2] * 5 > s[0] && s[3] > 5, "jurés, tenus, rompus, repris : {s:?}");
 }

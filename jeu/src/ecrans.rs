@@ -6,6 +6,8 @@ use super::*;
 /// Ce que fait une case.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Geste { Faire(Ordre), Voir(Page),
+    /// Appuyer sur cette touche.
+    Touche(KeyCode),
     /// Ce qui ne se rattrape pas demande deux fois.
     Certain(Ordre) }
 
@@ -36,7 +38,7 @@ pub struct Cadre;
 pub struct Place(usize, usize);
 
 /// Un écran où l'on se déplace dans les deux sens : la croix et les flèches sont à lui.
-pub fn tient(p: &Partie) -> bool { matches!(p.page, Some(Page::Sac(_) | Page::Bande)) || p.page.is_none() && p.b.exigence().is_none() && p.b.comptoir.as_ref().is_some_and(|c| c.marche) }
+pub fn tient(p: &Partie) -> bool { matches!(p.page, Some(Page::Sac(_) | Page::Bande | Page::Gestes)) || p.page.is_none() && p.b.exigence().is_none() && p.b.comptoir.as_ref().is_some_and(|c| c.marche) }
 
 fn dit(mots: impl Into<String>, large: f32) -> Case { Case { mots: mots.into(), geste: None, large, vif: false } }
 fn fait(mots: impl Into<String>, large: f32, geste: Geste) -> Case { Case { mots: mots.into(), geste: Some(geste), large, vif: false } }
@@ -59,7 +61,7 @@ fn le_sac(b: &Bulle, q: Pid) -> Vue {
     lignes.push(vec![dit(if sac.is_empty() { "TON SAC EST VIDE" } else { "DANS TON SAC" }, 400.0)]);
     lignes.extend(sac.iter().enumerate().map(|(n, a)| { let mut v = chose(a); v.push(fait(if q == b.moi { "mettre" } else { "donner" }, 92.0, Geste::Faire(Ordre::Mettre(n, q)))); v.push(fait("jeter", 92.0, Geste::Certain(Ordre::Jeter(n)))); v }));
     let ballots: Vec<String> = b.commerce.cargaison.iter().map(|(d, n)| format!("{n} de {}", d.nom())).collect();
-    let mots = format!("{}{}", or(b.w.personnes[b.moi].or), if ballots.is_empty() { String::new() } else { format!(". Ballots : {}", ballots.join(", ")) });
+    let mots = format!("{}{}", or(b.w.personnes[b.moi].or()), if ballots.is_empty() { String::new() } else { format!(". Ballots : {}", ballots.join(", ")) });
     Vue { titre: "Le sac".into(), mots, lignes, pied: "F3 : ta bande.   F2 : fermer".into(), milieu: true }
 }
 
@@ -82,10 +84,22 @@ fn la_bande(b: &Bulle) -> Vue {
     Vue { titre: "Les tiens".into(), mots, lignes, pied: "F2 : le sac.   F3 : fermer".into(), milieu: true }
 }
 
+/// Tout ce qu'on peut faire en ce moment. À la manette, les touches ne disent rien à personne.
+fn les_gestes(p: &Partie, manette: &Manette, lettres: &gestes::Lettres) -> Vue {
+    let mut lignes = vec![];
+    for (titre, v) in gestes::possibles(&p.b, p.choisi) {
+        lignes.push(vec![dit(titre.to_uppercase(), 400.0)]);
+        // Deux par ligne : la liste reste courte.
+        for deux in v.chunks(2) { lignes.push(deux.iter().map(|(k, nom, mots)| fait(if manette.active { mots.clone() } else { format!("{} : {mots}", lettres.nom(nom)) }, 400.0, Geste::Touche(*k))).collect()); }
+    }
+    lignes.push(vec![fait("comment on marche, on regarde, on s'arrête", 400.0, Geste::Voir(Page::Aide))]);
+    Vue { titre: "Ce que tu peux faire".into(), mots: String::new(), lignes, pied: "Échap : fermer".into(), milieu: true }
+}
+
 /// Ce qui se choisit au comptoir : l'étal a ses colonnes, le reste est une liste.
 fn le_comptoir(b: &Bulle) -> Option<Vue> {
     let c = b.comptoir.as_ref()?;
-    let bourse = b.w.personnes[b.moi].or;
+    let bourse = b.w.personnes[b.moi].or();
     let mut lignes = vec![];
     for r in b.etal().unwrap_or_default() {
         let achat = if !r.place { dit("il n'y en a plus", 170.0) } else if r.achat > bourse { dit(format!("{}, trop cher", or(r.achat)), 170.0) } else { fait(format!("acheter, {}", or(r.achat)), 170.0, Geste::Faire(Ordre::Troquer(r.quoi, true))) };
@@ -100,12 +114,13 @@ fn le_comptoir(b: &Bulle) -> Option<Vue> {
     Some(Vue { titre: c.titre.clone(), mots, lignes, pied: if c.marche { format!("Tu as {} d'or.", or(bourse)) } else { String::new() }, milieu: false })
 }
 
-fn composer(p: &Partie, coffre: &Coffre, manette: &Manette) -> Option<Vue> {
+fn composer(p: &Partie, coffre: &Coffre, manette: &Manette, lettres: &gestes::Lettres) -> Option<Vue> {
     let b = &p.b;
-    if coffre.menu.is_some() || manette.gestes { return None; }
+    if coffre.menu.is_some() { return None; }
     match p.page {
         Some(Page::Sac(q)) => return Some(le_sac(b, q)),
         Some(Page::Bande) => return Some(la_bande(b)),
+        Some(Page::Gestes) => return Some(les_gestes(p, manette, lettres)),
         Some(_) => return None,
         None => {}
     }
@@ -133,7 +148,7 @@ fn glisser(v: &Vue, (l, c): (usize, usize), (dx, dy): (i32, i32)) -> (usize, usi
     (l, (c.min(t[l].len() - 1) as i32 + dx).clamp(0, t[l].len() as i32 - 1) as usize)
 }
 
-pub fn tenir(mut c: Commands, mut e: ResMut<Ecran>, mut p: ResMut<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, f: Res<Formes>, t: Res<ButtonInput<KeyCode>>, clics: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>,
+pub fn tenir(mut c: Commands, mut e: ResMut<Ecran>, mut p: ResMut<Partie>, coffre: Res<Coffre>, (manette, lettres): (Res<Manette>, Res<gestes::Lettres>), f: Res<Formes>, t: Res<ButtonInput<KeyCode>>, clics: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>,
     voiles: Query<Entity, With<Voile>>, cadre: Query<(&ComputedNode, &UiGlobalTransform), With<Cadre>>, mut places: Query<(&Place, &ComputedNode, &UiGlobalTransform, &mut BackgroundColor)>) {
     let e = &mut *e;
     // Ce qu'on tient : sous le curseur s'il a bougé, sinon là où mènent les flèches.
@@ -156,13 +171,14 @@ pub fn tenir(mut c: Commands, mut e: ResMut<Ecran>, mut p: ResMut<Partie>, coffr
             Some(Geste::Certain(o)) if e.sur != Some(o) => e.sur = Some(o),
             Some(Geste::Faire(o) | Geste::Certain(o)) => { e.sur = None; p.b.ordonner(o); }
             Some(Geste::Voir(page)) => p.page = Some(page),
+            Some(Geste::Touche(k)) => (p.page, p.geste) = (None, Some(k)),
             None => {}
         }
     }
     // Celui qu'on habillait n'est plus là : on revient à soi.
     if let Some(Page::Sac(q)) = p.page && !p.b.a_equiper().contains(&q) { p.page = if p.b.a_equiper().is_empty() { None } else { Some(Page::Sac(p.b.a_equiper()[0])) }; }
 
-    let mut neuve = composer(&p, &coffre, &manette);
+    let mut neuve = composer(&p, &coffre, &manette, &lettres);
     if let Some(v) = &mut neuve { for k in v.lignes.iter_mut().flatten() { if matches!(k.geste, Some(Geste::Certain(o)) if e.sur == Some(o)) { k.mots = "vraiment ?".into(); } } if manette.active { v.pied = if v.milieu { "A : faire.   B : fermer".into() } else { v.pied.clone() }; } }
     if neuve != e.vue {
         // Un autre écran : on repart du début.

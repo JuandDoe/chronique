@@ -41,7 +41,7 @@ impl Monde {
     /// Une maison en guerre cherche des bras. Celle qu'on n'a pas choisie s'en souvient.
     pub(super) fn chercher_des_lames(&mut self, m: Mid, guerre: Eid) {
         let Some(d) = self.decideur(m) else { return };
-        if self.maisons[m].or < 45 || self.contrats.iter().filter(|c| c.pour == m).count() >= 2 { return; }
+        if self.maisons[m].or() < 45 || self.contrats.iter().filter(|c| c.pour == m).count() >= 2 { return; }
         // La guerre fait sortir du bois ceux qui n'ont rien à perdre.
         if self.compagnies.iter().all(|c| self.contrat_de(c.gens[0].0).is_some()) { let n = self.compagnies.len(); for _ in 0..25 { if self.compagnies.len() == n { self.fonder_une_compagnie(); } } }
         let mut v: Vec<(i32, Pid)> = self.compagnies.iter().map(|c| c.gens[0].0).filter(|&p| self.disponible(p) && self.contrat_de(p).is_none() && self.opinion(p, d) > -25 && self.opinion(d, p) > -25 && self.personnes[p].renom != Some(Renom::Parjure))
@@ -109,7 +109,7 @@ impl Monde {
     // ---------- Celui qui paie mieux ----------
 
     fn surencherir(&mut self, chef: Pid, m: Mid, d: Pid, contrat: Eid) {
-        let Some(vers) = self.ennemie_de(m).filter(|&x| self.maisons[x].or >= 70 && self.decideur(x).is_some()) else { return };
+        let Some(vers) = self.ennemie_de(m).filter(|&x| self.maisons[x].or() >= 70 && self.decideur(x).is_some()) else { return };
         if self.joue(chef) {
             if self.visites.iter().any(|v| v.affaire == Affaire::Debaucher) || !self.alea.pct(16) { return; }
             // Pas un prince : quelqu'un de discret.
@@ -151,7 +151,7 @@ impl Monde {
         for chef in self.contrats.iter().filter(|c| gagnants.contains(&c.pour) && !self.joue(c.chef)).map(|c| c.chef).collect::<Vec<_>>() { if self.disponible(chef) && self.alea.pct(65) { self.prendre_le_butin(chef, l, bataille); } }
     }
     pub(crate) fn prendre_le_butin(&mut self, chef: Pid, l: Lid, bataille: Eid) -> i64 {
-        let n = self.payer(Bourse::Lieu(l), Bourse::Personne(chef), (self.lieux[l].or / 4).min(24));
+        let n = self.payer(Bourse::Lieu(l), Bourse::Personne(chef), (self.lieux[l].or() / 4).min(24));
         if n == 0 { return 0; }
         let t = self.dire("butin", Scene { a: Some(chef), l: Some(l), mots: &[("n", or(n))], ..Default::default() });
         let e = self.evt(Genre::Mercenaire, l, 18, format!("{} fait les poches {}", tp(chef), dl(l)), t, &[(Role::Acteur, chef)], &[bataille]);
@@ -172,7 +172,7 @@ impl Monde {
         let Some(chef) = self.compagnies.iter().find(|c| c.evt == evt).map(|c| c.gens[0].0) else { return };
         if self.contrat_de(chef).is_some() || !self.disponible(chef) { return; }
         let (t, l) = (self.personnes[chef].traits, self.personnes[chef].lieu);
-        let faim = t.avidite / 2 - t.honneur / 3 - t.compassion / 4 + if self.personnes[chef].or < 4 { 14 } else { 0 };
+        let faim = t.avidite / 2 - t.honneur / 3 - t.compassion / 4 + if self.personnes[chef].or() < 4 { 14 } else { 0 };
         if self.lieux[l].hameau.is_some() || faim < 0 || !self.alea.pct(2 + faim / 12) { return; }
         // Le joueur est là : cela se passera sous ses yeux.
         if self.joueur.is_some_and(|j| self.vivant(j) && self.personnes[j].lieu == l && !self.a_l_ecart(j)) { return self.aller_trouver(chef, Affaire::Piller, evt); }
@@ -190,7 +190,7 @@ impl Monde {
             v.truncate(4);
             if v.len() >= 2 && force(self, &v) * self.alea.i32(65, 145) > force(self, &eux) * self.alea.i32(80, 135) { return self.repousser_les_lames(chef, v[0], &eux, l, cause); }
         }
-        let n = self.payer(Bourse::Lieu(l), Bourse::Personne(chef), (self.lieux[l].or / 2).min(45));
+        let n = self.payer(Bourse::Lieu(l), Bourse::Personne(chef), (self.lieux[l].or() / 2).min(45));
         self.lieux[l].grenier = (self.lieux[l].grenier - 3).max(0);
         self.lieux[l].colere += 10;
         let t = self.dire("sac", Scene { a: Some(chef), l: Some(l), mots: &[("n", or(n))], ..Default::default() });

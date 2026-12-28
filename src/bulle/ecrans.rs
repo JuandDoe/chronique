@@ -80,7 +80,7 @@ impl Bulle {
         let (moi, l) = (self.moi, self.lieu);
         if achete {
             if !x.place { return self.noter("Il n'y en a plus à vendre ici, à aucun prix.".into()); }
-            if self.w.personnes[moi].or < x.achat { return self.noter(format!("Il te faudrait {}.", pieces(x.achat))); }
+            if self.w.personnes[moi].or() < x.achat { return self.noter(format!("Il te faudrait {}.", pieces(x.achat))); }
             self.w.payer(Bourse::Personne(moi), Bourse::Lieu(l), x.achat);
             self.commercer(Offre::Charger(d), x.achat);
         } else if x.mien > 0 { self.commercer(Offre::Ceder(d), 0); }

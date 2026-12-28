@@ -31,7 +31,8 @@ impl Bulle {
     pub(super) fn toits(&self) -> Vec<usize> { (0..self.plan.batiments.len()).filter(|&i| self.plan.batiments[i].usage == Usage::Logis).collect() }
     /// Un seau dans chaque main ?
     pub fn au_seau(&self, p: Pid) -> bool {
-        !self.brasiers.is_empty() && if p == self.moi || self.bande.contains(&p) { self.seaux.is_some() && !self.a_terre(p) } else { self.corps_de(p).is_some_and(|c| c.fait == Fait::Seaux) }
+        if self.brasiers.is_empty() { return self.corps_de(p).is_some_and(|c| c.fait == Fait::Puise && c.dedans.is_none()); }
+        if p == self.moi || self.bande.contains(&p) { self.seaux.is_some() && !self.a_terre(p) } else { self.corps_de(p).is_some_and(|c| matches!(c.fait, Fait::Seaux | Fait::Puise)) }
     }
     /// Assez près d'un toit en flammes pour ne plus sentir l'hiver.
     pub(super) fn pres_du_feu(&self, i: usize) -> bool { self.brasiers.iter().any(|f| f.force > ETINCELLE && carre(self.case(i), self.plan.batiments[f.toit].porte) <= 100) }
@@ -76,11 +77,16 @@ impl Bulle {
     /// Ce que la chronique a décidé pour cette nuit, et que nous allons voir.
     pub(super) fn feux_de_la_nuit(&mut self) {
         for f in std::mem::take(&mut self.w.etincelles) {
+            // Celui qui devait venir avec une torche est mort dans la journée.
+            if f.par.is_some_and(|x| !self.w.vivant(x.0)) { continue; }
             if self.route.is_some() { self.w.feu_au_loin(f); continue; }
             let b = self.logis(f.chez);
             if self.captif.is_some() || self.bataille.is_some() || !self.inflammable(b) || !self.w.vivant(f.chez) { self.w.feu_au_loin(f); continue; }
             self.embraser(b, f.par, &f.causes);
         }
+        // Un feu qu'on n'a pas vu a pu prendre quelqu'un d'ici.
+        let w = &self.w;
+        self.corps.retain(|c| w.vivant(c.qui));
     }
 
     // ---------- Les flammes ----------
@@ -98,6 +104,8 @@ impl Bulle {
             let bras = self.a_la_chaine(b);
             let f = &mut self.brasiers[k];
             f.force = (f.force + souffle + f.force / 60 - bras).min(1000);
+            // Ce qui couve sous les seaux finit par s'éteindre : sinon, dix voisins et une braise se tiendraient tête pour toujours.
+            if bras > 0 && f.force < 100 { f.force -= 2; }
             f.mange += f.force.max(0) / 100;
             let (force, mange) = (f.force, f.mange);
             if avant < FOURNAISE && force >= FOURNAISE { self.noter("Le toit entier est pris. On sent la chaleur de l'autre bout de la place.".into()); }
@@ -294,7 +302,7 @@ impl Bulle {
                     for &q in &gens { self.w.retenir(q, moi, 32, evt, "un coffre sorti des flammes".into()); }
                     return self.noter("Tu le traînes jusqu'au puits. On te regarde comme si tu l'avais inventé.".into());
                 }
-                let n: i64 = gens.iter().map(|&q| { let or = self.w.personnes[q].or; self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), or) }).sum();
+                let n: i64 = gens.iter().map(|&q| { let or = self.w.personnes[q].or(); self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), or) }).sum();
                 let vu = !self.alea.pct(55 + self.w.savoir(moi, Savoir::Discretion) / 3);
                 let e = self.w.voler(moi, l, "dans une maison en flammes", &gens, vu);
                 self.noter(format!("Tu ressors par-derrière : {}. Tout le monde regardait le toit.", pieces(n)));

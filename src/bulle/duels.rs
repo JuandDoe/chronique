@@ -32,7 +32,7 @@ impl Bulle {
 
     fn regler_les_termes(&mut self, q: Pid) {
         let mut v: Choses = vec![("au premier sang".into(), 0, Offre::Croiser(q, false, 0))];
-        if self.w.personnes[self.moi].or >= 10 && self.w.personnes[q].or >= 10 { v.push(("au premier sang, dix pièces au vainqueur".into(), 0, Offre::Croiser(q, false, 10))); }
+        if self.w.personnes[self.moi].or() >= 10 && self.w.personnes[q].or() >= 10 { v.push(("au premier sang, dix pièces au vainqueur".into(), 0, Offre::Croiser(q, false, 10))); }
         v.push(("à mort".into(), 0, Offre::Croiser(q, true, 0)));
         self.proposer(self.w.nom(q), "Les gens s'écartent, et font cercle.".into(), v);
     }
@@ -107,6 +107,8 @@ impl Bulle {
             if b == moi {
                 let t = self.w.personnes[a].traits;
                 if t.compassion + t.honneur > 105 { return self.finir_le_duel(a, false); }
+                // Ni saint ni boucher : il te laisse la vie, et une marque, ou garde la main qui tenait l'arme.
+                if t.compassion + t.honneur > 55 { self.finir_le_duel(a, false); return self.payer_sa_defaite(a); }
                 return self.engager(i, moi, true);
             }
             let q = b;
@@ -122,6 +124,18 @@ impl Bulle {
         self.finir_le_duel(x, true);
         self.noter(if v == self.moi { format!("{} ne t'a pas laissé{} te relever. C'était dit.", self.w.nom(x), self.w.e(v)) } else { format!("{} est mort{}. C'était dit, et tous l'ont entendu.", self.w.nom(v), self.w.e(v)) });
         true
+    }
+
+    pub(super) fn duel_a_mort(&self) -> bool { self.duel.as_ref().is_some_and(|d| d.a_mort) }
+    /// Le sang a trop coulé pour un duel qui devait s'arrêter avant : on sépare tout le monde.
+    pub(super) fn arreter_le_duel(&mut self) { if let Some(d) = &self.duel { let q = d.lui; self.finir_le_duel(q, false); } }
+    fn payer_sa_defaite(&mut self, a: Pid) {
+        let (moi, e, nom) = (self.moi, self.w.evts.len() - 1, self.w.nom(a));
+        if self.w.laisser_une_marque(a, moi, e) { self.noter(format!("{nom} pose sa botte sur ton poignet. « Tu vivras. Mais tu ne lèveras plus rien contre moi. »")); }
+        else { self.noter(format!("{nom} te tourne le visage vers la foule, et y passe sa lame, sans se presser. « Pour qu'on sache. »")); }
+        let Monde { personnes, .. } = &self.w;
+        let (membres, balafres) = (personnes[moi].membres, personnes[moi].balafres);
+        if let Some(i) = self.indice(moi) { self.corps[i].sante = self.corps[i].sante.clone().selon(&membres, balafres); }
     }
 
     fn finir_le_duel(&mut self, g: Pid, mortel: bool) {
@@ -176,13 +190,16 @@ impl Bulle {
     pub(super) fn choix_de_la_lice(&self) -> Choses { if self.lice_ouverte() && self.lice.is_none() { vec![("entrer en lice".into(), 5, Offre::Lice)] } else { vec![] } }
 
     /// À la taverne, on en parle, et l'on parie.
-    pub(super) fn parler_du_tournoi(&self) -> (String, Choses) {
-        let Some(k) = self.w.tournoi else { return (String::new(), vec![]) };
+    pub(super) fn paris_ouverts(&self) -> Choses {
+        if self.pari.is_some() || self.w.tournoi.is_none_or(|k| k.lieu != self.lieu) { return vec![]; }
+        // On mise selon sa bourse, et l'on gagne à proportion.
+        let mise = self.w.personnes[self.moi].or().clamp(2, MISE);
+        self.w.jouteurs().into_iter().rev().take(3).enumerate().map(|(n, p)| (format!("{} sur {}, à {} contre un", pieces(mise), self.w.nom(p), n + 2), mise, Offre::Parier(p, mise * (n as i64 + 2)))).collect()
+    }
+    pub(super) fn parler_du_tournoi(&self) -> String {
+        let Some(k) = self.w.tournoi else { return String::new() };
         let quand = match k.quand - self.w.date { ..=0 => "ce mois-ci".to_string(), 1 => "le mois prochain".into(), n => format!("dans {n} mois") };
-        let mots = Plume::new(&self.w).texte(&format!("On ne parle que du tournoi, {}, {quand}.", crate::sim::al(k.lieu)), false);
-        let mut v = vec![];
-        if k.lieu == self.lieu && self.pari.is_none() { for (n, p) in self.w.jouteurs().into_iter().rev().take(3).enumerate() { v.push((format!("parier {} sur {}, à {} contre un", pieces(MISE), self.w.nom(p), n + 2), MISE, Offre::Parier(p, n as i64 + 2))); } }
-        (mots, v)
+        Plume::new(&self.w).texte(&format!("On ne parle que du tournoi, {}, {quand}.", crate::sim::al(k.lieu)), false)
     }
 
     fn entrer_en_lice(&mut self) {
@@ -248,12 +265,12 @@ impl Bulle {
 
     /// Le mois a passé : a-t-on misé sur le bon ?
     pub(super) fn toucher_son_pari(&mut self) {
-        let Some((p, cote)) = self.pari else { return };
+        let Some((p, gain)) = self.pari else { return };
         if self.w.tournoi.is_some_and(|k| self.w.date <= k.quand) { return; }
         self.pari = None;
         if self.w.palmares.is_some_and(|(d, g, _)| g == p && self.w.date - d <= 1) {
             let l = self.w.maisons[self.w.trone].siege;
-            let n = self.w.payer(Bourse::Lieu(l), Bourse::Personne(self.moi), MISE * cote);
+            let n = self.w.payer(Bourse::Lieu(l), Bourse::Personne(self.moi), gain);
             self.noter(format!("{} a gagné, et toi aussi : {}.", self.w.nom(p), pieces(n)));
         } else { self.noter(format!("{} n'a pas gagné. Tes pièces non plus.", self.w.nom(p))); }
     }
@@ -270,7 +287,7 @@ impl Bulle {
             Offre::Jouter(triche) => self.jouter(triche),
             Offre::Sortir => { self.lice = None; self.noter("Tu passes sous la barrière. Quelqu'un prend déjà ta place.".into()); }
             Offre::Saluer(q, e, humilie) => { self.w.quitter_la_lice(self.moi, q, humilie, e); self.noter(if humilie { "On rit dans les tribunes. Pas tout le monde.".into() } else { format!("{} prend ta main, et se relève.", self.w.nom(q)) }); }
-            Offre::Parier(p, cote) => { self.pari = Some((p, cote)); self.noter(format!("Huit pièces sur {}. On te donne un bout de bois entaillé.", self.w.nom(p))); }
+            Offre::Parier(p, gain) => { self.pari = Some((p, gain)); self.noter(format!("Tout sur {}. On te donne un bout de bois entaillé.", self.w.nom(p))); }
             _ => {}
         }
     }

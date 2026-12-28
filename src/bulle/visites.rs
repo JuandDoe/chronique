@@ -229,10 +229,10 @@ impl Bulle {
 
     /// À qui prendre ? Au joueur une fois sur deux, sinon au plus riche de ceux qui sont dehors.
     fn proie(&mut self, deja: &[Pid]) -> Option<Pid> {
-        if !deja.contains(&self.moi) && self.w.personnes[self.moi].or > 0 && self.alea.pct(50) { return Some(self.moi); }
+        if !deja.contains(&self.moi) && self.w.personnes[self.moi].or() > 0 && self.alea.pct(50) { return Some(self.moi); }
         let w = &self.w;
-        self.corps.iter().filter(|c| c.dedans.is_none() && c.sante.sonne == 0 && w.adulte(c.qui) && self.habite_ici(c.qui) && !self.guide(c.qui) && !deja.contains(&c.qui) && w.personnes[c.qui].or > 0)
-            .map(|c| c.qui).max_by_key(|&p| (w.personnes[p].or, p))
+        self.corps.iter().filter(|c| c.dedans.is_none() && c.sante.sonne == 0 && w.adulte(c.qui) && self.habite_ici(c.qui) && !self.guide(c.qui) && !deja.contains(&c.qui) && w.personnes[c.qui].or() > 0)
+            .map(|c| c.qui).max_by_key(|&p| (w.personnes[p].or(), p))
     }
 
     // ---------- La rencontre ----------
@@ -288,7 +288,7 @@ impl Bulle {
             g.evt = self.w.se_presenter(&g.gens, moi, self.lieu, g.affaire, cause);
         }
         if g.affaire == Affaire::Remercier {
-            let n = (self.w.personnes[a].or / 3).min(12);
+            let n = (self.w.personnes[a].or() / 3).min(12);
             let n = self.w.payer(Bourse::Personne(a), Bourse::Personne(moi), n);
             let don = match n { 0 => "Je n'ai rien à donner, mais demande-moi ce que tu veux.".into(), 1 => "Prends cette pièce.".into(), n => format!("Prends ces {n} pièces.") };
             self.parole = Some((a, format!("« Je te dois la vie, ou presque. {don} »"), self.tic));
@@ -314,7 +314,7 @@ impl Bulle {
         if g.affaire == Affaire::Recouvrer {
             let Some(d) = self.dette_reclamee(g.evt) else { return self.clore(g) };
             if self.perdre_sa_maison(&d, a) { return self.clore(g); }
-            g.somme = self.w.personnes[moi].or.min(d.du);
+            g.somme = self.w.personnes[moi].or().min(d.du);
         }
         // Venir menacer, c'est déjà commencer : se défendre ne sera pas un crime.
         self.querelles.push(Querelle::new(g.gens.clone(), self.camp(g.cible), g.evt));
@@ -327,7 +327,7 @@ impl Bulle {
                     return self.clore(g);
                 }
                 // Ils prennent ce qu'ils voient. Une pièce cousue dans l'ourlet ne se voit pas.
-                g.somme = { let or = self.w.personnes[moi].or; (or * 2 / 3).max(or.min(4)) };
+                g.somme = { let or = self.w.personnes[moi].or(); (or * 2 / 3).max(or.min(4)) };
                 if g.somme == 0 && self.commerce.cargaison.is_empty() && self.sur_la_piste().is_none() {
                     self.parole = Some((a, "« Rien ? Garde ta misère, on trouvera mieux. »".into(), self.tic));
                     self.querelles.pop();
@@ -358,7 +358,7 @@ impl Bulle {
         let a = self.corps[chef].qui;
         let (q, t) = (g.cible, self.w.personnes[g.cible].traits);
         if t.courage < 55 {
-            let or = self.w.personnes[q].or;
+            let or = self.w.personnes[q].or();
             let n = self.w.payer(Bourse::Personne(q), Bourse::Personne(a), or);
             let e = g.evt;
             self.w.retenir(q, a, -35, e, "une bourse volée".into());
@@ -377,7 +377,7 @@ impl Bulle {
     fn assaillir(&mut self, g: &Groupe, valides: &[usize]) { for &i in valides { if !self.corps[i].en_combat() { self.engager(i, g.cible, false); } } }
 
     /// La visite est finie. Ceux d'ailleurs reprendront la route, ceux d'ici leur journée.
-    fn clore(&mut self, g: Groupe) -> Option<Groupe> {
+    pub(super) fn clore(&mut self, g: Groupe) -> Option<Groupe> {
         if g.aide && g.cible != self.moi && self.w.vivant(g.cible) && self.w.vivant(self.moi) {
             self.w.defendre(self.moi, g.cible, g.evt);
             let t = format!("{} n'oubliera pas ton aide.", self.w.nom(g.cible));
@@ -390,7 +390,7 @@ impl Bulle {
     pub(super) fn payer(&mut self) {
         let Some(g) = self.groupe.clone().filter(|g| g.cible == self.moi && matches!(g.etat, Etat::Attend(_))) else { return };
         let (a, moi) = (g.gens[0], self.moi);
-        if self.w.personnes[moi].or < g.somme { return self.noter(format!("Il te faudrait {} pièces d'or.", g.somme)); }
+        if self.w.personnes[moi].or() < g.somme { return self.noter(format!("Il te faudrait {} pièces d'or.", g.somme)); }
         if g.affaire == Affaire::Reclamer {
             self.querelles.retain(|q| q.evt != g.evt);
             if let Some(r) = self.w.relique_de(moi, Chose::Lame) { self.rendre(a, r); }
@@ -448,7 +448,7 @@ impl Bulle {
             self.passer_un_mois_de_travail();
             if self.peste() && self.alea.pct(12) { self.attraper(moi, "Un matin, tu ne te lèves pas. C'est la peste."); if self.w.malade(moi) { mois += 1; break; } }
             mois += 1;
-            if self.w.vivant(moi) && self.w.lieux[self.lieu].or > 5 { or += self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(moi), 1); }
+            if self.w.vivant(moi) && self.w.lieux[self.lieu].or() > 5 { or += self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(moi), 1); }
         }
         self.tic = (self.tic / JOUR + 1) * JOUR + 8 * HEURE;
         self.interlocuteur = None;

@@ -49,6 +49,8 @@ pub(crate) mod projets;
 pub(crate) mod reliques;
 mod proces;
 mod renom;
+pub(crate) mod rescapes;
+pub(crate) mod serments;
 mod ruines;
 pub mod sauvage;
 mod affaires;
@@ -64,6 +66,8 @@ mod voisinage;
 pub use bataille::{Champ, Motif};
 pub use tactique::Plans;
 pub use genese::creer;
+#[cfg(kani)]
+pub(crate) use genese::vide;
 
 use crate::modele::*;
 pub(crate) use guilde::{DELATION, GRILLE, RECEL};
@@ -176,6 +180,7 @@ impl Monde {
         self.amours();
         self.vie_des_liens();
         self.vie_des_projets();
+        self.vie_des_serments();
         if self.date.rem_euclid(12) == 3 { self.essaimer(); }
         if self.date.rem_euclid(12) == 2 { self.repeupler(); }
         self.vie_du_pays();
