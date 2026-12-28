@@ -19,7 +19,11 @@ impl Monde {
     /// p change de peau. Ceux qui le regardent faire savent.
     pub(crate) fn se_masquer(&mut self, p: Pid, tenue: Tenue, temoins: &[Pid], causes: &[Eid]) -> Eid {
         let l = self.personnes[p].lieu;
-        let nom = format!("{} {}", self.alea.choix(if self.femme(p) { noms::FEMMES } else { noms::HOMMES }), self.alea.choix(noms::FAMILLES));
+        // Un faux nom qui serait le vrai ne cacherait pas grand-chose.
+        let nom = loop {
+            let n = format!("{} {}", self.alea.choix(if self.femme(p) { noms::FEMMES } else { noms::HOMMES }), self.alea.choix(noms::FAMILLES));
+            if n != self.nom(p) { break n; }
+        };
         let (cle, titre) = match tenue { Tenue::Pelerin => ("masque_pelerin", format!("{} devient {nom}", tp(p))), Tenue::Couleurs(m) => ("masque_couleurs", format!("{} prend les couleurs des {}", tp(p), tm(m))) };
         let mots = [("nom", nom.clone()), ("m", if let Tenue::Couleurs(m) = tenue { tm(m) } else { String::new() })];
         let t = self.dire(cle, Scene { a: Some(p), l: Some(l), mots: &mots, ..Default::default() });

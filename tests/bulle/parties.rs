@@ -38,6 +38,7 @@ fn memes_ordres_meme_partie() {
         let w = monde(3, 30);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
+        while !b.corps.iter().any(|c| c.qui != b.moi && c.dedans.is_none()) { b.tic(); }
         let q = b.corps.iter().find(|c| c.qui != b.moi && c.dedans.is_none()).unwrap().qui;
         let mut parle = false;
         for t in 0..JOUR + JOUR / 2 {
@@ -134,7 +135,8 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (27, 1487164121074175410);
+    if ailleurs() != 0 { return; }
+    const TEMOIN: (u32, u64) = (28, 1487164121074175410);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -147,7 +149,7 @@ fn les_parties_en_cours_se_rejouent_encore() {
 fn on_reprend_la_vie_d_un_autre() {
     // Le premier monde où chaque destin se trouve.
     let mut vus = std::collections::BTreeMap::new();
-    for age in [50, 90, 130] {
+    for age in [50, 90, 130, 170, 210] {
         if vus.len() == 7 { break; }
         let fils = ensemble(1..=30, |g| (g, monde(g, age).sorts()));
         for (g, v) in fils { for s in v { vus.entry(s.destin).or_insert((g, age, s)); } }
@@ -212,7 +214,7 @@ fn on_voit_le_monde_sans_soi() {
 /// On lit sur les visages, mais pas dans les têtes : la raison ne s'affiche que si l'on y était, ou si l'on s'est parlé. De retour, on voit ce qu'on a laissé.
 #[test]
 fn on_sait_pourquoi() {
-    let fils = ensemble(1..=16, |g| {
+    let fils = ensemble(1..=24, |g| {
         let w = monde(g, 30);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);

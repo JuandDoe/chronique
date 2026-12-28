@@ -125,7 +125,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/terminal.rs` | couleurs, cadres, graphiques et repli du texte dans le terminal. `Niveau` et `Signes` disent ce qu'il sait montrer : tout ornement a sa version pauvre ; rien que la bibliothèque standard |
 | `src/base.rs` | l'export SQLite |
 | `tests/bulle/` | les essais de la bulle, un fichier par thème, un seul programme : ils partagent leurs mondes |
-| `tests/commun/mod.rs` | `ensemble()` : une graine par fil, jamais plus de fils que de cœurs. Dans `tests/bulle/main.rs`, `monde()` ne joue un monde qu'une fois et le recopie |
+| `tests/commun/mod.rs` | `ensemble()` : une graine par fil, jamais plus de fils que de cœurs. Dans `tests/bulle/main.rs`, `monde()` ne joue un monde qu'une fois et le recopie. `GRAINES=100 cargo test --release` joue les mêmes essais sur d'autres mondes |
 | `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Avec `verifier`, échoue si une façon de vivre sort de ses `BORNES` ou si un ordre n'est essayé par aucun robot |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
@@ -134,6 +134,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
 - **Chaque fusion dans `main` donne une version** : un tag annoté `vX.Y.Z`, celui de `Cargo.toml`, et une release GitHub aux notes écrites sur le modèle [.github/patchnote.md](.github/patchnote.md). La fusion n'est finie qu'une fois la release en ligne, avec ses deux archives. Le dernier chiffre augmente à chaque fusion ; le deuxième, si les mondes ou les parties d'avant ne se reprennent plus.
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
+- **Un essai pose sa scène, il ne l'attend pas** : donner l'or, l'arme, le caractère qu'il faut, plutôt que d'ajouter des graines jusqu'à ce que cela arrive. Avant une version, lancer deux ou trois autres séries de mondes avec `GRAINES` : ce qui tombe est un essai fragile, ou un vrai bug.
 - **Toute nouveauté du jeu passe par les robots** : leur apprendre à s'en servir dans `vouloir()`, lancer `cargo run --release --no-default-features --example equilibre -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Une borne ne s'élargit que si c'est voulu. GitHub refait ce contrôle à chaque envoi.
 - Une fonctionnalité et sa documentation vont dans le même commit : `src/wiki/jouer.md` pour le joueur, `src/wiki/histoires.md` pour les habitants. Le README ne change que si la façon de lancer change. Partout, on remplace plutôt qu'on n'ajoute.
 - Une règle qui surprend s'explique dans une page de `src/wiki/`, avec un exemple que `cargo test` exécute. `cargo wiki` ouvre le tout.

@@ -5,7 +5,7 @@ POUR JOUER
   Windows : double-clique sur jeu.exe. Windows peut prévenir que l'éditeur est inconnu :
             « Informations complémentaires », puis « Exécuter quand même ».
   Linux   : ./jeu dans un terminal, ou double-clique dessus.
-  F1 montre les touches. Une manette Xbox marche aussi.
+  F1 montre ce que tu peux faire. Une manette Xbox marche aussi.
   Si l'image traîne, F10 passe au rendu simple, plus léger.
 
 POUR LIRE UNE HISTOIRE DANS OBSIDIAN
