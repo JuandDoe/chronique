@@ -6,7 +6,7 @@ POUR JOUER
             « Informations complémentaires », puis « Exécuter quand même ».
   Linux   : ./jeu dans un terminal, ou double-clique dessus.
   F1 montre les touches. Une manette Xbox marche aussi.
-  Le rendu en volume et en gros pixels, pour une vraie carte graphique :  jeu --rendu pixel
+  Si l'image traîne, F10 passe au rendu simple, plus léger.
 
 POUR LIRE UNE HISTOIRE DANS OBSIDIAN
   Dans un terminal :  chronique --graine 10

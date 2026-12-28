@@ -1,9 +1,9 @@
 //! Les parties, vues du jeu : laquelle ouvrir, quand sauver, et le menu. Le format est dans `chronique::bulle::partie`.
 
-use crate::{Options, Partie as Jeu};
+use crate::{accueil::{accueillir, Reglages}, Options, Partie as Jeu};
 use bevy::prelude::*;
 use chronique::{bulle::{partie::*, Bulle}, export::Plume, modele::Monde, sim::destins::Destin};
-use std::{path::{Path, PathBuf}, sync::Mutex};
+use std::{path::{Path, PathBuf}, sync::{atomic::{AtomicU64, Ordering}, Mutex}};
 
 /// Secondes entre deux sauvegardes automatiques.
 const RYTHME: f32 = 10.0;
@@ -31,6 +31,25 @@ pub struct Coffre {
 fn dossier_habituel() -> PathBuf {
     let v = |k: &str| std::env::var_os(k).filter(|x| !x.is_empty()).map(PathBuf::from);
     v("XDG_DATA_HOME").or_else(|| v("APPDATA")).or_else(|| v("HOME").map(|h| h.join(".local/share"))).unwrap_or_default().join("chronique").join("parties")
+}
+
+pub fn dossier_des_parties(o: &Options) -> PathBuf { o.parties.clone().unwrap_or_else(dossier_habituel) }
+
+/// Toutes celles qu'on peut ouvrir, les nôtres d'abord, et le programme qui ouvre chacune des autres.
+pub fn toutes(dossier: &Path) -> Vec<(PathBuf, Option<PathBuf>)> {
+    let avant = anciennes(dossier).into_iter().filter_map(|(f, r)| moteur_de(dossier, &r).map(|m| (f, Some(m))));
+    parties(dossier).into_iter().map(|x| (x.0, None)).chain(avant).take(9).collect()
+}
+/// Le nom d'une partie, et la version qui l'ouvre si ce n'est pas la nôtre.
+pub fn etiquette(f: &Path, ancienne: bool) -> String {
+    let nom = f.file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+    let version = regles_de(f).filter(|_| ancienne).map_or(String::new(), |r| format!("   (version {})", r.split('-').next().unwrap_or_default()));
+    nom + &version
+}
+/// Ceux dont on peut prendre la vie : leur nom, et ce qu'on en dit.
+pub fn vies_a_prendre(w: &Monde) -> Vec<(String, String)> {
+    let pl = Plume::new(w);
+    w.sorts().into_iter().map(|s| (w.nom(s.qui), format!("{}, {}\n{}", w.nom(s.qui), s.destin.nom(w.femme(s.qui)).to_lowercase(), pl.texte(&w.conter(s), false)))).collect()
 }
 
 // ---------- Les parties d'avant ----------
@@ -85,10 +104,13 @@ fn vie_de(w: &Monde, o: &Options) -> Result<Option<usize>, String> {
     })
 }
 
-fn progres(jours: u64) { if jours.is_multiple_of(50) { eprintln!("  {jours} journées rejouées…"); } }
+/// Les journées rejouées jusqu'ici.
+static REJOUEES: AtomicU64 = AtomicU64::new(0);
+pub fn rejouees() -> u64 { REJOUEES.load(Ordering::Relaxed) }
+fn progres(jours: u64) { REJOUEES.store(jours, Ordering::Relaxed); if jours.is_multiple_of(50) { eprintln!("  {jours} journées rejouées…"); } }
 
 pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
-    let dossier = o.parties.clone().unwrap_or_else(dossier_habituel);
+    let dossier = dossier_des_parties(o);
     let auto = !o.sans_auto && !dossier.join("sans-auto").exists();
     let coffre = |partie| Coffre { dossier: dossier.clone(), partie, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vies: vec![], vient_de_fermer: false };
     // Sans précision, le monde 1 après cinquante ans.
@@ -146,7 +168,7 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
 }
 
 impl Coffre {
-    fn dire(&mut self, t: String) { self.avis = Some((t, 5.0)); }
+    pub fn dire(&mut self, t: String) { self.avis = Some((t, 5.0)); }
 
     fn sauver(&mut self, b: &Bulle) -> bool {
         let Some(p) = &mut self.partie else { return true };
@@ -163,17 +185,13 @@ impl Coffre {
     pub fn nombre(&self) -> (usize, bool) { if self.vies.is_empty() { (self.choix.len(), false) } else { (self.vies.len(), true) } }
 
     fn ecrire_menu(&mut self) {
-        let v = parties(&self.dossier);
         let ici = self.partie.as_ref().map(|p| p.chemin.clone());
-        let nom = |f: &Path| f.file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned());
         let mut t = String::from("PARTIES\n\n");
-        let avant = anciennes(&self.dossier).into_iter().filter_map(|(f, r)| moteur_de(&self.dossier, &r).map(|m| (f, Some(m))));
-        self.choix = v.into_iter().map(|x| (x.0, None)).chain(avant).take(9).collect();
+        self.choix = toutes(&self.dossier);
         for (i, (f, m)) in self.choix.iter().enumerate() {
-            let note = if Some(f) == ici.as_ref() { "   (en cours)".into() } else if m.is_some() { regles_de(f).map_or(String::new(), |r| format!("   (version {})", r.split('-').next().unwrap_or_default())) } else { String::new() };
-            t += &format!("{} : {}{note}\n", i + 1, nom(f));
+            t += &format!("{} : {}{}\n", i + 1, etiquette(f, m.is_some()), if Some(f) == ici.as_ref() { "   (en cours)" } else { "" });
         }
-        t += &format!("\nN : nouvelle partie, dans le même monde\nV : reprendre la vie de quelqu'un de ce monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
+        t += &format!("\nN : nouvelle partie, dans le même monde\nV : reprendre la vie de quelqu'un de ce monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF10 : changer de rendu\nQ : l'écran de départ\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
         t += &format!("Pour importer une partie, dépose son fichier .{EXTENSION} dans\n{}", self.dossier.display());
         if let Some((a, _)) = &self.avis { t += &format!("\n\n{a}"); }
         self.vies.clear();
@@ -184,9 +202,8 @@ impl Coffre {
     fn ecrire_vies(&mut self) {
         let Some(d) = self.partie.as_ref().map(|p| &p.depart) else { return };
         let w = Depart::monde(d.graine, d.annees);
-        let pl = Plume::new(&w);
         let mut t = String::from("LA VIE D'UN AUTRE\n\n");
-        self.vies = w.sorts().into_iter().map(|s| (w.nom(s.qui), format!("{}, {}\n{}", w.nom(s.qui), s.destin.nom(w.femme(s.qui)).to_lowercase(), pl.texte(&w.conter(s), false)))).collect();
+        self.vies = vies_a_prendre(&w);
         for (i, (_, v)) in self.vies.iter().enumerate() { t += &format!("{} : {v}\n\n", i + 1); }
         t += if self.vies.is_empty() { "Personne, dans ce monde, n'a une vie à céder.\n\nÉchap : revenir au jeu" } else { "Un chiffre commence une nouvelle partie.\nÉchap : revenir au jeu" };
         self.menu = Some(t);
@@ -194,7 +211,7 @@ impl Coffre {
 }
 
 /// Les touches de sauvegarde, et le menu quand il est ouvert.
-pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, t: Res<ButtonInput<KeyCode>>, mut fin: MessageWriter<AppExit>) {
+pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, veille: Option<Res<crate::accueil::Veille>>, t: Res<ButtonInput<KeyCode>>, mut fin: MessageWriter<AppExit>) {
     c.vient_de_fermer = false;
     if c.partie.is_none() { return; }
     let mut change = false;
@@ -216,6 +233,17 @@ pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, t: Res<ButtonInput<KeyCode>>,
         c.dire(r.map_or_else(|e| format!("Réglage non retenu : {e}"), |()| mot.into()));
         change = true;
     }
+    // Le rendu et l'écran de départ se prennent dans une fenêtre neuve ; la partie, elle, ne bouge pas.
+    let (rendu, accueil) = (t.just_pressed(KeyCode::F10), c.menu.is_some() && t.just_pressed(KeyCode::KeyQ));
+    if rendu || accueil {
+        if !c.auto && c.partie.as_ref().is_some_and(|q| q.en_retard(&p.b)) { c.dire("Cette partie n'est pas sauvegardée : F5 d'abord.".into()); if c.menu.is_some() { c.ecrire_menu(); } return; }
+        if accueil { accueillir(&c.dossier, false); } else {
+            Reglages::de(&Options { parties: Some(c.dossier.clone()), ..default() }).retenir_le_rendu(veille.is_none());
+            suivre(None, ["--reprendre".into(), c.partie.as_ref().unwrap().chemin.to_string_lossy().into_owned(), "--parties".into(), c.dossier.to_string_lossy().into_owned()].to_vec());
+        }
+        fin.write(AppExit::Success);
+        return;
+    }
     if c.menu.is_none() { if t.just_pressed(KeyCode::F9) { c.ecrire_menu(); } return; }
     if t.just_pressed(KeyCode::F9) || t.just_pressed(KeyCode::Escape) { c.menu = None; c.vient_de_fermer = true; return; }
     let touches = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
@@ -229,7 +257,7 @@ pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, t: Res<ButtonInput<KeyCode>>,
     if let Some((moteur, mut args)) = autre.or(neuve) {
         if !c.auto && ici.en_retard(&p.b) { c.dire("Cette partie n'est pas sauvegardée : F5 d'abord.".into()); c.ecrire_menu(); return; }
         args.extend(["--parties".into(), c.dossier.to_string_lossy().into_owned()]);
-        *SUITE.lock().unwrap() = Some((moteur, args));
+        suivre(moteur, args);
         fin.write(AppExit::Success);
         return;
     }
@@ -245,6 +273,9 @@ pub fn tenir_a_jour(mut c: ResMut<Coffre>, p: Res<Jeu>, temps: Res<Time>, mut fi
     // Le verrou se lève avec le fichier : la partie suivante peut être la même.
     if quitte { if let Some((a, _)) = &c.avis { eprintln!("{a}"); } c.partie = None; }
 }
+
+/// Ce qu'on ouvrira une fois la fenêtre fermée.
+pub fn suivre(moteur: Option<PathBuf>, args: Vec<String>) { *SUITE.lock().unwrap() = Some((moteur, args)); }
 
 /// Ouvre la partie choisie dans le menu, dans une fenêtre neuve.
 pub fn relancer() {

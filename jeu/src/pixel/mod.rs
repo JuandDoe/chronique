@@ -72,9 +72,9 @@ impl Plugin for Pixel {
             .insert_resource(DirectionalLightShadowMap { size: 4096 })
             .init_resource::<Feux>()
             .insert_resource(Relief { biais: PENTE.cos() / PENTE.sin(), toit: decor::viser })
-            .add_systems(Startup, (dresser, effets::preparer, gens::ranger).after(super::preparer))
+            .add_systems(Lever, (dresser, effets::preparer, gens::ranger).after(super::preparer))
             .add_systems(Update, (planter, gens::dresser, gens::lacher, gens::animer, ((effets::accompagner, effets::doubler).chain(), effets::placer, decouvrir, effets::marquer, eclairer, fumer, cercler).chain(),
-                cadrer, etiqueter).chain().after(super::camera).after(super::eclairer).before(super::photographier));
+                cadrer, etiqueter).chain().after(super::camera).after(super::eclairer).before(super::photographier).run_if(resource_exists::<Partie>));
     }
 }
 
