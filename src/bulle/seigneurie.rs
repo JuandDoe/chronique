@@ -55,7 +55,8 @@ impl Bulle {
         let nom = &w.lieux[l].nom;
         let mut v = vec![];
         if self.serment.is_some_and(|s| s.0 == m) && w.personnes[moi].metier == Metier::Chevalier && w.opinion(d, moi) >= 30 { v.push((format!("demander une terre, en échange de tes services : {nom}"), 0, Offre::Solliciter(l))); }
-        if w.vendrait(m) && w.opinion(d, moi) > -20 { v.push((format!("acheter {nom}, ses gens et son impôt"), w.prix_d_une_terre(l), Offre::Acquitter(l))); }
+        // On ne parle pas de vendre un village à qui n'en a pas la moitié du prix.
+        if w.vendrait(m) && w.opinion(d, moi) > -20 && w.personnes[moi].or * 2 >= w.prix_d_une_terre(l) { v.push((format!("acheter {nom}, ses gens et son impôt"), w.prix_d_une_terre(l), Offre::Acquitter(l))); }
         v
     }
 

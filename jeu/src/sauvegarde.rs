@@ -191,7 +191,7 @@ impl Coffre {
         for (i, (f, m)) in self.choix.iter().enumerate() {
             t += &format!("{} : {}{}\n", i + 1, etiquette(f, m.is_some()), if Some(f) == ici.as_ref() { "   (en cours)" } else { "" });
         }
-        t += &format!("\nN : nouvelle partie, dans le même monde\nV : reprendre la vie de quelqu'un de ce monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF10 : changer de rendu\nQ : l'écran de départ\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
+        t += &format!("\nN : nouvelle partie, dans le même monde\nV : reprendre la vie de quelqu'un de ce monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF10 : changer de rendu\nF7 : l'écran de départ\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
         t += &format!("Pour importer une partie, dépose son fichier .{EXTENSION} dans\n{}", self.dossier.display());
         if let Some((a, _)) = &self.avis { t += &format!("\n\n{a}"); }
         self.vies.clear();
@@ -234,7 +234,7 @@ pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, veille: Option<Res<crate::acc
         change = true;
     }
     // Le rendu et l'écran de départ se prennent dans une fenêtre neuve ; la partie, elle, ne bouge pas.
-    let (rendu, accueil) = (t.just_pressed(KeyCode::F10), c.menu.is_some() && t.just_pressed(KeyCode::KeyQ));
+    let (rendu, accueil) = (t.just_pressed(KeyCode::F10), c.menu.is_some() && t.just_pressed(KeyCode::F7));
     if rendu || accueil {
         if !c.auto && c.partie.as_ref().is_some_and(|q| q.en_retard(&p.b)) { c.dire("Cette partie n'est pas sauvegardée : F5 d'abord.".into()); if c.menu.is_some() { c.ecrire_menu(); } return; }
         if accueil { accueillir(&c.dossier, false); } else {

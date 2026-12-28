@@ -44,8 +44,7 @@ impl Bulle {
             v.push(("voir ce qui s'achète".into(), 0, Offre::Marche(false)));
         } else {
             for d in Denree::TOUTES { if d != Denree::Grain && !self.en_vente(d) { continue; } v.push((format!("acheter {} {}", d.du(), d.nom()), self.cours(l, d) + 1, Offre::Charger(d))); }
-            if !self.commerce.mule { v.push(("acheter une mule, qui porte douze ballots".into(), MULE, Offre::Mule)); }
-            v.extend(self.acheter_une_bete());
+            v.extend(self.a_part("voir les bêtes, au bout du champ", Rayonnage::Betes));
             if charge > 0 { v.push(("vendre ce que tu portes".into(), 0, Offre::Marche(true))); }
             // Un bruit de marché, toujours vrai le jour où on le dit.
             let bruit = self.plan.sorties.iter().map(|s| s.0).flat_map(|m| Denree::TOUTES.map(|d| (self.cours(m, d) - self.cours(l, d) - 1, m, d))).max_by_key(|x| (x.0, x.1)).filter(|x| x.0 >= 3);
@@ -54,6 +53,10 @@ impl Bulle {
         let t = format!("Le marché {}", de(&self.w.lieux[l].nom));
         self.proposer(t, mots, v);
         if let Some(c) = &mut self.comptoir { c.marche = true; }
+    }
+    pub(super) fn betes_a_vendre(&self) -> Choses {
+        let mule = (!self.commerce.mule).then(|| ("acheter une mule, qui porte douze ballots".to_string(), MULE, Offre::Mule));
+        mule.into_iter().chain(self.acheter_une_bete()).collect()
     }
     /// Reste-t-il de cette denrée à vendre ici ?
     pub(super) fn en_vente(&self, d: Denree) -> bool { if d == Denree::Grain { self.w.lieux[self.lieu].grenier >= SAC_DE_GRAIN } else { self.w.lieux[self.lieu].matiere.reserves[d as usize] >= BALLOT } }

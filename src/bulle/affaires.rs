@@ -94,7 +94,7 @@ impl Bulle {
         // Il a du sang sur les mains, et nous le savons.
         let secret = w.personnes[moi].croyances.keys().copied().find(|&c| matches!(w.rumeurs[c].sujet, Sujet::Meurtre { tueur, .. } if tueur == q));
         if let Some(Sujet::Meurtre { victime, .. }) = secret.map(|c| w.rumeurs[c].sujet) {
-            if !w.a_paye_son_silence(q, moi) { return Some((format!("Tu sais, pour {}.", w.nom(victime)), vec![("monnayer ton silence".into(), 0, Offre::Chantage(q, secret.unwrap()))])); }
+            if !w.a_paye_son_silence(q, moi) { v.push((format!("Tu sais, pour {}.", w.nom(victime)), vec![("monnayer ton silence".into(), 0, Offre::Chantage(q, secret.unwrap()))])); }
         }
         let place = self.missions.len() < PROMESSES && !self.missions.iter().any(|m| m.de == q);
         if place {
@@ -149,7 +149,6 @@ impl Bulle {
         if w.lieux[self.lieu].maitre() == Some(moi) {
             let (mots, mut v) = self.choix_du_seigneur();
             v.push(("dormir dans ton lit, et te remettre".into(), 0, Offre::Dormir));
-            v.truncate(9);
             return (mots, v);
         }
         if w.maisons[m].siege == self.lieu && self.ma_maison() == Some(m) { return self.choix_de_ma_maison(m); }

@@ -190,13 +190,16 @@ impl Bulle {
     pub(super) fn choix_de_la_lice(&self) -> Choses { if self.lice_ouverte() && self.lice.is_none() { vec![("entrer en lice".into(), 5, Offre::Lice)] } else { vec![] } }
 
     /// À la taverne, on en parle, et l'on parie.
-    pub(super) fn parler_du_tournoi(&self) -> (String, Choses) {
-        let Some(k) = self.w.tournoi else { return (String::new(), vec![]) };
+    pub(super) fn paris_ouverts(&self) -> Choses {
+        if self.pari.is_some() || self.w.tournoi.is_none_or(|k| k.lieu != self.lieu) { return vec![]; }
+        // On mise selon sa bourse, et l'on gagne à proportion.
+        let mise = self.w.personnes[self.moi].or.clamp(2, MISE);
+        self.w.jouteurs().into_iter().rev().take(3).enumerate().map(|(n, p)| (format!("{} sur {}, à {} contre un", pieces(mise), self.w.nom(p), n + 2), mise, Offre::Parier(p, mise * (n as i64 + 2)))).collect()
+    }
+    pub(super) fn parler_du_tournoi(&self) -> String {
+        let Some(k) = self.w.tournoi else { return String::new() };
         let quand = match k.quand - self.w.date { ..=0 => "ce mois-ci".to_string(), 1 => "le mois prochain".into(), n => format!("dans {n} mois") };
-        let mots = Plume::new(&self.w).texte(&format!("On ne parle que du tournoi, {}, {quand}.", crate::sim::al(k.lieu)), false);
-        let mut v = vec![];
-        if k.lieu == self.lieu && self.pari.is_none() { for (n, p) in self.w.jouteurs().into_iter().rev().take(3).enumerate() { v.push((format!("parier {} sur {}, à {} contre un", pieces(MISE), self.w.nom(p), n + 2), MISE, Offre::Parier(p, n as i64 + 2))); } }
-        (mots, v)
+        Plume::new(&self.w).texte(&format!("On ne parle que du tournoi, {}, {quand}.", crate::sim::al(k.lieu)), false)
     }
 
     fn entrer_en_lice(&mut self) {
@@ -262,12 +265,12 @@ impl Bulle {
 
     /// Le mois a passé : a-t-on misé sur le bon ?
     pub(super) fn toucher_son_pari(&mut self) {
-        let Some((p, cote)) = self.pari else { return };
+        let Some((p, gain)) = self.pari else { return };
         if self.w.tournoi.is_some_and(|k| self.w.date <= k.quand) { return; }
         self.pari = None;
         if self.w.palmares.is_some_and(|(d, g, _)| g == p && self.w.date - d <= 1) {
             let l = self.w.maisons[self.w.trone].siege;
-            let n = self.w.payer(Bourse::Lieu(l), Bourse::Personne(self.moi), MISE * cote);
+            let n = self.w.payer(Bourse::Lieu(l), Bourse::Personne(self.moi), gain);
             self.noter(format!("{} a gagné, et toi aussi : {}.", self.w.nom(p), pieces(n)));
         } else { self.noter(format!("{} n'a pas gagné. Tes pièces non plus.", self.w.nom(p))); }
     }
@@ -284,7 +287,7 @@ impl Bulle {
             Offre::Jouter(triche) => self.jouter(triche),
             Offre::Sortir => { self.lice = None; self.noter("Tu passes sous la barrière. Quelqu'un prend déjà ta place.".into()); }
             Offre::Saluer(q, e, humilie) => { self.w.quitter_la_lice(self.moi, q, humilie, e); self.noter(if humilie { "On rit dans les tribunes. Pas tout le monde.".into() } else { format!("{} prend ta main, et se relève.", self.w.nom(q)) }); }
-            Offre::Parier(p, cote) => { self.pari = Some((p, cote)); self.noter(format!("Huit pièces sur {}. On te donne un bout de bois entaillé.", self.w.nom(p))); }
+            Offre::Parier(p, gain) => { self.pari = Some((p, gain)); self.noter(format!("Tout sur {}. On te donne un bout de bois entaillé.", self.w.nom(p))); }
             _ => {}
         }
     }

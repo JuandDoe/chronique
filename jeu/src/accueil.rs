@@ -305,7 +305,7 @@ pub fn recevoir(w: &mut World) {
     for e in vieux { w.despawn(e); }
     let photo = w.remove_resource::<Photo>().and_then(|p| p.0);
     w.insert_resource(coffre);
-    w.insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo, ailleurs: None });
+    w.insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo, ailleurs: None, geste: None });
     w.run_schedule(Lever);
 }
 /// L'image qu'on doit prendre, et après combien de secondes.

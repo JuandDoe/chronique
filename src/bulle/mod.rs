@@ -248,6 +248,8 @@ pub struct Bulle {
     seaux: Option<usize>,
     /// La dernière fois qu'on s'est agenouillé sur une tombe, et ceux à qui l'on a parlé de sa foi.
     dernier_voeu: Option<Date>,
+    /// Le dernier mois où le prêtre a plaidé pour nous sans être payé.
+    supplie: Option<Date>,
     preches: Vec<(Pid, Date)>,
     pub depouilles: Vec<Depouille>,
     /// Là où l'on a trouvé des morts que personne n'explique.
@@ -444,6 +446,7 @@ impl Bulle {
             brasiers: vec![],
             seaux: None,
             dernier_voeu: None,
+            supplie: None,
             preches: vec![],
             depouilles: vec![],
             traces: vec![],

@@ -37,7 +37,12 @@ impl Bulle {
             if w.asile_de(moi).is_some() {
                 mots = "Ici, personne ne te touchera. Dehors, c'est autre chose.".into();
                 v.push(("dormir sur la paille, derrière l'autel".into(), 0, Offre::Dormir));
-                if let Some(t) = w.tete_de(moi) { v.push((format!("payer {} pour qu'on plaide ta grâce", if w.femme(q) { "la prêtresse" } else { "le prêtre" }), (t.somme / 2).max(5), Offre::Intercession)); }
+                // Qui se cache derrière un autel a rarement la bourse pleine : on donne ce qu'on a, et le seigneur compte.
+                if let Some(t) = w.tete_de(moi) {
+                    let (lui, or, voulu) = (if w.femme(q) { "la prêtresse" } else { "le prêtre" }, w.personnes[moi].or, (t.somme / 2).max(5));
+                    if or > 0 { v.push((format!("payer {lui} pour qu'on plaide ta grâce"), or.min(voulu), Offre::Intercession(voulu))); }
+                    else if self.supplie != Some(w.date) { v.push((format!("supplier {lui} de plaider ta grâce, les mains vides"), 0, Offre::Intercession(voulu))); }
+                }
             } else if w.prix_de_sa_tete(moi) > 0 && w.lieux[l].hameau.is_none() { v.push(("demander asile".into(), 0, Offre::Asile(q))); }
         }
         if let Some(s) = w.saint_de(l).filter(|_| self.dernier_voeu.is_none_or(|d| w.date - d >= 12)) {
@@ -70,7 +75,7 @@ impl Bulle {
         (!v.is_empty()).then_some(v)
     }
 
-    pub(super) fn vivre_sa_foi(&mut self, o: Offre) {
+    pub(super) fn vivre_sa_foi(&mut self, o: Offre, prix: i64) {
         let (moi, l) = (self.moi, self.lieu);
         match o {
             Offre::Asile(q) => {
@@ -78,13 +83,14 @@ impl Bulle {
                 self.parole = Some((q, "« Pose ton arme là. Ici, tu es à eux, et à personne d'autre. »".into(), self.tic));
                 self.noter("Tant que tu restes dans la chapelle, on ne te prendra pas.".into());
             }
-            Offre::Intercession => {
+            Offre::Intercession(voulu) => {
                 let Some(q) = self.w.pretre_de(l) else { return };
+                if prix == 0 { self.supplie = Some(self.w.date); }
                 // Une bourse aide, mais c'est le seigneur qui décide.
                 let d = self.w.decideur(self.w.lieux[l].proprietaire);
-                let n = 45 + d.map_or(0, |d| self.w.personnes[d].traits.piete / 4 + self.w.opinion(d, moi) / 4);
-                if self.alea.pct(n.clamp(15, 85)) && self.w.gracier_sur_l_autel(moi).is_some() { self.parole = Some((q, "« C'est fait. Il n'a pas souri, mais il a signé. »".into(), self.tic)); }
-                else { self.parole = Some((q, "« Il a pris l'or pour les pauvres, et gardé ton nom sur sa liste. »".into(), self.tic)); }
+                let n = 45 - (30 * (voulu - prix).max(0) / voulu) as i32 + d.map_or(0, |d| self.w.personnes[d].traits.piete / 4 + self.w.opinion(d, moi) / 4);
+                if self.alea.pct(n.clamp(8, 85)) && self.w.gracier_sur_l_autel(moi).is_some() { self.parole = Some((q, "« C'est fait. Il n'a pas souri, mais il a signé. »".into(), self.tic)); }
+                else { self.parole = Some((q, if prix > 0 { "« Il a pris l'or pour les pauvres, et gardé ton nom sur sa liste. »" } else { "« Il m'a écouté jusqu'au bout. Puis il a demandé ce que tu donnais. »" }.into(), self.tic)); }
             }
             Offre::Prier(voeu) => {
                 let Some(s) = self.w.saint_de(l).copied() else { return };

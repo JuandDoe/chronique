@@ -12,6 +12,7 @@ mod ecrans;
 mod enquete;
 mod feu;
 mod foire;
+mod gestes;
 mod guilde;
 mod lointain;
 mod manette;
@@ -107,7 +108,9 @@ fn options() -> Result<Options, String> {
 #[derive(Resource)]
 struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>, photo: Option<(String, f32)>,
     /// Le monde sans nous, et le mois où on l'a regardé.
-    ailleurs: Option<(i32, chronique::bulle::Ailleurs)> }
+    ailleurs: Option<(i32, chronique::bulle::Ailleurs)>,
+    /// La touche choisie dans la liste des gestes : elle s'enfonce à l'image suivante.
+    geste: Option<KeyCode> }
 
 #[derive(Resource)]
 struct Formes {
@@ -177,7 +180,7 @@ struct Foyer(usize);
 enum Marque { Croix(usize), Barriere }
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Page { Aide, Vie(usize), Carnet, Ailleurs, Sac(Pid), Bande }
+enum Page { Aide, Gestes, Vie(usize), Carnet, Ailleurs, Sac(Pid), Bande }
 
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
@@ -198,6 +201,7 @@ fn main() {
         .insert_resource(accueil::Photo(o.photo.clone().map(|f| (f, o.apres as f32))))
         .init_resource::<Presents>()
         .init_resource::<Survol>()
+        .init_resource::<gestes::Lettres>()
         .init_resource::<poids::Poids>()
         .init_resource::<ecrans::Ecran>()
         .init_resource::<Manette>()
@@ -206,7 +210,7 @@ fn main() {
         .add_systems(PreUpdate, accueil::recevoir)
         .add_systems(Lever, (preparer, animaux::preparer, betes::preparer, ciel::preparer, fanions::preparer, feu::preparer, guilde::preparer, manette::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain().run_if(resource_exists::<Partie>))
-        .add_systems(Update, (manette::lire, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
+        .add_systems(Update, (gestes::apprendre, manette::lire, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
             fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
             ciel::tomber, ciel::voiler,
             basse_cour::elever, basse_cour::picorer, basse_cour::marcher).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain().run_if(resource_exists::<Partie>))
@@ -406,12 +410,12 @@ fn planter_les_poteaux(c: &mut Commands, b: &Bulle, f: &Formes) {
     }
 }
 
-fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, mut poids: ResMut<poids::Poids>, mut gens: Query<&mut Silhouette>) {
+fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, mut poids: ResMut<poids::Poids>, mut gens: Query<&mut Silhouette>) {
     // Un coup lourd arrête tout, le temps qu'on le sente.
     let retenu = poids.retenir();
-    poids.fige = retenu || p.pause || p.page.is_some() || coffre.menu.is_some() || manette.gestes;
+    poids.fige = retenu || p.pause || p.page.is_some() || coffre.menu.is_some();
     if retenu { for mut s in &mut gens { s.avant = s.apres; } return; }
-    if p.pause || p.page.is_some() || coffre.menu.is_some() || manette.gestes { for mut s in &mut gens { s.avant = s.apres; } return; }
+    if p.pause || p.page.is_some() || coffre.menu.is_some() { for mut s in &mut gens { s.avant = s.apres; } return; }
     for _ in 0..VITESSES[p.vitesse] {
         p.b.tic();
         // Un coup reçu ou une visite ramène à la vitesse normale : on ne meurt pas en accéléré.

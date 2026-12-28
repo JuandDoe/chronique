@@ -41,7 +41,6 @@ impl Bulle {
             }
         }
         if mienne { v.push(("passer les gens d'une rive à l'autre jusqu'au soir".into(), 0, Offre::Ramer)); } else { v.push(("acheter une barque".into(), BARQUE, Offre::Barque)); }
-        v.truncate(9);
         (mots, v)
     }
 

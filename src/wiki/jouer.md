@@ -37,8 +37,12 @@ Le jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent
 | `I` | charger sur ton dos quelqu'un qui est à terre, ou le poser ; sinon, ce que tu as entendu sur les morts |
 | `F2`, `F3` | ton sac, et ce que chacun porte ; les tiens, comment ils vont et ce qu'ils font |
 | `F4` | te demander ce que tu veux, et le jurer |
-| `M`, `L`, `F1` | ta carte, le récit de ta vie, toutes les touches |
+| `M`, `L` | ta carte, le récit de ta vie |
 | Espace, `1` `2` `3` | pause, vitesse |
+
+Personne n'a à retenir ce tableau : **`F1` montre ce que tu peux faire, là, maintenant**, avec celui que tu regardes ou sans lui, et le monde attend. Un clic, ou les flèches et Entrée, choisit. Ce qui n'aurait aucun effet ne s'y trouve pas : le cheval n'y est que s'il y en a un, le don que si tu le portes, la garde que si l'on te menace. Sur un clavier français, `Q` et `Z` du tableau sont `A` et `W` ; la liste, elle, nomme les touches de ton clavier.
+
+À un comptoir, ce qui va ensemble tient sur une ligne : la table où l'on joue, les bêtes au bout du champ, le fond de l'échoppe. S'il y a plus de neuf choses à dire, la dernière ligne tourne la page.
 
 ### Le sac, les tiens, l'étal
 
@@ -55,7 +59,7 @@ Une manette Xbox, ou une autre du même genre, se branche quand on veut. Dès qu
 | `A` | parler, entrer, ouvrir ; dans une liste, choisir |
 | `B` | s'arrêter, fermer |
 | `X` | attaquer, achever, dépecer : d'abord celui qui te menace, sinon celui que montre l'anneau |
-| `Y` | la liste de tous les autres gestes ; le monde attend |
+| `Y` | ce que tu peux faire, avec celui que montre l'anneau ou sans lui ; le monde attend |
 | `LT` tenu, `RT`, `LB`, `RB` | se garder, bousculer, un pas en arrière, appuyer le prochain coup |
 | croix | crier un ordre, panser, choisir où frapper, diriger chacun des tiens ; dans une liste, monter et descendre ; sur l'étal, dans le sac, aller d'une case à l'autre |
 | Start, Select | pause, carte |
@@ -223,7 +227,7 @@ Au bras de fer, regarde son visage plutôt que son bras.
 
 ## La foi
 
-Ta tête a un prix ? À la chapelle, demande asile. Tant que tu restes près de l'autel, les gardes, les chasseurs de primes et les vengeurs s'arrêtent au seuil, puis s'en vont. Les brigands, eux, entrent. Le prêtre peut aussi plaider ta grâce : il faut de l'or, et un seigneur qui veuille bien l'entendre.
+Ta tête a un prix ? À la chapelle, demande asile. Tant que tu restes près de l'autel, les gardes, les chasseurs de primes et les vengeurs s'arrêtent au seuil, puis s'en vont. Les brigands, eux, entrent. Le prêtre peut aussi plaider ta grâce, avec ce que tu as : une bourse pleine aide, des mains vides ne se tendent qu'une fois par mois, et il faut un seigneur qui veuille bien l'entendre.
 
 Certaines chapelles portent le nom d'un mort devant qui l'on s'agenouille. Une fois l'an, tu peux y apaiser ceux à qui tu as fait du tort, tes propres haines, ou une tête abîmée par le don.
 
