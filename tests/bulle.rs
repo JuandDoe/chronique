@@ -3923,7 +3923,7 @@ fn on_quitte_les_routes() {
 /// On coupe une route : ce qu'elle portait est à nous, et manque ailleurs. Une forge sans fer ne vend pas d'épée.
 #[test]
 fn on_coupe_une_route() {
-    let (mut pris, mut forges) = (0, 0);
+    let (mut pris, mut forges, mut manques) = (0, 0, 0);
     for g in 1..=6 {
         let mut b = Bulle::new(monde(g, 40), peuple(&monde(g, 40)));
         let (moi, l) = (b.moi, b.lieu);
@@ -3941,6 +3941,15 @@ fn on_coupe_une_route() {
         let v = b.w.lieux[l].voisins[0];
         b.w.barrage = Some(Barrage { par: moi, entre: (l.min(v), l.max(v)), evt: b.w.evts.len() - 1, jusque: b.w.date + 6, pris: [0; 5] });
         assert_eq!(b.w.route_coupee(l, v).map(|c| c.1), Some(0));
+        // Quand les remises sont vides, ce qui manque manque à cause du tronc. Une route après l'autre.
+        for z in b.w.lieux[l].voisins.clone() {
+            let mut w = monde(g, 40);
+            let tronc = w.evts.len() - 1;
+            w.barrage = Some(Barrage { par: w.vivants[0], entre: (l.min(z), l.max(z)), evt: tronc, jusque: w.date + 6, pris: [0; 5] });
+            for x in [l, z] { w.lieux[x].matiere.reserves = [0; 5]; }
+            w.avancer(5);
+            manques += w.evts.iter().filter(|e| e.titre.starts_with("Plus de ") && e.causes.contains(&tronc)).count();
+        }
         b.w.avancer(5);
         pris += b.w.barrage.as_ref().map_or(0, |k| k.pris.iter().sum::<i64>());
         b.w.avancer(3);
@@ -3968,8 +3977,8 @@ fn on_coupe_une_route() {
         b.w.barrage.as_mut().unwrap().pris = [0, 25, 0, 10, 0];
         if commander(&mut b, Usage::Camp, "prendre ce que vous avez arrêté") { assert_eq!((b.commerce.charge(), b.w.barrage.as_ref().unwrap().pris), (3, [0, 5, 0, 0, 0]), "graine {g}"); charges += 1; }
     }
-    eprintln!("{pris} dixièmes de ballot arrêtés, {forges} forges vues, {charges} fois chargés");
-    assert!(pris > 0 && forges >= 3 && charges >= 2);
+    eprintln!("{pris} dixièmes de ballot arrêtés, {forges} forges vues, {charges} fois chargés, {manques} pénuries");
+    assert!(pris > 0 && forges >= 3 && charges >= 2 && manques > 1, "{manques} pénuries");
 }
 
 /// Un seigneur change son pays : un champ de plus, des ronces en moins, des murs, un pont. On le voit sur le plan, et tout reste ouvert.
