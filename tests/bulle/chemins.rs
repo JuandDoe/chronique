@@ -621,7 +621,11 @@ fn on_se_fait_une_carte() {
             if t % 60 == 0 && b.captif.is_none() && !b.a_terre(moi) {
                 if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
                 else if let Some(q) = b.menace() { b.w.personnes[moi].traits.armes = 90; b.ordonner(Ordre::Attaquer(q)); }
-                else if let Some((_, v)) = b.route { let s = b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1; b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                else if let Some((_, v)) = b.route {
+                    // On lui a mal dit où cela se trouvait.
+                    let x = b.w.lieux[v].x + 400;
+                    if let Some(r) = b.carte.get_mut(&v).filter(|r| !r.vu) { r.x = x; }
+                    let s = b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1; b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
                 else if let Some(c) = b.comptoir.clone() {
                     let veut = |m: &str| c.choix.iter().position(|x| x.mots.contains(m) && x.prix <= b.w.personnes[moi].or);
                     let (avant, k) = (b.carte.len(), [("plus loin", 0), ("copier sa carte", 1), ("déplacé quelques villages", 3), ("vendre ta carte", 2), ("manger", 5)].into_iter().filter(|k| g % 2 == 0 || k.1 != 3).find_map(|(m, k)| veut(m).map(|i| (i, k))));

@@ -404,7 +404,7 @@ fn on_tire_de_loin() {
 #[test]
 fn une_fleche_part_avant_les_poings() {
     let (mut touches, mut tires) = (0, 0);
-    for g in 1..=10 {
+    for g in 1..=24 {
         let w = monde(g, 40);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -674,7 +674,11 @@ fn on_est_des_deux_cotes_du_mur() {
                 if !b.w.vivant(moi) || b.moi != moi || b.captif.is_some() { break; }
                 let ligne = b.forces().is_some();
                 if ligne {
-                    if !etage { etage = true; n[1] += 1; }
+                    if !etage {
+                        etage = true; n[1] += 1;
+                        // Une fois sur deux, ceux d'en face n'y croient pas : le mur tient.
+                        if mode == 4 && g % 2 == 0 { for q in b.corps.iter().filter(|c| b.camp_adverse(c.qui) == Some(true)).map(|c| c.qui).collect::<Vec<_>>() { let t = &mut b.w.personnes[q].traits; (t.armes, t.courage) = (1, 5); } }
+                    }
                     if b.belier().is_some_and(|x| x.2) { n[2] = 1; }
                     if !b.echelles().is_empty() { n[3] = 1; }
                     if t % 100 == 0 && !b.a_terre(moi) {

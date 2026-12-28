@@ -442,11 +442,14 @@ fn main() {
     let fils = std::thread::available_parallelism().map_or(4, |n| n.get() * 2 / 3).max(1);
     std::thread::scope(|s| for _ in 0..fils { s.spawn(|| loop {
         let k = suivant.fetch_add(1, Ordering::Relaxed);
-        if k >= n as usize * VIES.len() { break; }
-        let (vie, graine) = (VIES[k % VIES.len()], (k / VIES.len()) as u64);
+        // Une prime rapporte beaucoup ou rien : il faut deux fois plus de chasseurs pour une moyenne qui se tienne.
+        let tour = n as usize * VIES.len();
+        if k >= tour + n as usize { break; }
+        let (v, graine) = if k < tour { (k % VIES.len(), (k / VIES.len()) as u64) } else { (VIES.iter().position(|&v| v == Vie::Chasseur).unwrap(), n + (k - tour) as u64) };
+        let vie = VIES[v];
         if longue(vie) && graine * 2 >= n { continue; }
         let x = jouer(vie, 100 + graine, if longue(vie) { jours * 2 } else { jours });
-        bilans.lock().unwrap().push((k % VIES.len(), x));
+        bilans.lock().unwrap().push((v, x));
     }); });
     let bilans = bilans.into_inner().unwrap();
     let mut ecarts: Vec<String> = vec![];
@@ -511,7 +514,9 @@ fn main() {
     let mut gestes = BTreeMap::<&str, u32>::new();
     for (_, b) in &bilans { for (k, n) in &b.gestes { *gestes.entry(k).or_default() += n; } }
     println!("== Ordres donnés\n  {}", gestes.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", "));
-    let jamais: Vec<&str> = offres.iter().filter(|(k, (_, p))| *p == 0 && abordables.get(*k).is_some_and(|&n| n > 100)).map(|(k, _)| *k).collect();
+    // Un marchand qui ne veut pas d'un blason ne dit rien du blason : on ne compte que ceux qui essaient de tout.
+    let tentes = |k: &str| bilans.iter().filter(|b| matches!(VIES[b.0], Vie::Curieux | Vie::Riche)).map(|b| b.1.abordables.get(k).copied().unwrap_or(0)).sum::<u32>();
+    let jamais: Vec<&str> = offres.iter().filter(|(k, (_, p))| *p == 0 && tentes(k) > 100).map(|(k, _)| *k).collect();
     ecarts.extend(jamais.iter().map(|k| format!("{k} : à portée de bourse plus de cent fois, et personne n'en veut")));
     println!("== Vues plus de cent fois, prises jamais ou presque\n  {}", offres.iter().filter(|(_, (v, p))| *v > 100 && p * 200 < *v).map(|(k, _)| *k).collect::<Vec<_>>().join(", "));
     ecarts.extend(GESTES.iter().filter(|g| !gestes.contains_key(*g) && !JAMAIS.contains(g)).map(|g| format!("{g} : aucun robot ne donne cet ordre")));
