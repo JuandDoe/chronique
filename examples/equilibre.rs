@@ -41,10 +41,10 @@ fn geste(o: Ordre) -> &'static str {
         Ordre::Porter(_) => "Porter", Ordre::AuDos(_) => "AuDos", Ordre::Payer => "Payer", Ordre::Engager(_) => "Engager", Ordre::Mener(_) => "Mener", Ordre::Entrer(_) => "Entrer",
         Ordre::Choisir(_) => "Choisir", Ordre::Travailler => "Travailler", Ordre::Batir => "Batir", Ordre::Monter => "Monter", Ordre::Ouvrir(_) => "Ouvrir", Ordre::Detrousser(_) => "Detrousser",
         Ordre::Equiper(_) => "Equiper", Ordre::SeVetir => "SeVetir", Ordre::Tenir(_) => "Tenir", Ordre::Crier(_) => "Crier", Ordre::Attendre => "Attendre", Ordre::Invoquer(_) => "Invoquer",
-        Ordre::Renaitre => "Renaitre", Ordre::Incarner(_) => "Incarner",
+        Ordre::Renaitre => "Renaitre", Ordre::Incarner(_) => "Incarner", Ordre::Mettre(..) => "Mettre", Ordre::Jeter(_) => "Jeter", Ordre::Confier(..) => "Confier", Ordre::Troquer(..) => "Troquer",
     }
 }
-const GESTES: [&str; 32] = ["Aller", "Parler", "Arreter", "Attaquer", "Traquer", "Panser", "Fouiller", "Garde", "Viser", "Appuyer", "Esquiver", "Bousculer", "Porter", "AuDos", "Payer", "Engager", "Mener",
+const GESTES: [&str; 36] = ["Mettre", "Jeter", "Confier", "Troquer", "Aller", "Parler", "Arreter", "Attaquer", "Traquer", "Panser", "Fouiller", "Garde", "Viser", "Appuyer", "Esquiver", "Bousculer", "Porter", "AuDos", "Payer", "Engager", "Mener",
     "Entrer", "Choisir", "Travailler", "Batir", "Monter", "Ouvrir", "Detrousser", "Equiper", "SeVetir", "Tenir", "Crier", "Attendre", "Invoquer", "Renaitre", "Incarner"];
 /// Ce qu'aucun robot ne fait, et pourquoi : une partie s'arrête à la mort, une année sautée fausserait les jours comptés, et `Tenir` ne sert plus qu'à relire les vieilles parties.
 const JAMAIS: [&str; 4] = ["Renaitre", "Incarner", "Attendre", "Tenir"];
@@ -90,6 +90,11 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
         let trouver = |mots: &[&str]| mots.iter().find_map(|m| k.choix.iter().position(|x| x.prix <= or && x.genre() == *m)).map(Ordre::Choisir);
         let vital = trouver(if b.faim(moi) > 0 { &["Manger", "Aumone"] } else { &[] }).or_else(|| if c.sante.mal_en_point() { trouver(&["Soigner"]) } else { None }).or_else(|| if h >= 20 { trouver(&["Dormir"]) } else { None });
         if vital.is_some() { return vital; }
+        // À l'étal, il achète bas et vend haut, sans jamais revendre sur place ce qu'il vient de prendre.
+        if let Some(v) = b.etal().filter(|_| vie == Vie::Marcheur && d.tirer(3) > 0) {
+            if let Some(r) = v.iter().find(|r| r.mien > 0 && r.vente >= 4) { return Some(Ordre::Troquer(r.quoi, false)); }
+            if let Some(r) = v.iter().filter(|r| r.place && r.achat <= 3.min(or / 2) && r.mien < 2).min_by_key(|r| r.achat) { return Some(Ordre::Troquer(r.quoi, true)); }
+        }
         return Some(match vie {
             Vie::Paysan => trouver(&["Manger", "Acquerir", "Defricher", "Epouser", "Soiree"]).filter(|_| d.tirer(3) > 0).unwrap_or(Ordre::Arreter),
             Vie::Bagarreur => trouver(&["Prime", "Toucher", "Acheter", "Vendre", "Combattre", "Servir", "Defier"]).filter(|_| d.tirer(3) > 0).unwrap_or(Ordre::Arreter),
@@ -126,6 +131,10 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
             if b.mene != moi { return Some(Ordre::Mener(moi)); }
             if let Some(q) = couche { match d.tirer(6) { 0 => return Some(Ordre::Panser(q)), 1 => return Some(Ordre::Fouiller(q)), 2 => return Some(Ordre::Porter(q)), _ => {} } }
             if let Some(id) = b.bete_proche().filter(|_| d.tirer(4) == 0) { return Some(Ordre::Traquer(id)); }
+            // Il tient le sac : chacun essaie ce qui s'y trouve, et ce qui ne sert à personne reste sur place.
+            let sac = b.dans_le_sac().len();
+            if sac > 0 && d.tirer(6) == 0 { let n = d.tirer(sac); return Some(if d.tirer(4) == 0 { Ordre::Jeter(n) } else { Ordre::Mettre(n, sien(d).unwrap_or(moi)) }); }
+            if let Some(q) = sien(d).filter(|_| d.tirer(12) == 0) { return Some(Ordre::Confier(q, [None, Some(Emploi::Garder), Some(Emploi::Chasser), Some(Emploi::Soigner)][d.tirer(4)])); }
             match d.tirer(14) {
                 0..=2 if siens.len() < 4 => passant(d).map(Ordre::Engager), 3 => sien(d).map(Ordre::Equiper), 4 => sien(d).map(Ordre::Mener), 5 => Some(Ordre::Crier(None)),
                 6 => Some(Ordre::AuDos(!b.au_dos.contains(&moi))), 7 => Some(Ordre::Monter), 8 => Some(Ordre::SeVetir), 9 => Some(Ordre::Invoquer(None)), 10 => Some(Ordre::Ouvrir(d.tirer(b.plan.batiments.len()))),

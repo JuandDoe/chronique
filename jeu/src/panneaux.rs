@@ -5,7 +5,7 @@ use super::*;
 const TOUCHES: &str = "LES TOUCHES
 
 Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs ; le reste du bord aussi, mais sans route.
-Clic gauche : regarder.   1 à 9 : répondre, quand on te propose un choix.
+Clic gauche : regarder.   1 à 9, ou un clic : répondre, quand on te propose un choix.
 F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   Y : l'arc au dos, ou en main.   B : panser.   E : fouiller, ou équiper un des tiens.
 Q : choisir où frapper.   Z : appuyer le prochain coup.   Maj : un pas en arrière.   Ctrl : bousculer.   I : charger un blessé sur ton dos, ou le poser ; sans blessé à portée, ce que tu as entendu sur les morts.
 En plein combat, un clic droit tout près change de place sans rompre.
@@ -15,6 +15,7 @@ N : la terre. Au bord d'une route, un hameau ou un camp ; hors des routes, grimp
 U : monter à cheval, ou en descendre. De loin, tu siffles le tien ; près de celui d'un autre, tu le voles.
 O : changer d'habit et de nom, si tu as de quoi ; encore, reprendre les tiens.
 J : le don, si tu le portes. Chaque fois, il te prend des années.
+F2 : ton sac, et ce que chacun porte.   F3 : les tiens, et ce qu'ils font.   Flèches et Entrée, ou la souris.
 M : la carte.   L : le récit de ta vie.   F9 : les parties.
 Espace : pause.   1 2 3 : vitesse.   C : revenir sur toi.   Molette : zoom.
 
@@ -45,27 +46,7 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, temps:
                 let (h, m) = b.heure();
                 let allure = if p.pause { "En pause" } else { ["Vitesse 1", "Vitesse 2", "Vitesse 3"][p.vitesse] };
                 // Les tiens, et comment ils vont.
-                let siens: String = b.bande.iter().filter_map(|&q| b.corps_de(q).map(|c| (q, c))).map(|(q, c)| {
-                    let etat = if b.a_terre(q) {
-                        "à terre"
-                    } else if c.sante.saigne > 0 {
-                        "saigne"
-                    } else if c.sante.mal_en_point() {
-                        "mal en point"
-                    } else if c.en_combat() {
-                        "se bat"
-                    } else if let Some(t) = b.consigne(q) {
-                        t
-                    } else if b.faim(q) > 0 {
-                        "a faim"
-                    } else if b.tiennent.contains(&q) {
-                        "attend"
-                    } else {
-                        b.occupation(q).unwrap_or("Te suit")
-                    }
-                    .to_lowercase();
-                    format!("\n{}{} : {etat}", if b.mene == q { "> " } else { "" }, b.w.personnes[q].prenom)
-                }).collect();
+                let siens: String = b.bande.iter().filter(|&&q| b.corps_de(q).is_some()).map(|&q| format!("\n{}{} : {}", if b.mene == q { "> " } else { "" }, b.w.personnes[q].prenom, ecrans::etat(b, q))).collect();
                 let siens = siens + &match b.maisonnee.vivres { 0 => String::new(), n => format!("\n{n} repas d'avance") } + &b.maisonnee.restes.iter().map(|&q| format!("\n{} garde la maison", b.w.personnes[q].prenom)).collect::<String>();
                 let promis: String = b.promesses().iter().map(|t| format!("\n— {t}")).collect();
                 let lignes = b.forces().map_or(String::new(), |(n, e)| format!("\nDebout : {n} avec toi, {e} en face"));
@@ -122,17 +103,10 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, temps:
                 },
                 b.autres_vies().iter().enumerate().map(|(i, s)| format!("\n{} : {}, {} ({})", i + 1, b.w.nom(s.qui), s.destin.nom(b.w.femme(s.qui)).to_lowercase(), b.w.lieux[b.w.personnes[s.qui].lieu].nom)).collect::<String>()
             )),
-            Ecrit::Parole if b.exigence().is_some() => {
-                let x = b.exigence().unwrap();
-                manette.marquer(format!("{}\n{}\nP : {}.   F : te battre.   {} s", b.w.nom(x.qui), x.mots, match x.somme { 0 => "céder".into(), 1 => "donner 1 pièce d'or".into(), n => format!("donner {n} pièces d'or") }, x.secondes))
-            }
+            // Ce qui se choisit a son écran.
+            Ecrit::Parole if b.exigence().is_some() => String::new(),
             Ecrit::Parole if b.a_terre(b.moi) => if manette.active { "Sans connaissance… (stick gauche enfoncé : laisser passer le temps)" } else { "Sans connaissance… (3 : laisser passer le temps)" }.into(),
-            Ecrit::Parole if b.comptoir.is_some() => {
-                let c = b.comptoir.as_ref().unwrap();
-                let or = b.w.personnes[b.moi].or;
-                let lignes: Vec<String> = c.choix.iter().enumerate().map(|(i, k)| format!("{} : {}{}", i + 1, k.mots, match k.prix { 0 => String::new(), n => format!("   ({n} pièce{}{})", if n > 1 { "s" } else { "" }, if n > or { ", trop cher" } else { "" }) })).collect();
-                manette.marquer(format!("{}\n{}{}{}", c.titre, c.mots, if c.mots.is_empty() { "" } else { "\n" }, if lignes.is_empty() { "Rien pour toi ici.".into() } else { lignes.join("\n") }))
-            }
+            Ecrit::Parole if b.comptoir.is_some() => String::new(),
             Ecrit::Parole => b.parole.as_ref().filter(|x| b.tic - x.2 < 7 * TICS_PAR_SECONDE * VITESSES[p.vitesse] as u64).map_or(String::new(), |x| format!("{}\n{}", b.w.nom(x.0), x.1)),
         };
         if let Ok(mut v) = cadres.get_mut(parent.parent()) { v.set_if_neq(if neuf.is_empty() { Visibility::Hidden } else { Visibility::Inherited }); }
