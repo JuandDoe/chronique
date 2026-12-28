@@ -181,57 +181,13 @@ impl Bulle {
             self.parole = Some((q, "« Pas pour toi. Va-t'en. »".into(), self.tic));
             return;
         }
-        let or = self.w.personnes[self.moi].or;
-        let bouches = 1 + self.bande.len() as i64;
-        let mut v: Vec<(String, i64, Offre)> = vec![];
+        let mut v: Choses = vec![];
         let mut mots = String::new();
-        let manque = |j: Jet| self.les_miens().iter().any(|&q| self.jet_de(q) < j);
         match usage {
-            Usage::Taverne => {
-                let pain = self.pain();
-                if pain > 1 { mots = "Le pain est cher : les greniers sont bas.".into(); }
-                v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
-                v.push(if self.a_gagne_son_lit() { ("dormir dans la paille avec ceux qui ont travaillé, et te remettre".into(), 2 * (bouches - 1), Offre::Dormir) } else { ("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir) });
-                v.extend(self.paquet_a_porter());
-                if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
-                let (t, paris) = self.parler_du_tournoi();
-                if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
-                v.extend(paris);
-                v.extend(self.choix_de_la_table(b));
-                let (t, vielle) = self.choix_de_la_vielle();
-                if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
-                match self.prime {
-                    Some(p) if p.faite.is_some() && p.de == self.lieu => v.push((format!("toucher ta prime : {}", pieces(p.somme)), 0, Offre::Toucher)),
-                    Some(p) => { let t = Plume::new(&self.w).texte(&format!("Tu as promis de chasser les brigands de la route {}.", crate::sim::dl(p.vers)), false); mots = format!("{mots} {t}").trim().into(); }
-                    None => if let Some(l) = self.route_infestee() { v.push((Plume::new(&self.w).texte(&format!("chasser les brigands de la route {}, pour {}", crate::sim::dl(l), pieces(self.prix_d_une_prime())), false), 0, Offre::Prime(l))); },
-                }
-                v.extend(vielle);
-            }
-            Usage::Forge => {
-                v.extend(self.choix_de_l_armurier(usage));
-                for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() && self.en_reste_t_il(Objet::Arme(a)) { v.push((format!("acheter : {}", a.nom()), self.prix_ici(Objet::Arme(a)), Offre::Acheter(Objet::Arme(a)))); } }
-                if manque(Jet::Arbalete) && self.en_reste_t_il(Objet::Jet(Jet::Arbalete)) { v.push((format!("acheter : {}, avec un carquois", Jet::Arbalete.nom()), self.prix_ici(Objet::Jet(Jet::Arbalete)), Offre::Acheter(Objet::Jet(Jet::Arbalete)))); }
-                v.push(("travailler au soufflet, une pièce toutes les deux heures".into(), 0, Offre::Forger));
-            }
-            Usage::Atelier => {
-                v.extend(self.choix_de_l_armurier(usage));
-                v.extend(self.paquets_a_vendre());
-                if manque(Jet::Arc) { v.push((format!("acheter : {}, avec un carquois", Jet::Arc.nom()), Jet::Arc.prix(), Offre::Acheter(Objet::Jet(Jet::Arc)))); }
-                let n = self.carquois_entames();
-                if n > 0 { v.push(("remplir les carquois".into(), PLEIN * n, Offre::Carquois)); }
-                if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) && self.en_reste_t_il(Objet::Manteau) { v.push(("acheter : un manteau fourré".into(), self.prix_ici(Objet::Manteau), Offre::Acheter(Objet::Manteau))); }
-                v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
-                v.extend(self.vestiaire());
-                v.extend(self.des_a_vendre());
-
-            }
-            Usage::Chapelle => {
-                v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner));
-                if or == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
-                let (m, x) = self.choix_de_la_chapelle();
-                mots = m;
-                v.extend(x);
-            }
+            Usage::Taverne => (mots, v) = self.a_la_taverne(b),
+            Usage::Forge => (mots, v) = self.a_la_forge(),
+            Usage::Atelier => (mots, v) = self.a_l_atelier(),
+            Usage::Chapelle => (mots, v) = self.a_la_chapelle(),
             Usage::Manoir => { (mots, v) = self.choix_du_manoir(); v.splice(0..0, self.porte_des_murs()); }
             Usage::Grenier => {
                 mots = match self.w.lieux[self.lieu].grenier { 0 | 1 => "Vide. Même les souris sont parties.".into(), n => format!("{n} mesures de grain, au sec.") };
@@ -259,7 +215,70 @@ impl Bulle {
         self.proposer(match hote { Some(q) => format!("{titre} : {}", self.w.nom(q)), None => titre.into() }, mots, v);
     }
 
-    pub(super) fn proposer(&mut self, titre: String, mots: String, mut v: Vec<(String, i64, Offre)>) {
+    /// Le pain, le lit, et tout ce qui se dit entre deux chopes.
+    fn a_la_taverne(&self, b: usize) -> (String, Choses) {
+        let bouches = 1 + self.bande.len() as i64;
+        let mut v: Choses = vec![];
+        let mut mots = String::new();
+        let pain = self.pain();
+        if pain > 1 { mots = "Le pain est cher : les greniers sont bas.".into(); }
+        v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
+        v.push(if self.a_gagne_son_lit() { ("dormir dans la paille avec ceux qui ont travaillé, et te remettre".into(), 2 * (bouches - 1), Offre::Dormir) } else { ("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir) });
+        v.extend(self.paquet_a_porter());
+        if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
+        let (t, paris) = self.parler_du_tournoi();
+        if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
+        v.extend(paris);
+        v.extend(self.choix_de_la_table(b));
+        let (t, vielle) = self.choix_de_la_vielle();
+        if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
+        match self.prime {
+            Some(p) if p.faite.is_some() && p.de == self.lieu => v.push((format!("toucher ta prime : {}", pieces(p.somme)), 0, Offre::Toucher)),
+            Some(p) => { let t = Plume::new(&self.w).texte(&format!("Tu as promis de chasser les brigands de la route {}.", crate::sim::dl(p.vers)), false); mots = format!("{mots} {t}").trim().into(); }
+            None => if let Some(l) = self.route_infestee() { v.push((Plume::new(&self.w).texte(&format!("chasser les brigands de la route {}, pour {}", crate::sim::dl(l), pieces(self.prix_d_une_prime())), false), 0, Offre::Prime(l))); },
+        }
+        v.extend(vielle);
+        (mots, v)
+    }
+
+    /// Les lames et le travail au soufflet.
+    fn a_la_forge(&self) -> (String, Choses) {
+        let manque = |j: Jet| self.les_miens().iter().any(|&q| self.jet_de(q) < j);
+        let mut v: Choses = vec![];
+        v.extend(self.choix_de_l_armurier(Usage::Forge));
+        for a in [Arme::Gourdin, Arme::Couteau, Arme::Marteau, Arme::Epee] { if a.vaut() > self.arme_de(self.moi).vaut() && self.en_reste_t_il(Objet::Arme(a)) { v.push((format!("acheter : {}", a.nom()), self.prix_ici(Objet::Arme(a)), Offre::Acheter(Objet::Arme(a)))); } }
+        if manque(Jet::Arbalete) && self.en_reste_t_il(Objet::Jet(Jet::Arbalete)) { v.push((format!("acheter : {}, avec un carquois", Jet::Arbalete.nom()), self.prix_ici(Objet::Jet(Jet::Arbalete)), Offre::Acheter(Objet::Jet(Jet::Arbalete)))); }
+        v.push(("travailler au soufflet, une pièce toutes les deux heures".into(), 0, Offre::Forger));
+        (String::new(), v)
+    }
+
+    /// Le bois, le cuir, la laine, et l'étal.
+    fn a_l_atelier(&self) -> (String, Choses) {
+        let manque = |j: Jet| self.les_miens().iter().any(|&q| self.jet_de(q) < j);
+        let mut v: Choses = vec![];
+        v.extend(self.choix_de_l_armurier(Usage::Atelier));
+        v.extend(self.paquets_a_vendre());
+        if manque(Jet::Arc) { v.push((format!("acheter : {}, avec un carquois", Jet::Arc.nom()), Jet::Arc.prix(), Offre::Acheter(Objet::Jet(Jet::Arc)))); }
+        let n = self.carquois_entames();
+        if n > 0 { v.push(("remplir les carquois".into(), PLEIN * n, Offre::Carquois)); }
+        if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) && self.en_reste_t_il(Objet::Manteau) { v.push(("acheter : un manteau fourré".into(), self.prix_ici(Objet::Manteau), Offre::Acheter(Objet::Manteau))); }
+        v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
+        v.extend(self.vestiaire());
+        v.extend(self.des_a_vendre());
+        (String::new(), v)
+    }
+
+    /// Des soins, du pain pour qui n'a plus rien, et ce que demandent les prêtres.
+    fn a_la_chapelle(&self) -> (String, Choses) {
+        let mut v: Choses = vec![];
+        v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner));
+        if self.w.personnes[self.moi].or == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
+        let (mots, x) = self.choix_de_la_chapelle();
+        v.extend(x);
+        (mots, v)
+    }
+
+    pub(super) fn proposer(&mut self, titre: String, mots: String, mut v: Choses) {
         // Neuf touches, pas une de plus.
         v.truncate(9);
         self.parole = None;
@@ -267,7 +286,6 @@ impl Bulle {
     }
 
     fn arme_de(&self, p: Pid) -> Arme { self.corps_de(p).map_or(Arme::Poings, |c| c.arme) }
-
 
     pub(super) fn choisir(&mut self, n: usize) {
         let Some(k) = self.comptoir.as_ref().and_then(|c| c.choix.get(n)).cloned() else { return };
@@ -290,17 +308,8 @@ impl Bulle {
             Offre::Relever => self.relever(),
             Offre::Reclamer(_) | Offre::Marchander(_) | Offre::Commander(_) => self.marchander(k.offre, k.prix),
             Offre::Aumone => { self.repas.insert(moi, self.tic - 8 * HEURE); self.noter("On te tend un pain de la veille, sans rien demander.".into()); }
-            Offre::Soigner => { let s = &mut self.corps[i].sante; s.saigne = 0; s.guerir(35); if let Some(m) = self.w.malades.iter_mut().find(|m| m.qui == moi) { m.forces = (m.forces + 20).min(99); } self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into()); }
-            Offre::Greffer(m) => {
-                self.corps[i].sante.greffer(m);
-                if let Some(k) = MEMBRES_PERDABLES.iter().position(|&x| x == m.nom()) {
-                    self.w.personnes[moi].membres[k] = Moignon::Remplace;
-                }
-                self.noter(
-                    format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" })
-                        .replace("une bras", "un bras"),
-                );
-            }
+            Offre::Soigner => self.recoudre(i),
+            Offre::Greffer(m) => self.greffer(i, m),
             Offre::Departager(..) | Offre::Ignorer(_) | Offre::Jurer(..) | Offre::Dedommager(..) | Offre::Garder(_) => self.repondre_au_voisin(k.offre),
             Offre::Escorter(x) => self.promettre_d_escorter(x),
             Offre::Crier(_) | Offre::Ranger(_) => self.faire_passer(k.offre),
@@ -352,10 +361,46 @@ impl Bulle {
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),
             Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),
             Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}
-            Offre::Acheter(Objet::Manteau) if self.w.personnes[moi].manteau => if !self.ranger(Objet::Manteau) { self.w.payer(ici, Bourse::Personne(moi), k.prix); self.noter("Ton sac est plein.".into()); },
-            Offre::Acheter(Objet::Manteau) => { self.entamer(Objet::Manteau); self.w.personnes[moi].manteau = true; self.noter("Il pèse, il gratte, et il tient chaud.".into()); }
-            Offre::Acheter(Objet::Jet(j)) if self.jet_de(moi) >= j => if !self.ranger(Objet::Jet(j)) { self.w.payer(ici, Bourse::Personne(moi), k.prix); self.noter("Ton sac est plein.".into()); },
-            Offre::Acheter(Objet::Jet(j)) => {
+            Offre::Acheter(o) => self.acheter(i, o, k.prix),
+            Offre::Vendre => self.vendre_le_butin(),
+            Offre::Forger => self.travailler(i, true),
+            Offre::Prime(vers) => {
+                self.prime = Some(Prime { de: self.lieu, vers, somme: self.prix_d_une_prime(), faite: None });
+                self.noter(Plume::new(&self.w).texte(&format!("Tu promets de nettoyer la route {}. Reviens {} pour la prime.", crate::sim::dl(vers), crate::sim::al(self.lieu)), false));
+            }
+            Offre::Toucher => self.toucher_la_prime(),
+        }
+    }
+
+    /// Le prêtre lave et recoud. Un malade y gagne quelques jours.
+    fn recoudre(&mut self, i: usize) {
+        let s = &mut self.corps[i].sante;
+        s.saigne = 0;
+        s.guerir(35);
+        if let Some(m) = self.w.malades.iter_mut().find(|m| m.qui == self.moi) { m.forces = (m.forces + 20).min(99); }
+        self.noter("On lave tes plaies et on les recoud. Tu serres les dents.".into());
+    }
+
+    /// Un bras de fer, une jambe de bois.
+    fn greffer(&mut self, i: usize, m: Membre) {
+        self.corps[i].sante.greffer(m);
+        if let Some(k) = MEMBRES_PERDABLES.iter().position(|&x| x == m.nom()) {
+            self.w.personnes[self.moi].membres[k] = Moignon::Remplace;
+        }
+        self.noter(
+            format!("Des sangles, du cuir, et l'on s'habitue. Tu as une {} de {}.", m.nom(), if m.jambe() { "bois" } else { "fer" })
+                .replace("une bras", "un bras"),
+        );
+    }
+
+    /// Ce qu'on achète se met sur soi. Ce qu'on portait va dans le sac, ou l'argent revient s'il est plein.
+    fn acheter(&mut self, i: usize, o: Objet, prix: i64) {
+        let (moi, ici) = (self.moi, Bourse::Lieu(self.lieu));
+        match o {
+            Objet::Manteau if self.w.personnes[moi].manteau => if !self.ranger(Objet::Manteau) { self.w.payer(ici, Bourse::Personne(moi), prix); self.noter("Ton sac est plein.".into()); },
+            Objet::Manteau => { self.entamer(Objet::Manteau); self.w.personnes[moi].manteau = true; self.noter("Il pèse, il gratte, et il tient chaud.".into()); }
+            Objet::Jet(j) if self.jet_de(moi) >= j => if !self.ranger(Objet::Jet(j)) { self.w.payer(ici, Bourse::Personne(moi), prix); self.noter("Ton sac est plein.".into()); },
+            Objet::Jet(j) => {
                 self.entamer(Objet::Jet(j));
                 let vieux = self.prendre_un_jet(moi, j);
                 self.ranger(Objet::Jet(vieux));
@@ -367,27 +412,25 @@ impl Bulle {
                     .into(),
                 );
             }
-            Offre::Acheter(o) => {
+            _ => {
                 self.entamer(o);
                 if let Some(vieux) = self.endosser(i, EnSac { quoi: o, etat: 100 }) { self.ranger_use(vieux); }
                 self.noter(format!("Tu portes maintenant : {}.", o.nom()));
             }
-            Offre::Vendre => {
-                let mut n = 0;
-                for t in std::mem::take(&mut self.sac) { self.refondre(t.quoi); let k = self.reprise_usee(t); n += self.w.payer(ici, Bourse::Personne(moi), k); }
-                self.noter(format!("Tu vends ton butin : {}.", pieces(n)));
-            }
-            Offre::Forger => self.travailler(i, true),
-            Offre::Prime(vers) => {
-                self.prime = Some(Prime { de: self.lieu, vers, somme: self.prix_d_une_prime(), faite: None });
-                self.noter(Plume::new(&self.w).texte(&format!("Tu promets de nettoyer la route {}. Reviens {} pour la prime.", crate::sim::dl(vers), crate::sim::al(self.lieu)), false));
-            }
-            Offre::Toucher => if let Some(Prime { vers, somme, faite: Some(e), .. }) = self.prime.take() {
-                let n = self.w.payer(ici, Bourse::Personne(moi), somme);
-                self.w.nettoyer_la_route(moi, self.lieu, vers, e);
-                self.noter(format!("On te compte {} sur la table. Les gens te regardent autrement.", pieces(n)));
-            },
         }
+    }
+
+    fn vendre_le_butin(&mut self) {
+        let mut n = 0;
+        for t in std::mem::take(&mut self.sac) { self.refondre(t.quoi); let k = self.reprise_usee(t); n += self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(self.moi), k); }
+        self.noter(format!("Tu vends ton butin : {}.", pieces(n)));
+    }
+
+    fn toucher_la_prime(&mut self) {
+        let Some(Prime { vers, somme, faite: Some(e), .. }) = self.prime.take() else { return };
+        let n = self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(self.moi), somme);
+        self.w.nettoyer_la_route(self.moi, self.lieu, vers, e);
+        self.noter(format!("On te compte {} sur la table. Les gens te regardent autrement.", pieces(n)));
     }
 
     /// Met un objet dans le sac, s'il vaut quelque chose et s'il reste de la place.

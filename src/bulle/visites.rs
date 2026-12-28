@@ -296,45 +296,25 @@ impl Bulle {
             self.corps[chef].pause = self.tic + 25 * TICS_PAR_SECONDE;
             return self.clore(g);
         }
-        if g.affaire == Affaire::Citer {
-            self.recevoir_la_convocation(a);
-            self.corps[chef].pause = self.tic + 12 * TICS_PAR_SECONDE;
-            return self.clore(g);
-        }
-        if g.affaire == Affaire::Quemander {
-            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
-            self.ecouter_une_demande(a);
-            return self.clore(g);
-        }
-        if g.affaire == Affaire::Questionner {
-            self.corps[chef].pause = self.tic + 25 * TICS_PAR_SECONDE;
-            self.etre_interroge(a);
-            return self.clore(g);
-        }
-        if matches!(g.affaire, Affaire::Pacte | Affaire::Appel) {
-            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
-            self.recevoir_un_pair(a, g.affaire);
-            return self.clore(g);
-        }
-        if g.affaire == Affaire::Debaucher {
-            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
-            self.ecouter_une_offre(a);
+        // Ceux qui viennent parler, et s'en vont ensuite.
+        let pause = match g.affaire { Affaire::Citer => 12, Affaire::Questionner => 25, Affaire::Defi => 30, Affaire::Quemander | Affaire::Pacte | Affaire::Appel | Affaire::Debaucher | Affaire::Doleances => 20, _ => 0 };
+        if pause > 0 {
+            self.corps[chef].pause = self.tic + pause * TICS_PAR_SECONDE;
+            match g.affaire {
+                Affaire::Citer => self.recevoir_la_convocation(a),
+                Affaire::Quemander => self.ecouter_une_demande(a),
+                Affaire::Questionner => self.etre_interroge(a),
+                Affaire::Debaucher => self.ecouter_une_offre(a),
+                Affaire::Doleances => self.recevoir_les_doleances(a),
+                Affaire::Defi => self.recevoir_le_gant(a, g.evt),
+                _ => self.recevoir_un_pair(a, g.affaire),
+            }
             return self.clore(g);
         }
         if g.affaire == Affaire::Recouvrer {
             let Some(d) = self.dette_reclamee(g.evt) else { return self.clore(g) };
             if self.perdre_sa_maison(&d, a) { return self.clore(g); }
             g.somme = self.w.personnes[moi].or.min(d.du);
-        }
-        if g.affaire == Affaire::Doleances {
-            self.recevoir_les_doleances(a);
-            self.corps[chef].pause = self.tic + 20 * TICS_PAR_SECONDE;
-            return self.clore(g);
-        }
-        if g.affaire == Affaire::Defi {
-            self.recevoir_le_gant(a, g.evt);
-            self.corps[chef].pause = self.tic + 30 * TICS_PAR_SECONDE;
-            return self.clore(g);
         }
         // Venir menacer, c'est déjà commencer : se défendre ne sera pas un crime.
         self.querelles.push(Querelle::new(g.gens.clone(), self.camp(g.cible), g.evt));
@@ -370,7 +350,12 @@ impl Bulle {
             g.etat = Etat::Attend(self.tic + REPONSE);
             return Some(g);
         }
-        // Les gens d'ici paient, ou se battent.
+        self.voler_un_habitant(g, chef, j, valides)
+    }
+
+    /// Les gens d'ici paient, ou se battent.
+    fn voler_un_habitant(&mut self, mut g: Groupe, chef: usize, j: usize, valides: &[usize]) -> Option<Groupe> {
+        let a = self.corps[chef].qui;
         let (q, t) = (g.cible, self.w.personnes[g.cible].traits);
         if t.courage < 55 {
             let or = self.w.personnes[q].or;

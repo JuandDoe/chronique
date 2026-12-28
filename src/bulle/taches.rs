@@ -9,7 +9,7 @@ const GARDE_MANGER: i64 = 16;
 /// Ce que ceux restés à la maison peuvent y entasser de chaque denrée.
 const RESERVE: i64 = 12;
 
-type Choix3 = Vec<(String, i64, Offre)>;
+type Choix3 = Choses;
 
 /// Qui fait quoi, et ce que cela a donné.
 #[derive(Clone, Debug, Default)]

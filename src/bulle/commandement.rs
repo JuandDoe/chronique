@@ -80,7 +80,7 @@ impl Bulle {
 
     pub(super) fn crier(&mut self, vers: Option<Pid>) {
         let Some(i) = self.indice(self.moi).filter(|&i| !self.sonne(i)) else { return };
-        let mut v: Vec<(String, i64, Offre)> = vec![];
+        let mut v: Choses = vec![];
         if self.je_commande() { v.extend(Tactique::TOUTES.map(|t| (format!("la ligne : {}", dit(t)), 0, Offre::Ranger(t)))); }
         let miens = self.qui_ecoute();
         if !miens.is_empty() {

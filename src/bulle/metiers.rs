@@ -34,7 +34,7 @@ impl Bulle {
     pub(super) fn a_son_rythme(&self, tics: u64, s: Savoir) -> u64 { tics * (120 - self.w.savoir(self.moi, s).min(100) as u64 * 6 / 10) / 100 }
 
     /// Ce que ce lieu permet de fabriquer avec ce qu'on transporte.
-    pub(super) fn ouvrages_possibles(&self, u: Usage) -> Vec<(String, i64, Offre)> {
+    pub(super) fn ouvrages_possibles(&self, u: Usage) -> Choses {
         let q = self.le_plus_habile(Savoir::Forge);
         let n = self.w.savoir(q, Savoir::Forge);
         OUVRAGES.iter().enumerate().filter(|(_, (_, d, combien, faut))| (*d == Denree::Fer) == (u == Usage::Forge) && n >= *faut && self.commerce.cargaison.get(d).copied().unwrap_or(0) >= *combien)
@@ -42,7 +42,7 @@ impl Bulle {
     }
 
     /// Ce que q pourrait nous apprendre.
-    pub(super) fn enseigner(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn enseigner(&self, q: Pid) -> Option<Choses> {
         let (w, moi) = (&self.w, self.moi);
         if !w.adulte(q) || self.route.is_some() || !(7..16).contains(&self.heure().0) || w.opinion(q, moi) < 0 { return None; }
         let s = match w.personnes[q].metier { Metier::Artisan => Savoir::Forge, Metier::Pretre => Savoir::Soins, _ if w.personnes[q].jet != Jet::Rien && w.savoir(q, Savoir::Tir) >= 30 => Savoir::Tir, Metier::Paysan => Savoir::Champs, _ => return None };

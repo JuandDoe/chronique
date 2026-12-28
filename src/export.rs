@@ -447,6 +447,21 @@ impl<'a> Plume<'a> {
         if let Some(r) = q.renom { let _ = writeln!(o, "**Dit{e} {}.**\n", r.surnom(w.femme(p))); }
         let _ = writeln!(o, "*{}* ^p{p}\n\n{}\n", majuscule(&format!("{}, {}", self.metier(p), vie)), self.caractere(p));
 
+        self.son_etat(p, &mut o);
+        o.push_str("### Famille\n\n");
+        self.les_siens(p, &mut o);
+        self.ce_qui_l_anime(p, &mut o);
+        self.sa_vie(p, &mut o);
+        self.sa_memoire(p, &mut o);
+        self.ses_secrets(p, &mut o);
+        o
+    }
+
+    /// Ce qu'on voit en le croisant : ses blessures, ses fers, ce qu'il porte.
+    fn son_etat(&self, p: Pid, o: &mut String) {
+        let w = self.w;
+        let q = &w.personnes[p];
+        let e = w.e(p);
         let mut etat = vec![];
         for (k, m) in q.membres.iter().enumerate() {
             let nom = MEMBRES_PERDABLES[k];
@@ -475,8 +490,13 @@ impl<'a> Plume<'a> {
             if q.terres > 0 { etat.push(format!("possède {} champ{}", q.terres, if q.terres > 1 { "s" } else { "" })); }
         }
         if !etat.is_empty() { let _ = writeln!(o, "{}.\n", majuscule(&etat.join(", "))); }
+    }
 
-        o.push_str("### Famille\n\n");
+    /// Sa maison, son sang, ses amis, ses maîtres.
+    fn les_siens(&self, p: Pid, o: &mut String) {
+        let w = self.w;
+        let q = &w.personnes[p];
+        let e = w.e(p);
         if let Some(m) = q.maison { let _ = writeln!(o, "- Maison : [[{}|{}]]", self.page_maison(m), w.nom_maison(m)); }
         let _ = writeln!(o, "- Vit{} : {}", if q.mort.is_some() { " (dernier lieu)" } else { "" }, self.texte(&format!("{{l:{}}}", q.lieu), true));
         if let Some((l, e)) = q.venu { let _ = writeln!(o, "- A quitté : {}, en {}", self.texte(&format!("{{l:{l}}}"), true), an(w.evts[e].date)); }
@@ -508,7 +528,12 @@ impl<'a> Plume<'a> {
             if n > 0 { let _ = writeln!(o, "- Sans {} : {} n'aurai{}t pas eu lieu, dont {}", if w.femme(p) { "elle" } else { "lui" }, if n > 1 { format!("{n} événements") } else { "un événement".into() }, if n > 1 { "en" } else { "" },
                 v.iter().take(3).map(|&e| self.lien_evt(e)).collect::<Vec<_>>().join(", ")); }
         }
+    }
 
+    /// Son but, et son projet en cours.
+    fn ce_qui_l_anime(&self, p: Pid, o: &mut String) {
+        let w = self.w;
+        let q = &w.personnes[p];
         if q.mort.is_none() && w.adulte(p) {
             let b = match q.but {
                 But::Pouvoir => "Le pouvoir.".into(), But::Vengeance(x) => format!("Se venger {}.", self.texte(&format!("{{dp:{x}}}"), true)),
@@ -518,6 +543,12 @@ impl<'a> Plume<'a> {
             let _ = writeln!(o, "\n### Ce qui l'anime\n\n{b}");
             if let Some(k) = self.index().projets[p].map(|k| &w.projets[k]) { let _ = writeln!(o, "\n{}", self.projet(k)); }
         }
+    }
+
+    /// Tous les événements où il a tenu un rôle.
+    fn sa_vie(&self, p: Pid, o: &mut String) {
+        let w = self.w;
+        let q = &w.personnes[p];
         let mut evts = q.evts.clone();
         evts.sort_unstable();
         evts.dedup();
@@ -525,6 +556,12 @@ impl<'a> Plume<'a> {
             o.push_str("\n### Sa vie\n\n");
             for x in evts { let _ = writeln!(o, "- **{}** : {}", an(w.evts[x].date), self.lien_evt(x)); }
         }
+    }
+
+    /// Ce qu'il n'oublie pas, et ce qu'il croit savoir.
+    fn sa_memoire(&self, p: Pid, o: &mut String) {
+        let w = self.w;
+        let q = &w.personnes[p];
         let mut s: Vec<&Souvenir> = q.souvenirs.iter().filter(|s| s.poids.abs() >= 25).collect();
         s.sort_by_key(|s| (s.poids, s.evt));
         if !s.is_empty() {
@@ -542,6 +579,12 @@ impl<'a> Plume<'a> {
                 let _ = writeln!(o, "- {} ({}, {}) → {}", self.sujet(c), an(k.date), src, self.lien_rumeur(c));
             }
         }
+    }
+
+    /// Ce que personne ne sait de lui.
+    fn ses_secrets(&self, p: Pid, o: &mut String) {
+        let w = self.w;
+        let q = &w.personnes[p];
         let mut sec = vec![];
         if q.pere_reel != q.pere { if let Some(x) = q.pere_reel { sec.push(format!("Son vrai père est {}.", self.p(x))); } }
         if q.don != Don::Aucun { sec.push(format!("Porte le don. Il lui a déjà pris {} an{} de vie. Raison : {}/100.", q.usure, if q.usure > 1 { "s" } else { "" }, q.raison)); }
@@ -555,7 +598,6 @@ impl<'a> Plume<'a> {
             o.push_str("\n> [!danger]- Ce que la chronique sait, et pas les autres\n");
             for x in sec { let _ = writeln!(o, "> - {x}"); }
         }
-        o
     }
 
     fn projet(&self, k: &Projet) -> String {

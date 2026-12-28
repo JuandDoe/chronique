@@ -301,7 +301,7 @@ impl Bulle {
 
     // ---------- Acheter, chercher ----------
 
-    pub(super) fn acheter_une_bete(&self) -> Vec<(String, i64, Offre)> {
+    pub(super) fn acheter_une_bete(&self) -> Choses {
         [(Betail::Cheval, "acheter un cheval, qui te portera"), (Betail::Chien, "prendre un chien, qui dormira d'un œil")].into_iter()
             .filter(|x| self.w.bete_de(self.moi, x.0).is_none()).map(|(e, t)| (t.to_string(), e.prix(), Offre::Betail(e))).collect()
     }
@@ -317,7 +317,7 @@ impl Bulle {
         let c = self.bestiau(self.moi, Betail::Chien).filter(|&k| self.troupeau[k].vie > EPUISE)?;
         self.w.mysteres.iter().find(|m| !m.accident && m.tueur != self.moi && m.tueur != q && self.w.proche(q, m.victime) >= 2 && self.w.personnes[m.victime].lieu == self.lieu).map(|m| (self.troupeau[c].animal, *m))
     }
-    pub(super) fn faire_sentir(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn faire_sentir(&self, q: Pid) -> Option<Choses> {
         if self.route.is_some() || !self.w.adulte(q) { return None; }
         let (a, m) = self.piste(q)?;
         Some(vec![(format!("faire sentir à {} une affaire {}", self.w.animaux[a].nom, de(&self.w.nom(m.victime))), 0, Offre::Sentir(q))])

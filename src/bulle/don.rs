@@ -145,7 +145,7 @@ impl Bulle {
 
     // ---------- Parler à un mage ----------
 
-    pub(super) fn parler_du_don(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn parler_du_don(&self, q: Pid) -> Option<Choses> {
         if !self.sait_mage(q) || !self.w.adulte(q) || self.w.personnes[q].raison < 25 { return None; }
         let (o, s) = (self.w.opinion(q, self.moi), &self.corps_de(self.moi)?.sante);
         let mut v = vec![];

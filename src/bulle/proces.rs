@@ -10,8 +10,6 @@ const EXIL: i32 = 36;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Defense { Sang, Nier, Avouer, Renier, Accuser(Pid), Acheter, Fer }
 
-type Choses = Vec<(String, i64, Offre)>;
-
 impl Bulle {
     /// Les affaires qui se jugeront ici, la nôtre d'abord.
     fn affaires_d_ici(&self) -> Vec<&Audience> {

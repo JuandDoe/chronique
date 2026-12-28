@@ -3,7 +3,7 @@
 use super::*;
 use crate::sim::{Champ, Motif};
 
-type Choix2 = Vec<(String, i64, Offre)>;
+type Choix2 = Choses;
 
 impl Bulle {
     fn chez_moi(&self) -> Option<&Tenure> { self.w.lieux[self.lieu].tenure.as_ref().filter(|t| t.maitre == self.moi && self.route.is_none()) }

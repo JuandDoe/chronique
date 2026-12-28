@@ -245,7 +245,7 @@ impl Bulle {
         let Some(f) = self.brasiers.iter().find(|x| x.toit == b).cloned() else { return };
         let dedans = self.pris_au_piege(b);
         let mots = match dedans.len() { 0 => "Ça ronfle là-dedans. Il ne reste personne à l'intérieur, dit-on.".into(), 1 => format!("On compte les têtes. Il manque {}.", self.w.nom(dedans[0])), n => format!("On compte les têtes. Il en manque {n}.") };
-        let mut v: Vec<(String, i64, Offre)> = vec![("passer des seaux".into(), 0, Offre::Seaux(b))];
+        let mut v: Choses = vec![("passer des seaux".into(), 0, Offre::Seaux(b))];
         for &q in dedans.iter().take(4) { v.push((format!("entrer chercher {}", self.w.nom(q)), 0, Offre::Flammes(q))); }
         if !f.vide && self.chez_nous() != Some(b) {
             v.push(("sortir le coffre, et le rendre".into(), 0, Offre::Sauver(b, true)));

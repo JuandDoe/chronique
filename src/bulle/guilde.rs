@@ -3,8 +3,6 @@
 use super::*;
 use crate::sim::{DELATION, GRILLE, RECEL};
 
-type Choses = Vec<(String, i64, Offre)>;
-
 /// La nuit où l'on entre au manoir. `fin` : l'aube.
 #[derive(Clone, Debug)]
 pub(super) struct Nuit { guilde: Eid, quoi: Projete, gens: Vec<Pid>, scene: u32, fin: u64 }

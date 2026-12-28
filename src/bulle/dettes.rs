@@ -2,7 +2,6 @@
 
 use super::*;
 
-type Choses = Vec<(String, i64, Offre)>;
 /// Ce qu'une maison emprunte à quelqu'un qui n'est personne.
 const PRET_DE_MAISON: i64 = 60;
 

@@ -28,7 +28,7 @@ impl Bulle {
         let Some(v) = self.voiles else { return };
         let or = self.w.lieux[self.lieu].or;
         let n = self.w.equipage_de(v.chef).map_or(0, |e| e.gens.len());
-        let mut c: Vec<(String, i64, Offre)> = vec![("rassembler ceux qui tiennent debout, et garder le quai".into(), 0, Offre::Quai)];
+        let mut c: Choses = vec![("rassembler ceux qui tiennent debout, et garder le quai".into(), 0, Offre::Quai)];
         if or >= 12 { c.push((format!("dire au village de payer : {}", pieces((or / 3).clamp(10, 40))), 0, Offre::Tribut)); }
         c.push(("filer dans les bois".into(), 0, Offre::Cacher));
         c.push(("leur faire signe, et te battre avec eux".into(), 0, Offre::Aborder));

@@ -45,7 +45,7 @@ impl Bulle {
         (0..self.plan.batiments.len()).filter(|k| self.plan.batiments[*k].usage == Usage::Logis && !pris.contains(k)).take(2).any(|k| k == b)
     }
 
-    pub(super) fn choix_du_logis(&self, b: usize) -> Option<(String, Vec<(String, i64, Offre)>)> {
+    pub(super) fn choix_du_logis(&self, b: usize) -> Option<(String, Choses)> {
         if self.chez_nous() == Some(b) {
             let f = self.foyer?;
             let grain = self.w.lieux[f.lieu].hameau.as_ref().map(|_| self.w.lieux[f.lieu].grenier);
@@ -63,7 +63,7 @@ impl Bulle {
     // ---------- Se plaire ----------
 
     /// Ce qu'on peut dire à quelqu'un qui est libre, adulte, et qui nous regarde sans déplaisir.
-    pub(super) fn courtiser(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn courtiser(&self, q: Pid) -> Option<Choses> {
         let (w, moi) = (&self.w, self.moi);
         let x = &w.personnes[q];
         if !w.adulte(q) || !w.adulte(moi) || w.personnes[moi].conjoint.is_some() || x.conjoint.is_some() || x.maison.is_some() || w.proche(q, moi) > 0 || w.promis(q).is_some() { return None; }

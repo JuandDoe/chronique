@@ -3,8 +3,6 @@
 use super::*;
 use crate::sim::PRIX;
 
-type Choses = Vec<(String, i64, Offre)>;
-
 /// Ceux qui sont venus d'ailleurs, le temps d'une journée. `lisse` : l'heure où quelqu'un s'intéressera à notre bourse.
 #[derive(Clone, Debug)]
 pub(super) struct Cohue { evt: Eid, gens: Vec<Pid>, lisse: u64 }

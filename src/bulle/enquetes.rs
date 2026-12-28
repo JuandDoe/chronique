@@ -3,8 +3,6 @@
 
 use super::*;
 
-type Choses = Vec<(String, i64, Offre)>;
-
 /// Là où l'on a trouvé quelqu'un.
 #[derive(Clone, Copy, Debug)]
 pub struct Trace { pub victime: Pid, pub x: i32, pub y: i32, vue: bool }

@@ -269,12 +269,22 @@ fn planter(
     // Les silhouettes aussi : personne ne doit glisser d'un lieu à l'autre.
     if ailleurs { for (_, e) in la.0.drain() { c.entity(e).despawn(); } (p.choisi, p.suivre) = (None, true); }
     let b = &p.b;
-    let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
     c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige, b.desert())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
     if b.foire_ouverte() { foire::dresser(&mut c, b); }
     bannieres::pendre(&mut c, b);
+    dresser_les_toits(&mut c, b, &f, &mut images, neige);
+    planter_les_poteaux(&mut c, b, &f);
+    if let Some(k) = b.corps_de(b.mene).filter(|_| ailleurs) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
+    fenetre.title = format!("Chronique — {}", b.endroit());
+}
+
+/// Le milieu d'une case, à l'écran.
+fn milieu(x: (i32, i32)) -> Vec2 { ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2) }
+
+/// Les lampes, les toits, les feux et ce qui est écrit dessus.
+fn dresser_les_toits(c: &mut Commands, b: &Bulle, f: &Formes, images: &mut Assets<Image>, neige: bool) {
+    let m = f.maisons[b.w.lieux[b.lieu].proprietaire].to_srgba();
     // Les lampes, devant les portes.
-    let milieu = |x: (i32, i32)| ecran(x.0 * CASE + CASE / 2, x.1 * CASE + CASE / 2);
     for (n, t) in b.plan.batiments.iter().enumerate().filter(|(_, t)| !b.desert() && !matches!(t.usage, Usage::Atelier | Usage::Grenier | Usage::Ruine)) {
         c.spawn((Decor, Lueur(n), Sprite { image: f.halo.clone(), custom_size: Some(Vec2::splat(11.0 * METRE)), ..default() }, Transform::from_translation(milieu(t.porte).extend(51.0)), Visibility::Hidden));
     }
@@ -284,7 +294,7 @@ fn planter(
         let ou = ecran((ou.x * CASE as f32) as i32, (ou.y * CASE as f32) as i32);
         if !ruine { c.spawn((Decor, Toit(n), Sprite { image: images.add(image), custom_size: Some(taille * METRE), ..default() }, Transform::from_translation(ou.extend(20.0)))); }
         if t.usage == Usage::Logis && !ruine {
-            feu::noircir(&mut c, n, ou, Vec2::new(t.zone.l as f32, t.zone.h as f32) * METRE);
+            feu::noircir(c, n, ou, Vec2::new(t.zone.l as f32, t.zone.h as f32) * METRE);
             let porte = milieu(t.porte);
             let la = porte + (ou - porte).normalize_or_zero() * 1.5 * METRE;
             for a in [0.8, -0.75] { c.spawn((Decor, Marque::Croix(n), Sprite { color: Color::srgba(0.95, 0.95, 0.90, 0.92), custom_size: Some(Vec2::new(2.1, 0.30) * METRE), ..default() }, Transform::from_translation(la.extend(21.0)).with_rotation(Quat::from_rotation_z(a)), Visibility::Hidden)); }
@@ -327,6 +337,10 @@ fn planter(
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
         c.spawn((Decor, Toit(n), Text2d::new(nom), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.85)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.42))));
     }
+}
+
+/// Les chantiers, et au bout de chaque chemin, où il mène.
+fn planter_les_poteaux(c: &mut Commands, b: &Bulle, f: &Formes) {
     for (quoi, z) in &b.plan.chantiers {
         let v = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2);
         c.spawn((Decor, Text2d::new(format!("Chantier : {}", quoi.nom())), TextFont { font: f.police.clone().into(), font_size: FontSize::Px(40.0), ..default() }, TextColor(Color::srgba(1.0, 0.97, 0.88, 0.70)), Transform::from_translation(v.extend(49.0)).with_scale(Vec3::splat(0.32))));
@@ -371,8 +385,6 @@ fn planter(
             Transform::from_translation((v * 0.985 + ecart * 2.6 * METRE).extend(62.0)).with_scale(Vec3::splat(0.45)),
         ));
     }
-    if let Some(k) = b.corps_de(b.mene).filter(|_| ailleurs) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
-    fenetre.title = format!("Chronique — {}", b.endroit());
 }
 
 fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, mut poids: ResMut<poids::Poids>, mut gens: Query<&mut Silhouette>) {

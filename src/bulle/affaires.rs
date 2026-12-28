@@ -16,7 +16,7 @@ pub struct Mission { pub quoi: Demande, pub de: Pid, pub vers: Pid, evt: Option<
     /// Ce qu'on nous donnera, si c'était dit d'avance.
     pub somme: i64 }
 
-type Proposition = (String, Vec<(String, i64, Offre)>);
+type Proposition = (String, Choses);
 
 impl Bulle {
     /// Tout ce qu'on a promis, une ligne par promesse.

@@ -3,8 +3,6 @@
 use super::*;
 use crate::sim::sauvage::pan;
 
-type Choses = Vec<(String, i64, Offre)>;
-
 /// Où l'on est, hors de tout chemin. `perdu` : on ne le sait plus.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Hors { pub ou: Pan, pub perdu: bool }

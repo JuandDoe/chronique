@@ -2,8 +2,6 @@
 
 use super::*;
 
-type Choses = Vec<(String, i64, Offre)>;
-
 const PLOMB: i64 = 6;
 const CHEVAL: i64 = 25;
 

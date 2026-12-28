@@ -3,8 +3,6 @@
 use super::*;
 use crate::sim::forge::REFONTE;
 
-type Choses = Vec<(String, i64, Offre)>;
-
 /// Où se porte une pièce d'armure.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Morceau { Tete, Torse, Bras, Jambes }
