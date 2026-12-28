@@ -4,7 +4,7 @@ use super::*;
 
 impl Monde {
     /// Ce qu'on paie à qui porte un paquet de l jusqu'à v. Une route tenue par des brigands vaut plus cher.
-    pub(crate) fn prix_du_port(&self, l: Lid, v: Lid) -> i64 { if self.bande_sur(l, v).is_some() { 9 } else { 5 } }
+    pub(crate) fn prix_du_port(&self, l: Lid, v: Lid) -> i64 { if self.bande_sur(l, v).is_some() { 12 } else { 7 } }
 
     /// Ce que q pourrait envoyer, et à qui : au village d'à côté, chez les siens d'abord, sinon chez qui a de quoi payer.
     pub(crate) fn destinataire(&self, q: Pid) -> Option<Pid> {

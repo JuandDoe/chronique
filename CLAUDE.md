@@ -125,7 +125,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/base.rs` | l'export SQLite |
 | `tests/bulle/` | les essais de la bulle, un fichier par thème, un seul programme : ils partagent leurs mondes |
 | `tests/commun/mod.rs` | `ensemble()` : une graine par fil, jamais plus de fils que de cœurs. Dans `tests/bulle/main.rs`, `monde()` ne joue un monde qu'une fois et le recopie |
-| `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Avec `verifier`, échoue si une façon de vivre sort de ses `BORNES` ou si un ordre n'est essayé par aucun robot |
+| `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Trois vies longues (bâtisseur, capitaine, seigneur) essaient la suite du jeu. Avec `verifier`, échoue si une façon de vivre sort de ses `bornes()`, si une journée de prime ne rapporte plus davantage qu'une journée aux champs, ou si un ordre n'est essayé par aucun robot |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
 ## Travailler
