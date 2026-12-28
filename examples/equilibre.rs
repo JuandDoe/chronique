@@ -430,11 +430,14 @@ fn main() {
     let fils = std::thread::available_parallelism().map_or(4, |n| n.get() * 2 / 3).max(1);
     std::thread::scope(|s| for _ in 0..fils { s.spawn(|| loop {
         let k = suivant.fetch_add(1, Ordering::Relaxed);
-        if k >= n as usize * VIES.len() { break; }
-        let (vie, graine) = (VIES[k % VIES.len()], (k / VIES.len()) as u64);
+        // Une prime rapporte beaucoup ou rien : il faut deux fois plus de chasseurs pour une moyenne qui se tienne.
+        let tour = n as usize * VIES.len();
+        if k >= tour + n as usize { break; }
+        let (v, graine) = if k < tour { (k % VIES.len(), (k / VIES.len()) as u64) } else { (VIES.iter().position(|&v| v == Vie::Chasseur).unwrap(), n + (k - tour) as u64) };
+        let vie = VIES[v];
         if longue(vie) && graine * 2 >= n { continue; }
         let x = jouer(vie, 100 + graine, if longue(vie) { jours * 2 } else { jours });
-        bilans.lock().unwrap().push((k % VIES.len(), x));
+        bilans.lock().unwrap().push((v, x));
     }); });
     let bilans = bilans.into_inner().unwrap();
     let mut ecarts: Vec<String> = vec![];
