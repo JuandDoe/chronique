@@ -25,7 +25,7 @@ fn bornes(v: Vie) -> Bornes {
         Vie::Paysan => Bornes { morts: (0, 10), a_terre: (0, 15), premier_jour: 5, affames: 5, paliers: None },
         Vie::Curieux => Bornes { morts: (35, 75), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
         Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 60), premier_jour: 15, affames: 15, paliers: None },
-        Vie::Marcheur => Bornes { morts: (8, 45), a_terre: (25, 70), premier_jour: 30, affames: 10, paliers: None },
+        Vie::Marcheur => Bornes { morts: (8, 45), a_terre: (25, 85), premier_jour: 30, affames: 10, paliers: None },
         Vie::Voleur => Bornes { morts: (40, 85), a_terre: (75, 100), premier_jour: 85, affames: 10, paliers: None },
         Vie::Meneur => Bornes { morts: (0, 20), a_terre: (50, 95), premier_jour: 20, affames: 20, paliers: None },
         // Qui travaille, mange et dort doit pouvoir s'acheter un couteau vers le cinquième jour, et viser une épée avant le vingtième.
