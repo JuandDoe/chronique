@@ -107,6 +107,7 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     if t.just_pressed(KeyCode::KeyO) { p.b.ordonner(Ordre::SeVetir); }
     if t.just_pressed(KeyCode::KeyU) { p.b.ordonner(Ordre::Monter); }
     if t.just_pressed(KeyCode::KeyN) { p.b.ordonner(Ordre::Batir); }
+    if t.just_pressed(KeyCode::F4) { p.b.ordonner(Ordre::Jurer); }
     if t.just_pressed(KeyCode::KeyP) { p.b.ordonner(Ordre::Payer); }
     if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); p.choisi = None; }
     if t.just_pressed(KeyCode::KeyY) { let d = p.b.au_dos.contains(&moi); p.b.ordonner(Ordre::AuDos(!d)); }

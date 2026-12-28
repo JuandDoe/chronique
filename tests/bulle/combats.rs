@@ -812,8 +812,9 @@ fn on_crie_aux_siens() {
         for _ in 0..3000 { b.tic(); if carre(ici(&b), porte) <= 4 { break; } }
         if !crier(&mut b, None, "tenir") { eprintln!("graine {g} : personne n'écoute"); return n; }
         let Some(&(poste, true)) = b.fanions().first() else { panic!("graine {g} : pas de fanion") };
-        for _ in 0..400 { b.tic(); }
         let loin = |b: &Bulle, q: Pid| b.corps_de(q).map_or(0, |c| carre((c.x / CASE, c.y / CASE), poste));
+        // Ils viennent parfois de l'autre bout du village.
+        for t in 0..2000 { b.tic(); if t > 400 && amis.iter().all(|&q| loin(&b, q) <= 25) { break; } }
         if b.menace().is_none() { for q in amis { assert!(loin(&b, q) <= 25, "graine {g} : à {} du poste", loin(&b, q)); } n[0] = 1; }
         // On s'éloigne se battre : ils ne suivent pas.
         // Le plus proche de ceux qui sont dehors, et qui n'est le parent de personne ici.

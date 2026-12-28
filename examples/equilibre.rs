@@ -1,6 +1,6 @@
 //! Des centaines de vies jouées toutes seules, pour savoir ce que le jeu fait vraiment aux gens.
 //!
-//! `cargo run --release --example equilibre` ; `-- 96 40` pour 96 parties par façon de vivre, de 40 jours chacune.
+//! `cargo run --release --example equilibre` ; `-- 200 40` pour 200 parties par façon de vivre, de 40 jours chacune.
 //! On compte de quoi l'on tombe, de quoi l'on meurt, ce qu'on gagne, ce que personne ne choisit jamais.
 //!
 //! `-- verifier` échoue si une façon de vivre sort de ses `BORNES`, ou si aucun robot n'a donné un ordre qui existe. Mêmes graines, mêmes chiffres :
@@ -41,11 +41,11 @@ fn geste(o: Ordre) -> &'static str {
         Ordre::Fouiller(_) => "Fouiller", Ordre::Garde(_) => "Garde", Ordre::Viser(_) => "Viser", Ordre::Appuyer => "Appuyer", Ordre::Esquiver => "Esquiver", Ordre::Bousculer(_) => "Bousculer",
         Ordre::Porter(_) => "Porter", Ordre::AuDos(_) => "AuDos", Ordre::Payer => "Payer", Ordre::Engager(_) => "Engager", Ordre::Mener(_) => "Mener", Ordre::Entrer(_) => "Entrer",
         Ordre::Choisir(_) => "Choisir", Ordre::Travailler => "Travailler", Ordre::Batir => "Batir", Ordre::Monter => "Monter", Ordre::Ouvrir(_) => "Ouvrir", Ordre::Detrousser(_) => "Detrousser",
-        Ordre::Equiper(_) => "Equiper", Ordre::SeVetir => "SeVetir", Ordre::Tenir(_) => "Tenir", Ordre::Crier(_) => "Crier", Ordre::Attendre => "Attendre", Ordre::Invoquer(_) => "Invoquer",
+        Ordre::Equiper(_) => "Equiper", Ordre::SeVetir => "SeVetir", Ordre::Jurer => "Jurer", Ordre::Tenir(_) => "Tenir", Ordre::Crier(_) => "Crier", Ordre::Attendre => "Attendre", Ordre::Invoquer(_) => "Invoquer",
         Ordre::Renaitre => "Renaitre", Ordre::Incarner(_) => "Incarner", Ordre::Mettre(..) => "Mettre", Ordre::Jeter(_) => "Jeter", Ordre::Confier(..) => "Confier", Ordre::Troquer(..) => "Troquer",
     }
 }
-const GESTES: [&str; 36] = ["Mettre", "Jeter", "Confier", "Troquer", "Aller", "Parler", "Arreter", "Attaquer", "Traquer", "Panser", "Fouiller", "Garde", "Viser", "Appuyer", "Esquiver", "Bousculer", "Porter", "AuDos", "Payer", "Engager", "Mener",
+const GESTES: [&str; 37] = ["Jurer", "Mettre", "Jeter", "Confier", "Troquer", "Aller", "Parler", "Arreter", "Attaquer", "Traquer", "Panser", "Fouiller", "Garde", "Viser", "Appuyer", "Esquiver", "Bousculer", "Porter", "AuDos", "Payer", "Engager", "Mener",
     "Entrer", "Choisir", "Travailler", "Batir", "Monter", "Ouvrir", "Detrousser", "Equiper", "SeVetir", "Tenir", "Crier", "Attendre", "Invoquer", "Renaitre", "Incarner"];
 /// Ce qu'aucun robot ne fait, et pourquoi : une partie s'arrête à la mort, une année sautée fausserait les jours comptés, et `Tenir` ne sert plus qu'à relire les vieilles parties.
 const JAMAIS: [&str; 4] = ["Renaitre", "Incarner", "Attendre", "Tenir"];
@@ -103,7 +103,7 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
             Vie::Meneur => k.choix.iter().position(|x| x.genre() == "Crier").map(|n| n + d.tirer(k.choix.iter().filter(|x| x.genre() == "Crier").count())).map(Ordre::Choisir)
                 .or_else(|| trouver(&["Prime", "Toucher", "Acheter", "Armures", "Croiser", "Provoquer", "Servir", "Ranger", "Vendre"])).filter(|_| d.tirer(4) > 0).unwrap_or(Ordre::Arreter),
             // Il écoute, rend service quand c'est sans danger, et garde son or.
-            Vie::Sage => trouver(&["Ecouter", "Departager", "Jurer", "Haranguer"]).unwrap_or(Ordre::Arreter),
+            Vie::Sage => trouver(&["Vouloir", "Ecouter", "Departager", "Jurer", "Haranguer"]).unwrap_or(Ordre::Arreter),
             Vie::Marcheur => trouver(if d.tirer(2) == 0 { &["Ceder", "Promettre", "Marche", "Escorter", "Charger", "Mule"] } else { &["Promettre", "Ceder", "Charger", "Marche"] }).filter(|_| d.tirer(6) > 0).unwrap_or(Ordre::Arreter),
             _ if d.tirer(5) == 0 => Ordre::Arreter,
             // On essaie tout, sauf de mourir pour une phrase : sans arme, on ne se bat pas à mort.
@@ -115,6 +115,8 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
         return Some(sortir(b, 0));
     }
     if b.au_travail() { return None; }
+    // Un jour, on se demande ce qu'on veut. Le curieux, lui, change d'avis.
+    if vie == Vie::Curieux && d.tirer(40) == 0 || vie == Vie::Sage && b.tic > JOUR * 2 && b.w.jure_de(moi).is_none() && d.tirer(10) == 0 { return Some(Ordre::Jurer); }
     if vie == Vie::Sage && (6..20).contains(&h) && b.faim(moi) == 0 { return Some(Ordre::Travailler); }
     if b.faim(moi) > 0 && d.tirer(2) == 0 { return porte(b, if or >= 2 { Usage::Taverne } else { Usage::Chapelle }); }
     if c.sante.mal_en_point() { return porte(b, Usage::Chapelle).filter(|_| d.tirer(4) == 0); }
@@ -200,7 +202,7 @@ fn mediane(mut v: Vec<f64>) -> f64 { v.sort_by(f64::total_cmp); v.get(v.len() / 
 
 fn main() {
     let a: Vec<u64> = std::env::args().skip(1).filter_map(|x| x.parse().ok()).collect();
-    let (n, jours) = (a.first().copied().unwrap_or(48), a.get(1).copied().unwrap_or(20));
+    let (n, jours) = (a.first().copied().unwrap_or(96), a.get(1).copied().unwrap_or(20));
     let (suivant, bilans) = (AtomicUsize::new(0), Mutex::new(vec![]));
     let fils = std::thread::available_parallelism().map_or(4, |n| n.get() * 2 / 3).max(1);
     std::thread::scope(|s| for _ in 0..fils { s.spawn(|| loop {

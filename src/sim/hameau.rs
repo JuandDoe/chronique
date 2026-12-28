@@ -170,7 +170,9 @@ impl Monde {
                     && self.maisonnee(p).iter().all(|&x| self.personnes[x].maison.is_none() && !self.joue(x) && !self.suite.contains(&x) && !self.a_l_ecart(x))
             }).collect();
             let routes: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.etape(l, v) == v && self.bande_sur(l, v).is_none()).collect();
-            let (Some(p), Some(vers)) = (self.tirer(&v), self.tirer(&routes)) else { continue };
+            // Celui qui l'a juré part le premier.
+            let jure = v.iter().copied().find(|&p| self.a_jure(p, Envie::Hameau));
+            let (Some(p), Some(vers)) = (jure.or_else(|| self.tirer(&v)), self.tirer(&routes)) else { continue };
             // Ses économies d'abord ; le seigneur avance le reste, car un hameau de plus, c'est un impôt de plus.
             let (m, sien) = (self.lieux[l].proprietaire, self.personnes[p].or.min(FONDER));
             if self.maisons[m].or < FONDER - sien { continue; }

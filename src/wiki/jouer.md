@@ -36,6 +36,7 @@ Le jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent
 | `Q`, `Z`, Maj, Ctrl | choisir où frapper, appuyer le prochain coup, un pas en arrière, bousculer |
 | `I` | charger sur ton dos quelqu'un qui est à terre, ou le poser ; sinon, ce que tu as entendu sur les morts |
 | `F2`, `F3` | ton sac, et ce que chacun porte ; les tiens, comment ils vont et ce qu'ils font |
+| `F4` | te demander ce que tu veux, et le jurer |
 | `M`, `L`, `F1` | ta carte, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
 
@@ -328,6 +329,12 @@ Une lame qui a un nom s'use comme les autres. Si elle se brise, elle garde son n
 ## Une bande
 
 Jusqu'à quatre compagnons te suivent, par dette ou contre de l'or. Ils se battent avec toi et vous pansent, mais il faut les nourrir. Chacun a ses amis, ses rancunes et une famille qui t'en voudra s'il meurt : à toi de trancher leurs disputes et de décider si leurs vieux comptes sont les tiens. Parle à l'un d'eux pour lui confier une tâche, une fois pour toutes : monter la garde et siffler quand on vient, chasser de quoi nourrir tout le monde, forger avec ton fer, soigner, louer ses bras. Si tu as une maison, il peut aussi la tenir pendant que tu voyages. À plusieurs, on peut escorter un marchand.
+
+## Ce que tu veux
+
+Le jeu ne te donne pas de but. Toi, si tu veux : `F4`, et tu le jures tout haut. Mettre de l'or de côté, voir tous les villages, passer maître dans un métier, posséder quatre champs, fonder un hameau, tenir un village, donner ton nom à une maison, te faire un nom, ou faire payer un mort des tiens à celui que tu crois coupable.
+
+Un seul serment à la fois. Il reste écrit en haut à gauche, avec ce qu'il en manque. Le tenir te fait passer pour quelqu'un de juste ; y renoncer, pour quelqu'un dont la parole ne vaut rien. Et si tu meurs avant, celui dont tu prends la suite peut le reprendre : `F4` le lui propose. Personne ne le fera à sa place, sauf peut-être un de tes enfants.
 
 ## Un chez-toi
 

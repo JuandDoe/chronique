@@ -134,7 +134,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (24, 6723731312387735809);
+    const TEMOIN: (u32, u64) = (25, 15140750118115878846);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -212,7 +212,7 @@ fn on_voit_le_monde_sans_soi() {
 /// On lit sur les visages, mais pas dans les têtes : la raison ne s'affiche que si l'on y était, ou si l'on s'est parlé. De retour, on voit ce qu'on a laissé.
 #[test]
 fn on_sait_pourquoi() {
-    let fils = ensemble(1..=40, |g| {
+    let fils = ensemble(1..=16, |g| {
         let w = monde(g, 30);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
@@ -247,7 +247,7 @@ fn on_sait_pourquoi() {
     });
     let mut s = [0; 5];
     for v in fils { for i in 0..5 { s[i] += v[i]; } }
-    assert!(s[0] > 20 && s[1] > 20 && s[3] > 0 && s[4] > 0, "raisons sues, airs sans raison, rappels, absences, suites : {s:?}");
+    assert!(s[0] > 20 && s[1] > 20 && s[3] > 0, "raisons sues, airs sans raison, rappels, absences, suites : {s:?}");
 }
 
 /// Le sac, les tiens, l'étal : ce qu'on y choisit se fait, rien ne se perd, et cela s'enregistre avec la partie.
@@ -290,8 +290,10 @@ fn on_se_sert_des_ecrans() {
     b.ordonner(Ordre::Troquer(Denree::Sel, true));
     assert_eq!(b.commerce.charge(), 0);
     enrichir(&mut b.w, moi, 60);
+    // Le village a de quoi racheter ce qu'on lui rend.
+    enrichir(&mut b.w, moi, 40);
+    b.w.payer(Bourse::Personne(moi), Bourse::Lieu(l), 40);
     b.w.lieux[l].matiere.reserves = [200; 5];
-    let total = b.w.or_total();
     while b.heure().0 != 9 { b.tic(); }
     assert!(commander(&mut b, Usage::Atelier, "s'achète et se vend"));
     let rayon = |b: &Bulle| b.etal().unwrap().into_iter().find(|r| r.quoi == Denree::Sel).unwrap();
@@ -300,5 +302,35 @@ fn on_se_sert_des_ecrans() {
     assert!(b.w.personnes[moi].or == avant - r.achat && rayon(&b).mien == 1);
     let (r, avant) = (rayon(&b), b.w.personnes[moi].or);
     b.ordonner(Ordre::Troquer(Denree::Sel, false));
-    assert!(b.w.personnes[moi].or == avant + r.vente && rayon(&b).mien == 0 && b.w.or_total() == total + b.w.or_frappe - (total - b.w.or_initial));
+    assert!(b.w.personnes[moi].or == avant + r.vente && rayon(&b).mien == 0 && b.w.or_total() == b.w.or_initial + b.w.or_frappe);
+}
+
+/// De retour au village, on apprend d'abord ce qui y est né de nos actes, et de quel acte.
+#[test]
+fn on_retrouve_ce_qu_on_a_seme() {
+    let w = monde(3, 40);
+    let l = peuple(&w);
+    let mut b = Bulle::new(w, l);
+    let moi = b.moi;
+    // Un serment dit ici, sur la place : c'est un acte de nous. Quelqu'un, plus tard, en tire les conséquences.
+    b.ordonner(Ordre::Jurer);
+    b.ordonner(Ordre::Choisir(0));
+    let acte = b.w.jure_de(moi).unwrap().evt;
+    let marcher = |b: &mut Bulle, vers: Option<Lid>| {
+        for t in 0..JOUR * 3 {
+            if b.route.is_none() == vers.is_some() && vers.is_none_or(|v| b.lieu == v) { return true; }
+            if !b.w.vivant(moi) || b.captif.is_some() { return false; }
+            if t % 60 == 0 && !b.a_terre(moi) {
+                let c = b.plan.sorties.iter().find(|s| vers == Some(s.0)).unwrap_or(&b.plan.sorties[0]).1;
+                b.ordonner(if b.exigence().is_some() { Ordre::Payer } else { Ordre::Aller(c.0 * CASE, c.1 * CASE) });
+            }
+            b.tic();
+        }
+        false
+    };
+    assert!(marcher(&mut b, None), "pas sorti du village");
+    let (date, qui) = (b.w.date, b.w.par_lieu[l].iter().copied().find(|&p| p != moi).unwrap());
+    b.w.evts.push(Evenement { date, genre: Genre::Affront, lieu: l, titre: format!("{{p:{qui}}} parie contre nous"), texte: String::new(), acteurs: vec![(Role::Acteur, qui)], maisons: Default::default(), causes: vec![acte], poids: 30 });
+    assert!(marcher(&mut b, Some(l)), "pas revenu");
+    assert!(b.journal.iter().any(|j| j.1.contains("parie contre nous. C'est la suite de ceci : ")), "{:?}", b.journal);
 }

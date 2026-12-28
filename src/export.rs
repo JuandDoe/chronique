@@ -541,6 +541,7 @@ impl<'a> Plume<'a> {
                 But::Richesse => "S'enrichir.".into(), But::Survie => "Que personne ne découvre son don.".into(),
             };
             let _ = writeln!(o, "\n### Ce qui l'anime\n\n{b}");
+            if let Some(j) = w.jure_de(p) { let _ = writeln!(o, "\n{}", self.serment(j)); }
             if let Some(k) = self.index().projets[p].map(|k| &w.projets[k]) { let _ = writeln!(o, "\n{}", self.projet(k)); }
         }
     }
@@ -604,6 +605,12 @@ impl<'a> Plume<'a> {
         let pas: String = (0..3).map(|i| if i < k.etape { '●' } else { '○' }).collect();
         format!("**Projet** : {} depuis {}. Étapes : {pas}{}. {}", self.texte(&crate::sim::projets::intention(k.but), true), an(k.debut),
             match k.echecs { 0 => String::new(), 1 => ", 1 échec".into(), n => format!(", {n} échecs") }, self.lien_evt(k.evt))
+    }
+
+    fn serment(&self, j: &Jure) -> String {
+        let (n, voulu) = self.w.avancee(j.qui, j.quoi);
+        let ou = if voulu > 1 && !self.w.joue(j.qui) { format!(" ({n} sur {voulu})") } else { String::new() };
+        format!("**Serment** : {} depuis {}{ou}. {}", self.texte(&crate::sim::serments::envie(j.quoi), true), an(j.debut), self.lien_evt(j.evt))
     }
 
     /// Ce qui entoure un grand événement, dans les annales de son année : qui, pourquoi, suites et rumeurs.
@@ -1143,6 +1150,12 @@ impl<'a> Plume<'a> {
         if !w.projets.is_empty() {
             o.push_str("## Projets en cours\n\n");
             for k in &w.projets { let _ = writeln!(o, "- {} : {}", self.p(k.qui), self.projet(k).replacen("**Projet** : ", "", 1)); }
+            o.push('\n');
+        }
+        let jures: Vec<&Jure> = w.jures.iter().filter(|j| w.vivant(j.qui)).collect();
+        if !jures.is_empty() {
+            o.push_str("## Ce qu'ils se sont juré\n\n");
+            for j in jures { let _ = writeln!(o, "- {} : {}", self.p(j.qui), self.serment(j).replacen("**Serment** : ", "", 1)); }
             o.push('\n');
         }
         o.push_str("## Comment lire\n\nSur chaque événement, « Pourquoi » remonte aux causes et « Ce qui en a découlé » descend vers les suites. Sur chaque personne, les encadrés rouges repliés contiennent ce que les autres ignorent.\n");

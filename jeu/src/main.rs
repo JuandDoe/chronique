@@ -208,7 +208,7 @@ fn main() {
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain().run_if(resource_exists::<Partie>))
         .add_systems(Update, (manette::lire, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
             fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
-            ciel::tomber, ciel::voiler, 
+            ciel::tomber, ciel::voiler,
             basse_cour::elever, basse_cour::picorer, basse_cour::marcher).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain().run_if(resource_exists::<Partie>))
         .add_systems(Last, tenir_a_jour.run_if(resource_exists::<Partie>));
     if demarre { jeu.insert_resource(accueil::Accueil::new(&o, pixel)).add_systems(Startup, accueil::preparer).add_systems(Update, (accueil::tenir, accueil::glisser).run_if(resource_exists::<accueil::Accueil>)); }

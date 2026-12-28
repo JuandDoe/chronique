@@ -251,6 +251,15 @@ pub enum Dessein {
     Batir(Lid, usize),
 }
 
+/// Un but qu'on se donne soi-même.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Envie { Or(i64), Champs, Hameau, Fief, Maison, Nom, Metier(Savoir), Pays,
+    /// Le mort, et celui qu'on tient pour coupable.
+    Venger(Pid, Pid) }
+/// Un but dit tout haut. `vus` : les villages où l'on est passé depuis.
+#[derive(Clone, Debug)]
+pub struct Jure { pub qui: Pid, pub quoi: Envie, pub evt: Eid, pub debut: Date, pub vus: Vec<Lid> }
+
 /// Un projet en cours. Il finit après trois étapes, trois échecs, ou quand son but disparaît.
 #[derive(Clone)]
 pub struct Projet {
@@ -1054,6 +1063,8 @@ pub struct Monde {
     pub promesses: Vec<Promesse>,
     /// Les projets en cours, un par personne au plus.
     pub projets: Vec<Projet>,
+    /// Ce que chacun s'est juré, un serment par personne au plus. Ceux des morts attendent là qu'on les reprenne.
+    pub jures: Vec<Jure>,
     pub guerres: Vec<Guerre>,
     pub trone: Mid,
     pub audiences: Vec<Audience>,

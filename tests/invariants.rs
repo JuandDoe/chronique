@@ -70,6 +70,11 @@ fn verifier(w: &Monde) {
         assert_eq!(w.projets.iter().filter(|x| x.qui == k.qui).count(), 1, "graine {g} : deux projets pour {}", w.nom(k.qui));
         assert!(k.etape < 3 && k.echecs <= 3 && w.evts[k.evt].date <= w.date);
     }
+    // Un serment au plus par vivant, dit par un adulte. Ceux des morts attendent.
+    for j in &w.jures {
+        assert_eq!(w.jures.iter().filter(|x| x.qui == j.qui).count(), 1, "graine {g} : deux serments pour {}", w.nom(j.qui));
+        assert!(j.debut - w.personnes[j.qui].naissance >= 18 * 12 && w.evts[j.evt].date == j.debut);
+    }
     // Une promesse unit deux maisons vivantes, et ne devient un mariage qu'entre adultes.
     // Une mort de ce mois-ci n'a pas encore été annoncée à l'autre famille.
     let la = |p: Pid| w.vivant(p) || w.personnes[p].evt_mort.is_some_and(|e| w.evts[e].date == w.date);
@@ -317,7 +322,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 7729387270861867118), (10, 500, 17713964586580615449), (7, 2000, 3765475608328390673)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 16845296189942639803), (10, 500, 16391864380064557423), (7, 2000, 11884219318787653265)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -330,7 +335,7 @@ fn le_monde_reste_equilibre() {
     for (genre, min, max) in [
         (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 28),
         (Genre::Duel, 15, 55), (Genre::Magie, 7, 30), (Genre::Famine, 12, 55),
-        (Genre::Projet, 150, 600), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
+        (Genre::Projet, 250, 900), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
     ] {
         let n = mondes.iter().flat_map(|w| &w.evts).filter(|e| e.genre == genre).count() as f64 / 12.0;
         println!("{genre:?} : {n:.1}");
@@ -1292,4 +1297,22 @@ fn le_fer_compte() {
     });
     println!("commandées, livrées, en retard, client mort, forgeron mort, sans fer, sauvés, lâchées*100+morts, brisées, reforgées : {v:?}");
     for k in 0..10 { assert!(v.iter().map(|n| n[k]).sum::<usize>() > 0, "colonne {k} : {v:?}"); }
+}
+
+/// Les habitants aussi se donnent des buts, avec ou sans joueur : ils les tiennent, les trahissent, ou les laissent à leurs enfants. Chaque fin cite son début.
+#[test]
+fn on_se_jure_quelque_chose() {
+    let fils = ensemble(1..=8, |g| {
+        let (w, mut n) = (vu(g), [0; 4]);
+        for (e, v) in w.evts.iter().enumerate() {
+            let k = [" jure de ", " a tenu parole", " ne parle plus de ", " reprend le serment "].iter().position(|m| v.titre.contains(m));
+            let Some(k) = k.filter(|_| v.genre == Genre::Projet) else { continue };
+            n[k] += 1;
+            if k > 0 { assert!(v.causes.iter().any(|&c| c < e && w.evts[c].genre == Genre::Projet), "graine {g} : {} sort de nulle part", v.titre); }
+        }
+        n
+    });
+    let mut s = [0; 4];
+    for n in fils { for i in 0..4 { s[i] += n[i]; } }
+    assert!(s[0] > 400 && s[1] * 5 > s[0] && s[2] * 5 > s[0] && s[3] > 5, "jurés, tenus, rompus, repris : {s:?}");
 }
