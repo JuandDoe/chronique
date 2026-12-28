@@ -23,7 +23,7 @@ impl Monde {
     /// Dans un cachot ou dans les bois : on ne le croise plus au village.
     pub fn a_l_ecart(&self, p: Pid) -> bool { self.captif(p).is_some() || self.bande_de(p).is_some() || self.en_mer(p) }
     /// La chronique peut-elle décider pour p, et p est-il libre d'agir ?
-    pub(crate) fn disponible(&self, p: Pid) -> bool { self.adulte(p) && self.vivant(p) && !self.joue(p) && !self.suite.contains(&p) && !self.a_l_ecart(p) }
+    pub(crate) fn disponible(&self, p: Pid) -> bool { self.vivant(p) && self.adulte(p) && !self.joue(p) && !self.suite.contains(&p) && !self.a_l_ecart(p) }
     pub(super) fn tirer(&mut self, v: &[Pid]) -> Option<Pid> { if v.is_empty() { None } else { Some(*self.alea.choix(v)) } }
 
     /// Un crime de plus. Passé un certain prix, on le crie sur les places.

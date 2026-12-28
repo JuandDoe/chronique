@@ -5,11 +5,14 @@ on:
   push:
     tags: ['v*']
     # Et quand ce fichier change, pour l'essayer : tout se construit, rien ne se publie.
-    branches: ['**']
+    branches: ['**', '!main']
     paths: ['.github/workflows/versions.yml']
 
 permissions:
   contents: write
+
+env:
+  CARGO_INCREMENTAL: 0 # Tout se compile une seule fois : rien à garder pour la suivante.
 
 jobs:
   archive:

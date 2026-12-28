@@ -1,6 +1,7 @@
 //! Générateur pseudo-aléatoire maison (xoshiro256**) : même graine, même monde, sur toute machine.
 
 /// Une suite de nombres, toujours la même pour une même graine. Voir [la page sur le hasard](crate::wiki::hasard).
+#[derive(Clone)]
 pub struct Alea {
     s: [u64; 4],
 }

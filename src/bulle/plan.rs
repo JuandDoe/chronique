@@ -423,9 +423,10 @@ impl Plan {
         while let Some(c) = file.pop() {
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
                 let n = (c.0 + dx, c.1 + dy);
-                if !self.sol(n).passe() || dx != 0 && dy != 0 && !(self.sol((c.0 + dx, c.1)).passe() && self.sol((c.0, c.1 + dy)).passe()) { continue; }
                 let k = (n.1 * COTE + n.0) as usize;
-                if !vu[k] { vu[k] = true; file.push(n); }
+                if !self.dedans(n) || vu[k] || !self.sol(n).passe() || dx != 0 && dy != 0 && !(self.sol((c.0 + dx, c.1)).passe() && self.sol((c.0, c.1 + dy)).passe()) { continue; }
+                vu[k] = true;
+                file.push(n);
             }
         }
         vu
@@ -663,30 +664,53 @@ impl Plan {
         if !self.sol(vers).passe() || !self.dedans(de) { return None; }
         let id = |c: Case| (c.1 * COTE + c.0) as usize;
         let reste = |c: Case| { let (x, y) = ((c.0 - vers.0).abs(), (c.1 - vers.1).abs()); 10 * x.max(y) + 4 * x.min(y) };
-        let mut cout = vec![i32::MAX; self.sols.len()];
-        let mut avant = vec![usize::MAX; self.sols.len()];
-        let mut file = BinaryHeap::from([Reverse((reste(de), id(de)))]);
-        cout[id(de)] = 0;
-        while let Some(Reverse((f, i))) = file.pop() {
-            let c = (i as i32 % COTE, i as i32 / COTE);
-            if c == vers {
-                let (mut v, mut k) = (vec![], i);
-                while k != id(de) { v.push((k as i32 % COTE, k as i32 / COTE)); k = avant[k]; }
-                v.reverse();
-                return Some(v);
+        // Ce que coûte une case, zéro si l'on n'y passe pas.
+        let peine = |c: Case| { let s = self.sol(c); if s.passe() { s.peine() } else { 0 } };
+        // L'estime d'abord, la case ensuite, dans un seul nombre : il se compare d'un coup.
+        let rang = |f: i32, i: usize| Reverse((f as u64) << 32 | i as u64);
+        // Pour chaque case, ce qu'elle coûte et d'où l'on y vient. L'ardoise resserre d'un appel à l'autre : on n'en efface que ce qu'on a écrit.
+        ARDOISE.with_borrow_mut(|Ardoise { cases, ecrites, file }| {
+            for i in ecrites.drain(..) { cases[i as usize] = VIERGE; }
+            cases.resize(self.sols.len(), VIERGE);
+            file.clear();
+            file.push(rang(reste(de), id(de)));
+            cases[id(de)].0 = 0;
+            ecrites.push(id(de) as u32);
+            while let Some(Reverse(r)) = file.pop() {
+                let (f, i) = ((r >> 32) as i32, r as u32 as usize);
+                let c = (i as i32 % COTE, i as i32 / COTE);
+                if c == vers {
+                    let (mut v, mut k) = (vec![], i);
+                    while k != id(de) { v.push((k as i32 % COTE, k as i32 / COTE)); k = cases[k].1 as usize; }
+                    v.reverse();
+                    return Some(v);
+                }
+                let ici = cases[i].0;
+                if f > ici + reste(c) { continue; }
+                let mut aller = |n: Case, p: i32, pas: i32| {
+                    if p == 0 { return; }
+                    let (g, k) = (ici + p * pas / 10, id(n));
+                    if g >= cases[k].0 { return; }
+                    if cases[k].0 == i32::MAX { ecrites.push(k as u32); }
+                    cases[k] = (g, i as u32);
+                    file.push(rang(g + reste(n), k));
+                };
+                let (x, y) = c;
+                let [est, ouest, sud, nord] = [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)].map(|n| { let p = peine(n); aller(n, p, 10); p });
+                // On ne coupe pas les coins des murs : en biais, il faut que les deux côtés soient libres.
+                for (n, cote, bout) in [((x + 1, y + 1), est, sud), ((x + 1, y - 1), est, nord), ((x - 1, y + 1), ouest, sud), ((x - 1, y - 1), ouest, nord)] {
+                    if cote > 0 && bout > 0 { aller(n, peine(n), 14); }
+                }
             }
-            if f > cout[i] + reste(c) { continue; }
-            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
-                let n = (c.0 + dx, c.1 + dy);
-                // On ne coupe pas les coins des murs.
-                if !self.sol(n).passe() || dx != 0 && dy != 0 && !(self.sol((c.0 + dx, c.1)).passe() && self.sol((c.0, c.1 + dy)).passe()) { continue; }
-                let g = cout[i] + self.sol(n).peine() * if dx != 0 && dy != 0 { 14 } else { 10 } / 10;
-                if g < cout[id(n)] { cout[id(n)] = g; avant[id(n)] = i; file.push(Reverse((g + reste(n), id(n)))); }
-            }
-        }
-        None
+            None
+        })
     }
 }
+
+const VIERGE: (i32, u32) = (i32::MAX, u32::MAX);
+#[derive(Default)]
+struct Ardoise { cases: Vec<(i32, u32)>, ecrites: Vec<u32>, file: BinaryHeap<Reverse<u64>> }
+thread_local! { static ARDOISE: std::cell::RefCell<Ardoise> = std::cell::RefCell::default(); }
 
 /// Le tour le plus court qui enferme tous ces points, case par case.
 fn pourtour(mut v: Vec<Case>) -> Vec<Case> {

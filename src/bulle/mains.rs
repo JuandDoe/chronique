@@ -115,11 +115,11 @@ impl Bulle {
 
     /// Le souffle revient, le pied recule, l'épaule pousse, le dos porte.
     pub(super) fn reprendre_souffle(&mut self, i: usize) {
-        let peine = self.faim(self.corps[i].qui) >= 2 || self.corps[i].sante.mal_en_point();
+        // Affamé ou blessé, on ne reprend haleine qu'un tic sur deux.
+        let reprend = self.corps[i].main.souffle < SOUFFLE && (self.tic.is_multiple_of(2) || self.faim(self.corps[i].qui) < 2 && !self.corps[i].sante.mal_en_point());
         let c = &mut self.corps[i];
         let rend = if c.en_combat() { if c.garde { 4 } else { 2 } } else if c.main.porte.is_some() { 1 } else { 6 };
-        // Affamé ou blessé, on ne reprend haleine qu'un tic sur deux.
-        if !peine || self.tic.is_multiple_of(2) { c.main.souffle = (c.main.souffle + rend).min(SOUFFLE); }
+        if reprend { c.main.souffle = (c.main.souffle + rend).min(SOUFFLE); }
         if c.main.abrite && (c.main.souffle > 2 * COURT && self.tic > c.main.garde_depuis + PARADE || !c.en_combat()) { (c.garde, c.main.abrite) = (false, false); }
         if !c.en_combat() { (c.main.pas, c.main.appuie, c.main.lourd) = (false, false, false); }
         self.reculer(i);

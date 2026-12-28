@@ -867,8 +867,9 @@ impl Bulle {
     fn repere(p: Pid, c: Case) -> (i32, i32) { (c.0 * CASE + 25 + (p * 53 % 50) as i32, c.1 * CASE + 25 + (p * 29 % 50) as i32) }
 
     fn marcher(&mut self, i: usize) {
-        if self.sonne(i) { return; }
-        let (moi, tic) = (self.moi, self.tic);
+        if self.corps[i].pause > self.tic || self.sonne(i) || self.arrete_a_la_porte(i) { return; }
+        let Some(&but) = self.corps[i].chemin.last() else { return self.arriver(i) };
+        let moi = self.moi;
         let selle = self.pas_en_selle(self.corps[i].qui);
         let pas = ({
             let c = &self.corps[i];
@@ -884,9 +885,7 @@ impl Bulle {
             * self.dans_la_neige(self.case(i))
             / if self.corps[i].main.porte.is_some() { 170 } else { 100 })
             .max(2);
-        if self.corps[i].pause > tic || self.arrete_a_la_porte(i) { return; }
         let c = &mut self.corps[i];
-        let Some(&but) = c.chemin.last() else { return self.arriver(i) };
         let (bx, by) = Self::repere(c.qui, but);
         let (dx, dy) = (bx - c.x, by - c.y);
         let d = ((dx * dx + dy * dy) as u32).isqrt() as i32;
