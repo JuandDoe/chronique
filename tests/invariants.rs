@@ -317,7 +317,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 /// dans Cargo.toml (les mondes vivants en dépendent) et le dire dans le message de commit.
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 7729387270861867118), (10, 500, 17713964586580615449), (7, 2000, 3765475608328390673)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 18076620367094061297), (10, 500, 14841967617288480476), (7, 2000, 17879113836773636826)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }

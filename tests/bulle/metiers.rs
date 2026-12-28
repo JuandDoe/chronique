@@ -87,6 +87,87 @@ fn une_prime_se_merite() {
     assert!(r.0 > 3 && r.1 > 0, "{r:?}");
 }
 
+/// Devant une prime, on suit pour une part. Elle se partage à la taverne, tombe si la route est vide, et ne s'attend pas toujours.
+#[test]
+fn une_prime_se_partage_et_se_perd() {
+    let fils = ensemble(1..=24, |g| {
+        let mut b = Bulle::new(monde(g, 40), peuple(&monde(g, 40)));
+        let moi = b.moi;
+        let cours = |b: &Bulle| b.w.vivant(moi) && b.captif.is_none() && !b.a_terre(moi) && b.route.is_none();
+        for _ in 0..4 { while b.heure().0 != 9 { b.tic(); } if !cours(&b) { return [0; 5]; } if commander(&mut b, Usage::Taverne, "chasser") { break; } b.ordonner(Ordre::Arreter); while b.heure().0 != 12 { b.tic(); } }
+        let Some(p) = b.prime else { return [0; 5] };
+        // Rien que des gens honnêtes : personne ne vient troubler l'essai, et les bois sont vides.
+        b.w.bandes.clear();
+        for p in &mut b.w.personnes { p.traits.honneur = 90; p.traits.courage = 70; }
+        // On demande à qui peut partir : ni vieillards, ni parents, ni nobles.
+        let libre = |b: &Bulle, q: Pid| (18..60).contains(&b.w.age(q)) && b.w.personnes[q].maison.is_none() && !b.w.personnes[q].enfants.iter().any(|&e| b.w.vivant(e) && b.w.age(e) < 14);
+        let or = b.w.personnes[moi].or;
+        for t in 0..JOUR / 4 {
+            if !b.bande.is_empty() || !cours(&b) { break; }
+            if t % 600 == 0 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && libre(&b, k.qui)).map(|k| k.qui).nth((t / 600 % 5) as usize) { b.ordonner(Ordre::Engager(q)); } }
+            b.tic();
+        }
+        let Some(&q) = b.bande.first().filter(|_| cours(&b)) else { return [1, 0, 0, 0, 0] };
+        assert_eq!(b.w.personnes[moi].or, or, "graine {g} : une part, pas une avance");
+        let seuls = |b: &Bulle, quoi: &str| assert!(b.prime.is_none() && !b.bande.contains(&q), "graine {g}, {quoi} : {:?} {:?}", b.prime, &b.journal[b.journal.len().saturating_sub(6)..]);
+        match g % 3 {
+            0 => {
+                b.prime.as_mut().unwrap().faite = Some(0);
+                while b.heure().0 != 9 { b.tic(); }
+                let sien = b.w.personnes[q].or;
+                if !cours(&b) || !b.w.vivant(q) || !commander(&mut b, Usage::Taverne, "prime") { return [1, 1, 0, 0, 0]; }
+                seuls(&b, "partage");
+                assert!(b.w.personnes[q].or > sien && b.w.personnes[moi].or >= or, "graine {g} : chacun sa part");
+                assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+                [1, 1, 1, 0, 0]
+            }
+            1 => {
+                while b.heure().0 != 9 { b.tic(); }
+                let Some(c) = b.plan.sorties.iter().find(|s| s.0 == p.vers).map(|s| s.1).filter(|_| cours(&b)) else { return [1, 1, 0, 0, 0] };
+                b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
+                for _ in 0..JOUR / 2 { b.tic(); if b.route.is_some() || !cours(&b) { break; } }
+                if b.route.is_none() || b.hors.is_some() { return [1, 1, 0, 0, 0]; }
+                seuls(&b, "route vide");
+                [1, 1, 0, 1, 0]
+            }
+            _ => {
+                for _ in 0..JOUR * 9 { b.tic(); if !b.w.vivant(moi) { return [1, 1, 0, 0, 0]; } }
+                seuls(&b, "trop tard");
+                [1, 1, 0, 0, 1]
+            }
+        }
+    });
+    let mut s = [0; 5];
+    for n in fils { for i in 0..5 { s[i] += n[i]; } }
+    eprintln!("primes, associés, partages, routes vides, oublis : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "{s:?}");
+}
+
+/// Qui apporte quelque chose au village y mange et y dort sans payer. Racheter ce qu'on vient de vendre ne compte pas.
+#[test]
+fn qui_apporte_mange_a_table() {
+    let fils = ensemble(1..=8, |g| {
+        let mut b = Bulle::new(monde(g, 40), peuple(&monde(g, 40)));
+        let (moi, l) = (b.moi, b.lieu);
+        b.w.lieux[l].grenier = b.w.lieux[l].grenier.max(50);
+        while b.heure().0 != 9 { b.tic(); }
+        b.commerce.cargaison.insert(Denree::Sel, 1);
+        if !commander(&mut b, Usage::Atelier, "se vend") { return 0; }
+        let choix = |b: &Bulle, mots: &str| b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|k| k.mots.starts_with(mots)));
+        let Some(k) = choix(&b, "vendre ce que") else { return 0 };
+        b.ordonner(Ordre::Choisir(k));
+        let grenier = b.w.lieux[l].grenier;
+        let Some(k) = choix(&b, "vendre d") else { return 0 };
+        b.ordonner(Ordre::Choisir(k));
+        if b.commerce.charge() > 0 { return 0; }
+        assert_eq!((b.faim(moi), b.w.lieux[l].grenier), (0, grenier - 1), "graine {g} : on mange, et le grain vient du grenier");
+        let paille = |b: &mut Bulle| { commander(b, Usage::Taverne, "aucun choix"); b.comptoir.as_ref().map(|c| c.choix.iter().any(|k| k.mots.contains("dans la paille") && k.prix == 0)) };
+        assert_ne!(paille(&mut b), Some(false), "graine {g} : le lit est offert");
+        1
+    });
+    assert!(fils.iter().sum::<i32>() > 2, "{fils:?}");
+}
+
 /// Acheter où c'est commun, vendre où ça manque. On en vit, sans s'enrichir d'un coup, et l'or ne naît pas du commerce.
 #[test]
 fn on_vit_du_commerce() {
@@ -221,7 +302,8 @@ fn du_grain_au_pire_moment() {
         let k = b.comptoir.as_ref().unwrap().choix.iter().position(|k| k.mots.contains(mots)).unwrap();
         b.ordonner(Ordre::Choisir(k));
     }
-    assert!(b.w.lieux[l].grenier >= 60 && b.cours(l, Denree::Grain) < cher && b.commerce.charge() == 1);
+    // Trois sacs de vingt parts, moins celle du livreur : qui apporte mange.
+    assert!(b.w.lieux[l].grenier >= 59 && b.cours(l, Denree::Grain) < cher && b.commerce.charge() == 1);
     assert!(b.w.evts.iter().any(|e| e.titre.contains("apporte du grain")) && aimes(&b) > avant + 3);
     assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
 }
