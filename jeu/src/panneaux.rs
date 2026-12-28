@@ -2,22 +2,16 @@
 
 use super::*;
 
-const TOUCHES: &str = "LES TOUCHES
+const TOUCHES: &str = "POUR COMMENCER
 
 Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs ; le reste du bord aussi, mais sans route.
-Clic gauche : regarder.   1 à 9, ou un clic : répondre, quand on te propose un choix.
-F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   G : garde.   Y : l'arc au dos, ou en main.   B : panser.   E : fouiller, ou équiper un des tiens.
-Q : choisir où frapper.   Z : appuyer le prochain coup.   Maj : un pas en arrière.   Ctrl : bousculer.   I : charger un blessé sur ton dos, ou le poser ; sans blessé à portée, ce que tu as entendu sur les morts.
+Clic gauche : regarder quelqu'un.   F1 : ce que tu peux faire, là, avec lui ou sans lui. Chaque ligne dit sa touche.
+1 à 9, ou un clic : répondre, quand on te propose un choix.   P : payer ce qu'on exige de toi.
+
+F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   X : s'arrêter.
 En plein combat, un clic droit tout près change de place sans rompre.
-K : détrousser.   R : recruter.   Tab : toi, puis chacun des tiens.   H : crier un ordre aux tiens, ou à la ligne que tu mènes.
-V : travailler.   T : laisser passer une année.   P : payer.   X : s'arrêter.
-N : la terre. Au bord d'une route, un hameau ou un camp ; hors des routes, grimper ou camper ; chez toi, bâtir ou gouverner ; ailleurs, prendre.
-U : monter à cheval, ou en descendre. De loin, tu siffles le tien ; près de celui d'un autre, tu le voles.
-O : changer d'habit et de nom, si tu as de quoi ; encore, reprendre les tiens.
-J : le don, si tu le portes. Chaque fois, il te prend des années.
-F2 : ton sac, et ce que chacun porte.   F3 : les tiens, et ce qu'ils font.   F4 : ce que tu veux, et le jurer. Flèches et Entrée, ou la souris.
-M : la carte.   L : le récit de ta vie.   F9 : les parties.
-Espace : pause.   1 2 3 : vitesse.   C : revenir sur toi.   Molette : zoom.
+
+Espace : pause.   1 2 3 : vitesse.   Molette : zoom.   C : revenir sur toi.   F12 : une photo.
 
 Une maison vide s'achète : va frapper à sa porte.";
 
@@ -54,7 +48,6 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, temps:
             }
             Ecrit::Menu => match (&coffre.menu, p.page) {
                 (Some(m), _) => manette.marquer(manette.traduire(m.clone())),
-                (_, None) if manette.gestes => manette.marquer(manette.liste(p.choisi.filter(|&q| q != b.mene).map(|q| b.w.nom(q)))),
                 (_, Some(Page::Aide)) if manette.active => manette::TOUCHES.into(),
                 (_, Some(Page::Aide)) => TOUCHES.into(),
                 (_, Some(Page::Ailleurs)) => manette.traduire(format!("{}\nTab : revenir au récit.   L : fermer", p.ailleurs.as_ref().map_or("", |a| a.1.recit.as_str()))),
@@ -88,7 +81,7 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, temps:
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\n{}", v.join("\n"), if manette.active { "A : parler, entrer.   Y : tout le reste" } else { "Clic droit : aller, parler, entrer.   F1 : toutes les touches" })
+                format!("{}\n\n{}", v.join("\n"), if manette.active { "A : parler, entrer.   Y : ce que tu peux faire" } else { "Clic droit : aller, parler, entrer.   F1 : ce que tu peux faire" })
             }
             Ecrit::Parole if !b.w.vivant(b.moi) => manette.marquer(format!(
                 "{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.{}",

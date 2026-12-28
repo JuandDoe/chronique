@@ -27,7 +27,7 @@ impl Bulle {
             return self.proposer("Le bord de la route".into(), "De l'herbe, de l'eau pas loin, et personne.".into(), v);
         }
         if let Some(m) = self.au_siege() { let (mots, v) = self.choix_de_ma_maison(m); return self.proposer(self.w.lieux[self.lieu].nom.clone(), mots, v.into_iter().filter(|c| c.2 != Offre::Dormir).collect()); }
-        if self.mon_fief() == Some(self.lieu) { let (mots, mut v) = self.choix_du_seigneur(); v.truncate(9); return self.proposer(self.w.lieux[self.lieu].nom.clone(), mots, v); }
+        if self.mon_fief() == Some(self.lieu) { let (mots, v) = self.choix_du_seigneur(); return self.proposer(self.w.lieux[self.lieu].nom.clone(), mots, v); }
         if self.mon_hameau() != Some(self.lieu) { return self.lorgner_sur_le_village(); }
         let x = &self.w.lieux[self.lieu];
         let h = x.hameau.as_ref().unwrap();

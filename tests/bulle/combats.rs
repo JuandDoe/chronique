@@ -462,7 +462,7 @@ fn on_se_bat_dans_les_regles() {
                 if let Some(c) = b.comptoir.clone() {
                     let a = |m: &str| c.choix.iter().position(|k| k.mots.contains(m));
                     let (h, impair) = ((t / 60) as usize, g % 2 == 1);
-                    let k = a("parier").or(a("entrer en lice")).or(if impair { a("une sangle") } else { None }).or(a("saluer, et")).or(if impair { a("tribunes") } else { a("tendre la main") })
+                    let k = a("parier").or(a("contre un")).or(a("entrer en lice")).or(if impair { a("une sangle") } else { None }).or(a("saluer, et")).or(if impair { a("tribunes") } else { a("tendre la main") })
                         .or(if h % 3 == 0 { a("laisser par terre") } else { a("ramasser") }).or(if impair { a("la vie") } else { a("finir ce qui") }).or(if h % 2 == 0 { a("à mort") } else { a("dix pièces").or(a("au premier sang")) }).or(a("défier"));
                     n[0] += c.titre.starts_with("La lice") as i64;
                     n[1] += c.titre.contains("jette son gant") as i64;

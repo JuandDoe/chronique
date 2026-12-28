@@ -117,7 +117,7 @@ fn on_vit_du_commerce() {
                         let k = if b.faim(moi) > 0 && trouve("manger").is_some() { trouve("manger") }
                             else if let Some(k) = trouve("ce que tu portes").filter(|_| achete.keys().any(|k: &(Lid, Denree)| k.0 != ici)) { Some(k) }
                             else if c.choix.iter().any(|k| k.mots.starts_with("vendre d")) { n[1] += 1; if b.commerce.charge() == 1 { achete.clear(); } c.choix.iter().position(|k| k.mots.starts_with("vendre d")) }
-                            else if let Some(k) = trouve("mule").filter(|_| or > 60) { Some(k) }
+                            else if let Some(k) = trouve("mule").or(trouve("voir les bêtes").filter(|_| !b.commerce.mule)).filter(|_| or > 60) { Some(k) }
                             else if let Some(d) = gain.filter(|_| b.commerce.charge() < b.portage() && or > 15 && c.titre.starts_with("Le marché")) { let k = trouve(&format!("acheter {} {}", if d == Denree::Fourrures { "des" } else { "du" }, d.nom())); if k.is_some() { achete.insert((ici, d), ()); n[0] += 1; } k }
                             else { trouve("ce qui s'achète et se vend") };
                         b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
@@ -549,7 +549,10 @@ fn on_joue_a_la_table() {
         let moi = b.moi;
         let don = |b: &mut Bulle, p: Pid, n: i64| { let l = b.lieu; let k = b.w.lieux[l].or.min(n); b.w.payer(Bourse::Lieu(l), Bourse::Personne(p), k); };
         don(&mut b, moi, 60);
-        if commander(&mut b, Usage::Atelier, "tombent toujours bien") { n[0] = 1; }
+        if commander(&mut b, Usage::Atelier, "fond de l'échoppe") {
+            let k = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains("tombent toujours bien")));
+            if let Some(k) = k { b.ordonner(Ordre::Choisir(k)); n[0] = 1; }
+        }
         // Une maison à perdre.
         if let Some(v) = (0..b.plan.batiments.len()).find(|&v| b.a_vendre(v)) {
             b.ordonner(Ordre::Entrer(v));
@@ -569,7 +572,7 @@ fn on_joue_a_la_table() {
                         libre("ton cheval, contre").or(libre("miser ta maison")).or(if c.mots.contains("ne rebondissent pas") { libre("les ouvrir au couteau") } else { None }).or(if coups % 9 == 4 { libre("avec tes dés à toi") } else { None }).or(libre("tout pousser")).or(libre("miser 8")).or(libre("miser 2")).or(libre("te lever"))
                     } else if c.titre.starts_with("Bras de fer") { if c.mots.contains("cou gonflent") { libre("tenir") } else if c.mots.contains("par la bouche") { libre("tout donner") } else { libre("sa mère") } }
                     else if c.titre.starts_with("Le coude") { Some(0) }
-                    else { if t / 40 % 3 == 0 { libre("poser le coude").or(libre("jouer aux dés")) } else { libre("jouer aux dés") } };
+                    else { if t / 40 % 3 == 0 { libre("poser le coude").or(libre("jouer aux dés")) } else { libre("jouer aux dés") }.or(libre("où l'on joue")) };
                     if let Some(k) = k {
                         let m = &c.choix[k].mots;
                         for (i, x) in [(1, "tout pousser"), (2, "avec tes dés à toi"), (3, "ouvrir au couteau"), (4, "ton cheval, contre"), (5, "miser ta maison")] { if m.contains(x) { n[i] = 1; } }

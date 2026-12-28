@@ -50,7 +50,13 @@ pub fn souris(ecran: Res<ecrans::Ecran>, relief: Res<Relief>, manette: Res<Manet
     }
 }
 
-pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, t: Res<ButtonInput<KeyCode>>) {
+pub fn ouvrir_les_gestes(p: &mut Partie, survol: &Survol) {
+    if !p.b.w.vivant(p.b.moi) { p.page = Some(Page::Aide); return; }
+    p.choisi = survol.0.or(p.choisi);
+    p.page = Some(Page::Gestes);
+}
+
+pub fn clavier(mut p: ResMut<Partie>, manette: Res<Manette>, coffre: Res<Coffre>, survol: Res<Survol>, t: Res<ButtonInput<KeyCode>>) {
     if coffre.menu.is_some() || coffre.vient_de_fermer { return; }
     // Une page ouverte arrête le monde, et ne laisse passer que ses propres touches.
     if let Some(page) = p.page {
@@ -75,7 +81,7 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
         if [KeyCode::Escape, KeyCode::Space, KeyCode::KeyL, KeyCode::KeyI, KeyCode::F1].into_iter().any(|k| t.just_pressed(k)) { p.page = None; }
         return;
     }
-    if t.just_pressed(KeyCode::F1) { p.page = Some(Page::Aide); return; }
+    if t.just_pressed(KeyCode::F1) { ouvrir_les_gestes(&mut p, &survol); return; }
     if p.b.w.vivant(p.b.moi) && t.just_pressed(KeyCode::F2) { p.page = Some(Page::Sac(p.b.mene)); return; }
     if p.b.w.vivant(p.b.moi) && t.just_pressed(KeyCode::F3) { p.page = Some(Page::Bande); return; }
     if t.just_pressed(KeyCode::KeyL) { p.page = Some(Page::Vie(p.b.vies.len() - 1)); return; }
@@ -96,7 +102,9 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     if !p.b.w.vivant(p.b.moi) { if t.just_pressed(KeyCode::KeyI) { p.page = Some(Page::Carnet); } else if t.just_pressed(KeyCode::KeyR) { p.b.ordonner(Ordre::Renaitre); (p.choisi, p.suivre, p.vitesse, p.ailleurs) = (None, true, 0, None); } return; }
     // Sur la personne sous le curseur, sinon sur celle qu'on regarde. Panser sans personne, c'est se panser.
     let moi = p.b.mene;
-    let vise = survol.0.or(p.choisi).filter(|&q| q != moi);
+    // Un geste choisi dans la liste vaut pour celui dont elle portait le nom, où que soit le curseur.
+    let de_la_liste = manette.choisie.is_some();
+    let vise = survol.0.filter(|_| !de_la_liste).or(p.choisi).filter(|&q| q != moi);
     if t.just_pressed(KeyCode::Tab) && !p.b.bande.is_empty() {
         // Toi, puis chacun des tiens, puis toi.
         let autre = match p.b.bande.iter().position(|&q| q == moi) { Some(i) => p.b.bande.get(i + 1).copied().unwrap_or(p.b.moi), None => p.b.bande[0] };

@@ -267,7 +267,7 @@ fn on_se_fait_passer_pour_un_autre() {
         for t in 0..JOUR / 2 {
             if b.malle.len() == 2 { break; }
             if t % 40 == 0 { match b.comptoir.clone() {
-                Some(k) => { let a = |m: &str| k.choix.iter().position(|x| x.mots.contains(m)); b.ordonner(a("habit de pèlerin").or(a("faire coudre")).map_or(Ordre::Arreter, Ordre::Choisir)); }
+                Some(k) => { let a = |m: &str| k.choix.iter().position(|x| x.mots.contains(m)); b.ordonner(a("habit de pèlerin").or(a("faire coudre")).or(a("fond de l'échoppe")).map_or(Ordre::Arreter, Ordre::Choisir)); }
                 None => { let v = batiment(&b, Usage::Atelier); b.ordonner(Ordre::Entrer(v)); }
             } }
             b.tic();

@@ -19,9 +19,13 @@ impl Objet {
     }
 }
 
+/// Ce qui se range à part, derrière une seule ligne : on n'étale pas tout devant celui qui vient manger.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Rayonnage { Table(usize), Fond, Betes, Paris }
+
 /// Ce qu'on peut choisir à un comptoir.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Offre { Manger, Vouloir(Envie), Relayer(Pid), Renoncer, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
+pub(super) enum Offre { Suite, Voir(Rayonnage), Manger, Vouloir(Envie), Relayer(Pid), Renoncer, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
     Departager(Pid, Pid), Ignorer(Pid), Jurer(Pid, Eid), Dedommager(Pid, Eid), Garder(Pid),
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
@@ -48,7 +52,7 @@ pub(super) enum Offre { Manger, Vouloir(Envie), Relayer(Pid), Renoncer, Carquois
     Armures(bool), Reparer(bool), Rapiecer, Ressouder, Veine, Meule, Fondre,
     Travaux(Option<crate::sim::pays::Travaux>), Taille(i32), Moeurs, Edicter(Usance, i32), Solliciter(Lid), Acquitter(Lid), Prendre, Lever, Juger(Pid), Sentence(Pid, Verdict), Entendre, Raison(Option<bool>, i64),
     Emprunter(Pid, i64, bool), Preter(Pid, i64), Financer(Mid), Rembourser(Eid), Delai(Eid), Effacer(Eid), Exiger(Eid), Saisir(Eid), Absoudre(Eid),
-    Asile(Pid), Intercession, Prier(Voeu), Abjurer, Croire(Pid), Precher(Pid), Livrer(Pid),
+    Asile(Pid), Intercession(i64), Prier(Voeu), Abjurer, Croire(Pid), Precher(Pid), Livrer(Pid),
     Louer(Mid), Retourner(Mid), Rompre, Sac, Butin(Lid, Eid, bool), Fidele(Pid),
     Refrain(usize), Composer(Pid, Option<Pid>), Silence,
     Torche(usize), Seaux(usize), Flammes(Pid), Sauver(usize, bool), Charpente,
@@ -59,12 +63,14 @@ pub struct Choix { pub mots: String, pub prix: i64, pub(super) offre: Offre }
 
 impl Choix {
     /// La sorte de choix, sans ses détails : `Manger`, `Defier`… Pour compter ce qui sert.
-    pub fn genre(&self) -> String { format!("{:?}", self.offre).split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default().to_string() }
+    pub fn genre(&self) -> String { if let Offre::Voir(r) = self.offre { return format!("Voir{}", format!("{r:?}").split('(').next().unwrap_or_default()); } format!("{:?}", self.offre).split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default().to_string() }
 }
 
 /// Des choix numérotés, tant qu'on reste devant.
 #[derive(Clone, Debug)]
 pub struct Comptoir { pub titre: String, pub mots: String, pub choix: Vec<Choix>,
+    /// Ce qui ne tient pas sur neuf lignes, dans l'ordre où cela viendra.
+    pub(super) reste: Vec<Choix>,
     /// C'est au don qu'on parle : les coups n'interrompent pas.
     pub(super) don: bool,
     /// C'est un étal : on y achète et on y vend.
@@ -226,10 +232,10 @@ impl Bulle {
         v.push(if self.a_gagne_son_lit() { ("dormir dans la paille avec ceux qui ont travaillé, et te remettre".into(), 2 * (bouches - 1), Offre::Dormir) } else { ("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir) });
         v.extend(self.paquet_a_porter());
         if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
-        let (t, paris) = self.parler_du_tournoi();
+        let t = self.parler_du_tournoi();
         if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
-        v.extend(paris);
-        v.extend(self.choix_de_la_table(b));
+        v.extend(self.a_part("parier sur le tournoi", Rayonnage::Paris));
+        v.extend(self.a_part("t'asseoir à la table où l'on joue", Rayonnage::Table(b)));
         let (t, vielle) = self.choix_de_la_vielle();
         if !t.is_empty() { mots = format!("{mots} {t}").trim().into(); }
         match self.prime {
@@ -263,26 +269,48 @@ impl Bulle {
         if n > 0 { v.push(("remplir les carquois".into(), PLEIN * n, Offre::Carquois)); }
         if self.les_miens().iter().any(|&q| !self.w.personnes[q].manteau) && self.en_reste_t_il(Objet::Manteau) { v.push(("acheter : un manteau fourré".into(), self.prix_ici(Objet::Manteau), Offre::Acheter(Objet::Manteau))); }
         v.push(("voir ce qui s'achète et se vend".into(), 0, Offre::Marche(false)));
-        v.extend(self.vestiaire());
-        v.extend(self.des_a_vendre());
+        v.extend(self.a_part("demander ce qu'on garde au fond de l'échoppe", Rayonnage::Fond));
         (String::new(), v)
     }
 
     /// Des soins, du pain pour qui n'a plus rien, et ce que demandent les prêtres.
     fn a_la_chapelle(&self) -> (String, Choses) {
         let mut v: Choses = vec![];
-        v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner));
+        if self.w.malade(self.moi) || self.corps_de(self.moi).is_some_and(|c| !c.sante.intacte()) { v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner)); }
         if self.w.personnes[self.moi].or == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
         let (mots, x) = self.choix_de_la_chapelle();
         v.extend(x);
         (mots, v)
     }
 
-    pub(super) fn proposer(&mut self, titre: String, mots: String, mut v: Choses) {
-        // Neuf touches, pas une de plus.
-        v.truncate(9);
+    /// Ce qu'il y a sur ce rayon.
+    fn rayonnage(&self, r: Rayonnage) -> Choses {
+        match r {
+            Rayonnage::Table(b) => self.choix_de_la_table(b),
+            Rayonnage::Fond => self.vestiaire().into_iter().chain(self.des_a_vendre()).collect(),
+            Rayonnage::Betes => self.betes_a_vendre(),
+            Rayonnage::Paris => self.paris_ouverts(),
+        }
+    }
+    /// Une ligne pour tout un rayon ; s'il n'y a qu'une chose dessus, autant la dire.
+    pub(super) fn a_part(&self, mots: &str, r: Rayonnage) -> Choses {
+        let v = self.rayonnage(r);
+        if v.len() < 2 { v } else { vec![(mots.into(), 0, Offre::Voir(r))] }
+    }
+
+    pub(super) fn proposer(&mut self, titre: String, mots: String, v: Choses) {
         self.parole = None;
-        self.comptoir = Some(Comptoir { titre, mots, choix: v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect(), don: false, marche: false });
+        self.etaler(titre, mots, v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect());
+    }
+    /// Neuf touches, pas une de plus : le reste vient à la page suivante, et la dernière ramène à la première.
+    fn etaler(&mut self, titre: String, mots: String, mut choix: Vec<Choix>) {
+        let mut reste = vec![];
+        if choix.len() > 9 {
+            reste = choix.split_off(8);
+            reste.extend(choix.iter().cloned());
+            choix.push(Choix { mots: "voir le reste".into(), prix: 0, offre: Offre::Suite });
+        }
+        self.comptoir = Some(Comptoir { titre, mots, choix, reste, don: false, marche: false });
     }
 
     fn arme_de(&self, p: Pid) -> Arme { self.corps_de(p).map_or(Arme::Poings, |c| c.arme) }
@@ -293,7 +321,7 @@ impl Bulle {
         let don = self.comptoir.as_ref().is_some_and(|c| c.don);
         let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i) || don && !self.sonne(i)) else { return };
         if self.w.personnes[moi].or < k.prix { return self.noter(format!("Il te faudrait {}.", pieces(k.prix))); }
-        self.comptoir = None;
+        let ferme = self.comptoir.take();
         if k.offre == Offre::Soigner && self.corps[i].sante.intacte() && !self.w.malade(moi) { return self.noter("Tu n'as pas une égratignure.".into()); }
         self.w.payer(Bourse::Personne(moi), ici, k.prix);
         if self.captif.is_some() {
@@ -302,6 +330,8 @@ impl Bulle {
             return self.sortir_de_captivite(k.offre);
         }
         match k.offre {
+            Offre::Suite => if let Some(c) = ferme { let marche = c.marche; self.etaler(c.titre, c.mots, c.reste); if let Some(c) = &mut self.comptoir { c.marche = marche; } },
+            Offre::Voir(r) => { let v = self.rayonnage(r); if let Some(c) = ferme { self.proposer(c.titre, String::new(), v); } }
             Offre::Carquois => { self.remplir_les_carquois(); self.noter("Des flèches bien droites, empennées d'oie. De quoi voir venir.".into()); }
             Offre::Manger => { self.rassasier(); self.noter("Du pain, une soupe, et le monde va mieux.".into()); self.gouter(); }
             Offre::Dormir => self.dormir(i),
@@ -352,7 +382,7 @@ impl Bulle {
             Offre::Taches(_) | Offre::Confier(..) | Offre::Rester(_) | Offre::Reprendre(_) | Offre::Vider => self.organiser(k.offre),
             Offre::Travaux(_) | Offre::Taille(_) | Offre::Moeurs | Offre::Edicter(..) | Offre::Solliciter(_) | Offre::Acquitter(_) | Offre::Prendre | Offre::Lever | Offre::Juger(_) | Offre::Sentence(..) | Offre::Entendre | Offre::Raison(..) => self.seigneurier(k.offre, k.prix),
             Offre::Emprunter(..) | Offre::Preter(..) | Offre::Financer(_) | Offre::Rembourser(_) | Offre::Delai(_) | Offre::Effacer(_) | Offre::Exiger(_) | Offre::Saisir(_) | Offre::Absoudre(_) => self.compter(k.offre),
-            Offre::Asile(_) | Offre::Intercession | Offre::Prier(_) | Offre::Abjurer | Offre::Croire(_) | Offre::Precher(_) | Offre::Livrer(_) => self.vivre_sa_foi(k.offre),
+            Offre::Asile(_) | Offre::Intercession(_) | Offre::Prier(_) | Offre::Abjurer | Offre::Croire(_) | Offre::Precher(_) | Offre::Livrer(_) => self.vivre_sa_foi(k.offre, k.prix),
             Offre::Louer(_) | Offre::Retourner(_) | Offre::Rompre | Offre::Sac | Offre::Butin(..) | Offre::Fidele(_) => self.vendre_ses_lames(k.offre),
             Offre::Refrain(_) | Offre::Composer(..) | Offre::Silence => self.chanter(k.offre, k.prix),
             Offre::Torche(_) | Offre::Seaux(_) | Offre::Flammes(_) | Offre::Sauver(..) | Offre::Charpente => self.jouer_avec_le_feu(k.offre),
@@ -556,5 +586,42 @@ impl Bulle {
         if self.sur_la_piste().is_none() { return; }
         if let Some(p) = &mut self.prime { p.faite = Some(e); let r = (p.de.min(p.vers), p.de.max(p.vers)); self.w.bandes.retain(|b| b.entre != r); }
         self.noter("La route est libre. Ta prime t'attend à la taverne.".into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Une liste trop longue tourne ses pages, et rien ne s'y perd.
+    #[test]
+    fn rien_ne_se_perd_au_dela_de_neuf() {
+        let mut b = Bulle::new(partie::Depart::monde(1, 5), 0);
+        for n in [3, 9, 10, 20] {
+            let v = || (0..n).map(|i| (format!("choix {i}"), 0, Offre::Refrain(i))).collect();
+            b.proposer("Une longue liste".into(), String::new(), v());
+            let mut vus = std::collections::BTreeSet::new();
+            for _ in 0..4 {
+                let c = b.comptoir.clone().unwrap();
+                assert!(c.choix.len() <= 9);
+                vus.extend(c.choix.iter().filter(|k| k.offre != Offre::Suite).map(|k| k.mots.clone()));
+                let Some(k) = c.choix.iter().position(|k| k.offre == Offre::Suite) else { break };
+                b.choisir(k);
+            }
+            assert_eq!(vus.len(), n);
+        }
+    }
+
+    /// On ne propose de recoudre que ce qui saigne, et la table de jeu ne prend qu'une ligne.
+    #[test]
+    fn on_ne_propose_que_ce_qui_sert() {
+        let mut b = Bulle::new(partie::Depart::monde(1, 5), 0);
+        let soigne = |b: &Bulle| b.a_la_chapelle().1.iter().any(|x| x.2 == Offre::Soigner);
+        assert!(!soigne(&b));
+        let i = b.indice(b.moi).unwrap();
+        b.corps[i].sante.saigne = 3;
+        assert!(soigne(&b));
+        let v = b.a_l_atelier().1;
+        assert!(v.iter().any(|x| x.2 == Offre::Voir(Rayonnage::Fond)) && !v.iter().any(|x| matches!(x.2, Offre::Habit(_) | Offre::Plomb)));
     }
 }

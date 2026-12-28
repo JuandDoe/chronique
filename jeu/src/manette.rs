@@ -8,7 +8,7 @@ pub const TOUCHES: &str = "LA MANETTE
 Stick gauche : marcher. Le bord du plan mène ailleurs.
 Stick droit : montrer quelque chose de loin ; au bord de l'écran, la vue suit. Sans lui, l'anneau se pose sur ce que tu as devant toi.
 A : parler, entrer, ouvrir, choisir.   B : s'arrêter, fermer.
-X : attaquer, achever, dépecer ; d'abord celui qui te menace.   Y : tous les autres gestes.
+X : attaquer, achever, dépecer ; d'abord celui qui te menace.   Y : ce que tu peux faire, là, avec lui ou sans lui.
 LT, tenu : la garde.   RT : bousculer.   LB : un pas en arrière.   RB : appuyer le prochain coup.
 Croix : en haut, crier un ordre ; en bas, panser ; à gauche, choisir où frapper ; à droite, toi puis chacun des tiens.
 Dans une liste, un étal ou le sac, la croix choisit et A valide.
@@ -16,29 +16,6 @@ Start : pause.   Select : la carte.   Stick gauche enfoncé : vitesse.   Stick d
 
 Une maison vide s'achète : va frapper à sa porte.";
 
-/// Ce qui n'a pas de bouton à soi : la touche, son nom, ce qu'elle fait.
-const GESTES: [(KeyCode, &str, &str); 20] = [
-    (KeyCode::F2, "F2", "ton sac, et ce que chacun porte"),
-    (KeyCode::F3, "F3", "les tiens, et ce qu'ils font"),
-    (KeyCode::F4, "F4", "ce que tu veux, et le jurer"),
-    (KeyCode::KeyE, "E", "fouiller, ou équiper un des tiens"),
-    (KeyCode::KeyR, "R", "recruter, ou laisser partir"),
-    (KeyCode::KeyK, "K", "détrousser"),
-    (KeyCode::KeyI, "I", "porter un blessé, ou ton carnet"),
-    (KeyCode::KeyV, "V", "travailler"),
-    (KeyCode::KeyN, "N", "la terre : bâtir, camper, gouverner, prendre"),
-    (KeyCode::KeyU, "U", "monter à cheval, ou en descendre"),
-    (KeyCode::KeyJ, "J", "le don"),
-    (KeyCode::KeyO, "O", "changer d'habit"),
-    (KeyCode::KeyY, "Y", "l'arc au dos, ou en main"),
-    (KeyCode::KeyP, "P", "payer"),
-    (KeyCode::KeyT, "T", "laisser passer une année"),
-    (KeyCode::KeyC, "C", "revenir sur toi"),
-    (KeyCode::KeyL, "L", "le récit de ta vie"),
-    (KeyCode::F9, "F9", "les parties"),
-    (KeyCode::F12, "F12", "une photo"),
-    (KeyCode::F1, "F1", "toutes les touches"),
-];
 const CHIFFRES: [(KeyCode, &str); 9] = [(KeyCode::Digit1, "1"), (KeyCode::Digit2, "2"), (KeyCode::Digit3, "3"), (KeyCode::Digit4, "4"), (KeyCode::Digit5, "5"), (KeyCode::Digit6, "6"), (KeyCode::Digit7, "7"), (KeyCode::Digit8, "8"), (KeyCode::Digit9, "9")];
 /// En deçà, un stick est au repos.
 const REPOS: f32 = 0.3;
@@ -51,8 +28,6 @@ type Rang = (KeyCode, &'static str);
 pub struct Manette {
     /// On joue à la manette, tant que ni le clavier ni la souris ne bougent.
     pub active: bool,
-    /// La liste des gestes est ouverte : le monde attend.
-    pub gestes: bool,
     /// Ce que montre le stick droit, depuis le milieu de l'écran, et depuis combien de temps il ne bouge plus.
     viseur: Option<(Vec2, f32)>,
     /// Le même endroit, dans le monde : la souris s'y pose.
@@ -64,6 +39,8 @@ pub struct Manette {
     /// La vue que pousse le stick droit au bord de l'écran, et le zoom demandé.
     pub pousse: Vec2,
     pub zoom: Option<f32>,
+    /// La touche venue de la liste des gestes, le temps d'une image.
+    pub choisie: Option<KeyCode>,
     /// Où se pose l'anneau.
     anneau: Option<Vec2>,
     /// Les choix ouverts, et celui qu'on tient.
@@ -87,11 +64,6 @@ impl Manette {
     /// Le choix qu'on tient.
     pub fn rang(&self) -> usize { self.rang }
 
-    /// La liste des gestes, telle qu'on la lit.
-    pub fn liste(&self, qui: Option<String>) -> String {
-        format!("{}\n\n{}\n\nA : faire.   B : fermer", qui.unwrap_or("GESTES".into()), GESTES.map(|g| format!("{} : {}", g.1, g.2)).join("\n"))
-    }
-
     /// Le texte d'une liste, avec une marque devant le choix qu'on tient.
     pub fn marquer(&self, texte: String) -> String {
         let Some(&(_, nom)) = self.rangs.get(self.rang).filter(|_| self.active) else { return texte };
@@ -109,15 +81,14 @@ impl Manette {
 }
 
 /// Ce qu'on peut choisir en ce moment : les mêmes touches qu'au clavier, dans l'ordre où elles s'écrivent.
-fn rangs(p: &Partie, coffre: &Coffre, gestes: bool) -> Vec<Rang> {
+fn rangs(p: &Partie, coffre: &Coffre) -> Vec<Rang> {
     let b = &p.b;
     let chiffres = |n: usize| CHIFFRES.into_iter().take(n);
     if coffre.menu.is_some() {
         let (n, vies) = coffre.nombre();
-        return if vies { chiffres(n).collect() } else { chiffres(n).chain([(KeyCode::KeyN, "N"), (KeyCode::KeyV, "V"), (KeyCode::F5, "F5"), (KeyCode::F6, "F6"), (KeyCode::F8, "F8"), (KeyCode::F10, "F10"), (KeyCode::KeyQ, "Q")]).collect() };
+        return if vies { chiffres(n).collect() } else { chiffres(n).chain([(KeyCode::KeyN, "N"), (KeyCode::KeyV, "V"), (KeyCode::F5, "F5"), (KeyCode::F6, "F6"), (KeyCode::F8, "F8"), (KeyCode::F10, "F10"), (KeyCode::F7, "F7")]).collect() };
     }
-    if p.page.is_some() || !gestes && ecrans::tient(p) { return vec![]; }
-    if gestes { return GESTES.iter().map(|g| (g.0, g.1)).collect(); }
+    if p.page.is_some() || ecrans::tient(p) { return vec![]; }
     if !b.w.vivant(b.moi) { return [(KeyCode::KeyL, "L"), (KeyCode::KeyR, "R")].into_iter().chain(chiffres(b.autres_vies().len())).collect(); }
     if b.exigence().is_some() { return vec![(KeyCode::KeyP, "P"), (KeyCode::KeyF, "F")]; }
     b.comptoir.as_ref().map_or(vec![], |c| chiffres(c.choix.len()).collect())
@@ -170,12 +141,15 @@ pub fn lire(mut m: ResMut<Manette>, mut p: ResMut<Partie>, mut t: ResMut<ButtonI
     for k in m.enfoncees.drain(..) { t.release(k); }
     (m.agir, m.pousse, m.devant, m.montre, m.anneau) = (false, Vec2::ZERO, None, None, None);
     if clics.get_just_pressed().next().is_some() || t.get_just_pressed().next().is_some() || bouge.delta.length() > 2.0 { m.active = false; }
+    // Ce qu'on a choisi dans la liste des gestes.
+    m.choisie = p.geste.take();
+    if let Some(k) = m.choisie { m.touche(&mut t, k); }
     let g = pads.iter().find(|g| vif(g)).or(pads.iter().next()).filter(|_| fenetre.focused);
     if g.is_some_and(vif) { m.active = true; }
     // La main passe au clavier, ou la manette se débranche : la garde ne reste pas levée toute seule.
     let Some(g) = g.filter(|_| m.active) else {
         if std::mem::take(&mut m.garde) { p.b.ordonner(Ordre::Garde(false)); }
-        (m.active, m.gestes, m.viseur, m.marche) = (false, false, None, false);
+        (m.active, m.viseur, m.marche) = (false, None, false);
         m.rangs.clear();
         return;
     };
@@ -184,13 +158,13 @@ pub fn lire(mut m: ResMut<Manette>, mut p: ResMut<Partie>, mut t: ResMut<ButtonI
     use GamepadButton as B;
 
     // Les listes : la croix, et le stick quand le monde attend.
-    let neufs = rangs(&p, &coffre, m.gestes);
+    let neufs = rangs(&p, &coffre);
     if neufs != m.rangs { (m.rangs, m.rang, m.depuis) = (neufs, 0, 0.0); }
     m.depuis += dt;
-    let arrete = m.gestes || coffre.menu.is_some() || p.page.is_some() || !cartes.is_empty();
+    let arrete = coffre.menu.is_some() || p.page.is_some() || !cartes.is_empty();
     let (gauche, droit) = (g.left_stick(), g.right_stick());
     let sens = if g.pressed(B::DPadDown) || arrete && gauche.y < -0.6 { 1 } else if g.pressed(B::DPadUp) || arrete && gauche.y > 0.6 { -1 } else { 0 };
-    let grille = !m.gestes && coffre.menu.is_none() && ecrans::tient(&p);
+    let grille = coffre.menu.is_none() && ecrans::tient(&p);
     if sens == 0 { m.repete = 0.0; } else if grille || !m.rangs.is_empty() {
         // Le premier cran tout de suite, puis un temps, puis vite.
         let cran = |t: f32| if t <= 0.0 { -1 } else { ((t - 0.35) / 0.11).max(-0.5).ceil() as i32 };
@@ -204,11 +178,11 @@ pub fn lire(mut m: ResMut<Manette>, mut p: ResMut<Partie>, mut t: ResMut<ButtonI
         if choix { m.lache = true; m.touche(&mut t, KeyCode::Enter); }
         if vient(B::DPadLeft) { m.touche(&mut t, KeyCode::ArrowLeft); }
         if vient(B::DPadRight) { m.touche(&mut t, KeyCode::ArrowRight); }
-    } else if choix && m.depuis > SURPRISE { let k = m.rangs[m.rang].0; m.gestes = false; m.lache = true; m.touche(&mut t, k); }
+    } else if choix && m.depuis > SURPRISE { let k = m.rangs[m.rang].0; m.lache = true; m.touche(&mut t, k); }
 
     if arrete {
         (m.viseur, m.marche, m.lache) = (None, false, true);
-        if (vient(B::East) || m.gestes && vient(B::North)) && !std::mem::take(&mut m.gestes) { m.touche(&mut t, KeyCode::Escape); }
+        if vient(B::East) || p.page == Some(Page::Gestes) && vient(B::North) { m.touche(&mut t, KeyCode::Escape); }
         if vient(B::North) && matches!(p.page, Some(Page::Vie(_) | Page::Ailleurs)) { m.touche(&mut t, KeyCode::Tab); }
         if !grille && vient(B::DPadLeft) { m.touche(&mut t, KeyCode::ArrowLeft); }
         if !grille && vient(B::DPadRight) { m.touche(&mut t, KeyCode::ArrowRight); }
@@ -245,7 +219,7 @@ pub fn lire(mut m: ResMut<Manette>, mut p: ResMut<Partie>, mut t: ResMut<ButtonI
         m.lache = true;
         if m.montre.is_some() { m.agir = true; } else if let Some((_, q, Some(ordre))) = main { p.choisi = q.or(p.choisi); p.b.ordonner(ordre); }
     }
-    if vient(B::North) { m.gestes = true; p.choisi = survol.0.or(p.choisi); }
+    if vient(B::North) { ouvrir_les_gestes(&mut p, &survol); }
     // On rend d'abord les coups : un passant plus proche ne les prend pas à sa place.
     if vient(B::West) { m.lache = true; if m.montre.is_none() { m.devant = p.b.menace().or(m.devant); } m.touche(&mut t, KeyCode::KeyF); }
     if vient(B::LeftTrigger) { m.touche(&mut t, KeyCode::ShiftLeft); }
@@ -279,7 +253,7 @@ pub fn preparer(mut c: Commands) {
 /// L'anneau se dessine par-dessus l'image : il est le même dans les deux rendus.
 pub fn montrer(m: Res<Manette>, coffre: Res<Coffre>, p: Res<Partie>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, viseur: Single<(&mut Node, &mut Visibility), With<Viseur>>) {
     let (mut n, mut v) = viseur.into_inner();
-    let ou = m.anneau.filter(|_| m.active && !m.gestes && coffre.menu.is_none() && p.page.is_none()).and_then(|a| cam.0.world_to_viewport(cam.1, a.extend(0.0)).ok());
+    let ou = m.anneau.filter(|_| m.active && coffre.menu.is_none() && p.page.is_none()).and_then(|a| cam.0.world_to_viewport(cam.1, a.extend(0.0)).ok());
     v.set_if_neq(if ou.is_some() { Visibility::Inherited } else { Visibility::Hidden });
     if let Some(a) = ou { (n.left, n.top) = (px(a.x - 13.0), px(a.y - 13.0)); }
 }
@@ -297,15 +271,6 @@ mod tests {
         // Au clavier, rien ne change.
         m.active = false;
         assert_eq!(m.marquer("P : céder".into()), "P : céder");
-    }
-
-    #[test]
-    fn chaque_geste_a_sa_ligne() {
-        let mut m = Manette { active: true, rangs: GESTES.iter().map(|g| (g.0, g.1)).collect(), ..default() };
-        for (n, g) in GESTES.iter().enumerate() {
-            m.rang = n;
-            assert!(m.marquer(m.liste(None)).contains(&format!("\n> {} : {}", g.1, g.2)), "{}", g.1);
-        }
     }
 
     /// Le stick ne fait traverser aucun mur, et trouve presque toujours où poser le pied.
