@@ -17,9 +17,10 @@ Start : pause.   Select : la carte.   Stick gauche enfoncé : vitesse.   Stick d
 Une maison vide s'achète : va frapper à sa porte.";
 
 /// Ce qui n'a pas de bouton à soi : la touche, son nom, ce qu'elle fait.
-const GESTES: [(KeyCode, &str, &str); 19] = [
+const GESTES: [(KeyCode, &str, &str); 20] = [
     (KeyCode::F2, "F2", "ton sac, et ce que chacun porte"),
     (KeyCode::F3, "F3", "les tiens, et ce qu'ils font"),
+    (KeyCode::F4, "F4", "ce que tu veux, et le jurer"),
     (KeyCode::KeyE, "E", "fouiller, ou équiper un des tiens"),
     (KeyCode::KeyR, "R", "recruter, ou laisser partir"),
     (KeyCode::KeyK, "K", "détrousser"),

@@ -58,6 +58,7 @@ mod ruines;
 pub mod sauvage;
 pub mod siege;
 mod seigneurie;
+mod serments;
 pub mod taches;
 pub mod tir;
 mod regards;
@@ -159,6 +160,8 @@ pub enum Ordre {
     Troquer(Denree, bool),
     /// Changer d'habit et de nom, ou reprendre les siens.
     SeVetir,
+    /// Se demander ce qu'on veut, et le jurer.
+    Jurer,
     /// Vrai : que tous les nôtres restent où ils sont. Faux : qu'ils nous suivent.
     Tenir(bool),
     /// Crier un ordre aux siens, ou à la ligne qu'on mène : voir lesquels. Contre quelqu'un, s'il est montré.
@@ -614,9 +617,10 @@ impl Bulle {
         if let Ordre::Choisir(n) = o { return self.choisir(n); }
         if let Ordre::Invoquer(q) = o { return self.invoquer(q); }
         // On parle toujours soi-même.
-        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Detrousser(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Ouvrir(_) | Ordre::Travailler | Ordre::Batir) { self.moi } else { self.mene };
+        let qui = if matches!(o, Ordre::Parler(_) | Ordre::Detrousser(_) | Ordre::Engager(_) | Ordre::Entrer(_) | Ordre::Ouvrir(_) | Ordre::Travailler | Ordre::Batir | Ordre::Jurer) { self.moi } else { self.mene };
         if o == Ordre::Monter { return self.monter(); }
         if o == Ordre::SeVetir { return self.changer_d_habit(); }
+        if o == Ordre::Jurer { return self.penser_a_la_suite(); }
         let Some(i) = self.indice(qui).filter(|&i| !self.sonne(i)) else { return };
         if self.jouer_de_la_main(i, o) { return; }
         if let Ordre::AuDos(d) = o { self.au_dos.retain(|&q| q != qui); if d { self.au_dos.push(qui); } self.corps[i].combat.vise = None; return; }
@@ -662,7 +666,7 @@ impl Bulle {
         self.devant_le_coffre();
         self.mener_la_mule();
         self.suer();
-        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.etre_reconnu_en_exil(); self.etre_devisage(); self.avoir_froid(); self.avoir_la_fievre(); self.tenir_la_corde(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); }
+        if self.tic.is_multiple_of(HEURE) { self.avoir_faim(); self.etre_reconnu_en_exil(); self.etre_devisage(); self.avoir_froid(); self.avoir_la_fievre(); self.tenir_la_corde(); self.roder(); self.cerfs_a_l_aube(); self.montrer_la_hure(); self.tenir_ce_qu_on_a_jure(); }
         // Ceux qui sont arrivés au bout de la route ne sont plus d'ici.
         let sortis: Vec<Pid> = (0..self.corps.len()).filter(|&i| matches!(self.corps[i].cible, Some(Cible::Sortie(s)) if self.case(i) == self.plan.sorties[s].1 && !self.guide(self.corps[i].qui))).map(|i| self.corps[i].qui).collect();
         for p in sortis { let c = self.corps.remove(self.indice(p).unwrap()); self.se_souvenir(&c); }

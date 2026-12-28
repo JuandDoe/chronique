@@ -15,7 +15,7 @@ N : la terre. Au bord d'une route, un hameau ou un camp ; hors des routes, grimp
 U : monter à cheval, ou en descendre. De loin, tu siffles le tien ; près de celui d'un autre, tu le voles.
 O : changer d'habit et de nom, si tu as de quoi ; encore, reprendre les tiens.
 J : le don, si tu le portes. Chaque fois, il te prend des années.
-F2 : ton sac, et ce que chacun porte.   F3 : les tiens, et ce qu'ils font.   Flèches et Entrée, ou la souris.
+F2 : ton sac, et ce que chacun porte.   F3 : les tiens, et ce qu'ils font.   F4 : ce que tu veux, et le jurer. Flèches et Entrée, ou la souris.
 M : la carte.   L : le récit de ta vie.   F9 : les parties.
 Espace : pause.   1 2 3 : vitesse.   C : revenir sur toi.   Molette : zoom.
 

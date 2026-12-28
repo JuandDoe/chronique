@@ -21,7 +21,7 @@ impl Objet {
 
 /// Ce qu'on peut choisir à un comptoir.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Offre { Manger, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
+pub(super) enum Offre { Manger, Vouloir(Envie), Relayer(Pid), Renoncer, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
     Departager(Pid, Pid), Ignorer(Pid), Jurer(Pid, Eid), Dedommager(Pid, Eid), Garder(Pid),
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
@@ -311,6 +311,7 @@ impl Bulle {
             Offre::Soigner => self.recoudre(i),
             Offre::Greffer(m) => self.greffer(i, m),
             Offre::Departager(..) | Offre::Ignorer(_) | Offre::Jurer(..) | Offre::Dedommager(..) | Offre::Garder(_) => self.repondre_au_voisin(k.offre),
+            Offre::Vouloir(_) | Offre::Relayer(_) | Offre::Renoncer => self.se_lier(k.offre),
             Offre::Escorter(x) => self.promettre_d_escorter(x),
             Offre::Crier(_) | Offre::Ranger(_) => self.faire_passer(k.offre),
             Offre::Trancher(..) | Offre::Separer(..) | Offre::Accompagner(..) | Offre::Retenir(..) => self.trancher(k.offre),

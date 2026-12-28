@@ -468,6 +468,8 @@ fn on_cherche_qui_a_tue() {
             let tueur = if coupable { Some(moi) } else { nous.iter().copied().find(|&t| t != v && t != k && b.w.proche(t, v) < 2) };
             let Some(t) = tueur else { continue };
             b.w.tuer_sans_temoin(t, v);
+            // Il ne sait pas mentir, et n'a pas de cran ; nous, on sait y faire.
+            if !coupable { b.w.personnes[moi].traits.ruse = 99; b.w.personnes[t].traits.compassion = 99; (b.w.personnes[t].traits.ruse, b.w.personnes[t].traits.courage) = (5, 5); }
             for _ in 0..JOUR { b.tic(); }
             if !b.w.vivant(moi) || b.lieu != l || b.route.is_some() { continue; }
             if !coupable { assert!(b.traces.iter().any(|x| x.victime == v) || b.w.mysteres.iter().all(|m| m.victime != v), "graine {g} : pas de trace"); }
@@ -476,18 +478,20 @@ fn on_cherche_qui_a_tue() {
             for tour in 0..60 * TICS_PAR_SECONDE * 12 {
                 b.tic();
                 if !b.w.vivant(moi) { break; }
+                // Le proche a fini par nous dire un nom, et c'est le bon.
+                if let Some(x) = b.w.enquetes.iter_mut().find(|x| !coupable && x.qui == moi && x.indices.iter().all(|d| d.contre != Some(t))) { x.indices.push(Indice { de: Some(k), contre: Some(t), dit: Dit::Vu }); }
                 if let Some(c) = b.comptoir.clone() {
                     let veut = |m: &str| c.choix.iter().position(|x| x.mots.contains(m));
-                    if veut("rien vu").is_some() { n[7] += 1; let i = if g % 2 == 0 { veut("que c'est toi") } else { Some(c.choix.len().saturating_sub(2).min(1)) }.unwrap_or(0); n[8] += c.choix[i].mots.contains("c'est toi") as usize; b.ordonner(Ordre::Choisir(i)); continue; }
+                    if veut("rien vu").is_some() { n[7] += 1; let i = if g % 3 > 0 { veut("que c'est toi") } else { Some(c.choix.len().saturating_sub(2).min(1)) }.unwrap_or(0); n[8] += c.choix[i].mots.contains("c'est toi") as usize; b.ordonner(Ordre::Choisir(i)); continue; }
                     let ordre = ["chercher dans l'herbe", "demander comment", "en face ce qu'on", "demander ce qu'on sait", "insister"].iter().enumerate().find_map(|(k, m)| veut(m).map(|i| (k, i)));
                     if let Some(i) = veut("lui donner un nom").filter(|_| dits > 9) { n[6] += 1; b.ordonner(Ordre::Choisir(i)); continue; }
                     if let Some((k, i)) = ordre { n[k] += 1; dits += (k >= 2) as usize; b.ordonner(Ordre::Choisir(i)); continue; }
                 }
                 if tour % 90 == 0 {
-                    if let (Some(x), true) = (trace, tour < 900) { b.ordonner(Ordre::Aller(x.x, x.y)); continue; }
+                    if let (Some(x), true) = (trace, tour < 900 && g % 2 == 1) { b.ordonner(Ordre::Aller(x.x, x.y)); continue; }
                     // Le proche d'abord, puis chacun à son tour.
                     let gens: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.age(c.qui) >= 12).map(|c| c.qui).collect();
-                    if !gens.is_empty() { let q = if (tour / 90) % 3 == 1 && gens.contains(&k) { k } else { gens[(tour / 90) as usize % gens.len()] }; b.ordonner(Ordre::Parler(q)); }
+                    if !gens.is_empty() { let q = if (tour / 90) % 3 == 1 && gens.contains(&k) { k } else if (tour / 90) % 3 == 2 && gens.contains(&t) { t } else { gens[(tour / 90) as usize % gens.len()] }; b.ordonner(Ordre::Parler(q)); }
                 }
             }
             let carnet = b.carnet();

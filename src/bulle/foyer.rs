@@ -203,6 +203,8 @@ impl Bulle {
             },
             if an(v.debut) == an(fin) { format!("en l'an {}", an(fin)) } else { format!("de l'an {} à l'an {}", an(v.debut), an(fin)) }
         );
+        // Ce qu'on voulait, et qu'on n'a pas eu le temps de faire.
+        if let Some(j) = w.jure_de(v.qui) { t += &pl.texte(&format!("\n{} de {}.{}\n", if x.mort.is_some() { "Avait juré" } else { "A juré" }, crate::sim::serments::envie(j.quoi), if x.mort.is_some() { " Quelqu'un peut encore le faire." } else { "" }), false); }
         let faits = choisir(siens, 10);
         if faits.is_empty() { t += "\nPersonne n'a rien retenu de cette vie. Pas encore.\n"; } else { t += "\n"; for e in faits { t += &(ligne(e) + "\n"); } }
         if let Some(e) = x.evt_mort {

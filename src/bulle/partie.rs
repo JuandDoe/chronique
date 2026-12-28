@@ -12,7 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 25;
+pub const REGLES: u32 = 26;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 
@@ -50,7 +50,7 @@ impl Ordre {
             Ordre::Aller(x, y) => format!("aller {x} {y}"),
             Ordre::Parler(q) => format!("parler {q}"), Ordre::Detrousser(q) => format!("detrousser {q}"), Ordre::Attaquer(q) => format!("attaquer {q}"), Ordre::Traquer(b) => format!("traquer {b}"), Ordre::Panser(q) => format!("panser {q}"),
             Ordre::Fouiller(q) => format!("fouiller {q}"), Ordre::Engager(q) => format!("engager {q}"), Ordre::Mener(q) => format!("mener {q}"),
-            Ordre::Entrer(b) => format!("entrer {b}"), Ordre::Ouvrir(b) => format!("ouvrir {b}"), Ordre::Choisir(n) => format!("choisir {n}"), Ordre::Travailler => "travailler".into(), Ordre::Batir => "batir".into(), Ordre::Monter => "monter".into(), Ordre::SeVetir => "vetir".into(),
+            Ordre::Entrer(b) => format!("entrer {b}"), Ordre::Ouvrir(b) => format!("ouvrir {b}"), Ordre::Choisir(n) => format!("choisir {n}"), Ordre::Travailler => "travailler".into(), Ordre::Batir => "batir".into(), Ordre::Monter => "monter".into(), Ordre::SeVetir => "vetir".into(), Ordre::Jurer => "jurer".into(),
             Ordre::Equiper(q) => format!("equiper {q}"), Ordre::Tenir(t) => format!("tenir {}", t as u8), Ordre::Crier(q) => q.map_or("crier".into(), |q| format!("crier {q}")),
             Ordre::Mettre(n, q) => format!("mettre {n} {q}"), Ordre::Jeter(n) => format!("jeter {n}"), Ordre::Troquer(d, a) => format!("troquer {} {}", d as u8, a as u8),
             Ordre::Confier(q, e) => e.map_or(format!("confier {q}"), |e| format!("confier {q} {}", e as u8)),
@@ -66,7 +66,7 @@ impl Ordre {
             ["aller", x, y] => Ordre::Aller(x.parse().ok()?, y.parse().ok()?),
             ["parler", q] => Ordre::Parler(pid(q)?), ["detrousser", q] => Ordre::Detrousser(pid(q)?), ["attaquer", q] => Ordre::Attaquer(pid(q)?), ["traquer", b] => Ordre::Traquer(pid(b)?), ["panser", q] => Ordre::Panser(pid(q)?),
             ["fouiller", q] => Ordre::Fouiller(pid(q)?), ["engager", q] => Ordre::Engager(pid(q)?), ["mener", q] => Ordre::Mener(pid(q)?),
-            ["entrer", b] => Ordre::Entrer(pid(b)?), ["ouvrir", b] => Ordre::Ouvrir(pid(b)?), ["choisir", n] => Ordre::Choisir(pid(n)?), ["travailler"] => Ordre::Travailler, ["batir"] => Ordre::Batir, ["monter"] => Ordre::Monter, ["vetir"] => Ordre::SeVetir,
+            ["entrer", b] => Ordre::Entrer(pid(b)?), ["ouvrir", b] => Ordre::Ouvrir(pid(b)?), ["choisir", n] => Ordre::Choisir(pid(n)?), ["travailler"] => Ordre::Travailler, ["batir"] => Ordre::Batir, ["monter"] => Ordre::Monter, ["vetir"] => Ordre::SeVetir, ["jurer"] => Ordre::Jurer,
             ["equiper", q] => Ordre::Equiper(pid(q)?), ["tenir", t] => Ordre::Tenir(*t == "1"), ["crier"] => Ordre::Crier(None), ["crier", q] => Ordre::Crier(Some(pid(q)?)),
             ["mettre", n, q] => Ordre::Mettre(pid(n)?, pid(q)?), ["jeter", n] => Ordre::Jeter(pid(n)?), ["troquer", d, a] => Ordre::Troquer(*Denree::TOUTES.get(pid(d)?)?, *a == "1"),
             ["confier", q] => Ordre::Confier(pid(q)?, None), ["confier", q, e] => Ordre::Confier(pid(q)?, Some(*Emploi::TOUS.get(pid(e)?)?)),

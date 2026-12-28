@@ -8,7 +8,7 @@ const GAGNE: i32 = 100;
 const PERDU: i32 = 50;
 
 impl Monde {
-    fn total(&self, p: Pid, r: Renom) -> i32 {
+    pub(super) fn total(&self, p: Pid, r: Renom) -> i32 {
         self.personnes[p].actes.iter().map(|a| if a.0 == r { a.1 } else if r.contraires().contains(&a.0) { -a.1 } else { 0 }).sum()
     }
 

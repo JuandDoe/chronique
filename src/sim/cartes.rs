@@ -14,7 +14,7 @@ impl Monde {
     /// Où q croit que se trouve l, et à qui il croit que c'est. Il se trompe toujours de la même façon.
     pub fn de_memoire(&self, q: Pid, l: Lid) -> Repere {
         let (x, chez) = (&self.lieux[l], self.personnes[q].lieu);
-        let connu = chez == l || self.personnes[q].venu.is_some_and(|v| v.0 == l) || self.personnes[q].metier == Metier::Marchand || self.lieux[chez].voisins.contains(&l) || self.compagnie_de(q).is_some();
+        let connu = chez == l || self.personnes[q].venu.is_some_and(|v| v.0 == l) || self.personnes[q].metier == Metier::Marchand || self.lieux[chez].voisins.contains(&l) || self.compagnie_de(q).is_some() || self.jure_de(q).is_some_and(|j| j.vus.contains(&l));
         if connu { return Repere { x: x.x, y: x.y, maitre: x.proprietaire, date: self.date, vu: false }; }
         let loin = (x.x - self.lieux[chez].x).abs().max((x.y - self.lieux[chez].y).abs());
         // Plus c'est loin, plus on se trompe.

@@ -724,6 +724,8 @@ fn on_eleve_ses_enfants() {
                     b.w.personnes[moi].naissance = date - 95 * 12;
                     for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
                     if b.w.vivant(moi) || !v.iter().all(|&q| b.w.vivant(q)) || b.heritier() != Some(if hait { aine } else { autre }) { continue; }
+                    // Entre-temps, ils ont pu faire la paix.
+                    if hait && b.w.opinion(aine, moi) > -60 { continue; }
                     b.ordonner(Ordre::Renaitre);
                     if hait { assert!(b.moi == aine && b.journal.iter().any(|j| j.1.contains("Qu'on la jette")), "graine {g}"); n[7] = 1; continue; }
                     assert_eq!(b.moi, autre, "graine {g}");
@@ -902,4 +904,35 @@ fn on_fonde_sa_maison() {
     for n in fils { for i in 0..16 { s[i] += n[i]; } }
     eprintln!("{:?}", T.iter().zip(s).collect::<Vec<_>>());
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
+}
+
+/// On se donne un but, on le tient ou on y renonce ; mort trop tôt, celui dont on prend la suite peut le reprendre. Personne ne le fait à notre place.
+#[test]
+fn on_jure_et_on_tient() {
+    let w = monde(4, 40);
+    let l = peuple(&w);
+    let mut b = Bulle::new(w, l);
+    let moi = b.moi;
+    let choix = |b: &mut Bulle, mot: &str| { b.ordonner(Ordre::Jurer); let n = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains(mot))); if let Some(n) = n { b.ordonner(Ordre::Choisir(n)); } n.is_some() };
+    assert!(b.w.jure_de(moi).is_none() && choix(&mut b, "pièces de côté"));
+    let evt = b.w.jure_de(moi).unwrap().evt;
+    assert!(b.promesses().iter().any(|t| t.starts_with("Tu as juré de mettre 60 pièces")), "{:?}", b.promesses());
+    // Un seul à la fois.
+    assert!(!choix(&mut b, "voir tous") && b.w.jure_de(moi).is_some());
+    enrichir(&mut b.w, moi, 80);
+    for _ in 0..JOUR / 12 { b.tic(); }
+    let tenu = b.w.evts.iter().rfind(|e| e.titre.contains("a tenu parole") && e.acteurs[0].1 == moi).expect("serment tenu");
+    assert!(tenu.causes.contains(&evt) && b.w.jure_de(moi).is_none() && b.promesses().iter().all(|t| !t.contains("juré")));
+    assert!(choix(&mut b, "voir tous") && choix(&mut b, "renoncer") && b.w.jure_de(moi).is_none());
+    assert_eq!(b.w.personnes[moi].actes.iter().map(|a| a.0).collect::<Vec<_>>(), [Renom::Juste, Renom::Parjure]);
+
+    // Des mois passent : la chronique laisse son serment tranquille. Puis la mort, et un autre qui peut le reprendre.
+    assert!(choix(&mut b, "voir tous"));
+    b.w.avancer(200);
+    if b.w.vivant(moi) { assert!(b.w.jure_de(moi).is_some()); let t = b.w.vivants.iter().copied().find(|&q| q != moi && b.w.adulte(q)).unwrap(); b.w.tuer_sans_temoin(t, moi); }
+    b.ordonner(Ordre::Renaitre);
+    assert!(b.moi != moi && b.w.jure_de(b.moi).is_none());
+    b.tic();
+    assert!(choix(&mut b, "reprendre ce qu'avait juré"), "{:?}", b.comptoir);
+    assert!(b.w.jure_de(moi).is_none() && b.w.jure_de(b.moi).is_some_and(|j| j.quoi == Envie::Pays));
 }

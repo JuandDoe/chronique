@@ -37,6 +37,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/renom.rs` | la réputation : actes publics et surnoms |
 | `src/sim/liens.rs` | amitiés et rivalités |
 | `src/sim/projets.rs` | les projets de plusieurs années et leurs étapes |
+| `src/bulle/serments.rs`, `src/sim/serments.rs` | le but qu'on se donne et qu'on jure (`Envie`, `Jure`, `avancee()`), tenu, abandonné ou repris après une mort. Celui du joueur ne se règle que dans la bulle |
 | `src/sim/intrigue.rs` | rumeurs, vengeances, meurtres, chantages |
 | `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
 | `src/sim/haut_siege.rs` | charges, arbitrages, otages |

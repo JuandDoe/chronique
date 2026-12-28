@@ -37,6 +37,7 @@ impl Bulle {
         }
         v.extend(self.comptes());
         v.extend(self.mon_contrat());
+        v.extend(self.mon_serment());
         if let Some((m, _)) = self.serment { v.push(format!("Au service de la maison {}", w.nom_maison(m))); }
         v
     }

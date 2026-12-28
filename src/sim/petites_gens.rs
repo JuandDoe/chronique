@@ -243,7 +243,7 @@ impl Monde {
     fn acheter_des_champs(&mut self) {
         for p in self.vivants.clone() {
             let q = &self.personnes[p];
-            if q.maison.is_some() || q.or < CHAMP + 10 || q.terres >= 4 || q.metier == Metier::Chevalier || !self.disponible(p) || !self.alea.pct(35) { continue; }
+            if q.maison.is_some() || q.or < CHAMP + 10 || q.terres >= 4 || q.metier == Metier::Chevalier || !self.disponible(p) || !self.alea.pct(if self.a_jure(p, Envie::Champs) { 80 } else { 35 }) { continue; }
             let (l, premier) = (q.lieu, q.terres == 0);
             if self.lieux[l].hameau.is_some() { continue; }
             self.payer(Bourse::Personne(p), Bourse::Lieu(l), CHAMP);
