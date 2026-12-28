@@ -6,6 +6,9 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Escorte { pub qui: Pid, pub de: Lid, pub vers: Lid, pub somme: i64 }
 
+/// Ce qu'on attend une prime, ou une part de prime, en mois.
+const PATIENCE: i32 = 8;
+
 impl Bulle {
     /// Le joueur, puis les siens.
     pub(super) fn les_miens(&self) -> Vec<Pid> { [self.moi].into_iter().chain(self.bande.iter().copied()).collect() }
@@ -22,29 +25,33 @@ impl Bulle {
         if x.maison.is_some() { return "« Me mettre à ton service ? Tu as de l'esprit. »".into(); }
         if w.age(q) > 60 { return "« À mon âge ? Mes jambes ne suivraient pas. »".into(); }
         if let Some(&o) = self.bande.iter().find(|&&o| w.opinion(q, o) <= -40) { return format!("« Marcher à côté {} ? Jamais. »", de(&w.nom(o))); }
+        // Une prime promise vaut une avance : on part avec nous pour une part, comme le font les gens d'ici entre eux.
+        let part = self.prime.is_some_and(|p| p.faite.is_none()) && !(w.dette(q, moi).is_some() && op > 0 || x.conjoint == Some(moi));
         let prix = if w.dette(q, moi).is_some() && op > 0 || x.conjoint == Some(moi) { 0 } else {
             if op < -10 { return "« Avec toi ? Plutôt crever. »".into(); }
             if x.enfants.iter().any(|&e| w.vivant(e) && w.age(e) < 14) { return "« J'ai des petits à nourrir. Trouve quelqu'un d'autre. »".into(); }
             if x.traits.courage < 35 { return "« Moi ? Non. Je tiens à ma peau. »".into(); }
             // Quitter un foyer se paie plus cher.
-            (6 + x.traits.armes as i64 / 6) * if x.conjoint.is_some() { 2 } else { 1 }
+            if part { 0 } else { (6 + x.traits.armes as i64 / 6) * if x.conjoint.is_some() { 2 } else { 1 } }
         };
         if w.personnes[moi].or < prix { return format!("« Pour {prix} pièces d'or, je te suis. Reviens quand tu les auras. »"); }
         self.w.payer(Bourse::Personne(moi), Bourse::Personne(q), prix);
         self.w.accompagner(q, moi, self.lieu);
         self.bande.push(q);
         self.repas.insert(q, self.tic);
-        let t = format!("{} te suit désormais.", self.w.nom(q));
+        if part { self.a_part.push((q, self.w.date)); }
+        let t = format!("{} te suit {}.", self.w.nom(q), if part { "pour une part de la prime" } else { "désormais" });
         self.noter(t);
         let i = self.indice(q).unwrap();
         self.cesser(i);
         self.corps[i].pause = 0;
-        if prix == 0 { "« Après ce que tu as fait pour moi ? Je te suis. »".into() } else { "« Marché conclu. On va où ? »".into() }
+        if part { "« Une part pour moi, et je prends ma fourche. »".into() } else if prix == 0 { "« Après ce que tu as fait pour moi ? Je te suis. »".into() } else { "« Marché conclu. On va où ? »".into() }
     }
 
     pub(super) fn quitter_la_bande(&mut self, q: Pid) {
         self.bande.retain(|&p| p != q);
         self.tiennent.retain(|&p| p != q);
+        self.a_part.retain(|x| x.0 != q);
         self.oublier_la_consigne(q);
         self.repas.remove(&q);
         self.oublier_sa_tache(q);
@@ -55,6 +62,32 @@ impl Bulle {
         self.quitter_la_bande(q);
         let t = format!("{} reprend sa vie.", self.w.nom(q));
         self.noter(t);
+    }
+
+    /// La prime est sur la table : à chacun sa part, et une double pour nous. Ensuite, ils rentrent chez eux.
+    pub(super) fn partager_la_prime(&mut self, n: i64) {
+        let v: Vec<Pid> = self.a_part.iter().map(|x| x.0).filter(|q| self.bande.contains(q)).collect();
+        for &q in &v {
+            let k = self.w.payer(Bourse::Personne(self.moi), Bourse::Personne(q), n / (v.len() as i64 + 2));
+            self.w.fraterniser(q, self.moi);
+            self.quitter_la_bande(q);
+            self.noter(format!("{} compte {}, te serre la main, et reprend sa vie.", self.w.nom(q), pieces(k)));
+        }
+        self.a_part.clear();
+    }
+    /// Une prime qu'on ne va jamais chercher ne nourrit personne : le village cherche quelqu'un d'autre, et les associés s'en vont.
+    pub(super) fn lasser_les_associes(&mut self) {
+        let date = self.w.date;
+        self.a_part.retain(|x| self.bande.contains(&x.0));
+        if let Some(p) = self.prime.filter(|p| p.faite.is_none() && date - p.depuis >= PATIENCE) {
+            self.prime = None;
+            self.noter(Plume::new(&self.w).texte(&format!("On ne t'attend plus {} : la route {}, ce sera pour quelqu'un d'autre.", crate::sim::al(p.de), crate::sim::dl(p.vers)), false));
+        }
+        for (q, d) in self.a_part.clone() {
+            if date - d < PATIENCE { continue; }
+            self.quitter_la_bande(q);
+            self.noter(format!("« Ta prime, je n'en ai pas vu la couleur. » {} s'en va.", self.w.nom(q)));
+        }
     }
 
     /// Partage ce qu'on a dans le sac : à lui le meilleur, à nous ce qu'il portait.

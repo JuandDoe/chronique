@@ -19,7 +19,7 @@ const RETOUR: i32 = 12;
 
 /// Ce qu'on a vécu aujourd'hui.
 #[derive(Clone, Default, Debug)]
-pub(super) struct Journee { jour: u64, sollicite: bool, peine: u64, nourri: bool, vus: BTreeMap<Pid, Date> }
+pub(super) struct Journee { jour: u64, sollicite: bool, peine: u64, nourri: bool, service: (Lid, i64), vus: BTreeMap<Pid, Date> }
 
 impl Bulle {
     fn aujourd_hui(&mut self) -> &mut Journee {
@@ -220,8 +220,23 @@ impl Bulle {
         self.repas.insert(moi, tic);
         self.noter("On fait passer la marmite. Tu as travaillé, tu manges.".into());
     }
-    /// Qui a donné sa journée au village y dort sans payer.
-    pub(super) fn a_gagne_son_lit(&self) -> bool { self.journee.jour == self.tic / JOUR && self.journee.peine >= 5 * HEURE }
+    /// Un ballot vendu, un paquet livré, une route libre : qui apporte quelque chose au village y mange, lui et les siens.
+    pub(super) fn rendre_service(&mut self, n: i64) {
+        let (l, tic) = (self.lieu, self.tic);
+        let j = self.aujourd_hui();
+        if j.service.0 != l { j.service = (l, 0); }
+        j.service.1 += n;
+        if j.service.1 < 1 || j.nourri { return; }
+        let bouches = self.les_miens();
+        if self.w.lieux[l].grenier < bouches.len() as i64 { return; }
+        self.aujourd_hui().nourri = true;
+        self.w.lieux[l].grenier -= bouches.len() as i64;
+        for q in bouches { self.repas.insert(q, tic); }
+        self.noter("On te fait une place à table. Ce soir, la paille est pour toi aussi.".into());
+    }
+    pub(super) fn a_rendu_service(&self) -> bool { self.journee.jour == self.tic / JOUR && self.journee.service.0 == self.lieu && self.journee.service.1 >= 1 }
+    /// Qui a donné sa journée au village, ou lui a rendu service, y dort sans payer.
+    pub(super) fn a_gagne_son_lit(&self) -> bool { self.journee.jour == self.tic / JOUR && self.journee.peine >= 5 * HEURE || self.a_rendu_service() }
     /// Ce qu'on paie d'un coup, selon ce que savent les mains.
     pub(super) fn gages(&self, s: Savoir) -> i64 { match self.w.savoir(self.moi, s) { ..40 => 1, 40..75 => 2, _ => 3 } }
     /// Le village, tant qu'il a de quoi. Ensuite, celui d'ici qui a le plus de côté : lui aussi a des champs à finir.

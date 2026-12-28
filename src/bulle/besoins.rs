@@ -79,7 +79,7 @@ pub(super) struct Labeur { poste: Poste, fait: u64 }
 
 /// Des brigands à chasser d'une route.
 #[derive(Clone, Copy, Debug)]
-pub struct Prime { pub de: Lid, pub vers: Lid, pub somme: i64, pub faite: Option<Eid> }
+pub struct Prime { pub de: Lid, pub vers: Lid, pub somme: i64, pub faite: Option<Eid>, pub depuis: Date }
 
 pub(super) fn pieces(n: i64) -> String { match n { 0 => "rien".into(), 1 => "1 pièce".into(), n => format!("{n} pièces") } }
 
@@ -223,7 +223,7 @@ impl Bulle {
         let pain = self.pain();
         if pain > 1 { mots = "Le pain est cher : les greniers sont bas.".into(); }
         v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
-        v.push(if self.a_gagne_son_lit() { ("dormir dans la paille avec ceux qui ont travaillé, et te remettre".into(), 2 * (bouches - 1), Offre::Dormir) } else { ("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir) });
+        v.push(if self.a_gagne_son_lit() { ("dormir dans la paille avec ceux d'ici, et te remettre".into(), if self.a_rendu_service() { 0 } else { 2 * (bouches - 1) }, Offre::Dormir) } else { ("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir) });
         v.extend(self.paquet_a_porter());
         if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
         let (t, paris) = self.parler_du_tournoi();
@@ -235,7 +235,7 @@ impl Bulle {
         match self.prime {
             Some(p) if p.faite.is_some() && p.de == self.lieu => v.push((format!("toucher ta prime : {}", pieces(p.somme)), 0, Offre::Toucher)),
             Some(p) => { let t = Plume::new(&self.w).texte(&format!("Tu as promis de chasser les brigands de la route {}.", crate::sim::dl(p.vers)), false); mots = format!("{mots} {t}").trim().into(); }
-            None => if let Some(l) = self.route_infestee() { v.push((Plume::new(&self.w).texte(&format!("chasser les brigands de la route {}, pour {}", crate::sim::dl(l), pieces(self.prix_d_une_prime())), false), 0, Offre::Prime(l))); },
+            None => if let Some(l) = self.route_infestee() { v.push((Plume::new(&self.w).texte(&format!("chasser les brigands de la route {}, pour {}", crate::sim::dl(l), pieces(self.w.prix_d_une_prime(self.lieu))), false), 0, Offre::Prime(l))); },
         }
         v.extend(vielle);
         (mots, v)
@@ -365,7 +365,7 @@ impl Bulle {
             Offre::Vendre => self.vendre_le_butin(),
             Offre::Forger => self.travailler(i, true),
             Offre::Prime(vers) => {
-                self.prime = Some(Prime { de: self.lieu, vers, somme: self.prix_d_une_prime(), faite: None });
+                self.prime = Some(Prime { de: self.lieu, vers, somme: self.w.prix_d_une_prime(self.lieu), faite: None, depuis: self.w.date });
                 self.noter(Plume::new(&self.w).texte(&format!("Tu promets de nettoyer la route {}. Reviens {} pour la prime.", crate::sim::dl(vers), crate::sim::al(self.lieu)), false));
             }
             Offre::Toucher => self.toucher_la_prime(),
@@ -431,6 +431,8 @@ impl Bulle {
         let n = self.w.payer(Bourse::Lieu(self.lieu), Bourse::Personne(self.moi), somme);
         self.w.nettoyer_la_route(self.moi, self.lieu, vers, e);
         self.noter(format!("On te compte {} sur la table. Les gens te regardent autrement.", pieces(n)));
+        self.partager_la_prime(n);
+        self.rendre_service(1);
     }
 
     /// Met un objet dans le sac, s'il vaut quelque chose et s'il reste de la place.
@@ -532,12 +534,10 @@ impl Bulle {
 
     // ---------- Les primes ----------
 
-    fn prix_d_une_prime(&self) -> i64 { (self.w.lieux[self.lieu].or / 12).clamp(8, 18) }
-
     /// Une route dont on se plaint ce mois-ci, et d'où des brigands peuvent vraiment venir.
     fn route_infestee(&self) -> Option<Lid> {
         let v = &self.plan.sorties;
-        if self.w.lieux[self.lieu].or < 40 || v.is_empty() { return None; }
+        if self.w.lieux[self.lieu].or < 20 || v.is_empty() { return None; }
         // Une vraie bande passe avant les racontars.
         if let Some(s) = v.iter().find(|s| self.w.bande_sur(self.lieu, s.0).is_some()) { return Some(s.0); }
         if (self.w.date as usize / 2 + self.lieu).is_multiple_of(3) { return None; }
@@ -551,9 +551,21 @@ impl Bulle {
         let vers = self.w.etape(p.de, p.vers);
         ((p.de, vers) == (a, b) || (vers, p.de) == (a, b)).then_some(p.vers)
     }
+    /// Ils sont partis, morts ou rangés : il n'y a plus rien à chasser.
+    pub(super) fn route_deserte(&mut self) {
+        self.prime = None;
+        self.noter("Un feu froid, des os de lièvre, des pas qui s'en vont. Ils ne sont plus là, et personne ne paie pour un feu froid.".into());
+        for (q, _) in std::mem::take(&mut self.a_part) { if self.bande.contains(&q) { self.congedier(q); } }
+    }
     pub(super) fn bande_defaite(&mut self, e: Eid) {
         if self.sur_la_piste().is_none() { return; }
-        if let Some(p) = &mut self.prime { p.faite = Some(e); let r = (p.de.min(p.vers), p.de.max(p.vers)); self.w.bandes.retain(|b| b.entre != r); }
+        let Some(p) = &mut self.prime else { return };
+        p.faite = Some(e);
+        let r = (p.de.min(p.vers), p.de.max(p.vers));
+        let gens: Vec<Pid> = self.w.bandes.iter().filter(|b| b.entre == r).flat_map(|b| b.gens.iter().copied()).collect();
+        let n = self.w.vider_la_cachette(self.moi, &gens);
+        self.w.bandes.retain(|b| b.entre != r);
+        if n > 0 { self.noter(format!("Sous une souche, ce qu'ils avaient mis de côté : {}.", pieces(n))); }
         self.noter("La route est libre. Ta prime t'attend à la taverne.".into());
     }
 }
