@@ -16,8 +16,6 @@ pub(super) struct Duel { lui: Pid, par: Pid, a_mort: bool, bourse: i64, lice: bo
 #[derive(Clone, Debug)]
 pub(super) struct Lice { restent: Vec<Pid>, triche: bool }
 
-type Choses = Vec<(String, i64, Offre)>;
-
 impl Bulle {
     pub(super) fn duellistes(&self, a: Pid, b: Pid) -> bool { self.duel.as_ref().is_some_and(|d| (a, b) == (self.moi, d.lui) || (b, a) == (self.moi, d.lui)) }
     /// Personne ne se mêle d'un duel.

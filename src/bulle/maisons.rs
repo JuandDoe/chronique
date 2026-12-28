@@ -3,8 +3,6 @@
 use super::*;
 use crate::sim::{maisons::{FONDER, MARCHER}, seigneurie::{Titre, JUSTE, LEGERE, LOURDE}};
 
-type Choses = Vec<(String, i64, Offre)>;
-
 impl Bulle {
     /// La maison que nous menons.
     pub fn ma_maison(&self) -> Option<Mid> { self.w.maison_de(self.moi) }

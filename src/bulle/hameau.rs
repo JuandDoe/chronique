@@ -123,7 +123,7 @@ impl Bulle {
     // ---------- Du monde ----------
 
     /// Offrir un toit à q et aux siens, s'il ne nous veut pas de mal et si les lits suffisent.
-    pub(super) fn inviter(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn inviter(&self, q: Pid) -> Option<Choses> {
         let (w, l) = (&self.w, self.mon_hameau()?);
         let gens = w.maisonnee(q);
         let x = &w.personnes[q];

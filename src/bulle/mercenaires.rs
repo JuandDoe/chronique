@@ -2,8 +2,6 @@
 
 use super::*;
 
-type Choses = Vec<(String, i64, Offre)>;
-
 impl Bulle {
     fn nos_lames(&self) -> i64 { 1 + self.bande.len() as i64 }
 

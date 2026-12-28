@@ -2,7 +2,6 @@
 
 use super::*;
 
-type Choses = Vec<(String, i64, Offre)>;
 const COPIE: i64 = 8;
 
 impl Bulle {

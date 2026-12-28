@@ -6,7 +6,7 @@ const PASSE_D_ARMES: i64 = 6;
 
 impl Bulle {
     /// Ce qu'on peut se transmettre avec q, dans un sens ou dans l'autre.
-    pub(super) fn parler_de_la_suite(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn parler_de_la_suite(&self, q: Pid) -> Option<Choses> {
         let (w, moi) = (&self.w, self.moi);
         if !w.adulte(q) || !w.adulte(moi) || self.menace().is_some() { return None; }
         let nom = &w.personnes[q].prenom;

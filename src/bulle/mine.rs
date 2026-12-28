@@ -52,7 +52,7 @@ impl Bulle {
     fn compagnons_de_chaine(&self) -> Vec<Pid> { self.w.forcats(self.lieu).into_iter().filter(|&q| q != self.moi && self.w.adulte(q) && self.indice(q).is_some_and(|i| !self.sonne(i))).collect() }
 
     /// Ce qu'on peut faire de sa journée, au bout d'une chaîne.
-    pub(super) fn choix_du_forcat(&self, k: Captivite) -> (String, Vec<(String, i64, Offre)>) {
+    pub(super) fn choix_du_forcat(&self, k: Captivite) -> (String, Choses) {
         let mut v = vec![("piocher jusqu'au soir".to_string(), 0, Offre::Piocher), ("étayer la galerie, au lieu de piocher".into(), 0, Offre::Etayer)];
         let n = self.complices_encore_la().len();
         if n > 0 { v.push((format!("donner le signal : vous êtes {}", n + 1), 0, Offre::Signal)); }
@@ -229,7 +229,7 @@ impl Bulle {
 
     // ---------- Y descendre libre ----------
 
-    pub(super) fn choix_de_la_mine(&self) -> (String, Vec<(String, i64, Offre)>) {
+    pub(super) fn choix_de_la_mine(&self) -> (String, Choses) {
         let w = &self.w;
         let gens = self.compagnons_de_chaine();
         let mut v = vec![(format!("descendre piocher jusqu'au soir, pour {}", pieces(PAYE)), 0, Offre::Descendre)];

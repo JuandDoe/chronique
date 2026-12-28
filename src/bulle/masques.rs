@@ -24,7 +24,7 @@ impl Bulle {
 
     // ---------- L'habit ----------
 
-    pub(super) fn vestiaire(&self) -> Vec<(String, i64, Offre)> {
+    pub(super) fn vestiaire(&self) -> Choses {
         let m = self.w.lieux[self.lieu].proprietaire;
         let mut v = vec![];
         if !self.malle.contains(&Tenue::Pelerin) { v.push(("acheter un habit de pèlerin, pour voyager sous un autre nom".into(), HABIT, Offre::Habit(Tenue::Pelerin))); }
@@ -124,7 +124,7 @@ impl Bulle {
     // ---------- Reconnaître ----------
 
     /// q se cache sous un faux nom, et son vrai nom nous revient.
-    pub(super) fn percer(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn percer(&self, q: Pid) -> Option<Choses> {
         let m = self.w.masque_de(q).filter(|_| self.w.dupe(self.moi, q) && !self.guide(q))?;
         if !self.w.l_a_connu(self.moi, q) && self.w.tete_de(q).is_none() && m.somme == 0 { return None; }
         Some(vec![("dire tout haut son vrai nom".into(), 0, Offre::Demasquer(q, true)), ("lui dire que tu sais, et que tu te tairas".into(), 0, Offre::Demasquer(q, false))])

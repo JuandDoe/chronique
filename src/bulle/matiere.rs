@@ -46,7 +46,7 @@ impl Bulle {
 
     // ---------- Couper une route ----------
 
-    pub(super) fn choix_du_barrage(&self) -> Vec<(String, i64, Offre)> {
+    pub(super) fn choix_du_barrage(&self) -> Choses {
         match self.w.barrage.as_ref().filter(|k| k.par == self.moi) {
             Some(k) => {
                 let n: i64 = k.pris.iter().map(|n| n / BALLOT).sum();

@@ -2,8 +2,6 @@
 
 use super::*;
 
-type Choses = Vec<(String, i64, Offre)>;
-
 impl Bulle {
     /// Au fond de la salle, quelqu'un chante quelque chose.
     pub(super) fn choix_de_la_vielle(&self) -> (String, Choses) {

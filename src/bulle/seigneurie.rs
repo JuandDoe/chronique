@@ -3,8 +3,6 @@
 use super::*;
 use crate::sim::{seigneurie::{Titre, JUSTE, LEGERE, LOURDE}, pays::Travaux, Motif};
 
-type Choses = Vec<(String, i64, Offre)>;
-
 impl Bulle {
     pub fn mon_fief(&self) -> Option<Lid> { self.w.fief_de(self.moi) }
     fn dans_mon_fief(&self) -> bool { self.route.is_none() && self.mon_fief() == Some(self.lieu) }

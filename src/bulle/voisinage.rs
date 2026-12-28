@@ -186,7 +186,7 @@ impl Bulle {
         (!v.is_empty()).then(|| { let (q, y) = v[(self.w.date as usize * 7 + self.lieu) % v.len()]; self.offre_de_porter(q, y) })
     }
     /// À l'atelier, on ne demande pas d'où vient ce qu'on achète. Le village, lui, finira par savoir.
-    pub(super) fn paquets_a_vendre(&self) -> Vec<(String, i64, Offre)> {
+    pub(super) fn paquets_a_vendre(&self) -> Choses {
         self.missions.iter().filter(|m| m.quoi == Demande::Paquet).map(|m| (format!("ouvrir le paquet {}, et le vendre pour {}", de(&self.w.nom(m.de)), pieces(2 * m.somme + 2)), 0, Offre::Garder(m.de))).collect()
     }
     fn garder_le_paquet(&mut self, q: Pid) {

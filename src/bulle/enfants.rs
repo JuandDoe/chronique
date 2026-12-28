@@ -3,8 +3,6 @@
 use super::*;
 use crate::sim::{Jour, BOUDE, HERITAGE};
 
-type Choses = Vec<(String, i64, Offre)>;
-
 impl Bulle {
     /// Un enfant à nous, qui n'est pas encore grand.
     fn a_nous(&self, q: Pid) -> bool { self.w.personnes[self.moi].enfants.contains(&q) && (6..18).contains(&self.w.age(q)) }

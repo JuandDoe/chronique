@@ -3,8 +3,6 @@
 use super::*;
 use crate::sim::{Champ, Motif, GALERIE};
 
-type Choses = Vec<(String, i64, Offre)>;
-
 /// Le temps de traverser le pré, les échelles sur l'épaule.
 const COURSE: u64 = 12 * TICS_PAR_SECONDE;
 /// Ce qu'une porte encaisse avant de céder.

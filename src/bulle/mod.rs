@@ -90,6 +90,9 @@ use tir::*;
 use std::collections::BTreeMap;
 use visites::*;
 
+/// Ce qu'un comptoir propose : les mots, le prix, et ce que cela fait.
+type Choses = Vec<(String, i64, besoins::Offre)>;
+
 pub const TICS_PAR_SECONDE: u64 = 20;
 /// Dix minutes de jeu.
 pub const JOUR: u64 = 600 * TICS_PAR_SECONDE;

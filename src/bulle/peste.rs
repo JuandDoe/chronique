@@ -26,7 +26,7 @@ impl Bulle {
         let gens = self.alites(b);
         let noms: Vec<String> = gens.iter().map(|&p| self.w.nom(p)).collect();
         let mots = format!("Une croix à la chaux. Derrière la porte, on tousse. {} {} le lit.", noms.join(" et "), if gens.len() > 1 { "gardent" } else { "garde" });
-        let mut v: Vec<(String, i64, Offre)> = gens.iter().take(4).map(|&p| (format!("entrer, et veiller {} jusqu'au soir", self.w.personnes[p].prenom), 0, Offre::Veiller(p))).collect();
+        let mut v: Choses = gens.iter().take(4).map(|&p| (format!("entrer, et veiller {} jusqu'au soir", self.w.personnes[p].prenom), 0, Offre::Veiller(p))).collect();
         v.push(("laisser du pain et de l'eau sur le seuil".into(), 2, Offre::Seuil(b)));
         if let Some((m, c)) = self.choix_du_logis(b).filter(|_| self.chez_nous() == Some(b)) { v.extend(c); return self.proposer("Ta maison".into(), format!("{m} {mots}"), v); }
         self.proposer("Une maison marquée".into(), mots, v);

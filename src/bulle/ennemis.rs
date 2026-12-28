@@ -74,7 +74,7 @@ impl Bulle {
     }
 
     /// Parler à celui qui a juré de nous retrouver, chez lui, un jour où personne ne se bat.
-    pub(super) fn parler_a_l_ennemi(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn parler_a_l_ennemi(&self, q: Pid) -> Option<Choses> {
         self.w.ennemi_de(q).filter(|k| k.cible == self.moi)?;
         (self.menace().is_none() && self.main_tendue != Some(self.w.date)).then(|| vec![("lui tendre la main".to_string(), 0, Offre::Main(q))])
     }

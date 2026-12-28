@@ -89,7 +89,7 @@ impl Bulle {
 
     // ---------- Ce que vaut le verre ----------
 
-    pub(super) fn parler_des_eclats(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn parler_des_eclats(&self, q: Pid) -> Option<Choses> {
         let w = &self.w;
         let n = (w.eclats_de(self.moi) as i64).min(w.personnes[q].or / ECLAT);
         if n < 1 || !w.adulte(q) || self.guide(q) || !self.sait_mage(q) && w.personnes[q].metier != Metier::Marchand || w.opinion(q, self.moi) < -30 { return None; }

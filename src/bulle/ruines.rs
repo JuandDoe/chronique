@@ -106,7 +106,7 @@ impl Bulle {
 
 impl Bulle {
     /// Ce que q et nous avons à nous dire d'une lame qui a un nom.
-    pub(super) fn parler_de_la_lame(&self, q: Pid) -> Option<Vec<(String, i64, Offre)>> {
+    pub(super) fn parler_de_la_lame(&self, q: Pid) -> Option<Choses> {
         let (w, moi) = (&self.w, self.moi);
         if !w.adulte(q) || self.guide(q) || self.route.is_some() { return None; }
         let mut v = vec![];

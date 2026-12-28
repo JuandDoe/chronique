@@ -10,8 +10,6 @@ const NOMS: usize = 5;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Verre { par: Pid, pour: Pid, heure: u64 }
 
-type Choses = Vec<(String, i64, Offre)>;
-
 impl Bulle {
     pub(super) fn nuit(&self) -> bool { !(5..22).contains(&self.heure().0) }
     fn ruse(&self) -> i32 { self.w.personnes[self.moi].traits.ruse }

@@ -5,7 +5,6 @@ use crate::sim::fleuve::{BARQUE, PASSAGE};
 
 /// Une journée à ramer pour les autres.
 const JOURNEE: i64 = 4;
-type Choses = Vec<(String, i64, Offre)>;
 
 /// Quelqu'un que le courant emporte. Passé `fin`, c'est trop tard.
 #[derive(Clone, Copy, Debug)]

@@ -147,7 +147,7 @@ impl Bulle {
         Some((if self.camp.is_some() { "déplacer ton camp ici, à couvert" } else { "planter une tente à couvert : un camp, où l'on ne te cherchera pas" }.into(), 0, Offre::Camper))
     }
 
-    pub(super) fn choix_du_camp(&self) -> Vec<(String, i64, Offre)> {
+    pub(super) fn choix_du_camp(&self) -> Choses {
         let (w, moi) = (&self.w, self.moi);
         if self.hors.is_some() { return [("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser)].into_iter().chain(self.choix_de_rapiecer()).collect(); }
         let mut v = vec![("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser), ("rester terrés un mois, le temps qu'on t'oublie".into(), 0, Offre::Terrer)];

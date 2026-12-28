@@ -2,7 +2,6 @@
 
 use super::*;
 
-type Choses = Vec<(String, i64, Offre)>;
 /// Le temps que des hommes en armes passent devant une chapelle avant de s'en aller.
 const DEVANT_LA_PORTE: u64 = 25 * TICS_PAR_SECONDE;
 
