@@ -4,6 +4,8 @@ Un monde médiéval avec magie qui vit tout seul, en Rust, et se raconte dans un
 
 Parle français avec l'utilisateur. Donne des commandes complètes à copier (Linux) et explique Git et GitHub simplement.
 
+**Chantier en cours** : [CHANTIER.md](CHANTIER.md) dit ce qui reste à faire, point par point, et comment le reprendre. Le lire d'abord.
+
 ## Décisions prises
 
 - L'état vit en mémoire. Le markdown est une sortie, SQLite une copie optionnelle.
@@ -128,6 +130,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `tests/bulle/` | les essais de la bulle, un fichier par thème, un seul programme : ils partagent leurs mondes |
 | `tests/commun/mod.rs` | `ensemble()` : une graine par fil, jamais plus de fils que de cœurs. Dans `tests/bulle/main.rs`, `monde()` ne joue un monde qu'une fois et le recopie. `GRAINES=100 cargo test --release` joue les mêmes essais sur d'autres mondes |
 | `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Trois vies longues (bâtisseur, capitaine, seigneur) essaient la suite du jeu. Avec `verifier`, échoue si une façon de vivre sort de ses `bornes()`, si une journée de prime ne rapporte plus davantage qu'une journée aux champs, ou si un ordre n'est essayé par aucun robot |
+| `examples/sante.rs` | huit mondes de mille ans, sans joueur : métiers, noms, naissances et morts, or, liens, causes, variété des récits. `MESURES` dit ce que chaque chiffre doit `tenir`, et où l'on veut l'amener (`viser`). Avec `verifier`, échoue si l'un sort de ce qu'il doit tenir |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
 ## Travailler
@@ -137,6 +140,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
 - **Un essai pose sa scène, il ne l'attend pas** : donner l'or, l'arme, le caractère qu'il faut, plutôt que d'ajouter des graines jusqu'à ce que cela arrive. Avant une version, lancer deux ou trois autres séries de mondes avec `GRAINES` : ce qui tombe est un essai fragile, ou un vrai bug.
 - **Toute nouveauté du jeu passe par les robots** : leur apprendre à s'en servir dans `vouloir()`, lancer `cargo run --release --no-default-features --example equilibre -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Une borne ne s'élargit que si c'est voulu. GitHub refait ce contrôle à chaque envoi.
+- **Toute règle du monde passe par mille ans** : `cargo run --release --no-default-features --example sante -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Quand une mesure progresse, resserrer ce qu'elle doit `tenir`. GitHub refait aussi ce contrôle.
 - Une fonctionnalité et sa documentation vont dans le même commit : `src/wiki/jouer.md` pour le joueur, `src/wiki/histoires.md` pour les habitants. Le README ne change que si la façon de lancer change. Partout, on remplace plutôt qu'on n'ajoute.
 - Une règle qui surprend s'explique dans une page de `src/wiki/`, avec un exemple que `cargo test` exécute. `cargo wiki` ouvre le tout.
 - Supprimer ce qui ne sert plus. Demander à l'utilisateur avant d'ajouter une dépendance.

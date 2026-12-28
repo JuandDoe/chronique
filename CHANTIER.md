@@ -1,0 +1,87 @@
+# Chantier : un monde qui vit
+
+Le 28 décembre 2026, un examen sans concession de la v0.25.1 a donné dix-huit points à reprendre. Ce fichier dit où en est le travail et comment le continuer, depuis n'importe quelle machine. Il disparaît quand tout est fini.
+
+## Reprendre
+
+```sh
+git clone https://github.com/JuandDoe/chronique.git && cd chronique   # ou : git fetch --all --prune
+git branch -a --sort=-committerdate | head                            # la branche la plus récente est celle en cours
+git checkout NOM_DE_LA_BRANCHE && cat CHANTIER.md
+```
+
+Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
+
+## Règles du chantier
+
+- Une branche par point, partie de `main`. On y envoie le travail au fur et à mesure, même inachevé : un commit `wip:` dit que ce n'est pas fini.
+- Un point est fini quand il est essayé, documenté dans le wiki, connu des robots s'il change le jeu, et que `sante` et `equilibre` passent. Alors seulement : commits remis au propre, fusion dans `main`, version, release, branche supprimée.
+- Chaque point a une mesure dans `examples/sante.rs`. On note la valeur d'avant et celle d'après.
+- La branche `sublime` (rendu pixel) appartient à un autre travail en cours : ne pas y toucher. Tant qu'elle n'est pas fusionnée : rien dans `jeu/src/pixel/`, le strict nécessaire dans le reste de `jeu/src/`. Une nouvelle sorte de sol (`Sol`) ou de bâtiment (`Usage`) doit être dessinée dans les deux rendus : la signaler. Prévenir avant de toucher à `Relief`, dans `commandes.rs`.
+
+## Où on en est
+
+| Point | Sujet | État |
+|---|---|---|
+| 4 | un contrôle de santé du monde | **fait**, v0.25.2 |
+| 1 | les métiers répondent à un besoin | à faire |
+| 2 | les noms de famille naissent aussi | à faire |
+| 3 | les catastrophes laissent des traces | à faire |
+| 5 | les buts font agir | à faire |
+| 6 | le caractère change | à faire |
+| 7 | l'amitié et l'amour pour tous, nés de ce qu'on a vécu | à faire |
+| 8 | noces, veillées, naissances, disputes en plein jour | à faire |
+| 9 | la journée suit les liens, le deuil et la saison | à faire |
+| 10 | les habitants se parlent | à faire |
+| 11 | des villages deux fois plus peuplés, et des lieux qui rassemblent | à faire |
+| 12 | des villages qui ne se ressemblent pas | à faire |
+| 13 | des nouvelles qui voyagent | à faire |
+| 14 | des textes qui ne se répètent pas, et ne mentent pas | à faire |
+| 15 | des effets d'un domaine à l'autre | à faire |
+| 16 | des époques | à faire |
+| 17 | la curiosité n'est plus punie | à faire |
+| 18 | regarder le monde sans personnage | à faire |
+| – | petits défauts : question qui reste à l'écran, « à les Tourbières » | à faire |
+
+## Ce qu'on a mesuré au départ (v0.25.1)
+
+`cargo run --release --no-default-features --example sante`, huit mondes de mille ans, graines 10 à 17 :
+
+| Mesure | Au départ | Visé |
+|---|---|---|
+| paysans, au plus bas (% des adultes) | 0 | 30 à 80 |
+| prêtres, au plus haut (%) | 87 | 2 à 15 |
+| nobles, au plus haut (%) | 42 | 5 à 30 |
+| le métier le plus rare, en moyenne (%) | 1,4 | 1 ou plus |
+| noms de famille portés, au plus bas | 10 | 40 ou plus |
+| le nom le plus porté, au plus haut (% des vivants) | 67 | 20 au plus |
+| ceux qui ont un homonyme, au plus haut (%) | 72 | 15 au plus |
+| population, de la plus basse à la plus haute (% de la moyenne) | 19 | 35 ou plus |
+| morts dans l'année d'une famine (fois l'ordinaire) | 1,2 | 1,5 ou plus |
+| naissances dans l'année d'une famine (fois l'ordinaire) | 0,9 | 0,8 au plus |
+| morts entre 12 et 59 ans sans la moindre raison (%) | 69 | 35 au plus |
+| or d'un adulte du commun, en médiane | 8,7 | 4 à 40 |
+| or que plus personne ne touche (%) | 22 | 15 au plus |
+| adultes qui ont agi en cinq ans, noces à part (%) | 48 | 45 ou plus |
+| gens du commun qui ont un ami (%) | 0,7 | 30 à 90 |
+| conjoints : l'écart entre un couple tiède et un couple uni | 5 | 25 ou plus |
+| amours qui ont une cause (%) | 0 | 60 ou plus |
+| événements sans cause ni suite (%) | 24 | 15 au plus |
+| causes qui passent d'un domaine à l'autre (%) | 61 | 65 ou plus |
+| récits jamais lus, en l'an 50 / après un siècle / à la fin (%) | 14 / 9 / 3 | 30 / 20 / 8 |
+| d'un siècle à l'autre, ce qui change (%) | 33 | 35 ou plus |
+| sortes d'histoires qui s'éteignent | 1,8 | 1 au plus |
+| gens suivis dans le village médian | 18 | 30 ou plus |
+| de jour, gens dehors à moins d'un écran | 3,5 | 8 ou plus |
+
+Ce que `sante` ne mesure pas encore :
+
+- **Buts.** 78 à 81 % des adultes affichent un but que rien ne lit (devoir, richesse, pouvoir). 2 à 6 % ont un serment en cours.
+- **Journée.** De jour, deux conjoints sont côte à côte dehors 1,5 à 3,8 % du temps, deux indifférents 1,0 à 3,2 %.
+- **Villages.** 20 bâtiments partout, sur le même plan. Avec 1000 personnes suivies : 41 à 45 au village médian, pour un tic toujours sous 0,02 ms.
+- **Robots.** En 20 jours, le Curieux meurt dans 45 % des parties et perd un membre dans 77 % ; 1 à 4 % des adultes du monde sont dans ce cas.
+
+## Journal
+
+- **28 décembre 2026.** Ouverture du chantier. Copie de travail à part, à partir de `main` (v0.25.1).
+- **Point 4.** `examples/sante.rs`, 26 mesures, branché sur la vérification automatique. L'histoire ne change pas.
