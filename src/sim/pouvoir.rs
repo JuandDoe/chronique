@@ -41,7 +41,7 @@ impl Monde {
                 for v in self.lieux[l].voisins.clone() {
                     let manque = besoin - self.lieux[l].grenier;
                     let surplus = self.lieux[v].grenier - self.lieux[v].peuple * 5 / 4;
-                    let q = manque.min(surplus).min(self.lieux[l].or * 10);
+                    let q = manque.min(surplus).min(self.lieux[l].or() * 10);
                     if q <= 0 { continue; }
                     self.payer(Bourse::Lieu(l), Bourse::Lieu(v), q / 10);
                     self.lieux[l].grenier += q;
@@ -67,7 +67,7 @@ impl Monde {
                 self.lier_maison(e, m);
                 self.lieux[l].malheur = Some(e);
                 for p in self.par_lieu[l].clone() {
-                    if self.personnes[p].maison.is_none() && !self.joue(p) && self.personnes[p].or < 3 && self.alea.pct(9) {
+                    if self.personnes[p].maison.is_none() && !self.joue(p) && self.personnes[p].or() < 3 && self.alea.pct(9) {
                         let d = self.evt(Genre::Mort, l, 7, format!("{} meurt de faim", tp(p)), format!("{} meurt de faim {}.", tp(p), al(l)), &[(Role::Victime, p)], &[e]);
                         let cs = self.accorder(p, "mort");
                         self.mourir(p, format!("{cs} de faim"), d);
@@ -85,8 +85,7 @@ impl Monde {
             if self.lieux[l].mine {
                 // Chaque forçat en remonte un peu plus.
                 let n = 14 + self.forcats(l).len().min(6) as i64;
-                self.lieux[l].or += n;
-                self.or_frappe += n;
+                self.frapper(l, n);
             }
             let m = self.lieux[l].proprietaire;
             // Celui qui ne paie plus n'a plus à se plaindre des impôts.
@@ -96,7 +95,7 @@ impl Monde {
             // Un domaine trop vaste se gouverne mal.
             let eloignement = (self.terres(m).iter().filter(|&&l| self.lieux[l].hameau.is_none()).count() as i32 - 7).max(0) * 4;
             let taux = self.maisons[m].taux.unwrap_or(if self.joue(d) { seigneurie::JUSTE } else { 10 + self.personnes[d].traits.avidite / 7 });
-            self.payer(Bourse::Lieu(l), Bourse::Maison(m), self.lieux[l].or * taux as i64 / 100);
+            self.payer(Bourse::Lieu(l), Bourse::Maison(m), self.lieux[l].or() * taux as i64 / 100);
             let x = &mut self.lieux[l];
             x.colere = (x.colere + (taux - 17) * 3 - 6 + eloignement).clamp(0, 150);
             if x.colere > 85 && self.alea.pct(45) { self.revolte(l, d); }
@@ -104,12 +103,12 @@ impl Monde {
         for m in 0..self.maisons.len() {
             if !self.active(m) { continue; }
             if m != self.trone {
-                let t = self.maisons[m].or / 12;
+                let t = self.maisons[m].or() / 12;
                 self.payer(Bourse::Maison(m), Bourse::Maison(self.trone), t);
             }
             // La maison dépense, et l'or retourne au pays.
             let terres: Vec<Lid> = self.terres(m).into_iter().filter(|&l| self.lieux[l].hameau.is_none()).collect();
-            let depense = self.maisons[m].or * 45 / 100;
+            let depense = self.maisons[m].or() * 45 / 100;
             // Un seigneur ne dépense rien dans un hameau : il en prend l'impôt, c'est tout.
             for &l in &terres { self.payer(Bourse::Maison(m), Bourse::Lieu(l), depense * 2 / 3 / terres.len() as i64); }
             let mb = self.membres(m);
@@ -117,7 +116,7 @@ impl Monde {
         }
         for p in self.vivants.clone() {
             let q = &self.personnes[p];
-            let (or, l) = (q.or, q.lieu);
+            let (or, l) = (q.or(), q.lieu);
             if q.maison.is_some() { self.payer(Bourse::Personne(p), Bourse::Lieu(l), or / 3); }
             else {
                 // Le collecteur insiste chez ceux dont on dit qu'ils s'en sortent bien.
@@ -194,7 +193,7 @@ impl Monde {
     pub(crate) fn force(&self, m: Mid) -> i32 {
         let sol: i64 = self.terres(m).iter().map(|&l| self.lieux[l].peuple).sum::<i64>() / 10;
         let chev: i32 = self.membres(m).iter().filter(|&&p| self.adulte(p)).map(|&p| self.personnes[p].traits.armes).sum::<i32>() / 6;
-        sol as i32 + chev + (self.maisons[m].or / 12) as i32
+        sol as i32 + chev + (self.maisons[m].or() / 12) as i32
     }
 
     pub(super) fn voisines(&self, m: Mid, n: Mid) -> bool {
@@ -224,7 +223,7 @@ impl Monde {
 
     fn projet_de_guerre(&mut self, m: Mid, d: Pid) -> bool {
         let t = self.personnes[d].traits;
-        if self.maisons[m].or < 60 { return false; }
+        if self.maisons[m].or() < 60 { return false; }
         let moi = self.force(m) + self.allies(m).iter().map(|&a| self.force(a) / 2).sum::<i32>();
         let mut meilleur: Option<(i32, Mid, Vec<Eid>, String, Enjeu)> = None;
         for n in 0..self.maisons.len() {
@@ -609,7 +608,7 @@ impl Monde {
             return;
         }
         let (v, p, cv, cp) = if score > 0 { (a, d, ca, cd) } else { (d, a, cd, ca) };
-        let tribut = self.payer(Bourse::Maison(p), Bourse::Maison(v), self.maisons[p].or / 2);
+        let tribut = self.payer(Bourse::Maison(p), Bourse::Maison(v), self.maisons[p].or() / 2);
         let mut cedee = None;
         let mut perte = "la défaite".to_string();
         let mut poids = 44;

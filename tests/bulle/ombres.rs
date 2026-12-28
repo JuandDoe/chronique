@@ -21,13 +21,13 @@ fn on_passe_hors_la_loi() {
                     let (h, au_camp) = (b.heure().0, b.route.is_some() && b.plan.batiments.iter().any(|x| x.usage == Usage::Camp));
                     n[5] = n[5].max(b.w.prix_de_sa_tete(moi));
                     n[6] = n[6].max(b.bande.len() as i64);
-                    n[7] = n[7].max(b.w.personnes[moi].cache);
+                    n[7] = n[7].max(b.w.personnes[moi].cache());
                     if c.en_combat() || c.occupe() {}
                     else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
                     else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
                     else if let Some(c) = b.comptoir.clone() {
                         let mots: &[&str] = if b.faim(moi) > 0 { &["chasser", "manger", "vider", "forcer"] } else if t / 60 % 5 == 0 { &["à couvert", "terrés"] } else { &["à couvert", "faire venir", "enterrer ton or", "vider", "forcer la porte", "terrés"] };
-                        let k = mots.iter().find_map(|m| c.choix.iter().position(|k| k.prix <= b.w.personnes[moi].or && !(m == &"enterrer ton or" && k.mots.starts_with("dé")) && k.mots.contains(m)));
+                        let k = mots.iter().find_map(|m| c.choix.iter().position(|k| k.prix <= b.w.personnes[moi].or() && !(m == &"enterrer ton or" && k.mots.starts_with("dé")) && k.mots.contains(m)));
                         if let Some(k) = k { let m = &c.choix[k].mots; n[4] += m.contains("faire venir") as i64; n[8] += m.contains("terrés") as i64; }
                         b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
                     }
@@ -132,7 +132,7 @@ fn on_tue_sans_se_battre() {
             let moi = b.moi;
             if !b.w.vivant(moi) { break; }
             if t % 60 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() && !b.corps_de(moi).unwrap().occupe() {
-                if b.w.personnes[moi].or < 30 { let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 40); }
+                if b.w.personnes[moi].or() < 30 { let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap(); b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 40); }
                 b.w.personnes[moi].traits.ruse = 75;
                 if g % 4 != 1 && b.fioles == 0 { b.fioles = 1; }
                 let nuit = !(5..22).contains(&b.heure().0);
@@ -205,7 +205,7 @@ fn on_passe_en_justice() {
                 // Un seul meurtre, et l'on attend la suite.
                 let c = b.corps_de(moi).unwrap().clone();
                 if let Some(k) = b.comptoir.clone() {
-                    let a = |m: &str| k.choix.iter().position(|x| x.mots.contains(m) && x.prix <= b.w.personnes[moi].or);
+                    let a = |m: &str| k.choix.iter().position(|x| x.mots.contains(m) && x.prix <= b.w.personnes[moi].or());
                     let defense = [a("tout nier"), a("avouer"), a("bourse au juge"), a("dire que c'était").or(a("tout nier")), a("le fer décide").or(a("tout nier"))][(g % 5) as usize];
                     let x = a("comparaître").or(a("être jugé")).or(defense).or(a("son silence")).or(a("faire peur")).or(a("parler pour toi"))
                         .or(if g % 2 == 0 { a("parler au juge pour") } else { a("parler contre") }).or(a("la vie")).or(if b.captif.is_some() { a("évader").or(Some(0)) } else { None });
@@ -350,7 +350,7 @@ fn on_passe_la_seconde_porte() {
             let Some(k) = pret(&w) else { continue };
             let (evt, l, chef) = (w.guildes[k].evt, w.guildes[k].lieu, w.guildes[k].gens[0]);
             let m = w.lieux[l].proprietaire;
-            let riche = (0..w.maisons.len()).filter(|&x| x != m).max_by_key(|&x| w.maisons[x].or).unwrap();
+            let riche = (0..w.maisons.len()).filter(|&x| x != m).max_by_key(|&x| w.maisons[x].or()).unwrap();
             w.payer(Bourse::Maison(riche), Bourse::Maison(m), 90);
             let mut b = Bulle::new(w, l);
             let moi = b.moi;
@@ -443,7 +443,7 @@ fn on_a_paye_pour_nous() {
             if !b.w.vivant(moi) { break; }
             if b.exigence().is_some() {
                 coups += 1;
-                if g % 2 == 0 { let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 30); b.ordonner(Ordre::Payer); noms += b.journal.iter().any(|j| j.1.contains("Tu ne le tiens pas de moi")) as u32; }
+                if g % 2 == 0 { let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap(); b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 30); b.ordonner(Ordre::Payer); noms += b.journal.iter().any(|j| j.1.contains("Tu ne le tiens pas de moi")) as u32; }
                 break;
             }
             b.tic();

@@ -24,7 +24,7 @@ impl Bulle {
         let par = self.corps[i].combat.dernier.filter(|&x| peril == Peril::Coups && self.w.vivant(x));
         let causes: Vec<Eid> = par.and_then(|x| self.querelle(x, moi)).map(|n| self.querelles[n].evt).into_iter().collect();
         // Celui qui nous croit mort se sert.
-        if let Some(x) = par.filter(|&x| self.indice(x).is_some_and(|k| self.debout(k)) && self.w.personnes[x].traits.avidite > 40) { let or = self.w.personnes[moi].or; self.w.payer(Bourse::Personne(moi), Bourse::Personne(x), or); }
+        if let Some(x) = par.filter(|&x| self.indice(x).is_some_and(|k| self.debout(k)) && self.w.personnes[x].traits.avidite > 40) { let or = self.w.personnes[moi].or(); self.w.payer(Bourse::Personne(moi), Bourse::Personne(x), or); }
         let membre = self.ce_qu_on_y_laisse(i, peril);
         for (k, c) in self.corps.iter_mut().enumerate() { if k != i && c.combat.contre == Some(moi) { (c.combat.contre, c.combat.acharne) = (None, false); c.chemin.clear(); } }
         for b in &mut self.betes { b.oublier(moi); }

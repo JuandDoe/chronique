@@ -107,11 +107,11 @@ fn ouvert(b: &Bulle, d: &mut De, u: Usage) -> Option<Ordre> { porte(b, u).or_els
 /// Ceux qui savent s'y prendre. Rien de ce qu'ils savent n'est caché au joueur.
 fn metier(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
     let (moi, h) = (b.moi, b.heure().0);
-    let (c, or) = (b.corps_de(moi)?, b.w.personnes[moi].or);
+    let (c, or) = (b.corps_de(moi)?, b.w.personnes[moi].or());
     let jour = (6..20).contains(&h);
     // On vide les poches de ceux qui voulaient les nôtres.
     if vie == Vie::Chasseur && b.route.is_some() {
-        if let Some(k) = b.corps.iter().find(|k| k.qui != moi && b.a_terre(k.qui) && b.w.adulte(k.qui) && b.prime.is_some() && (b.w.personnes[k.qui].or > 0 || k.arme != Arme::Poings)) { return Some(Ordre::Fouiller(k.qui)); }
+        if let Some(k) = b.corps.iter().find(|k| k.qui != moi && b.a_terre(k.qui) && b.w.adulte(k.qui) && b.prime.is_some() && (b.w.personnes[k.qui].or() > 0 || k.arme != Arme::Poings)) { return Some(Ordre::Fouiller(k.qui)); }
     }
     if b.route.is_some() { return b.prime.filter(|p| p.faite.is_some()).and_then(|p| vers(b, p.de)).or_else(|| Some(sortir(b, 0))); }
     if let Some(k) = b.comptoir.as_ref().filter(|k| !k.choix.is_empty()) {
@@ -192,7 +192,7 @@ fn mercenaire(b: &Bulle) -> bool { b.moi.is_multiple_of(2) }
 /// Ceux qui ont déjà fait leur chemin : ils bâtissent, se battent pour d'autres, ou gouvernent.
 fn grande_vie(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
     let (moi, h) = (b.moi, b.heure().0);
-    let (c, or) = (b.corps_de(moi)?, b.w.personnes[moi].or);
+    let (c, or) = (b.corps_de(moi)?, b.w.personnes[moi].or());
     let jour = (6..20).contains(&h);
     let chez = if vie == Vie::Batisseur { b.mon_hameau() } else { b.mon_fief() };
     // Devant la ligne, il crie ; ensuite il laisse faire.
@@ -266,7 +266,7 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De, deja: &BTreeMap<String, u32>) -> Opt
     if c.sante.saigne > 0 { return Some(Ordre::Panser(moi)); }
     if matches!(vie, Vie::Chasseur | Vie::Marchand | Vie::Cambrioleur) { return metier(b, vie, d); }
     if longue(vie) { return grande_vie(b, vie, d); }
-    let (h, or) = (b.heure().0, b.w.personnes[moi].or);
+    let (h, or) = (b.heure().0, b.w.personnes[moi].or());
     if let Some(k) = b.comptoir.as_ref().filter(|k| !k.choix.is_empty()) {
         let trouver = |mots: &[&str]| mots.iter().find_map(|m| k.choix.iter().position(|x| x.prix <= or && x.genre() == *m)).map(Ordre::Choisir);
         let vital = trouver(if b.faim(moi) > 0 { &["Manger", "Aumone"] } else { &[] }).or_else(|| if c.sante.mal_en_point() { trouver(&["Soigner"]) } else { None }).or_else(|| if h >= 20 { trouver(&["Dormir"]) } else { None });
@@ -335,6 +335,14 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De, deja: &BTreeMap<String, u32>) -> Opt
     }
 }
 
+/// De l'or pour quelqu'un, pris aux plus riches : il ne naît pas ici.
+fn donner(w: &mut Monde, p: Pid, mut n: i64) {
+    let mut v: Vec<Bourse> = (0..w.lieux.len()).map(Bourse::Lieu).chain((0..w.maisons.len()).map(Bourse::Maison)).chain(w.vivants.iter().filter(|&&q| q != p).map(|&q| Bourse::Personne(q))).collect();
+    v.sort_by_key(|&b| std::cmp::Reverse(w.solde(b)));
+    for b in v { n -= w.payer(b, Bourse::Personne(p), n); }
+    assert!(n == 0, "tout le royaume n'y suffit pas");
+}
+
 fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
     // Au même mois que le joueur.
     let mut w = Depart::monde(graine, 20 + graine as i32 % 5 * 15);
@@ -347,22 +355,22 @@ fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
     }
     let mut b = Bulle::new(w, ici);
     let (moi, debut) = (b.moi, b.tic);
-    if vie == Vie::Riche { b.w.personnes[moi].or += 300; }
+    if vie == Vie::Riche { donner(&mut b.w, moi, 300); }
     // Un meneur sans personne à mener n'apprend rien : il part avec une bourse et deux voisins.
     if vie == Vie::Meneur || matches!(vie, Vie::Capitaine | Vie::Seigneur) {
-        b.w.personnes[moi].or += match vie { Vie::Seigneur => 300, Vie::Capitaine => 80, _ => 40 };
+        donner(&mut b.w, moi, match vie { Vie::Seigneur => 300, Vie::Capitaine => 80, _ => 40 });
         let siens: Vec<Pid> = b.corps.iter().map(|c| c.qui).filter(|&q| q != moi && (18..50).contains(&b.w.age(q)) && b.w.vie_libre(q) && b.w.personnes[q].conjoint.is_none()).take(if vie == Vie::Meneur { 2 } else { 3 }).collect();
         if vie != Vie::Meneur { for c in b.corps.iter_mut().filter(|c| c.qui == moi || siens.contains(&c.qui)) { c.arme = Arme::Epee; } b.w.personnes[moi].traits.armes = 60; for &q in siens.iter().chain([&moi]) { b.w.personnes[q].manteau = true; } }
         b.bande.extend(siens);
     }
-    if vie == Vie::Batisseur { b.w.personnes[moi].or += 150; b.w.personnes[moi].manteau = true; }
+    if vie == Vie::Batisseur { donner(&mut b.w, moi, 150); b.w.personnes[moi].manteau = true; }
     let mut d = De(graine.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (vie as u64 + 1) << 40 | 1);
     let (mut x, mut a_terre, mut titre) = (Bilan::default(), false, String::new());
-    let (mut bourse, mut dernier) = (b.w.personnes[moi].or, String::new());
+    let (mut bourse, mut dernier) = (b.w.personnes[moi].or(), String::new());
     let (mut promis, mut avant) = (false, 0);
     while b.tic - debut < jours * JOUR {
         let jour = (b.tic - debut) / JOUR;
-        if x.or.len() as u64 <= jour { x.or.push(b.w.personnes[moi].or); x.fortune.push(fortune(&b)); }
+        if x.or.len() as u64 <= jour { x.or.push(b.w.personnes[moi].or()); x.fortune.push(fortune(&b)); }
         if !b.w.vivant(moi) { x.mort = Some((b.tic - debut, b.w.personnes[moi].cause_mort.clone())); break; }
         let t = b.a_terre(moi);
         if promis { x.prime.0 += 1; }
@@ -381,7 +389,7 @@ fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
         if b.tic.is_multiple_of(40) {
             if let Some(c) = &b.comptoir { let n = format!("{}{}{}", c.titre, c.mots, c.choix.len()); if n != titre {
                 x.longueurs.push(c.choix.len());
-                for k in &c.choix { *x.vues.entry(k.genre()).or_default() += 1; if k.prix <= b.w.personnes[moi].or { *x.abordables.entry(k.genre()).or_default() += 1; } }
+                for k in &c.choix { *x.vues.entry(k.genre()).or_default() += 1; if k.prix <= b.w.personnes[moi].or() { *x.abordables.entry(k.genre()).or_default() += 1; } }
                 titre = n;
             } } else { titre.clear(); }
             if let Some(o) = vouloir(&b, vie, &mut d, &x.prises) {
@@ -393,7 +401,7 @@ fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
             }
         }
         b.tic();
-        let or = b.w.personnes[moi].or;
+        let or = b.w.personnes[moi].or();
         if promis { x.prime.1 += or - avant; }
         (promis, avant) = (b.prime.is_some(), or);
         compter(&mut x, &b, &mut bourse, &dernier);
@@ -418,13 +426,13 @@ fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
 fn fortune(b: &Bulle) -> i64 {
     let p = &b.w.personnes[b.moi];
     let arme = b.corps_de(b.moi).map_or(0, |c| match c.arme { Arme::Poings => 0, Arme::Gourdin => 1, Arme::Couteau => 4, Arme::Fourche => 6, Arme::Marteau => 7, Arme::Epee => 22 });
-    p.or + p.cache + arme + 15 * b.commerce.mule as i64 + b.commerce.cargaison.iter().map(|(&d, n)| n * b.cours(b.lieu, d)).sum::<i64>() + b.foyer.map_or(0, |f| 20 + 15 * f.terres)
+    p.or() + p.cache() + arme + 15 * b.commerce.mule as i64 + b.commerce.cargaison.iter().map(|(&d, n)| n * b.cours(b.lieu, d)).sum::<i64>() + b.foyer.map_or(0, |f| 20 + 15 * f.terres)
 }
 
 /// La bourse a bougé : à cause de quoi ? L'or enterré reste à nous.
 fn compter(x: &mut Bilan, b: &Bulle, bourse: &mut i64, dernier: &str) {
     let p = &b.w.personnes[b.moi];
-    let n = p.or + p.cache - *bourse;
+    let n = p.or() + p.cache() - *bourse;
     if n == 0 { return; }
     *bourse += n;
     let dit = b.journal.last().map_or("", |l| l.1.as_str());

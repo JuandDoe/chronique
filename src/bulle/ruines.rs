@@ -117,7 +117,7 @@ impl Bulle {
         } else if let Some(r) = w.relique_de(moi, Chose::Lame) {
             let nom = w.nom_de_relique(r);
             if w.ayant_droit(r) == Some(q) { v.push((format!("lui rendre {nom}"), 0, Offre::Marchander(q))); }
-            else if w.personnes[q].maison.is_some_and(|m| w.decideur(m) == Some(q) && w.maisons[m].or >= OCCASION) { v.push((format!("lui vendre {nom}, pour {}", pieces(OCCASION)), 0, Offre::Marchander(q))); }
+            else if w.personnes[q].maison.is_some_and(|m| w.decideur(m) == Some(q) && w.maisons[m].or() >= OCCASION) { v.push((format!("lui vendre {nom}, pour {}", pieces(OCCASION)), 0, Offre::Marchander(q))); }
         } else if w.personnes[q].metier == Metier::Artisan && w.savoir(q, Savoir::Forge) >= MAITRE && w.opinion(q, moi) >= 0 {
             v.push(("lui commander une épée qui n'ait pas sa pareille".into(), COMMANDE, Offre::Commander(q)));
         }

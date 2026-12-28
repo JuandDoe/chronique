@@ -75,7 +75,7 @@ impl Bulle {
                 let l = self.lieu;
                 if self.la_galerie_tombe(5) { return; }
                 if self.alea.pct(30) { self.w.personnes[moi].traits.armes = (self.w.personnes[moi].traits.armes + 1).min(100); }
-                if self.w.lieux[l].or >= 4 && self.alea.pct(26) {
+                if self.w.lieux[l].or() >= 4 && self.alea.pct(26) {
                     return self.proposer("Quelque chose brille".into(), "Gros comme un ongle, sous ta semelle. Le garde bâille.".into(), vec![("le garder dans ta botte".into(), 0, Offre::Botte(true)), ("le rendre au garde".into(), 0, Offre::Botte(false))]);
                 }
                 let t = *self.alea.choix(&["Douze paniers. On t'en compte onze.", "La pioche, le panier, l'échelle. Tu ne sens plus tes paumes.", "Quelqu'un chante, plus bas. Tu tapes en mesure.", "Tu rêves debout. Un coup de bâton te réveille."]);
@@ -98,7 +98,7 @@ impl Bulle {
                     return self.noter("Tu boites un peu en remontant. Quatre pièces d'or, à peu près, sous le talon.".into());
                 }
                 if let Some(k) = &mut self.captif { k.mois += 3; }
-                let or = self.w.personnes[moi].or;
+                let or = self.w.personnes[moi].or();
                 self.w.payer(Bourse::Personne(moi), Bourse::Lieu(l), or);
                 if let Some(i) = self.indice(moi) { self.corps[i].sante.meurtrir(14); self.corps[i].touche = self.tic; }
                 self.noter("« Enlève tes bottes. » Il savait. Des coups, trois mois de plus, et tout ce que tu avais de côté.".into());

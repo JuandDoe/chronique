@@ -95,12 +95,12 @@ impl Monde {
         if !self.disponible(chef) || !self.alea.pct(12) { return; }
         if let Some(r) = self.relique_de(chef, Chose::Lame).filter(|&r| self.reliques[r].du.is_some()) {
             // Elle repart loin, chez quelqu'un qui ne pose pas de question.
-            let v: Vec<Pid> = self.vivants.iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].lieu != l && self.personnes[p].or >= 50 && self.relique_de(p, Chose::Lame).is_none() && self.reliques[r].du != Some(p)).collect();
+            let v: Vec<Pid> = self.vivants.iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].lieu != l && self.personnes[p].or() >= 50 && self.relique_de(p, Chose::Lame).is_none() && self.reliques[r].du != Some(p)).collect();
             if let Some(p) = self.tirer(&v) { let ici = self.personnes[p].lieu; self.acheter_la_lame(p, chef, r, ici, Bourse::Personne(p)); }
             return;
         }
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| p != chef && self.disponible(p) && self.personnes[p].traits.honneur < 50 && self.relique_de(p, Chose::Lame).is_some_and(|r| self.reliques[r].du.is_some_and(|d| d != p))).collect();
-        if self.personnes[chef].or >= RECEL && self.relique_de(chef, Chose::Lame).is_none() { if let Some(p) = self.tirer(&v) { let r = self.relique_de(p, Chose::Lame).unwrap(); self.receler(p, chef, r, l); } }
+        if self.personnes[chef].or() >= RECEL && self.relique_de(chef, Chose::Lame).is_none() { if let Some(p) = self.tirer(&v) { let r = self.relique_de(p, Chose::Lame).unwrap(); self.receler(p, chef, r, l); } }
     }
 
     /// p pose sur le comptoir une lame que quelqu'un cherche.
@@ -124,14 +124,14 @@ impl Monde {
         let mut v: Vec<(Pid, Pid)> = vec![];
         for &a in self.par_lieu[l].iter().chain(self.lieux[l].voisins.iter().flat_map(|&x| &self.par_lieu[x])) {
             let q = &self.personnes[a];
-            if !self.disponible(a) || g.gens.contains(&a) || q.or < 16 || q.traits.honneur > 58 || q.metier == Metier::Pretre { continue; }
+            if !self.disponible(a) || g.gens.contains(&a) || q.or() < 16 || q.traits.honneur > 58 || q.metier == Metier::Pretre { continue; }
             let pire = q.souvenirs.iter().map(|s| s.cible).filter(|&b| self.vivant(b)
                 && self.adulte(b) && !self.a_l_ecart(b) && !self.suite.contains(&b) && !g.gens.contains(&b) && self.proche(a, b) < 2 && self.opinion(a, b) < -40 && !g.commandes.iter().any(|c| c.cible == b)).min_by_key(|&b| (self.opinion(a, b), b));
             if let Some(b) = pire { v.push((a, b)); }
         }
         if v.is_empty() { return; }
         let (a, b) = *self.alea.choix(&v);
-        let quoi = if self.joue(b) || self.personnes[b].or < 5 || self.alea.pct(50) { Besogne::Raclee } else { Besogne::Bourse };
+        let quoi = if self.joue(b) || self.personnes[b].or() < 5 || self.alea.pct(50) { Besogne::Raclee } else { Besogne::Bourse };
         self.commander_a_la_guilde(evt, a, b, quoi);
     }
 
@@ -164,7 +164,7 @@ impl Monde {
         let (q, l) = (c.cible, self.personnes[c.cible].lieu);
         match c.quoi {
             Besogne::Bourse => {
-                let n = self.personnes[q].or;
+                let n = self.personnes[q].or();
                 let vu = !self.alea.pct((55 + self.personnes[p].traits.ruse / 4 + self.savoir(p, Savoir::Discretion) / 3).min(92));
                 if !vu { self.payer(Bourse::Personne(q), Bourse::Personne(p), n); }
                 let e = self.voler(p, l, "dans une maison", &[q], vu);
@@ -211,8 +211,8 @@ impl Monde {
         let pris = g.gens.iter().copied().find(|&p| self.captif(p).is_some_and(|k| !k.brigands && !k.mine));
         if pris.is_none() && (self.date < g.quand || libres.len() < 3) { return; }
         let quoi = if let Some(p) = pris.filter(|_| self.alea.pct(35)) { Projete::Ami(p) }
-            else if self.date.rem_euclid(12) == 10 && self.maisons[m].or >= 30 && self.lieux[g.lieu].fief().is_none() && self.alea.pct(30) { Projete::Convoi }
-            else if self.maisons[m].or >= 45 && self.alea.pct(3) { Projete::Coffre } else { return };
+            else if self.date.rem_euclid(12) == 10 && self.maisons[m].or() >= 30 && self.lieux[g.lieu].fief().is_none() && self.alea.pct(30) { Projete::Convoi }
+            else if self.maisons[m].or() >= 45 && self.alea.pct(3) { Projete::Coffre } else { return };
         let l = match quoi { Projete::Ami(p) => self.captif(p).unwrap().lieu, Projete::Convoi => g.lieu, Projete::Coffre => siege };
         self.projeter(evt, quoi, l, libres[0]);
     }
@@ -301,7 +301,7 @@ impl Monde {
         let Some(c) = self.guilde(evt).and_then(|g| g.coup) else { return (evt, 0) };
         let (a, m) = (gens[0], self.lieux[c.lieu].proprietaire);
         if !ok { let e = self.rater_la_nuit(evt, gens); if self.alea.pct(40) && !self.joue(a) { self.arreter(a, m, Some(e)); } return (e, 0); }
-        let n = self.payer(Bourse::Maison(m), Bourse::Personne(a), (self.maisons[m].or / 3).min(60));
+        let n = self.payer(Bourse::Maison(m), Bourse::Personne(a), (self.maisons[m].or() / 3).min(60));
         let t = self.dire("guilde_coffre", Scene { a: Some(a), l: Some(c.lieu), mots: &[("n", or(n))], ..Default::default() });
         let acteurs: Vec<(Role, Pid)> = gens.iter().map(|&p| (Role::Acteur, p)).collect();
         let e = self.evt(Genre::Guilde, c.lieu, 36, format!("Le coffre {} est vide", dl(c.lieu)), t, &acteurs, &[c.evt]);
@@ -364,7 +364,7 @@ impl Monde {
             if let Some(&p) = gens.iter().find(|&&p| !self.joue(p) && !self.suite.contains(&p)).filter(|_| self.alea.pct(55)) { self.arreter(p, m, Some(e)); }
             return 0;
         }
-        let n = self.payer(Bourse::Maison(m), Bourse::Personne(gens[0]), (self.maisons[m].or / 3).min(50));
+        let n = self.payer(Bourse::Maison(m), Bourse::Personne(gens[0]), (self.maisons[m].or() / 3).min(50));
         let t = self.dire("guilde_convoi_pris", Scene { a: Some(gens[0]), l: Some(l), mots: &[("n", or(n))], ..Default::default() });
         self.evts[e].texte.push_str(&format!(" {t}"));
         self.partager(&gens, n);

@@ -27,7 +27,7 @@ fn vu(graine: u64) -> &'static Monde {
 fn verifier(w: &Monde) {
     let g = w.cfg.graine;
     assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : de l'or est apparu ou a disparu");
-    assert!(w.personnes.iter().all(|p| p.or >= 0) && w.maisons.iter().all(|m| m.or >= 0) && w.lieux.iter().all(|l| l.or >= 0 && l.peuple > 0));
+    assert!(w.personnes.iter().all(|p| p.or() >= 0) && w.maisons.iter().all(|m| m.or() >= 0) && w.lieux.iter().all(|l| l.or() >= 0 && l.peuple > 0));
     for (i, e) in w.evts.iter().enumerate() {
         for &c in &e.causes {
             assert!(c < i && w.evts[c].date <= e.date, "graine {g} : la cause {c} suit son effet {i}");

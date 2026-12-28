@@ -22,7 +22,7 @@ impl Bulle {
         if let Some(g) = guerre {
             v.push(("partir te battre, à la tête des tiens".into(), 0, Offre::Combattre));
             if g.attaque[0] == m || g.defense[0] == m { v.push(("envoyer un drap blanc".into(), 0, Offre::Treve)); }
-            if q.or >= 45 && !w.contrats.iter().any(|c| c.pour == m) { v.push(("chercher des lames à louer".into(), 0, Offre::Lames)); }
+            if q.or() >= 45 && !w.contrats.iter().any(|c| c.pour == m) { v.push(("chercher des lames à louer".into(), 0, Offre::Lames)); }
         } else if !w.guerres_possibles(m).is_empty() { v.push(("déclarer une guerre".into(), 0, Offre::Declarer(None))); }
         if let Some(a) = w.audiences.iter().find(|a| w.vivant(a.accuse) && w.juge_de(a) == Some(moi)) { v.push((format!("juger {}, qu'on accuse {}", w.nom(a.accuse), a.pourquoi), 0, Offre::Juger(a.accuse))); }
         v.push(("ouvrir le coffre".into(), 0, Offre::Tresor(None)));
@@ -35,7 +35,7 @@ impl Bulle {
         if self.demarche != Some(w.date) { if let Some(x) = self.a_marier(m) { v.push((format!("chercher un parti pour {}", w.personnes[x].prenom), 0, Offre::Marier(x))); } }
         let t = w.terres(m);
         let humeur = t.iter().map(|&l| w.lieux[l].colere).max().unwrap_or(0);
-        let mut mots = format!("Maison {}, {}. {}, {} dans le coffre. Tu prends {taux} pièces sur cent. {}", w.nom_maison(m), q.blason.dit(), match t.len() { 1 => "Un seul village".into(), n => format!("{n} villages") }, pieces(q.or),
+        let mut mots = format!("Maison {}, {}. {}, {} dans le coffre. Tu prends {taux} pièces sur cent. {}", w.nom_maison(m), q.blason.dit(), match t.len() { 1 => "Un seul village".into(), n => format!("{n} villages") }, pieces(q.or()),
             match humeur { ..=20 => "On te salue bas.", 21..=60 => "On te salue.", _ => "Quelque part, on aiguise des faux." });
         if let Some(g) = guerre { mots += &format!(" C'est la {}.", g.nom); }
         (mots, v)
@@ -82,12 +82,12 @@ impl Bulle {
         let moi = self.moi;
         match o {
             Offre::Peindre => {
-                if self.w.personnes[moi].or < FONDER { return self.noter(format!("Un coffre vide, cela s'entend. Il faut {FONDER} pièces.")); }
+                if self.w.personnes[moi].or() < FONDER { return self.noter(format!("Un coffre vide, cela s'entend. Il faut {FONDER} pièces.")); }
                 let v = self.w.blasons_libres(self.w.maisons.len()).into_iter().enumerate().map(|(k, (b, d))| (format!("{} : « {d} »", b.dit()), 0, Offre::Clouer(k))).collect();
                 return self.proposer("Le peintre attend".into(), "Après cela, la maison à qui tu dois ce village ne sera plus ta maison. Elle le prendra mal.".into(), v);
             }
             Offre::Clouer(k) => {
-                let Some(l) = self.w.peut_fonder(moi).filter(|&l| l == self.lieu && self.w.personnes[moi].or >= FONDER) else { return };
+                let Some(l) = self.w.peut_fonder(moi).filter(|&l| l == self.lieu && self.w.personnes[moi].or() >= FONDER) else { return };
                 let Some(&(b, d)) = self.w.blasons_libres(self.w.maisons.len()).get(k) else { return };
                 let m = self.w.fonder_sa_maison(moi, l, b, d);
                 self.serment = None;
@@ -118,7 +118,7 @@ impl Bulle {
         if self.au_siege() != Some(m) { return; }
         match o {
             Offre::Tresor(None) => {
-                let (c, or) = (self.w.maisons[m].or, self.w.personnes[moi].or);
+                let (c, or) = (self.w.maisons[m].or(), self.w.personnes[moi].or());
                 let v = [(20, c), (100, c), (-20, or), (-100, or)].into_iter().filter(|x| x.1 >= x.0.max(-x.0)).map(|(n, _)| (if n > 0 { format!("prendre {n} pièces") } else { format!("verser {} pièces", -n) }, 0, Offre::Tresor(Some(n)))).collect();
                 self.proposer("Le coffre".into(), format!("{} dedans, {} sur toi. Ce coffre paie tes guerres, tes hommes et ton toit.", majuscule(&pieces(c)), pieces(or)), v);
             }

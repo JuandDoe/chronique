@@ -250,7 +250,7 @@ impl Bulle {
                 self.corps[i].pause = 0;
                 self.egare = None;
                 let l = self.w.personnes[q].lieu;
-                let somme = self.w.personnes[q].or.min(6);
+                let somme = self.w.personnes[q].or().min(6);
                 self.promettre_d_escorter(Escorte { qui: q, de: l, vers: l, somme });
                 self.parole = Some((q, format!("« J'ai compté trois fois le même arbre. Chez moi, c'est {}. Je te suis. »", self.w.lieux[l].nom), self.tic));
             }

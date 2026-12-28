@@ -50,7 +50,7 @@ impl Monde {
     /// Une fois l'an, les chefs cherchent un parti pour leurs héritiers.
     pub(super) fn projets_de_fiancailles(&mut self) {
         for m in 0..self.maisons.len() {
-            if !self.active(m) || self.maisons[m].or < 20 { continue; }
+            if !self.active(m) || self.maisons[m].or() < 20 { continue; }
             let Some(d) = self.decideur(m).filter(|&d| self.adulte(d)) else { continue };
             if !self.alea.pct(8) { continue; }
             let Some(x) = self.enfant_a_promettre(m) else { continue };
@@ -78,7 +78,7 @@ impl Monde {
         // Ses enfants, le joueur les mariera lui-même.
         if self.joue(d) || self.joue(dn) { return; }
         let l = self.maisons[n].siege;
-        let or = (self.maisons[m].or / 4).clamp(5, 60);
+        let or = (self.maisons[m].or() / 4).clamp(5, 60);
         let dot = self.payer(Bourse::Maison(m), Bourse::Maison(n), or);
         let jure = self.pacte(m, n).is_none() && [m, n].iter().all(|&y| self.pactes.iter().filter(|p| !p.rompu && (p.a == y || p.b == y)).count() < 2);
         let ages = |w: &Monde, y: Pid| { let a = w.age(y); format!("{a} an{}", if a > 1 { "s" } else { "" }) };
@@ -196,7 +196,7 @@ impl Monde {
             let s = Scene { a: Some(db), b: Some(da), mots: &[("n", p.dot.to_string())], ..Default::default() };
             let cle = if fautif == Some(p.ma) { "dot_perdue" } else {
                 let honnete = self.personnes[db].traits.honneur + self.opinion(db, da) / 3 + self.alea.i32(-20, 20) > 42;
-                rend = honnete && self.maisons[p.mb].or >= p.dot;
+                rend = honnete && self.maisons[p.mb].or() >= p.dot;
                 if !rend { garde = Some((da, db)); }
                 if rend { "dot_rendue" } else { "dot_gardee" }
             };

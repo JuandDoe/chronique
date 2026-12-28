@@ -84,10 +84,8 @@ impl Monde {
         let (x, y, proprietaire) = ((a.x + b.x) / 2, (a.y + b.y) / 2, a.proprietaire);
         let l = self.lieux.len();
         self.par_lieu.push(vec![]);
-        self.lieux.push(Lieu {
-            nom, terrain, x, y, voisins: vec![de, vers], proprietaire, fertilite, fertilite_base: fertilite, peuple: 1, grenier: 6, gibier: 40, or: 0,
-            mine: false, colere: 0, malheur: None, neige: None, matiere: Remise::neuve(1), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None, visage: Visage::default(),
-        });
+        self.lieux.push(Lieu::neuf(nom, terrain, (x, y), fertilite, 1, 6));
+        (self.lieux[l].voisins, self.lieux[l].proprietaire) = (vec![de, vers], proprietaire);
         let t = self.dire("hameau_fonde", Scene { a: Some(p), l: Some(l), mots: &[("m", tm(proprietaire))], ..Default::default() });
         let causes: Vec<Eid> = self.dernier_evt(p, Genre::Fondation).into_iter().collect();
         let fondation = self.evt(Genre::Fondation, l, 40, format!("{} fonde {}", tp(p), tl(l)), t, &[(Role::Acteur, p)], &causes);
@@ -128,7 +126,7 @@ impl Monde {
     /// Le hameau et l'or enterré passent à celui qui reprend une vie.
     pub(crate) fn transmettre(&mut self, de: Pid, a: Pid) {
         for l in &mut self.lieux { if let Some(t) = l.tenure.as_mut().filter(|t| t.maitre == de) { t.maitre = a; } }
-        let n = self.personnes[de].cache;
+        let n = self.personnes[de].cache();
         self.payer(Bourse::Cache(de), Bourse::Cache(a), n);
         for e in [Betail::Cheval, Betail::Chien] { if self.bete_de(a, e).is_none() { if let Some(k) = self.bete_de(de, e) { self.animaux[k].maitre = Some(a); } } }
     }
@@ -174,8 +172,8 @@ impl Monde {
             let jure = v.iter().copied().find(|&p| self.a_jure(p, Envie::Hameau));
             let (Some(p), Some(vers)) = (jure.or_else(|| self.tirer(&v)), self.tirer(&routes)) else { continue };
             // Ses économies d'abord ; le seigneur avance le reste, car un hameau de plus, c'est un impôt de plus.
-            let (m, sien) = (self.lieux[l].proprietaire, self.personnes[p].or.min(FONDER));
-            if self.maisons[m].or < FONDER - sien { continue; }
+            let (m, sien) = (self.lieux[l].proprietaire, self.personnes[p].or().min(FONDER));
+            if self.maisons[m].or() < FONDER - sien { continue; }
             self.payer(Bourse::Personne(p), Bourse::Lieu(l), sien);
             self.payer(Bourse::Maison(m), Bourse::Lieu(l), FONDER - sien);
             let t = |x: Lid| self.lieux[x].terrain;
@@ -203,9 +201,9 @@ impl Monde {
             let voulu = if h.compte(Edifice::Champ) == 0 || h.compte(Edifice::Champ) * 2 < self.bras(l) { Some(Edifice::Champ) } else if self.lits_libres(l) < 2 && h.compte(Edifice::Maison) < maisons { Some(Edifice::Maison) } else { manque };
             // Ce qui manque à la caisse, le maître le met de sa poche, s'il l'a.
             if let Some(e) = voulu {
-                let manque = e.prix() + 3 - self.lieux[l].or;
-                if manque > 0 && self.personnes[p].or >= manque + 5 { self.payer(Bourse::Personne(p), Bourse::Lieu(l), manque); }
-                if self.lieux[l].or >= e.prix() + 3 {
+                let manque = e.prix() + 3 - self.lieux[l].or();
+                if manque > 0 && self.personnes[p].or() >= manque + 5 { self.payer(Bourse::Personne(p), Bourse::Lieu(l), manque); }
+                if self.lieux[l].or() >= e.prix() + 3 {
                     let vu = Plan::hameau(self, l, false);
                     let n = self.alea.i32(0, 7);
                     let zone = [12, 20, 28].into_iter().flat_map(|r| (0..8).map(move |k| (r, (k + n) % 8))).find_map(|(r, k)| {
@@ -223,7 +221,7 @@ impl Monde {
         let mur = h.compte(Edifice::Palissade) > 0;
         let x = self.ten(l);
         let (gardes, insoumis, menace, libre) = (x.gardes.len(), x.insoumis.is_some(), x.menace.is_some(), x.repousses >= 2);
-        if gardes < 1 + self.par_lieu[l].len() / 6 && self.lieux[l].or > 12 && self.alea.pct(if insoumis { 40 } else { 8 }) {
+        if gardes < 1 + self.par_lieu[l].len() / 6 && self.lieux[l].or() > 12 && self.alea.pct(if insoumis { 40 } else { 8 }) {
             self.poster_un_garde(l, p);
         }
         if libre { return; }
@@ -232,11 +230,11 @@ impl Monde {
         if !insoumis && gardes >= 1 && mur && t.courage > 52 {
             let humeur = t.courage / 4 + t.ambition / 5 + self.lieux[l].colere / 4 - d.map_or(0, |d| self.opinion(p, d)) / 2;
             if humeur > 28 && self.alea.sur10k(20 * (humeur - 28).min(25)) { self.refuser_l_impot(l); }
-        } else if menace && t.courage < 68 && self.lieux[l].or >= 25 && self.alea.pct(30) {
+        } else if menace && t.courage < 68 && self.lieux[l].or() >= 25 && self.alea.pct(30) {
             self.payer(Bourse::Lieu(l), Bourse::Maison(self.lieux[l].proprietaire), 25);
             self.se_soumettre(l);
         }
-        if self.date.rem_euclid(12) == 8 { let n = (self.lieux[l].or - CAISSE - 2 * self.lieux[l].peuple) / 3; self.payer(Bourse::Lieu(l), Bourse::Personne(p), n); }
+        if self.date.rem_euclid(12) == 8 { let n = (self.lieux[l].or() - CAISSE - 2 * self.lieux[l].peuple) / 3; self.payer(Bourse::Lieu(l), Bourse::Personne(p), n); }
     }
 
     /// Le maître est mort, ou parti. Un des siens reprend la clé, sinon quelqu'un d'ici.
@@ -269,7 +267,7 @@ impl Monde {
         let (garde, taverne) = (x.peuple * if h.compte(Edifice::Grenier) > 0 { 3 } else { 2 }, h.compte(Edifice::Taverne) as i64);
         let gardes = self.ten(l).gardes.clone();
         let ateliers = if self.par_lieu[l].iter().any(|&p| self.personnes[p].metier == Metier::Artisan) { h.compte(Edifice::Forge) + h.compte(Edifice::Atelier) } else { 0 } as i64;
-        let riche = if self.lieux[a].or >= self.lieux[b].or { a } else { b };
+        let riche = if self.lieux[a].or() >= self.lieux[b].or() { a } else { b };
         let n = self.payer(Bourse::Lieu(riche), Bourse::Lieu(l), self.lieux[l].grenier - garde);
         self.lieux[l].grenier -= n;
         self.lieux[riche].grenier += n;
@@ -310,7 +308,7 @@ impl Monde {
         let assez = |l: Lid| self.joue(maitre) || self.par_lieu[l].len() >= DEPEUPLE;
         let v: Vec<Pid> = [a, b].into_iter().filter(|&l| assez(l)).flat_map(|l| &self.par_lieu[l]).copied().filter(|&p| {
             let q = &self.personnes[p];
-            (18..55).contains(&self.age(p)) && q.or < 8 && q.metier != Metier::Chevalier && self.disponible(p) && self.opinion(p, maitre) > MEFIANCE && self.promis(p).is_none()
+            (18..55).contains(&self.age(p)) && q.or() < 8 && q.metier != Metier::Chevalier && self.disponible(p) && self.opinion(p, maitre) > MEFIANCE && self.promis(p).is_none()
                 && { let m = self.maisonnee(p); m.len() <= libres && m.iter().all(|&x| self.personnes[x].maison.is_none() && !self.joue(x) && !self.suite.contains(&x) && !self.a_l_ecart(x)) }
         }).collect();
         if !v.is_empty() { let q = *self.alea.choix(&v); self.accueillir(q, l); }
@@ -333,8 +331,8 @@ impl Monde {
     fn piller_le_hameau(&mut self, l: Lid) {
         let x = &self.lieux[l];
         let h = x.hameau.as_ref().unwrap();
-        if h.compte(Edifice::Palissade) > 0 || self.ten(l).gardes.len() >= 2 || x.or < 20 || self.par_lieu[l].is_empty() { return; }
-        let ((a, b), e, or) = (h.entre, h.fondation, x.or / 3);
+        if h.compte(Edifice::Palissade) > 0 || self.ten(l).gardes.len() >= 2 || x.or() < 20 || self.par_lieu[l].is_empty() { return; }
+        let ((a, b), e, or) = (h.entre, h.fondation, x.or() / 3);
         let mut v: Vec<Pid> = self.par_lieu[a].iter().chain(&self.par_lieu[b]).copied().filter(|&p| self.disponible(p) && self.age(p) < 50 && self.personnes[p].maison.is_none() && self.personnes[p].metier != Metier::Pretre && self.personnes[p].traits.honneur < 48).collect();
         v.sort_by_key(|&p| (self.personnes[p].traits.honneur, p));
         v.truncate(4);

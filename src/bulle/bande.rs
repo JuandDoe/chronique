@@ -34,7 +34,7 @@ impl Bulle {
             // Quitter un foyer se paie plus cher.
             if part { 0 } else { (6 + x.traits.armes as i64 / 6) * if x.conjoint.is_some() { 2 } else { 1 } }
         };
-        if w.personnes[moi].or < prix { return format!("« Pour {prix} pièces d'or, je te suis. Reviens quand tu les auras. »"); }
+        if w.personnes[moi].or() < prix { return format!("« Pour {prix} pièces d'or, je te suis. Reviens quand tu les auras. »"); }
         self.w.payer(Bourse::Personne(moi), Bourse::Personne(q), prix);
         self.w.accompagner(q, moi, self.lieu);
         self.bande.push(q);
@@ -297,14 +297,14 @@ impl Bulle {
                     && self.w.adulte(p)
                     && self.w.age(p) < 65
                     && self.w.personnes[p].maison.is_none()
-                    && self.w.personnes[p].or >= 6
+                    && self.w.personnes[p].or() >= 6
                     && !self.guide(p)
                     && !self.en_visite(p)
                     && self.w.opinion(p, self.moi) > -20
                     && self.indice(p).is_some_and(|i| self.tranquille(i) && !self.corps[i].sante.mal_en_point())
             })
-            .max_by_key(|&p| (self.w.personnes[p].or, p))?;
-        Some(Escorte { qui: q, de: self.lieu, vers, somme: (self.w.personnes[q].or / 2).min(12) })
+            .max_by_key(|&p| (self.w.personnes[p].or(), p))?;
+        Some(Escorte { qui: q, de: self.lieu, vers, somme: (self.w.personnes[q].or() / 2).min(12) })
     }
 
     pub(super) fn promettre_d_escorter(&mut self, x: Escorte) {

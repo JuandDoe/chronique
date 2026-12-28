@@ -9,8 +9,8 @@ impl Monde {
     /// Ce que q pourrait envoyer, et à qui : au village d'à côté, chez les siens d'abord, sinon chez qui a de quoi payer.
     pub(crate) fn destinataire(&self, q: Pid) -> Option<Pid> {
         let x = &self.personnes[q];
-        if !self.adulte(q) || x.maison.is_some() || x.or < 6 { return None; }
-        self.lieux[x.lieu].voisins.iter().flat_map(|&v| self.par_lieu[v].iter().copied()).filter(|&y| self.disponible(y) && self.personnes[y].maison.is_none() && self.personnes[y].or >= 5 && self.opinion(q, y) >= 0).max_by_key(|&y| (self.proche(q, y), self.personnes[y].or.min(20), y))
+        if !self.adulte(q) || x.maison.is_some() || x.or() < 6 { return None; }
+        self.lieux[x.lieu].voisins.iter().flat_map(|&v| self.par_lieu[v].iter().copied()).filter(|&y| self.disponible(y) && self.personnes[y].maison.is_none() && self.personnes[y].or() >= 5 && self.opinion(q, y) >= 0).max_by_key(|&y| (self.proche(q, y), self.personnes[y].or().min(20), y))
     }
 
     /// Le paquet de q est arrivé chez y. Rend ce que y a payé.
@@ -94,7 +94,7 @@ impl Monde {
         for l in 0..self.lieux.len() {
             if self.lieux[l].hameau.is_some() { continue; }
             if self.alea.sur10k(55) {
-                let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 55 && self.personnes[p].maison.is_none() && self.personnes[p].or < 8 && !matches!(self.personnes[p].metier, Metier::Pretre | Metier::Chevalier)).collect();
+                let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 55 && self.personnes[p].maison.is_none() && self.personnes[p].or() < 8 && !matches!(self.personnes[p].metier, Metier::Pretre | Metier::Chevalier)).collect();
                 if let Some(p) = self.tirer(&v) { self.porter_pour_un_autre(p, l); }
             }
             if self.alea.sur10k(40) {

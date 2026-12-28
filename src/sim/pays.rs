@@ -150,7 +150,7 @@ impl Monde {
             // On ne met pas de murs autour de rien, ni sans raison.
             let hameau = self.lieux[l].hameau.is_some();
             let bourg = self.lieux[l].visage.bourg.is_some();
-            if hameau && !bourg || self.lieux[l].or < PIERRE * 2 { return; }
+            if hameau && !bourg || self.lieux[l].or() < PIERRE * 2 { return; }
             let peur = self.mauvais_souvenir(l);
             if self.alea.pct(match (peur.is_some(), bourg) { (true, true) => 12, (true, false) => 1, (false, true) => 3, _ => 0 }) { self.commencer_les_murs(l, None, peur); }
             return;
@@ -165,7 +165,7 @@ impl Monde {
             }
             return;
         }
-        if self.siege_devant(l).is_some() || self.a_faim(l) || self.lieux[l].or < PIERRE { return; }
+        if self.siege_devant(l).is_some() || self.a_faim(l) || self.lieux[l].or() < PIERRE { return; }
         self.payer_les_macons(l, PIERRE);
         let pans = m.pans + 1;
         let mut evt = m.evt;
@@ -189,7 +189,7 @@ impl Monde {
 
     /// Après une crue, certains ne veulent plus de planches.
     fn jeter_un_pont(&mut self, l: Lid) {
-        if self.port(l).is_none() || self.lieux[l].visage.pont.is_some() || self.lieux[l].or < Travaux::Ponter.prix() { return; }
+        if self.port(l).is_none() || self.lieux[l].visage.pont.is_some() || self.lieux[l].or() < Travaux::Ponter.prix() { return; }
         let crue = self.lieux[l].evts.iter().rev().take_while(|&&e| self.date - self.evts[e].date < 72).copied().find(|&e| self.evts[e].genre == Genre::Fleuve && self.evts[e].poids >= 20);
         if crue.is_some() && self.alea.pct(12) { self.payer_les_macons(l, Travaux::Ponter.prix()); self.finir_le_pont(l, None, crue); }
     }

@@ -235,7 +235,7 @@ impl Monde {
         let w = &mut self.guerres[s.guerre];
         w.score = if w.attaque.contains(&s.par) { w.score.max(0) + 2 } else { w.score.min(0) - 2 };
         w.batailles.push(e);
-        let or = self.maisons[s.contre].or;
+        let or = self.maisons[s.contre].or();
         let n = self.payer(Bourse::Maison(s.contre), Bourse::Maison(s.par), or * if force { 60 } else { 35 } / 100);
         if n > 0 { let t = self.dire("siege_coffre", Scene { l: Some(s.lieu), mots: &[("n", mercenaires::or(n))], ..Default::default() }); self.evts[e].texte.push_str(&format!(" {t}")); }
         let l = &mut self.lieux[s.lieu];

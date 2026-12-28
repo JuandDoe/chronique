@@ -13,7 +13,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 ## Règles à ne pas casser
 
 1. **Même graine, même monde.** Tout hasard passe par `alea` (l'histoire) ou `verbe` (les tournures). L'ordre d'une `HashMap` ne doit jamais influencer un résultat.
-2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`.
+2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`. Les champs sont privés : on lit par `or()` et `cache()`. Après avoir touché à `payer()`, relancer sa preuve ([src/wiki/or.md](src/wiki/or.md)).
 3. **Un mort n'agit pas**, et une cause précède toujours son effet. Chaque événement cite ses causes : c'est le cœur du projet.
 4. **Index justes** : déplacer par `placer()`, changer de maison par `affilier()`.
 5. **Mariages, amours et liaisons à partir de 18 ans.** Dans la bulle, personne ne frappe un enfant.
@@ -29,6 +29,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | Fichier | Rôle |
 |---|---|
 | `src/modele.rs` | les données, `opinion()`, `payer()`, les index |
+| `src/modele/preuves.rs` | la preuve de `payer()`, vérifiée par Kani |
 | `src/sim/mod.rs` | la boucle : `avancer()`, `mois()`, `evt()`, `dire()` |
 | `src/sim/genese.rs` | la création du monde |
 | `src/sim/vie.rs` | naissances, mariages, amours, successions |

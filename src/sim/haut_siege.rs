@@ -10,7 +10,7 @@ impl Monde {
         let vacante = self.senechal.is_none_or(|(s, d)| !self.vivant(s) || self.date - d > 96);
         let poids = [
             if vacante { 30 + t.ambition / 4 } else { 0 },
-            if self.maisons[self.trone].or < 500 { t.avidite * 2 / 3 } else { t.avidite / 5 },
+            if self.maisons[self.trone].or() < 500 { t.avidite * 2 / 3 } else { t.avidite / 5 },
             20 + t.honneur / 3,
             12 + t.compassion / 3,
         ];
@@ -52,7 +52,7 @@ impl Monde {
         let mut payeurs = vec![];
         for m in 0..self.maisons.len() {
             if m == self.trone || !self.active(m) { continue; }
-            total += self.payer(Bourse::Maison(m), Bourse::Maison(self.trone), self.maisons[m].or * 15 / 100);
+            total += self.payer(Bourse::Maison(m), Bourse::Maison(self.trone), self.maisons[m].or() * 15 / 100);
             payeurs.extend(self.decideur(m));
         }
         let causes: Vec<Eid> = self.guerres.iter().rev().take(6).filter(|g| (g.attaque[0] == self.trone || g.defense[0] == self.trone) && self.date - g.debut < 60).map(|g| g.evt).take(1).collect();

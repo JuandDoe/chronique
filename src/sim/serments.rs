@@ -38,7 +38,7 @@ impl Monde {
         let q = &self.personnes[p];
         let oui = |b: bool| (b as i64, 1);
         match quoi {
-            Envie::Or(n) => ((q.or + q.cache).min(n), n),
+            Envie::Or(n) => ((q.or() + q.cache()).min(n), n),
             Envie::Champs => (q.terres.min(4), 4),
             Envie::Hameau => oui(self.hameau_de(p).is_some()),
             Envie::Fief => oui(self.fief_de(p).is_some()),
@@ -170,7 +170,7 @@ impl Monde {
     fn s_y_tenir(&mut self, j: &Jure) {
         let (p, l) = (j.qui, self.personnes[j.qui].lieu);
         match j.quoi {
-            Envie::Or(_) | Envie::Champs => if self.lieux[l].or > 80 && self.alea.pct(40) { self.payer(Bourse::Lieu(l), Bourse::Personne(p), 1); },
+            Envie::Or(_) | Envie::Champs => if self.lieux[l].or() > 80 && self.alea.pct(40) { self.payer(Bourse::Lieu(l), Bourse::Personne(p), 1); },
             Envie::Metier(s) => self.pratiquer(p, s, 12),
             // À la belle saison, un village de plus, de proche en proche, et l'on rentre pour les foins.
             Envie::Pays => if (3..10).contains(&self.date.rem_euclid(12)) && self.alea.pct(30) {

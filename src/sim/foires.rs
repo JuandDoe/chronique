@@ -57,13 +57,13 @@ impl Monde {
         }
         if self.alea.pct(55) {
             let mains: Vec<Pid> = v.iter().copied().filter(|&p| self.personnes[p].traits.ruse > 55 && self.personnes[p].traits.honneur < 45 && self.personnes[p].maison.is_none()).collect();
-            let bourses: Vec<Pid> = v.iter().copied().filter(|&p| self.personnes[p].or >= 6).collect();
+            let bourses: Vec<Pid> = v.iter().copied().filter(|&p| self.personnes[p].or() >= 6).collect();
             if let (Some(p), Some(q)) = (self.tirer(&mains), self.tirer(&bourses)) {
                 if p != q && self.proche(p, q) < 2 { let ok = self.alea.pct(30 + self.personnes[p].traits.ruse / 2); self.couper_une_bourse(p, q, l, f.evt, ok); }
             }
         }
         if self.alea.pct(45) {
-            let riches: Vec<Pid> = v.iter().copied().filter(|&p| self.personnes[p].or >= 20).collect();
+            let riches: Vec<Pid> = v.iter().copied().filter(|&p| self.personnes[p].or() >= 20).collect();
             if let Some(p) = self.tirer(&riches) {
                 let aime = self.par_lieu[self.personnes[p].lieu].iter().copied().filter(|&q| q != p && self.adulte(q) && !self.joue(q)).max_by_key(|&q| (self.opinion(p, q), q)).filter(|&q| self.opinion(p, q) > 15);
                 if let Some(q) = aime { self.payer(Bourse::Personne(p), Bourse::Lieu(l), 8); self.rapporter_de_la_foire(p, q, l, f.evt); }
@@ -94,7 +94,7 @@ impl Monde {
     }
     /// Un petit couteau, une foule, une bourse. Rend ce qu'il y avait dedans.
     pub(crate) fn couper_une_bourse(&mut self, p: Pid, q: Pid, l: Lid, foire: Eid, ok: bool) -> (Eid, i64) {
-        let n = if ok { self.payer(Bourse::Personne(q), Bourse::Personne(p), (self.personnes[q].or * 2 / 3).clamp(1, 25)) } else { 0 };
+        let n = if ok { self.payer(Bourse::Personne(q), Bourse::Personne(p), (self.personnes[q].or() * 2 / 3).clamp(1, 25)) } else { 0 };
         let t = self.dire(if ok { "foire_bourse" } else { "foire_poignet" }, Scene { a: Some(p), b: Some(q), l: Some(l), mots: &[("n", mercenaires::or(n))] });
         // Une bourse coupée n'a pas de nom ; une main dans un sac, si.
         let e = self.evt(Genre::Foire, l, 14, if ok { format!("La bourse {}", dp(q)) } else { format!("{} la main dans un sac", tp(p)) }, t, &[(Role::Acteur, p), (Role::Victime, q)], &[foire]);

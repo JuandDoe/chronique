@@ -104,8 +104,8 @@ impl Monde {
             self.evt(Genre::Amitie, l, 20 + r * 5, format!("{} apaise {}", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Acteur, b), (Role::Evoque, s.cible)], &[k.evt, s.evt]);
             return;
         }
-        let n = self.personnes[a].or / 3;
-        if n < 4 || self.personnes[b].or > self.personnes[a].or { return; }
+        let n = self.personnes[a].or() / 3;
+        if n < 4 || self.personnes[b].or() > self.personnes[a].or() { return; }
         let n = self.payer(Bourse::Personne(a), Bourse::Personne(b), n);
         let t = self.dire("ami_genereux", Scene { a: Some(a), b: Some(b), mots: &[("n", n.to_string())], ..Default::default() });
         let e = self.evt(Genre::Amitie, l, 10 + r * 3, format!("{} aide {}", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Acteur, b)], &[k.evt]);

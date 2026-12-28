@@ -23,11 +23,11 @@ impl Monde {
         let villages: Vec<Lid> = self.terres(m).into_iter().filter(|&l| self.lieux[l].hameau.is_none()).collect();
         let tenus = villages.iter().filter(|&&l| self.lieux[l].tenure.is_some()).count();
         if villages.len() < 3 || tenus * 2 >= villages.len() { return None; }
-        villages.into_iter().filter(|&l| self.lieux[l].tenure.is_none() && self.maisons[m].siege != l).min_by_key(|&l| (self.lieux[l].or, l))
+        villages.into_iter().filter(|&l| self.lieux[l].tenure.is_none() && self.maisons[m].siege != l).min_by_key(|&l| (self.lieux[l].or(), l))
     }
-    pub(crate) fn prix_d_une_terre(&self, l: Lid) -> i64 { (80 + self.lieux[l].or / 2).min(250) }
+    pub(crate) fn prix_d_une_terre(&self, l: Lid) -> i64 { (80 + self.lieux[l].or() / 2).min(250) }
     /// Une maison ne vend que si l'or manque.
-    pub(crate) fn vendrait(&self, m: Mid) -> bool { self.maisons[m].or < 200 }
+    pub(crate) fn vendrait(&self, m: Mid) -> bool { self.maisons[m].or() < 200 }
 
     // ---------- Gagner, perdre ----------
 
@@ -91,7 +91,7 @@ impl Monde {
         let (m, t) = (self.lieux[l].proprietaire, self.ten(l).clone());
         // Mort ce mois-ci : son héritier commencera l'an prochain.
         if !self.vivant(t.maitre) { return; }
-        let mut n = self.payer(Bourse::Lieu(l), Bourse::Personne(t.maitre), self.lieux[l].or * t.taille as i64 / 100);
+        let mut n = self.payer(Bourse::Lieu(l), Bourse::Personne(t.maitre), self.lieux[l].or() * t.taille as i64 / 100);
         if t.insoumis.is_none() { n -= self.payer(Bourse::Personne(t.maitre), Bourse::Maison(m), n / PART); }
         for g in t.gardes { if self.vivant(g) { n -= self.payer(Bourse::Personne(t.maitre), Bourse::Personne(g), 3); } }
         self.ten_mut(l).rente = n;
@@ -312,7 +312,7 @@ impl Monde {
             }
             let prix = self.prix_d_une_terre(l);
             if !self.vendrait(m) { continue; }
-            let riche = libres.into_iter().filter(|&p| self.personnes[p].or >= prix && self.personnes[p].traits.ambition > 40).max_by_key(|&p| (self.personnes[p].or, p));
+            let riche = libres.into_iter().filter(|&p| self.personnes[p].or() >= prix && self.personnes[p].traits.ambition > 40).max_by_key(|&p| (self.personnes[p].or(), p));
             if let Some(p) = riche { if self.alea.pct(35) { self.payer(Bourse::Personne(p), Bourse::Maison(m), prix); self.infeoder(p, l, Titre::Achete, vec![]); } }
         }
     }
@@ -336,9 +336,9 @@ impl Monde {
                 else if self.joue(p) { if self.date - x.depuis >= 3 { self.oublier_le_litige(l); } }
                 else if self.date > x.depuis {
                     let t = self.personnes[p].traits;
-                    let or = |q: Pid| self.personnes[q].or;
+                    let or = |q: Pid| self.personnes[q].or();
                     // L'or parle à ceux qui l'écoutent.
-                    if t.avidite > t.honneur && or(a).max(or(b)) >= 6 && self.alea.pct(70) { self.trancher_le_litige(l, Some(self.personnes[a].or >= self.personnes[b].or), 4); }
+                    if t.avidite > t.honneur && or(a).max(or(b)) >= 6 && self.alea.pct(70) { self.trancher_le_litige(l, Some(self.personnes[a].or() >= self.personnes[b].or()), 4); }
                     else { let vu = self.alea.pct(50 + t.honneur / 3 + t.ruse / 6); let moitie = self.alea.pct(15); self.trancher_le_litige(l, if moitie { None } else { Some(x.droit == vu) }, 0); }
                 }
             } else if self.alea.pct(if self.joue(p) { 14 } else { 3 }) { self.se_quereller(l); }
@@ -350,7 +350,7 @@ impl Monde {
     fn gouverner(&mut self, l: Lid) {
         let x = self.ten(l).clone();
         let (p, t, colere) = (x.maitre, self.personnes[x.maitre].traits, self.lieux[l].colere);
-        if x.gardes.len() < 1 + self.par_lieu[l].len() / 10 && self.personnes[p].or > 10 && self.alea.pct(if x.insoumis.is_some() { 35 } else { 8 }) { self.poster_un_garde(l, p); }
+        if x.gardes.len() < 1 + self.par_lieu[l].len() / 10 && self.personnes[p].or() > 10 && self.alea.pct(if x.insoumis.is_some() { 35 } else { 8 }) { self.poster_un_garde(l, p); }
         if colere > 60 && x.taille > LEGERE && (t.avidite < 55 || t.courage < 45) && self.alea.pct(20) { self.fixer_la_taille(l, LEGERE); }
         else if colere < 5 && x.taille < JUSTE && t.avidite > 40 && self.alea.pct(2) { self.fixer_la_taille(l, 10 + t.avidite / 5); }
         if x.repousses >= 2 || x.emeute { return; }
@@ -358,7 +358,7 @@ impl Monde {
         if x.insoumis.is_none() {
             let humeur = t.courage / 4 + t.ambition / 5 - self.decideur(m).map_or(0, |d| self.opinion(p, d)) / 2;
             if !x.gardes.is_empty() && t.courage > 52 && humeur > 28 && self.alea.sur10k(12 * (humeur - 28).min(25)) { self.refuser_l_impot(l); }
-        } else if x.menace.is_some() && t.courage < 68 && self.personnes[p].or >= 25 && self.alea.pct(30) {
+        } else if x.menace.is_some() && t.courage < 68 && self.personnes[p].or() >= 25 && self.alea.pct(30) {
             self.payer(Bourse::Personne(p), Bourse::Maison(m), 25);
             self.se_soumettre(l);
         }

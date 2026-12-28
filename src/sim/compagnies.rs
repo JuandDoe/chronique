@@ -127,11 +127,11 @@ impl Monde {
     /// Ce que chacun fait de son mois, et ce que le village y gagne.
     fn tenir_son_emploi(&mut self, p: Pid, e: Emploi, l: Lid, evt: Eid) {
         if !self.vivant(p) { return; }
-        let salaire = |w: &mut Monde, n: i64| if w.lieux[l].or > 30 { w.payer(Bourse::Lieu(l), Bourse::Personne(p), n); };
+        let salaire = |w: &mut Monde, n: i64| if w.lieux[l].or() > 30 { w.payer(Bourse::Lieu(l), Bourse::Personne(p), n); };
         match e {
             Emploi::Garder => {
                 if !self.alea.pct(5) { return; }
-                let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| self.personnes[q].metier == Metier::Marchand && self.disponible(q) && self.compagnie_de(q).is_none() && self.personnes[q].or >= 6).collect();
+                let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| self.personnes[q].metier == Metier::Marchand && self.disponible(q) && self.compagnie_de(q).is_none() && self.personnes[q].or() >= 6).collect();
                 let Some(q) = self.tirer(&v) else { return };
                 self.payer(Bourse::Personne(q), Bourse::Personne(p), 3);
                 self.mener_a_bon_port(p, q, l);

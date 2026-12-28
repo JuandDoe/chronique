@@ -65,7 +65,7 @@ impl Bulle {
     /// Plier le genou : il prend ce qu'il veut, et tout le monde le voit.
     pub(super) fn plier(&mut self, q: Pid, e: Eid) {
         let moi = self.moi;
-        let or = self.w.personnes[moi].or;
+        let or = self.w.personnes[moi].or();
         self.w.payer(Bourse::Personne(moi), Bourse::Personne(q), or);
         self.w.reputer(moi, Renom::Lache, 40, e);
         self.w.croiser(q, moi, e);

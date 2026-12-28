@@ -10,11 +10,11 @@ fn on_travaille_on_mange_on_s_equipe() {
         w.avancer(4);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
-        let avant = b.w.personnes[b.moi].or;
+        let avant = b.w.personnes[b.moi].or();
         b.ordonner(Ordre::Travailler);
         for _ in 0..5000 { b.tic(); }
         let (moi, total) = (b.moi, b.w.or_total());
-        let gagne = b.w.personnes[moi].or;
+        let gagne = b.w.personnes[moi].or();
         let derange = b.journal.iter().any(|j| j.1.ends_with("vient vers toi.") || j.1.contains("s'en prend à"));
         // Un jour sans manger se sent, deux affaiblissent, quatre font tomber sans tuer.
         let (mut vus, mut tombe) = ([false; 3], false);
@@ -26,8 +26,8 @@ fn on_travaille_on_mange_on_s_equipe() {
     assert!(vus == [true; 3] && tombe && b.w.vivant(moi));
     while b.a_terre(moi) || b.heure().0 != 9 { b.tic(); }
     // Tout s'achète avec l'or des autres : rien ne se crée.
-    for m in 0..b.w.maisons.len() { let n = 200 - b.w.personnes[moi].or; b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n); }
-    for l in 0..b.w.lieux.len() { let n = 200 - b.w.personnes[moi].or; b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), n); }
+    for m in 0..b.w.maisons.len() { let n = 200 - b.w.personnes[moi].or(); b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n); }
+    for l in 0..b.w.lieux.len() { let n = 200 - b.w.personnes[moi].or(); b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), n); }
     // Et l'on suppose des remises pleines : le reste est l'affaire de `on_coupe_une_route`.
     let l = b.lieu;
     b.w.lieux[l].matiere.reserves = [200; 5];
@@ -45,7 +45,7 @@ fn on_travaille_on_mange_on_s_equipe() {
     assert!(commander(&mut b, Usage::Atelier, "vendre") && b.sac.is_empty());
     // Des brigands passent parfois : on paie, et l'on garde de quoi dormir.
     while b.heure().0 != 21 { if b.exigence().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
-    for m in 0..b.w.maisons.len() { let n = 20 - b.w.personnes[moi].or; b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n.max(0)); }
+    for m in 0..b.w.maisons.len() { let n = 20 - b.w.personnes[moi].or(); b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n.max(0)); }
     let jour = b.tic / JOUR;
     assert!(commander(&mut b, Usage::Taverne, "dormir") && b.heure().0 == 7 && b.tic / JOUR == jour + 1);
     assert_eq!(b.w.or_total(), total + b.w.or_frappe - (total - b.w.or_initial));
@@ -102,23 +102,23 @@ fn une_prime_se_partage_et_se_perd() {
         for p in &mut b.w.personnes { p.traits.honneur = 90; p.traits.courage = 70; }
         // On demande à qui peut partir : ni vieillards, ni parents, ni nobles.
         let libre = |b: &Bulle, q: Pid| (18..60).contains(&b.w.age(q)) && b.w.personnes[q].maison.is_none() && !b.w.personnes[q].enfants.iter().any(|&e| b.w.vivant(e) && b.w.age(e) < 14);
-        let or = b.w.personnes[moi].or;
+        let or = b.w.personnes[moi].or();
         for t in 0..JOUR / 4 {
             if !b.bande.is_empty() || !cours(&b) { break; }
             if t % 600 == 0 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && libre(&b, k.qui)).map(|k| k.qui).nth((t / 600 % 5) as usize) { b.ordonner(Ordre::Engager(q)); } }
             b.tic();
         }
         let Some(&q) = b.bande.first().filter(|_| cours(&b)) else { return [1, 0, 0, 0, 0] };
-        assert_eq!(b.w.personnes[moi].or, or, "graine {g} : une part, pas une avance");
+        assert_eq!(b.w.personnes[moi].or(), or, "graine {g} : une part, pas une avance");
         let seuls = |b: &Bulle, quoi: &str| assert!(b.prime.is_none() && !b.bande.contains(&q), "graine {g}, {quoi} : {:?} {:?}", b.prime, &b.journal[b.journal.len().saturating_sub(6)..]);
         match g % 3 {
             0 => {
                 b.prime.as_mut().unwrap().faite = Some(0);
                 while b.heure().0 != 9 { b.tic(); }
-                let sien = b.w.personnes[q].or;
+                let sien = b.w.personnes[q].or();
                 if !cours(&b) || !b.w.vivant(q) || !commander(&mut b, Usage::Taverne, "prime") { return [1, 1, 0, 0, 0]; }
                 seuls(&b, "partage");
-                assert!(b.w.personnes[q].or > sien && b.w.personnes[moi].or >= or, "graine {g} : chacun sa part");
+                assert!(b.w.personnes[q].or() > sien && b.w.personnes[moi].or() >= or, "graine {g} : chacun sa part");
                 assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
                 [1, 1, 1, 0, 0]
             }
@@ -178,8 +178,8 @@ fn on_vit_du_commerce() {
             let l = peuple(&w);
             let mut b = Bulle::new(w, l);
             let moi = b.moi;
-            for m in 0..b.w.maisons.len() { if b.w.personnes[moi].or < 80 { b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 40); } }
-            let depart = b.w.personnes[moi].or;
+            for m in 0..b.w.maisons.len() { if b.w.personnes[moi].or() < 80 { b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 40); } }
+            let depart = b.w.personnes[moi].or();
             // Un marchand prudent : l'épée au côté, la maille sur le dos.
             { let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap(); (c.arme, c.harnois) = (Arme::Epee, Harnois::plein(Armure::Mailles)); }
             let (mut n, mut achete) = ([0i64; 6], std::collections::BTreeMap::new());
@@ -193,7 +193,7 @@ fn on_vit_du_commerce() {
                     else if let Some(c) = b.comptoir.clone() {
                         // Le meilleur gain chez les voisins.
                         let gain = Denree::TOUTES.iter().flat_map(|&d| b.plan.sorties.iter().map(move |s| (s.0, d))).map(|(v, d)| (b.cours(v, d) - b.cours(b.lieu, d) - 1, d)).max_by_key(|x| (x.0, x.1)).filter(|x| x.0 >= 2).map(|x| x.1);
-                        let or = b.w.personnes[moi].or;
+                        let or = b.w.personnes[moi].or();
                         let trouve = |m: &str| c.choix.iter().position(|k| k.prix <= or && k.mots.contains(m));
                         let ici = b.lieu;
                         let k = if b.faim(moi) > 0 && trouve("manger").is_some() { trouve("manger") }
@@ -213,12 +213,12 @@ fn on_vit_du_commerce() {
                     }
                 }
                 b.tic();
-                n[5] = n[5].max(b.w.personnes[moi].or - depart);
+                n[5] = n[5].max(b.w.personnes[moi].or() - depart);
                 assert!(b.commerce.charge() >= 0 && b.w.lieux.iter().all(|x| x.grenier >= 0));
             }
             let w = &b.w;
             assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
-            n[2] = w.personnes[moi].or - depart; n[3] = w.evts.iter().filter(|e| e.titre.contains("apporte du grain")).count() as i64; n[4] = b.commerce.mule as i64;
+            n[2] = w.personnes[moi].or() - depart; n[3] = w.evts.iter().filter(|e| e.titre.contains("apporte du grain")).count() as i64; n[4] = b.commerce.mule as i64;
             (n, b.empreinte())
         };
         let a = jouer();
@@ -240,7 +240,7 @@ fn un_metier_s_apprend() {
             let l = peuple(&w);
             let mut b = Bulle::new(w, l);
             let moi = b.moi;
-            for m in 0..b.w.maisons.len() { if b.w.personnes[moi].or < 150 { b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 60); } }
+            for m in 0..b.w.maisons.len() { if b.w.personnes[moi].or() < 150 { b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 60); } }
             let depart = Savoir::TOUS.map(|s| b.w.savoir(moi, s));
             let (mut lecons, mut fabriques, mut rates) = (0, 0, 0);
             for t in 0..JOUR * 45 {
@@ -253,7 +253,7 @@ fn un_metier_s_apprend() {
                     else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
                     else if b.menace().is_some() { b.ordonner(Ordre::Payer); }
                     else if let Some(c) = b.comptoir.clone() {
-                        let k = ["manger", "cotte de mailles, avec", "épée, avec", "marteau, avec", "couteau, avec", "à apprendre : forge", "vendre ton butin", "soufflet"].iter().filter(|m| **m != "manger" || b.faim(moi) > 0).find_map(|m| c.choix.iter().position(|k| k.prix <= b.w.personnes[moi].or && k.mots.contains(m)));
+                        let k = ["manger", "cotte de mailles, avec", "épée, avec", "marteau, avec", "couteau, avec", "à apprendre : forge", "vendre ton butin", "soufflet"].iter().filter(|m| **m != "manger" || b.faim(moi) > 0).find_map(|m| c.choix.iter().position(|k| k.prix <= b.w.personnes[moi].or() && k.mots.contains(m)));
                         if let Some(k) = k { lecons += c.choix[k].mots.contains("apprendre") as i32; }
                         let n = b.journal.len();
                         b.ordonner(k.map_or(Ordre::Arreter, Ordre::Choisir));
@@ -292,7 +292,7 @@ fn du_grain_au_pire_moment() {
     let moi = b.moi;
     b.w.lieux[l].grenier = 0;
     // De quoi payer les sacs : un village sans le sou n'achète rien.
-    let riche = (0..b.w.lieux.len()).filter(|&x| x != l).max_by_key(|&x| b.w.lieux[x].or).unwrap();
+    let riche = (0..b.w.lieux.len()).filter(|&x| x != l).max_by_key(|&x| b.w.lieux[x].or()).unwrap();
     b.w.payer(Bourse::Lieu(riche), Bourse::Lieu(l), 60);
     b.commerce.cargaison.insert(Denree::Grain, 4);
     while b.heure().0 != 9 { b.tic(); }
@@ -326,8 +326,8 @@ fn chacun_a_sa_tache() {
             if b.moi != moi || !b.w.vivant(moi) { break; }
             if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() {
                 b.w.personnes[moi].traits.armes = 80;
-                let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
-                if b.w.personnes[moi].or < 60 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 80); }
+                let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap();
+                if b.w.personnes[moi].or() < 60 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 80); }
                 let jour = t / JOUR;
                 // Quelqu'un nous cherche, le jour où l'on a posté un guetteur.
                 if !guet && b.sentinelle().is_some() { guet = true; if let Some(q) = b.w.par_lieu[l].iter().copied().find(|&q| q != moi && b.w.adulte(q) && !b.bande.contains(&q) && !b.w.a_l_ecart(q)) { b.w.visites.push(Visite { qui: q, affaire: Affaire::Venger, evt: 0 }); } }
@@ -391,7 +391,7 @@ fn on_doit_et_on_nous_doit() {
         let l = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).max_by_key(|&l| (w.maisons[w.lieux[l].proprietaire].siege == l, w.par_lieu[l].iter().filter(|&&q| commun(q)).count(), l)).unwrap();
         let mut b = Bulle::new(w, l);
         let (moi, m, mut n) = (b.moi, b.w.lieux[l].proprietaire, [0i64; 15]);
-        let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+        let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap();
         let gens: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && b.w.adulte(q) && b.w.age(q) < 60 && b.w.personnes[q].maison.is_none() && b.w.personnes[q].metier != Metier::Pretre && b.corps_de(q).is_some() && !b.w.a_l_ecart(q)).collect();
         if gens.len() < 4 { return n; }
         let (riche, pauvre, dur) = (gens[0], gens[1], gens[2]);
@@ -418,7 +418,7 @@ fn on_doit_et_on_nous_doit() {
                 b.w.dettes[k].quand = date;
                 if g % 2 == 0 { b.w.dettes[k].relances = 0; n[2] = faire(&mut b, Ordre::Parler(riche), "demander du temps", JOUR / 4) as i64; }
                 if let Some(k) = b.w.dettes.iter().position(|x| x.evt == d.evt) { b.w.dettes[k].relances = 2; }
-                if gage || g % 4 == 1 { let or = b.w.personnes[moi].or; b.w.payer(Bourse::Personne(moi), Bourse::Lieu(l), or - 4 * (g % 2) as i64); }
+                if gage || g % 4 == 1 { let or = b.w.personnes[moi].or(); b.w.payer(Bourse::Personne(moi), Bourse::Lieu(l), or - 4 * (g % 2) as i64); }
                 b.w.visites.clear();
                 b.w.visites.push(Visite { qui: dur, affaire: Affaire::Recouvrer, evt: d.evt });
                 let avant = b.w.creance(d.evt).map_or(0, |d| d.du);
@@ -436,7 +436,7 @@ fn on_doit_et_on_nous_doit() {
         // Prêter à qui n'a rien, puis réclamer, ou laisser.
         while b.heure().0 != 9 { b.tic(); }
         b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 90);
-        let or = b.w.personnes[pauvre].or;
+        let or = b.w.personnes[pauvre].or();
         b.w.payer(Bourse::Personne(pauvre), Bourse::Maison(r), or);
         if faire(&mut b, Ordre::Parler(pauvre), "lui prêter", JOUR / 3) {
             n[7] = 1;
@@ -456,7 +456,7 @@ fn on_doit_et_on_nous_doit() {
             while b.heure().0 != 9 { b.tic(); }
             let v = batiment(&b, Usage::Manoir);
             b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 60);
-            let or = b.w.maisons[m].or;
+            let or = b.w.maisons[m].or();
             b.w.payer(Bourse::Maison(m), Bourse::Lieu(l), or);
             if faire(&mut b, Ordre::Entrer(v), "à la maison, qui en rendra", JOUR / 3) {
                 n[12] = 1;
@@ -609,9 +609,9 @@ fn on_descend_a_la_mine() {
         let mut b = Bulle::new(w, fond);
         let moi = b.moi;
         assert!(b.plan.ouvert() && b.plan.premier(Usage::Mine).is_some(), "graine {g} : pas de mine {}", b.w.lieux[fond].nom);
-        let or = b.w.lieux[fond].or;
-        if commander(&mut b, Usage::Mine, "descendre piocher") { let gagne = b.w.personnes[moi].or; if gagne > 0 || or == 0 { n[8] = 1; } }
-        let lime = (0..6).any(|_| b.w.vivant(moi) && b.captif.is_none() && { let d = b.w.lieux[fond].or.min(4); b.w.lieux[fond].or -= d; b.w.personnes[moi].or += d; commander(&mut b, Usage::Mine, "glisser une lime") && b.w.captifs.iter().filter(|k| k.mine && gens.contains(&k.qui)).count() < 3 });
+        let or = b.w.lieux[fond].or();
+        if commander(&mut b, Usage::Mine, "descendre piocher") { let gagne = b.w.personnes[moi].or(); if gagne > 0 || or == 0 { n[8] = 1; } }
+        let lime = (0..6).any(|_| b.w.vivant(moi) && b.captif.is_none() && { b.w.payer(Bourse::Lieu(fond), Bourse::Personne(moi), 4); commander(&mut b, Usage::Mine, "glisser une lime") && b.w.captifs.iter().filter(|k| k.mine && gens.contains(&k.qui)).count() < 3 });
         if lime { n[9] = 1; }
         assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
         n
@@ -632,7 +632,7 @@ fn on_joue_a_la_table() {
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let moi = b.moi;
-        let don = |b: &mut Bulle, p: Pid, n: i64| { let l = b.lieu; let k = b.w.lieux[l].or.min(n); b.w.payer(Bourse::Lieu(l), Bourse::Personne(p), k); };
+        let don = |b: &mut Bulle, p: Pid, n: i64| { let l = b.lieu; let k = b.w.lieux[l].or().min(n); b.w.payer(Bourse::Lieu(l), Bourse::Personne(p), k); };
         don(&mut b, moi, 60);
         if commander(&mut b, Usage::Atelier, "fond de l'échoppe") {
             let k = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains("tombent toujours bien")));
@@ -662,11 +662,11 @@ fn on_joue_a_la_table() {
                         let m = &c.choix[k].mots;
                         for (i, x) in [(1, "tout pousser"), (2, "avec tes dés à toi"), (3, "ouvrir au couteau"), (4, "ton cheval, contre"), (5, "miser ta maison")] { if m.contains(x) { n[i] = 1; } }
                         b.ordonner(Ordre::Choisir(k));
-                        let or = b.w.personnes[moi].or;
+                        let or = b.w.personnes[moi].or();
                         if or < 8 && n[4] == 0 && b.w.bete_de(moi, Betail::Cheval).is_none() { b.w.animaux.push(Animal { espece: Betail::Cheval, nom: "Cendre".into(), robe: 1, ne: b.w.date - 60, maitre: Some(moi), acquis: 0, mort: None }); }
                     } else { b.ordonner(Ordre::Arreter); }
                 } else if b.menace().is_none() && !b.corps_de(moi).unwrap().en_combat() && t % 400 == 0 {
-                    if b.w.personnes[moi].or < 2 { don(&mut b, moi, 20); }
+                    if b.w.personnes[moi].or() < 2 { don(&mut b, moi, 20); }
                     let v = batiment(&b, Usage::Taverne);
                     b.ordonner(Ordre::Entrer(v));
                 }
@@ -801,21 +801,21 @@ fn un_paquet_se_porte_ou_se_vole() {
             if !commander(&mut b, Usage::Taverne, "porter un paquet") { continue; }
             let m = *b.missions.last().unwrap();
             assert!(b.promesses().iter().any(|t| t.contains("Porter le paquet")));
-            let or = b.w.personnes[moi].or;
+            let or = b.w.personnes[moi].or();
             if garder {
                 if !commander(&mut b, Usage::Atelier, "ouvrir le paquet") { continue; }
-                assert!(b.missions.is_empty() && b.w.personnes[moi].or >= or && b.w.prix_de_sa_tete(moi) > 0 && b.w.opinion(m.de, moi) < 0, "graine {g}");
+                assert!(b.missions.is_empty() && b.w.personnes[moi].or() >= or && b.w.prix_de_sa_tete(moi) > 0 && b.w.opinion(m.de, moi) < 0, "graine {g}");
                 faits[1] += 1;
             } else {
                 // Le voisin est justement de passage.
                 let vers = b.w.personnes[m.vers].lieu;
                 let mut c = Bulle::new(b.w, vers);
                 c.missions = vec![m];
-                let (moi, or) = (c.moi, c.w.personnes[c.moi].or);
+                let (moi, or) = (c.moi, c.w.personnes[c.moi].or());
                 if c.corps_de(m.vers).is_none() { continue; }
                 for t in 0..JOUR { if t % 400 == 0 && !c.missions.is_empty() { c.ordonner(Ordre::Parler(m.vers)); } c.tic(); if c.missions.is_empty() { break; } }
                 if !c.missions.is_empty() || !c.w.evts.last().unwrap().titre.starts_with("Un paquet ") { continue; }
-                assert!(c.w.personnes[moi].or > or && c.w.personnes[m.de].souvenirs.iter().any(|s| s.cible == moi && s.poids > 0), "graine {g}");
+                assert!(c.w.personnes[moi].or() > or && c.w.personnes[m.de].souvenirs.iter().any(|s| s.cible == moi && s.poids > 0), "graine {g}");
                 faits[0] += 1;
             }
         }

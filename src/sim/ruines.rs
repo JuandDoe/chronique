@@ -79,7 +79,7 @@ impl Monde {
         if gens.is_empty() { return; }
         let Some(entre) = self.a_l_ecart_de(l) else { return };
         // Dans la hâte, on n'a pas tout emporté.
-        let or = (self.maisons[m].or / 4).min(90);
+        let or = (self.maisons[m].or() / 4).min(90);
         self.payer(Bourse::Maison(m), Bourse::Cache(gens[0]), or);
         let brave = gens.iter().copied().max_by_key(|&p| (self.personnes[p].traits.armes, p)).unwrap();
         let autre = if entre.0 == l { entre.1 } else { entre.0 };

@@ -36,7 +36,7 @@ impl Monde {
             let c = &self.cartes[i];
             if c.main.is_some() || self.joue(c.auteur) || !self.disponible(c.auteur) || self.evts[c.evt].date + 6 > self.date || !self.alea.pct(12) { continue; }
             let (p, l) = (c.auteur, self.personnes[c.auteur].lieu);
-            let riches: Vec<Mid> = (0..self.maisons.len()).filter(|&m| self.active(m) && self.maisons[m].or >= 80 && self.decideur(m).is_some_and(|d| d != p && !self.joue(d)) && self.cartes.iter().all(|c| c.main != Some(m))).collect();
+            let riches: Vec<Mid> = (0..self.maisons.len()).filter(|&m| self.active(m) && self.maisons[m].or() >= 80 && self.decideur(m).is_some_and(|d| d != p && !self.joue(d)) && self.cartes.iter().all(|c| c.main != Some(m))).collect();
             // Celle dont on est le sujet, sinon n'importe laquelle.
             let m = self.lieux[l].proprietaire;
             let Some(m) = (if riches.contains(&m) { Some(m) } else { self.tirer(&riches) }) else { continue };

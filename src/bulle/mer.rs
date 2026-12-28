@@ -26,7 +26,7 @@ impl Bulle {
     }
     fn que_faire_des_voiles(&mut self, avant: String) {
         let Some(v) = self.voiles else { return };
-        let or = self.w.lieux[self.lieu].or;
+        let or = self.w.lieux[self.lieu].or();
         let n = self.w.equipage_de(v.chef).map_or(0, |e| e.gens.len());
         let mut c: Choses = vec![("rassembler ceux qui tiennent debout, et garder le quai".into(), 0, Offre::Quai)];
         if or >= 12 { c.push((format!("dire au village de payer : {}", pieces((or / 3).clamp(10, 40))), 0, Offre::Tribut)); }
@@ -64,7 +64,7 @@ impl Bulle {
                 let t = self.w.personnes[moi].traits;
                 let poids = 22 + t.ruse / 3 + match self.w.personnes[moi].renom { Some(Renom::Brave | Renom::Juste) => 22, Some(Renom::Lache) => -15, _ => 0 } + if self.w.lieux[l].maitre() == Some(moi) { 60 } else { 0 };
                 if !self.alea.pct(poids.min(95)) { return self.que_faire_des_voiles("« Et l'hiver, on mange quoi ? » On ne t'écoute plus.".into()); }
-                let n = (self.w.lieux[l].or / 3).clamp(10, 40);
+                let n = (self.w.lieux[l].or() / 3).clamp(10, 40);
                 self.w.acheter_les_voiles(v.chef, l, n, Some(moi));
                 self.voiles = None;
                 self.noter(format!("On pose un coffre au bout des planches, et l'on recule. {} compte, lentement, puis fait un signe. La voile remonte.", self.w.nom(v.chef)));
@@ -113,7 +113,7 @@ impl Bulle {
     /// On s'est battu avec eux, et le village est à terre.
     pub(super) fn partager_le_butin(&mut self, chef: Pid, e: Eid) {
         let moi = self.moi;
-        let n = (self.w.personnes[chef].or / 4).clamp(0, 20);
+        let n = (self.w.personnes[chef].or() / 4).clamp(0, 20);
         let n = self.w.payer(Bourse::Personne(chef), Bourse::Personne(moi), n);
         self.w.reputer(moi, Renom::Cruel, 55, e);
         self.commettre(e, 35);
@@ -129,7 +129,7 @@ impl Bulle {
         self.w.prendre_la_rame(moi, chef, v.evt);
         for _ in 0..3 { self.tic += JOUR; self.mois(); if !self.w.vivant(moi) || self.captif.is_some() { return; } }
         self.rassasier();
-        let n = self.w.personnes[chef].or / 5;
+        let n = self.w.personnes[chef].or() / 5;
         let n = self.w.payer(Bourse::Personne(chef), Bourse::Personne(moi), n.min(25));
         let depuis = self.lieu;
         let (avec, _) = self.quitter();

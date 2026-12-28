@@ -27,7 +27,7 @@ impl Bulle {
     pub(super) fn parler_d_argent(&self, q: Pid) -> Option<Choses> {
         let (w, moi) = (&self.w, self.moi);
         if !w.adulte(q) || self.guide(q) || self.trompe(q) || w.personnes[moi].maison.is_some() { return None; }
-        let or = w.personnes[moi].or;
+        let or = w.personnes[moi].or();
         let mut v: Choses = vec![];
         if let Some(d) = w.dettes.iter().find(|d| d.de.qui == moi && d.de.maison.is_none() && d.a.qui == q) {
             if or >= d.du { v.push((format!("lui rendre ses {}", pieces(d.du)), 0, Offre::Rembourser(d.evt))); }
@@ -45,12 +45,12 @@ impl Bulle {
         let x = &w.personnes[q];
         if x.maison.is_some() { return None; }
         let aise = w.opinion(q, moi);
-        if x.or >= 45 && aise > -10 && w.dettes_de(moi).len() < 2 && (x.metier == Metier::Marchand || x.traits.avidite.max(x.traits.compassion) > 45) {
+        if x.or() >= 45 && aise > -10 && w.dettes_de(moi).len() < 2 && (x.metier == Metier::Marchand || x.traits.avidite.max(x.traits.compassion) > 45) {
             // Sur parole, on ne prête qu'à ceux qu'on connaît un peu.
             if x.metier == Metier::Marchand || aise >= 10 { let n = 15; v.push((format!("lui emprunter {}, sur ta parole ({} à rendre)", pieces(n), Monde::interet(n, Gage::Parole)), 0, Offre::Emprunter(q, n, false))); }
-            if self.a_un_gage() { let n = (x.or * 2 / 3).min(90); v.push((format!("lui emprunter {}, ta maison en gage ({} à rendre)", pieces(n), Monde::interet(n, Gage::Champs)), 0, Offre::Emprunter(q, n, true))); }
+            if self.a_un_gage() { let n = (x.or() * 2 / 3).min(90); v.push((format!("lui emprunter {}, ta maison en gage ({} à rendre)", pieces(n), Monde::interet(n, Gage::Champs)), 0, Offre::Emprunter(q, n, true))); }
         }
-        if x.or < 5 && or >= 10 && w.dettes_de(q).is_empty() && aise > -20 && x.metier != Metier::Pretre && w.proche(q, moi) < 3 { v.push((format!("lui prêter {}, contre {} dans un an", pieces(10), Monde::interet(10, Gage::Parole)), 0, Offre::Preter(q, 10))); }
+        if x.or() < 5 && or >= 10 && w.dettes_de(q).is_empty() && aise > -20 && x.metier != Metier::Pretre && w.proche(q, moi) < 3 { v.push((format!("lui prêter {}, contre {} dans un an", pieces(10), Monde::interet(10, Gage::Parole)), 0, Offre::Preter(q, 10))); }
         (!v.is_empty()).then_some(v)
     }
 
@@ -60,14 +60,14 @@ impl Bulle {
         if w.personnes[moi].maison.is_some() || w.decideur(m).is_none() { return vec![]; }
         if let Some(d) = w.dettes.iter().find(|d| d.de.maison == Some(m) && d.a.qui == moi) {
             let mut v = vec![];
-            if w.maisons[m].or >= 10 { v.push((format!("réclamer ton or : {}", pieces(d.du)), 0, Offre::Exiger(d.evt))); }
+            if w.maisons[m].or() >= 10 { v.push((format!("réclamer ton or : {}", pieces(d.du)), 0, Offre::Exiger(d.evt))); }
             if w.date < d.quand { return v; }
             if self.mon_fief().is_none() { if let Some(l) = w.terre_a_ceder(m) { v.push((format!("demander {} à la place", w.lieux[l].nom), 0, Offre::Saisir(d.evt))); } }
             if w.tete_de(moi).is_some_and(|t| t.par == m) { v.push(("demander qu'on oublie tes crimes à la place".into(), 0, Offre::Absoudre(d.evt))); }
             return v;
         }
-        let gene = w.maisons[m].or < if w.en_guerre(m) { 140 } else { 80 };
-        if gene && w.personnes[moi].or >= PRET_DE_MAISON && !w.dettes.iter().any(|d| d.de.maison == Some(m)) { vec![(format!("prêter {} à la maison, qui en rendra {}", pieces(PRET_DE_MAISON), Monde::interet(PRET_DE_MAISON, Gage::Parole)), 0, Offre::Financer(m))] } else { vec![] }
+        let gene = w.maisons[m].or() < if w.en_guerre(m) { 140 } else { 80 };
+        if gene && w.personnes[moi].or() >= PRET_DE_MAISON && !w.dettes.iter().any(|d| d.de.maison == Some(m)) { vec![(format!("prêter {} à la maison, qui en rendra {}", pieces(PRET_DE_MAISON), Monde::interet(PRET_DE_MAISON, Gage::Parole)), 0, Offre::Financer(m))] } else { vec![] }
     }
 
     pub(super) fn compter(&mut self, o: Offre) {
@@ -89,7 +89,7 @@ impl Bulle {
             }
             Offre::Rembourser(e) => {
                 let Some(d) = self.w.creance(e).cloned() else { return };
-                let n = self.w.personnes[moi].or.min(d.du);
+                let n = self.w.personnes[moi].or().min(d.du);
                 let fini = self.w.rendre_l_argent(e, n);
                 self.parole = Some((d.a.qui, if fini { "Il recompte, et range tout. « Quand tu veux. »".replace("Il", if self.w.femme(d.a.qui) { "Elle" } else { "Il" }) } else { "« C'est un début. »".into() }, self.tic));
             }
@@ -126,14 +126,14 @@ impl Bulle {
         let Some(d) = self.w.creance(e).cloned() else { return };
         let (q, moi) = (d.de.qui, self.moi);
         if let Some(m) = d.de.maison {
-            let n = (self.w.maisons[m].or - 10).min(d.du);
+            let n = (self.w.maisons[m].or() - 10).min(d.du);
             let fini = self.w.rendre_l_argent(e, n);
             return self.noter(if fini { format!("L'intendant pose {} sur la table, pièce par pièce.", pieces(n)) } else { format!("« Voici {}. Le reste viendra. » On n'ose pas te regarder.", pieces(n.max(0))) });
         }
         let t = self.w.personnes[q].traits;
         let tot = self.w.date < d.quand;
         if t.courage > 62 && t.honneur < 50 && self.w.opinion(q, moi) < 20 { self.w.repousser(e, 0); self.parole = Some((q, "« Viens les prendre. »".into(), self.tic)); return; }
-        let or = self.w.personnes[q].or;
+        let or = self.w.personnes[q].or();
         let n = if or >= d.du { d.du } else { or * 2 / 3 };
         let fini = self.w.rendre_l_argent(e, n);
         if !fini { self.w.retenir(q, moi, if tot { -16 } else { -8 }, e, "une dette réclamée".into()); }
@@ -147,7 +147,7 @@ impl Bulle {
         let n = 10;
         let mots = match self.w.dettes_de(q).len() { 0 => "« On dit que tu as de quoi. Moi, je n'ai plus de quoi. Dix pièces, et je te les rends dans l'année. »", _ => "« Je sais ce que je dois déjà. C'est pour cela que je viens. »" };
         let mut v = vec![];
-        if self.w.personnes[self.moi].or >= n { v.push((format!("lui prêter {}, contre {} dans un an", pieces(n), Monde::interet(n, Gage::Parole)), 0, Offre::Preter(q, n))); }
+        if self.w.personnes[self.moi].or() >= n { v.push((format!("lui prêter {}, contre {} dans un an", pieces(n), Monde::interet(n, Gage::Parole)), 0, Offre::Preter(q, n))); }
         self.noter(format!("{} t'attend, son bonnet à la main.", self.w.nom(q)));
         if v.is_empty() { self.parole = Some((q, "« On m'avait dit que tu avais de quoi. Tant pis. »".into(), self.tic)); } else { self.proposer(self.w.nom(q), mots.into(), v); }
     }
@@ -159,7 +159,7 @@ impl Bulle {
     }
     /// q vient prendre le gage, et ne discute plus.
     pub(super) fn perdre_sa_maison(&mut self, d: &Dette, q: Pid) -> bool {
-        if d.gage != Gage::Champs || d.relances < 2 || self.foyer.is_none() || self.w.personnes[self.moi].or >= d.du { return false; }
+        if d.gage != Gage::Champs || d.relances < 2 || self.foyer.is_none() || self.w.personnes[self.moi].or() >= d.du { return false; }
         self.foyer = None;
         self.w.prendre_la_maison(d);
         self.parole = Some((q, "« Tu as eu le temps. La clé. »".into(), self.tic));

@@ -20,14 +20,14 @@ impl Bulle {
         let mut v: Vec<Pid> = self.corps.iter().enumerate().filter(|(i, c)| {
             c.qui != self.moi && !self.guide(c.qui) && self.est_dans(c, b) && w.vivant(c.qui) && w.adulte(c.qui) && w.personnes[c.qui].metier != Metier::Pretre && w.captif(c.qui).is_none() && self.tranquille(*i) && !self.sonne(*i) && w.opinion(c.qui, self.moi) > -40
         }).map(|(_, c)| c.qui).collect();
-        v.sort_by_key(|&q| (std::cmp::Reverse((w.mordu(q).is_some(), w.personnes[q].or)), q));
+        v.sort_by_key(|&q| (std::cmp::Reverse((w.mordu(q).is_some(), w.personnes[q].or())), q));
         v
     }
     pub(super) fn choix_de_la_table(&self, b: usize) -> Choses {
         if self.route.is_some() || self.interdit_de_table == Some((self.lieu, self.w.date)) { return vec![]; }
         let v = self.attables(b);
-        let mut o: Choses = v.iter().copied().filter(|&q| self.w.personnes[q].or >= 2).take(2).map(|q| (format!("jouer aux dés contre {}", self.w.nom(q)), 0, Offre::Table(q))).collect();
-        if let Some(&q) = v.iter().filter(|&&q| self.w.personnes[q].or >= 3 && self.w.age(q) < 60).max_by_key(|&&q| (self.w.vigueur(q), q)) { o.push((format!("poser le coude en face {}", de(&self.w.nom(q))), 0, Offre::Coude(q))); }
+        let mut o: Choses = v.iter().copied().filter(|&q| self.w.personnes[q].or() >= 2).take(2).map(|q| (format!("jouer aux dés contre {}", self.w.nom(q)), 0, Offre::Table(q))).collect();
+        if let Some(&q) = v.iter().filter(|&&q| self.w.personnes[q].or() >= 3 && self.w.age(q) < 60).max_by_key(|&&q| (self.w.vigueur(q), q)) { o.push((format!("poser le coude en face {}", de(&self.w.nom(q))), 0, Offre::Coude(q))); }
         o
     }
     pub(super) fn des_a_vendre(&self) -> Choses { if self.des_plombes { vec![] } else { vec![("des dés qui tombent toujours bien".into(), PLOMB, Offre::Plomb)] } }
@@ -37,7 +37,7 @@ impl Bulle {
     /// Ce qu'on peut poser sur la table, et ce qu'il a devant lui.
     fn s_attabler(&mut self, q: Pid, mots: String) {
         let (w, moi) = (&self.w, self.moi);
-        let (or, sien) = (w.personnes[moi].or, w.personnes[q].or);
+        let (or, sien) = (w.personnes[moi].or(), w.personnes[q].or());
         let coup = self.tapis.filter(|t| t.contre == q);
         let mut v: Choses = vec![];
         for n in [2, 8] { if or >= n && sien >= n { v.push((format!("miser {}", pieces(n)), 0, Offre::Jeter(q, n, false))); if self.des_plombes { v.push((format!("miser {}, avec tes dés à toi", pieces(n)), 0, Offre::Jeter(q, n, true))); } } }
@@ -76,7 +76,7 @@ impl Bulle {
             Offre::Debout => { self.tapis = None; self.noter("Tu te lèves. Quelqu'un prend ta place avant qu'elle refroidisse.".into()); }
             Offre::Jeter(q, n, plomb) => {
                 if !self.encore_la(q) { return; }
-                let n = n.min(self.w.personnes[moi].or).min(self.w.personnes[q].or);
+                let n = n.min(self.w.personnes[moi].or()).min(self.w.personnes[q].or());
                 let coups = self.tapis.filter(|t| t.contre == q).map_or(0, |t| t.coups);
                 if plomb && self.alea.pct((4 + self.w.personnes[q].traits.ruse / 6 + 7 * coups - self.w.savoir(moi, Savoir::Discretion) / 5).clamp(3, 80)) { return self.etre_pris_a_tricher(q); }
                 if plomb { self.pratiquer(moi, Savoir::Discretion, 30); }
@@ -92,7 +92,7 @@ impl Bulle {
                 let nom = self.w.animaux[a].nom.clone();
                 let (gagne, triche, t) = self.lancer(q, false);
                 let cause = self.w.animaux[a].acquis;
-                let or = CHEVAL.min(self.w.personnes[q].or);
+                let or = CHEVAL.min(self.w.personnes[q].or());
                 let mots = match (sien, gagne) {
                     (true, true) => { self.w.gagner_un_cheval(moi, q, a, l, cause); format!("{nom} est à toi. {} sort lui parler à l'oreille.", self.w.nom(q)) }
                     (true, false) => { self.w.payer(Bourse::Personne(moi), Bourse::Personne(q), CHEVAL); format!("{nom} reste à l'écurie, et tes pièces aussi.") }
@@ -105,7 +105,7 @@ impl Bulle {
             }
             Offre::Toit(q) => {
                 if !self.encore_la(q) || self.foyer.is_none() { return; }
-                let or = self.w.personnes[q].or;
+                let or = self.w.personnes[q].or();
                 let (gagne, _, t) = self.lancer(q, false);
                 if gagne {
                     self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), or);
@@ -122,7 +122,7 @@ impl Bulle {
                 let Some(j) = self.indice(q) else { return };
                 if t.triche {
                     let e = self.w.prendre_a_tricher(q, moi, l, &[]);
-                    let n = (t.pris * 2).min(self.w.personnes[q].or);
+                    let n = (t.pris * 2).min(self.w.personnes[q].or());
                     self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), n);
                     self.w.reputer(moi, Renom::Juste, 8, e);
                     self.noter(format!("Du plomb. Le silence, puis les bancs qu'on repousse. {} te rend {} avant qu'on lui demande.", self.w.nom(q), pieces(n)));
@@ -135,7 +135,7 @@ impl Bulle {
             }
             Offre::Coude(q) => {
                 if !self.encore_la(q) { return; }
-                let v = [3, 10].into_iter().filter(|&n| self.w.personnes[moi].or >= n && self.w.personnes[q].or >= n).map(|n| (pieces(n), 0, Offre::Serrer(q, n))).collect::<Vec<_>>();
+                let v = [3, 10].into_iter().filter(|&n| self.w.personnes[moi].or() >= n && self.w.personnes[q].or() >= n).map(|n| (pieces(n), 0, Offre::Serrer(q, n))).collect::<Vec<_>>();
                 if v.is_empty() { return self.noter("Il faut trois pièces chacun sur la table, au moins.".into()); }
                 let mots = match self.w.vigueur(q) - self.w.vigueur(moi) { ..-15 => "Tu en as vu de plus gros.", -15..15 => "Vos mains font la même taille.", _ => "Sa main avale la tienne." };
                 self.proposer(format!("Le coude sur la table, face à {}", self.w.nom(q)), mots.into(), v);
@@ -149,7 +149,7 @@ impl Bulle {
     fn etre_pris_a_tricher(&mut self, q: Pid) {
         let (moi, l) = (self.moi, self.lieu);
         let e = self.w.prendre_a_tricher(moi, q, l, &[]);
-        let n = self.w.personnes[moi].or.min(12);
+        let n = self.w.personnes[moi].or().min(12);
         self.w.payer(Bourse::Personne(moi), Bourse::Personne(q), n);
         (self.tapis, self.des_plombes, self.interdit_de_table) = (None, false, Some((l, self.w.date)));
         self.noter(format!("Une main se pose sur la tienne. {} a compté les six. On te prend tes dés, {}, et ta place.", self.w.nom(q), pieces(n)));

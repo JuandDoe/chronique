@@ -19,7 +19,7 @@ impl Monde {
         }
     }
 
-    fn joueurs_de_des(&self, l: Lid) -> Vec<Pid> { self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none() && self.personnes[p].metier != Metier::Pretre && self.personnes[p].or >= 2).collect() }
+    fn joueurs_de_des(&self, l: Lid) -> Vec<Pid> { self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none() && self.personnes[p].metier != Metier::Pretre && self.personnes[p].or() >= 2).collect() }
 
     fn soir_de_des(&mut self, l: Lid) {
         let v = self.joueurs_de_des(l);
@@ -45,7 +45,7 @@ impl Monde {
     }
 
     fn jeter_les_des(&mut self, a: Pid, b: Pid, l: Lid) {
-        let mise = self.alea.entre(3, 9).min(self.personnes[a].or).min(self.personnes[b].or);
+        let mise = self.alea.entre(3, 9).min(self.personnes[a].or()).min(self.personnes[b].or());
         let filou = [(a, b), (b, a)].into_iter().find(|&(x, _)| self.tricheur(x)).filter(|_| self.alea.pct(40));
         if let Some((x, y)) = filou {
             if self.alea.pct(10 + self.personnes[y].traits.ruse / 3) {
@@ -83,7 +83,7 @@ impl Monde {
     fn se_ruiner(&mut self, m: Mordu) {
         let (p, l) = (m.qui, self.personnes[m.qui].lieu);
         // Un cheval se joue avant la dernière pièce.
-        if self.personnes[p].or >= if self.bete_de(p, Betail::Cheval).is_some() { 16 } else { 6 } { return; }
+        if self.personnes[p].or() >= if self.bete_de(p, Betail::Cheval).is_some() { 16 } else { 6 } { return; }
         let g = m.gagnant;
         let la = g != p && self.disponible(g) && self.personnes[g].lieu == l && self.personnes[g].maison.is_none();
         if self.dettes_de(p).is_empty() && self.alea.pct(30) {

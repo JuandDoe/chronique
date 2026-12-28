@@ -36,7 +36,7 @@ impl Bulle {
         let peur = 30 + mien / 2 + self.corps[i].arme.vaut() / 2 + 22 * self.bande.len() as i32 + (self.w.prix_de_sa_tete(moi) / 4) as i32;
         let cran = t.courage / 2 + t.armes / 2 + if self.veille(q) || self.w.personnes[q].maison.is_some() { 40 } else { 0 } + self.alea.i32(0, 30);
         let resiste = cran > peur;
-        if !resiste && self.w.personnes[q].or == 0 && !marchand { self.fuir(j); return "« Je n'ai rien ! Regarde ! Rien ! »".into(); }
+        if !resiste && self.w.personnes[q].or() == 0 && !marchand { self.fuir(j); return "« Je n'ai rien ! Regarde ! Rien ! »".into(); }
         let e = self.w.detrousser(moi, q, l, resiste);
         let vu = self.route.is_none() && self.proches(j, 18 * CASE).into_iter().any(|k| self.veille(self.corps[k].qui) && self.debout(k) && !self.guide(self.corps[k].qui) && self.corps[k].qui != q);
         if resiste {
@@ -45,7 +45,7 @@ impl Bulle {
             self.commettre(e, 5);
             return if t.armes > mien { "« Essaie un peu. »" } else { "« Plutôt crever ! »" }.into();
         }
-        let n = self.w.personnes[q].or;
+        let n = self.w.personnes[q].or();
         let n = self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), n);
         let mut prise = if n > 0 { pieces(n) } else { String::new() };
         if marchand {
@@ -116,7 +116,7 @@ impl Bulle {
         match usage {
             Usage::Logis => {
                 let mut n = 0;
-                for q in self.corps.iter().filter(|c| self.logis(c.qui) == b && self.habite_ici(c.qui) && !self.guide(c.qui)).map(|c| c.qui).collect::<Vec<_>>() { let k = self.w.personnes[q].or; n += self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), k); }
+                for q in self.corps.iter().filter(|c| self.logis(c.qui) == b && self.habite_ici(c.qui) && !self.guide(c.qui)).map(|c| c.qui).collect::<Vec<_>>() { let k = self.w.personnes[q].or(); n += self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), k); }
                 if n > 0 { butin.push(pieces(n)); }
             }
             Usage::Forge | Usage::Atelier => {
@@ -151,8 +151,8 @@ impl Bulle {
         let (w, moi) = (&self.w, self.moi);
         if self.hors.is_some() { return [("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser)].into_iter().chain(self.choix_de_rapiecer()).collect(); }
         let mut v = vec![("dormir près du feu".to_string(), 0, Offre::Dormir), ("chasser, et manger ce que donnent les bois".into(), 0, Offre::Chasser), ("rester terrés un mois, le temps qu'on t'oublie".into(), 0, Offre::Terrer)];
-        if w.personnes[moi].or > 0 { v.push((format!("enterrer ton or : {}", pieces(w.personnes[moi].or)), 0, Offre::Enterrer)); }
-        if w.personnes[moi].cache > 0 { v.push((format!("déterrer ton or : {}", pieces(w.personnes[moi].cache)), 0, Offre::Deterrer)); }
+        if w.personnes[moi].or() > 0 { v.push((format!("enterrer ton or : {}", pieces(w.personnes[moi].or())), 0, Offre::Enterrer)); }
+        if w.personnes[moi].cache() > 0 { v.push((format!("déterrer ton or : {}", pieces(w.personnes[moi].cache())), 0, Offre::Deterrer)); }
         v.extend(self.choix_du_barrage());
         v.extend(self.choix_de_rapiecer());
         if let Some((a, b)) = self.route.filter(|_| self.bande.len() < self.places()) {
@@ -175,7 +175,7 @@ impl Bulle {
             Offre::Coffre(b) => self.vider_le_coffre(b),
             Offre::Camper => {
                 let Some((a, b)) = self.route else { return };
-                if self.w.personnes[moi].cache > 0 { return self.noter("Ton or est encore enterré à l'ancien camp.".into()); }
+                if self.w.personnes[moi].cache() > 0 { return self.noter("Ton or est encore enterré à l'ancien camp.".into()); }
                 self.camp = Some(Camp { entre: (a.min(b), a.max(b)) });
                 self.dresser_le_camp();
                 self.scene += 1;
@@ -184,8 +184,8 @@ impl Bulle {
                 self.w.prendre_le_maquis(moi, l, if a == l { b } else { a });
                 self.noter("Une toile tendue entre deux arbres, un feu sans fumée. Ce n'est pas une maison, mais personne ne sait qu'elle est là.".into());
             }
-            Offre::Enterrer => { let n = self.w.personnes[moi].or; self.w.payer(Bourse::Personne(moi), Bourse::Cache(moi), n); self.noter("Trois pas au nord du rocher, sous la mousse.".into()); }
-            Offre::Deterrer => { let n = self.w.personnes[moi].cache; self.w.payer(Bourse::Cache(moi), Bourse::Personne(moi), n); self.noter(format!("La terre te rend {}.", pieces(n))); }
+            Offre::Enterrer => { let n = self.w.personnes[moi].or(); self.w.payer(Bourse::Personne(moi), Bourse::Cache(moi), n); self.noter("Trois pas au nord du rocher, sous la mousse.".into()); }
+            Offre::Deterrer => { let n = self.w.personnes[moi].cache(); self.w.payer(Bourse::Cache(moi), Bourse::Personne(moi), n); self.noter(format!("La terre te rend {}.", pieces(n))); }
             Offre::Chasser => {
                 for _ in 0..4 * HEURE { self.tic(); if !self.indice(moi).is_some_and(|i| self.tranquille(i)) { return; } }
                 self.rassasier();

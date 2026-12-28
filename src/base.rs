@@ -23,10 +23,10 @@ pub fn ecrire(w: &Monde, plume: &Plume, fichier: &Path) -> Result<()> {
     )?;
     let i = |x: Option<usize>| x.map(|v| v as i64);
     for (k, m) in w.maisons.iter().enumerate() {
-        t.execute("INSERT INTO maisons VALUES(?,?,?,?,?,?,?)", params![k as i64, w.nom_maison(k), m.devise, an(m.fondee), m.eteinte.map(an), i(m.chef), m.or])?;
+        t.execute("INSERT INTO maisons VALUES(?,?,?,?,?,?,?)", params![k as i64, w.nom_maison(k), m.devise, an(m.fondee), m.eteinte.map(an), i(m.chef), m.or()])?;
     }
     for (k, l) in w.lieux.iter().enumerate() {
-        t.execute("INSERT INTO lieux VALUES(?,?,?,?,?,?,?,?,?)", params![k as i64, l.nom, format!("{:?}", l.terrain), l.x, l.y, l.proprietaire as i64, l.peuple, l.grenier, l.or])?;
+        t.execute("INSERT INTO lieux VALUES(?,?,?,?,?,?,?,?,?)", params![k as i64, l.nom, format!("{:?}", l.terrain), l.x, l.y, l.proprietaire as i64, l.peuple, l.grenier, l.or()])?;
     }
     {
         let mut sp = t.prepare("INSERT INTO personnes VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")?;
@@ -35,7 +35,7 @@ pub fn ecrire(w: &Monde, plume: &Plume, fichier: &Path) -> Result<()> {
         for (k, p) in w.personnes.iter().enumerate() {
             let a = p.traits;
             sp.execute(params![k as i64, w.nom(k), format!("{:?}", p.sexe), an(p.naissance), p.mort.map(an), plume.texte(&p.cause_mort, false), i(p.pere), i(p.pere_reel), i(p.mere), i(p.maison), p.lieu as i64,
-                format!("{:?}", p.metier), a.ambition, a.honneur, a.courage, a.ruse, a.compassion, a.avidite, a.piete, a.armes, p.genes, format!("{:?}", p.don), p.raison, p.or])?;
+                format!("{:?}", p.metier), a.ambition, a.honneur, a.courage, a.ruse, a.compassion, a.avidite, a.piete, a.armes, p.genes, format!("{:?}", p.don), p.raison, p.or()])?;
             for s in &p.souvenirs { ss.execute(params![k as i64, s.cible as i64, s.poids, s.evt as i64, i(s.herite_de), plume.texte(&s.motif, false)])?; }
             for (&c, v) in &p.croyances { sc.execute(params![k as i64, c as i64, i(v.source), v.date])?; }
         }

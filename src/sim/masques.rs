@@ -104,7 +104,7 @@ impl Monde {
         let l = q.lieu;
         let v: Vec<Lid> = (0..self.lieux.len()).filter(|&x| x != l && self.lieux[x].hameau.is_none() && !self.lieux[l].voisins.contains(&x)).collect();
         let Some(&vers) = (!v.is_empty()).then(|| self.alea.choix(&v)) else { return false };
-        let n = self.personnes[p].or.min(HABIT);
+        let n = self.personnes[p].or().min(HABIT);
         self.payer(Bourse::Personne(p), Bourse::Lieu(l), n);
         self.se_masquer(p, Tenue::Pelerin, &[], &[cause]);
         self.placer(p, vers);

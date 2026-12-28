@@ -41,8 +41,8 @@ impl Monde {
             let commun = q.maison.is_none() && self.age(p) < 58;
             match destin {
                 Destin::Forcat => self.captif(p).filter(|k| k.mine && commun).map(|k| (k.mois, Some(k.evt))),
-                Destin::Ruine => q.maison.filter(|&m| self.active(m) && self.maisons[m].chef == Some(p) && self.maisons[m].regent.is_none() && m != self.trone && self.age(p) < 50 && self.maisons[m].or < 40)
-                    .map(|m| (100 - self.maisons[m].or as i32 + 25 * self.en_guerre(m) as i32, self.maisons[m].evts.iter().rev().copied().find(|&e| matches!(self.evts[e].genre, Genre::Guerre | Genre::Bataille | Genre::Dette | Genre::Succession | Genre::Revolte)))),
+                Destin::Ruine => q.maison.filter(|&m| self.active(m) && self.maisons[m].chef == Some(p) && self.maisons[m].regent.is_none() && m != self.trone && self.age(p) < 50 && self.maisons[m].or() < 40)
+                    .map(|m| (100 - self.maisons[m].or() as i32 + 25 * self.en_guerre(m) as i32, self.maisons[m].evts.iter().rev().copied().find(|&e| matches!(self.evts[e].genre, Genre::Guerre | Genre::Bataille | Genre::Dette | Genre::Succession | Genre::Revolte)))),
                 Destin::Endette => { let d: i64 = self.dettes_de(p).iter().map(|d| d.du).sum(); (commun && d > 0 && q.conjoint.is_none() && q.unions.iter().any(|&c| !self.vivant(c))).then(|| (d as i32, self.dettes_de(p).first().map(|d| d.evt))) }
                 Destin::Mage => (commun && q.don == Don::Cache && self.age(p) < 45).then(|| (q.usure + 100 - q.raison, q.evts.iter().rev().copied().find(|&e| matches!(self.evts[e].genre, Genre::Eveil | Genre::Magie) && self.evts[e].acteurs.first() == Some(&(Role::Acteur, p))))),
                 Destin::Deserteur => { let e = q.evts.iter().rev().copied().find(|&e| self.fuite(e, p))?; commun.then(|| (self.evts[e].date - self.date, Some(e))) }
@@ -71,7 +71,7 @@ impl Monde {
             Destin::Forcat => { let k = self.captif(p); let mois = k.map_or(0, |k| k.mois);
                 format!("{ans} ans, un fer à la cheville, au fond de la mine {}. Encore {mois} mois.", dl(k.map_or(l, |k| k.lieu))) }
             Destin::Ruine => { let m = q.maison.unwrap_or(0);
-                format!("{ans} ans, à la tête de la maison {}. {} dans le coffre, et des gens qui attendent leur solde.", tm(m), match self.maisons[m].or { 0 => "Pas une pièce".into(), 1 => "Une pièce".into(), n => format!("{n} pièces") }) }
+                format!("{ans} ans, à la tête de la maison {}. {} dans le coffre, et des gens qui attendent leur solde.", tm(m), match self.maisons[m].or() { 0 => "Pas une pièce".into(), 1 => "Une pièce".into(), n => format!("{n} pièces") }) }
             Destin::Endette => { let d = self.dettes_de(p); let n: i64 = d.iter().map(|d| d.du).sum(); let a = d.first().map_or(p, |d| d.a.qui);
                 format!("{ans} ans, {}, seul{e} {}. {} à rendre à {}.", if e.is_empty() { "veuf" } else { "veuve" }, al(l), if n > 1 { format!("{n} pièces") } else { "Une pièce".into() }, tp(a)) }
             Destin::Mage => format!("{ans} ans, {}. Le don, et des chandelles qui se couchent au passage. Personne ne le sait encore.", al(l)),

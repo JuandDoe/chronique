@@ -32,7 +32,7 @@ impl Bulle {
 
     fn regler_les_termes(&mut self, q: Pid) {
         let mut v: Choses = vec![("au premier sang".into(), 0, Offre::Croiser(q, false, 0))];
-        if self.w.personnes[self.moi].or >= 10 && self.w.personnes[q].or >= 10 { v.push(("au premier sang, dix pièces au vainqueur".into(), 0, Offre::Croiser(q, false, 10))); }
+        if self.w.personnes[self.moi].or() >= 10 && self.w.personnes[q].or() >= 10 { v.push(("au premier sang, dix pièces au vainqueur".into(), 0, Offre::Croiser(q, false, 10))); }
         v.push(("à mort".into(), 0, Offre::Croiser(q, true, 0)));
         self.proposer(self.w.nom(q), "Les gens s'écartent, et font cercle.".into(), v);
     }
@@ -193,7 +193,7 @@ impl Bulle {
     pub(super) fn paris_ouverts(&self) -> Choses {
         if self.pari.is_some() || self.w.tournoi.is_none_or(|k| k.lieu != self.lieu) { return vec![]; }
         // On mise selon sa bourse, et l'on gagne à proportion.
-        let mise = self.w.personnes[self.moi].or.clamp(2, MISE);
+        let mise = self.w.personnes[self.moi].or().clamp(2, MISE);
         self.w.jouteurs().into_iter().rev().take(3).enumerate().map(|(n, p)| (format!("{} sur {}, à {} contre un", pieces(mise), self.w.nom(p), n + 2), mise, Offre::Parier(p, mise * (n as i64 + 2)))).collect()
     }
     pub(super) fn parler_du_tournoi(&self) -> String {

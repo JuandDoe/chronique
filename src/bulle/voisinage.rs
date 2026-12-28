@@ -242,10 +242,10 @@ impl Bulle {
     /// Le village, tant qu'il a de quoi. Ensuite, celui d'ici qui a le plus de côté : lui aussi a des champs à finir.
     pub(super) fn qui_paie(&self) -> Option<Bourse> {
         let w = &self.w;
-        if w.lieux[self.lieu].or > 30 { return Some(Bourse::Lieu(self.lieu)); }
-        let q = w.par_lieu[self.lieu].iter().copied().filter(|&q| w.adulte(q) && !self.guide(q) && w.personnes[q].maison.is_none() && w.personnes[q].or >= 12 && w.opinion(q, self.moi) > -20).max_by_key(|&q| (w.personnes[q].or, q));
-        q.map(Bourse::Personne).or((w.lieux[self.lieu].or > 5).then_some(Bourse::Lieu(self.lieu)))
+        if w.lieux[self.lieu].or() > 30 { return Some(Bourse::Lieu(self.lieu)); }
+        let q = w.par_lieu[self.lieu].iter().copied().filter(|&q| w.adulte(q) && !self.guide(q) && w.personnes[q].maison.is_none() && w.personnes[q].or() >= 12 && w.opinion(q, self.moi) > -20).max_by_key(|&q| (w.personnes[q].or(), q));
+        q.map(Bourse::Personne).or((w.lieux[self.lieu].or() > 5).then_some(Bourse::Lieu(self.lieu)))
     }
     /// Le voisin où il reste de quoi payer des bras.
-    pub(super) fn ou_l_on_paie(&self) -> Option<Lid> { let w = &self.w; w.lieux[self.lieu].voisins.iter().copied().filter(|&v| w.lieux[v].or > 25).max_by_key(|&v| (w.lieux[v].or, v)) }
+    pub(super) fn ou_l_on_paie(&self) -> Option<Lid> { let w = &self.w; w.lieux[self.lieu].voisins.iter().copied().filter(|&v| w.lieux[v].or() > 25).max_by_key(|&v| (w.lieux[v].or(), v)) }
 }

@@ -70,7 +70,7 @@ impl Bulle {
         if s.belier { v.push(("sortir cette nuit, avec une torche et de la graisse, brûler le bélier".into(), 0, Offre::Brider)); }
         if self.commerce.cargaison.get(&Denree::Grain).is_some_and(|&n| n > 0) { v.push(("vider un ballot de grain dans leur cuisine".into(), 0, Offre::Partager)); }
         if s.camp == Some(1) { v.push(("attendre une journée, sur le mur".into(), 0, Offre::Attendre)); }
-        v.push((format!("descendre aux cuisines, et tirer le verrou de la petite porte : {}", pieces(crate::sim::POTERNE.min(w.maisons[s.par].or))), 0, Offre::Verrou));
+        v.push((format!("descendre aux cuisines, et tirer le verrou de la petite porte : {}", pieces(crate::sim::POTERNE.min(w.maisons[s.par].or()))), 0, Offre::Verrou));
         v.push(("redescendre".into(), 0, Offre::Redescendre));
         let sacs = match s.vivres { i32::MIN..=0 => "Ici, il n'y a plus rien à manger.".into(), 1 => "Il reste un mois de vivres.".into(), n => format!("Il reste {n} mois de vivres.") };
         let mots = if !mots.is_empty() { mots } else { format!("Des tentes jusqu'au verger, aux couleurs de la maison {}. {sacs} {}", w.nom_maison(s.par), if s.belier { "Ils ont un bélier." } else { "Ils taillent des échelles." }) };
