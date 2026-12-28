@@ -296,6 +296,8 @@ pub struct Bulle {
     pub comptoir: Option<Comptoir>,
     labeur: Option<Labeur>,
     pub prime: Option<Prime>,
+    /// Ceux qui nous suivent pour une part de cette prime, et depuis quand.
+    a_part: Vec<(Pid, Date)>,
     /// Ce qu'on a ramassé, à vendre.
     pub sac: Vec<EnSac>,
     /// Les fioles de poison qu'on garde sur soi, et les verres déjà servis.
@@ -496,6 +498,7 @@ impl Bulle {
             comptoir: None,
             labeur: None,
             prime: None,
+            a_part: vec![],
             sac: vec![], fioles: 0, verres: vec![], duel: None, lice: None, exclu: None, gant: None, pari: None, jugement: None, echafaud: None, exils: vec![],
             commerce: Commerce::default(),
             solliciteur: None,
@@ -718,6 +721,7 @@ impl Bulle {
         self.ceindre_les_lames();
         self.compter_la_peine();
         self.tenir_ses_promesses();
+        self.lasser_les_associes();
         self.tenir_ses_comptes();
         self.tenir_le_foyer();
         self.sentir_les_ans();
