@@ -170,8 +170,20 @@ pub fn arche(g: &mut Glaise, plan: &Plan, (x, y): Case) {
 }
 
 /// Deux pieux par case, l'un devant l'autre, taillés en pointe et liés d'une perche.
-pub fn pieux(g: &mut Glaise, x: i32, y: i32) {
+pub fn pieux(g: &mut Glaise, plan: &Plan, (x, y): Case) {
+    let pieu = |d: (i32, i32)| plan.sol((x + d.0, y + d.1)) == Sol::Pieux;
     g.en(Peau::BoisDebout);
+    // Une file vue de bout ne montrerait que des pointes : on l'éclaircit, on voit le fût sous chacune, et une lisse la tient.
+    if (pieu((0, -1)) || pieu((0, 1))) && !pieu((-1, 0)) && !pieu((1, 0)) {
+        let (h, k) = (2.6 + 0.24 * sort(x, y, 1), 0.84 + 0.30 * sort(x, y, 44));
+        let b = lieu(x as f32 + 0.42 + 0.16 * sort(x, y, 3), y as f32 + 0.5);
+        g.fut(b, 0.40, 0.37, h, 8, eclairer(rvb(0x8f6844), k));
+        g.fut(b + Vec3::Y * h, 0.37, 0.01, 0.40, 8, rvb(0xb8905e));
+        g.en(Peau::BoisCouche);
+        g.boite(lieu(x as f32 + 0.96, y as f32 + 0.5).with_y(1.9), Vec3::new(0.13, 0.20, 1.02), rvb(0x674738));
+        g.en(Peau::Unie);
+        return;
+    }
     for (n, d) in [0.25, 0.75].into_iter().enumerate() {
         let h = 2.6 + 0.4 * sort(x, y, n as i32 * 2 + 1);
         let b = lieu(x as f32 + d, y as f32 + d);
@@ -181,11 +193,113 @@ pub fn pieux(g: &mut Glaise, x: i32, y: i32) {
     g.en(Peau::Unie);
 }
 
-/// De la planche en travers de l'eau, sur des pilots.
-pub fn ponton(g: &mut Glaise, x: i32, y: i32) {
-    let (fx, fy) = (x as f32, y as f32);
+/// Un chantier : des solins à fleur de terre, un pan de bois dressé au fond, son échafaud, une ferme assemblée à plat ; et ce qui attend, les planches, les pierres, le sable, la scie dans la bille. Tout s'enjambe.
+pub fn chantier(g: &mut Glaise, z: Zone, n: i32) {
+    const NEUF: Teinte = rvb(0xb69472);
+    const VIEUX: Teinte = rvb(0x8d6850);
+    let (l, h) = (z.l as f32, z.h as f32);
+    let s = |k: i32| sort(n * 5 + z.x, z.y, 200 + k);
+    let v = Vec3::new;
+    g.aller(lieu(z.x as f32, z.y as f32), Quat::IDENTITY);
+    // Les solins : deux côtés posés, le troisième commencé.
+    g.en(Peau::Moellons);
+    for (m, t) in [(v(l / 2.0, 0.09, 0.28), v(l - 0.2, 0.22, 0.44)), (v(0.32, 0.08, h * 0.45), v(0.44, 0.20, h * 0.80)), (v(l - 0.32, 0.08, h * 0.32), v(0.44, 0.20, h * 0.54))] { g.boite(m, t, PIERRE); }
+    // Le pan du fond : la sablière, les poteaux, les écharpes, et le premier panneau déjà tressé.
+    let travees = (l / 2.4).round().max(2.0) as i32;
+    let pas = (l - 0.6) / travees as f32;
+    g.en(Peau::BoisDebout);
+    for k in 0..=travees { g.boite(v(0.3 + pas * k as f32, 1.42, 0.28), v(0.22, 2.5, 0.20), eclairer(NEUF, 0.88 + 0.16 * sort(k, n, 210))); }
     g.en(Peau::BoisCouche);
-    for k in 0..3 { let e = lieu(fx + 0.5, fy + k as f32 / 3.0 + 0.16); g.boite(e - Vec3::Y * 0.03, Vec3::new(1.04, 0.10, 0.28), eclairer(rvb(0x94704e), 0.80 + 0.35 * sort(x, y * 3 + k, 2))); }
+    g.boite(v(l / 2.0, 2.74, 0.28), v(l - 0.2, 0.20, 0.26), eclairer(NEUF, 1.06));
+    g.boite(v(l / 2.0, 0.28, 0.28), v(l - 0.3, 0.16, 0.24), VIEUX);
+    for k in 0..travees {
+        let x = 0.3 + pas * (k as f32 + 0.5);
+        if k < travees - 1 { g.boite(v(x, 1.46, 0.29), v(pas - 0.2, 0.14, 0.14), eclairer(NEUF, 0.92)); }
+        // Les écharpes montent vers le milieu du pan.
+        if k == 0 || k == travees - 1 { let c = if k == 0 { -1.0 } else { 1.0 }; let (dx, dy) = (pas - 0.3, 2.1f32); g.sous(v(x, 1.5, 0.31), Quat::from_rotation_z(c * dx.atan2(dy)), |g| g.boite(Vec3::ZERO, v(0.15, dx.hypot(dy), 0.12), eclairer(VIEUX, 1.10))); }
+    }
     g.en(Peau::Unie);
-    if (x + y) % 2 == 0 { g.fut(lieu(fx + 0.1, fy + 0.1) - Vec3::Y, 0.11, 0.11, 1.35, 6, rvb(0x4a3527)); }
+    if travees > 2 { g.dessin(v(0.3 + pas * 1.5, 0.88, 0.26), (((pas - 0.24) / PX) as i32, 16), |i, j| Some(if i % 7 == 3 { rvb(0x674738) } else if (i / 7 + j) % 2 == 0 { rvb(0xa37d60) } else { rvb(0x7b5743) })); }
+    // L'échafaud : quatre perches, un plancher, une échelle.
+    let (a, b) = (l * 0.50, l - 0.7);
+    for x in [a, b] { for (y, e) in [(0.72, 2.7), (1.36, 2.4)] { g.fut(v(x, 0.0, y), 0.08, 0.06, e + 0.2 * s(1), 6, rvb(0x7b5743)); g.boite(v(x, 1.52, y), v(0.19, 0.12, 0.19), rvb(0xcbaf8c)); } g.boite(v(x, 1.52, 1.04), v(0.10, 0.09, 0.86), VIEUX); }
+    g.en(Peau::BoisCouche);
+    for k in 0..3 { g.boite(v((a + b) / 2.0 + 0.12 * (k % 2) as f32, 1.62, 0.78 + 0.26 * k as f32), v(b - a + 0.5, 0.07, 0.23), eclairer(NEUF, 0.90 + 0.14 * sort(k, n, 211))); }
+    g.en(Peau::Unie);
+    g.sous(v(a - 0.55, 0.0, 1.62), Quat::from_rotation_x(-0.30), |g| {
+        for x in [-0.22, 0.22] { g.boite(v(x, 1.15, 0.0), v(0.09, 2.3, 0.09), VIEUX); }
+        for k in 0..6 { g.boite(v(0.0, 0.25 + 0.36 * k as f32, 0.03), v(0.50, 0.08, 0.08), NEUF); }
+    });
+    // Une ferme, chevillée à plat avant qu'on ne la lève : l'entrait, deux arbalétriers, le poinçon, les contrefiches.
+    g.sous(v(l * 0.30, 0.09, h * 0.66), Quat::from_rotation_y(0.10 * (s(2) - 0.5)), |g| {
+        g.en(Peau::BoisCouche);
+        let (demi, haut) = ((l * 0.24).min(2.1), (h * 0.34).min(1.9));
+        let mut piece = |x0: f32, z0: f32, x1: f32, z1: f32, e: f32, y: f32, c: Teinte| { let (dx, dz) = (x1 - x0, z1 - z0); g.sous(v((x0 + x1) / 2.0, y, (z0 + z1) / 2.0), Quat::from_rotation_y(-dz.atan2(dx)), |g| g.boite(Vec3::ZERO, v(dx.hypot(dz), 0.14, e), c)); };
+        piece(-demi - 0.2, haut * 0.5, demi + 0.2, haut * 0.5, 0.24, 0.0, NEUF);
+        piece(-demi, haut * 0.5, 0.05, -haut * 0.55, 0.22, 0.06, eclairer(NEUF, 1.08));
+        piece(demi, haut * 0.5, -0.05, -haut * 0.55, 0.22, 0.06, eclairer(NEUF, 0.94));
+        piece(0.0, haut * 0.5, 0.0, -haut * 0.60, 0.20, 0.10, eclairer(NEUF, 1.02));
+        for c in [-1.0, 1.0] { piece(0.0, haut * 0.30, c * demi * 0.50, -haut * 0.02, 0.14, 0.04, VIEUX); }
+    });
+    // Les planches, sur deux cales.
+    let (x, y) = (l * 0.74, h * 0.52);
+    for c in [-0.32, 0.32] { g.en(Peau::Unie).boite(v(x + c * l * 0.40, 0.05, y), v(0.14, 0.10, 0.96), rvb(0x54382d)); }
+    g.en(Peau::BoisCouche);
+    for k in 0..8 { let (r, q) = (k / 3, k % 3); g.boite(v(x + 0.10 * (sort(k, n, 212) - 0.5), 0.16 + 0.12 * r as f32, y + 0.29 * (q as f32 - 1.0) + 0.14 * (r % 2) as f32), v(l * 0.40, 0.10, 0.26), eclairer(NEUF, 0.80 + 0.32 * sort(k, n, 213))); }
+    // Les pierres équarries, et le tas de sable, une pelle dedans.
+    g.en(Peau::Taillee);
+    for (k, (a, b, r)) in [(0.0, 0.0, 0.0), (0.52, 0.04, 0.0), (1.02, -0.03, 0.0), (0.26, 0.0, 0.30), (0.78, 0.02, 0.30)].into_iter().enumerate() { g.boite(v(l * 0.70 + a, 0.16 + r, h * 0.84 + b), v(0.46, 0.28, 0.36), eclairer(PIERRE, 0.92 + 0.22 * sort(k as i32, n, 214))); }
+    g.en(Peau::Unie);
+    let sable = v(l * 0.13 + 0.4, 0.0, h * 0.24 + 0.2);
+    g.fut_ovale(sable, Vec2::new(0.78, 0.60), Vec2::new(0.34, 0.24), 0.24, 11, rvb(0xb18f5c));
+    g.fut_ovale(sable + v(-0.04, 0.24, -0.03), Vec2::new(0.34, 0.24), Vec2::new(0.03, 0.03), 0.18, 9, rvb(0xcbaf7c));
+    g.sous(sable + v(0.30, 0.20, 0.12), Quat::from_rotation_z(-0.42), |g| { g.boite(Vec3::Y * 0.52, v(0.07, 1.04, 0.07), VIEUX); g.boite(Vec3::Y * 1.04, v(0.26, 0.07, 0.08), NEUF); });
+    // La chèvre : une bille en travers de deux croix, la scie restée dedans, la sciure dessous.
+    let (x, y) = (l * 0.52, h * 0.88);
+    g.nappe(v(x + 0.10, 0.02, y + 0.10), (18, 6), |i, j| { let d = ((i - 9) as f32 / 9.0).hypot((j - 3) as f32 / 3.0); (sort(i, j, 215) > 0.25 + 0.7 * d).then_some(rvb(if sort(j, i, 216) > 0.5 { 0xd5bb75 } else { 0xaf8d4a })) });
+    for c in [-0.42, 0.42] { for t in [-0.62f32, 0.62] { g.sous(v(x + c, 0.30, y), Quat::from_rotation_x(t), |g| g.boite(Vec3::Y * 0.06, v(0.09, 0.82, 0.09), VIEUX)); } }
+    g.sous(v(x, 0.50, y), Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2), |g| { g.en(Peau::BoisDebout).fut(Vec3::Y * -0.80, 0.16, 0.15, 1.60, 8, rvb(0x7b5743)); g.en(Peau::Unie).fut(Vec3::Y * 0.80, 0.15, 0.12, 0.02, 8, rvb(0xcbaf8c)); });
+    g.sous(v(x + 0.16, 0.66, y + 0.04), Quat::from_rotation_z(0.16), |g| { g.boite(v(0.0, 0.10, 0.0), v(0.62, 0.17, 0.03), rvb(0x909da7)); g.boite(v(0.36, 0.14, 0.0), v(0.16, 0.22, 0.09), VIEUX); });
+    // Le cordeau du devant, tendu entre deux piquets.
+    for x in [0.22, l - 0.22] { g.boite(v(x, 0.20, h - 0.22), v(0.10, 0.44, 0.10), NEUF); }
+    g.boite(v(l / 2.0, 0.34, h - 0.22), v(l - 0.44, PX, PX), rvb(0xdfcbab));
+}
+
+/// Un plancher sur l'eau : des planches en travers, jamais tout à fait de la même longueur, une lisse sous chaque bord, et des pilots qui dépassent. On y marche le long de z.
+fn plancher(g: &mut Glaise, m: Vec3, tour: Quat, (large, long): (f32, f32), bords: [bool; 2], graine: i32) {
+    g.sous(m, tour, |g| {
+        let n = (long * 3.0).round() as i32;
+        g.en(if tour.mul_vec3(Vec3::X).z.abs() > 0.9 { Peau::BoisDebout } else { Peau::BoisCouche });
+        for k in 0..n {
+            let s = |i: i32| sort(graine, k, 190 + i);
+            let (a, b) = (if bords[0] { 0.09 * s(0) } else { -0.02 }, if bords[1] { 0.09 * s(1) } else { -0.02 });
+            g.boite(Vec3::new((a - b) / 2.0, -0.03, long * ((k as f32 + 0.5) / n as f32 - 0.5)), Vec3::new(large - a - b, 0.10, long / n as f32 - 0.05), eclairer(if s(2) > 0.86 { rvb(0xa37d60) } else { rvb(0x8d6850) }, 0.84 + 0.30 * s(3)));
+        }
+        g.en(Peau::Unie);
+        for (cote, _) in [-1.0f32, 1.0].into_iter().zip(bords).filter(|b| b.1) {
+            g.boite(Vec3::new(cote * (large / 2.0 - 0.16), -0.17, 0.0), Vec3::new(0.16, 0.18, long), rvb(0x432b24));
+            for k in 0..(long / 1.9).ceil() as i32 {
+                let z = long / 2.0 - 0.14 - 1.9 * k as f32;
+                g.fut(Vec3::new(cote * (large / 2.0 + 0.03), -1.0, z), 0.12, 0.11, 1.36, 7, rvb(0x54382d));
+                g.fut(Vec3::new(cote * (large / 2.0 + 0.03), 0.36, z), 0.135, 0.10, 0.07, 7, rvb(0xb69472));
+            }
+        }
+    });
+}
+/// Le quai, ou une route qui passe l'eau sur des planches. En biais, les cases font des marches : on y pose un seul plancher, tout droit.
+pub fn ponton(g: &mut Glaise, plan: &Plan, c: Case) {
+    let (x, y) = (c.0 as f32, c.1 as f32);
+    if let Some((bout, (dx, dy))) = plan.quai.filter(|q| q.1.0 != 0 && q.1.1 != 0) {
+        let rang = (bout.1 - c.1) * dy;
+        if (0..5).contains(&rang) && (0..2).contains(&((c.0 - bout.0) * dx + rang)) {
+            let (sx, sy) = (dx as f32, dy as f32);
+            if c == bout { plancher(g, lieu(x + 0.5 + sx * 0.5 - 2.2 * sx, y + 0.5 - 2.2 * sy), Quat::from_rotation_y(sx.atan2(sy)), (1.7, 6.9), [true; 2], c.0 * 7 + c.1); }
+            return;
+        }
+    }
+    let bois = |dx: i32, dy: i32| plan.sol((c.0 + dx, c.1 + dy)) == Sol::Ponton;
+    let suite = |dx: i32, dy: i32| [1, -1].into_iter().map(|s| (1..9).take_while(|k| bois(s * k * dx, s * k * dy)).count()).sum::<usize>();
+    // On pose les planches en travers de la marche.
+    if suite(1, 0) > suite(0, 1) { plancher(g, lieu(x + 0.5, y + 0.5), Quat::from_rotation_y(std::f32::consts::FRAC_PI_2), (1.0, 1.0), [!bois(0, 1), !bois(0, -1)], c.0 * 7 + c.1); }
+    else { plancher(g, lieu(x + 0.5, y + 0.5), Quat::IDENTITY, (1.0, 1.0), [!bois(-1, 0), !bois(1, 0)], c.0 * 7 + c.1); }
 }

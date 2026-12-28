@@ -8,10 +8,17 @@ pub struct Survol(pub Option<Pid>);
 
 /// Ce que la vue donne de hauteur aux choses. Vu d'aplomb, rien ne dépasse ; de biais, viser une tête ou un toit doit marcher aussi.
 /// `biais` : de combien un mètre de haut monte à l'écran, en mètres de sol. `toit` : le bâtiment sous le curseur, et un point de son sol. `ailleurs` : ce qu'on voit de pays au-delà du plan, en mètres.
-/// `cale` : de combien regarder à côté de celui qu'on suit, quand un panneau cache le bas de la vue.
+/// `cale` : de combien regarder à côté de celui qu'on suit, quand un panneau cache le bas de la vue. `crans` : à quels grossissements on peut regarder, si l'image n'en supporte que certains.
 #[derive(Resource)]
-pub struct Relief { pub biais: f32, pub toit: fn(&Bulle, Vec2) -> Option<Vec2>, pub ailleurs: f32, pub cale: Vec2 }
-impl Default for Relief { fn default() -> Self { Relief { biais: 0.0, toit: |_, _| None, ailleurs: 0.0, cale: Vec2::ZERO } } }
+pub struct Relief { pub biais: f32, pub toit: fn(&Bulle, Vec2) -> Option<Vec2>, pub ailleurs: Vec2, pub cale: Vec2, pub crans: Option<Crans> }
+impl Default for Relief { fn default() -> Self { Relief { biais: 0.0, toit: |_, _| None, ailleurs: Vec2::ZERO, cale: Vec2::ZERO, crans: None } } }
+/// L'échelle où un pixel de l'image en fait un de la fenêtre ; puis combien il en fait au plus loin, au plus près, et ce qu'on y ajoute à chaque cran. Toujours un compte rond : entre deux, des pixels seraient plus larges que d'autres.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Crans { pub un: f32, pub loin: f32, pub pres: f32, pub pas: f32 }
+impl Crans {
+    /// L'échelle permise la plus proche de celle-ci, puis à tant de crans de là.
+    pub fn caler(&self, echelle: f32, crans: f32) -> f32 { self.un / ((self.un / echelle).round() + crans * self.pas).clamp(self.loin, self.pres) }
+}
 impl Relief {
     /// La distance du curseur à quelqu'un debout, des pieds à la tête.
     pub fn ecart(&self, pieds: Vec2, haut: f32, v: Vec2) -> f32 { let h = (v.y - pieds.y).clamp(0.0, haut * self.biais * METRE); v.distance(pieds + Vec2::Y * h) }
@@ -153,12 +160,22 @@ pub fn clavier(mut p: ResMut<Partie>, manette: Res<Manette>, coffre: Res<Coffre>
 }
 
 pub fn camera(mut p: ResMut<Partie>, relief: Res<Relief>, mut manette: ResMut<Manette>, t: Res<ButtonInput<KeyCode>>, molette: Res<AccumulatedMouseScroll>, temps: Res<Time>, cam: Single<(&mut Transform, &mut Projection), With<Vue>>,
-    gens: Query<&Silhouette>, fenetre: Single<&Window, With<PrimaryWindow>>) {
+    gens: Query<&Silhouette>, fenetre: Single<&Window, With<PrimaryWindow>>, mut zoom: Local<(f32, Option<f32>)>) {
     let (mut c, mut vue) = cam.into_inner();
     let Projection::Orthographic(o) = &mut *vue else { return };
     // Une molette donne des crans, un pavé tactile des dizaines de pixels.
-    if molette.delta.y != 0.0 { o.scale = (o.scale * 0.88f32.powf(molette.delta.y.clamp(-2.0, 2.0))).clamp(0.12, 1.3); }
-    if let Some(z) = manette.zoom.take() { o.scale = z; }
+    if let Some(k) = relief.crans {
+        // On ne s'arrête que sur un compte rond, mais on y glisse.
+        let (reste, but) = &mut *zoom;
+        *reste += if molette.unit == MouseScrollUnit::Pixel { molette.delta.y / 40.0 } else { molette.delta.y };
+        let n = reste.trunc();
+        *reste -= n;
+        if let Some(z) = manette.zoom.take() { *but = Some(k.caler(z, 0.0)); } else if n != 0.0 || but.is_none() { *but = Some(k.caler(but.unwrap_or(o.scale), n)); }
+        if let Some(z) = *but { if (o.scale / z - 1.0).abs() < 0.01 { (o.scale, *but) = (z, None); } else { o.scale *= (z / o.scale).powf(1.0 - (-14.0 * temps.delta_secs()).exp()); } }
+    } else {
+        if molette.delta.y != 0.0 { o.scale = (o.scale * 0.88f32.powf(molette.delta.y.clamp(-2.0, 2.0))).clamp(0.12, 1.3); }
+        if let Some(z) = manette.zoom.take() { o.scale = z; }
+    }
     // Les touches se lisent par leur place : ZQSD sur un clavier français, WASD ailleurs.
     // Devant un étal, les flèches vont d'une case à l'autre.
     let fleches = !ecrans::tient(&p);
@@ -170,7 +187,7 @@ pub fn camera(mut p: ResMut<Partie>, relief: Res<Relief>, mut manette: ResMut<Ma
     let ou = porte.or(gens.iter().find(|s| s.qui == p.b.mene).map(|s| s.apres));
     if p.suivre && let Some(v) = ou { let z = c.translation.z; c.translation.smooth_nudge(&(v + relief.cale).extend(z), 4.0, temps.delta_secs()); }
     // On ne regarde pas au-delà du plan, tant qu'il est plus grand que la fenêtre. Vue de biais, elle embrasse plus de sol en hauteur.
-    let marge = (Vec2::splat((COTE as f32 + 2.0 * relief.ailleurs) * METRE) - Vec2::new(fenetre.width(), fenetre.height()) * o.scale * c.scale.truncate()).max(Vec2::ZERO) / 2.0;
+    let marge = ((COTE as f32 + 2.0 * relief.ailleurs) * METRE - Vec2::new(fenetre.width(), fenetre.height()) * o.scale * c.scale.truncate()).max(Vec2::ZERO) / 2.0;
     let v = c.translation.truncate().clamp(-marge, marge);
     (c.translation.x, c.translation.y) = (v.x, v.y);
 }

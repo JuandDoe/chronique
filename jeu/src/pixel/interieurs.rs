@@ -2,7 +2,7 @@
 //!
 //! On regarde toujours du sud. On ne dessine donc que ce qui est tourné vers nous et le dessus des choses, dans les quatre sens où une pièce peut s'ouvrir.
 
-use super::{batiments, decor::{lieu, Bati}, flore, glaise::*, lueurs::{Lampe, Sorte}, saison::Saison};
+use super::{batiments, decor::{lieu, Bati}, flore, glaise::*, lueurs::{Lampe, Sorte}, saison::Saison, terre};
 use bevy::prelude::*;
 use chronique::bulle::{pieces::{Cellule, Meuble, Piece}, plan::*};
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -80,7 +80,7 @@ struct Salle<'a> { g: &'a mut Glaise, rais: &'a mut Glaise, lampes: &'a mut Vec<
 pub fn meubler(s: &mut Bati, plan: &Plan, n: usize, maison: Teinte, saison: Saison, nu: bool) {
     let b = &plan.batiments[n];
     let z = b.zone;
-    if nu { for (x, y) in cases(z).filter(|&c| plan.sol(c) == Sol::Mur) { ruine(&mut s.bas, x, y, saison); } }
+    if nu { for c in cases(z).filter(|&c| plan.sol(c) == Sol::Mur) { ruine(&mut s.bas, plan, c, saison, if b.usage == Usage::Ruine { Reste::Fort } else { Reste::Maison }); } }
     let Some(p) = &b.piece else { return };
     s.bas.eteint = nu;
     let mut v = Salle { g: &mut s.bas, rais: &mut s.rais, lampes: &mut s.lampes, plan, b, p, maison, o: lieu(z.x as f32, z.y as f32), l: z.l as f32, h: z.h as f32, haut: hauteur(b.usage), graine: z.x * 7 + z.y * 13 };
@@ -524,6 +524,7 @@ impl Salle<'_> {
         let (dx, dz) = self.p.vers;
         let g_ = self.y_a((c.0 - 1, c.1), Meuble::Banc);
         let d_ = self.y_a((c.0 + 1, c.1), Meuble::Banc);
+        let (n_, s_) = (self.y_a((c.0, c.1 - 1), Meuble::Banc), self.y_a((c.0, c.1 + 1), Meuble::Banc));
         let g = &mut *self.g;
         if dz != 0 {
             g.nappe(o + Vec3::new(0.0, 0.46, -0.16), (16, 4), |_, j| Some(if j == 0 { eclairer(CLAIR, 1.2) } else { CLAIR }));
@@ -534,10 +535,17 @@ impl Salle<'_> {
             g.dessin(o + Vec3::new(0.0, 0.92 - 11.0 * PY, z), (16, 11), |i, j|
                 Some(if (i == 0 && !g_) || (i == 15 && !d_) { SOMBRE } else if j == 0 { CLAIR } else if j == 1 || j == 9 { SOMBRE } else if j == 10 { BOIS } else if i % 8 == 0 { eclairer(BOIS, 0.7) } else if i % 8 == 1 { eclairer(BOIS, 1.3) } else { BOIS }));
         } else {
+            // De profil : l'ombre du siège, deux planches, un dossier, et une joue sculptée au bout de chaque rang.
             let x = -0.24 * dx as f32;
-            g.nappe(o + Vec3::new(0.0, 0.46, -0.5), (6, 10), |i, _| Some(if i == 0 { eclairer(CLAIR, 1.2) } else { CLAIR }));
-            g.boite(o + Vec3::new(x, 0.46, 0.0), Vec3::new(0.12, 0.92, 1.0), BOIS); g.nappe(o + Vec3::new(x, 0.925, -0.5), (2, 10), |_, _| Some(eclairer(CLAIR, 1.3)));
-            g.plaque(o + Vec3::new(0.0, 0.22, 0.48), Vec3::new(0.40, 0.44, 0.04), SOMBRE);
+            g.nappe(o + Vec3::new(0.10, 0.015, -0.5), (11, 10), |_, _| Some(rvb(0x2b2633)));
+            g.nappe(o + Vec3::new(0.05 * dx as f32, 0.46, -0.5), (7, 10), |i, j| Some(if i == 3 || j == 9 { SOMBRE } else if j == 0 { eclairer(BOIS, 1.35) } else { eclairer(BOIS, if i < 3 { 1.18 } else { 1.0 }) }));
+            g.boite(o + Vec3::new(x, 0.46, 0.0), Vec3::new(0.12, 0.92, 1.0), BOIS); g.nappe(o + Vec3::new(x, 0.925, -0.5), (2, 10), |i, j| Some(if j == 9 { BOIS } else { eclairer(CLAIR, if i == 0 { 1.25 } else { 0.95 }) }));
+            for z in [(!n_).then_some(-0.46), (!s_).then_some(0.49)].into_iter().flatten() {
+                g.dessin(o + Vec3::new(0.0, 0.0, z), (10, 13), |i, j| {
+                    let i = if dx > 0 { i } else { 9 - i };
+                    (j > 4 || i < 3 + j / 2).then(|| if i == 0 || j == 12 { SOMBRE } else if j == 0 || i == 1 || j == 5 && i > 3 { eclairer(CLAIR, 1.15) } else if (3..8).contains(&i) && (7..11).contains(&j) { SOMBRE } else { CLAIR })
+                });
+            }
         }
     }
 
@@ -601,6 +609,10 @@ impl Salle<'_> {
     fn foyer(&mut self, c: Case, o: Vec3) {
         let forge = self.b.usage == Usage::Forge;
         let haut = self.haut;
+        // Plus large que sa case, elle s'écarte du mur d'à côté au lieu d'y entrer.
+        let (gauche, droite) = if forge { (1.25, 0.80) } else if self.mur_au_nord(c) { (1.04, 1.04) } else { (0.5, 0.5) };
+        let (a, b) = (1.0 + gauche, self.b.zone.l as f32 - 1.0 - droite);
+        let o = if a < b { o.with_x(o.x.clamp(a, b)) } else { o };
         self.lampe(o + Vec3::new(0.0, 1.1, 0.35), if forge { 2.2 } else { 1.9 });
         let adosse = self.mur_au_nord(c);
         let g = &mut *self.g;
@@ -781,10 +793,7 @@ fn tonneau(g: &mut Glaise, o: Vec3, k: f32, c: Teinte) {
 /// Du grain en sacs, dont un ouvert.
 fn sacs(g: &mut Glaise, o: Vec3, graine: i32) {
     for (k, (x, y, z)) in [(-0.22, 0.0, -0.12), (0.24, 0.0, 0.02), (-0.02, 0.0, 0.26), (0.0, 0.42, -0.04)].into_iter().enumerate() {
-        let c = eclairer(rvb(0xb79a6c), 0.85 + 0.3 * sort(graine, k as i32, 85));
-        let p = o + Vec3::new(x, y, z);
-        g.fut_ovale(p, Vec2::new(0.24, 0.19), Vec2::new(0.27, 0.21), 0.26, 9, eclairer(c, 0.86)); g.fut_ovale(p + Vec3::Y * 0.26, Vec2::new(0.27, 0.21), Vec2::new(0.13, 0.10), 0.18, 9, c);
-        if k == 2 { g.fut_ovale(p + Vec3::Y * 0.40, Vec2::new(0.16, 0.12), Vec2::new(0.12, 0.09), 0.06, 9, rvb(0xe2b95a)); } else { g.fut(p + Vec3::Y * 0.43, 0.05, 0.10, 0.09, 6, c); }
+        batiments::sac(g, o + Vec3::new(x, y, z), batiments::jute(graine + k as i32), k == 2);
     }
 }
 fn caisses(g: &mut Glaise, o: Vec3, graine: i32) {
@@ -797,18 +806,104 @@ fn caisses(g: &mut Glaise, o: Vec3, graine: i32) {
     }
 }
 
-/// Un mur tombé : ce qu'il en reste, la mousse qui le prend, et les pierres à son pied.
-fn ruine(g: &mut Glaise, x: i32, y: i32, saison: Saison) {
+/// Ce qui reste d'une maison brûlée : un pied de mur noirci, des poteaux, l'âtre debout tout seul, des poutres en travers de la cendre, et l'herbe roussie autour.
+pub fn calciner(plan: &Plan, n: usize, saison: Saison) -> Glaise {
+    let b = &plan.batiments[n];
+    let z = b.zone;
+    let o = lieu(z.x as f32, z.y as f32);
+    let mut s = Bati::default();
+    if let Some(p) = &b.piece {
+        s.bas.eteint = true;
+        let mut v = Salle { g: &mut s.bas, rais: &mut s.rais, lampes: &mut s.lampes, plan, b, p, maison: LIN, o, l: z.l as f32, h: z.h as f32, haut: hauteur(b.usage), graine: z.x * 7 + z.y * 13 };
+        v.g.aller(o, Quat::IDENTITY);
+        for &(c, m) in &p.meubles { v.meuble(c, m); }
+        s.bas.noircir();
+        for &(c, _) in p.meubles.iter().filter(|m| m.1 == Meuble::Foyer) {
+            let m = Vec3::new((c.0 - z.x) as f32 + 0.5, 0.0, (c.1 - z.y) as f32 + 0.05);
+            s.bas.en(Peau::Moellons).boite(m + Vec3::Y * 1.47, Vec3::new(0.92, 2.94, 0.62), rvb(0x6a6166));
+            s.bas.en(Peau::Unie).boite(m + Vec3::new(-0.22, 3.03, 0.0), Vec3::new(0.44, 0.18, 0.60), rvb(0x4b454c));
+        }
+    }
+    let mut g = s.bas;
+    g.aller(Vec3::ZERO, Quat::IDENTITY);
+    for c in cases(z).filter(|&c| plan.sol(c) == Sol::Mur) { ruine(&mut g, plan, c, saison, Reste::Cendre); }
+    // La cendre sur le plancher, et la terre cuite à un pas des murs.
+    let (l, h, marge) = (z.l as f32, z.h as f32, 1.4);
+    let (i0, j0) = ((o.x / PX) as i32, (o.z / PZ) as i32);
+    g.aller(o, Quat::IDENTITY).nappe(Vec3::new(l / 2.0, 0.02, -marge), (((l + 2.0 * marge) / PX) as i32, ((h + 2.0 * marge) / PZ) as i32), |i, j| {
+        let (x, y) = ((i as f32 + 0.5) * PX - marge, (j as f32 + 0.5) * PZ - marge);
+        let (u, v) = (o.x + x + 300.0, o.z + y + 300.0);
+        let k = terre::bruit(u, v * 1.3, 1.5) * 0.58 + terre::bruit(u, v * 1.6, 0.45) * 0.30 + sort(i0 + i, j0 + j, 83) * 0.12;
+        let dehors = (0.3 - x).max(x - l + 0.3).max(0.3 - y).max(y - h + 0.3).max(0.0);
+        if dehors > 0.0 {
+            let cuit = 1.0 - dehors / (marge + 0.3) + (k - 0.5) * 0.9;
+            return if cuit < 0.52 || saison.neige && k > 0.42 { None } else { Some(rvb(if cuit < 0.66 { 0x4d3d2b } else if cuit < 0.86 { 0x362b26 } else { 0x211c20 })) };
+        }
+        if saison.neige && k > 0.52 { return Some(if k > 0.66 { rvb(0xc4d6ea) } else { rvb(0x9fb5d6) }); }
+        // Quelques lames ont tenu ; le reste est de la suie, et de la cendre par tas.
+        Some(if k < 0.36 { if (j0 + j).rem_euclid(4) == 3 { rvb(0x1b1619) } else { rvb(0x4d3a2d) } } else if k < 0.50 { rvb(0x241e23) } else if k < 0.59 { rvb(0x3a3337) } else if k < 0.68 { rvb(0x625b5f) } else { rvb(0x8c8588) })
+    });
+    for (k, (x, y, tour, long)) in [(-0.22, 0.10, 0.5, 0.80), (0.15, -0.18, -0.9, 0.65), (0.24, 0.20, 1.9, 0.60), (-0.10, -0.28, 0.1, 0.75), (-0.30, -0.05, 1.3, 0.50), (0.05, 0.24, -0.35, 0.55), (0.30, -0.02, 0.8, 0.45)].into_iter().enumerate() {
+        let (gros, long) = (if k < 4 { 0.24 } else { 0.13 }, (l - 2.0).min(h - 2.0) * long);
+        g.aller(o + Vec3::new(l * (0.5 + 0.8 * x), 0.30 + 0.05 * k as f32, h * (0.5 + 0.8 * y)), Quat::from_rotation_y(tour) * Quat::from_rotation_z(0.18 - 0.07 * k as f32));
+        g.boite(Vec3::ZERO, Vec3::new(long, gros, gros), rvb(0x2c2426));
+        // Le bois brûlé se fend en écailles, et la cendre reste dessus.
+        g.boite(Vec3::new(long * 0.10, gros / 2.0, 0.0), Vec3::new(long * 0.42, 0.02, gros * 0.9), rvb(if saison.neige { 0xc4d6ea } else { 0x6e676b }));
+    }
+    g
+}
+
+/// Ce dont un mur tombé est le reste.
+#[derive(Clone, Copy, PartialEq)]
+enum Reste { Fort, Maison, Cendre }
+/// Un mur tombé : ce qu'il en reste, la mousse, la neige ou la cendre qui le prend, et les pierres à son pied. Il descend par assises, et les angles tiennent les derniers. D'une maison, il reste aussi des poteaux.
+fn ruine(g: &mut Glaise, plan: &Plan, (x, y): Case, saison: Saison, reste: Reste) {
+    const ASSISE: f32 = 0.42;
+    let mur = |a: i32, b: i32| plan.sol((x + a, y + b)) == Sol::Mur;
+    let (en_long, en_travers) = (mur(-1, 0) || mur(1, 0), mur(0, -1) || mur(0, 1));
+    let (angle, debout) = (en_long && en_travers, en_travers && !en_long);
     let o = lieu(x as f32 + 0.5, y as f32 + 0.5);
-    let c = eclairer(rvb(0x857f7c), 0.88 + 0.2 * sort(x, y, 7));
+    let brule = reste == Reste::Cendre;
+    let c = rvb(if brule { 0x595054 } else { 0x857f7c });
+    let couverte = if saison.neige { [rvb(0x9fb5d6), rvb(0xc4d6ea), rvb(0xdfeaf5)] } else if brule { [rvb(0x2a2429), rvb(0x443c41), rvb(0x7d7679)] } else { [rvb(0x43603a), rvb(0x5f7c3f), rvb(0x82984a)] };
+    // Ce qui s'est posé sur une pierre, et qui déborde devant : par touches, jamais jusqu'au bord partout.
+    let coiffer = |g: &mut Glaise, m: Vec3, l: f32, p: f32, prise: f32| {
+        let (a, b) = ((l / PX).round() as i32, (p / PZ).round() as i32);
+        let la = |i: i32, j: i32| ((m.x / PX) as i32 + i, (m.z / PZ) as i32 + j);
+        let tient = |i: i32, j: i32| { let q = la(i, j); prise + 0.70 * (terre::bruit(q.0 as f32, q.1 as f32 * 1.4, 4.5) - 0.5) + 0.14 * (sort(q.0, q.1, 78) - 0.5) - if i == 0 || i == a - 1 { 0.05 } else { 0.0 } > 0.5 };
+        let teinte = |i: i32, j: i32| { let q = la(i, j); let k = terre::bruit(q.0 as f32 + 9.0, q.1 as f32 * 1.5, 4.0); couverte[if k > 0.60 { 2 } else if k > 0.26 { 1 } else { 0 }] };
+        g.nappe(m + Vec3::new(0.0, 0.006, -p / 2.0), (a, b), |i, j| tient(i, j).then(|| teinte(i, j)));
+        g.dessin(m + Vec3::new(0.0, -3.0 * PY, p / 2.0 + 0.006), (a, 3), |i, j| (tient(i, b - 1) && sort(la(i, 0).0, la(0, b).1, 79) * 3.4 > j as f32 + 0.6).then(|| if j == 0 { couverte[1] } else { couverte[0] }));
+    };
     for k in 0..2 {
-        let e = |i: i32| sort(x * 2 + k, y, 87 + i);
-        let h = 0.45 + 1.9 * e(0).powi(2);
-        let m = o + Vec3::new(k as f32 * 0.5 - 0.25, 0.0, 0.0);
-        g.en(Peau::Moellons).boite(m + Vec3::Y * h / 2.0, Vec3::new(0.5, h, 0.92), c);
-        g.en(Peau::Taillee).boite(m + Vec3::new(0.0, h + 0.05, 0.10 * (e(1) - 0.5)), Vec3::new(0.46, 0.12, 0.74), if saison.neige { rvb(0xc9d4e4) } else if e(2) > 0.5 { rvb(0x6a7a48) } else { eclairer(c, 1.15) });
+        let e = |i: i32| sort(x * 2 + k, y * 2 + k, 87 + i);
+        let m = o + if debout { Vec3::Z } else { Vec3::X } * (k as f32 * 0.5 - 0.25);
+        let (l, p) = if debout { (0.92, 0.5) } else { (0.5, 0.92) };
+        let tient = terre::bruit(m.x + 40.0, m.z + 7.0, 2.6) * 0.72 + e(0) * 0.28 + if angle { 0.26 } else { 0.0 };
+        let h = ASSISE * (1.0 + (tient * tient * if brule { 2.2 } else { 5.0 }).floor()).min(5.0);
+        let prise = if saison.neige { 0.86 } else { 0.16 + 0.62 * terre::bruit(m.x + 3.0, m.z, 1.9) };
+        g.en(Peau::Moellons).boite(m + Vec3::Y * h / 2.0, Vec3::new(l, h, p), c);
         g.en(Peau::Unie);
-        if e(3) > 0.70 && h > 0.9 { batiments::lierre(g, m + Vec3::new(0.0, 0.0, 0.48), (9, (h / PY) as i32), saison, x * 3 + y + k); }
-        if e(4) > 0.45 { flore::roche(g, m + Vec3::new(0.3 * (e(5) - 0.5), 0.0, 0.66 + 0.4 * e(6)), 0.15 + 0.14 * e(7), x * 5 + y + k, !saison.neige, Some(c)); }
+        coiffer(g, m + Vec3::Y * h, l, p, prise);
+        // La dernière assise s'est descellée : il n'en tient plus que quelques pierres.
+        for b in 0..if debout { 1 } else { 2 } {
+            let r = |i: i32| sort(x * 4 + k * 2 + b, y, 110 + i);
+            if r(0) < 0.40 { continue; }
+            let t = Vec3::new((0.26 + 0.24 * r(1)).min(l), (2.0 + (2.99 * r(2)).floor()) * PY, p * if debout { 0.9 } else { 0.40 + 0.10 * r(3) });
+            let ou = m + Vec3::new((r(5) - 0.5) * (l - t.x), h, if debout { 0.0 } else { (b as f32 - 0.5) * (p - t.z) });
+            g.plaque(ou + Vec3::Y * t.y / 2.0, t, eclairer(c, 0.92 + 0.24 * r(4)));
+            coiffer(g, ou + Vec3::Y * t.y, t.x, t.z, prise);
+        }
+        if !brule && !debout && e(3) > 0.70 && h > 0.8 { batiments::lierre(g, m + Vec3::new(0.0, 0.0, 0.48), (9, (h / PY) as i32), saison, x * 3 + y + k); }
+        let tombe = 0.66 + 0.4 * e(6);
+        if e(4) > 0.45 { flore::roche(g, m + if debout { Vec3::new(if e(5) > 0.5 { tombe } else { -tombe }, 0.0, 0.0) } else { Vec3::new(0.3 * (e(5) - 0.5), 0.0, tombe) }, 0.15 + 0.14 * e(7), x * 5 + y + k, !saison.neige && !brule, Some(c)); }
+        if reste != Reste::Fort && k == 0 && (angle || (x + y) % if brule { 2 } else { 3 } == 0) {
+            // Un poteau noirci par la pluie ou par le feu, cassé où il a pu.
+            let haut = h + 0.35 + 1.25 * e(8) * if brule { 1.0 } else { e(8) };
+            g.sous(m + Vec3::new(0.25, 0.0, 0.0), Quat::from_rotation_z(0.16 * (e(9) - 0.5)), |g| {
+                g.en(Peau::BoisDebout).boite(Vec3::Y * haut / 2.0, Vec3::new(0.19, haut, 0.19), rvb(if brule { 0x2c2427 } else { 0x5b4a40 }));
+                g.en(Peau::Unie).boite(Vec3::new(if e(9) > 0.5 { 0.05 } else { -0.05 }, haut + 0.08, 0.0), Vec3::new(0.09, 0.18, 0.12), rvb(if brule { 0x4a4046 } else { 0x7a6552 }));
+            });
+        }
     }
 }

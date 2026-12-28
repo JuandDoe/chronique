@@ -2,10 +2,11 @@
 //!
 //! On ne modèle que les masses, boule par boule et rang par rang. Les feuilles, les aiguilles et les épis sont peints par `matiere.wesl`, pixel par pixel.
 
-use super::{decor::{lieu, EAU}, glaise::*, merveilles, ouvrages, saison::Saison, terre::{self, bruit}};
+use super::{decor::lieu, glaise::*, merveilles, ouvrages, partager, saison::Saison, terre::{self, bruit}};
+use crate::mer;
 use bevy::prelude::*;
 use chronique::{bulle::plan::*, modele::Terrain};
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Essence { Chene, Bouleau, Fruitier, Saule, Sapin, Mort }
@@ -72,33 +73,39 @@ fn arbre(g: &mut Glaise, e: Essence, base: Vec3, saison: Saison, graine: i32, gr
     let feuilles = feuillage(e, saison.mois, s(5)).filter(|_| !(saison.neige && e != Essence::Sapin));
     g.sous(base, Quat::from_rotation_y(s(4) * TAU), |g| {
         // Le tronc, et trois racines qui s'écartent.
-        g.en(Peau::BoisDebout).fut(Vec3::ZERO, r * 1.25, r * 0.80, h, 7, ecorce); g.en(Peau::Unie);
+        g.en(Peau::Ecorce).fut(Vec3::ZERO, r * 1.25, r * 0.80, h, 7, ecorce);
         if e == Essence::Bouleau { for j in 0..6 { let a = j as f32 * 2.4; g.boite(Vec3::new(a.sin() * r, 0.3 + 0.42 * j as f32 * k, a.cos() * r), Vec3::new(0.14, 0.07, 0.14), rvb(0x3a3436)); } }
         else { for j in 0..3 { let a = j as f32 * 2.1 + s(6); g.sous(Vec3::new(a.sin() * r, 0.02, a.cos() * r), Quat::from_rotation_y(a) * Quat::from_rotation_x(1.05), |g| g.fut(Vec3::ZERO, r * 0.5, r * 0.15, r * 1.9, 5, eclairer(ecorce, 0.84))); } }
         let plein = feuilles.is_some_and(|f| f.1);
         if !plein {
-            // Nu, ou presque : on voit toute la charpente.
+            // Nu, ou presque : on voit toute la charpente. Entre des feuilles, elle est au jour : noire, elle ferait des taches.
+            let ecorce = if feuilles.is_some() { eclairer(ecorce, 1.45) } else { ecorce };
             let n = if e == Essence::Bouleau { 5 } else { 4 };
             for j in 0..n { let a = (j as f32 + s(10 + j)) / n as f32 * TAU; let d = Vec3::new(a.sin(), 0.80 + 0.5 * s(20 + j), a.cos()).normalize(); branche(g, Vec3::Y * h * (0.72 + 0.28 * s(30 + j)), d, 0.86 * k, r * 0.52, 2, ecorce, graine + j * 11); }
             branche(g, Vec3::Y * h * 0.95, Vec3::Y, 0.9 * k, r * 0.6, 2, ecorce, graine + 77);
+        } else {
+            // Sous les feuilles, quatre grosses branches : on ne les voit que par une trouée.
+            for j in 0..4 { let a = (j as f32 + s(10 + j)) / 4.0 * TAU; branche(g, Vec3::Y * h * 0.94, Vec3::new(a.sin(), 0.85 + 0.6 * s(20 + j), a.cos()).normalize(), 0.95 * k, r * 0.50, 0, ecorce, graine + j); }
         }
         let Some((c, _)) = feuilles else { return };
-        g.en(Peau::Feuillage);
+        g.en(if plein { Peau::Feuillage } else { Peau::Clairseme });
         // Le haut de l'arbre est au soleil, le bas dans l'ombre du haut.
         let mut touffes = vec![];
-        let mut touffe = |m: Vec3, r: f32, y: f32| { touffes.push((m, Vec3::new(r, r * y, r))); g.boule(m, Vec3::new(r, r * y, r), avec(eclairer(c, 0.80 + 0.26 * ((m.y - h) / (1.45 * k)).clamp(0.0, 1.0)), 0.95)); };
+        let mut touffe = |m: Vec3, r: f32, y: f32| { touffes.push((m, Vec3::new(r, r * y, r))); g.boule(m, Vec3::new(r, r * y, r), avec(eclairer(c, 0.70 + 0.36 * ((m.y - h) / (1.45 * k)).clamp(0.0, 1.0)), 0.95)); };
         match e {
-            Essence::Bouleau => for j in 0..6 { let a = j as f32 * 2.4 + s(7); let t = j as f32 / 5.0; let d = 0.50 * (1.0 - t * 0.8); touffe(Vec3::new(a.sin() * d, h * 0.72 + 2.5 * t * k, a.cos() * d), (0.86 - 0.34 * t) * k, 0.95); },
+            // Un fuseau : étroit au pied, plein au milieu, léger à la cime.
+            Essence::Bouleau => for j in 0..11 { let (a, t) = (j as f32 * 2.4 + s(7), j as f32 / 10.0); let p = (PI * (0.16 + 0.78 * t)).sin(); touffe(Vec3::new(a.sin() * 0.56 * p * k, h * 0.62 + 2.9 * t * k, a.cos() * 0.56 * p * k), (0.30 + 0.44 * p) * k, 0.90); },
             Essence::Saule => { touffe(Vec3::Y * (h + 0.9 * k), 1.25 * k, 0.72); for j in 0..8 { let a = j as f32 / 8.0 * TAU + s(7); touffe(Vec3::new(a.sin() * 1.15 * k, h + (0.10 - 0.35 * s(50 + j)) * k, a.cos() * 1.15 * k), 0.58 * k, 1.75); } }
             _ => {
                 let large = if e == Essence::Fruitier { 0.72 } else { 1.0 };
-                let n = if plein { 6 } else { 4 };
-                for j in 0..n {
-                    let a = j as f32 / n as f32 * TAU + s(7);
-                    let r = (0.92 + 0.26 * s(60 + j)) * k * large * if plein { 1.0 } else { 0.62 };
+                for j in 0..6 {
+                    let a = j as f32 / 6.0 * TAU + s(7);
+                    let r = (0.92 + 0.26 * s(60 + j)) * k * large;
                     touffe(Vec3::new(a.sin() * 0.95 * k * large, h + (0.55 + 0.55 * s(70 + j)) * k * large, a.cos() * 0.95 * k * large), r, 0.86);
                 }
-                touffe(Vec3::Y * (h + 1.45 * k * large), 1.22 * k * large * if plein { 1.0 } else { 0.7 }, 0.88);
+                touffe(Vec3::Y * (h + 1.45 * k * large), 1.22 * k * large, 0.88);
+                // Quelques branches dépassent : une couronne n'est jamais ronde.
+                for j in 0..5 { let a = j as f32 * 2.4 + 9.0 * s(8); let d = (1.36 + 0.26 * s(80 + j)) * k * large; touffe(Vec3::new(a.sin() * d, h + (0.30 + 1.4 * s(85 + j)) * k * large, a.cos() * d), (0.60 + 0.20 * s(90 + j)) * k * large, 0.80); }
             }
         }
         g.en(Peau::Unie);
@@ -122,7 +129,7 @@ pub fn sapin(g: &mut Glaise, base: Vec3, k: f32, graine: i32) {
     let s = |i: i32| sort(graine, i, 43);
     let c = feuillage(Essence::Sapin, 0, s(1)).map_or(Teinte::default(), |f| f.0);
     let (h, large) = ((4.6 + 2.2 * s(2)) * k, (1.35 + 0.35 * s(3)) * k);
-    g.en(Peau::BoisDebout).fut(base, 0.22 * k, 0.14 * k, 1.3 * k, 6, rvb(0x553c2e));
+    g.en(Peau::Ecorce).fut(base, 0.22 * k, 0.14 * k, 1.3 * k, 6, rvb(0x553c2e));
     let n = 6;
     for j in 0..n {
         let t = j as f32 / n as f32;
@@ -136,9 +143,9 @@ pub fn sapin(g: &mut Glaise, base: Vec3, k: f32, graine: i32) {
 }
 
 /// Un chêne de plusieurs siècles : un fût noueux et creux, des branches grosses comme des arbres, et des masses de feuilles entre lesquelles passe le jour.
-pub fn grand_chene() -> Mesh {
+pub fn grand_chene() -> Glaise {
     let (mut g, ecorce, s) = (Glaise::default(), rvb(0x674738), |k: i32| sort(7, k, 168));
-    g.en(Peau::BoisDebout);
+    g.en(Peau::Ecorce);
     for (x, y, r0, r1, h) in [(0.0, 0.0, 1.12, 0.74, 0.62), (0.0, 0.62, 0.74, 0.60, 1.30), (0.05, 1.92, 0.60, 0.78, 0.95)] { g.fut(Vec3::new(x, y, 0.0), r0, r1, h, 12, ecorce); }
     for k in 0..9 { let a = k as f32 / 9.0 * TAU + 0.5 * s(k); g.sous(Vec3::new(a.sin() * 0.80, 0.14, a.cos() * 0.80), Quat::from_rotation_y(a) * Quat::from_rotation_x(1.32), |g| g.fut(Vec3::ZERO, 0.28, 0.05, 1.0 + 0.9 * s(k + 10), 6, eclairer(ecorce, 0.88 + 0.16 * s(k + 20)))); }
     for k in 0..7 {
@@ -158,7 +165,7 @@ pub fn grand_chene() -> Mesh {
     for k in 0..13 { let a = k as f32 / 13.0 * TAU + 0.5 * s(k + 60); let (d, devant) = (3.0 + 0.8 * s(k + 70), a.cos().max(0.0)); touffe(Vec3::new(a.sin() * d, 3.7 + 0.8 * s(k + 80) + 1.35 * devant, a.cos() * d * (0.94 - 0.36 * devant)), 0.78 + 0.62 * s(k + 90), 0.76, k + 100); }
     for k in 0..11 { let a = k as f32 / 11.0 * TAU + 0.3 + 0.5 * s(k + 110); let d = 1.9 + 0.75 * s(k + 120); touffe(Vec3::new(a.sin() * d, 5.3 + 0.7 * s(k + 130), a.cos() * d * 0.80), 0.80 + 0.56 * s(k + 140), 0.96, k + 150); }
     for (k, (x, y, z, r)) in [(-1.05, 6.5, 0.05, 1.10), (0.95, 6.65, 0.25, 0.98), (0.0, 7.0, -0.70, 1.15), (0.15, 6.35, 0.9, 0.88), (-0.35, 7.35, 0.0, 0.70)].into_iter().enumerate() { touffe(Vec3::new(x, y, z), r, 1.14, k as i32 + 170); }
-    g.maille()
+    g
 }
 
 /// Un bloc tombé là : des faces franches, de la mousse au dos.
@@ -190,6 +197,32 @@ pub fn touffe(g: &mut Glaise, p: Vec3, h: f32, [pied, milieu, bout]: [Teinte; 3]
         let (x, penche) = ((k as f32 - 2.0) * 0.085, (k as f32 - 2.0) * 0.10 + (s - 0.5) * 0.10);
         let (a, b) = (p + Vec3::new(x - 0.05, 0.0, 0.02 * k as f32), p + Vec3::new(x + 0.05, 0.0, 0.02 * k as f32));
         g.feuille(a, b, p + Vec3::new(x + penche, h * (0.70 + 0.45 * s), 0.0), Vec3::Y, [pied, pied, avec(if s > 0.5 { bout } else { milieu }, 0.90)]);
+    }
+}
+/// Une jupe de chaume, d'un rayon en bas à l'autre en haut, `taille` fois plus large et profonde : des mèches de deux pixels côte à côte, chacune son ton. Le haut est à l'ombre de la jupe du dessus ; le bout pend d'un à trois pixels, tout droit : le jour s'y prend, la neige non.
+pub fn jupe(g: &mut Glaise, ou: Vec3, taille: Vec2, (y0, r0): (f32, f32), (y1, r1): (f32, f32), c: Teinte, n: i32) {
+    let moyen = (taille.x + taille.y) / 2.0;
+    let nb = (TAU * r0 * moyen / (2.0 * PX)).round();
+    let v = |k: i32, r: f32, y: f32| { let a = k as f32 / nb * TAU; ou + Vec3::new(a.sin() * r * taille.x, y, a.cos() * r * taille.y) };
+    for k in 0..nb as i32 {
+        let ton = eclairer(c, [0.80, 0.92, 1.0, 1.0, 1.14][(sort(k, n, 92) * 4.99) as usize]);
+        let (haut, bas, bout) = (eclairer(ton, 0.46), eclairer(ton, 1.06), eclairer(ton, 1.20));
+        let (a, b, d, e) = (v(k, r0, y0), v(k + 1, r0, y0), v(k + 1, r1, y1), v(k, r1, y1));
+        let face = ((a + b) / 2.0 - ou - Vec3::Y * y0).normalize();
+        let (pan, pend) = (face + Vec3::Y * (r0 - r1) * moyen / (y1 - y0), Vec3::Y * PY * (1.0 + 2.99 * sort(k, n, 91)).floor());
+        g.feuille(a, b, d, pan, [bas, bas, haut]);
+        g.feuille(a, d, e, pan, [bas, haut, haut]);
+        g.feuille(a - pend, b - pend, b, face, [bout; 3]);
+        g.feuille(a - pend, b, a, face, [bout; 3]);
+    }
+}
+/// Un tas de foin, long, large et haut comme on veut : trois jupes posées un peu de travers.
+pub fn foin(g: &mut Glaise, ou: Vec3, taille: Vec3, n: i32) {
+    let c = eclairer(rvb(0xc2a45f), 0.94 + 0.14 * sort(n, 3, 87));
+    for (k, (bas, dessus)) in [((0.0, 1.0), (0.52, 0.80)), ((0.34, 0.84), (0.80, 0.52)), ((0.64, 0.58), (1.0, 0.06))].into_iter().enumerate() {
+        let k = k as i32;
+        let d = Vec3::new(sort(n, k, 94) - 0.5, 0.0, sort(n, k, 95) - 0.5) * 0.16;
+        jupe(g, ou + d, taille.xz() / 2.0, (bas.0 * taille.y, bas.1), (dessus.0 * taille.y, dessus.1), c, n + 7 * k);
     }
 }
 /// Une fleur des champs : deux pixels de tige, une tête de deux pixels.
@@ -226,18 +259,16 @@ fn gerbes(g: &mut Glaise, p: Vec3, graine: i32) {
 }
 
 /// Tout ce qui pousse, par carrés de vingt mètres : la caméra n'en dessine que quelques-uns.
-pub fn pousser(plan: &Plan, terrain: Terrain, saison: Saison, maison: Teinte, desert: bool) -> Vec<Glaise> {
+pub fn pousser(plan: &Plan, terrain: Terrain, eaux: &terre::Eaux, saison: Saison, maison: Teinte, desert: bool) -> Vec<Glaise> {
     const CARRE: i32 = 20;
     let neige = saison.neige;
     let v = saison.herbe(terrain);
-    let eau = terre::Etendue::eau(plan);
-    let mut carres = vec![];
-    for cy in -1..=COTE / CARRE { for cx in -1..=COTE / CARRE {
+    let cotes = -1..=COTE / CARRE;
+    let mut carres = partager(cotes.clone().flat_map(|cy| cotes.clone().map(move |cx| (cx, cy))), |(cx, cy)| {
         let mut g = Glaise::default();
         if !(0..COTE / CARRE).contains(&cx) || !(0..COTE / CARRE).contains(&cy) {
             au_dela(&mut g, plan, terrain, saison, desert, (cx * CARRE, cy * CARRE, CARRE));
-            if !g.vide() { carres.push(g); }
-            continue;
+            return g;
         }
         for y in cy * CARRE..(cy + 1) * CARRE { for x in cx * CARRE..(cx + 1) * CARRE {
             let s = |k: i32| sort(x, y, k + 40);
@@ -256,21 +287,29 @@ pub fn pousser(plan: &Plan, terrain: Terrain, saison: Saison, maison: Teinte, de
                     if s(2) > 0.3 { roche(&mut g, lieu(fx + 0.46 + r * 0.95, fy + 0.72), r * 0.50, graine + 1, !neige, None); }
                     if s(3) > 0.6 { roche(&mut g, lieu(fx + 0.05, fy + 0.80), r * 0.34, graine + 2, false, None); }
                 }
-                Sol::Pieux => ouvrages::pieux(&mut g, x, y),
+                Sol::Pieux => ouvrages::pieux(&mut g, plan, (x, y)),
                 Sol::Rempart => ouvrages::rempart(&mut g, plan, (x, y), saison, maison),
                 Sol::Pont => ouvrages::arche(&mut g, plan, (x, y)),
-                Sol::Eau if !neige && !plan.marais => nenuphars(&mut g, &eau, fx, fy, saison, graine),
+                Sol::Eau if !neige && (plan.marais || !eaux.gue) => nenuphars(&mut g, eaux, fx, fy, saison, graine),
                 Sol::Ronces => merveilles::ronces(&mut g, x, y, neige),
                 Sol::Herbe if plan.souches.contains(&(x, y)) => merveilles::souche(&mut g, x, y, neige),
-                Sol::Gue if plan.marais && s(0) > 0.60 => roseaux(&mut g, lieu(fx + 0.1 + 0.5 * s(1), fy + 0.2 + 0.6 * s(2)), saison, graine),
+                // Au marais, les roseaux vont par massifs, et de hautes herbes tiennent les mottes.
+                Sol::Gue if plan.marais => {
+                    let (px, py) = (fx + 0.1 + 0.5 * s(1), fy + 0.2 + 0.6 * s(2));
+                    if bruit(fx + 60.0, fy, 4.5) + 0.35 * s(0) > 0.76 { roseaux(&mut g, lieu(px, py), saison, graine); }
+                    else if !neige && eaux.fond(px, py) < 0.02 && s(9) > 0.35 { touffe(&mut g, lieu(px, py), 0.34 + 0.26 * s(3), [v[1], v[2], v[3]], graine); }
+                }
                 // Des coquelicots et des bleuets, au milieu du blé.
                 Sol::Champ if matches!(saison.mois, 5 | 6) && !desert && bruit(fx + 12.0, fy + 40.0, 4.0) > 0.60 => for k in 0..3 {
                     let e = |i: i32| sort(graine, k * 3 + i, 51); if e(0) > 0.45 { fleur(&mut g, lieu(fx + e(1), fy + e(2)), 0.86 + 0.12 * e(0), if sort(x / 5, y / 5, 52) > 0.35 { rvb(0xc8402c) } else { rvb(0x6f86c4) }, v[1]); }
                 },
                 Sol::Champ if !desert && !neige && x % 3 == 1 && y % 3 == 1 && s(12) > 0.25 && coupe(plan, saison, fx + 0.5, fy + 0.5) && terre::au_champ(plan, fx + 0.5, fy + 0.5) => gerbes(&mut g, lieu(fx + 0.3 + 0.4 * s(1), fy + 0.3 + 0.4 * s(2)), graine),
-                Sol::Ponton => ouvrages::ponton(&mut g, x, y),
+                Sol::Ponton => ouvrages::ponton(&mut g, plan, (x, y)),
+                // Dans une ruine, l'herbe monte entre les pierres.
+                Sol::Plancher if !neige && s(9) > 0.55 && plan.dans((x, y)).is_some_and(|n| desert || plan.batiments[n].usage == Usage::Ruine) => touffe(&mut g, lieu(fx + s(1), fy + s(2)), 0.22 + 0.24 * s(3), [v[1], v[2], v[3]], graine),
+                Sol::Herbe if mer::mouillage(plan, Vec2::new(fx + 0.5, fy + 0.5)) => {}
                 Sol::Herbe => {
-                    let (r, bord) = (eau.pres(fx + 0.5, fy + 0.5), bruit(fx + 60.0, fy, 3.0));
+                    let (r, bord) = (eaux.fleuve.pres(fx + 0.5, fy + 0.5), bruit(fx + 60.0, fy, 3.0));
                     if r > 0.06 && r < 0.46 && bord > 0.42 { for k in 0..2 { roseaux(&mut g, lieu(fx + 0.5 * k as f32 + 0.2 * s(4 + k), fy + 0.2 + 0.7 * s(6 + k)), saison, graine + k); } continue; }
                     let dru = bruit(fx, fy, 4.0) + 0.25 * bruit(fx + 9.0, fy, 9.0);
                     if neige { if dru > 0.95 && s(9) > 0.5 { touffe(&mut g, lieu(fx + s(1), fy + s(2)), 0.30, [rvb(0x7a6245), rvb(0x9c8058), rvb(0xb79a6c)], graine); } continue; }
@@ -300,8 +339,9 @@ pub fn pousser(plan: &Plan, terrain: Terrain, saison: Saison, maison: Teinte, de
             }
             g.en(Peau::Unie);
         }
-        if !g.vide() { carres.push(g); }
-    } }
+        g
+    });
+    carres.retain(|g| !g.vide());
     carres
 }
 
@@ -339,12 +379,12 @@ fn roseaux(g: &mut Glaise, p: Vec3, saison: Saison, graine: i32) {
 }
 
 /// Dans les eaux calmes près du bord, des feuilles rondes posées à plat, et leurs fleurs l'été.
-fn nenuphars(g: &mut Glaise, eau: &terre::Etendue, x: f32, y: f32, saison: Saison, graine: i32) {
-    let r = eau.pres(x + 0.5, y + 0.5);
+fn nenuphars(g: &mut Glaise, eaux: &terre::Eaux, x: f32, y: f32, saison: Saison, graine: i32) {
+    let r = eaux.fleuve.pres(x + 0.5, y + 0.5);
     if !matches!(saison.mois, 3..=9) || !(0.62..0.93).contains(&r) || bruit(x + 80.0, y + 20.0, 4.5) < 0.60 { return; }
     let s = |k: i32| sort(graine, k, 140);
     for k in 0..3 { if s(k) > 0.62 { continue; }
-        let p = lieu(x + s(k + 3), y + s(k + 6)).with_y(EAU + 0.02 + 0.004 * k as f32);
+        let p = lieu(x + s(k + 3), y + s(k + 6)).with_y(eaux.niveau + 0.02 + 0.004 * k as f32);
         let c = [rvb(0x3f6b34), rvb(0x4f7d3a), rvb(0x5f8f40)][(s(k + 9) * 2.99) as usize];
         let feuille: &[&str] = [&[".vVVv.", "vVVV..", "vvVVVv", ".vvvv."][..], &[".VVv", "vV..", ".vv."], &[".vVVVv.", "vVVVVVv", "vvVV...", ".vvvvv."]][(s(k + 12) * 2.99) as usize];
         g.nappe(p, (feuille[0].len() as i32, feuille.len() as i32), |i, j| match feuille[j as usize].as_bytes()[i as usize] { b'V' => Some(eclairer(c, 1.18)), b'v' => Some(eclairer(c, 0.84)), _ => None });

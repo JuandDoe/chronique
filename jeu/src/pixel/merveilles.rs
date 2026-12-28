@@ -1,6 +1,6 @@
 //! Ce qu'on trouve hors des routes : la source, la grotte, les pierres debout, une charrette couchée, un mort. Et ce qui prend la place des hommes : les ronces, les souches, le verre.
 
-use super::{decor::lieu, flore::{fleur, roche, touffe}, glaise::*, passages::{caisse, roue}, terre::bruit};
+use super::{batiments::{jute, sac}, decor::lieu, flore::{self, fleur, roche, touffe}, glaise::*, passages::{caisse, roue}, terre::bruit};
 use bevy::prelude::*;
 use chronique::bulle::plan::{Plan, Sol};
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -9,16 +9,16 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 const HERBE: [Teinte; 3] = [rvb(0x345431), rvb(0x56713b), rvb(0x7f924c)];
 const OS: Teinte = rvb(0xe2dacb);
 
-/// Chacune au milieu de sa place, vue comme elle se montre : le sud vers nous. Dans l'ordre de `lointain::rang` ; le chêne est un arbre, `flore.rs` s'en charge.
+/// Chacune au milieu de sa place, vue comme elle se montre : le sud vers nous. Dans l'ordre de `lointain::rang` ; le chêne est un arbre, il vient de `flore.rs`.
 pub fn endroit(n: usize) -> Glaise {
     let mut g = Glaise::default();
-    match n { 0 => source(&mut g), 1 => grotte(&mut g), 2 => pierres(&mut g), 4 => epave(&mut g), 5 => mort(&mut g), _ => {} }
+    match n { 0 => source(&mut g), 1 => grotte(&mut g), 2 => pierres(&mut g), 4 => epave(&mut g), 5 => mort(&mut g), _ => return flore::grand_chene() }
     g
 }
 
 /// De l'eau sort de la pierre, si claire qu'on ne voit que les cailloux.
 fn source(g: &mut Glaise) {
-    let eau = |k: f32| [k, k, k, 1.0];
+    let eau = |k: f32| [k, 0.0, 0.0, 1.0];
     let bord = |k: i32, r: f32| { let a = k as f32 / 24.0 * TAU; let r = r * (1.0 + 0.09 * (a * 3.0 + 1.0).sin()); Vec3::new(a.sin() * r * 1.30, 0.05, a.cos() * r + 0.15) };
     g.en(Peau::Onde);
     for k in 0..24 {
@@ -138,7 +138,7 @@ fn pierres(g: &mut Glaise) {
 fn epave(g: &mut Glaise) {
     g.nappe(Vec3::new(0.0, 0.015, -0.9), (62, 24), |i, j| { let (x, y) = ((i as f32 - 31.0) / 31.0, (j as f32 - 12.0) / 12.0); (x.hypot(y) + 0.5 * (bruit(i as f32, j as f32, 7.0) - 0.5) + 0.2 * sort(i, j, 161) < 0.86).then(|| if sort(i / 2, j, 162) > 0.7 { rvb(0x432b24) } else { rvb(0x54382d) }) });
     g.sous(Vec3::new(0.0, 0.72, -0.35), Quat::from_rotation_y(0.10) * Quat::from_rotation_z(0.05) * Quat::from_rotation_x(1.32), |g| {
-        caisse(g, 2.7, 1.35, 5);
+        caisse(g, 2.7, 1.35, 1.75, 5);
         g.sous(Vec3::new(-0.35, -0.16, -0.84), Quat::from_rotation_y(FRAC_PI_2), |g| roue(g, Vec3::ZERO, 0.62));
     });
     // L'autre roue s'est brisée : il en reste la moitié, contre une pierre.
@@ -153,8 +153,8 @@ fn epave(g: &mut Glaise) {
         g.tri(p(a, b + 1), p(a + 1, b), p(a, b), c);
     } }
     // Un sac crevé, son grain par terre, et ce que les oiseaux en ont laissé.
-    g.boule(Vec3::new(1.95, 0.24, 0.75), Vec3::new(0.42, 0.28, 0.32), rvb(0xb69472));
-    g.boule(Vec3::new(2.20, 0.30, 0.72), Vec3::new(0.16, 0.14, 0.14), rvb(0x9a6f56));
+    g.sous(Vec3::new(1.72, 0.22, 0.75), Quat::from_rotation_y(-0.25) * Quat::from_rotation_z(-1.45), |g| sac(g, Vec3::ZERO, jute(2), true));
+    sac(g, Vec3::new(1.40, 0.0, 0.45), jute(1), false);
     g.nappe(Vec3::new(2.35, 0.03, 0.70), (18, 9), |i, j| { let d = ((i - 5) as f32).hypot((j - 4) as f32 * 1.7) / 9.0; (sort(i, j, 164) > 0.25 + 0.75 * d).then(|| if sort(j, i, 165) > 0.5 { rvb(0xe8aa4d) } else { rvb(0xaf8d4a) }) });
     g.en(Peau::BoisDebout).fut(Vec3::new(-1.25, 0.0, 0.95), 0.27, 0.31, 0.36, 9, rvb(0x7b5743));
     g.fut(Vec3::new(-1.25, 0.36, 0.95), 0.31, 0.26, 0.36, 9, rvb(0x7b5743)); g.en(Peau::Unie);
@@ -183,7 +183,7 @@ fn mort(g: &mut Glaise) {
 pub fn eclat() -> Glaise {
     let mut g = Glaise::default();
     for (k, (x, z, h, r)) in [(0.0, 0.0, 0.62, 0.15), (0.20, 0.08, 0.34, 0.10), (-0.16, 0.12, 0.28, 0.09)].into_iter().enumerate() {
-        g.sous(Vec3::new(x, 0.0, z), Quat::from_rotation_z(-x * 1.6) * Quat::from_rotation_x(0.12), |g| { g.fut(Vec3::ZERO, r * 0.7, r, h * 0.4, 5, avec(rvb(0x4d8377), 4.1 + 0.2 * k as f32)); g.fut(Vec3::Y * h * 0.4, r, 0.01, h * 0.6, 5, avec(rvb(0xa9c3ac), 4.3)); });
+        g.sous(Vec3::new(x, 0.0, z), Quat::from_rotation_z(-x * 1.6) * Quat::from_rotation_x(0.12), |g| { g.fut(Vec3::ZERO, r * 0.7, r, h * 0.4, 5, avec(rvb(0x1f6f74), 4.1 + 0.2 * k as f32)); g.fut(Vec3::Y * h * 0.4, r, 0.01, h * 0.6, 5, avec(rvb(0x6fc4bd), 4.3)); });
     }
     g
 }
@@ -198,8 +198,8 @@ pub fn aiguilles(g: &mut Glaise, x: i32, y: i32) {
         let d = if k == 0 { 0.0 } else { 0.30 };
         g.aller(lieu(x as f32 + 0.5 + a.sin() * d, y as f32 + 0.5 + a.cos() * d), Quat::from_rotation_y(a) * Quat::from_rotation_x(d * (0.5 + t)));
         let h = if k == 0 { 2.0 + 0.8 * s } else { 0.7 + 0.8 * s };
-        g.fut(Vec3::ZERO, 0.15, 0.22, h * 0.35, 5, rvb(0x15323a));
-        g.fut(Vec3::Y * h * 0.35, 0.22, 0.01, h * 0.65, 5, [rvb(0x20494d), rvb(0x326460), rvb(0x2d4472)][k as usize % 3]);
+        g.fut(Vec3::ZERO, 0.15, 0.22, h * 0.35, 5, rvb(0x171835));
+        g.fut(Vec3::Y * h * 0.35, 0.22, 0.01, h * 0.65, 5, [rvb(0x293156), rvb(0x215561), rvb(0x344068)][k as usize % 3]);
     }
     g.aller(Vec3::ZERO, Quat::IDENTITY);
 }

@@ -30,6 +30,19 @@ fn encre(c: char) -> Teinte {
     }
 }
 
+/// Vus de haut, les ailes ouvertes, à demi, puis serrées : des oies au long cou, des corbeaux aux ailes en doigts, des hirondelles à la queue fourchue.
+pub const VOLS: [[&[&str]; 3]; 3] = [
+    [&["...gg.........", "...ggg........", "....ggg.......", "....gggk......", ".w..gggkk.....", "gwwggggkkkggnj", ".w..gggkk.....", "....gggk......", "....ggg.......", "...ggg........", "...gg........."],
+     &["..............", "...gg.........", "...gggg.......", "....gggk......", ".w..gggkk.....", "gwwggggkkkggnj", ".w..gggkk.....", "....gggk......", "...gggg.......", "...gg.........", ".............."],
+     &["..............", "..............", "..ggg.........", "...ggggk......", ".w..gggkk.....", "gwwggggkkkggnj", ".w..gggkk.....", "...ggggk......", "..ggg.........", "..............", ".............."]],
+    [&["..n.n......", "..nnnn.....", "...nnnn....", "...nnnng...", "nn..nnnn...", "nnnnnnnnnng", "nn..nnnn...", "...nnnng...", "...nnnn....", "..nnnn.....", "..n.n......"],
+     &["...........", "..n.nn.....", "...nnnn....", "...nnnng...", "nn..nnnn...", "nnnnnnnnnng", "nn..nnnn...", "...nnnng...", "...nnnn....", "..n.nn.....", "..........."],
+     &["...........", "...........", ".n.nn......", "..nnnnng...", "nn..nnnn...", "nnnnnnnnnng", "nn..nnnn...", "..nnnnng...", ".n.nn......", "...........", "..........."]],
+    [&["...L......", "...LL.....", "....Ll....", "LL..Lllw..", "..LLLllllr", "LL..Lllw..", "....Ll....", "...LL.....", "...L......"],
+     &["..........", "..LL......", "...LLl....", "LL..Lllw..", "..LLLllllr", "LL..Lllw..", "...LLl....", "..LL......", ".........."],
+     &["..........", "..........", ".LLLl.....", "LL.LLllw..", "..LLLllllr", "LL.LLllw..", ".LLLl.....", "..........", ".........."]],
+];
+
 pub fn eclore(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>, a: Res<Atelier>) {
     let mut faire = |lignes: &[&str], ton: &dyn Fn(char) -> Teinte| { let mut g = Glaise::default(); g.motif(Vec3::ZERO, lignes, ton); mailles.add(g.maille()) };
     let ailes = [rvb(0xf9efdb), rvb(0xe6d497), rvb(0xdd8d26), rvb(0x8ca4be)];
@@ -42,19 +55,7 @@ pub fn eclore(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>, a: Res<Atelier
     papillons.push([faire(&["..xx.", "ooooo", ".xx.."], &libellule), faire(&[".xx..", "ooooo", "..xx."], &libellule)]);
     let feuilles = [0xdd8d26, 0xce7006, 0xe8aa4d, 0xa63c03].map(|h| { let ton = |_: char| rvb(h); [faire(&["xx"], &ton), faire(&["x", "x"], &ton)] }).to_vec();
     let petales = { let ton = |_: char| rvb(0xf1dabb); [faire(&["x"], &ton), faire(&["xx"], &ton)] };
-    // Vus de haut, les ailes ouvertes, à demi, puis serrées : des oies au long cou, des corbeaux aux ailes en doigts, des hirondelles à la queue fourchue.
-    let vol: [[&[&str]; 3]; 3] = [
-        [&["...gg.........", "...ggg........", "....ggg.......", "....gggk......", ".w..gggkk.....", "gwwggggkkkggnj", ".w..gggkk.....", "....gggk......", "....ggg.......", "...ggg........", "...gg........."],
-         &["..............", "...gg.........", "...gggg.......", "....gggk......", ".w..gggkk.....", "gwwggggkkkggnj", ".w..gggkk.....", "....gggk......", "...gggg.......", "...gg.........", ".............."],
-         &["..............", "..............", "..ggg.........", "...ggggk......", ".w..gggkk.....", "gwwggggkkkggnj", ".w..gggkk.....", "...ggggk......", "..ggg.........", "..............", ".............."]],
-        [&["..n.n......", "..nnnn.....", "...nnnn....", "...nnnng...", "nn..nnnn...", "nnnnnnnnnng", "nn..nnnn...", "...nnnng...", "...nnnn....", "..nnnn.....", "..n.n......"],
-         &["...........", "..n.nn.....", "...nnnn....", "...nnnng...", "nn..nnnn...", "nnnnnnnnnng", "nn..nnnn...", "...nnnng...", "...nnnn....", "..n.nn.....", "..........."],
-         &["...........", "...........", ".n.nn......", "..nnnnng...", "nn..nnnn...", "nnnnnnnnnng", "nn..nnnn...", "..nnnnng...", ".n.nn......", "...........", "..........."]],
-        [&["...L......", "...LL.....", "....Ll....", "LL..Lllw..", "..LLLllllr", "LL..Lllw..", "....Ll....", "...LL.....", "...L......"],
-         &["..........", "..LL......", "...LLl....", "LL..Lllw..", "..LLLllllr", "LL..Lllw..", "...LLl....", "..LL......", ".........."],
-         &["..........", "..........", ".LLLl.....", "LL.LLllw..", "..LLLllllr", "LL.LLllw..", ".LLLl.....", "..........", ".........."]],
-    ];
-    let oiseaux = vol.map(|o| o.map(|i| faire(i, &encre)));
+    let oiseaux = VOLS.map(|o| o.map(|i| faire(i, &encre)));
     // Posés, la tête en bas, puis en l'air : un moineau, un pigeon, un corbeau.
     let poses = [
         [faire(&["..m.", "bmcj", ".n.."], &encre), faire(&["....", "bmm.", ".ncj"], &encre), faire(&[".mm..", "..mm.", "bmmmc", "..mm.", ".mm.."], &encre)],

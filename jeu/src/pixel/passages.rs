@@ -1,6 +1,6 @@
 //! Ce qui s'installe pour un temps : un bateau, une charrette arrêtée, un siège, une foire, des draps peints. Tout suit le rendu simple.
 
-use super::{glaise::{avec, eclairer, sort, Peau, Teinte, PX, PY}, *};
+use super::{batiments::{jute, sac}, glaise::{avec, eclairer, sort, Peau, Teinte, PX, PY}, *};
 use chronique::bulle::plan::{Batiment, Plan};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
@@ -26,10 +26,10 @@ pub fn roue(g: &mut Glaise, ou: Vec3, r: f32) {
     for k in 0..16 { let v = |k: i32| { let a = k as f32 / 16.0 * TAU; ou + Vec3::new(0.0, a.cos(), a.sin()) * (r - 0.01) }; let (a, b, e) = (v(k), v(k + 1), Vec3::X * 0.06); g.quad(a + e, a - e, b - e, b + e, eclairer(FER, 1.15)); }
 }
 /// Une corde tendue d'un point à l'autre.
-fn corde(g: &mut Glaise, a: Vec3, b: Vec3, r: f32, c: Teinte) { let d = b - a; g.sous(a, Quat::from_rotation_arc(Vec3::Z, d.normalize()), |g| g.boite(Vec3::Z * d.length() / 2.0, Vec3::new(r, r, d.length()), c)); }
+pub fn corde(g: &mut Glaise, a: Vec3, b: Vec3, r: f32, c: Teinte) { let d = b - a; g.sous(a, Quat::from_rotation_arc(Vec3::Z, d.normalize()), |g| g.boite(Vec3::Z * d.length() / 2.0, Vec3::new(r, r, d.length()), c)); }
 
-/// Le corps d'une charrette, sans ses roues : le plancher, les ridelles, l'essieu, et les brancards vers x.
-pub fn caisse(g: &mut Glaise, l: f32, w: f32, graine: i32) {
+/// Le corps d'une charrette, sans ses roues : le plancher, les ridelles, l'essieu, et les brancards vers x, longs de `bras`.
+pub fn caisse(g: &mut Glaise, l: f32, w: f32, bras: f32, graine: i32) {
     g.en(Peau::BoisCouche);
     for k in 0..5 { g.boite(Vec3::new(0.0, 0.0, w * ((k as f32 + 0.5) / 5.0 - 0.5)), Vec3::new(l, 0.11, w / 5.0 - 0.025), eclairer(rvb(0x8d6850), 0.86 + 0.28 * sort(k, graine, 62))); }
     g.boite(Vec3::new(-l * 0.13, -0.16, 0.0), Vec3::new(0.15, 0.13, w + 0.42), SOMBRE);
@@ -37,7 +37,7 @@ pub fn caisse(g: &mut Glaise, l: f32, w: f32, graine: i32) {
         let z = s * (w / 2.0 - 0.02);
         g.boite(Vec3::new(0.0, 0.17, z), Vec3::new(l - 0.06, 0.17, 0.06), eclairer(BOIS, 1.05));
         g.boite(Vec3::new(0.0, 0.50, z), Vec3::new(l + 0.10, 0.10, 0.09), CLAIR);
-        g.boite(Vec3::new(l / 2.0 + 0.78, -0.02, s * w * 0.32), Vec3::new(1.75, 0.10, 0.10), CLAIR);
+        g.boite(Vec3::new(l / 2.0 + bras / 2.0 - 0.1, -0.02, s * w * 0.32), Vec3::new(bras, 0.10, 0.10), CLAIR);
     }
     g.en(Peau::Unie);
     for s in [-1.0, 1.0] { for k in 0..6 { g.boite(Vec3::new(-l / 2.0 + 0.10 + (l - 0.2) * k as f32 / 5.0, 0.24, s * (w / 2.0 + 0.02)), Vec3::new(0.09, 0.56, 0.07), SOMBRE); } }
@@ -45,7 +45,7 @@ pub fn caisse(g: &mut Glaise, l: f32, w: f32, graine: i32) {
 /// Celle qu'on met en travers de la route quand un village se ferme : des ballots, des sacs, et de quoi caler les roues.
 pub fn charrette() -> Glaise {
     let mut g = Glaise::default();
-    g.sous(Vec3::Y * 0.86, Quat::IDENTITY, |g| caisse(g, 3.3, 1.5, 3));
+    g.sous(Vec3::Y * 0.86, Quat::IDENTITY, |g| caisse(g, 3.3, 1.5, 1.75, 3));
     for s in [-1.0, 1.0] { g.sous(Vec3::new(-0.43, 0.66, s * 0.94), Quat::from_rotation_y(FRAC_PI_2), |g| roue(g, Vec3::ZERO, 0.66)); }
     g.en(Peau::Paille);
     for (x, z, y) in [(-1.05, -0.05, 1.26), (0.0, 0.05, 1.28), (1.05, -0.05, 1.25), (-0.5, 0.0, 1.88), (0.55, 0.0, 1.86)] { g.boite(Vec3::new(x, y, z), Vec3::new(0.98, 0.62, 1.10), eclairer(rvb(0xc2a45f), 0.88 + 0.2 * sort((x * 10.0) as i32, 1, 62))); }
@@ -102,13 +102,12 @@ pub fn bateau() -> Glaise {
         for s in [-1.0f32, 1.0] {
             let n = k + (s > 0.0) as i32;
             g.sous(Vec3::new(s * (w + 0.08), 0.70, z), Quat::from_rotation_z(-s * FRAC_PI_2), |g| bouclier(g, 0.50, if n.rem_euclid(2) == 0 { ROUILLE } else { rvb(0xe8aa4d) }, n.rem_euclid(3)));
-            g.sous(Vec3::new(s * w, 0.62, z - 0.55), Quat::from_rotation_y(s * 0.18) * Quat::from_rotation_z(-s * 0.36), |g| { g.boite(Vec3::X * s * 1.3, Vec3::new(2.7, 0.09, 0.09), CLAIR); g.boite(Vec3::X * s * 2.8, Vec3::new(0.8, 0.06, 0.24), eclairer(CLAIR, 1.18)); });
         }
     }
     // Ce qu'on a pris, au pied du mât : des tonneaux, un coffre, des sacs.
     for (x, z) in [(-0.62, -1.0), (-0.05, -1.15), (0.55, -0.95)] { g.fut(Vec3::new(x, 0.18, z), 0.25, 0.30, 0.34, 9, BOIS); g.fut(Vec3::new(x, 0.52, z), 0.30, 0.25, 0.34, 9, eclairer(BOIS, 1.08)); for y in [0.30, 0.70] { g.fut(Vec3::new(x, y, z), 0.31, 0.31, 0.06, 9, FER); } }
     g.boite(Vec3::new(0.62, 0.40, 1.95), Vec3::new(0.80, 0.42, 0.50), rvb(0x724c21)); g.boite(Vec3::new(0.62, 0.66, 1.95), Vec3::new(0.86, 0.12, 0.56), DORE);
-    for (x, z) in [(-0.7, 2.0), (-0.35, 1.8)] { g.boule(Vec3::new(x, 0.42, z), Vec3::new(0.34, 0.28, 0.30), rvb(0xb69472)); }
+    for (k, (x, z)) in [(-0.35, 1.72), (-0.78, 1.86), (-0.42, 2.10)].into_iter().enumerate() { sac(&mut g, Vec3::new(x, 0.20, z), jute(k as i32), k == 2); }
     // Le mât et ses cordages, la vergue, la voile à demi carguée qui se gonfle vers l'avant.
     g.en(Peau::BoisDebout).fut(Vec3::Y * 0.2, 0.17, 0.10, 7.6, 8, rvb(0xa37d60)); g.en(Peau::Unie);
     for (a, b) in [(Vec3::new(0.0, 7.5, 0.0), Vec3::new(0.0, 2.9, 7.9)), (Vec3::new(0.0, 7.5, 0.0), Vec3::new(0.0, 2.9, -7.9)), (Vec3::new(0.0, 7.0, 0.0), Vec3::new(1.95, 0.8, -1.8)), (Vec3::new(0.0, 7.0, 0.0), Vec3::new(-1.95, 0.8, -1.8)), (Vec3::new(3.6, 6.6, 0.2), Vec3::new(1.7, 0.9, -3.6)),
@@ -129,6 +128,32 @@ pub fn bateau() -> Glaise {
         } }
     }
     g.sous(Vec3::new(0.0, 7.9, 0.0), Quat::from_rotation_y(-0.5), |g| oriflamme(g, Vec3::X * 0.05, 1.8, 0.42, rvb(0xa63c03)));
+    g
+}
+/// Une de ses rames, qui sort de la coque vers l'ouest : le manche à l'origine, la pale au bout.
+pub fn rame() -> Glaise {
+    let mut g = Glaise::default();
+    g.boite(Vec3::X * -1.3, Vec3::new(2.7, 0.09, 0.09), CLAIR);
+    g.boite(Vec3::X * -2.8, Vec3::new(0.8, 0.06, 0.24), eclairer(CLAIR, 1.18));
+    g
+}
+/// L'eau qu'il ouvre, l'étrave à l'origine. C'est l'eau du fleuve : on lui dit seulement qu'une rive passe là, et `matiere.wesl` y met l'écume.
+pub fn sillage() -> Glaise {
+    let mut g = Glaise::default();
+    g.en(Peau::Onde);
+    // Une crête, de part et d'autre de laquelle l'eau se calme.
+    let mut crete = |v: &dyn Fn(f32) -> (Vec2, f32, f32)| for k in 0..12 {
+        let ((p, l, f), (q, m, h)) = (v(k as f32 / 12.0), v((k + 1) as f32 / 12.0));
+        let (p, q, eau) = (Vec3::new(p.x, 0.0, p.y), Vec3::new(q.x, 0.0, q.y), |k: f32| [k, 0.0, 0.0, 1.0]);
+        for s in [-1.0, 1.0] {
+            let (a, b) = (p + Vec3::X * s * l, q + Vec3::X * s * m);
+            g.feuille(p, q, b, Vec3::Y, [eau(f), eau(h), eau(0.0)]);
+            g.feuille(p, b, a, Vec3::Y, [eau(f), eau(0.0), eau(0.0)]);
+        }
+    };
+    for s in [-1.0, 1.0] { crete(&|t| (Vec2::new(s * (0.25 + 5.0 * t), 0.5 - 17.0 * t), 0.70 + 0.95 * t, 1.0 - 0.9 * (t - 0.62).max(0.0))); }
+    // Et ce que la poupe laisse derrière elle.
+    crete(&|t| (Vec2::new(0.3 * (t * 9.0).sin(), -15.0 - 10.0 * t), 1.5 - 0.7 * t, 1.0 - 0.45 * t * t));
     g
 }
 /// L'étrave et sa bête : le cou qui se cambre, la gueule ouverte, la crête et les cornes.
@@ -385,32 +410,58 @@ pub fn trace() -> Glaise {
 pub fn colline(g: &mut Glaise, b: &Batiment, (mur, monte): (f32, f32)) -> Option<Vec3> {
     let z = b.zone;
     let (l, h, sommet) = (z.l as f32, z.h as f32, mur + monte);
-    // Un dos rond, coins compris : ce qui reste de l'emprise est de l'herbe. La pente casse en marches, où la terre tient.
+    // Une bosse, jamais une boîte : son bord avance et recule, et rien n'en suit l'emprise. La pente casse en marches, où la terre tient.
+    let (ici, la) = (|x: f32, y: f32, k: f32| terre::bruit(x + z.x as f32, y + z.y as f32, k), z.x as f32 * 3.1);
     let haut = |x: f32, y: f32| {
         let (u, w) = (x * 2.0 / l - 1.0, y * 2.0 / h - 1.0);
-        let d = (u.powi(4) + w.powi(4)).powf(0.25) + 0.10 * (terre::bruit(x + z.x as f32, y + z.y as f32, 1.6) - 0.5);
-        let dos = sommet * (1.0 - d.min(1.0).powi(4)).max(0.0).sqrt() * (0.84 + 0.34 * terre::bruit(x + z.x as f32, y + z.y as f32, 2.3));
-        (dos * 0.45 + (dos / 0.85).floor() * 0.85 * 0.55).max(0.02)
+        let (a, large) = (w.atan2(u), 0.76 + 0.36 * terre::bruit(la + 2.2 * w.atan2(u).cos(), la + 2.2 * w.atan2(u).sin(), 1.0));
+        let d = (u.abs().powf(2.7) + w.abs().powf(2.7)).powf(0.37) / (large + 0.05 * (a * 9.0 + la).sin()) + 0.16 * (ici(x, y, 1.6) - 0.5);
+        let dos = sommet * (1.0 - d.min(1.0).powf(2.8)).max(0.0).powf(0.58) * (0.74 + 0.52 * ici(x, y, 3.4));
+        (dos * 0.45 + (dos / 0.95).floor() * 0.95 * 0.55).max(0.02)
     };
     let seuil = (b.porte.0.clamp(z.x, z.x + z.l - 1), b.porte.1.clamp(z.y, z.y + z.h - 1));
     let sens = ((b.porte.0 - seuil.0) as f32, (b.porte.1 - seuil.1) as f32);
     // Devant la bouche, on a tout dégagé.
     let entree = Vec2::new((seuil.0 - z.x) as f32 + 0.5, (seuil.1 - z.y) as f32 + 0.5);
-    let haut = |x: f32, y: f32| { let d = Vec2::new(x, y) - entree; if d.dot(Vec2::new(sens.0, sens.1)) > -0.85 && d.dot(Vec2::new(sens.1, sens.0)).abs() < 0.98 { 0.02 } else { haut(x, y) } };
+    let degage = |x: f32, y: f32| { let d = Vec2::new(x, y) - entree; d.dot(Vec2::new(sens.0, sens.1)) > -0.85 && d.dot(Vec2::new(sens.1, sens.0)).abs() < 0.98 };
+    // Le talus d'herbe, qui déborde un peu de l'emprise : d'un mètre au plus.
+    let talus = |x: f32, y: f32| { let e = x.min(l - x).min(y).min(h - y) + 0.45 + 0.9 * (ici(x, y, 1.3) - 0.5); let e = (e / 1.3).clamp(0.0, 1.0); if degage(x, y) { 0.0 } else { 0.40 * e * e * (3.0 - 2.0 * e) } };
+    let haut = |x: f32, y: f32| if degage(x, y) { 0.02 } else { haut(x, y) };
     g.aller(decor::lieu(z.x as f32, z.y as f32), Quat::IDENTITY);
     let n = 2;
     let v = |i: i32, j: i32| {
-        let d = |k: i32, axe: i32, t: i32| if k == 0 { 0.08 } else if k == t * n { t as f32 - 0.08 } else { k as f32 / n as f32 + 0.30 * (sort(z.x * n + i, z.y * n + j, axe) - 0.5) };
-        let (x, y) = (d(i, 66, z.l), d(j, 67, z.h));
-        Vec3::new(x, haut(x, y), y)
+        let d = |k: i32, axe: i32| k as f32 / n as f32 + 0.30 * (sort(z.x * n + i, z.y * n + j, axe) - 0.5);
+        let (x, y) = (d(i, 66), d(j, 67));
+        Vec3::new(x, haut(x, y).max(talus(x, y)), y)
     };
-    g.en(Peau::Roc).pente = (Vec3::ZERO, Vec3::Y / sommet);
-    for j in 0..z.h * n { for i in 0..z.l * n {
+    for j in -n..(z.h + 1) * n { for i in -n..(z.l + 1) * n {
         let (a, b, c, d) = (v(i, j + 1), v(i + 1, j + 1), v(i + 1, j), v(i, j));
-        for (k, t) in [[a, b, c], [a, c, d]].into_iter().enumerate() { g.tri(t[0], t[1], t[2], eclairer(rvb(0x7d7a80), 0.88 + 0.22 * sort(z.x + i * 2 + k as i32, z.y + j, 68))); }
+        for (k, t) in [[a, b, c], [a, c, d]].into_iter().enumerate() {
+            if t.iter().all(|v| v.y < 0.03) { continue; }
+            // Sur le talus, tout est vert ; sur la roche, la mousse ne prend que le dos.
+            let vert = t.iter().all(|v| v.y < 0.46);
+            g.en(Peau::Roc).pente = if vert { (Vec3::NEG_Y * 9.0, Vec3::Y / 8.0) } else { (Vec3::ZERO, Vec3::Y / sommet) };
+            g.tri(t[0], t[1], t[2], eclairer(rvb(0x7d7a80), 0.88 + 0.22 * sort(z.x + i * 2 + k as i32, z.y + j, 68)));
+        }
     } }
     g.en(Peau::Unie);
     for (x, y, k) in [(0.24, 0.34, 0.52), (0.36, 0.22, 0.40), (0.80, 0.40, 0.46)] { let (x, y) = (x * l, y * h); flore::sapin(g, Vec3::new(x, haut(x, y) - 0.15, y), k, (x * 7.0) as i32); }
+    // Des éboulis et des buissons en noient le pied, et prennent les coins, où l'on ne passe pas.
+    for k in 0..26 {
+        let a = (k as f32 + 0.6 * sort(k, 4, 174)) / 26.0 * TAU;
+        let bord = 0.90 + 0.10 * sort(k, 5, 174);
+        let (x, y) = (l * (0.5 + 0.5 * a.cos().signum() * a.cos().abs().powf(0.62) * bord), h * (0.5 + 0.5 * a.sin().signum() * a.sin().abs().powf(0.62) * bord));
+        if (Vec2::new(x, y) - entree).length() < 3.4 || haut(x, y) > 0.6 { continue; }
+        let pied = talus(x, y) - 0.06;
+        let r = 0.34 + 0.62 * sort(k, 6, 174).powi(2);
+        if k % 3 == 0 {
+            g.en(Peau::Feuillage);
+            for n in 0..3 { let d = Vec3::new(0.42 * (n as f32 - 1.0), 0.0, 0.16 * sort(k, n, 178)); g.boule(Vec3::new(x, pied + 0.28 + 0.12 * (n % 2) as f32, y) + d, Vec3::new(0.46, 0.40, 0.40), avec(eclairer(rvb(0x4f7a36), 0.80 + 0.3 * sort(k, n, 179)), 0.97)); }
+            g.en(Peau::Unie);
+        }
+        else { flore::roche(g, Vec3::new(x, pied, y), r, k + 90, true, None); }
+        if k % 4 == 1 { flore::sapin(g, Vec3::new(x + 0.4, pied, y - 0.5), 0.34 + 0.24 * sort(k, 7, 174), k + 30); }
+    }
     for k in 0..12 { let (x, y) = (l * (0.15 + 0.7 * sort(k, 1, 174)), h * (0.12 + 0.6 * sort(k, 2, 174))); flore::touffe(g, Vec3::new(x, haut(x, y) - 0.04, y), 0.30, [rvb(0x345431), rvb(0x56713b), rvb(0x7f924c)], k); }
     let ou = decor::lieu(seuil.0 as f32 + 0.5 + sens.0 * 0.5, seuil.1 as f32 + 0.5 + sens.1 * 0.5);
     let tour = Quat::from_rotation_y(sens.0.atan2(sens.1));

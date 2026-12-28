@@ -10,9 +10,9 @@ pub const PIXEL: f32 = 2.0;
 /// Nos lettres sont plus larges que celles du rendu simple : les colonnes aussi.
 const AMPLEUR: f32 = 1.35;
 
-const OR: Color = Color::srgb(0.94, 0.80, 0.45);
-const CREME: Color = Color::srgb(0.91, 0.87, 0.78);
-const PALE: Color = Color::srgb(0.62, 0.58, 0.53);
+pub const OR: Color = Color::srgb(0.94, 0.80, 0.45);
+pub const CREME: Color = Color::srgb(0.91, 0.87, 0.78);
+pub const PALE: Color = Color::srgb(0.62, 0.58, 0.53);
 const BRONZE: Color = Color::srgb(0.72, 0.58, 0.34);
 const PARCHEMIN: Color = Color::srgb(0.98, 0.93, 0.80);
 const NOIR: Color = Color::srgba(0.045, 0.03, 0.045, 0.95);
@@ -24,7 +24,7 @@ const ENCRES: &[(char, u32, u8)] = &[
     ('R', 0xf08a74, 255), ('r', 0xb12c33, 255), ('q', 0x651622, 255), ('a', 0x2c2734, 255), ('b', 0x3a3444, 255), ('c', 0x1f1b26, 255),
     ('m', 0x5a1c28, 255), ('n', 0x7a2730, 255), ('o', 0x42141f, 255), ('t', 0x4c3423, 255), ('u', 0x66482f, 255), ('s', 0x332217, 255),
     ('S', 0xffe9a0, 255), ('y', 0xf2b544, 255), ('z', 0xc9762c, 255), ('M', 0xeef0f4, 255), ('l', 0xb4bccb, 255), ('L', 0x7d879c, 255), ('d', 0x565e74, 255),
-    ('B', 0x86c0e8, 255), ('x', 0x4d86bd, 255), ('P', 0xf6ead0, 255), ('p', 0xcfae80, 255), ('1', 0xffffff, 255), ('2', 0xd2d2d6, 255), ('3', 0x9c9ca6, 255), ('0', 0x120c12, 150),
+    ('B', 0x86c0e8, 255), ('x', 0x4d86bd, 255), ('P', 0xf6ead0, 255), ('p', 0xcfae80, 255), ('j', 0xdfb25a, 255), ('E', 0x1f2b55, 255), ('e', 0x4d6fae, 255), ('1', 0xffffff, 255), ('2', 0xd2d2d6, 255), ('3', 0x9c9ca6, 255), ('0', 0x120c12, 150),
 ];
 
 /// Une image tirée d'un dessin ; le point laisse voir ce qui est derrière.
@@ -40,8 +40,10 @@ pub fn tirer<L: AsRef<str>>(lignes: &[L], fois: usize) -> Image {
     i
 }
 
+/// Ce qui reste d'un nom quand un autre tient la place : il prend sa couleur.
+const LOSANGE: &[&str] = &["..K..", ".K1K.", "K113K", ".K3K.", "..K.."];
 /// Le cadre des panneaux qu'on a toujours sous les yeux : un filet de bronze, coins coupés.
-const FILET: &[&str] = &["..KKKKKKK..", ".KGGggggGK.", "KGKKKKKKKhK", "KGKIIIIIKhK", "KgKIiiiiKhK", "KgKIiiiiKhK", "KgKIiiiiKhK", "KgKIiiiiKhK", "KgKKKKKKKhK", ".KGhhhhhhK.", "..KKKKKKK.."];
+pub const FILET: &[&str] = &["..KKKKKKK..", ".KGGggggGK.", "KGKKKKKKKhK", "KGKIIIIIKhK", "KgKIiiiiKhK", "KgKIiiiiKhK", "KgKIiiiiKhK", "KgKIiiiiKhK", "KgKKKKKKKhK", ".KGhhhhhhK.", "..KKKKKKK.."];
 /// Celui des grandes pages : du bois, un filet d'or, un rubis à chaque coin.
 const RUBIS: &[&str] = &[
     ".KKKKKK.....KKKKKK.",
@@ -65,7 +67,7 @@ const RUBIS: &[&str] = &[
     ".KKKKKK.....KKKKKK.",
 ];
 /// Une case qui se tient : au repos, choisie, sous la main.
-const CASES: [&[&str]; 3] = [
+pub const CASES: [&[&str]; 3] = [
     &["iKKKKKi", "KbbbbaK", "KbaaacK", "KbaaacK", "KbaaacK", "KacccIK", "iKKKKKi"],
     &["iKKKKKi", "KggggwK", "KguuuwK", "KguttwK", "KgtttwK", "KwwwwvK", "iKKKKKi"],
     &["iKKKKKi", "KGGGGgK", "KGnnmgK", "KGnmmgK", "KgmmohK", "KgghhhK", "iKKKKKi"],
@@ -73,15 +75,15 @@ const CASES: [&[&str]; 3] = [
 /// Une pancarte : une planche clouée sur deux pattes.
 const PANCARTE: &[&str] = &[".KKKKKKKKKKK.", "KWWWWWWWWWWWK", "KWGwwwwwwwGvK", "KWwwwwwwwwwvK", "KWwwwwwwwwwvK", "KWwwwwwwwwwvK", "KWwwwwwwwwwvK", "KvvvvvvvvvvvK", ".KKKKKKKKKKK.", "...KvK.KvK...", "...KvK.KvK..."];
 /// Un poteau indicateur, qui pointe à droite.
-const FLECHE: &[&str] = &["KKKKKKKKKK....", "KWWWWWWWWWK...", "KWwwwwwwwwWK..", "KWGwwwwwwwwWK.", "KWwwwwwwwwwwvK", "KWGwwwwwwwwvK.", "KWwwwwwwwwvK..", "KvvvvvvvvvK...", "KKKKKKKKKK...."];
+const FLECHE: &[&str] = &["KKKKKKKKKK....", "KWWWWWWWWWK...", "KWwwwwwwwwWK..", "KWwwwwwwwwwWK.", "KWGwwwwwwwwwvK", "KWwwwwwwwwwvK.", "KWwwwwwwwwvK..", "KvvvvvvvvvK...", "KKKKKKKKKK...."];
 const POTEAU: &[&str] = &["KWwvK", "KWwvK", "KWwvK", "KWwvK", "KWwvK", "KWwvK", "KWwvK", "KWwvK", "KWwvK", "KvvvK", "0KKK0"];
 /// Derrière un nom, juste assez d'ombre pour le lire sur la neige.
-const OMBRE: &[&str] = &[".000.", "00000", "00000", "00000", ".000."];
+pub const OMBRE: &[&str] = &[".000.", "00000", "00000", "00000", ".000."];
 /// Ce que vise la manette : quatre arcs, comme aux pieds de celui qu'on mène.
 const VISEUR: &[&str] = &["...KKK.KKK...", "..KGGK.KGGK..", ".KGGKK.KKGgK.", "KGGK.....KggK", "KGK.......KgK", "KKK.......KKK", ".............", "KKK.......KKK", "KGK.......KgK", "KGgK.....KghK", ".KggKK.KKghK.", "..KggK.KhhK..", "...KKK.KKK..."];
 /// Sous un titre : un filet, et son joyau au milieu.
-const TRAIT: &[&str] = &["g", "h"];
-const JOYAU: &[&str] = &["....K....", "...KGK...", ".KKGrgKK.", "KGgrRrghK", ".KKgrhKK.", "...KhK...", "....K...."];
+pub const TRAIT: &[&str] = &["g", "h"];
+pub const JOYAU: &[&str] = &["....K....", "...KGK...", ".KKGrgKK.", "KGgrRrghK", ".KKgrhKK.", "...KhK...", "....K...."];
 
 const CIELS: [&[&str]; 7] = [
     &[
@@ -244,11 +246,12 @@ const CORPS: &[&str] = &[
 ];
 const GOUTTE: &[&str] = &["...q...", "..qrq..", "..qrq..", ".qrrrq.", ".qRrrq.", "qRrrrrq", "qRrrrrq", "qrrrrrq", ".qrrrq.", "..qqq.."];
 const HALEINE: &[&str] = &["....ll...", "...l..M..", "......M..", "MMMMMM...", ".........", "lMMMMMMM.", "........M", ".....l..M", "......MM.", "........."];
-const CURSEUR: &[&str] = &["K...........", "KK..........", "KPK.........", "KPPK........", "KPPPK.......", "KPPPPK......", "KPPPPPK.....", "KPPPPPPK....", "KPPPPPPPK...", "KPPPPPKKKK..", "KPPKPpK.....", "KPK.KPpK....", "KK..KPpK....", "K....KPpK...", ".....KppK...", "......KK...."];
+pub const CURSEUR: &[&str] = &["K...........", "KK..........", "KPK.........", "KPPK........", "KPPPK.......", "KPPPPK......", "KPPPPPK.....", "KPPPPPPK....", "KPPPPPPPK...", "KPPPPPKKKK..", "KPPKPpK.....", "KPK.KPpK....", "KK..KPpK....", "K....KPpK...", ".....KppK...", "......KK...."];
 
 /// Les images de l'interface, prêtes à poser.
 #[derive(Resource)]
-pub struct Gravures { filet: Handle<Image>, rubis: Handle<Image>, cases: [Handle<Image>; 3], pancarte: Handle<Image>, fleches: [Handle<Image>; 2], poteau: Handle<Image>, ombre: Handle<Image>, filets: [Handle<Image>; 2], viseur: Handle<Image>, ciels: Vec<Handle<Image>>,
+pub struct Gravures { grande: Handle<Font>, filet: Handle<Image>, rubis: Handle<Image>, cases: [Handle<Image>; 3], pancarte: Handle<Image>, fleches: [Handle<Image>; 2], poteau: Handle<Image>,
+    ombre: Handle<Image>, losange: Handle<Image>, filets: [Handle<Image>; 2], viseur: Handle<Image>, ciels: Vec<Handle<Image>>,
     /// Combien de pixels de la fenêtre fait un gros pixel, en ce moment.
     grain: f32 }
 
@@ -265,21 +268,21 @@ pub struct Membre(usize);
 #[derive(Component)]
 pub struct Girouette;
 
-fn u(n: i32) -> Val { px(n as f32 * PIXEL) }
-fn lettre(f: &Formes, fois: f32) -> (TextFont, LineHeight) {
-    (TextFont { font: f.police.clone().into(), font_size: FontSize::Px(police::CORPS as f32 * PIXEL * fois), font_smoothing: FontSmoothing::None, ..default() }, LineHeight::RelativeToFont(police::HAUTE as f32 / police::CORPS as f32))
+pub fn u(n: i32) -> Val { px(n as f32 * PIXEL) }
+pub fn lettre(police: &Handle<Font>, fois: f32) -> (TextFont, LineHeight) {
+    (TextFont { font: police.clone().into(), font_size: FontSize::Px(police::CORPS as f32 * PIXEL * fois), font_smoothing: FontSmoothing::None, ..default() }, LineHeight::RelativeToFont(police::HAUTE as f32 / police::CORPS as f32))
 }
-fn portee() -> TextShadow { TextShadow { offset: Vec2::splat(PIXEL), color: NOIR } }
+pub fn portee() -> TextShadow { TextShadow { offset: Vec2::splat(PIXEL), color: NOIR } }
 /// Une image en neuf morceaux : les coins gardent leurs pixels, le reste s'étire. Les bords vont de gauche à droite, puis de haut en bas.
-fn cadre(image: &Handle<Image>, [g, d, h, b]: [i32; 4], grain: f32) -> ImageNode {
+pub fn cadre(image: &Handle<Image>, [g, d, h, b]: [i32; 4], grain: f32) -> ImageNode {
     let border = BorderRect { min_inset: Vec2::new(g as f32, h as f32), max_inset: Vec2::new(d as f32, b as f32) };
     ImageNode { image: image.clone(), image_mode: NodeImageMode::Sliced(TextureSlicer { border, center_scale_mode: SliceScaleMode::Stretch, sides_scale_mode: SliceScaleMode::Stretch, max_corner_scale: grain }), visual_box: VisualBox::BorderBox, ..default() }
 }
-fn image(i: &Handle<Image>, l: i32, h: i32) -> (ImageNode, Node) { (ImageNode { image: i.clone(), image_mode: NodeImageMode::Stretch, visual_box: VisualBox::BorderBox, ..default() }, Node { width: u(l), height: u(h), flex_shrink: 0.0, ..default() }) }
+pub fn image(i: &Handle<Image>, l: i32, h: i32) -> (ImageNode, Node) { (ImageNode { image: i.clone(), image_mode: NodeImageMode::Stretch, visual_box: VisualBox::BorderBox, ..default() }, Node { width: u(l), height: u(h), flex_shrink: 0.0, ..default() }) }
 
 /// Grave les images, change la police, habille les panneaux. Tout ce qui s'écrit avec la police du rendu simple prend la nôtre du même coup.
 pub fn graver(mut c: Commands, mut f: ResMut<Formes>, mut polices: ResMut<Assets<Font>>, mut images: ResMut<Assets<Image>>, fenetre: Single<(Entity, &Window), With<PrimaryWindow>>, panneaux: Query<(Entity, &Panneau, &mut Node, &Children)>) {
-    let _ = polices.insert(&f.police, Font::from_bytes(police::ttf()));
+    let _ = polices.insert(&f.police, Font::from_bytes(police::ttf(false)));
     f.ampleur = AMPLEUR;
     let grain = gros(fenetre.1);
     let curseur = images.add(tirer(CURSEUR, grain as usize));
@@ -287,7 +290,8 @@ pub fn graver(mut c: Commands, mut f: ResMut<Formes>, mut polices: ResMut<Assets
     let membres: Vec<_> = "TOgdGD".chars().map(|m| images.add(tirer(&isoler(m), 1))).collect();
     let (contour, a_gauche) = (images.add(tirer(&cerner(), 1)), images.add(tirer(&FLECHE.iter().map(|l| l.chars().rev().collect()).collect::<Vec<String>>(), 1)));
     let mut g = |l: &[&str]| images.add(tirer(l, 1));
-    let k = Gravures { filet: g(FILET), rubis: g(RUBIS), cases: CASES.map(&mut g), pancarte: g(PANCARTE), fleches: [a_gauche, g(FLECHE)], poteau: g(POTEAU), ombre: g(OMBRE), filets: [g(TRAIT), g(JOYAU)], viseur: g(VISEUR), ciels: CIELS.iter().map(|l| g(l)).collect(), grain };
+    let k = Gravures { grande: polices.add(Font::from_bytes(police::ttf(true))), filet: g(FILET), rubis: g(RUBIS), cases: CASES.map(&mut g), pancarte: g(PANCARTE),
+        fleches: [a_gauche, g(FLECHE)], poteau: g(POTEAU), ombre: g(OMBRE), losange: g(LOSANGE), filets: [g(TRAIT), g(JOYAU)], viseur: g(VISEUR), ciels: CIELS.iter().map(|l| g(l)).collect(), grain };
     let (goutte, haleine) = (g(GOUTTE), g(HALEINE));
     for (e, genre, mut n, enfants) in panneaux {
         n.border_radius = BorderRadius::ZERO;
@@ -310,7 +314,7 @@ pub fn graver(mut c: Commands, mut f: ResMut<Formes>, mut polices: ResMut<Assets
             c.spawn(Node { flex_direction: FlexDirection::Column, row_gap: u(5), ..default() }).with_children(|c| {
                 for (n, i, (l, h), nom) in [(MEMBRES.len(), &goutte, (7, 10), "sang"), (MEMBRES.len() + 1, &haleine, (9, 10), "souffle")] {
                     c.spawn(Node { flex_direction: FlexDirection::Column, row_gap: u(2), ..default() }).with_children(|c| {
-                        c.spawn(Node { column_gap: u(3), align_items: AlignItems::Center, height: u(10), ..default() }).with_children(|c| { c.spawn(image(i, l, h)); c.spawn((Text::new(nom), lettre(&f, 1.0), TextColor(PALE), portee())); });
+                        c.spawn(Node { column_gap: u(3), align_items: AlignItems::Center, height: u(10), ..default() }).with_children(|c| { c.spawn(image(i, l, h)); c.spawn((Text::new(nom), lettre(&f.police, 1.0), TextColor(PALE), portee())); });
                         c.spawn((cadre(&k.cases[0], [3; 4], grain), Node { width: u(56), height: u(7), padding: UiRect::all(u(2)), ..default() })).with_children(|c| {
                             let reflet = (Node { width: percent(100), height: u(1), ..default() }, BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.30)));
                             c.spawn((Jauge(n), Node { width: percent(100), height: percent(100), ..default() }, BackgroundColor(Color::WHITE), children![reflet]));
@@ -375,8 +379,8 @@ pub fn ceder(e: Res<ecrans::Ecran>, mut panneaux: Query<(&Panneau, &mut Node)>, 
 /// Chaque texte du rendu simple a son double, écrit à côté de lui.
 pub fn copier(mut c: Commands, f: Res<Formes>, mut sources: Query<(Entity, &Ecrit, &Text, &ChildOf, &mut Node), Changed<Text>>, doubles: Query<(Entity, &Double)>) {
     for (e, quoi, t, parent, mut n) in &mut sources {
-        let double = doubles.iter().find(|d| d.1.0 == e).map(|d| d.0).unwrap_or_else(|| { n.display = Display::None; c.spawn((Double(e), Text::default(), lettre(&f, 1.0), portee(), ChildOf(parent.parent()))).id() });
-        c.entity(double).despawn_related::<Children>().with_children(|c| for (mots, k) in enluminer(&t.0, *quoi) { c.spawn((TextSpan(mots), lettre(&f, 1.0), TextColor(k))); });
+        let double = doubles.iter().find(|d| d.1.0 == e).map(|d| d.0).unwrap_or_else(|| { n.display = Display::None; c.spawn((Double(e), Text::default(), lettre(&f.police, 1.0), portee(), ChildOf(parent.parent()))).id() });
+        c.entity(double).despawn_related::<Children>().with_children(|c| for (mots, k) in enluminer(&t.0, *quoi) { c.spawn((TextSpan(mots), lettre(&f.police, 1.0), TextColor(k))); });
     }
 }
 
@@ -386,7 +390,7 @@ pub fn habiller(mut c: Commands, f: Res<Formes>, g: Res<Gravures>, mut textes: Q
     for (e, mut mots, mut police, mut ligne, mut encre) in &mut textes {
         let FontSize::Px(t) = police.font_size else { continue };
         if police.font_smoothing == FontSmoothing::None { continue; }
-        (*police, *ligne) = lettre(&f, 1.0);
+        (*police, *ligne) = lettre(&f.police, 1.0);
         // À l'encre sombre, on est sur du parchemin.
         if encre.0.to_linear().red < 0.3 { continue; }
         c.entity(e).insert(portee());
@@ -396,7 +400,7 @@ pub fn habiller(mut c: Commands, f: Res<Formes>, g: Res<Gravures>, mut textes: Q
         else if mots.0.split("   ").any(|b| b.find(" : ").is_some_and(|k| k < 3)) {
             let morceaux = dorer(&mots.0, encre.0, 3);
             mots.0.clear();
-            c.entity(e).with_children(|c| for (mots, k) in morceaux { c.spawn((TextSpan(mots), lettre(&f, 1.0), TextColor(k))); });
+            c.entity(e).with_children(|c| for (mots, k) in morceaux { c.spawn((TextSpan(mots), lettre(&f.police, 1.0), TextColor(k))); });
         }
     }
     for (e, mut n) in &mut cadres {
@@ -421,10 +425,14 @@ pub fn etiqueter(mut c: Commands, p: Res<Partie>, f: Res<Formes>, g: Res<Gravure
     for (de, mots, police, ou, ancre, toit, nom, chiffre) in &neufs {
         let mots = mots.0.clone();
         let racine = |ecart: Vec2, ancre: Vec2| (Etiquette { de, ecart, ancre }, GlobalZIndex(-1), Visibility::Hidden, Node { position_type: PositionType::Absolute, flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() });
-        let texte = |fois: f32, k: Color| (Text::new(mots.clone()), TextLayout::no_wrap(), lettre(&f, fois), TextColor(k), portee());
+        let texte = |fois: f32, k: Color| (Text::new(mots.clone()), TextLayout::no_wrap(), lettre(if fois > 1.0 { &g.grande } else { &f.police }, fois), TextColor(k), portee());
         let planche = |i: &Handle<Image>, bords: [i32; 4], [g1, d, h, b]: [i32; 4]| (cadre(i, bords, g.grain), Node { padding: UiRect { left: u(g1), right: u(d), top: u(h), bottom: u(b) }, ..default() });
         if nom {
-            c.spawn(racine(Vec2::Y * monte(2.35), Vec2::new(0.5, 1.0))).with_children(|c| { c.spawn(planche(&g.ombre, [2; 4], [3, 2, 0, 0])).with_child(texte(1.0, CREME)); });
+            c.spawn(racine(Vec2::Y * monte(2.35), Vec2::new(0.5, 1.0))).with_children(|c| {
+                c.spawn(planche(&g.ombre, [2; 4], [3, 2, 0, 0])).with_child(texte(1.0, CREME));
+                let (i, n) = image(&g.losange, 5, 5);
+                c.spawn((i, Visibility::Hidden, Node { position_type: PositionType::Absolute, left: percent(50), bottom: u(2), margin: UiRect::left(u(-2)), ..n }));
+            });
         } else if chiffre {
             let fort = matches!(police.font_size, FontSize::Px(t) if t > 30.0);
             c.spawn(racine(Vec2::Y * monte(1.6), Vec2::new(0.5, 0.5))).with_child(texte(if fort { 2.0 } else { 1.0 }, CREME));
@@ -438,8 +446,8 @@ pub fn etiqueter(mut c: Commands, p: Res<Partie>, f: Res<Formes>, g: Res<Gravure
             let cote = v.x.abs() > v.y.abs();
             let x = if v.x > 0.0 { 1.0 } else { 0.0 };
             c.spawn(racine(Vec2::ZERO, Vec2::new(if cote { x } else { 0.0 }, 1.0))).with_children(|c| {
-                if cote { c.spawn(planche(&g.fleches[(v.x > 0.0) as usize], if v.x > 0.0 { [4, 6, 1, 1] } else { [6, 4, 1, 1] }, if v.x > 0.0 { [6, 9, 1, 1] } else { [9, 5, 1, 1] })).with_child(texte(1.0, PARCHEMIN)); }
-                else { c.spawn(planche(&g.pancarte, [6, 6, 3, 4], [7, 6, 1, 3])).with_child((Text::new(format!("{} {mots}", if v.y > 0.0 { "↑" } else { "↓" })), TextLayout::no_wrap(), lettre(&f, 1.0), TextColor(PARCHEMIN), portee())); }
+                if cote { c.spawn(planche(&g.fleches[(v.x > 0.0) as usize], if v.x > 0.0 { [4, 6, 1, 1] } else { [6, 4, 1, 1] }, if v.x > 0.0 { [8, 9, 1, 1] } else { [9, 7, 1, 1] })).with_child(texte(1.0, PARCHEMIN)); }
+                else { c.spawn(planche(&g.pancarte, [6, 6, 3, 4], [7, 6, 1, 3])).with_child((Text::new(format!("{} {mots}", if v.y > 0.0 { "↑" } else { "↓" })), TextLayout::no_wrap(), lettre(&f.police, 1.0), TextColor(PARCHEMIN), portee())); }
                 c.spawn(image(&g.poteau, 5, 11));
             });
         }
@@ -448,8 +456,9 @@ pub fn etiqueter(mut c: Commands, p: Res<Partie>, f: Res<Formes>, g: Res<Gravure
 
 /// Chaque étiquette suit ce qu'elle nomme, calée sur les pixels de la fenêtre. La nuit les éteint un peu.
 pub fn suivre(mut c: Commands, p: Res<Partie>, echelle: Res<UiScale>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &Transform), With<Vue>>, sources: Query<(&Transform, &InheritedVisibility, &TextColor, Option<&ChildOf>, Has<Nom>, Has<Chiffre>), With<Text2d>>,
-    gens: Query<&Transform, With<Silhouette>>,
-    mut etiquettes: Query<(Entity, &Etiquette, &ComputedNode, &mut Node, &mut Visibility, &Children)>, mut encres: Query<&mut TextColor, Without<Text2d>>, mut bois: Query<&mut ImageNode>, enfants: Query<&Children>, mut avant: Local<f32>) {
+    gens: Query<(&Transform, &Silhouette)>, survol: Res<Survol>,
+    mut etiquettes: Query<(Entity, &Etiquette, &ComputedNode, &mut Node, &mut Visibility, &Children)>, mut encres: Query<&mut TextColor, Without<Text2d>>, mut bois: Query<(&mut ImageNode, &mut Visibility), Without<Etiquette>>, enfants: Query<&Children>,
+    mut avant: Local<f32>, mut lus: Local<Vec<Entity>>) {
     let vue = GlobalTransform::from(*cam.1);
     let noir = (heure(&p).1 * 8.0).round() / 8.0;
     let change = std::mem::replace(&mut *avant, noir) != noir;
@@ -459,18 +468,28 @@ pub fn suivre(mut c: Commands, p: Res<Partie>, echelle: Res<UiScale>, fenetre: S
         let o = cam.0.world_to_viewport(&vue, (ici.translation.truncate() + x.ecart).extend(0.0)).ok()?;
         (o.x > -200.0 && o.y > -40.0 && o.x < fenetre.width() + 200.0 && o.y < fenetre.height() + 60.0).then(|| (o * fenetre.scale_factor() - taille * x.ancre).round())
     };
-    // Un nom ne recouvre pas un écriteau : il passe au-dessus.
     let ecriteaux: Vec<Rect> = etiquettes.iter().filter_map(|(_, x, t, ..)| {
         let (ici, vu, _, _, nom, chiffre) = sources.get(x.de).ok()?;
         coin(x, ici, t.size()).filter(|_| vu.get() && !nom && !chiffre).map(|o| Rect::from_corners(o, o + t.size()))
     }).collect();
+    // Un nom passe au-dessus des écriteaux, et n'en recouvre pas un autre. D'abord celui qu'on mène ou qu'on montre, puis ceux qu'on lisait déjà, puis les plus proches ; des autres, on ne voit qu'un losange de leur couleur.
+    let mut noms: Vec<(Entity, Rect, u8)> = etiquettes.iter().filter_map(|(e, x, t, ..)| {
+        let (_, vu, _, parent, nom, _) = sources.get(x.de).ok()?;
+        let (ici, s) = gens.get(parent?.parent()).ok()?;
+        let mut o = coin(x, ici, t.size()).filter(|_| vu.get() && nom)?;
+        for _ in 0..3 {
+            let Some(r) = ecriteaux.iter().find(|r| !r.intersect(Rect::from_corners(o, o + t.size())).is_empty()) else { break };
+            o.y = r.min.y - t.size().y - 2.0;
+        }
+        Some((e, Rect::from_corners(o, o + t.size()), if [Some(p.b.mene), p.choisi, survol.0].contains(&Some(s.qui)) { 0 } else { 2 - lus.contains(&e) as u8 }))
+    }).collect();
+    noms.sort_by(|a, b| a.2.cmp(&b.2).then(b.1.max.y.total_cmp(&a.1.max.y)));
+    let mut pris: Vec<Rect> = vec![];
+    lus.clear();
+    for (e, r, _) in &noms { if pris.iter().all(|q| q.intersect(*r).is_empty()) { pris.push(*r); lus.push(*e); } }
     for (e, x, taille, mut n, mut v, dedans) in &mut etiquettes {
         let Ok((ici, vu, encre, parent, nom, chiffre)) = sources.get(x.de) else { c.entity(e).despawn(); continue };
-        let mut ou = coin(x, parent.and_then(|q| gens.get(q.parent()).ok()).unwrap_or(ici), taille.size());
-        if let Some(o) = ou.as_mut().filter(|_| nom) { for _ in 0..3 {
-            let Some(r) = ecriteaux.iter().find(|r| !r.intersect(Rect::from_corners(*o, *o + taille.size())).is_empty()) else { break };
-            o.y = r.min.y - taille.size().y - 2.0;
-        } }
+        let ou = if nom { noms.iter().find(|n| n.0 == e).map(|n| n.1.min) } else { coin(x, parent.and_then(|q| gens.get(q.parent()).ok()).map_or(ici, |g| g.0), taille.size()) };
         // Tant qu'on ne connaît pas sa taille, on ne sait pas où la poser.
         v.set_if_neq(if vu.get() && ou.is_some() && taille.size().x > 0.0 { Visibility::Inherited } else { Visibility::Hidden });
         if let Some(o) = ou.filter(|_| vu.get()) {
@@ -478,10 +497,16 @@ pub fn suivre(mut c: Commands, p: Res<Partie>, echelle: Res<UiScale>, fenetre: S
             if n.left != px(coin.x) { n.left = px(coin.x); }
             if n.top != px(coin.y) { n.top = px(coin.y); }
         }
+        if nom && let [plaque, losange] = dedans[..] {
+            let lu = lus.contains(&e);
+            let gene = |r: &Rect| { let h = r.height() * 0.4; let la = Rect::from_center_size(Vec2::new(r.center().x, r.max.y - h), Vec2::splat(h)); pris.iter().any(|q| !q.intersect(la).is_empty()) };
+            for (d, oui) in [(plaque, lu), (losange, !lu && !noms.iter().any(|n| n.0 == e && gene(&n.1)))] { if let Ok((_, mut v)) = bois.get_mut(d) { v.set_if_neq(if oui { Visibility::Inherited } else { Visibility::Hidden }); } }
+            if let Ok((mut i, _)) = bois.get_mut(losange) && i.color != encre.0 { i.color = encre.0; }
+        }
         if nom || chiffre {
             for t in dedans.iter().flat_map(|d| enfants.get(d).into_iter().flat_map(|d| d.iter()).chain([d])) { if let Ok(mut k) = encres.get_mut(t) && k.0 != encre.0 { k.0 = encre.0; } }
         } else if change || taille.size().x == 0.0 {
-            for d in dedans.iter() { if let Ok(mut i) = bois.get_mut(d) { i.color = Color::srgb(terne(0.42), terne(0.40), terne(0.24)); } }
+            for d in dedans.iter() { if let Ok((mut i, _)) = bois.get_mut(d) { i.color = Color::srgb(terne(0.42), terne(0.40), terne(0.24)); } }
         }
     }
 }
@@ -509,7 +534,7 @@ mod tests {
     /// Chaque dessin a ses lignes d'une seule largeur, et n'emploie que des encres connues.
     #[test]
     fn les_gravures_sont_droites() {
-        let toutes = [FILET, RUBIS, PANCARTE, FLECHE, POTEAU, OMBRE, TRAIT, JOYAU, VISEUR, GOUTTE, HALEINE, CURSEUR].into_iter().chain(CASES).chain(CIELS);
+        let toutes = [super::super::frontispice::TITRE, super::super::frontispice::RINCEAU, FILET, RUBIS, PANCARTE, FLECHE, POTEAU, OMBRE, LOSANGE, TRAIT, JOYAU, VISEUR, GOUTTE, HALEINE, CURSEUR].into_iter().chain(CASES).chain(CIELS);
         for g in toutes { for l in g { assert_eq!(l.len(), g[0].len(), "« {l} »"); assert!(l.chars().all(|c| c == '.' || ENCRES.iter().any(|e| e.0 == c)), "« {l} »"); } }
         assert!(CORPS.iter().all(|l| l.len() == CORPS[0].len()));
     }

@@ -13,6 +13,11 @@ pub struct Goutte { ou: Vec2, k: f32 }
 #[derive(Component)]
 pub struct Brume;
 
+/// D'une ruine, d'un village déserté, d'une maison brûlée, il ne reste que les murs : le ciel y entre.
+pub fn a_ciel_ouvert(b: &Bulle, n: usize) -> bool { b.desert() || b.plan.batiments[n].usage == Usage::Ruine || b.brule(n) }
+/// Voit-on une pièce, à l'abri du ciel ?
+pub fn sous_un_toit(b: &Bulle) -> bool { b.pieces.iter().any(|&n| !a_ciel_ouvert(b, n)) }
+
 pub fn preparer(mut c: Commands, mut images: ResMut<Assets<Image>>) {
     for n in 0..GOUTTES {
         // Un vrai brassage : sinon les flocons tombent en file indienne.
@@ -38,7 +43,7 @@ pub fn preparer(mut c: Commands, mut images: ResMut<Assets<Image>>) {
 pub fn tomber(p: Res<Partie>, temps: Res<Time>, cam: Single<(&Transform, &Projection), With<Vue>>, mut gouttes: Query<(&mut Goutte, &mut Transform, &mut Sprite, &mut Visibility), Without<Vue>>) {
     let ciel = p.b.ciel();
     // Sous un toit, on voit la pièce, pas l'averse.
-    let part = if p.b.pieces.is_empty() { match ciel { Ciel::Pluie => 1.0, Ciel::Neige => 0.55, Ciel::Tempete => 1.0, _ => 0.0 } } else { 0.0 };
+    let part = if !sous_un_toit(&p.b) { match ciel { Ciel::Pluie => 1.0, Ciel::Neige => 0.55, Ciel::Tempete => 1.0, _ => 0.0 } } else { 0.0 };
     let Projection::Orthographic(o) = cam.1 else { return };
     let dt = if p.pause { 0.0 } else { temps.delta_secs() };
     for (n, (mut g, mut t, mut s, mut v)) in gouttes.iter_mut().enumerate() {
@@ -60,7 +65,7 @@ pub fn tomber(p: Res<Partie>, temps: Res<Time>, cam: Single<(&Transform, &Projec
 
 /// Le brouillard se referme à quelques pas de celui qu'on dirige.
 pub fn voiler(p: Res<Partie>, temps: Res<Time>, gens: Query<&Silhouette>, mut brume: Single<(&mut Transform, &mut Sprite), (With<Brume>, Without<Silhouette>)>) {
-    let voile = if p.b.pieces.is_empty() { match p.b.ciel() { Ciel::Brouillard => 0.96, Ciel::Tempete => 0.88, Ciel::Neige => 0.25, _ => 0.0 } } else { 0.0 };
+    let voile = if !sous_un_toit(&p.b) { match p.b.ciel() { Ciel::Brouillard => 0.96, Ciel::Tempete => 0.88, Ciel::Neige => 0.25, _ => 0.0 } } else { 0.0 };
     let a = brume.1.color.alpha();
     // Il monte et se lève sans à-coup.
     let a = a + (voile - a) * (temps.delta_secs() * 1.5).min(1.0);

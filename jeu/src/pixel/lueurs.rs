@@ -3,7 +3,7 @@
 //! Quatre nombres par point. Dehors : les lanternes, les fenêtres, ce qui manque de ciel au pied des murs, rien.
 //! Dedans : le jour qui entre par les fenêtres, rien, zéro (c'est à cela que `matiere.wesl` reconnaît une pièce), le foyer.
 
-use super::batiments;
+use super::{batiments, par_points};
 use bevy::{asset::RenderAssetUsages, image::ImageSampler, prelude::*, render::render_resource::{Extent3d, TextureDimension, TextureFormat}};
 use chronique::bulle::plan::{Plan, Sol, COTE};
 
@@ -31,7 +31,8 @@ fn recu(ferme: &impl Fn(Vec2) -> bool, flamme: Vec2, la: Vec2, portee: f32) -> f
     k * k / (1.0 + 0.16 * d * d) * vues as f32 / 3.0
 }
 
-pub fn cuire(plan: &Plan, lampes: &[Lampe]) -> Image {
+/// `nu` : ce bâtiment n'a plus de toit. Le ciel y entre, et seuls ses murs font de l'ombre.
+pub fn cuire(plan: &Plan, lampes: &[Lampe], nu: impl Fn(usize) -> bool + Sync) -> Image {
     let demi = COTE as f32 / 2.0;
     let case = |v: Vec2| (v.x.floor() as i32, v.y.floor() as i32);
     let mur = |v: Vec2| matches!(plan.sol(case(v)), Sol::Mur);
@@ -43,17 +44,15 @@ pub fn cuire(plan: &Plan, lampes: &[Lampe]) -> Image {
         (ou, l.force, l.sorte, chez)
     }).collect();
     let mut d = vec![0u8; (T * T * 4) as usize];
-    let coeurs = std::thread::available_parallelism().map_or(4, |n| n.get()) as i32;
-    let par = (T + coeurs - 1) / coeurs;
-    std::thread::scope(|s| for (b, lignes) in d.chunks_mut((par * T * 4) as usize).enumerate() { let lampes = &lampes; s.spawn(move || for (k, p) in lignes.chunks_mut(4).enumerate() {
-        let la = Vec2::new(k as i32 as f32 % T as f32 + 0.5, (b as i32 * par + k as i32 / T) as f32 + 0.5) / FIN as f32;
-        let piece = batiments::sous_toit(plan, la.x, la.y);
+    par_points(&mut d, T, 4, |i, j, p| {
+        let la = Vec2::new(i as f32 + 0.5, j as f32 + 0.5) / FIN as f32;
+        let piece = batiments::sous_toit(plan, la.x, la.y).filter(|&n| !nu(n));
         let mut c = [0.0f32; 4];
-        for &(ou, force, sorte, chez) in lampes {
+        for &(ou, force, sorte, chez) in &lampes {
             if (ou.x - la.x).abs() > 10.0 || (ou.y - la.y).abs() > 10.0 { continue; }
             match sorte {
                 Sorte::Flamme if piece.is_none() => c[0] += force * recu(&bati, ou, la, 9.5),
-                Sorte::Foyer if piece.is_some() && piece == chez => c[3] += force * recu(&mur, ou, la, 10.0),
+                Sorte::Foyer if piece.is_some() && piece == chez => c[3] += force * recu(&mur, ou, la, 4.0 + 6.0 * force),
                 Sorte::Jour(_) if piece.is_none() || piece != chez => {}
                 Sorte::Fenetre(dehors) | Sorte::Jour(dehors) => {
                     // Le carreau se couche sur le sol, plus large et plus pâle en s'éloignant, avec l'ombre de sa croisée.
@@ -77,7 +76,7 @@ pub fn cuire(plan: &Plan, lampes: &[Lampe]) -> Image {
                 let m = Vec2::new(q.0 as f32 + 0.5, q.1 as f32 + 0.5);
                 let ecart = ((la - m).abs() - 0.5).max(Vec2::ZERO).length();
                 creux = creux.max(match plan.sol(q) {
-                    _ if plan.dans(q).is_some() => 0.50 * (1.0 - ecart / 0.95),
+                    s if plan.dans(q).is_some_and(|n| s == Sol::Mur || !nu(n)) => 0.50 * (1.0 - ecart / 0.95),
                     Sol::Rempart | Sol::Pieux | Sol::Rocher => 0.42 * (1.0 - ecart / 0.8),
                     Sol::Arbre => 0.40 * (1.0 - la.distance(m) / 1.45),
                     _ => 0.0,
@@ -85,8 +84,10 @@ pub fn cuire(plan: &Plan, lampes: &[Lampe]) -> Image {
             } }
             c[2] = 1.0 - creux;
         }
+        // Une pièce a ses ronds de lumière et ses coins : dix chandelles n'en font pas un plein jour.
+        c[3] = 1.0 - (-1.15 * c[3]).exp();
         for (p, c) in p.iter_mut().zip(c) { *p = (c.clamp(0.0, 1.0) * 255.0) as u8; }
-    }); });
+    });
     let mut image = Image::new(Extent3d { width: T as u32, height: T as u32, depth_or_array_layers: 1 }, TextureDimension::D2, d, TextureFormat::Rgba8Unorm, RenderAssetUsages::RENDER_WORLD);
     image.sampler = ImageSampler::linear();
     image

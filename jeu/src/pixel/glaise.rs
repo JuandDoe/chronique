@@ -24,9 +24,11 @@ pub const PY: f32 = PX / super::HAUT;
 pub const PZ: f32 = PX / super::SOL;
 
 /// La peau d'une matière, que `matiere.wesl` peint au pixel près. À partir du chaume, on compte depuis le bas de `pente`.
-/// `Peinte` : c'est déjà un dessin, il n'y a rien à ombrer. `Flamme` : elle danse. `Onde` : c'est de l'eau, plus claire à mesure que le rouge approche de 1, qui est la rive. `Roc` : la pente en dit le dos, où la mousse prend.
+/// `Peinte` : c'est déjà un dessin, il n'y a rien à ombrer. `Flamme` : elle danse. `Roc` : la pente en dit le dos, où la mousse prend. `Panache` : une fumée qui monte.
+/// `Onde` : c'est de l'eau, plus claire à mesure que le rouge approche de 1, qui est la rive, et plus trouble à mesure que le vert monte.
+/// `Ecorce` : du bois sur pied, qui reste debout quand les feuilles s'écartent devant celui qu'on suit. `Clairseme` : un feuillage dont il manque des bouquets, au printemps et à l'automne.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Peau { Unie, Paille, BoisDebout, BoisCouche, Crepi, Taillee, Moellons, Feuillage, Chaume, Tuile, Ardoise, Bardeau, Sapin, Epis, Peinte, Flamme, Onde, Roc }
+pub enum Peau { Unie, Paille, BoisDebout, BoisCouche, Crepi, Taillee, Moellons, Feuillage, Chaume, Tuile, Ardoise, Bardeau, Sapin, Epis, Peinte, Flamme, Onde, Roc, Panache, Ecorce, Clairseme }
 
 pub struct Glaise { p: Vec<[f32; 3]>, n: Vec<[f32; 3]>, c: Vec<Teinte>, uv: Vec<[f32; 2]>, pub ou: Affine3A, peau: Peau,
     /// Plus personne pour entretenir le feu : les flammes ne se dessinent pas.
@@ -38,6 +40,7 @@ impl Default for Glaise { fn default() -> Self { Glaise { p: vec![], n: vec![], 
 
 impl Glaise {
     pub fn vide(&self) -> bool { self.p.is_empty() }
+    pub fn triangles(&self) -> impl Iterator<Item = [Vec3; 3]> { self.p.as_chunks::<3>().0.iter().map(|t| t.map(Vec3::from)) }
     /// Ce qui suit est fait de cela.
     pub fn en(&mut self, p: Peau) -> &mut Self { self.peau = p; self }
     /// Ce qui suit, tourné et déplacé, sans perdre l'endroit où l'on était.
@@ -113,6 +116,16 @@ impl Glaise {
         self.feuille(a.0, c.0, e.0, Vec3::Z, [a.1, c.1, e.1]);
         (self.peau, self.pente) = avant;
     }
+    /// Le pan où `matiere.wesl` peint un panache, que le vent emporte vers la droite : `SOUCHE` mètres à gauche de son pied, puis tout ce qu'il lui faut.
+    pub fn panache(&mut self, ou: Vec3, graine: f32, noir: bool) {
+        const SOUCHE: f32 = 0.9;
+        let (l, h) = (6.4, 6.0);
+        (self.peau, self.pente) = (Peau::Panache, (ou, Vec3::Y / h));
+        let [a, b, c, e] = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map(|(x, y): (f32, f32)| (ou + Vec3::new(x * l - SOUCHE, y * h, 0.0), [x, graine, noir as i32 as f32, 1.0]));
+        self.feuille(a.0, b.0, c.0, Vec3::Z, [a.1, b.1, c.1]);
+        self.feuille(a.0, c.0, e.0, Vec3::Z, [a.1, c.1, e.1]);
+        self.en(Peau::Unie);
+    }
     /// Une tour ou un toit pointu à pans francs : chaque pan prend la lumière d'un bloc, et compte ses rangs depuis le bas.
     pub fn pans(&mut self, bas: Vec3, r0: f32, r1: f32, h: f32, cotes: u32, c: Teinte) {
         let v = |k: u32, r: f32, y: f32| { let a = (k as f32 + 0.5) / cotes as f32 * std::f32::consts::TAU; bas + Vec3::new(a.sin() * r, y, a.cos() * r) };
@@ -142,6 +155,8 @@ impl Glaise {
         let v = |i: u32, j: u32| { let (a, b) = (i as f32 / L as f32 * std::f32::consts::TAU, j as f32 / H as f32 * std::f32::consts::PI); Vec3::new(b.sin() * a.sin(), b.cos(), b.sin() * a.cos()) };
         for j in 0..H { for i in 0..L { for (i, j) in [(i, j), (i, j + 1), (i + 1, j + 1), (i, j), (i + 1, j + 1), (i + 1, j)] { let n = v(i, j); self.sommet(m + n * r, n / r, c); } } }
     }
+    /// Ce que le feu en laisse : du charbon, qui garde ses clairs et ses ombres.
+    pub fn noircir(&mut self) { for c in &mut self.c { let gris = c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1; for (v, k) in c.iter_mut().zip([0.150, 0.118, 0.125]) { *v = (*v * 0.35 + gris * 0.65) * k + 0.004; } } }
     pub fn maille(self) -> Mesh {
         Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD).with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.p)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.n).with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.c).with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)

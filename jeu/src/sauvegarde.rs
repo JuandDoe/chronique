@@ -216,7 +216,8 @@ impl Coffre {
 /// Les touches de sauvegarde, et le menu quand il est ouvert.
 pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, veille: Option<Res<crate::accueil::Veille>>, t: Res<ButtonInput<KeyCode>>, mut fin: MessageWriter<AppExit>) {
     c.vient_de_fermer = false;
-    if c.partie.is_none() { return; }
+    // Sur une photo, il n'y a pas de fichier : on ne fait que regarder le menu.
+    if c.partie.is_none() { if t.just_pressed(KeyCode::F9) { c.ecrire_menu(); } return; }
     let mut change = false;
     if t.just_pressed(KeyCode::F5) && c.sauver(&p.b) { c.dire("Partie sauvegardée.".into()); change = true; }
     if t.just_pressed(KeyCode::F6) && c.sauver(&p.b) {

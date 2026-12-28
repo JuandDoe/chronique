@@ -1,5 +1,6 @@
 //! Le sol du village, peint une fois pour toutes dans une seule image.
 
+use super::mer;
 use bevy::{asset::RenderAssetUsages, prelude::*, render::render_resource::{Extent3d, TextureDimension, TextureFormat}};
 use chronique::{bulle::{pieces::Meuble, plan::*}, modele::Terrain};
 
@@ -125,23 +126,20 @@ pub fn peindre(plan: &Plan, terrain: Terrain, neige: bool, desert: bool) -> Imag
         *p = [c[0], c[1], c[2], 1.0];
     }); });
     if plan.sol(CENTRE) == Sol::Puits { puits(&mut t); }
-    if let Some((c, d)) = plan.quai { barque(&mut t, c, d); }
+    if let Some((ou, cap, _)) = mer::amarre(plan) { barque(&mut t, ou, cap); }
     for b in plan.batiments.iter().filter(|b| b.usage != Usage::Ruine) { ombre(&mut t, b); }
     for b in &plan.batiments { interieur(&mut t, plan, b, desert || b.usage == Usage::Ruine); }
     nature(&mut t, plan, terrain, neige);
     t.image()
 }
 
-/// Une barque amarrée au bout des planches, dans le sens du courant.
-fn barque(t: &mut Toile, c: (i32, i32), d: (i32, i32)) {
-    let n = ((d.0 * d.0 + d.1 * d.1) as f32).sqrt();
-    let (dx, dy) = (d.0 as f32 / n, d.1 as f32 / n);
-    let (cx, cy) = (c.0 as f32 + 0.5 + dx * 1.7, c.1 as f32 + 0.5 + dy * 1.7);
+/// La barque du passeur, la proue vers `cap`.
+fn barque(t: &mut Toile, ou: Vec2, cap: Vec2) {
     // La coque, plus fine aux deux bouts, puis le fond et les bancs.
     for (grandeur, teinte) in [(1.0, [0.23, 0.15, 0.09]), (0.76, [0.45, 0.33, 0.20])] {
-        for k in -24..=24 { let u = k as f32 / 24.0; t.disque(cx - dy * u * 2.4, cy + dx * u * 2.4, 0.85 * grandeur * (1.0 - u * u * 0.85), teinte, 1.0); }
+        for k in -24..=24 { let u = k as f32 / 24.0; let c = ou + cap * u * 2.4; t.disque(c.x, c.y, 0.85 * grandeur * (1.0 - u * u * 0.85), teinte, 1.0); }
     }
-    for u in [-0.9, 0.1, 1.0] { for k in -5..=5 { let v = k as f32 / 5.0 * 0.5; t.disque(cx - dy * u + dx * v, cy + dx * u + dy * v, 0.13, [0.62, 0.48, 0.31], 1.0); } }
+    for u in [-0.9, 0.1, 1.0] { for k in -5..=5 { let c = ou + cap * u + cap.perp() * k as f32 * 0.1; t.disque(c.x, c.y, 0.13, [0.62, 0.48, 0.31], 1.0); } }
 }
 
 /// Une lueur ronde qui s'éteint doucement.

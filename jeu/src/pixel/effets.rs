@@ -6,7 +6,7 @@ use super::{glaise::{avec, eclairer, rvb, sort, Glaise}, *};
 #[derive(Component)]
 pub struct Double { de: Entity, quoi: Quoi }
 #[derive(Clone, Copy, PartialEq)]
-enum Quoi { Fleche, Tache, Eclat, Bateau, Pose, Endroit, Tronc, Verre }
+enum Quoi { Fleche, Tache, Eclat, Bateau, Rame, Sillage, Pose, Endroit, Tronc, Verre }
 /// Une croix à la chaux sur cette porte ; la charrette en travers de la route.
 #[derive(Component)]
 pub struct Croix(pub usize);
@@ -15,13 +15,12 @@ pub struct Barriere;
 /// La lueur du énième toit qui brûle.
 #[derive(Component)]
 pub struct Incendie(usize);
-#[derive(Component)]
-pub struct Poutres(pub usize);
 
 #[derive(Resource)]
 pub struct Stock {
     ombres: [Handle<Mesh>; 3], trace: Handle<Mesh>, endroits: Vec<Handle<Mesh>>,
-    fleche: Handle<Mesh>, sang: Vec<Handle<Mesh>>, cendre: Handle<Mesh>, eclat: Handle<Mesh>, croix: Handle<Mesh>, charrette: Handle<Mesh>, bateau: Handle<Mesh>, attelage: Handle<Mesh>, belier: Handle<Mesh>, tronc: Handle<Mesh>, echelle: Handle<Mesh>, verre: Handle<Mesh>,
+    fleche: Handle<Mesh>, sang: Vec<Handle<Mesh>>, cendre: Handle<Mesh>, eclat: Handle<Mesh>, croix: Handle<Mesh>, charrette: Handle<Mesh>, attelage: Handle<Mesh>, belier: Handle<Mesh>, tronc: Handle<Mesh>, echelle: Handle<Mesh>, verre: Handle<Mesh>,
+    bateau: Handle<Mesh>, rame: Handle<Mesh>, sillage: Handle<Mesh>,
     fanions: [Handle<Mesh>; 2] }
 
 pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
@@ -51,11 +50,12 @@ pub fn preparer(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>) {
         let coule = [(1, 19), (5, 14), (13, 20), (9, 13)].iter().any(|&(c, bas)| i == c && j > 9 && j < bas);
         if trait_ { Some(if (i + j * 3) % 11 == 0 && d > 1 { eclairer(chaux, 0.80) } else { chaux }) } else if coule { Some(eclairer(chaux, 0.86)) } else { None }
     });
-    let [bateau, attelage, belier, tronc, echelle, verre, charrette] = [passages::bateau(), passages::attelage(), passages::belier(), passages::tronc(), passages::echelle(), merveilles::eclat(), passages::charrette()].map(|g| mailles.add(g.maille()));
+    let [bateau, rame, sillage] = [passages::bateau(), passages::rame(), passages::sillage()].map(|g| mailles.add(g.maille()));
+    let [attelage, belier, tronc, echelle, verre, charrette] = [passages::attelage(), passages::belier(), passages::tronc(), passages::echelle(), merveilles::eclat(), passages::charrette()].map(|g| mailles.add(g.maille()));
     c.insert_resource(Stock { ombres: [0, 1, 2].map(|n| mailles.add(passages::ombre(n).maille())), trace: mailles.add(passages::trace().maille()),
-        endroits: (0..6).map(|n| mailles.add(if n == 3 { flore::grand_chene() } else { merveilles::endroit(n).maille() })).collect(),
+        endroits: (0..6).map(|n| mailles.add(merveilles::endroit(n).maille())).collect(),
         fanions: [false, true].map(|n| mailles.add(passages::fanion(n).maille())),
-        bateau, attelage, belier, tronc, echelle, verre, fleche: mailles.add(f.maille()), sang, cendre, eclat: mailles.add(e.maille()), croix: mailles.add(x.maille()), charrette });
+        bateau, rame, sillage, attelage, belier, tronc, echelle, verre, fleche: mailles.add(f.maille()), sang, cendre, eclat: mailles.add(e.maille()), croix: mailles.add(x.maille()), charrette });
     for n in 0..6 { c.spawn((Incendie(n), PointLight { color: Color::srgb(1.0, 0.55, 0.25), range: 34.0, intensity: 0.0, ..default() }, Transform::default(), Visibility::Hidden)); }
 }
 
@@ -67,7 +67,8 @@ pub fn barrer(c: &mut Commands, s: &Stock, a: &Atelier, bout: Vec3) {
 }
 
 /// Les grandes choses du rendu simple ne naissent qu'une fois, et se montrent quand il le faut : leur double aussi.
-pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Query<Entity, Added<mer::Bateau>>, charrettes: Query<Entity, Added<guilde::Charrette>>, beliers: Query<Entity, Added<murs::Belier>>, troncs: Query<Entity, Added<murs::Tronc>>,
+pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Query<Entity, Added<mer::Bateau>>, rames: Query<Entity, Added<mer::Rame>>, sillages: Query<Entity, Added<mer::Sillage>>,
+    charrettes: Query<Entity, Added<guilde::Charrette>>, beliers: Query<Entity, Added<murs::Belier>>, troncs: Query<Entity, Added<murs::Tronc>>,
     echelles: Query<Entity, Added<murs::Echelle>>, verres: Query<Entity, Added<verre::Eclat>>, fanions: Query<(Entity, &fanions::Fanion), Added<fanions::Fanion>>) {
     let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>, lampes: &[(Vec3, Color, f32, f32)]| {
         c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(a.solide.clone()), Transform::default(), Visibility::Hidden)).with_children(|c| {
@@ -78,6 +79,8 @@ pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Que
     let lanternes = [-1.4, 1.4].map(|x| (Vec3::new(x, 1.8, 2.2), Color::srgb(1.0, 0.72, 0.42), 130_000.0, 11.0));
     let froid = [(Vec3::Y * 0.7, Color::srgb(0.45, 0.95, 0.90), 30_000.0, 5.0)];
     for e in &bateaux { poser(e, Quoi::Bateau, &s.bateau, &[]); }
+    for e in &rames { poser(e, Quoi::Rame, &s.rame, &[]); }
+    for e in &sillages { poser(e, Quoi::Sillage, &s.sillage, &[]); }
     for e in &charrettes { poser(e, Quoi::Pose, &s.attelage, &lanternes); }
     for (q, m) in [(beliers.iter().collect::<Vec<_>>(), &s.belier), (echelles.iter().collect(), &s.echelle)] { for e in q { poser(e, Quoi::Pose, m, &[]); } }
     for e in &troncs { poser(e, Quoi::Tronc, &s.tronc, &[]); }
@@ -88,7 +91,7 @@ pub fn accompagner(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, bateaux: Que
 
 /// Double ce qui vient d'apparaître, retire ce qui n'est plus.
 pub fn doubler(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, fleches: Query<Entity, Added<tir::Trait>>, taches: Query<(Entity, &Tache), Added<Tache>>, eclats: Query<(Entity, &Transform), Added<Eclat>>, la: Query<(Entity, &Double)>, restent: Query<(), Or<(With<tir::Trait>,
-    With<Tache>, With<Eclat>, With<mer::Bateau>, With<guilde::Charrette>, With<murs::Belier>, With<murs::Tronc>, With<murs::Echelle>, With<verre::Eclat>, With<enquete::Trace>, With<ombres::Ombre>, With<lointain::Endroit>, With<fanions::Fanion>)>>,
+    With<Tache>, With<Eclat>, With<mer::Bateau>, With<mer::Rame>, With<mer::Sillage>, With<guilde::Charrette>, With<murs::Belier>, With<murs::Tronc>, With<murs::Echelle>, With<verre::Eclat>, With<enquete::Trace>, With<ombres::Ombre>, With<lointain::Endroit>, With<fanions::Fanion>)>>,
     traces: Query<Entity, Added<enquete::Trace>>, morts: Query<Entity, Added<ombres::Ombre>>, endroits: Query<(Entity, &lointain::Endroit), Added<lointain::Endroit>>) {
     for (e, d) in &la { if !restent.contains(d.de) { c.entity(e).despawn(); } }
     let mut poser = |de: Entity, quoi: Quoi, m: &Handle<Mesh>, en: &Handle<Matiere>| c.spawn((Double { de, quoi }, Mesh3d(m.clone()), MeshMaterial3d(en.clone()), NotShadowCaster, Transform::default(), Visibility::Hidden)).id();
@@ -104,18 +107,21 @@ pub fn doubler(mut c: Commands, s: Res<Stock>, a: Res<Atelier>, fleches: Query<E
     for e in feux { c.entity(e).insert(PointLight { color: Color::srgb(1.0, 0.62, 0.30), range: 26.0, intensity: 0.0, ..default() }); }
 }
 
-pub fn placer(p: Res<Partie>, mut doubles: Query<(&Double, &mut Transform, &mut Visibility, Option<&mut PointLight>)>, la: Query<(&Transform, &Visibility, Option<&Eclat>), Without<Double>>, parents: Query<&ChildOf>) {
+pub fn placer(p: Res<Partie>, mut doubles: Query<(&Double, &mut Transform, &mut Visibility, Option<&mut PointLight>)>, la: Query<(&Transform, &Visibility, Option<&Eclat>, Option<&mer::Rame>), Without<Double>>, parents: Query<&ChildOf>) {
     for (d, mut t, mut v, lampe) in &mut doubles {
-        let Ok((s, vu, eclat)) = la.get(d.de) else { continue };
-        // Le tronc pend à son chariot : il va où va le chariot.
-        let porteur = (d.quoi == Quoi::Tronc).then(|| parents.get(d.de).ok().and_then(|p| la.get(p.parent()).ok())).flatten();
-        v.set_if_neq(porteur.map_or(*vu, |p| *p.1));
+        let Ok((s, vu, eclat, rame)) = la.get(d.de) else { continue };
+        // Le tronc pend à son chariot, les rames et l'écume tiennent à la coque : ils vont où elle va.
+        let porteur = matches!(d.quoi, Quoi::Tronc | Quoi::Rame | Quoi::Sillage).then(|| parents.get(d.de).ok().and_then(|p| la.get(p.parent()).ok())).flatten();
+        v.set_if_neq(porteur.map(|p| *p.1).filter(|v| *v == Visibility::Hidden).unwrap_or(*vu));
         let (ou, tour) = gens::debout(&porteur.map_or(*s, |p| p.0.mul_transform(*s)));
         *t = match d.quoi {
             // En vol à hauteur d'homme ; plantée, la pointe en terre.
             Quoi::Fleche => { let plantee = s.translation.z < 9.0; Transform::from_translation(ou + Vec3::Y * if plantee { 0.28 } else { 1.5 }).with_rotation(Quat::from_rotation_y(tour) * Quat::from_rotation_x(if plantee { 0.85 } else { 0.0 })) }
             Quoi::Tache => Transform::from_translation(ou + Vec3::Y * (0.03 + s.translation.z.fract() * 0.1)).with_rotation(Quat::from_rotation_y(tour)).with_scale(Vec3::new(s.scale.x, 1.0, s.scale.x)),
             Quoi::Bateau => Transform::from_translation(ou + Vec3::Y * decor::niveau(&p.b.plan)).with_rotation(Quat::from_rotation_y(tour)),
+            // La pale plonge, se lève, ou traîne sur l'eau.
+            Quoi::Rame => Transform::from_translation(ou + Vec3::Y * (decor::niveau(&p.b.plan) + 0.62)).with_rotation(Quat::from_rotation_y(tour) * Quat::from_rotation_z(0.21 + 0.11 * rame.map_or(0.0, |r| r.1))),
+            Quoi::Sillage => Transform::from_translation(ou + Vec3::Y * (decor::niveau(&p.b.plan) + 0.012)).with_rotation(Quat::from_rotation_y(tour)).with_scale(Vec3::new(s.scale.x, 1.0, s.scale.y)),
             Quoi::Pose | Quoi::Tronc => Transform::from_translation(ou).with_rotation(Quat::from_rotation_y(tour)),
             // Une grotte se montre toujours par sa bouche.
             Quoi::Endroit => Transform::from_translation(ou),
@@ -126,15 +132,13 @@ pub fn placer(p: Res<Partie>, mut doubles: Query<(&Double, &mut Transform, &mut 
 }
 
 /// Les croix, les barrières, les toits qui noircissent, et la clarté des incendies.
-pub fn marquer(p: Res<Partie>, a: Res<Atelier>, temps: Res<Time>, mut croix: Query<(&Croix, &mut Visibility)>, mut barrieres: Query<&mut Visibility, (With<Barriere>, Without<Croix>)>, mut poutres: Query<(&Poutres, &mut Visibility), (Without<Croix>, Without<Barriere>)>,
-    mut hauts: Query<(&Haut, &mut MeshMaterial3d<Matiere>), Without<Bas>>, mut bas: Query<(&Bas, &mut MeshMaterial3d<Matiere>), Without<Haut>>, mut lueurs: Query<(&Incendie, &mut PointLight, &mut Transform, &mut Visibility), (Without<Croix>, Without<Barriere>, Without<Poutres>)>) {
+pub fn marquer(p: Res<Partie>, a: Res<Atelier>, temps: Res<Time>, mut croix: Query<(&Croix, &mut Visibility)>, mut barrieres: Query<&mut Visibility, (With<Barriere>, Without<Croix>)>,
+    mut hauts: Query<(&Haut, &mut MeshMaterial3d<Matiere>)>, mut lueurs: Query<(&Incendie, &mut PointLight, &mut Transform, &mut Visibility), (Without<Croix>, Without<Barriere>)>) {
     let montrer = |v: bool| if v { Visibility::Inherited } else { Visibility::Hidden };
     for (k, mut v) in &mut croix { v.set_if_neq(montrer(k.0 < p.b.plan.batiments.len() && !p.b.pieces.contains(&k.0) && p.b.marquee(k.0))); }
     for mut v in &mut barrieres { v.set_if_neq(montrer(p.b.barree())); }
-    for (k, mut v) in &mut poutres { v.set_if_neq(montrer(p.b.brule(k.0))); }
     let vetir = |m: &mut Mut<MeshMaterial3d<Matiere>>, voulu: &Handle<Matiere>| if m.0 != *voulu { m.0 = voulu.clone(); };
     for (h, mut m) in &mut hauts { let f = p.b.brasiers.iter().find(|f| f.toit == h.0).map_or(0, |f| f.force); vetir(&mut m, if f > 550 { &a.charbon } else if f > 200 { &a.roussi } else { &a.solide }); }
-    for (b, mut m) in &mut bas { vetir(&mut m, if p.b.brule(b.0) { &a.charbon } else { &a.dedans }); }
     let s = (temps.elapsed_secs() * 10.0).floor();
     for (n, mut l, mut t, mut v) in &mut lueurs {
         let feu = p.b.brasiers.get(n.0).and_then(|f| p.b.plan.batiments.get(f.toit).map(|b| (f.force, b.zone)));

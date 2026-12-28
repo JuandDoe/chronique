@@ -2,7 +2,7 @@
 //!
 //! On n'en voit jamais que le côté du sud et ce qui regarde le ciel : c'est là que va le détail, dessiné pixel par pixel. Les autres murs ne servent qu'aux ombres.
 
-use super::{decor::{lieu, Bati, FLAMME, VITRE}, glaise::*, lueurs::{Lampe, Sorte}, passages, saison::Saison};
+use super::{decor::{lieu, Bati, FLAMME, VITRE}, flore, glaise::*, lueurs::{Lampe, Sorte}, passages, saison::Saison};
 use bevy::prelude::*;
 use chronique::{bulle::plan::*, modele::Terrain};
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -326,7 +326,7 @@ pub fn batir(plan: &Plan, n: usize, maison: Teinte, terrain: Terrain, saison: Sa
         Usage::Manoir => for (x, y) in [(0.0, 0.0), (l, 0.0), (0.0, h), (l, h)] {
             let dedans = |v: f32, m: f32| if v == 0.0 { 1.15 } else { m - 1.15 };
             g.aller(o + Vec3::new(dedans(x, l), 0.0, dedans(y, h)), Quat::IDENTITY);
-            tourelle(g, maison, y > 0.0);
+            tourelle(g, maison, e.toit, y > 0.0);
         },
         Usage::Chapelle => {
             // Le clocher, au bout de la nef opposé à la porte ; sinon au fond, pour ne rien cacher.
@@ -497,7 +497,7 @@ impl Facade<'_> {
                 _ if t < 0.24 => buches(g, Vec3::new(u, 0.0, z), (w * 0.8).min(1.5), self.graine + n, self.saison.neige),
                 _ if t < 0.40 => banc(g, Vec3::new(u, 0.0, z), 1.2),
                 _ if t < 0.54 => tonneaux(g, Vec3::new(u + 0.3, 0.0, z + 0.05), 1, self.saison.neige),
-                _ if t < 0.66 => sacs(g, Vec3::new(u - 0.2, 0.0, z)),
+                _ if t < 0.66 => sacs(g, Vec3::new(u - 0.2, 0.0, z), self.graine + n),
                 _ if !self.saison.neige => massif(g, Vec3::new(u, 0.0, z), 20 + (t * 9.0) as i32, self.saison, self.graine + n),
                 _ => {}
             }
@@ -515,7 +515,7 @@ impl Facade<'_> {
                 (Usage::Atelier, 1) => { roue_de_face(g, Vec3::new(u - 0.2, 0.0, 0.14), 0.62); outils(g, Vec3::new(u + 0.62, 0.0, 0.10)); }
                 (Usage::Forge, 1) => { outils(g, Vec3::new(u, 0.0, 0.10)); }
                 (Usage::Forge, 0) => { tonneaux(g, Vec3::new(u + 0.1, 0.0, 0.26), 1, neige); }
-                (Usage::Grenier, _) => { if k % 2 == 0 { sacs(g, Vec3::new(u, 0.0, 0.2)); } else { foin(g, Vec3::new(u, 0.0, 0.2), neige); } }
+                (Usage::Grenier, _) => { if k % 2 == 0 { sacs(g, Vec3::new(u, 0.0, 0.2), self.graine + k as i32); } else { flore::foin(g, Vec3::new(u, 0.04, 0.2), Vec3::new(1.5, 0.78, 0.86), self.graine + k as i32); } }
                 (Usage::Port, 0) => { filet(g, Vec3::new(u, 0.0, 0.07), self.graine); }
                 (Usage::Port, 1) => { tonneaux(g, Vec3::new(u, 0.0, 0.26), 2, neige); }
                 _ => {}
@@ -765,7 +765,7 @@ pub fn lierre(g: &mut Glaise, ou: Vec3, (l, h): (i32, i32), saison: Saison, grai
     });
 }
 
-fn tonneaux(g: &mut Glaise, ou: Vec3, n: i32, neige: bool) {
+pub fn tonneaux(g: &mut Glaise, ou: Vec3, n: i32, neige: bool) {
     for k in 0..n {
         let p = ou + match k { 0 => Vec3::ZERO, 1 => Vec3::X * 0.62, _ => Vec3::new(0.31, 0.72, -0.02) };
         let c = [rvb(0x8a5f3c), rvb(0x7a5236), rvb(0x946a44)][k as usize % 3];
@@ -774,12 +774,12 @@ fn tonneaux(g: &mut Glaise, ou: Vec3, n: i32, neige: bool) {
         g.fut(p + Vec3::Y * 0.70, 0.215, 0.215, 0.03, 10, if neige { rvb(0xd8e2ee) } else { rvb(0xb08658) });
     }
 }
-fn banc(g: &mut Glaise, ou: Vec3, l: f32) {
+pub fn banc(g: &mut Glaise, ou: Vec3, l: f32) {
     g.boite(ou + Vec3::new(0.0, 0.42, 0.0), Vec3::new(l, 0.09, 0.32), rvb(0x9a7048));
     for s in [-1.0, 1.0] { g.boite(ou + Vec3::new(s * (l / 2.0 - 0.18), 0.19, 0.0), Vec3::new(0.10, 0.38, 0.26), rvb(0x5a3d2a)); }
 }
 /// Le bois de l'hiver, bûche par bûche, sous la fenêtre.
-fn buches(g: &mut Glaise, ou: Vec3, l: f32, graine: i32, neige: bool) {
+pub fn buches(g: &mut Glaise, ou: Vec3, l: f32, graine: i32, neige: bool) {
     let n = (l / 0.21) as i32;
     g.boite(ou + Vec3::new(0.0, 0.34, -0.08), Vec3::new(l - 0.05, 0.68, 0.26), rvb(0x33221a));
     for r in 0..4 { for k in 0..n - r % 2 {
@@ -790,14 +790,26 @@ fn buches(g: &mut Glaise, ou: Vec3, l: f32, graine: i32, neige: bool) {
     } }
     g.boite(ou + Vec3::new(0.0, 0.80, -0.02), Vec3::new(l + 0.1, 0.05, 0.34), if neige { rvb(0xe3ebf3) } else { rvb(0x7a5a40) });
 }
-fn sacs(g: &mut Glaise, ou: Vec3) {
-    for (x, y, r, c) in [(-0.28, 0.0, 0.27, 0xb39768), (0.24, 0.0, 0.29, 0xa58a5e), (0.0, 0.34, 0.24, 0xbda375)] {
-        g.boule(ou + Vec3::new(x, y + 0.24, 0.0), Vec3::new(r, 0.27, 0.20), rvb(c)); g.boite(ou + Vec3::new(x, y + 0.50, 0.02), Vec3::new(0.12, 0.10, 0.10), eclairer(rvb(c), 0.72));
+/// Un sac de grain, assis, noué au col. Ouvert, son ourlet est roulé et l'on voit l'or qu'il contient.
+pub fn sac(g: &mut Glaise, ou: Vec3, c: Teinte, ouvert: bool) {
+    let r = Vec2::new(0.28, 0.21);
+    let y = |h: f32| ou + Vec3::Y * h;
+    g.fut_ovale(ou, r * 0.86, r, 0.20, 10, eclairer(c, 0.80));
+    if ouvert {
+        g.fut_ovale(y(0.20), r, r * 0.84, 0.20, 10, c);
+        g.fut_ovale(y(0.38), r * 0.94, r * 0.94, 0.07, 10, eclairer(c, 1.16));
+        g.fut_ovale(y(0.42), r * 0.76, r * 0.40, 0.09, 10, rvb(0xe2b95a));
+        return;
     }
+    g.fut_ovale(y(0.20), r, r * 0.74, 0.20, 10, c);
+    g.fut_ovale(y(0.40), r * 0.74, r * 0.24, 0.12, 10, eclairer(c, 1.06));
+    g.fut(y(0.50), 0.085, 0.085, 0.05, 6, rvb(0x54382d));
+    g.fut(y(0.54), 0.06, 0.13, 0.10, 6, eclairer(c, 1.12));
 }
-fn foin(g: &mut Glaise, ou: Vec3, neige: bool) {
-    let c = if neige { rvb(0xd8e2ee) } else { rvb(0xc09a4c) };
-    g.en(Peau::Paille); for (x, r, h) in [(-0.35, 0.36, 0.42), (0.35, 0.34, 0.36), (0.0, 0.42, 0.58)] { g.boule(ou + Vec3::new(x, h * 0.5, 0.0), Vec3::new(r, h * 0.62, 0.26), c); } g.en(Peau::Unie);
+/// De la toile, jamais deux fois la même.
+pub fn jute(n: i32) -> Teinte { eclairer(rvb([0xa08c70, 0x8a7657, 0xb4a084][n.rem_euclid(3) as usize]), 0.94 + 0.12 * sort(n, 2, 85)) }
+fn sacs(g: &mut Glaise, ou: Vec3, n: i32) {
+    for (k, (x, z)) in [(-0.35, 0.0), (0.33, 0.02), (0.0, 0.26)].into_iter().enumerate() { let k = k as i32; sac(g, ou + Vec3::new(x + 0.06 * (sort(n, k, 84) - 0.5), 0.0, z), jute(n + k), k == 2 && sort(n, 7, 84) > 0.4); }
 }
 fn planches(g: &mut Glaise, ou: Vec3, l: f32, graine: i32) {
     for r in 0..5 { let s = sort(graine, r, 45); g.boite(ou + Vec3::new((s - 0.5) * 0.16, 0.10 + 0.11 * r as f32, 0.0), Vec3::new(l, 0.09, 0.34), eclairer(rvb(0xb58a5a), 0.80 + 0.30 * s)); }
@@ -829,7 +841,7 @@ fn filet(g: &mut Glaise, ou: Vec3, graine: i32) {
     for x in [-0.95, 0.98] { g.motif(ou + Vec3::new(x, 0.0, 0.05), &[".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", ".b.", "bbb", "bbb", "bbb", "bbb", "bbb", ".b."], |_| rvb(0xa87c4e)); }
 }
 
-fn tourelle(g: &mut Glaise, maison: Teinte, devant: bool) {
+fn tourelle(g: &mut Glaise, maison: Teinte, toit: Teinte, devant: bool) {
     let (r, h) = (1.55, 7.4);
     g.en(Peau::Moellons).pans(Vec3::ZERO, r + 0.22, r, 0.9, 10, rvb(0x7d7880));
     g.pans(Vec3::Y * 0.9, r, r - 0.05, h - 0.9, 10, rvb(0x959098));
@@ -842,9 +854,14 @@ fn tourelle(g: &mut Glaise, maison: Teinte, devant: bool) {
             if d > 4.5 { None } else if d > 3.0 { Some(if x < 0.0 { rvb(0xb0abb0) } else { rvb(0x68636c) }) } else if i == 4 || j == 8 { Some(rvb(0x2b2a36)) } else if l { Some(if (i + j) % 4 == 0 { [1.0, 0.82, 0.46, 3.4] } else { VITRE }) } else { Some(rvb(0x141c30)) }
         }); }
     }
-    let toit = rvb(0x46587c);
-    let toit = meler(toit, maison, 0.30);
-    g.en(Peau::Ardoise).pans(Vec3::Y * (h + 0.12), r + 0.50, r + 0.06, 0.62, 10, toit); g.pans(Vec3::Y * (h + 0.74), r + 0.06, 0.0, 3.7, 10, toit); g.en(Peau::Unie);
+    // L'ardoise du grand toit, et trois rangs vernissés aux couleurs de la maison.
+    g.en(Peau::Ardoise).pans(Vec3::Y * (h + 0.12), r + 0.50, r + 0.06, 0.62, 10, toit);
+    let (large, haut) = (r + 0.06, 3.7);
+    let rang = 0.32 / (large * 0.95).hypot(haut);
+    for (de, a, c) in [(0.0, 3.0 * rang, toit), (3.0 * rang, 5.0 * rang, maison), (5.0 * rang, 6.0 * rang, toit), (6.0 * rang, 7.0 * rang, maison), (7.0 * rang, 1.0, toit)] {
+        g.pans(Vec3::Y * (h + 0.74 + haut * de), large * (1.0 - de), large * (1.0 - a), haut * (a - de), 10, c);
+    }
+    g.en(Peau::Unie);
     g.fut(Vec3::Y * (h + 4.2), 0.10, 0.04, 0.45, 6, rvb(0xe0b050));
     g.boite(Vec3::Y * (h + 5.0), Vec3::new(0.07, 1.4, 0.07), FER);
     // La flamme aux couleurs de la maison.
@@ -870,15 +887,4 @@ fn clocher(g: &mut Glaise, faite: f32, e: &Etoffe) {
     g.en(Peau::Ardoise).pans(Vec3::Y * h, d * 1.42 + 0.30, d * 1.02, 0.75, 8, ardoise); g.pans(Vec3::Y * (h + 0.75), d * 1.02, 0.0, 4.6, 8, ardoise); g.en(Peau::Unie);
     let or = rvb(0xe6bb58);
     g.boite(Vec3::Y * (h + 5.75), Vec3::new(0.10, 1.15, 0.10), or); g.boite(Vec3::Y * (h + 5.95), Vec3::new(0.62, 0.10, 0.10), or); g.boule(Vec3::Y * (h + 5.25), Vec3::splat(0.13), or);
-}
-
-/// Des poutres tombées en travers, dans une maison brûlée.
-pub fn ecrouler(z: Zone) -> Glaise {
-    let mut g = Glaise::default();
-    let m = lieu(z.x as f32 + z.l as f32 / 2.0, z.y as f32 + z.h as f32 / 2.0);
-    for (k, (x, y, tour, l)) in [(-0.22, 0.10, 0.5, 0.80), (0.15, -0.18, -0.9, 0.65), (0.24, 0.20, 1.9, 0.60), (-0.10, -0.28, 0.1, 0.75)].into_iter().enumerate() {
-        g.aller(m + Vec3::new(x * z.l as f32, 0.65, y * z.h as f32), Quat::from_rotation_y(tour) * Quat::from_rotation_z(0.18 - 0.1 * k as f32));
-        g.boite(Vec3::ZERO, Vec3::new(z.l.min(z.h) as f32 * l, 0.26, 0.26), rvb(0x8f643d));
-    }
-    g
 }

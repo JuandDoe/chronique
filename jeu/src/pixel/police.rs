@@ -72,10 +72,24 @@ pub fn lettres() -> Vec<(char, Lettre)> {
 /// Unités par pixel de lettre.
 const U: i32 = 128;
 
+/// La même lettre, deux fois plus grande : chaque point en fait quatre, et l'escalier d'une diagonale s'arrondit. Agrandie sans cela, elle aurait des pixels plus gros que l'image.
+fn grandir(l: &Lettre) -> Lettre {
+    let est = |x: i32, y: i32| l.points.contains(&(x, y));
+    let mut points = vec![];
+    for (x, y) in (-1..HAUTE + 1).flat_map(|y| (-1..l.large + 1).map(move |x| (x, y))) {
+        let (ici, haut, bas, gauche, droite) = (est(x, y), est(x, y - 1), est(x, y + 1), est(x - 1, y), est(x + 1, y));
+        // À chaque coin : ses deux voisins s'accordent, et les deux d'en face n'en sont pas.
+        for (dx, dy, a, b, c, d) in [(0, 0, gauche, haut, bas, droite), (1, 0, droite, haut, bas, gauche), (0, 1, gauche, bas, haut, droite), (1, 1, droite, bas, haut, gauche)] {
+            if if a == b && a != c && b != d { a } else { ici } { points.push((x * 2 + dx, y * 2 + dy)); }
+        }
+    }
+    Lettre { large: l.large * 2, points: points.into_iter().filter(|p| p.0 >= 0 && p.0 < l.large * 2 && p.1 >= 0 && p.1 < HAUTE * 2).collect() }
+}
+
 /// Des rectangles pour tracer des points : par rangées, puis réunis de haut en bas.
 fn rectangles(l: &Lettre) -> Vec<[i32; 4]> {
     let mut r: Vec<[i32; 4]> = vec![];
-    for y in 0..HAUTE {
+    for y in l.points.iter().map(|p| p.1).min().unwrap_or(0)..l.points.iter().map(|p| p.1 + 1).max().unwrap_or(0) {
         let mut x = 0;
         while x < l.large {
             if !l.points.contains(&(x, y)) { x += 1; continue; }
@@ -87,11 +101,14 @@ fn rectangles(l: &Lettre) -> Vec<[i32; 4]> {
     r
 }
 
-/// La police, au format TrueType : ce que tout logiciel sait lire.
-pub fn ttf() -> Vec<u8> {
+/// La police, au format TrueType : ce que tout logiciel sait lire. En grand, elle a deux fois plus de pixels pour la même taille : on l'écrit deux fois plus haut.
+pub fn ttf(grande: bool) -> Vec<u8> {
     fn u16s(v: &[i32]) -> Vec<u8> { v.iter().flat_map(|&x| (x as u16).to_be_bytes()).collect() }
     fn u32s(v: &[u32]) -> Vec<u8> { v.iter().flat_map(|x| x.to_be_bytes()).collect() }
-    let lettres = lettres();
+    let mut lettres = lettres();
+    if grande { for l in &mut lettres { l.1 = grandir(&l.1); } }
+    let fois = 1 + grande as i32;
+    let un = U / fois;
     // La première lettre du fichier est celle qui manque : un carré vide.
     let manque = lire(2, "####/#..#/#..#/#..#/#..#/#..#/####");
     let toutes: Vec<&Lettre> = std::iter::once(&manque).chain(lettres.iter().map(|x| &x.1)).collect();
@@ -101,7 +118,7 @@ pub fn ttf() -> Vec<u8> {
     for l in &toutes {
         let r = rectangles(l);
         if !r.is_empty() {
-            let coins: Vec<(i32, i32)> = r.iter().flat_map(|&[x0, y0, x1, y1]| { let (h, b) = ((PIED - y0) * U, (PIED - y1) * U); [(x0 * U, b), (x0 * U, h), (x1 * U, h), (x1 * U, b)] }).collect();
+            let coins: Vec<(i32, i32)> = r.iter().flat_map(|&[x0, y0, x1, y1]| { let (h, b) = ((PIED * fois - y0) * un, (PIED * fois - y1) * un); [(x0 * un, b), (x0 * un, h), (x1 * un, h), (x1 * un, b)] }).collect();
             let borne = |f: fn(&(i32, i32)) -> i32| (coins.iter().map(f).min().unwrap_or(0), coins.iter().map(f).max().unwrap_or(0));
             let ((x0, x1), (y0, y1)) = (borne(|p| p.0), borne(|p| p.1));
             glyf.extend(u16s(&[r.len() as i32, x0, y0, x1, y1]));
@@ -113,7 +130,7 @@ pub fn ttf() -> Vec<u8> {
             (points_max, traits_max) = (points_max.max(coins.len() as i32), traits_max.max(r.len() as i32));
         }
         loca.push(glyf.len() as u32);
-        hmtx.extend(u16s(&[(l.large + 1) * U, l.points.iter().map(|p| p.0).min().unwrap_or(0) * U]));
+        hmtx.extend(u16s(&[(l.large + fois) * un, l.points.iter().map(|p| p.0).min().unwrap_or(0) * un]));
     }
     // Une plage par lettre, et la dernière que le format réclame.
     let codes: Vec<i32> = lettres.iter().map(|x| x.0 as i32).collect();
@@ -156,5 +173,9 @@ mod tests {
         let la: Vec<char> = lettres().into_iter().map(|x| x.0).collect();
         for c in ('a'..='z').chain('A'..='Z').chain('0'..='9').chain("éèêëàâäùûüîïôöçœæÿÉÈÊËÀÂÙÛÎÏÔÇŒ «»…—–’'\",.:;!?()[]-+=/%°·*<>_\u{a0}".chars()) { assert!(la.contains(&c), "il manque « {c} »"); }
         for (_, l) in lettres() { assert!(l.points.iter().all(|p| (0..l.large).contains(&p.0) && (0..HAUTE).contains(&p.1))); }
+        // En grand, une barre reste une barre, et un rond n'a plus de coins.
+        let grande = |c: char| grandir(&lettres().into_iter().find(|x| x.0 == c).unwrap().1);
+        assert_eq!(grande('i').points.len(), 4 * lettres().iter().find(|x| x.0 == 'i').unwrap().1.points.len());
+        assert!(!grande('o').points.contains(&(1, 8)) && grande('o').points.contains(&(2, 8)));
     }
 }

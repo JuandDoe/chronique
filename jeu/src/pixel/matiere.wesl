@@ -10,7 +10,7 @@ import bevy_pbr::render::{
 };
 
 struct Matiere {
-    // Nuit, neige, vent, genre (0 solide, 1 sol, 2 eau, 3 gens, 4 fumée, 5 ombre posée).
+    // Nuit, neige, vent, genre (0 solide, 1 sol, 2 eau, 3 gens, 4 fumée, 5 ombre posée, 6 ce qui vole). Un peu plus que 3 : une bête blême.
     ciel: vec4<f32>,
     // Celui qu'on suit : sa place, avec entre les deux le rayon du jour qu'on ouvre devant lui, puis ce qu'un mètre de haut cache de sol. S'il est dans une pièce, ses bords ouest, est et sud, puis -1.
     heros: vec4<f32>,
@@ -77,8 +77,6 @@ fn vertex(brut: Vertex) -> VertexOutput {
 }
 @if(VERTEX_UVS_A)
     out.uv = v.uv;
-    // Une bouffée de fumée porte son âge.
-    if m.ciel.w > 3.5 && m.ciel.w < 4.5 { out.uv.y = f32(mesh_functions::get_tag(brut.instance_index)) / 255.0; }
     out.world_position = p;
     out.position = position_world_to_clip(p.xyz);
     return out;
@@ -113,7 +111,7 @@ fn peau(quoi: i32, c: vec3<f32>, u: f32, v: f32, pu: f32, pv: f32, ici: vec3<f32
             let l = hachage(vec2(i, floor(v * 2.6 + hachage(vec2(i, 3.0)) * 5.0)));
             return c * select(select(1.0, 0.84, l < 0.26), 1.18, l > 0.80);
         }
-        case 2: { // Le bois debout.
+        case 2, 19: { // Le bois debout, et l'écorce.
             let l = hachage(vec2(i, floor(v * 1.7 + hachage(vec2(i, 5.0)) * 7.0)));
             return c * select(select(1.0, 0.86, l < 0.20), 1.12, l > 0.88);
         }
@@ -188,28 +186,41 @@ fn peau(quoi: i32, c: vec3<f32>, u: f32, v: f32, pu: f32, pv: f32, ici: vec3<f32
     }
 }
 
-// Des touffes de feuilles qui se chevauchent : claires dessus, sombres dessous. Celles du bord découpent la silhouette.
-fn feuillage(c: vec3<f32>, n: vec3<f32>, ici: vec3<f32>) -> vec3<f32> {
-    let q = vec2(ici.x, ici.y * HAUT - ici.z * SOL) * CASE_EN_PIXELS / vec2(5.4, 4.6);
+// Des bouquets de feuilles qui se chevauchent, chacun clair dessus et creux dessous ; puis chaque feuille, qui accroche le jour ou non. Celles du bord découpent la silhouette.
+fn feuillage(c: vec3<f32>, n: vec3<f32>, ici: vec3<f32>, clairseme: bool) -> vec3<f32> {
+    let p = floor(vec2(ici.x, ici.y * HAUT - ici.z * SOL) * CASE_EN_PIXELS);
+    // Une feuille : quatre pixels en biais, un rang sur deux décalé.
+    let rangee = floor(p.y / 3.0);
+    let x = p.x + 2.0 * (rangee - 2.0 * floor(rangee * 0.5)) + floor(3.0 * hachage(vec2(rangee, 13.0)));
+    let brin = vec2(floor(x * 0.25), rangee);
+    let la = vec2(x - 4.0 * brin.x, p.y - 3.0 * rangee);
+    let limbe = (la.y > 1.5 && la.x > 0.5 && la.x < 2.5) || (la.y > 0.5 && la.y < 1.5 && la.x < 1.5);
+    let feuille = select(-0.42, 0.50, limbe) * select(0.35, 1.0, hachage(brin) > 0.30);
+    // Le bord d'un bouquet suit ses feuilles, pas un cercle.
+    let q = (p + 0.5 + vec2(1.4, 1.0) * feuille) / vec2(9.0, 6.6);
     let i = floor(q);
     var proche = 9.0;
+    var suivant = 9.0;
     var d = vec2(0.0);
     var qui = vec2(0.0);
     for (var b = -1; b <= 1; b++) { for (var a = -1; a <= 1; a++) {
         let k = i + vec2(f32(a), f32(b));
-        let e = q - k - 0.5 - (vec2(hachage(k), hachage(k + 41.0)) - 0.5) * 0.8;
-        // La touffe du dessous passe devant celle du dessus.
-        let r = dot(e, e) + 0.16 * f32(b) + 0.10 * e.y;
-        if r < proche { proche = r; d = e; qui = k; }
+        let e = q - k - 0.5 - (vec2(hachage(k), hachage(k + 41.0)) - 0.5) * 0.85;
+        // Celui du dessous passe devant celui du dessus.
+        let r = dot(e, e) + 0.20 * f32(b) + 0.12 * e.y;
+        if r < proche { suivant = proche; proche = r; d = e; qui = k; } else if r < suivant { suivant = r; }
     } }
     let face = dot(n, vec3(0.0, SOL, HAUT));
-    if face < 0.05 + 0.62 * min(dot(d, d), 0.7) { discard; }
-    let t = n.y * 0.62 - n.x * 0.32 + n.z * 0.08 + d.y * 0.78 - d.x * 0.35 + (hachage(qui + 7.0) - 0.5) * 0.36;
-    if t < -0.06 { return c * vec3(0.32, 0.42, 0.58); }
-    if t < 0.34 { return c * vec3(0.54, 0.66, 0.74); }
-    if t < 0.76 { return c * vec3(0.84, 0.90, 0.88); }
-    if t < 1.06 { return c * vec3(1.14, 1.12, 0.92); }
-    return c * vec3(1.48, 1.36, 0.96);
+    if face < 0.04 + 0.56 * min(dot(d, d), 0.7) + 0.16 * feuille { discard; }
+    // Une touffe se dégarnit par-dessous, jamais au sommet : on voit les branches au travers, et ce qui est derrière.
+    if clairseme && hachage(qui + 23.0) < mix(0.74, 0.02, smoothstep(0.05, 0.62, n.y)) * (0.35 + 1.1 * bruit(qui * 0.45 + 9.0)) { discard; }
+    let creux = select(0.0, 0.34, suivant - proche < 0.11 && d.y < 0.05);
+    let t = n.y * 0.70 - n.x * 0.38 + n.z * 0.06 + d.y * 0.78 - d.x * 0.36 + (hachage(qui + 7.0) - 0.5) * 0.34 + feuille * 0.40 - creux;
+    if t < -0.12 { return c * vec3(0.27, 0.38, 0.56); }
+    if t < 0.24 { return c * vec3(0.46, 0.60, 0.70); }
+    if t < 0.66 { return c * vec3(0.78, 0.87, 0.86); }
+    if t < 1.08 { return c * vec3(1.14, 1.12, 0.92); }
+    return c * vec3(1.44, 1.34, 0.96);
 }
 // Une jupe de sapin : `v` compte depuis son bord, qui pend en pointes claires.
 fn aiguilles(c: vec3<f32>, n: vec3<f32>, v: f32, ici: vec3<f32>) -> vec3<f32> {
@@ -241,24 +252,19 @@ fn roc(c: vec3<f32>, n: vec3<f32>, v: f32, ici: vec3<f32>) -> vec3<f32> {
     ton = select(ton, ton * vec3(1.08, 0.98, 0.86), bruit(p * 0.05 + 47.0) > 0.62);
     return ton * select(select(1.0, 0.87, fin < 0.08), 1.12, fin > 0.93);
 }
-// Un pixel plus large que cela, en mètres, ne dessine plus un épi : il grésillerait.
-const LOIN: f32 = 0.08;
-// Un rang d'épis, trois pixels chacun : le jour à gauche, un creux à droite, et les tiges dessous. `v` va de zéro au pied à un à la cime, `pas` est la taille d'un pixel.
-fn epis(c: vec3<f32>, v: f32, pas: vec2<f32>, penche: f32, ici: vec3<f32>) -> vec3<f32> {
-    let pv = pas.y;
+// Un rang d'épis, trois pixels chacun : le jour à gauche, un creux à droite, et les tiges dessous. `v` va de zéro au pied à un à la cime, d'un pas `pv` par pixel.
+fn epis(c: vec3<f32>, v: f32, pv: f32, penche: f32, ici: vec3<f32>) -> vec3<f32> {
     let rang = floor(ici.z * 1.6 + 0.5);
-    let x = floor((ici.x - penche) / max(pas.x * 0.999, 1.0 / CASE_EN_PIXELS)) + floor(hachage(vec2(rang, 5.0)) * 3.0);
+    let x = floor((ici.x - penche) * CASE_EN_PIXELS) + floor(hachage(vec2(rang, 5.0)) * 3.0);
     let k = floor(x / 3.0);
     let a = x - 3.0 * k;
     let s = hachage(vec2(k, rang));
     // Combien de pixels sous la pointe de cet épi.
-    let d = floor((1.0 - v) / pv - select(4.0, 1.4, pas.x > LOIN) * s * s);
-    if pas.x <= LOIN && (d < 0.0 || (d < 1.0 && a != floor(s * 7.0) - 2.0 * floor(s * 3.5)) || (a > 1.5 && d < 2.0)) { discard; }
+    let d = floor((1.0 - v) / pv - 4.0 * s * s);
+    if d < 0.0 || (d < 1.0 && a != floor(s * 7.0) - 2.0 * floor(s * 3.5)) || (a > 1.5 && d < 2.0) { discard; }
     // La rafale couche les épis : ils montrent leur côté clair, et on la voit courir.
     let vague = souffle(ici.xz) / max(m.ciel.z, 0.3);
     let jour = 1.0 + 0.10 * step(0.50, vague) + 0.12 * step(0.86, vague) + 0.16 * (bruit(ici.xz * 0.30) - 0.5);
-    // De loin, il ne reste que des rangs : une crête, un corps, un creux.
-    if pas.x > LOIN { if d < 0.0 { discard; } return c * select(select(0.74, 0.92, d < 2.0), select(1.02, 1.16, s < 0.6), d < 1.0) * jour; }
     if a > 1.5 { return c * vec3(0.60, 0.58, 0.62) * jour; }
     if d < 5.0 { return c * select(0.96, 1.20, a < 0.5) * jour; }
     return c * select(0.62, 0.74, hachage(vec2(x, rang)) > 0.5) * (0.62 + 0.38 * v);
@@ -279,6 +285,22 @@ fn flamme(u: f32, v: f32, graine: f32) -> vec4<f32> {
     return vec4(4.0, 2.6, 0.80, 1.0);
 }
 
+// Un panache : un filet qui sort dru de la souche, s'ouvre, se couche au vent, puis se déchire en flocons. `u` et `v` vont de zéro à un ; rend le ton, puis ce qu'il cache de l'air derrière lui.
+fn panache(u: f32, v: f32, graine: f32) -> vec2<f32> {
+    let t = cran(9.0);
+    let p = vec2(u * 6.4 - 0.9, v * 6.0);
+    let axe = m.ciel.z * (0.20 * p.y + 0.050 * p.y * p.y) + 0.34 * pow(p.y, 0.8) * (bruit(vec2(p.y * 0.8 - t * 1.1, graine * 90.0)) - 0.5);
+    let large = 0.14 + 0.25 * pow(p.y, 0.88);
+    let x = (p.x - axe) / large;
+    let q = vec2(x * 0.9, p.y * 1.25 - t * 1.5) + graine * 70.0;
+    let n = bruit(q) * 0.62 + bruit(q * 2.3 + 11.0) * 0.38;
+    // Le bout du pan ne doit pas se voir : la fumée s'y perd d'abord.
+    let k = 1.0 - abs(x) + (n - 0.5) * (0.5 + 1.9 * v) - 0.50 * v - 1.6 * smoothstep(4.0, 5.4, p.x) - 1.2 * smoothstep(0.80, 1.0, v);
+    if k < 0.10 { return vec2(0.0); }
+    let ton = 0.34 * -x + (n - 0.5) * 1.1 + 0.22 * k;
+    return vec2(select(select(0.70, 0.88, ton > 0.0), 1.08, ton > 0.34), (0.86 - 0.62 * v) * select(0.55, 1.0, k > 0.30));
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOutput {
     let ici = in.world_position.xyz;
@@ -292,13 +314,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
     var quoi = 0;
 @if(VERTEX_UVS_A) {
     quoi = i32(in.uv.x + 0.5);
-    if quoi > 7 { monte = in.uv.y; }
+    if quoi > 7 && quoi < 19 { monte = in.uv.y; }
 }
     // La taille d'un pixel, prise dans le sens où elle compte : un mur en biais n'est pas un mur lointain.
     let pas = vec2(max(abs(dpdx(long)), abs(dpdy(long))), max(abs(dpdx(monte)), abs(dpdy(monte))));
-    // Ce qui cache celui qu'on suit s'ouvre autour de lui. La trouée se déchire par touffes, et son bord est à l'ombre.
+    // Ce qui cache celui qu'on suit s'ouvre autour de lui. La trouée se déchire par touffes, son bord est à l'ombre, et les troncs y restent debout.
     var rebord = 1.0;
-    if genre < 0.5 && ici.y > 0.9 && m.heros.w > 0.0 && m.heros.y > 0.0 && ici.z > m.heros.z + 0.5 {
+    if genre < 0.5 && ici.y > 0.9 && m.heros.w > 0.0 && m.heros.y > 0.0 && ici.z > m.heros.z + 0.05 && quoi != 19 {
         // Dans le plan de l'écran : `heros.w` vaut ce qu'un mètre de haut cache de sol.
         let q = vec2(ici.x, (ici.z - (ici.y - 1.0) * m.heros.w) * SOL);
         let r = length(q - vec2(m.heros.x, m.heros.z * SOL)) - m.heros.y - 0.50 * (bruit(q * 2.4) - 0.5) - 0.16 * (hachage(floor(q * 8.0)) - 0.5);
@@ -354,25 +376,40 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
 
     switch quoi {
         case 0: {}
-        case 7: { teinte = feuillage(teinte, n, ici); }
+        case 7, 20: { teinte = feuillage(teinte, n, ici, quoi == 20); }
         case 12: { teinte = aiguilles(teinte, n, monte, ici); }
         case 17: { teinte = roc(teinte, n, monte, ici); }
-        case 13: { teinte = epis(teinte, monte, pas, souple * souffle(ici.xz), ici); if pas.x > LOIN { hauteur = 1.9; } }
+        case 13: { teinte = epis(teinte, monte, pas.y, souple * souffle(ici.xz), ici); }
         default: { teinte = peau(quoi, teinte, long, monte, pas.x, pas.y, ici); }
     }
 
+    if genre > 0.5 && genre < 1.5 && sol < 0.034 {
+        // Du verre : son numéro dit à `ecran.wesl` de quel travers l'éclat rend l'image. Un angle accroche le jour, puis le perd.
+        hauteur = -3.0 - round(sol * 255.0);
+        let px = floor(vec2(ici.x, ici.z * SOL) * CASE_EN_PIXELS);
+        let maille = vec2(29.0, 19.0);
+        let e = floor(px / maille);
+        let vie = scene::globals.time * 0.45 + hachage(e) * 17.0;
+        let o = abs(px - e * maille - 3.0 - floor(vec2(hachage(e + floor(vie)), hachage(e + floor(vie) + 57.0)) * (maille - 6.0)));
+        let age = fract(vie);
+        if hachage(e + floor(vie) + 91.0) > 0.62 && age < 0.34 && min(o.x, o.y) < 0.5 && max(o.x, o.y) < select(1.4, 3.4, age > 0.10 && age < 0.24) { teinte = vec3(0.60, 0.74, 0.80); }
+    }
     let eau = (genre > 1.5 && genre < 2.5) || quoi == 16;
     if eau {
         // L'eau : un fond sombre en grandes nappes, plus clair près du bord ; des rides d'un pixel de haut, qui glissent par rangs ; l'écume, qui va et vient.
         let t = cran(7.0);
         let q = ici.xz;
         var bord = 0.0;
-@if(VERTEX_COLORS)
+        var trouble = 0.0;
+@if(VERTEX_COLORS) {
         bord = in.color.r;
+        trouble = in.color.g;
+}
         let px = floor(vec2(q.x, q.y * SOL) * CASE_EN_PIXELS);
         let large = bruit(q * vec2(0.09, 0.21) + vec2(t * 0.03, 0.0)) * 0.62 + bruit(q * vec2(0.31, 0.74) - vec2(t * 0.06, 0.0)) * 0.38;
-        // De quel ton est l'eau ici, du plus sombre au plus clair.
-        var ton = step(0.46, large) + step(0.50, bord + 0.5 * (large - 0.5)) + step(0.80, bord + 0.3 * (large - 0.5));
+        // De quel ton est l'eau ici, du plus sombre au plus clair. Les nappes s'effrangent par traits couchés : d'un bord net, on ferait du carrelage.
+        let frange = 0.10 * (hachage(vec2(floor((px.x + 5.0 * hachage(vec2(px.y, 3.0)) * 7.0 - floor(t * 2.0)) / 11.0), px.y)) - 0.5);
+        var ton = step(0.46, large + frange) + step(0.50, bord + 0.5 * (large - 0.5)) + step(0.80, bord + 0.3 * (large - 0.5));
         // Une ride : un trait clair, son ombre dessous.
         let rang = floor(px.y / 4.0);
         let vague = bruit(vec2(q.x * 0.85 + rang * 7.3 + t * (0.22 + 0.16 * hachage(vec2(rang, 3.0))), rang * 3.1 + t * 0.24));
@@ -382,7 +419,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
         // L'écume : une frange au bord, et une vaguelette qui vient mourir dessus.
         let houle = bord + 0.16 * (bruit(q * 1.5 + vec2(t * 0.25, 0.0)) - 0.5) + 0.035 * sin(t * 1.3 + 5.0 * bruit(q * 0.2));
         let onde = fract(bord * 1.9 - t * 0.09 + 0.7 * bruit(q * 0.30));
-        if bord > 0.32 && bord < 0.86 && onde < 0.09 && bruit(q * 0.9 + 60.0) > 0.40 { ton = max(ton, 4.0); }
+        if trouble == 0.0 && bord > 0.32 && bord < 0.86 && onde < 0.09 && bruit(q * 0.9 + 60.0) > 0.40 { ton = max(ton, 4.0); }
         if houle > 0.86 { ton = select(5.0, 6.0, houle > 0.92); }
         var c = vec3(0.005, 0.034, 0.052);
         if ton > 0.5 { c = vec3(0.012, 0.064, 0.086); }
@@ -391,6 +428,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
         if ton > 3.5 { c = vec3(0.095, 0.265, 0.285); }
         if ton > 4.5 { c = vec3(0.190, 0.370, 0.375); }
         if ton > 5.5 { c = vec3(0.420, 0.560, 0.550); }
+        // Au marais, elle dort sur la vase et verdit ; en crue, elle charrie de la terre.
+        if trouble > 0.0 { c = dot(c, vec3(0.30, 0.60, 0.10)) * select(vec3(0.62, 0.94, 0.62), vec3(1.75, 0.98, 0.40), trouble > 0.5); }
         // Des éclats de soleil naissent, s'ouvrent en croix et s'éteignent.
         let maille = vec2(23.0, 13.0);
         let e = floor(px / maille);
@@ -404,7 +443,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
     } else if m.ciel.y > 0.0 && genre < 0.5 && eclat == 0.0 && m.teinte.w < 0.5 && quoi != 13 {
         // La neige se pose sur ce qui regarde le ciel ; plus c'est raide, plus elle en glisse par plaques. Elle ne tient pas sur un roseau.
         let trou = bruit(vec2(long * 0.55, monte * 1.1) + ici.z * 0.1) * 0.90 + hachage(floor(vec2(long * 8.0, monte * 7.0))) * 0.10;
-        let pose = step(0.38, n.y) * step(trou, 0.52 + 0.55 * smoothstep(0.42, 0.95, n.y));
+        // Sur un toit qui brûle, elle a fondu.
+        let pose = step(0.38, n.y) * step(trou, 0.52 + 0.55 * smoothstep(0.42, 0.95, n.y)) * step(0.9, m.teinte.r);
         teinte = mix(teinte, mix(vec3(0.50, 0.62, 0.80), vec3(0.60, 0.71, 0.86), step(0.36, bruit(vec2(long * 0.7, monte * 1.6)) * 0.7 + trou * 0.3)), pose * m.ciel.y);
     }
 
@@ -450,7 +490,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
         let volume = 0.74 + 0.40 * paliers(clamp(dot(n, vec3(-0.45, 0.72, 0.53)), 0.0, 1.0), 4.0);
         lum = (mix(m.rebond.rgb, m.zenith.rgb, 0.4) * 0.62 + vec3(0.10, 0.075, 0.07)) * volume;
         lum += (m.soleil.rgb * 0.45 + m.zenith.rgb) * (1.0 - noir) * paliers(cuit.r, 5.0) * (0.10 + 0.90 * max(n.y, 0.0));
-        chaud += vec3(1.62, 1.08, 0.62) * vacille * paliers(cuit.a, 8.0) * (0.70 + 0.30 * noir) * volume;
+        chaud += vec3(1.62, 1.20, 0.80) * vacille * paliers(cuit.a, 8.0) * (0.70 + 0.30 * noir) * volume;
     } else {
         let bas = 1.0 - smoothstep(1.6, 4.6, ici.y);
         // Par paliers, sinon la neige se cerne de traits.
@@ -459,12 +499,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
         let vert = clamp((teinte.g - max(teinte.r, teinte.b)) / max(teinte.g, 0.001) * 2.4, 0.0, 1.0);
         // La tuile, elle, rosit : sous l'or du soir, elle prendrait feu.
         let couche = mix(m.soleil.rgb, vec3(0.94, 1.02, 1.02) * dot(m.soleil.rgb, vec3(0.3, 0.6, 0.1)), 0.80 * tuile);
+        // L'ardoise et le drap bleu grisent : l'or du soir sur du bleu ferait du mauve.
+        let bleu = clamp((teinte.b - teinte.r) / max(teinte.b, 0.001) * 2.4 - 0.4, 0.0, 1.0);
+        let pose = mix(couche, vec3(1.02, 1.03, 0.92) * dot(m.soleil.rgb, vec3(0.3, 0.6, 0.1)), 0.85 * bleu);
         // Et l'ombre d'un nuage la fonce sans la bleuir.
-        let soleil = mix(couche, vec3(1.03, 1.04, 0.70) * dot(m.soleil.rgb, vec3(0.3, 0.6, 0.1)), 0.58 * vert) * mix(vec3(1.0), vec3(1.16, 1.04, 0.52), vert * (1.0 - voute) * 1.6) * (0.45 + 0.55 * creux);
+        let soleil = mix(pose, vec3(1.03, 1.04, 0.70) * dot(m.soleil.rgb, vec3(0.3, 0.6, 0.1)), 0.58 * vert) * mix(vec3(1.0), vec3(1.16, 1.04, 0.52), vert * (1.0 - voute) * 1.6) * (0.45 + 0.55 * creux);
         // Au creux de la neige, l'ombre est bleue.
         let ombre = mix(mix(vec3(1.0), vec3(0.88, 0.98, 1.16), m.ciel.y), vec3(1.0), creux);
         droit = soleil * paliers(clamp(face, 0.0, 1.0), 5.0) * clair;
         lum = mix(m.rebond.rgb, m.zenith.rgb, n.y * 0.5 + 0.5) * creux * ombre;
+        // Sous un ciel bas, tout le jour est bleu : l'ardoise y reste grise, sinon elle crierait.
+        lum = mix(lum, vec3(0.98, 1.0, 1.04) * dot(lum, vec3(0.3, 0.6, 0.1)), 0.85 * bleu * m.soleil.w * (1.0 - noir));
+        // La terre battue garde du brun à l'ombre : sous un ciel bleu, elle passerait pour de la pierre.
+        if genre > 0.5 && genre < 1.5 {
+            let brun = clamp((teinte.r - teinte.b) / max(teinte.r, 0.001) * 3.0 - 0.9, 0.0, 1.0) * (1.0 - vert);
+            lum = mix(lum, dot(lum, vec3(0.3, 0.6, 0.1)) * vec3(1.28, 0.96, 0.84), 0.62 * brun * (1.0 - smoothstep(0.55, 0.95, noir)));
+        }
         // Le jour, l'eau garde sa couleur : sous un ciel de neige, elle virerait au violet.
         if eau || genre > 2.5 {
             let k = 0.75 * (1.0 - noir) * (1.0 - 0.5 * clamp(m.soleil.r - m.soleil.b, 0.0, 1.0));
@@ -477,14 +527,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
     var voile = 1.0;
 @if(VERTEX_UVS_A) {
     if genre > 3.5 && genre < 4.5 {
-        // La fumée : trois tons, et l'air qui la ronge par les bords à mesure qu'elle vieillit.
-        let grain = bruit(vec2(ici.x, ici.y * HAUT - ici.z * SOL) * 5.0) * 0.6 + bruit(vec2(ici.x, ici.y * HAUT - ici.z * SOL) * 2.2 + 5.0) * 0.4;
-        if dot(n, vec3(0.0, SOL, HAUT)) < 0.18 + in.uv.y * (0.2 + 1.0 * grain) { discard; }
-        let t = n.y * 0.6 - n.x * 0.4 + (grain - 0.5) * 0.8;
-        teinte *= select(select(0.66, 0.86, t > 0.05), 1.06, t > 0.42);
-        droit = m.soleil.rgb * 0.42 * clair;
+        // Le dernier soleil la rosit à peine : franc, sur le bleu du soir, il la ferait mauve.
+        droit = mix(vec3(dot(m.soleil.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.10, 1.0, 0.92), m.soleil.rgb, 0.35) * 0.42 * clair;
         lum = mix(m.rebond.rgb, m.zenith.rgb, 0.6);
-        voile = 0.78 - 0.52 * in.uv.y;
+        let vu = panache(teinte.r, monte, teinte.g);
+        if vu.y == 0.0 { discard; }
+        teinte = select(vec3(0.56, 0.53, 0.54), vec3(0.075, 0.062, 0.078), teinte.b > 0.5);
+        teinte *= vu.x;
+        voile = vu.y;
     }
 }
     if genre > 2.5 && genre < 3.5 {
@@ -493,13 +543,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
         if quoi < 14 { teinte *= select(select(select(vec3(1.22, 1.18, 1.04), vec3(1.0), k < 0.88), vec3(0.74, 0.65, 0.74), k < 0.42), vec3(0.46, 0.36, 0.49), k < -0.02); }
         let vu = vec4(ici.x + l.x * 0.8, 0.9 + l.y * 0.8, ici.z + l.z * 0.8, 1.0);
         let jour = smoothstep(0.30, 0.70, fetch_directional_shadow(0u, vu, l, profond, in.position.xy)) * nuages(ici, l);
-        // Le soleil dore la peau sans la brûler.
-        let doux = mix(m.soleil.rgb, vec3(dot(m.soleil.rgb, vec3(0.3, 0.6, 0.1))), 0.62);
+        // Un drap bleu, lui, garde tout le bleu du ciel : réchauffé, il passerait au sarcelle, et une maison changerait de couleur avec le temps.
+        let chair = 1.0 - clamp((teinte.b - max(teinte.r, teinte.g * 0.9)) / max(teinte.b, 0.001) * 2.4, 0.0, 1.0);
+        // Le soleil dore la peau sans la brûler ; sur la neige, il est si pâle qu'il la bleuirait.
+        let pale = m.ciel.y * chair;
+        let doux = mix(m.soleil.rgb, mix(vec3(1.0), vec3(1.10, 1.0, 0.86), pale) * dot(m.soleil.rgb, vec3(0.3, 0.6, 0.1)), 0.62 + 0.38 * pale);
         if m.teinte.w < 0.5 || cuit.b > 0.25 {
             droit = doux * 0.62 * jour;
-            // Sous un ciel tout bleu, une peau serait grise : de nuit, le leur l'est moins.
+            // Sous un ciel tout bleu, une peau serait grise : la nuit, le leur l'est moins, et sous la neige ou la pluie, plus du tout.
             let ciel = mix(m.rebond.rgb, m.zenith.rgb, 0.55);
-            lum = mix(ciel, vec3(1.08, 1.0, 0.90) * dot(ciel, vec3(0.3, 0.6, 0.1)), 0.62 * noir) * (1.05 + 1.75 * noir);
+            lum = mix(ciel, vec3(1.08, 1.0, 0.90) * dot(ciel, vec3(0.3, 0.6, 0.1)), mix(max(m.soleil.w, m.ciel.y) * chair, 0.62, noir)) * (1.05 + 1.75 * noir);
         }
         chaud *= 0.85;
     } else if genre < 0.5 { let pied = 0.80 + 0.20 * smoothstep(0.0, 0.7, ici.y); lum *= pied; droit *= pied; chaud *= pied; }
@@ -522,10 +575,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
     // Le soir, le soleil quitte le sol, puis les murs, et les toits en dernier ; le matin, il les touche d'abord.
     let couchant = clamp(max(m.rebond.w - 19.3, 6.1 - m.rebond.w) / 0.9, 0.0, 1.0);
     if m.oeil.w < 0.5 && couchant > 0.0 { droit *= smoothstep(-0.7, 0.7, select(ici.y, 0.9, genre > 2.5 && genre < 3.5) + 0.6 - 10.0 * couchant * couchant); }
-    // À la lune, l'œil ne voit plus guère que du bleu, et du sarcelle là où c'est vert. Le soir, l'ombre y vient d'abord : le dernier soleil garde ses couleurs.
-    let feuille = clamp((teinte.g - max(teinte.r, teinte.b)) / max(teinte.g, 0.001) * 2.4, 0.0, 1.0);
-    let terne = mix(teinte, dot(teinte, vec3(0.32, 0.56, 0.12)) * mix(vec3(0.90, 0.98, 1.16), vec3(0.26, 1.08, 1.08), feuille), select((0.66 + 0.10 * feuille + 0.36 * (1.0 - noir)) * m.oeil.z * select(1.0, 0.20, genre > 2.5 && genre < 3.5), 0.0, eclat > 1.0));
-    var c = terne * lum + mix(teinte, terne, m.oeil.w) * droit + teinte * chaud + mouille;
+    // À la lune, l'œil ne voit plus guère que du bleu, et du sarcelle là où c'est vert. Le roux s'éteint le premier : un chêne d'octobre, qui grisaillerait comme un rocher, n'est plus qu'un arbre. Le soir, l'ombre y vient d'abord : le dernier soleil garde ses couleurs.
+    let vive = max(teinte.r, max(teinte.g, teinte.b));
+    let rousse = select(0.0, smoothstep(0.35, 0.65, 1.0 - min(teinte.r, min(teinte.g, teinte.b)) / max(vive, 0.001)), quoi == 7 || quoi == 20);
+    let feuille = max(clamp((teinte.g - max(teinte.r, teinte.b)) / max(teinte.g, 0.001) * 2.4, 0.0, 1.0), rousse);
+    let eteinte = dot(teinte, mix(vec3(0.32, 0.56, 0.12), vec3(0.06, 0.62, 0.32), feuille)) * mix(vec3(0.90, 0.98, 1.16), vec3(0.26, 1.08, 1.08), feuille);
+    let terne = mix(teinte, eteinte, select(min(0.66 + 0.10 * feuille + 0.36 * (1.0 - noir) + 0.30 * max(pluie, rousse), 1.0) * m.oeil.z * select(1.0, 0.20, genre > 2.5 && genre < 3.5), 0.0, eclat > 1.0));
+    // Sur la neige et la chaux, une lampe reste de l'or : elle ne blanchit pas, et la nuit recule devant elle au lieu de la griser.
+    let dore = teinte * chaud;
+    let clarte = dot(dore, vec3(0.3, 0.6, 0.1));
+    let recule = 1.0 - 0.65 * clarte / (clarte + dot(terne * lum, vec3(0.3, 0.6, 0.1)) + 0.02);
+    var c = terne * lum * recule + mix(teinte, terne, m.oeil.w) * droit + dore / (1.0 + 1.1 * clarte) + mouille;
     // Entre l'or et le bleu, il y a du gris, bien peu de mauve : sauf sur ce qui l'est de soi-même. À la tombée du jour, la tuile y passerait par plaques.
     let mauve = min(c.r, c.b) - c.g;
     if mauve > 0.0 && genre < 3.5 && !eau && min(teinte.r, teinte.b) < teinte.g * 1.1 { c.g += mauve * mix(0.45 + 0.45 * tuile, 0.90, smoothstep(0.04, 0.25, chaud.r / max(chaud.r + lum.b, 0.001))); }
@@ -540,8 +600,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) devant: bool) -> FragmentOu
         let force = select(eclat * noir, eclat, eclat > 3.0);
         c += teinte * force * (0.92 + 0.08 * sin(cran(8.0) * 9.0 + ici.x * 3.0));
     }
-    // Les gens portent leur hauteur vingt mètres plus haut : `ecran.wesl` les cerne à part.
-    if genre > 2.5 && genre < 3.5 { hauteur += 20.0; }
+    // Les gens portent leur hauteur vingt mètres plus haut : `ecran.wesl` les cerne à part. Les blêmes, quarante : aucun reflet ne les rend.
+    if genre > 2.5 && genre < 3.5 { hauteur += select(20.0, 40.0, genre > 3.1); }
     // Ce qui vole ne dit pas sa hauteur non plus : ni contour, ni ombre au pied.
     if genre > 5.5 { voile = 0.9999; }
     if voile < 1.0 { out.color = vec4(c, voile); return out; }

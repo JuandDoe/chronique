@@ -1,7 +1,8 @@
 //! L'écran de départ : reprendre, commencer, choisir sa vie, régler. La partie s'ouvre dans la même fenêtre, et rien du jeu ne tourne avant.
 
 use super::*;
-use bevy::{asset::RenderAssetUsages, ecs::schedule::ScheduleLabel, image::{CompressedImageFormats, ImageSampler, ImageType}, render::renderer::RenderAdapterInfo, window::{MonitorSelection, WindowMode}};
+use bevy::{ecs::schedule::ScheduleLabel, render::renderer::RenderAdapterInfo, ui::UiScale, window::{CursorIcon, MonitorSelection, WindowMode}};
+use frontispice::{ecrire, mise, Colonne, Mise, Page, Planches};
 use std::{path::Path, sync::{mpsc::{channel, Receiver}, Mutex}, time::{SystemTime, UNIX_EPOCH}};
 
 /// Ce qui se prépare une seule fois, quand la partie est là.
@@ -43,9 +44,9 @@ pub struct Veille { reglages: Reglages, depuis: f32, images: u32, dit: bool }
 impl Veille { pub fn de(o: &Options) -> Self { Veille { reglages: Reglages::de(o), depuis: 0.0, images: 0, dit: false } } }
 
 pub fn essayer(v: Res<Veille>) { v.reglages.ecrire(ESSAI, Some("")); }
-pub fn veiller(mut v: ResMut<Veille>, mut coffre: ResMut<Coffre>, temps: Res<Time<Real>>, mut fin: MessageReader<AppExit>, mut sur: Local<bool>) {
-    v.depuis += temps.delta_secs();
-    v.images += 1;
+pub fn veiller(mut v: ResMut<Veille>, mut coffre: ResMut<Coffre>, rideau: Res<Rideau>, temps: Res<Time<Real>>, mut fin: MessageReader<AppExit>, mut sur: Local<bool>) {
+    // Derrière le rideau, il n'y a encore rien à juger.
+    if rideau.ouvert() == 1.0 { v.depuis += temps.delta_secs(); v.images += 1; }
     if !*sur && (v.depuis > 3.0 || fin.read().next().is_some()) { *sur = true; v.reglages.ecrire(ESSAI, None); (v.depuis, v.images) = (0.0, 0); }
     if *sur && v.depuis > 8.0 {
         if (v.images as f32) < 15.0 * v.depuis && !v.dit { v.dit = true; coffre.dire("L'image peine à suivre. F10 : le rendu simple, plus léger.".into()); }
@@ -56,16 +57,22 @@ pub fn veiller(mut v: ResMut<Veille>, mut coffre: ResMut<Coffre>, temps: Res<Tim
 // ---------- L'écran ----------
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Salle { Titre, Parties, Neuve, Reglages, Attente }
+pub enum Salle { Titre, Parties, Neuve, Reglages, Attente }
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Geste { Aller(Salle), Ouvrir(usize), Partir(usize), Graine(i64), Hasard, Annees(i32), Rendu, Auto, Plein, Quitter }
+pub enum Geste { Aller(Salle), Ouvrir(usize), Partir(usize), Graine(i64), Hasard, Annees(i32), Rendu, Auto, Plein, Quitter }
 #[derive(Clone, PartialEq, Debug)]
-struct Ligne { mots: String, geste: Option<Geste>, petit: bool }
+pub struct Ligne { pub mots: String, pub geste: Option<Geste>, pub petit: bool }
+impl Ligne {
+    /// Une ligne qui se règle, de gauche à droite.
+    pub fn regle(&self) -> bool { matches!(self.geste, Some(Geste::Graine(_) | Geste::Annees(_) | Geste::Rendu | Geste::Auto | Geste::Plein)) }
+}
 fn dit(mots: impl Into<String>) -> Ligne { Ligne { mots: mots.into(), geste: None, petit: true } }
 fn fait(mots: impl Into<String>, geste: Geste) -> Ligne { Ligne { mots: mots.into(), geste: Some(geste), petit: false } }
 
 /// Un monde qu'on regarde avant d'y entrer : où l'on arriverait, et les vies à prendre.
-struct Apercu { graine: u64, annees: i32, lieu: String, mots: String, vies: Vec<(String, String)> }
+struct Apercu { graine: u64, annees: i32, lieu: String, mots: String, vies: Vec<Vie> }
+/// Quelqu'un dont on peut prendre la place : son nom, ce qu'il est, ce qu'on en raconte, et comment il est mis.
+struct Vie { nom: String, titre: String, mots: String, mise: Mise }
 
 /// Les durées qu'on propose : un monde neuf, ou qui a déjà ses rancunes.
 const DUREES: [i32; 5] = [10, 25, 50, 100, 200];
@@ -77,8 +84,8 @@ pub struct Accueil {
     choix: Vec<(PathBuf, Option<PathBuf>)>,
     graine: u64, duree: usize,
     apercu: Option<Apercu>, regarde: Option<Mutex<Receiver<Apercu>>>, voulu: (u64, i32),
-    ouvre: Option<Mutex<Receiver<Result<(Bulle, Coffre), String>>>>,
-    ecrit: Option<(Vec<Ligne>, usize)>,
+    ouvre: Option<Mutex<Receiver<Result<(Bulle, Coffre), String>>>>, prete: Option<(Bulle, Coffre)>,
+    ecrit: Option<(Vec<Ligne>, usize, f32)>,
 }
 
 fn au_hasard() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 / 1000 % 9999 + 1) }
@@ -86,10 +93,12 @@ fn au_hasard() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |
 impl Accueil {
     pub fn new(o: &Options, pixel: bool) -> Self {
         let parties = dossier_des_parties(o);
-        Accueil { reglages: Reglages::de(o), sans_auto: o.sans_auto, pixel, force: o.pixel.is_some(), salle: Salle::Titre, ici: 0, souris: Vec2::ZERO, avis: String::new(), choix: toutes(&parties), parties,
-            graine: au_hasard(), duree: 2, apercu: None, regarde: None, voulu: (0, 0), ouvre: None, ecrit: None }
+        Accueil { reglages: Reglages::de(o), sans_auto: o.sans_auto, pixel, force: o.pixel.is_some(), salle: o.pose.salle.unwrap_or(Salle::Titre), ici: 0, souris: Vec2::ZERO, avis: String::new(), choix: toutes(&parties), parties,
+            graine: o.graine.unwrap_or_else(au_hasard), duree: 2, apercu: None, regarde: None, voulu: (0, 0), ouvre: None, prete: None, ecrit: None }
     }
     fn annees(&self) -> i32 { DUREES[self.duree] }
+    /// La vue sur laquelle s'ouvre l'écran.
+    pub fn vue(&self) -> usize { self.graine as usize }
 
     fn lignes(&self) -> Vec<Ligne> {
         let nom = |n: usize| self.choix.get(n).map(|(f, m)| etiquette(f, m.is_some()));
@@ -107,16 +116,11 @@ impl Accueil {
                 v.push(fait(format!("Monde {}", self.graine), Geste::Graine(1)));
                 v.push(fait(format!("{} ans d'histoire avant toi", self.annees()), Geste::Annees(1)));
                 v.push(fait("Un autre monde, au hasard", Geste::Hasard));
-                match self.apercu.as_ref().filter(|a| (a.graine, a.annees) == (self.graine, self.annees())) {
-                    None => v.push(dit("Le monde se fait…")),
+                match self.vu() {
+                    None => {}
                     Some(a) => {
-                        v.push(dit(&a.mots));
                         v.push(fait(format!("Arriver en inconnu à {}", a.lieu), Geste::Partir(0)));
-                        for (n, (_, t)) in a.vies.iter().enumerate() {
-                            let (tete, suite) = t.split_once('\n').unwrap_or((t, ""));
-                            v.push(fait(format!("Être {tete}"), Geste::Partir(n + 1)));
-                            v.push(dit(suite));
-                        }
+                        v.extend(a.vies.iter().enumerate().map(|(n, q)| fait(format!("Être {}", q.titre), Geste::Partir(n + 1))));
                     }
                 }
             }
@@ -134,6 +138,20 @@ impl Accueil {
         v
     }
 
+    /// Le monde qu'on demande, s'il est fait.
+    fn vu(&self) -> Option<&Apercu> { self.apercu.as_ref().filter(|a| (a.graine, a.annees) == (self.graine, self.annees())) }
+    /// Ce qu'il y a à savoir de la ligne qu'on tient : le monde où l'on entrerait, ou celui qu'on deviendrait.
+    fn fiche(&self, tenu: Option<Geste>) -> Option<(String, Option<Mise>)> {
+        if self.salle != Salle::Neuve { return None; }
+        Some(match (self.vu(), tenu) {
+            (None, _) => ("Le monde se fait…".into(), None),
+            (Some(a), Some(Geste::Partir(n))) if n > 0 => { let q = &a.vies[n - 1]; (q.mots.clone(), Some(q.mise.clone())) }
+            (Some(a), Some(Geste::Partir(_))) => (format!("Personne ne t'y connaît, et tu n'as pas une pièce. {}.", a.mots), None),
+            (Some(a), Some(Geste::Graine(_))) => (format!("{}. Son numéro se tape aussi.", a.mots), None),
+            (Some(a), _) => (format!("{}.", a.mots), None),
+        })
+    }
+
     /// Fait le monde demandé sans figer l'écran. Un seul à la fois : on peut en feuilleter vingt.
     fn regarder(&mut self) {
         if let Some(a) = self.regarde.as_ref().and_then(|r| r.lock().unwrap().try_recv().ok()) { self.apercu = Some(a); self.regarde = None; }
@@ -147,7 +165,12 @@ impl Accueil {
             let w = partie::Depart::monde(graine, annees);
             let guerres = w.guerres.iter().filter(|g| !g.finie).count();
             let mots = format!("{} villages, {} maisons, {} vivants{}", w.lieux.len(), w.maisons.len(), w.vivants.len(), match guerres { 0 => ", et la paix".into(), 1 => ", une guerre en cours".into(), n => format!(", {n} guerres en cours") });
-            let _ = dire.send(Apercu { graine, annees, lieu: w.lieux[w.lieu_d_arrivee()].nom.clone(), mots, vies: vies_a_prendre(&w) });
+            let maisons = bannieres::nuancier(&w);
+            let vies = w.sorts().iter().zip(vies_a_prendre(&w)).map(|(s, (nom, t))| {
+                let (titre, mots) = t.split_once('\n').unwrap_or((&t, ""));
+                Vie { nom, titre: titre.into(), mots: mots.into(), mise: mise(&w, s.qui, None, &maisons, false, [Armure::Rien; 4]) }
+            }).collect();
+            let _ = dire.send(Apercu { graine, annees, lieu: w.lieux[w.lieu_d_arrivee()].nom.clone(), mots, vies });
         });
     }
 
@@ -168,39 +191,9 @@ impl Accueil {
 #[derive(Component)]
 pub struct Tenture;
 #[derive(Component)]
-pub struct Fond;
-#[derive(Component)]
-pub struct Colonne;
-#[derive(Component)]
-pub struct Rang(usize);
-#[derive(Resource)]
-pub struct Police(Handle<Font>);
+pub struct Rang(pub usize);
 
-const FOND: Vec2 = Vec2::new(480.0, 300.0);
-
-pub fn preparer(mut c: Commands, mut polices: ResMut<Assets<Font>>, mut images: ResMut<Assets<Image>>) {
-    c.spawn((Tenture, Camera2d));
-    // Une image du jeu, à la taille de ses gros pixels.
-    match Image::from_buffer(include_bytes!("../assets/accueil.png"), ImageType::Extension("png"), CompressedImageFormats::NONE, true, ImageSampler::nearest(), RenderAssetUsages::RENDER_WORLD) {
-        Ok(i) => { c.spawn((Tenture, Fond, Sprite { image: images.add(i), custom_size: Some(FOND), ..default() })); }
-        Err(e) => eprintln!("Pas d'image de fond : {e}"),
-    }
-    let police = polices.add(Font::from_bytes(include_bytes!("../assets/NotoSerif-Regular.ttf").to_vec()));
-    c.spawn((Tenture, Colonne, BackgroundColor(Color::srgba(0.05, 0.05, 0.08, 0.80)), Node { position_type: PositionType::Absolute, left: px(0), top: px(0), width: px(560), height: percent(100), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, row_gap: px(4), padding: UiRect::horizontal(px(48)), overflow: Overflow::clip(), ..default() }));
-    c.insert_resource(Police(police));
-}
-
-/// Le fond couvre la fenêtre par agrandissements entiers, et glisse lentement.
-pub fn glisser(temps: Res<Time>, fenetre: Single<&Window, With<PrimaryWindow>>, mut fond: Single<(&mut Sprite, &mut Transform), With<Fond>>) {
-    let f = Vec2::new(fenetre.width(), fenetre.height());
-    let k = (f / FOND).max_element().ceil().max(1.0) + 1.0;
-    let marge = (FOND * k - f) / 2.0;
-    let t = temps.elapsed_secs() * 0.03;
-    fond.0.custom_size = Some(FOND * k);
-    fond.1.translation = ((Vec2::new(t.sin(), (t * 0.7).cos()) * marge / k).round() * k).extend(-1.0);
-}
-
-pub fn tenir(mut c: Commands, mut a: ResMut<Accueil>, police: Res<Police>, carte: Option<Res<RenderAdapterInfo>>, t: Res<ButtonInput<KeyCode>>, clics: Res<ButtonInput<MouseButton>>, pads: Query<&Gamepad>, mut fenetre: Single<&mut Window, With<PrimaryWindow>>,
+pub fn tenir(mut c: Commands, mut a: ResMut<Accueil>, planches: Res<Planches>, carte: Option<Res<RenderAdapterInfo>>, t: Res<ButtonInput<KeyCode>>, clics: Res<ButtonInput<MouseButton>>, pads: Query<&Gamepad>, mut fenetre: Single<&mut Window, With<PrimaryWindow>>, mut rideau: ResMut<Rideau>,
     colonne: Single<Entity, With<Colonne>>, rangs: Query<(&Rang, &ComputedNode, &UiGlobalTransform)>, mut fin: MessageWriter<AppExit>) {
     let a = &mut *a;
     // Sans vraie carte graphique, le rendu en volume se traînerait : on ne le propose pas d'office.
@@ -209,8 +202,10 @@ pub fn tenir(mut c: Commands, mut a: ResMut<Accueil>, police: Res<Police>, carte
     let recu = a.ouvre.as_ref().and_then(|r| r.lock().unwrap().try_recv().ok());
     if let Some(r) = recu {
         a.ouvre = None;
-        match r { Ok(x) => { c.insert_resource(Arrivee(Some(x))); return; } Err(e) => (a.salle, a.ici, a.avis) = (Salle::Titre, 0, e) }
+        match r { Ok(x) => a.prete = Some(x), Err(e) => (a.salle, a.ici, a.avis) = (Salle::Titre, 0, e) }
     }
+    // Le rideau tombe sur l'accueil, et se relèvera sur le village.
+    if a.prete.is_some() { if rideau.fermer() { c.insert_resource(Arrivee(a.prete.take())); } return; }
     let lignes = a.lignes();
     let prises: Vec<usize> = (0..lignes.len()).filter(|&i| lignes[i].geste.is_some()).collect();
     let bouton = |b| pads.iter().any(|g| g.just_pressed(b));
@@ -230,8 +225,13 @@ pub fn tenir(mut c: Commands, mut a: ResMut<Accueil>, police: Res<Police>, carte
     if a.salle == Salle::Neuve { chiffrer(a, &t); }
     if (t.just_pressed(KeyCode::Escape) || bouton(B::East)) && !matches!(a.salle, Salle::Titre | Salle::Attente) { (a.salle, a.ici) = (Salle::Titre, 0); }
 
-    let vue = (a.lignes(), a.ici);
-    if a.ecrit.as_ref() != Some(&vue) { ecrire(&mut c, *colonne, &police.0, &vue.0, vue.1, a.salle); a.ecrit = Some(vue); }
+    let vue = (a.lignes(), a.ici, planches.grain);
+    if a.ecrit.as_ref() != Some(&vue) {
+        let tenu = vue.0.iter().filter_map(|l| l.geste).nth(a.ici);
+        let tete = match a.salle { Salle::Titre | Salle::Attente => "Un monde qui vit sans toi. Tu peux y entrer.", Salle::Parties => "LES PARTIES", Salle::Neuve => "UNE NOUVELLE PARTIE", Salle::Reglages => "RÉGLAGES" };
+        ecrire(&mut c, *colonne, &planches, Page { tete, lignes: &vue.0, ici: a.ici, fiche: a.fiche(tenu), grand: matches!(a.salle, Salle::Titre | Salle::Attente) });
+        a.ecrit = Some(vue);
+    }
 }
 
 /// Le numéro du monde se tape aussi.
@@ -251,9 +251,9 @@ fn agir(a: &mut Accueil, g: Geste, fenetre: &mut Window, fin: &mut MessageWriter
             a.ouvrir(Options { reprendre: Some(f), ..a.demande() });
         }
         Geste::Partir(n) => {
-            let Some(w) = a.apercu.as_ref().filter(|w| (w.graine, w.annees) == (a.graine, a.annees())) else { return };
+            let Some(w) = a.vu() else { return };
             let (graine, annees) = (Some(w.graine), Some(w.annees));
-            let (lieu, qui) = if n == 0 { (Some(w.lieu.clone()), None) } else { (None, w.vies.get(n - 1).map(|v| v.0.clone())) };
+            let (lieu, qui) = if n == 0 { (Some(w.lieu.clone()), None) } else { (None, w.vies.get(n - 1).map(|v| v.nom.clone())) };
             a.ouvrir(Options { nouvelle: true, graine, annees, lieu, qui, ..a.demande() });
         }
         Geste::Graine(d) => a.graine = (a.graine as i64 + d).max(0) as u64,
@@ -277,37 +277,22 @@ pub fn accueillir(parties: &Path, sans_auto: bool) {
     suivre(None, v);
 }
 
-fn ecrire(c: &mut Commands, colonne: Entity, police: &Handle<Font>, lignes: &[Ligne], ici: usize, salle: Salle) {
-    let lettre = |t: f32| TextFont { font: police.clone().into(), font_size: FontSize::Px(t), ..default() };
-    let encre = |k: f32| TextColor(Color::srgba(0.95, 0.91, 0.82, k));
-    c.entity(colonne).despawn_related::<Children>();
-    c.entity(colonne).with_children(|c| {
-        c.spawn((Text::new("Chronique"), lettre(64.0), TextColor(Color::srgb(0.97, 0.80, 0.48))));
-        c.spawn((Text::new("Un monde qui vit sans toi. Tu peux y entrer."), lettre(17.0), encre(0.75), Node { margin: UiRect::bottom(px(26)), ..default() }));
-        let mut n = 0;
-        for (i, l) in lignes.iter().enumerate() {
-            let tenue = l.geste.is_some() && n == ici;
-            if l.geste.is_some() { n += 1; }
-            let regle = matches!(l.geste, Some(Geste::Graine(_) | Geste::Annees(_) | Geste::Rendu | Geste::Auto | Geste::Plein));
-            let mots = if tenue && regle { format!("<  {}  >", l.mots) } else { l.mots.clone() };
-            let mut e = c.spawn((Node { padding: UiRect::axes(px(12), px(if l.petit { 1 } else { 5 })), border_radius: BorderRadius::all(px(4)), flex_shrink: 0.0, ..default() }, children![(Text::new(mots), lettre(if l.petit { 14.0 } else if salle == Salle::Titre { 23.0 } else { 18.0 }), encre(if l.petit { 0.70 } else { 1.0 }))]));
-            if l.geste.is_some() { e.insert((Rang(i), BackgroundColor(if tenue { Color::srgba(0.95, 0.76, 0.40, 0.30) } else { Color::NONE }))); }
-        }
-        c.spawn((Text::new(if salle == Salle::Neuve { "Flèches et Entrée, souris ou manette. Le numéro du monde se tape aussi." } else { "Flèches et Entrée, souris ou manette." }), lettre(13.0), encre(0.50), Node { margin: UiRect::top(px(26)), ..default() }));
-    });
-}
-
 /// La partie est prête : l'accueil s'en va, et le jeu se lève.
 pub fn recevoir(w: &mut World) {
     let Some((b, coffre)) = w.resource_mut::<Arrivee>().0.take() else { return };
-    w.remove_resource::<Accueil>();
+    if w.remove_resource::<Accueil>().is_some() { w.resource_mut::<Rideau>().baisser(); }
     let vieux: Vec<Entity> = w.query_filtered::<Entity, With<Tenture>>().iter(w).collect();
     for e in vieux { w.despawn(e); }
-    let photo = w.remove_resource::<Photo>().and_then(|p| p.0);
+    // Le rendu simple garde ses mesures et sa flèche ; l'autre reprendra les siennes.
+    w.remove_resource::<Planches>();
+    w.resource_mut::<UiScale>().0 = 1.0;
+    let fenetre = w.query_filtered::<Entity, With<PrimaryWindow>>().single(w);
+    if let Ok(f) = fenetre { w.entity_mut(f).remove::<CursorIcon>(); }
     w.insert_resource(coffre);
-    w.insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo, ailleurs: None, geste: None });
+    w.insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, ailleurs: None, geste: None });
     w.run_schedule(Lever);
 }
+
 /// L'image qu'on doit prendre, et après combien de secondes.
 #[derive(Resource)]
 pub struct Photo(pub Option<(String, f32)>);
@@ -353,7 +338,7 @@ mod tests {
         assert!(!a.lignes().iter().any(|l| matches!(l.geste, Some(Geste::Partir(_)))));
         a.graine = 3;
         let w = a.apercu.as_ref().unwrap();
-        let (lieu, qui) = (w.lieu.clone(), w.vies[0].0.clone());
+        let (lieu, qui) = (w.lieu.clone(), w.vies[0].nom.clone());
         let (b, c) = ouvrir(&Options { nouvelle: true, graine: Some(3), annees: Some(10), qui: Some(qui.clone()), ..a.demande() }).unwrap();
         assert_eq!(b.w.nom(b.moi), qui);
         drop(c);

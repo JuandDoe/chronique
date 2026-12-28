@@ -43,11 +43,13 @@ fn bruit(p: vec2<f32>) -> f32 {
 fn lire(p: vec2<i32>) -> vec4<f32> { return textureLoad(tableau, clamp(p, vec2(0), vec2<i32>(r.taille.xy) - 1), 0); }
 const EAU: f32 = -0.35;
 // Ce que la brume renvoie des lampes.
-const HALO: f32 = 0.10;
-// Les gens portent leur hauteur vingt mètres plus haut.
+const HALO: f32 = 0.075;
+// Les gens portent leur hauteur vingt mètres plus haut ; les bêtes blêmes, quarante.
 fn est_quelquun(a: f32) -> bool { return a > 19.0; }
-// Sous zéro, de l'eau : celle du fleuve, ou une flaque au ras du sol.
-fn haut(a: f32) -> f32 { return select(select(a - 1.0, a - 21.0, a > 19.0), select(EAU, 0.0, a < -1.5), a < 0.0); }
+const BLEME: f32 = 39.0;
+// Sous zéro, ce qui rend l'image : l'eau du fleuve, une flaque au ras du sol, et plus bas les éclats de verre.
+const VERRE: f32 = -2.5;
+fn haut(a: f32) -> f32 { return select(select(a - 1.0, select(a - 21.0, a - 41.0, a > BLEME), a > 19.0), select(EAU, 0.0, a < -1.5), a < 0.0); }
 // La hauteur du pixel dans le plan de l'écran, en mètres, vers le haut.
 fn montee(y: i32) -> f32 { return r.vue.y + (r.taille.y * 0.5 - f32(y) - 0.5) * r.taille.z; }
 fn travers(x: i32) -> f32 { return r.vue.x + (f32(x) + 0.5 - r.taille.x * 0.5) * r.taille.z; }
@@ -66,13 +68,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Ce qui dépasse de l'eau plus haut dans l'image s'y mire, la tête en bas.
         let niveau = haut(ici.a);
         let ride = i32(round(1.4 * sin(f32(p.y) * 0.9 + t * 3.0) * bruit(vec2(f32(p.y) * 0.3, t * 0.8))));
+        // Le verre ne ride pas : il est brisé, et chaque éclat rend l'image un peu de travers. Rien n'y montre les bêtes blêmes.
+        let verre = ici.a < VERRE;
+        let eclat = i32(round(-3.0 - ici.a));
+        let de = p + select(vec2(ride, 0), vec2(3 * (eclat % 3 - 1), 5 * (eclat / 3 - 1)), verre);
         for (var i = 1; i < 110; i++) {
-            let q = p + vec2(ride, -i);
+            let q = de - vec2(0, i);
             if q.y < 0 { break; }
             let a = lire(q);
-            if a.a < 0.0 { continue; }
+            // Ce qui touche l'eau ne s'y dédouble pas.
+            if a.a < 0.0 || a.a > BLEME || haut(a.a) < niveau + 0.08 { continue; }
             let monte = f32(i) * r.taille.z / (2.0 * r.vue.z);
-            if abs((haut(a.a) - niveau) - monte) < r.taille.z * 0.9 { c = mix(c, a.rgb * vec3(0.60, 0.74, 0.80), 0.62); break; }
+            if abs((haut(a.a) - niveau) - monte) < r.taille.z * 0.9 { c = mix(c, a.rgb * select(vec3(0.60, 0.74, 0.80), vec3(0.62, 0.70, 1.05), verre), select(0.62, 0.30 + 0.05 * f32(eclat), verre)); break; }
         }
     } else {
         let g = lire(p + vec2(-1, 0)); let dr = lire(p + vec2(1, 0)); let ha = lire(p + vec2(0, -1)); let ba = lire(p + vec2(0, 1));
@@ -82,7 +89,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         if est_quelquun(ici.a) {
             // Un bras devant le corps, un menton devant le col : ce qui est derrière prend un trait d'ombre.
             let devant = max(select(-9.0, v.x, est_quelquun(g.a)), max(select(-9.0, v.y, est_quelquun(dr.a)), select(-9.0, v.z, est_quelquun(ha.a)))) - d;
-            if devant > 0.11 { c *= vec3(0.60, 0.50, 0.62); }
+            if devant > 0.35 { c *= vec3(0.60, 0.50, 0.62); }
         } else {
             // On cerne les gens par dehors, d'une ombre de leur propre couleur : ils gardent tous leurs pixels.
             var cerne = vec4(0.0);
@@ -103,23 +110,31 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // Où l'on est dans le monde.
     let sud = (h * r.vue.z - montee(p.y)) / r.vue.w;
     let monde = vec2(travers(p.x), sud);
-    // Au-delà du plan, on n'ira pas : le pays s'y enfonce dans l'ombre, puis dans la nuit.
+    // Au-delà du plan, on n'ira pas : le pays y continue, mais ce n'est plus que des formes bleues, qui s'enfoncent dans la nuit. Comme le dehors quand on est dans une pièce.
     let hors = max(abs(monde.x), abs(monde.y)) - 60.0;
+    var perdu = 0.0;
     if hors > -4.0 {
-        let bord = hors + 5.0 * (bruit(monde * vec2(0.22, 0.40)) - 0.5) + 2.0 * (bruit(monde * vec2(0.9, 1.7)) - 0.5);
-        c = mix(c * mix(vec3(1.0), vec3(0.26, 0.32, 0.46), smoothstep(-3.0, 7.0, bord)), vec3(0.0018, 0.0015, 0.0080), smoothstep(6.0, 10.5, bord));
+        let bord = hors + 4.5 * (bruit(monde * vec2(0.20, 0.34)) - 0.5) + 2.4 * (bruit(monde * vec2(0.75, 1.30)) - 0.5) + 1.2 * (bruit(monde * vec2(2.6, 4.6)) - 0.5);
+        perdu = floor(clamp((bord + 2.2) / 9.0, 0.0, 1.0) * 6.0 + 0.5) / 6.0;
+        c = mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * vec3(0.42, 0.72, 1.75), min(perdu * 2.4, 1.0)) * mix(1.0, 0.16, min(perdu * 1.35, 1.0));
+        c = mix(c, vec3(0.0042, 0.0050, 0.0190), smoothstep(0.55, 1.0, perdu));
     }
-    // La brume du matin traîne au ras du sol, en écharpes.
-    let echarpe = bruit(monde * vec2(0.07, 0.16) + vec2(t * 0.05, 0.0)) * 0.65 + bruit(monde * vec2(0.22, 0.5) + vec2(t * 0.09, 3.0)) * 0.35;
-    let basse = r.brume.w * smoothstep(0.42, 0.80, echarpe) * clamp(1.0 - h / 2.4, 0.0, 1.0);
-    c = mix(c, r.brume.rgb, basse * select(1.0, 0.35, ici.a < 0.0));
+    // La brume du matin traîne au ras du sol, en écharpes. Elle éclaircit ce qu'elle couvre sans lui prendre toute sa couleur : une terre qui deviendrait grise passerait pour du pavé.
+    let echarpe = bruit(monde * vec2(0.07, 0.16) + vec2(t * 0.05, 0.0)) * 0.60 + bruit(monde * vec2(0.22, 0.62) + vec2(t * 0.09, 3.0)) * 0.28 + bruit(monde * vec2(0.8, 2.6) + vec2(t * 0.14, 7.0)) * 0.12;
+    let basse = r.brume.w * 4.0 * floor(smoothstep(0.46, 0.74, echarpe) * 3.0 + 0.5) / 3.0 * clamp(1.0 - h / 2.4, 0.0, 1.0) * select(1.0, 0.45, ici.a < 0.0);
+    if basse > 0.0 {
+        let clarte = max(dot(c, vec3(0.3, 0.6, 0.1)), 0.0001);
+        let blanc = max(dot(r.brume.rgb, vec3(0.3, 0.6, 0.1)), 0.0001);
+        c = mix(c, mix(c / clarte, r.brume.rgb / blanc, 0.38) * (clarte * 1.05 + blanc * 0.16), min(basse, 0.85));
+    }
     // Le brouillard est une mer : les toits et les cimes en sortent, des bancs y dérivent, et l'on voit clair autour de soi. Dans la tempête, c'est la neige qui file au ras du sol.
-    // Sur l'eau, un voile léger ne ferait que des taches.
-    let epais = r.ciel.y * select(1.0, r.ciel.y, ici.a < 0.0);
+    // Sur l'eau, un voile léger ne ferait que des taches ; sur un visage, il prendrait la couleur de la peau.
+    let epais = r.ciel.y * select(1.0, r.ciel.y, ici.a < 0.0 || est_quelquun(ici.a));
     if r.ciel.y > 0.0 {
         let file = smoothstep(0.7, 1.0, r.ciel.w);
         let allure = t * mix(vec3(0.10, 0.19, 0.30), vec3(0.75, 1.50, 2.60), file);
-        let large = mix(vec2(1.0), vec2(0.45, 1.25), file);
+        // Des bancs ronds et mous : étirés, sur un sol gris, on les prendrait pour de l'eau. La neige qui court, elle, s'étire.
+        let large = mix(vec2(1.0, 0.56), vec2(0.45, 1.25), file);
         let vagues = bruit(monde * vec2(0.055, 0.12) * large - vec2(allure.x, 0.0)) * 0.36 + bruit(monde * vec2(0.17, 0.40) * large - vec2(allure.y, 9.0)) * 0.30
             + bruit(monde * vec2(0.42, 1.3) * large - vec2(allure.z, 23.0)) * 0.21 + bruit(monde * vec2(1.0, 3.6) * large - vec2(allure.z * 1.6, 41.0)) * 0.13;
         // Un voile léger est partout le même : une éclaircie autour de soi y ferait une tache. La nuit, elle découvrirait un trou noir : il y reste un peu de brume, mais pas sur les gens.
@@ -135,13 +150,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let air = epais * loin * (1.0 - max(smoothstep(1.6, 5.0, perce), 0.85 * feu));
         let vert = clamp((c.g - max(c.r, c.b)) / max(c.g, 0.001) * 3.0, 0.0, 1.0);
         let ton = mix(r.brume.rgb / max(dot(r.brume.rgb, vec3(0.3, 0.6, 0.1)), 0.001), vec3(0.58, 1.22, 0.92), vert * (1.0 - smoothstep(0.30, 0.75, air)));
-        c = mix(c, clarte * ton, min(air * 1.6, 1.0) * 0.95);
-        c = mix(c, r.brume.rgb * 0.60, air * (0.10 + 0.18 * sort));
+        c = mix(c, clarte * ton, min(air * 1.6, 1.0) * mix(0.60, 0.95, file));
+        c = mix(c, r.brume.rgb * mix(0.85, 1.0, file), air * mix(0.10 + 0.08 * sort, 0.32 + 0.18 * sort, file));
         // Ce qui était chaud passe par le gris avant de bleuir, pas par le mauve.
         if avant.r > avant.b && avant.g >= avant.b * 0.9 { c.g += 0.85 * max(min(c.r, c.b) - c.g, 0.0); }
-        // Puis les bancs, qui s'effilochent : c'est la palette qui leur donne leurs tons.
-        let banc = smoothstep(0.38, 0.72, vagues);
-        c = mix(c, r.brume.rgb * (0.58 + 0.70 * banc), epais * loin * sort * (0.06 + 0.72 * banc) * (1.0 - 0.7 * feu));
+        // Puis les bancs, qui s'effilochent : c'est la palette qui leur donne leurs tons. La neige qui court, elle, ne fait que blanchir.
+        let banc = mix(smoothstep(0.36, 0.64, vagues), smoothstep(0.38, 0.72, vagues), file);
+        c = mix(c, r.brume.rgb * mix(0.76 + 0.32 * banc, 1.10 + 0.20 * banc, file), epais * loin * sort * mix(0.12 + 0.66 * banc, 0.34 + 0.34 * banc, file) * (1.0 - 0.7 * feu));
         // Devant une lampe, l'air s'éclaire : on remonte du sol vers l'œil, et l'on ramasse ce qu'il renvoie.
         var halo = 0.0;
         for (var i = 0; i < 7; i++) {
@@ -165,14 +180,31 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let force = floor(rai * 3.0 + 0.5) / 3.0;
         // Sur l'eau, l'orange ferait du gris : il n'y reste que de la clarté.
         let sec = select(0.0, 1.0, ici.a >= 0.0);
-        c = c * (1.0 + 11.0 * r.rais.w * force * mix(vec3(0.70, 0.80, 0.80), vec3(1.10, 1.0, 0.72), sec)) + r.rais.rgb * r.rais.w * 0.22 * force * sec;
+        c = c * (1.0 + 11.0 * r.rais.w * (1.0 - perdu) * force * mix(vec3(0.70, 0.80, 0.80), vec3(1.10, 1.0, 0.72), sec)) + r.rais.rgb * r.rais.w * 0.22 * force * sec * (1.0 - perdu);
     }
 
     // Quand on est quelque part, le reste du monde s'éteint : il n'en reste que des formes bleues, et les lampes.
     if r.etat.y > 0.0 && !(monde.x > r.piece.x && monde.x < r.piece.z && monde.y > r.piece.y && monde.y < r.piece.w) {
-        let chaleur = clamp((c.r - c.b) / max(c.r, 0.0001) * 1.3 - 0.2, 0.0, 1.0);
+        // Le jour, aucune lampe ne brûle dehors : un toit de chaume n'en est pas une, ni un roseau. Une flamme, si.
+        var chaleur = clamp((c.r - max(c.b, c.g * 0.9)) / max(c.r, 0.0001) * 1.6 - 0.1, 0.0, 1.0) * max(smoothstep(0.1, 0.5, r.ciel.x), smoothstep(2.0, 3.2, dot(c, vec3(0.3, 0.6, 0.1))));
+        // Au sol, c'est la lampe qui compte, pas la couleur : sinon la terre resterait rousse au milieu d'une herbe bleue.
+        if h < 0.06 && ici.a >= 0.0 {
+            // Son rond se perd dans l'herbe avec le même bruit que dans la matière du sol : au compas, il ferait une assiette.
+            let q = monde * vec2(0.8, 1.5);
+            let la = textureSampleLevel(lueurs, doux, (monde + 1.7 * (vec2(bruit(q), bruit(q + 40.0)) - 0.5) + 0.5 * (vec2(bruit(q * 3.1), bruit(q * 3.1 + 40.0)) - 0.5)) / 120.0 + 0.5, 0.0);
+            chaleur = min(smoothstep(0.10, 0.62, la.r + 0.8 * la.g) * smoothstep(0.1, 0.5, r.ciel.x), max(chaleur, 0.75));
+        }
         // Si sombre, il faut un bleu franc : à moitié gris, la palette le prendrait pour du vert.
         c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.56, 0.64, 2.10), 0.88 * (1.0 - chaleur)) * mix(0.24, 0.30, chaleur), r.etat.y);
+    }
+
+    // L'or des lampes et le bleu de la nuit se rencontrent dans le gris, pas dans le mauve : ni sur la neige, ni dans une fumée. Ce qui est violet de soi-même le reste.
+    if r.ciel.x > 0.0 && !est_quelquun(ici.a) {
+        let entre = max((c.r + c.b) * 0.5, 0.0001);
+        let mauve = max(entre - c.g, 0.0);
+        // Du côté du bleu, il faut que les deux se vaillent : sinon, c'est une tuile sous la lune, et elle verdirait.
+        let part = select(smoothstep(0.30, 0.60, c.b / max(c.r, 0.0001)), smoothstep(0.55, 0.85, c.r / max(c.b, 0.0001)), c.b > c.r);
+        c.g += mauve * smoothstep(0.1, 0.5, r.ciel.x) * part * (1.0 - smoothstep(0.50, 0.62, mauve / entre));
     }
 
     // Ce qui tombe du ciel.
@@ -188,27 +220,42 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
     if r.ciel.w > 0.0 {
-        // Trois rideaux de flocons. Il neige doucement ; dans la tempête, chacun laisse un trait en travers.
+        let blanc = vec3(0.80, 0.88, 1.0) * (0.35 + 0.65 * (1.0 - r.ciel.x));
         let file = smoothstep(0.7, 1.0, r.ciel.w);
+        // Trois rideaux, du plus lointain au plus proche.
         for (var n = 0; n < 3; n++) {
             let f = f32(n);
-            let s = 1.0 + f * 0.5;
-            let maille = vec2(13.0 + 6.0 * f) * vec2(1.0 + 1.4 * file, 1.0);
-            let q = vec2(f32(p.x) + 14.0 * sin(t * 0.7 + f) * (1.0 - file) + (f32(p.y) * 0.35 - t * 210.0 * s) * file + 14.0 * t * s * (1.0 - file), f32(p.y) - t * (26.0 + 52.0 * file) * s) / maille;
-            let o = vec2(hachage(floor(q) + f * 17.0), hachage(floor(q) + 91.0 + f));
-            let e = abs(fract(q) - o) * maille / vec2(1.0 + (2.0 + 2.0 * f) * file, 1.0);
-            if max(e.x, e.y) < 0.55 + 0.25 * f * (1.0 - file) && o.x + o.y < 0.55 + 0.6 * r.ciel.w { c = mix(c, vec3(0.80, 0.88, 1.0) * (0.35 + 0.65 * (1.0 - r.ciel.x)) * (0.66 + 0.22 * f), 0.85); }
+            if file > 0.5 {
+                // Dans la tempête, chaque flocon laisse un trait en travers, de quelques marches ; les rafales les serrent.
+                let marche = 5.0 - f;
+                let voie = floor((f32(p.x) - marche * f32(p.y)) / marche) + f * 701.0;
+                let pas = 19.0 + 9.0 * f;
+                let chute = f32(p.y) - floor(t * 24.0) / 24.0 * (52.0 + 44.0 * f) * (0.8 + 0.4 * hachage(vec2(voie, 2.0))) + hachage(vec2(voie, 5.0)) * 200.0;
+                let k = floor(chute / pas);
+                let rafale = bruit(vec2(monde.x * 0.06 - t * 1.3, monde.y * 0.09 - t * 0.4 + 9.0 * f));
+                if hachage(vec2(voie, k)) < 0.05 + 0.30 * rafale * rafale && chute - k * pas < 1.0 + f { c = mix(c, blanc * (0.80 + 0.24 * f), 0.55 + 0.18 * f); }
+            } else {
+                // Il neige doucement : les flocons balancent.
+                let s = 1.0 + f * 0.5;
+                let maille = vec2(11.0 + 5.0 * f);
+                let q = vec2(f32(p.x) + 14.0 * sin(t * 0.7 + f) + 14.0 * t * s, f32(p.y) - t * 24.0 * s) / maille;
+                let o = vec2(hachage(floor(q) + f * 17.0), hachage(floor(q) + 91.0 + f));
+                let e = abs(fract(q) - o) * maille;
+                if max(e.x, e.y) < 0.55 + 0.25 * f && o.x + o.y < 0.55 + 0.7 * r.ciel.w { c = mix(c, blanc * (0.80 + 0.22 * f), 0.90); }
+            }
         }
     }
 
+    // Quand le rideau se lève, l'image sort de la nuit : les lampes et le soleil d'abord, l'ombre en dernier.
+    let leve = ceil((1.0 - r.etat.w) * 9.0) / 9.0;
     // La pellicule : exposition, épaule douce, puis l'heure, qui teint les ombres d'un côté et les clartés de l'autre.
-    c *= r.etat.z;
+    c *= r.etat.z * leve * leve;
     c = c * (1.0 + c * 0.12) / (1.0 + c * 0.85);
     let l0 = clamp(dot(c, vec3(0.3, 0.6, 0.1)), 0.0, 1.0);
     c = mix(c + r.ombres.rgb * (1.0 - l0) * (1.0 - l0), c * r.clartes.rgb, smoothstep(0.0, 0.7, l0));
     c = max(mix(vec3(l0), c, r.clartes.w), vec3(0.0));
-    let coin = length((vec2<f32>(p) / r.taille.xy - 0.5) * vec2(1.0, 0.85));
-    // Les coins s'éteignent en bleuissant, comme toute ombre ici ; le brouillard, lui, n'a qu'une couleur.
+    // Les coins s'éteignent en bleuissant, comme toute ombre ici ; le brouillard, lui, n'a qu'une couleur. Ils s'éteignent par touches, posées sur le pays : d'un seul trait, la palette en ferait un grand rond sur la neige.
+    let coin = length((vec2<f32>(p) / r.taille.xy - 0.5) * vec2(1.0, 0.85)) + 0.17 * (bruit(monde * vec2(0.15, 0.32) + 5.0) - 0.5) + 0.08 * (bruit(monde * vec2(0.55, 1.40) + 11.0) - 0.5) + 0.03 * (bruit(monde * vec2(1.9, 5.2)) - 0.5);
     c *= 1.0 - smoothstep(0.42, 0.78, coin) * mix(vec3(0.52, 0.45, 0.30), vec3(0.40), r.ciel.y);
     // Sans connaissance : il ne reste que des formes d'un rouge sombre, et la nuit qui se referme sur le corps.
     if r.etat.x > 0.0 {
