@@ -130,7 +130,9 @@ impl Sante {
 
 /// Un coup porté, pour le montrer.
 #[derive(Clone, Copy, Debug)]
-pub struct Coup { pub tic: u64, pub x: i32, pub y: i32, pub sur: Pid, pub degats: i32, pub sanglant: bool }
+pub struct Coup { pub tic: u64, pub x: i32, pub y: i32, pub sur: Pid, pub degats: i32, pub sanglant: bool,
+    /// Qui frappait, et d'où.
+    pub par: Option<(Pid, i32, i32)> }
 
 /// Un mort reste là où il est tombé, jusqu'à la nuit.
 #[derive(Clone, Debug)]
@@ -193,6 +195,7 @@ impl Corps {
 
 impl Bulle {
     pub fn a_terre(&self, p: Pid) -> bool { self.corps_de(p).is_some_and(|c| c.sante.sonne != 0) }
+    pub(super) fn d_ou(&self, i: usize) -> Option<(Pid, i32, i32)> { let c = &self.corps[i]; Some((c.qui, c.x, c.y)) }
     pub(super) fn sonne(&self, i: usize) -> bool { self.corps[i].sante.sonne != 0 }
     pub(super) fn debout(&self, i: usize) -> bool { !self.sonne(i) && self.corps[i].dedans.is_none() }
     /// Ni combat, ni fuite, ni soins : libre de suivre sa journée.
@@ -370,7 +373,7 @@ impl Bulle {
         self.apprendre_a_se_battre(i);
         self.apprendre_a_se_battre(j);
         let (x, y) = self.ou(j);
-        let coup = Coup { tic: self.tic, x, y, sur: b, degats: 0, sanglant: false };
+        let coup = Coup { tic: self.tic, x, y, sur: b, degats: 0, sanglant: false, par: self.d_ou(i) };
         if !inerte && !surprise && !self.alea.pct(chance.clamp(8, 95)) { self.coups.push(coup); if lourd { self.s_emporter(i); } return; }
         if couvert && lourd { self.enfoncer_la_garde(j); }
         let m = if inerte || surprise { Membre::Torse } else { self.ou_le_coup_tombe(i, j) };
@@ -393,7 +396,7 @@ impl Bulle {
     pub(super) fn blesser(&mut self, i: usize, j: usize, m: Membre, n: i32, tranche: bool, inerte: bool) {
         let (a, b, (x, y)) = (self.corps[i].qui, self.corps[j].qui, self.ou(j));
         if !inerte && self.couvrir(a, b, n) { return self.reagir(j, a); }
-        self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: tranche });
+        self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: tranche, par: self.d_ou(i) });
         let c = &mut self.corps[j];
         let avant = c.sante.vie[m as usize];
         c.sante.vie[m as usize] = (avant - n).max(if c.sante.perdu(m) { 0 } else { -m.plein() });
@@ -428,7 +431,7 @@ impl Bulle {
     /// Des crocs, ou des griffes. Cela saigne, et il n'y a personne à haïr.
     pub(super) fn mordre(&mut self, j: usize, m: Membre, n: i32, par: (Espece, usize)) {
         let (b, (x, y)) = (self.corps[j].qui, self.ou(j));
-        self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: true });
+        self.coups.push(Coup { tic: self.tic, x, y, sur: b, degats: n, sanglant: true, par: None });
         let c = &mut self.corps[j];
         let avant = c.sante.vie[m as usize];
         c.sante.vie[m as usize] = (avant - n).max(-m.plein());

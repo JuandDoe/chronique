@@ -64,6 +64,7 @@ Changer une teinte change toutes les images : on ne le fait que pour réparer un
 ## Le mouvement
 
 - Il va **par à-coups**, comme une animation dessinée : 7 à 12 images par seconde pour le vent, l'eau, la fumée et les flammes, 16 directions pour les gens. La vue, elle, glisse.
+- Un coup a un avant et un après : on se ramasse, on part, on reste au bout de son geste, on revient. Celui qui le prend recule du côté où on le pousse ; celui qui tombe tombe de plus en plus vite. Tout vient de `poids.rs`, pour les deux rendus, et rien n'en retourne au moteur.
 - Le vent couche l'herbe, le blé et les feuilles, plus fort sous la pluie et la tempête. Le bois et la pierre ne bougent pas.
 - La fumée est tramée, un pixel sur deux. Jamais de transparence douce.
 

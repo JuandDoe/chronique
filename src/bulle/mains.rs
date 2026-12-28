@@ -211,7 +211,7 @@ impl Bulle {
         let c = &self.corps[j];
         if !c.garde || cote == Cote::Dos || self.tic > c.main.garde_depuis + PARADE { return false; }
         let (qui, (x, y)) = (c.qui, self.ou(j));
-        self.coups.push(Coup { tic: self.tic, x, y, sur: qui, degats: PARE, sanglant: false });
+        self.coups.push(Coup { tic: self.tic, x, y, sur: qui, degats: PARE, sanglant: false, par: self.d_ou(i) });
         self.corps[i].main.ouvert = self.tic + OUVERT;
         self.corps[j].combat.prochain = self.tic + 1;
         true

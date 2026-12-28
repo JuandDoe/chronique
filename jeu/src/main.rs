@@ -22,6 +22,7 @@ mod ombres;
 mod panneaux;
 mod peinture;
 mod pixel;
+mod poids;
 mod sauvegarde;
 mod silhouettes;
 
@@ -184,6 +185,7 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
+        .init_resource::<poids::Poids>()
         .init_resource::<ecrans::Ecran>()
         .init_resource::<Manette>()
         .init_resource::<Relief>()
@@ -191,7 +193,7 @@ fn main() {
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
         .add_systems(Update, (manette::lire, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
             fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
-            ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain())
+            ciel::tomber, ciel::voiler).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);
     if o.pixel { jeu.add_plugins(pixel::Pixel); }
     jeu.run();
@@ -373,7 +375,11 @@ fn planter(
     fenetre.title = format!("Chronique — {}", b.endroit());
 }
 
-fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, mut gens: Query<&mut Silhouette>) {
+fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, mut poids: ResMut<poids::Poids>, mut gens: Query<&mut Silhouette>) {
+    // Un coup lourd arrête tout, le temps qu'on le sente.
+    let retenu = poids.retenir();
+    poids.fige = retenu || p.pause || p.page.is_some() || coffre.menu.is_some() || manette.gestes;
+    if retenu { for mut s in &mut gens { s.avant = s.apres; } return; }
     if p.pause || p.page.is_some() || coffre.menu.is_some() || manette.gestes { for mut s in &mut gens { s.avant = s.apres; } return; }
     for _ in 0..VITESSES[p.vitesse] {
         p.b.tic();
@@ -385,6 +391,7 @@ fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, mu
         s.avant = s.apres;
         s.apres = ecran(c.x, c.y);
     }
+    if p.vitesse == 0 { poids.arreter(&p.b); }
 }
 
 /// Le toit se lève sur les pièces où se tient l'un des nôtres.

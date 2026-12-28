@@ -93,6 +93,7 @@ Le reste est dans ta main :
 
 - **Le souffle.** Chaque coup en coûte, plus encore avec une arme lourde, des mailles ou des années. À bout, on frappe mollement et de travers. Se tenir en garde le rend deux fois plus vite.
 - **La garde.** Tenue, elle amortit. Levée juste quand le bras d'en face part, elle arrête le coup, et l'autre reste un instant sans défense.
+- **Lire les corps.** Qui va frapper se ramasse d'abord, le buste en arrière, puis part avec son bras. Qui prend un coup recule d'autant plus que le coup est fort. Un vrai choc, donné ou reçu, arrête tout un instant, à la vitesse 1.
 - **Le coup appuyé.** Il part lentement, frappe presque deux fois plus fort et enfonce une garde tenue. Manqué, il t'emporte. Celui d'en face, tu le vois venir : recule.
 - **Le côté.** De flanc on touche mieux, de dos bien mieux encore, et la garde n'y sert à rien. Pendant qu'il arme son coup ou cherche son équilibre, il ne se tourne pas : un clic droit à deux pas te change de place sans rompre. À plusieurs, eux aussi se répartissent autour de toi.
 - **Où frapper.** La tête est difficile, les jambes empêchent de fuir, le bras droit tient l'arme. La haine vise la tête, les gardes visent les jambes.

@@ -78,6 +78,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/enquetes.rs`, `src/sim/enquetes.rs`, `jeu/src/enquete.rs` | qui a tué (`Enquete`, `Indice`, `Dit`) : témoins qui voient, confondent, couvrent ou mentent ; la trace sur place, le carnet (`I`). Le jeu ne dit jamais si le nom était le bon |
 | `src/bulle/hors_la_loi.rs`, `src/sim/hors_la_loi.rs` | détrousser, forcer une porte, le camp ; têtes à prix, geôles, bandes, chasseurs de primes |
 | `src/bulle/combat.rs` | les coups, les blessures, le sang, les secours |
+| `jeu/src/poids.rs` | le poids des coups à l'écran : élan, recul, chute, arrêt bref ; lu par les deux rendus (`Coup.par` dit d'où vient le coup) |
 | `src/bulle/mains.rs` | ce qui décide d'un coup en plus du hasard (`Main`) : souffle, côté, parade, coup appuyé, membre visé (`ou_frapper()`, commun avec la chronique), bousculer, porter |
 | `src/bulle/duels.rs`, `src/sim/duels.rs` | le gant, le premier sang, la mort dans les règles ; les tournois (`Tournoi`), la triche, les paris |
 | `src/bulle/defaites.rs` | être recueilli, jeté au cachot, enlevé ; en sortir |

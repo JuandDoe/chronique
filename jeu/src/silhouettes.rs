@@ -95,8 +95,9 @@ pub fn dessiner(
     mut noms: Query<(&mut Transform, &mut Visibility, &mut TextColor), (With<Nom>, Without<Silhouette>, Without<Piece>)>,
     mut pieces: Query<(&Piece, &mut Transform, &mut Visibility), Without<Silhouette>>,
     mut anneau: Single<(&mut Transform, &mut Visibility), (With<Anneau>, Without<Silhouette>, Without<Nom>, Without<Piece>)>,
-    vue: Single<&Projection, With<Camera2d>>, survol: Res<Survol>,
+    vue: Single<&Projection, With<Camera2d>>, survol: Res<Survol>, poids: Res<poids::Poids>,
 ) {
+    let fraction = poids.fraction(&temps);
     let zoom = if let Projection::Orthographic(o) = *vue { o.scale } else { 1.0 };
     let mut la = false;
     for (s, mut t, mut v, enfants) in &mut gens {
@@ -104,7 +105,8 @@ pub fn dessiner(
         let (cap, ou, dedans) = match corps { Some(c) => (c.cap, (c.x, c.y), c.dedans.is_some()), None => p.b.depouilles.iter().find(|d| d.qui == s.qui).map_or(((0, 0), (0, 0), false), |d| (d.cap, (d.x, d.y), false)) };
         let dedans = dedans || p.b.cache(ou);
         let couche = corps.is_none_or(|c| c.sante.jambes_perdues() == 2 || matches!(c.fait, Fait::Dort | Fait::SeRemet) && c.elan().is_none() && s.avant == s.apres && p.b.plan.dans((c.x / CASE, c.y / CASE)).is_some()) || p.b.a_terre(s.qui);
-        let ici = s.avant.lerp(s.apres, temps.overstep_fraction());
+        let k = poids.de(s.qui);
+        let ici = s.avant.lerp(s.apres, temps.overstep_fraction()) + k.ecart * METRE;
         let porte = p.b.porteur(s.qui).is_some();
         t.translation = ici.extend(if porte { 10.5 } else if couche { 9.0 } else { 10.0 });
         if cap != (0, 0) { t.rotation = t.rotation.slerp(Quat::from_rotation_z((-cap.1 as f32).atan2(cap.0 as f32) - std::f32::consts::FRAC_PI_2), 0.2); }
@@ -120,11 +122,12 @@ pub fn dessiner(
         for e in enfants.iter() {
             if let Ok((piece, mut m, mut mv)) = pieces.get_mut(e) {
                 let vu = match piece {
-                    Piece::Tete => { m.translation.y = if couche { 0.36 * METRE } else { 0.6 }; true }
+                    // La tête part en avant avec le coup qu'on donne, en arrière avec celui qu'on prend ; puis on s'allonge.
+                    Piece::Tete => { m.translation.y = if couche { 0.6 + (0.36 * METRE - 0.6) * k.chute } else { 0.6 + k.penche * 0.16 * METRE }; true }
                     // Les cheveux tombent sur la nuque, la balafre barre le front.
-                    Piece::Coiffe => { let base = if couche { 0.36 * METRE } else { 0.6 }; m.translation.y = base + if m.scale.x > 0.5 && m.scale.y < 1.0 { -0.06 * METRE } else { 0.05 * METRE }; true }
-                    Piece::Casque => { m.translation.y = if couche { 0.38 * METRE } else { 0.2 }; true }
-                    Piece::Jambes | Piece::Jambieres => couche,
+                    Piece::Coiffe => { let base = if couche { 0.6 + (0.36 * METRE - 0.6) * k.chute } else { 0.6 + k.penche * 0.16 * METRE }; m.translation.y = base + if m.scale.x > 0.5 && m.scale.y < 1.0 { -0.06 * METRE } else { 0.05 * METRE }; true }
+                    Piece::Casque => { m.translation.y = if couche { 0.2 + (0.38 * METRE - 0.2) * k.chute } else { 0.2 + k.penche * 0.16 * METRE }; true }
+                    Piece::Jambes | Piece::Jambieres => { let l = if *piece == Piece::Jambes { 1.0 } else { 0.62 }; m.scale.y = l * (0.25 + 0.75 * k.chute); m.translation.y = (if *piece == Piece::Jambes { -0.5 } else { -0.62 }) * METRE * k.chute; couche }
                     Piece::Seau => !couche && p.b.au_seau(s.qui),
                     Piece::Douleur => corps.is_some_and(|c| c.touche > 0 && p.b.tic - c.touche < 4),
                     Piece::Arc | Piece::Crosse => corps.is_some_and(|c| {
@@ -153,7 +156,7 @@ pub fn dessiner(
                         let outil = p.b.outil(c).filter(|_| s.avant == s.apres);
                         let geste = outil.and_then(|_| { let t = (p.b.tic + s.qui as u64 * 7) % 32; (t < 10).then_some(t as f32 / 10.0) });
                         // De droite à gauche, le temps d'un élan.
-                        let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - temps.overstep_fraction()).clamp(0.0, ELAN as f32) / ELAN as f32).or(geste);
+                        let fin = c.elan().map(|t| 1.0 - (t.saturating_sub(p.b.tic) as f32 - fraction).clamp(0.0, ELAN as f32) / ELAN as f32).or(k.bras).or(geste);
                         let arme = if let Some(o) = outil { o } else if c.degaine || s.qui == p.b.moi || p.b.bande.contains(&s.qui) { c.arme } else { Arme::Poings };
                         let (l, h) = match arme { Arme::Poings => (0.0, 0.0), Arme::Gourdin => (0.13, 0.65), Arme::Couteau => (0.08, 0.38), Arme::Marteau => (0.20, 0.55), Arme::Fourche => (0.09, 1.25), Arme::Epee => (0.10, 0.95) };
                         let angle = fin.map_or(-0.5, |f| -1.3 + 2.4 * f * f);
