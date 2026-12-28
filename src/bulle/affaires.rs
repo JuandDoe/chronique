@@ -73,6 +73,7 @@ impl Bulle {
             }
             (Demande::Paquet, _) => {
                 let n = self.w.livrer_un_paquet(moi, m.de, q, self.lieu, m.somme);
+                self.rendre_service(1);
                 format!("« Enfin. » {} vérifie la ficelle. {}", self.w.personnes[q].prenom, if n >= m.somme { format!("{}, comme convenu.", majuscule(&pieces(n))) } else { format!("« Il me reste {}. Je n'ai pas mieux. »", pieces(n)) })
             }
             _ => {

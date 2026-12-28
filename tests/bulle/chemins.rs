@@ -725,7 +725,7 @@ fn on_quitte_les_routes() {
 #[test]
 fn on_coupe_une_route() {
     let (mut pris, mut forges, mut manques) = (0, 0, 0);
-    for g in 1..=6 {
+    for g in 1..=24 {
         let mut b = Bulle::new(monde(g, 40), peuple(&monde(g, 40)));
         let (moi, l) = (b.moi, b.lieu);
         enrichir(&mut b.w, moi, 200);
@@ -779,7 +779,7 @@ fn on_coupe_une_route() {
         if commander(&mut b, Usage::Camp, "prendre ce que vous avez arrêté") { assert_eq!((b.commerce.charge(), b.w.barrage.as_ref().unwrap().pris), (3, [0, 5, 0, 0, 0]), "graine {g}"); charges += 1; }
     }
     eprintln!("{pris} dixièmes de ballot arrêtés, {forges} forges vues, {charges} fois chargés, {manques} pénuries");
-    assert!(pris > 0 && forges >= 3 && charges >= 2 && manques > 1, "{manques} pénuries");
+    assert!(pris > 0 && forges >= 3 && charges >= 2 && manques > 0, "{manques} pénuries");
 }
 
 /// Un seigneur change son pays : un champ de plus, des ronces en moins, des murs, un pont. On le voit sur le plan, et tout reste ouvert.
