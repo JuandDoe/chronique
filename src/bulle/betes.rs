@@ -218,7 +218,7 @@ impl Bulle {
         self.apprendre_a_se_battre(j);
         if !self.alea.pct(chance.clamp(20, 90)) {
             let (x, y) = self.ou(j);
-            self.coups.push(Coup { tic: self.tic, x, y, sur: self.corps[j].qui, degats: 0, sanglant: false });
+            self.coups.push(Coup { tic: self.tic, x, y, sur: self.corps[j].qui, degats: 0, sanglant: false, par: None });
             return;
         }
         let m = self.membre_au_hasard();
@@ -288,7 +288,7 @@ impl Bulle {
     /// n dégâts, d'où qu'ils viennent.
     pub(super) fn atteindre_une_bete(&mut self, p: Pid, k: usize, n: i32) {
         let b = &mut self.betes[k];
-        self.coups.push(Coup { tic: self.tic, x: b.x, y: b.y, sur: usize::MAX, degats: n, sanglant: n > 0 });
+        self.coups.push(Coup { tic: self.tic, x: b.x, y: b.y, sur: usize::MAX, degats: n, sanglant: n > 0, par: None });
         if n == 0 { return; }
         (b.vie, b.touche) = (b.vie - n, self.tic);
         let cerf = b.espece == Espece::Cerf;

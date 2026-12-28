@@ -198,7 +198,7 @@ pub fn debout(t: &Transform) -> (Vec3, f32) {
 }
 
 pub fn animer(
-    p: Res<Partie>, temps: Res<Time>, a: Res<Atelier>, mut pantins: Query<(&mut Pantin, &mut Transform, &mut Visibility, &Children), (Without<Membre>, Without<Piece>)>,
+    p: Res<Partie>, poids: Res<crate::poids::Poids>, temps: Res<Time>, a: Res<Atelier>, mut pantins: Query<(&mut Pantin, &mut Transform, &mut Visibility, &Children), (Without<Membre>, Without<Piece>)>,
     silhouettes: Query<(&Transform, &Visibility, Option<&Silhouette>, &Children, Has<Mule>), (Without<Pantin>, Without<Membre>)>, pieces: Query<(&Piece, &Transform, &Visibility), (Without<Pantin>, Without<Membre>)>,
     plaies: Query<&Visibility, (Or<(With<betes::Plaie>, With<animaux::Meurtri>)>, Without<Pantin>, Without<Membre>)>,
     mut membres: Query<(&Membre, &mut Transform, &mut Visibility, &mut MeshMaterial3d<Matiere>), (Without<Pantin>, Without<Piece>)>,
@@ -245,9 +245,11 @@ pub fn animer(
         let lit = case.and_then(|c| p.b.plan.dans(c).and_then(|b| p.b.plan.batiments[b].piece.as_ref()).map(|b| b.lits.contains(&c))).unwrap_or(false);
         let nage = p.b.dans_l_eau(qui);
         let (epaule, titube) = (p.b.porteur(qui).is_some(), p.b.titube(qui) && !couche);
-        let haut = if nage { -1.70 } else if epaule { 1.25 } else if couche { if lit { 0.75 } else { 0.28 } } else if a_cheval { 0.85 } else { souffle };
-        *t = Transform::from_translation(ou + Vec3::Y * haut).with_scale(Vec3::splat(taille)).with_rotation(Quat::from_rotation_y(tour) * if couche && !nage { Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2) } else if titube { Quat::from_rotation_x(-0.30) } else { Quat::IDENTITY });
-        if couche && !nage { t.translation += Quat::from_rotation_y(tour) * Vec3::Z * 0.9 * taille; }
+        // On tombe en quelques images, pas en glissant.
+        let chute = (poids.de(qui).chute * 5.0).round() / 5.0;
+        let haut = if nage { -1.70 } else if epaule { 1.25 } else if couche { if lit { 0.75 } else { 0.28 * chute } } else if a_cheval { 0.85 } else { souffle };
+        *t = Transform::from_translation(ou + Vec3::Y * haut).with_scale(Vec3::splat(taille)).with_rotation(Quat::from_rotation_y(tour) * if couche && !nage { Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2 * chute) } else if titube { Quat::from_rotation_x(-0.30) } else { Quat::from_rotation_x((poids.de(qui).penche * 8.0).round() / 8.0 * 0.40) });
+        if couche && !nage { t.translation += Quat::from_rotation_y(tour) * Vec3::Z * 0.9 * taille * chute; }
         // L'arme et le geste : le rendu simple sait déjà où en est le coup.
         let geste = morceau(Piece::Arme).map(|t| t.rotation.to_euler(EulerRot::ZYX).0);
         let arme = geste.and(corps).map_or(Arme::Poings, |c| p.b.outil(c).filter(|_| allure < 0.15).unwrap_or(c.arme)) as usize + morceau(Piece::Garde).is_some() as usize;

@@ -281,7 +281,7 @@ impl Bulle {
     fn toucher_la_bete(&mut self, k: usize, par: Option<Pid>, n: i32) {
         let b = &mut self.troupeau[k];
         (b.vie, b.touche) = (b.vie - n, self.tic);
-        self.coups.push(Coup { tic: self.tic, x: b.x, y: b.y, sur: usize::MAX, degats: n, sanglant: true });
+        self.coups.push(Coup { tic: self.tic, x: b.x, y: b.y, sur: usize::MAX, degats: n, sanglant: true, par: None });
         if b.vie <= 0 { self.abattues.push((b.animal, par)); }
     }
 
