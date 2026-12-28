@@ -387,6 +387,12 @@ On s'y perd. Dans les bois plus que sur la lande, la nuit et dans le brouillard 
 
 Un coin de pays sur quatre cache quelque chose : une source, une grotte, des pierres debout, un chêne, une charrette couchée. Le premier à le voir lui donne un nom, et ce nom reste. D'autres sont passés là, et n'en sont pas revenus. Tu peux ramener ce qu'il en reste à ceux qui attendent, ou prendre la bourse. Au village, demande des nouvelles des absents : on te dira de quel côté ils sont partis.
 
+## Un village au travail
+
+Tu arrives en avril, quand les routes sont sèches. De jour, il y a du monde dehors : on tire de l'eau, on fend du bois devant sa porte, les enfants jouent sur la place, les vieux regardent passer. Un matin sur trois, chacun apporte au marché ce qu'il a de trop, et presque tout le village y est. La pluie, le gel ou la peste vident les rues.
+
+Pense à qui te voit : une bagarre trouve du monde pour y répondre, et ce qui se fait en plein marché a des témoins. La nuit et le mauvais temps, eux, ne regardent personne.
+
 ## Un pays qui change
 
 Le pays où tu reviens n'est pas celui que tu as quitté. Un village qui a trop de bouches abat ses arbres et laboure ; un autre, vidé par la peste, laisse un champ aux ronces. Un marché s'ouvre, et le village devient un bourg, avec des maisons de plus. Là où des voiles ou une armée sont passées, on monte des murs, un pan par an. Quand tu n'es pas venu quelque part depuis deux ans, le journal te dit ce qui n'est plus pareil, et ta carte (`M`) entoure de gris les murs que tu as vus.

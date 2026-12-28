@@ -99,10 +99,12 @@ fn une_prime_se_partage_et_se_perd() {
         // Rien que des gens honnêtes : personne ne vient troubler l'essai, et les bois sont vides.
         b.w.bandes.clear();
         for p in &mut b.w.personnes { p.traits.honneur = 90; p.traits.courage = 70; }
+        // On demande à qui peut partir : ni vieillards, ni parents, ni nobles.
+        let libre = |b: &Bulle, q: Pid| (18..60).contains(&b.w.age(q)) && b.w.personnes[q].maison.is_none() && !b.w.personnes[q].enfants.iter().any(|&e| b.w.vivant(e) && b.w.age(e) < 14);
         let or = b.w.personnes[moi].or;
         for t in 0..JOUR / 4 {
             if !b.bande.is_empty() || !cours(&b) { break; }
-            if t % 600 == 0 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && b.w.adulte(k.qui)).map(|k| k.qui).nth((t / 600 % 9) as usize) { b.ordonner(Ordre::Engager(q)); } }
+            if t % 600 == 0 { if let Some(q) = b.corps.iter().filter(|k| k.dedans.is_none() && k.qui != moi && libre(&b, k.qui)).map(|k| k.qui).nth((t / 600 % 5) as usize) { b.ordonner(Ordre::Engager(q)); } }
             b.tic();
         }
         let Some(&q) = b.bande.first().filter(|_| cours(&b)) else { return [1, 0, 0, 0, 0] };

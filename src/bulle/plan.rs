@@ -56,7 +56,7 @@ pub struct Zone { pub x: i32, pub y: i32, pub l: i32, pub h: i32 }
 
 impl Zone {
     fn de(b: &Bati) -> Zone { let (x, y, l, h) = b.zone; Zone { x, y, l, h } }
-    pub(super) fn cases(self) -> impl Iterator<Item = Case> { (self.y..self.y + self.h).flat_map(move |y| (self.x..self.x + self.l).map(move |x| (x, y))) }
+    pub fn cases(self) -> impl Iterator<Item = Case> { (self.y..self.y + self.h).flat_map(move |y| (self.x..self.x + self.l).map(move |x| (x, y))) }
     fn large(self, n: i32) -> Zone { Zone { x: self.x - n, y: self.y - n, l: self.l + 2 * n, h: self.h + 2 * n } }
     pub fn contient(self, (x, y): Case) -> bool { (self.x..self.x + self.l).contains(&x) && (self.y..self.y + self.h).contains(&y) }
 }

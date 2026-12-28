@@ -78,6 +78,8 @@ fn on_boite_on_rampe_on_guerit() {
         if t % 100 == 0 { querelleur(&mut b, &mut cible); }
         for k in &b.w.captifs { captifs.insert(k.qui, t); }
         let (avant, quand, scene): (Vec<Corps>, _, _) = (b.corps.clone(), b.tic, b.scene);
+        // Sans jambes, un cheval les porte encore.
+        let en_selle: Vec<Pid> = avant.iter().map(|c| c.qui).filter(|&q| b.a_cheval(q)).collect();
         b.tic();
         // Pendant qu'on nous emmène ou qu'on nous veille, des heures passent d'un coup.
         if b.tic != quand + 1 || b.scene != scene || b.captif.is_some() { continue; }
@@ -92,9 +94,7 @@ fn on_boite_on_rampe_on_guerit() {
             // Sur le dos d'un autre, on va où il va.
             if b.porteur(c.qui).is_some() || c.sante.sonne != 0 && pas > 0.0 && b.corps.iter().any(|x| (x.x, x.y) == (d.x, d.y) && x.qui != c.qui) { continue; }
             if sonne { assert!(pas == 0.0, "{} marche sans connaissance", b.w.nom(c.qui)); }
-            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0, "graine {g}, tic {t} : {} va de {:?} à {:?} (pas {pas}), {:?} puis {:?}, {:?}", b.w.nom(c.qui), (c.x, c.y), (d.x, d.y), c.sante, d.sante, d.fait); boite |= pas > 0.0; }
-                // Il rampe, et s'écarte d'un pas quand on se bat autour.
-                2 => { assert!(pas <= 7.0); rampe |= pas > 0.0; } _ => {} }
+            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0, "graine {g}, tic {t} : {} va de {:?} à {:?} (pas {pas}), {:?} puis {:?}, {:?}", b.w.nom(c.qui), (c.x, c.y), (d.x, d.y), c.sante, d.sante, d.fait); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0 || en_selle.contains(&c.qui), "graine {g}, tic {t} : {} rampe de {pas}", b.w.nom(c.qui)); rampe |= pas > 0.0 && pas <= 5.0; } _ => {} }
             releve |= sonne && d.sante.sonne == 0;
             panse |= c.sante.saigne > 1 && d.sante.saigne == 0;
             for m in MEMBRES { assert!(d.sante.vie(m) <= m.plein() && d.sante.vie(m) >= -m.plein()); }
@@ -812,9 +812,9 @@ fn on_crie_aux_siens() {
         for _ in 0..3000 { b.tic(); if carre(ici(&b), porte) <= 4 { break; } }
         if !crier(&mut b, None, "tenir") { eprintln!("graine {g} : personne n'écoute"); return n; }
         let Some(&(poste, true)) = b.fanions().first() else { panic!("graine {g} : pas de fanion") };
-        // Le temps que le plus lent arrive.
-        for _ in 0..800 { b.tic(); }
         let loin = |b: &Bulle, q: Pid| b.corps_de(q).map_or(0, |c| carre((c.x / CASE, c.y / CASE), poste));
+        // Ils viennent parfois de l'autre bout du village.
+        for t in 0..2000 { b.tic(); if t > 400 && amis.iter().all(|&q| loin(&b, q) <= 25) { break; } }
         if b.menace().is_none() { for q in amis { assert!(loin(&b, q) <= 25, "graine {g} : à {} du poste", loin(&b, q)); } n[0] = 1; }
         // On s'éloigne se battre : ils ne suivent pas.
         // Le plus proche de ceux qui sont dehors, et qui n'est le parent de personne ici.

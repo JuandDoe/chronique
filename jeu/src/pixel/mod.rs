@@ -3,6 +3,7 @@
 //! Le rendu simple continue de tourner sans être vu (sa caméra regarde ailleurs) : il reste la référence, et ce rendu-ci lit ses silhouettes.
 //! Le style est fixé dans `jeu/CHARTE_GRAPHIQUE.md`, à lire avant d'y toucher.
 
+mod cour;
 mod decor;
 mod effets;
 mod gens;
@@ -73,7 +74,7 @@ impl Plugin for Pixel {
             .init_resource::<Feux>()
             .insert_resource(Relief { biais: PENTE.cos() / PENTE.sin(), toit: decor::viser })
             .add_systems(Lever, (dresser, effets::preparer, gens::ranger).after(super::preparer))
-            .add_systems(Update, (planter, gens::dresser, gens::lacher, gens::animer, ((effets::accompagner, effets::doubler).chain(), effets::placer, decouvrir, effets::marquer, eclairer, fumer, cercler).chain(),
+            .add_systems(Update, (planter, (cour::elever, cour::picorer).chain(), gens::dresser, gens::lacher, gens::animer, ((effets::accompagner, effets::doubler).chain(), effets::placer, decouvrir, effets::marquer, eclairer, fumer, cercler).chain(),
                 cadrer, etiqueter).chain().after(super::camera).after(super::eclairer).before(super::photographier).run_if(resource_exists::<Partie>));
     }
 }
@@ -136,6 +137,16 @@ fn planter(mut c: Commands, p: Res<Partie>, f: Res<Formes>, a: Res<Atelier>, mut
     let (g, torches) = decor::garnir(plan, !desert && p.b.route.is_none());
     if !g.vide() { c.spawn((Pousse, Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.solide.clone()))); }
     if p.b.foire_ouverte() { c.spawn((Pousse, Mesh3d(mailles.add(passages::foire(plan).maille())), MeshMaterial3d(a.solide.clone()))); }
+    if !desert && p.b.route.is_none() {
+        let g = cour::garnir(plan, neige);
+        if !g.vide() { c.spawn((Pousse, Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.solide.clone()))); }
+        let etals = basse_cour::etals(&p.b);
+        if !etals.is_empty() {
+            let mut g = Glaise::default();
+            for (n, e) in etals { passages::etal(&mut g, n, e); }
+            c.spawn((Pousse, basse_cour::Marche, Mesh3d(mailles.add(g.maille())), MeshMaterial3d(a.solide.clone()), Visibility::Hidden));
+        }
+    }
     let mut lampe = |ou: Vec3, force: f32, piece: Option<usize>| { c.spawn((Clarte { force, piece }, PointLight { color: Color::srgb(1.0, 0.72, 0.42), range: 13.0, radius: 0.1, intensity: 0.0, shadow_maps_enabled: false, ..default() }, Transform::from_translation(ou),
         Visibility::Hidden)); };
     for &t in &torches { lampe(t + Vec3::Y * 0.3, 1.5, None); }

@@ -6,7 +6,7 @@
 //! `-- verifier` échoue si une façon de vivre sort de ses `BORNES`, ou si aucun robot n'a donné un ordre qui existe. Mêmes graines, mêmes chiffres :
 //! rien ne bouge tant qu'aucune règle ne change. La vérification automatique de GitHub le lance à chaque envoi.
 
-use chronique::{bulle::{combat::{Arme, Membre}, plan::*, *}, modele::*, sim};
+use chronique::{bulle::{combat::{Arme, Membre}, partie::Depart, plan::*, *}, modele::*};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -28,6 +28,7 @@ fn bornes(v: Vie) -> Bornes {
     match v {
         Vie::Paysan => Bornes { morts: (0, 10), a_terre: (0, 15), premier_jour: 5, affames: 5, paliers: None },
         Vie::Curieux => Bornes { morts: (35, 75), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
+        // Dans un village où il y a du monde dehors, celui qui frappe trouve à qui parler.
         Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 85), premier_jour: 15, affames: 15, paliers: None },
         Vie::Marcheur => Bornes { morts: (8, 45), a_terre: (25, 85), premier_jour: 30, affames: 10, paliers: None },
         Vie::Voleur => Bornes { morts: (40, 85), a_terre: (75, 100), premier_jour: 85, affames: 10, paliers: None },
@@ -328,8 +329,8 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De) -> Option<Ordre> {
 }
 
 fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
-    let mut w = sim::creer(Config { graine, annees: 200, population: 500 });
-    w.avancer(12 * (20 + graine as i32 % 5 * 15));
+    // Au même mois que le joueur.
+    let mut w = Depart::monde(graine, 20 + graine as i32 % 5 * 15);
     let villages: Vec<Lid> = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).collect();
     let mut ici = villages[graine as usize % villages.len()];
     // Les guerres sont rares : le capitaine commence devant la porte d'une maison qui se bat, sinon il n'en verrait pas une.

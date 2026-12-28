@@ -31,7 +31,8 @@ impl Bulle {
     pub(super) fn toits(&self) -> Vec<usize> { (0..self.plan.batiments.len()).filter(|&i| self.plan.batiments[i].usage == Usage::Logis).collect() }
     /// Un seau dans chaque main ?
     pub fn au_seau(&self, p: Pid) -> bool {
-        !self.brasiers.is_empty() && if p == self.moi || self.bande.contains(&p) { self.seaux.is_some() && !self.a_terre(p) } else { self.corps_de(p).is_some_and(|c| c.fait == Fait::Seaux) }
+        if self.brasiers.is_empty() { return self.corps_de(p).is_some_and(|c| c.fait == Fait::Puise && c.dedans.is_none()); }
+        if p == self.moi || self.bande.contains(&p) { self.seaux.is_some() && !self.a_terre(p) } else { self.corps_de(p).is_some_and(|c| matches!(c.fait, Fait::Seaux | Fait::Puise)) }
     }
     /// Assez près d'un toit en flammes pour ne plus sentir l'hiver.
     pub(super) fn pres_du_feu(&self, i: usize) -> bool { self.brasiers.iter().any(|f| f.force > ETINCELLE && carre(self.case(i), self.plan.batiments[f.toit].porte) <= 100) }

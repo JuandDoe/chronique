@@ -241,7 +241,7 @@ impl Bulle {
     /// À plusieurs contre un, on ne reste pas tous du même côté.
     pub(super) fn contourner(&mut self, i: usize, j: usize) {
         let (p, q) = (self.corps[i].qui, self.corps[j].qui);
-        if p == self.moi || self.en_ligne(p).is_some() || self.w.personnes[p].traits.armes <= 30 || self.cote(i, j) != Cote::Face { return; }
+        if p == self.moi || self.en_ligne(p).is_some() || self.corps[i].sante.jambes_perdues() == 2 || self.w.personnes[p].traits.armes <= 30 || self.cote(i, j) != Cote::Face { return; }
         let Some(k) = (0..self.corps.len()).find(|&k| k != i && self.corps[k].combat.contre == Some(q) && self.ecart(k, self.ou(j)) < 300) else { return };
         let ((x, y), (u, v), (s, t)) = (self.ou(i), self.ou(j), self.ou(k));
         let (dx, dy) = (x - u, y - v);
