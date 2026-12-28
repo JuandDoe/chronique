@@ -29,11 +29,11 @@ impl Monde {
             }
         }
         for p in self.vivants.clone() {
-            let chevalier = self.personnes[p].maison.is_some() || self.personnes[p].metier == Metier::Chevalier || self.personnes[p].or >= 50;
+            let chevalier = self.personnes[p].maison.is_some() || self.personnes[p].metier == Metier::Chevalier || self.personnes[p].or() >= 50;
             let espece = if chevalier && self.alea.pct(65) { Betail::Cheval } else { Betail::Chien };
             let chance = if espece == Betail::Cheval { 110 } else if chevalier || self.personnes[p].jet != Jet::Rien { 50 } else { 16 };
             if !self.alea.sur10k(chance) || !self.disponible(p) || self.age(p) > 65 || self.bete_de(p, espece).is_some() { continue; }
-            let bourse = match self.personnes[p].maison { Some(m) if self.personnes[p].or < espece.prix() + 5 && self.maisons[m].or > 4 * CHEVAL => Bourse::Maison(m), _ => Bourse::Personne(p) };
+            let bourse = match self.personnes[p].maison { Some(m) if self.personnes[p].or() < espece.prix() + 5 && self.maisons[m].or() > 4 * CHEVAL => Bourse::Maison(m), _ => Bourse::Personne(p) };
             if self.solde(bourse) < espece.prix() + 2 { continue; }
             self.payer(bourse, Bourse::Lieu(self.personnes[p].lieu), espece.prix());
             self.adopter(p, espece);

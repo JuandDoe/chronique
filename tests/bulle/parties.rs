@@ -158,10 +158,10 @@ fn on_reprend_la_vie_d_un_autre() {
     ensemble(vus.into_values(), |(g, age, s)| {
             let jouer = || {
                 let w = monde(g, age);
-                let (nom, du, or, mine) = (w.nom(s.qui), w.dettes_de(s.qui).iter().map(|d| d.du).sum::<i64>(), w.personnes[s.qui].or, w.captif(s.qui).is_some());
+                let (nom, du, or, mine) = (w.nom(s.qui), w.dettes_de(s.qui).iter().map(|d| d.du).sum::<i64>(), w.personnes[s.qui].or(), w.captif(s.qui).is_some());
                 let mut b = Bulle::dans_la_peau(w, s.qui);
                 assert!(b.moi == s.qui && b.w.joue(s.qui) && b.w.nom(s.qui) == nom && b.corps_de(s.qui).is_some(), "graine {g}, {:?}", s.destin);
-                assert_eq!((b.w.dettes_de(s.qui).iter().map(|d| d.du).sum::<i64>(), b.w.personnes[s.qui].or), (du, or), "{:?}", s.destin);
+                assert_eq!((b.w.dettes_de(s.qui).iter().map(|d| d.du).sum::<i64>(), b.w.personnes[s.qui].or()), (du, or), "{:?}", s.destin);
                 assert_eq!(mine, b.captif.is_some(), "graine {g}, {:?}", s.destin);
                 assert_eq!(b.corps.iter().filter(|c| c.qui == s.qui).count(), 1);
                 assert!(b.journal.iter().any(|x| x.1.contains(&nom)) && !b.journal.iter().any(|x| x.1.contains('{')));
@@ -306,12 +306,12 @@ fn on_se_sert_des_ecrans() {
     while b.heure().0 != 9 { b.tic(); }
     assert!(commander(&mut b, Usage::Atelier, "s'achète et se vend"));
     let rayon = |b: &Bulle| b.etal().unwrap().into_iter().find(|r| r.quoi == Denree::Sel).unwrap();
-    let (r, avant) = (rayon(&b), b.w.personnes[moi].or);
+    let (r, avant) = (rayon(&b), b.w.personnes[moi].or());
     b.ordonner(Ordre::Troquer(Denree::Sel, true));
-    assert!(b.w.personnes[moi].or == avant - r.achat && rayon(&b).mien == 1);
-    let (r, avant) = (rayon(&b), b.w.personnes[moi].or);
+    assert!(b.w.personnes[moi].or() == avant - r.achat && rayon(&b).mien == 1);
+    let (r, avant) = (rayon(&b), b.w.personnes[moi].or());
     b.ordonner(Ordre::Troquer(Denree::Sel, false));
-    assert!(b.w.personnes[moi].or == avant + r.vente && rayon(&b).mien == 0 && b.w.or_total() == b.w.or_initial + b.w.or_frappe);
+    assert!(b.w.personnes[moi].or() == avant + r.vente && rayon(&b).mien == 0 && b.w.or_total() == b.w.or_initial + b.w.or_frappe);
 }
 
 /// De retour au village, on apprend d'abord ce qui y est né de nos actes, et de quel acte.

@@ -27,7 +27,7 @@ impl Monde {
     pub(super) fn tirer(&mut self, v: &[Pid]) -> Option<Pid> { if v.is_empty() { None } else { Some(*self.alea.choix(v)) } }
 
     /// Ce que le village l promet pour une route libre.
-    pub(crate) fn prix_d_une_prime(&self, l: Lid) -> i64 { (self.lieux[l].or / 8).clamp(PRIME.0, PRIME.1) }
+    pub(crate) fn prix_d_une_prime(&self, l: Lid) -> i64 { (self.lieux[l].or() / 8).clamp(PRIME.0, PRIME.1) }
     /// Qui chasse une bande trouve ce qu'elle avait enterré.
     pub(crate) fn vider_la_cachette(&mut self, a: Pid, gens: &[Pid]) -> i64 {
         gens.iter().map(|&g| { let n = self.solde(Bourse::Cache(g)); self.payer(Bourse::Cache(g), Bourse::Personne(a), n) }).sum()
@@ -106,7 +106,7 @@ impl Monde {
         let (p, l) = (t.qui, self.personnes[t.qui].lieu);
         if self.masque_de(p).is_some() || self.asile_de(p).is_some() { return; }
         let dans_les_bois = self.bande_de(p).is_some();
-        if !dans_les_bois && self.personnes[p].or >= t.somme + 3 && self.alea.pct(12) {
+        if !dans_les_bois && self.personnes[p].or() >= t.somme + 3 && self.alea.pct(12) {
             self.payer(Bourse::Personne(p), Bourse::Maison(t.par), t.somme);
             return self.solder_sa_tete(p, l);
         }
@@ -178,12 +178,12 @@ impl Monde {
             let mut proches: Vec<Pid> = self.parente(p).into_iter().filter(|&q| self.proche(p, q) >= 2 && self.disponible(q)).collect();
             proches.extend(self.ami_de(p, |q| self.disponible(q)));
             let bourse = match self.personnes[p].maison {
-                Some(m) if self.maisons[m].or >= k.somme => self.decideur(m).filter(|&d| d != p).map(|d| (d, Bourse::Maison(m))),
+                Some(m) if self.maisons[m].or() >= k.somme => self.decideur(m).filter(|&d| d != p).map(|d| (d, Bourse::Maison(m))),
                 _ => proches
                     .iter()
                     .copied()
-                    .filter(|&q| self.personnes[q].or >= k.somme && self.opinion(q, p) > 0)
-                    .max_by_key(|&q| (self.personnes[q].or, q))
+                    .filter(|&q| self.personnes[q].or() >= k.somme && self.opinion(q, p) > 0)
+                    .max_by_key(|&q| (self.personnes[q].or(), q))
                     .map(|q| (q, Bourse::Personne(q))),
             };
             if let Some((q, b)) = bourse.filter(|_| self.alea.pct(22)) {
@@ -237,7 +237,7 @@ impl Monde {
         let vers = *self.alea.choix(&voisins);
         if let Some((evt, n)) = self.bande_sur(l, vers).map(|b| (b.evt, b.gens.len())) { if n < BANDE { self.rejoindre(p, evt); } return; }
         self.prendre_le_maquis(p, l, vers);
-        let or = self.personnes[p].or;
+        let or = self.personnes[p].or();
         self.payer(Bourse::Personne(p), Bourse::Cache(p), or / 2);
         self.bandes.push(Bande { gens: vec![p], entre: (l.min(vers), l.max(vers)), evt: self.evts.len() - 1, depuis: self.date });
     }
@@ -260,7 +260,7 @@ impl Monde {
                         self.disponible(p)
                             && self.age(p) < 45
                             && q.maison.is_none()
-                            && q.or < 6
+                            && q.or() < 6
                             && q.traits.honneur < 42
                             && q.traits.courage > 48
                             && !matches!(q.metier, Metier::Pretre | Metier::Chevalier)
@@ -275,11 +275,11 @@ impl Monde {
                 if x != y { if self.opinion(x, y) >= 0 && self.alea.pct(60) { self.fraterniser(x, y); } else { let pour = self.alea.pct(50); let e = self.trancher_dispute(chef, x, y, ici, pour); self.retenir(y, x, -20, e, "une dispute autour du feu".into()); } }
             }
             if self.alea.pct(16) { self.guetter_la_route(evt, ici); }
-            else if self.date - depuis > 5 && self.lieux[ici].or >= PRIME.0 && self.alea.pct(9) { self.payer_une_prime(evt, ici, if ici == a { b } else { a }); }
+            else if self.date - depuis > 5 && self.lieux[ici].or() >= PRIME.0 && self.alea.pct(9) { self.payer_une_prime(evt, ici, if ici == a { b } else { a }); }
             else if self.date - depuis > 30 && self.alea.pct(5) {
                 let t = self.dire("bande_dissoute", Scene { a: Some(chef), l: Some(ici), ..Default::default() });
                 self.evt(Genre::Reconciliation, ici, 14, format!("La bande {} se disperse", dp(chef)), t, &[(Role::Acteur, chef)], &[evt]);
-                for &p in &gens { let n = self.personnes[p].cache; self.payer(Bourse::Cache(p), Bourse::Personne(p), n); }
+                for &p in &gens { let n = self.personnes[p].cache(); self.payer(Bourse::Cache(p), Bourse::Personne(p), n); }
                 self.bandes.retain(|b| b.evt != evt);
             }
         }
@@ -288,7 +288,7 @@ impl Monde {
     /// Un voyageur, une bourse, et plusieurs bâtons.
     fn guetter_la_route(&mut self, evt: Eid, l: Lid) {
         let Some(gens) = self.bandes.iter().find(|b| b.evt == evt).map(|b| b.gens.iter().copied().filter(|&p| self.vivant(p) && self.captif(p).is_none()).collect::<Vec<_>>()).filter(|v| !v.is_empty()) else { return };
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 65 && self.rang(p) < 3 && (self.personnes[p].or > 3 || self.rang(p) == 2) && gens.iter().all(|&g| self.proche(g, p) < 2)).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 65 && self.rang(p) < 3 && (self.personnes[p].or() > 3 || self.rang(p) == 2) && gens.iter().all(|&g| self.proche(g, p) < 2)).collect();
         // Un cheval se voit de loin, et se revend bien.
         let montes: Vec<Pid> = v.iter().copied().filter(|&p| self.bete_de(p, Betail::Cheval).is_some()).collect();
         let v = if self.alea.pct(35) && !montes.is_empty() { montes } else { v };
@@ -319,7 +319,7 @@ impl Monde {
             return true;
         }
         if derriere { self.completer_rixe(e, "cri_derriere", chef, v); }
-        let or = self.personnes[v].or;
+        let or = self.personnes[v].or();
         let n = self.payer(Bourse::Personne(v), Bourse::Personne(chef), or);
         for &g in &gens[1..] { self.payer(Bourse::Personne(chef), Bourse::Personne(g), n / gens.len() as i64); }
         self.retenir(v, chef, -35, e, "une bourse volée".into());

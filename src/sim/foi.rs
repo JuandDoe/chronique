@@ -155,7 +155,7 @@ impl Monde {
             if !self.vivant(p) || self.personnes[p].lieu != k.vers || !self.disponible(p) { self.pelerins.retain(|x| x.qui != p); continue; }
             if self.date < k.retour { continue; }
             self.pelerins.retain(|x| x.qui != p);
-            let don = (self.personnes[p].or / 4).min(6);
+            let don = (self.personnes[p].or() / 4).min(6);
             self.payer(Bourse::Personne(p), Bourse::Lieu(k.vers), don);
             // Certains ne repartent pas.
             if self.personnes[p].maison.is_none() && self.personnes[p].conjoint.is_none() && self.personnes[p].traits.piete > 72 && self.alea.pct(30) {

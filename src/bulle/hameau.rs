@@ -33,7 +33,7 @@ impl Bulle {
         let h = x.hameau.as_ref().unwrap();
         let s = |n: usize| if n > 1 { "s" } else { "" };
         let (ames, lits) = (self.w.par_lieu[self.lieu].len(), h.lits());
-        let mut mots = format!("{ames} âme{}, {lits} lits. {} de grain, {} en caisse.", s(ames), match x.grenier { 0 => "Pas".into(), 1 => "1 mesure".into(), n => format!("{n} mesures") }, pieces(x.or));
+        let mut mots = format!("{ames} âme{}, {lits} lits. {} de grain, {} en caisse.", s(ames), match x.grenier { 0 => "Pas".into(), 1 => "1 mesure".into(), n => format!("{n} mesures") }, pieces(x.or()));
         for c in &h.chantiers { mots += &format!("\nEn chantier : {}, encore {} heures d'ouvrage.", c.quoi.nom(), c.reste); }
         let v = Edifice::TOUS.into_iter().filter(|&e| e != Edifice::Palissade || h.batis.iter().chain(&h.chantiers).all(|b| b.quoi != e)).map(|e| (format!("bâtir ici {}", e.nom()), e.prix(), Offre::Elever(e))).collect();
         let murs = Travaux::Murer;
@@ -50,7 +50,7 @@ impl Bulle {
                 let Some((a, b)) = self.route else { return };
                 let vers = if a == ici { b } else { a };
                 // La tente devient une cabane.
-                if self.au_camp() { let n = self.w.personnes[moi].cache; self.w.payer(Bourse::Cache(moi), Bourse::Personne(moi), n); self.camp = None; }
+                if self.au_camp() { let n = self.w.personnes[moi].cache(); self.w.payer(Bourse::Cache(moi), Bourse::Personne(moi), n); self.camp = None; }
                 let terrain = self.terrain();
                 let l = self.w.fonder_hameau(moi, ici, vers, terrain);
                 self.w.payer(Bourse::Lieu(ici), Bourse::Lieu(l), CAISSE);
@@ -145,7 +145,7 @@ impl Bulle {
     pub(super) fn toucher_sa_part(&mut self) {
         let Some(l) = self.mon_hameau().filter(|_| self.w.date.rem_euclid(12) == 8) else { return };
         let x = &self.w.lieux[l];
-        let n = self.w.payer(Bourse::Lieu(l), Bourse::Personne(self.moi), (x.or - CAISSE - 2 * x.peuple) / 2);
+        let n = self.w.payer(Bourse::Lieu(l), Bourse::Personne(self.moi), (x.or() - CAISSE - 2 * x.peuple) / 2);
         let t = format!("La moisson {} : {} pour toi.", de(&self.w.lieux[l].nom), if n == 0 { "rien".into() } else { pieces(n) });
         self.noter(t);
     }

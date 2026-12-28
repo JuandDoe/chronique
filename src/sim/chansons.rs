@@ -46,7 +46,7 @@ impl Monde {
             }
         }
         let l = self.personnes[p].lieu;
-        if self.lieux[l].or > 30 { self.payer(Bourse::Lieu(l), Bourse::Personne(p), 1); }
+        if self.lieux[l].or() > 30 { self.payer(Bourse::Lieu(l), Bourse::Personne(p), 1); }
         if self.alea.sur10k(110) && self.trouver_un_client(p, l) { return; }
         if self.alea.sur10k(120) { if let Some((fait, sur)) = self.trouver_un_sujet(l) { let ton = self.ton_de(fait, sur); self.composer(p, sur, fait, ton, None); } }
     }
@@ -71,7 +71,7 @@ impl Monde {
 
     /// Quelqu'un paie : pour sa gloire, ou pour la honte d'un autre.
     fn trouver_un_client(&mut self, p: Pid, l: Lid) -> bool {
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or >= PRIX + 8 && self.personnes[q].traits.ambition.max(self.personnes[q].traits.ruse) > 58).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or() >= PRIX + 8 && self.personnes[q].traits.ambition.max(self.personnes[q].traits.ruse) > 58).collect();
         let Some(q) = self.tirer(&v) else { return false };
         let ennemi = self.personnes[q].souvenirs.iter().filter(|s| self.vivant(s.cible) && self.adulte(s.cible) && !self.joue(s.cible) && self.poids_actuel(s) <= -40).max_by_key(|s| (-self.poids_actuel(s), s.evt)).map(|s| s.cible);
         let (sur, ton) = match ennemi { Some(x) if self.personnes[q].traits.honneur < 55 => (x, Ton::Honte), _ => (q, Ton::Gloire) };

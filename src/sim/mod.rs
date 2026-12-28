@@ -66,6 +66,8 @@ mod voisinage;
 pub use bataille::{Champ, Motif};
 pub use tactique::Plans;
 pub use genese::creer;
+#[cfg(kani)]
+pub(crate) use genese::vide;
 
 use crate::modele::*;
 pub(crate) use guilde::{DELATION, GRILLE, RECEL};

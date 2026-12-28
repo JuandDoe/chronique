@@ -97,7 +97,7 @@ impl Monde {
         let m = self.lieux[l].proprietaire;
         let Some(c) = self.decideur(m).filter(|&c| self.disponible(c) && !self.malade(c)) else { return };
         let k = self.personnes[c].traits;
-        if k.compassion > 58 && self.maisons[m].or > 60 {
+        if k.compassion > 58 && self.maisons[m].or() > 60 {
             if self.personnes[c].evts.iter().rev().take(12).any(|&e| self.evts[e].causes.contains(&f.evt)) { return; }
             let n = self.payer(Bourse::Maison(m), Bourse::Lieu(l), 25);
             let t = self.dire("peste_secours", Scene { a: Some(c), l: Some(l), mots: &[("n", n.to_string())], ..Default::default() });

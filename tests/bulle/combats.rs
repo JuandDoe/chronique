@@ -126,7 +126,7 @@ fn le_passe_revient_en_personne() {
                 b.w.personnes[moi].traits.armes = 95;
     b.w.personnes[moi].manteau = true;
                 // De quoi payer ceux qui voudraient suivre.
-                if b.w.personnes[moi].or < 20 { let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 20); }
+                if b.w.personnes[moi].or() < 20 { let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap(); b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 20); }
                 let c = b.corps_de(moi).unwrap().clone();
                 let voisin = b.corps.iter().find(|k| k.qui != moi && !b.bande.contains(&k.qui) && k.dedans.is_none() && b.w.adulte(k.qui)).map(|k| k.qui);
                 if b.a_terre(moi) || c.en_combat() || c.occupe() {}
@@ -247,8 +247,8 @@ fn une_bande_a_sa_vie() {
                 else if captif(&mut b) || b.a_terre(moi) || b.corps_de(moi).unwrap().en_combat() {}
                 else {
                     b.w.personnes[moi].traits.armes = 80;
-                    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
-                    if b.w.personnes[moi].or < 30 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60); }
+                    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap();
+                    if b.w.personnes[moi].or() < 30 { b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60); }
                     let h = b.heure().0;
                     if let Some(c) = b.comptoir.clone() {
                         if c.titre.contains("aux mains") { vus[3] += 1; }
@@ -354,7 +354,7 @@ fn une_bataille_se_livre() {
 fn on_tire_de_loin() {
     let mut b = Bulle::new(monde(3, 40), peuple(&monde(3, 40)));
     let moi = b.moi;
-    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap();
+    let riche = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap();
     b.w.payer(Bourse::Maison(riche), Bourse::Personne(moi), 60);
     while b.heure().0 != 9 { b.tic(); }
     assert!(commander(&mut b, Usage::Atelier, "acheter : arc") && b.w.personnes[moi].jet == Jet::Arc && b.fleches_de(moi) == 20);
@@ -382,7 +382,7 @@ fn on_tire_de_loin() {
                 } else if b.corps_de(moi).unwrap().en_combat() {}
                 else if b.comptoir.is_some() { b.ordonner(Ordre::Arreter); }
                 else if t % 400 == 0 {
-                    if b.w.personnes[moi].or < 5 { let m = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap(); b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 10); }
+                    if b.w.personnes[moi].or() < 5 { let m = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap(); b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), 10); }
                     let s = match b.route { Some((_, v)) => v, _ => b.plan.sorties[g as usize % b.plan.sorties.len()].0 };
                     if let Some(c) = b.plan.sorties.iter().find(|x| x.0 == s).map(|x| x.1) { b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE)); }
                 }
@@ -454,7 +454,7 @@ fn on_se_bat_dans_les_regles() {
         let moi = b.moi;
         b.w.personnes[moi].traits.armes = if g % 3 == 0 { 95 } else { 60 };
         b.w.personnes[moi].renom = Some(Renom::Brave);
-        let r = b.w.maisons[b.w.trone].or.min(120);
+        let r = b.w.maisons[b.w.trone].or().min(120);
         let trone = b.w.trone;
         b.w.payer(Bourse::Maison(trone), Bourse::Personne(moi), r);
         let mut n = [0i64; 12];
@@ -512,7 +512,7 @@ fn on_se_loue_au_plus_offrant() {
         let libre = |w: &Monde, q: Pid| { let x = &w.personnes[q]; w.adulte(q) && w.age(q) < 55 && x.maison.is_none() && x.traits.courage >= 40 && x.conjoint.is_none() && !w.a_l_ecart(q) && w.compagnie_de(q).is_none() && !x.enfants.iter().any(|&e| w.vivant(e) && w.age(e) < 14) };
         for q in w.vivants.iter().copied().filter(|&q| libre(&w, q)).take(6).collect::<Vec<_>>() { w.placer(q, l); }
         let mut b = Bulle::new(w, l);
-        let (moi, r) = (b.moi, (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or).unwrap());
+        let (moi, r) = (b.moi, (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap());
         b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 150);
         while b.heure().0 != 8 { b.tic(); }
         let (date, e) = (b.w.date, b.w.evts.len() - 1);
@@ -760,7 +760,7 @@ fn ce_qu_on_porte_s_use() {
         w.avancer(4);
         let mut b = Bulle::new(w, l);
         let moi = b.moi;
-        for m in 0..b.w.maisons.len() { let n = 200 - b.w.personnes[moi].or; b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n); }
+        for m in 0..b.w.maisons.len() { let n = 200 - b.w.personnes[moi].or(); b.w.payer(Bourse::Maison(m), Bourse::Personne(moi), n); }
         b.w.lieux[l].matiere.reserves = [200; 5];
         if let Some(c) = b.corps.iter_mut().find(|c| c.qui == moi) { c.arme = Arme::Epee; c.harnois = Harnois::use_(Armure::Mailles, 30); }
         if commander(&mut b, Usage::Forge, "remettre en état") { let (e, fil, _) = etats(&b); n[3] = (e == [100; 4] && fil == 100) as u32; assert!(b.w.lieux[l].matiere.reserves[Denree::Fer as usize] < 200, "graine {g}"); }

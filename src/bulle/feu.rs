@@ -302,7 +302,7 @@ impl Bulle {
                     for &q in &gens { self.w.retenir(q, moi, 32, evt, "un coffre sorti des flammes".into()); }
                     return self.noter("Tu le traînes jusqu'au puits. On te regarde comme si tu l'avais inventé.".into());
                 }
-                let n: i64 = gens.iter().map(|&q| { let or = self.w.personnes[q].or; self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), or) }).sum();
+                let n: i64 = gens.iter().map(|&q| { let or = self.w.personnes[q].or(); self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), or) }).sum();
                 let vu = !self.alea.pct(55 + self.w.savoir(moi, Savoir::Discretion) / 3);
                 let e = self.w.voler(moi, l, "dans une maison en flammes", &gens, vu);
                 self.noter(format!("Tu ressors par-derrière : {}. Tout le monde regardait le toit.", pieces(n)));

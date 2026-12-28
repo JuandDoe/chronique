@@ -85,7 +85,7 @@ impl Monde {
             return self.aller_trouver(chef, Affaire::Voiles, v.evt);
         }
         // Certains villages ont compris qu'un sac d'or coûte moins cher.
-        if self.lieux[l].or >= 35 && self.alea.pct(22) { let n = (self.lieux[l].or / 3).min(35); self.acheter_les_voiles(chef, l, n, None); return; }
+        if self.lieux[l].or() >= 35 && self.alea.pct(22) { let n = (self.lieux[l].or() / 3).min(35); self.acheter_les_voiles(chef, l, n, None); return; }
         self.subir_un_raid(chef, l);
     }
     /// Le raid a lieu sans que personne ne le voie d'en haut. Rend son événement.
@@ -181,7 +181,7 @@ impl Monde {
             self.reprendre_le_large(chef, false);
             return;
         }
-        let n = self.payer(Bourse::Lieu(l), Bourse::Personne(chef), (self.lieux[l].or / 2).min(50));
+        let n = self.payer(Bourse::Lieu(l), Bourse::Personne(chef), (self.lieux[l].or() / 2).min(50));
         let grain = self.lieux[l].grenier / 5;
         self.lieux[l].grenier -= grain;
         self.lieux[l].colere = (self.lieux[l].colere + 14).min(150);
@@ -217,7 +217,7 @@ impl Monde {
         let p = x.qui;
         if !self.vivant(p) || !self.vivant(chef) { return; }
         let t = self.personnes[p].traits;
-        let riche = self.parente(p).into_iter().filter(|&q| self.disponible(q) && self.proche(q, p) >= 2 && self.personnes[q].or >= 14).max_by_key(|&q| (self.personnes[q].or, q));
+        let riche = self.parente(p).into_iter().filter(|&q| self.disponible(q) && self.proche(q, p) >= 2 && self.personnes[q].or() >= 14).max_by_key(|&q| (self.personnes[q].or(), q));
         if let Some(q) = riche.filter(|_| self.alea.pct(5)) {
             self.payer(Bourse::Personne(q), Bourse::Personne(chef), 14);
             self.rentrer(x, "mer_rachete", Some(q), x.evt);

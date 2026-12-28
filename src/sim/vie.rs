@@ -75,7 +75,7 @@ impl Monde {
         let h = self.prefere(p).or(suite);
         self.partager_entre_tous(p, l, e);
         let vers = h.map(Bourse::Personne).unwrap_or(Bourse::Lieu(self.personnes[p].lieu));
-        let or = self.personnes[p].or;
+        let or = self.personnes[p].or();
         self.payer(Bourse::Personne(p), vers, or);
         if let (Some(h), None) = (h, m) { self.se_disputer_l_heritage(p, h, or, e); }
         self.leguer(p, h, e);
@@ -553,7 +553,7 @@ impl Monde {
         // Un tirage qui ne sert plus. L'ôter décalerait tout le hasard qui suit, donc l'histoire.
         self.alea.brut();
         let m = self.ajouter_maison(self.personnes[p].famille, l, dv);
-        let or = self.maisons[ancienne].or;
+        let or = self.maisons[ancienne].or();
         self.payer(Bourse::Maison(ancienne), Bourse::Maison(m), or);
         for t in self.terres(ancienne) { self.lieux[t].proprietaire = m; }
         let mut foyer = vec![p];

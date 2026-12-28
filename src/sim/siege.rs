@@ -95,7 +95,7 @@ impl Monde {
         if vainqueur == 0 {
             let t = self.dire("assaut_perdu", Scene { l: Some(l), mots: &[("m", tm(m))], ..Default::default() });
             self.evts[c.evt].texte.push_str(&format!(" {t}"));
-            let or = self.lieux[l].or;
+            let or = self.lieux[l].or();
             self.payer(Bourse::Lieu(l), Bourse::Maison(m), or * 2 / 3);
             for _ in 0..2 { let n = self.lieux[l].hameau.as_ref().map_or(0, |h| h.batis.len()); if n > 1 { let k = self.alea.entre(1, n as i64 - 1) as usize; self.bruler(l, k, c.evt); } }
             self.lieux[l].grenier /= 2;

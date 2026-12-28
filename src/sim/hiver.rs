@@ -44,7 +44,7 @@ impl Monde {
             let q = &self.personnes[p];
             if q.manteau { if self.alea.pct(3) { self.personnes[p].manteau = false; } continue; }
             if q.maison.is_some() || matches!(q.metier, Metier::Chevalier) { self.personnes[p].manteau = true; continue; }
-            if !self.disponible(p) || q.or < MANTEAU + 3 || !self.alea.pct(35) { continue; }
+            if !self.disponible(p) || q.or() < MANTEAU + 3 || !self.alea.pct(35) { continue; }
             let l = q.lieu;
             if !self.puiser(l, Denree::Fourrures, 3) && !self.puiser(l, Denree::Drap, 5) { continue; }
             self.payer(Bourse::Personne(p), Bourse::Lieu(l), MANTEAU);
@@ -72,7 +72,7 @@ impl Monde {
 
     /// Le froid choisit les vieux, et ceux qui n'ont rien sur le dos. Il se trouve parfois quelqu'un pour ouvrir sa porte.
     fn avoir_froid(&mut self, l: Lid) {
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none() && !self.personnes[p].manteau && (self.age(p) > 50 || self.personnes[p].or < 6)).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none() && !self.personnes[p].manteau && (self.age(p) > 50 || self.personnes[p].or() < 6)).collect();
         let Some(p) = self.tirer(&v) else { return };
         let causes: Vec<Eid> = self.lieux[l].neige.filter(|n| n.0 > self.date).map(|n| n.1).into_iter().chain(self.sans_rien_sur_le_dos(l)).collect();
         let bon = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].traits.compassion > 62 && self.opinion(q, p) > -20).max_by_key(|&q| (self.opinion(q, p), q));

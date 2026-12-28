@@ -250,7 +250,7 @@ impl Bulle {
         }
     }
 
-    fn gagner(&mut self, l: Lid, n: i64) -> i64 { if self.w.lieux[l].or > 5 { self.w.payer(Bourse::Lieu(l), Bourse::Personne(self.moi), n) } else { 0 } }
+    fn gagner(&mut self, l: Lid, n: i64) -> i64 { if self.w.lieux[l].or() > 5 { self.w.payer(Bourse::Lieu(l), Bourse::Personne(self.moi), n) } else { 0 } }
 
     /// Avec du fer et de quoi faire, une pièce de plus dans le sac. Sinon, une pièce d'or.
     fn marteler(&mut self, q: Pid) -> Option<String> {

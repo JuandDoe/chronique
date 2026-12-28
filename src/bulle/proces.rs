@@ -64,7 +64,7 @@ impl Bulle {
         let mots = format!("{ton} {}", match n { 0 => "Personne ne s'est levé contre toi.".into(), 1 => "Quelqu'un est venu parler contre toi.".into(), n => format!("Ils sont {n} à attendre leur tour, contre toi.") });
         let mut v: Choses = vec![("tout nier".into(), 0, Offre::Plaider(Defense::Nier)), ("avouer, et demander grâce".into(), 0, Offre::Plaider(Defense::Avouer))];
         if a.pourquoi == "pour hérésie" { v.push(("renier ce que tu crois, devant tout le monde".into(), 0, Offre::Plaider(Defense::Renier))); }
-        if w.personnes[moi].or >= EPICES { v.push(("faire passer une bourse au juge".into(), EPICES, Offre::Plaider(Defense::Acheter))); }
+        if w.personnes[moi].or() >= EPICES { v.push(("faire passer une bourse au juge".into(), EPICES, Offre::Plaider(Defense::Acheter))); }
         if let Some(Sujet::Meurtre { victime, .. }) = a.rumeur.map(|r| w.rumeurs[r].sujet) { for x in w.faux_coupables(moi, victime).into_iter().filter(|&x| !self.guide(x) && x != j).take(2) { v.push((format!("dire que c'était {}", w.nom(x)), 0, Offre::Plaider(Defense::Accuser(x)))); } }
         if let Some((_, n)) = w.prix_du_sang(&a) { v.push((format!("payer le prix du sang à {}", w.nom(a.plaignant)), n, Offre::Plaider(Defense::Sang))); }
         let p = a.plaignant;

@@ -48,7 +48,7 @@ impl Monde {
                     self.disponible(p)
                         && self.age(p) < 50
                         && q.maison.is_none()
-                        && q.or < 8
+                        && q.or() < 8
                         && q.traits.honneur < 42
                         && q.traits.ruse.max(q.traits.courage) > 50
                         && !matches!(q.metier, Metier::Pretre | Metier::Chevalier)
@@ -61,7 +61,7 @@ impl Monde {
 
     /// La bourse ou la vie. L'autre paie, ou se bat.
     fn tendre_la_main(&mut self, p: Pid, l: Lid) {
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or > 1 && self.proche(p, q) < 2 && self.rang(q) < 3).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or() > 1 && self.proche(p, q) < 2 && self.rang(q) < 3).collect();
         let Some(q) = self.tirer(&v) else { return };
         let t = self.personnes[q].traits;
         let garde = self.personnes[q].metier == Metier::Chevalier || self.personnes[q].maison.is_some();
@@ -69,7 +69,7 @@ impl Monde {
         let e = self.detrousser(p, q, l, resiste);
         self.mettre_a_prix(p, e, if resiste { 5 } else { 6 + 4 * self.personnes[q].maison.is_some() as i64 });
         if resiste { let (g, d) = if self.l_emporte(p, q, 0) { (p, q) } else { (q, p) }; self.completer_rixe(e, "rixe_chute", g, d); return self.apres_les_coups(g, d, l, e); }
-        let or = self.personnes[q].or;
+        let or = self.personnes[q].or();
         self.payer(Bourse::Personne(q), Bourse::Personne(p), or);
     }
 
@@ -77,14 +77,14 @@ impl Monde {
     fn forcer_une_porte(&mut self, p: Pid, l: Lid) {
         let m = self.lieux[l].proprietaire;
         let manoir = self.maisons[m].siege == l && self.personnes[p].traits.ruse > 65 && self.alea.pct(35);
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].maison.is_none() && self.personnes[q].or > 1 && self.proche(p, q) < 2).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].maison.is_none() && self.personnes[q].or() > 1 && self.proche(p, q) < 2).collect();
         let hote = if manoir { None } else { self.tirer(&v) };
         if hote.is_none() && !manoir { return; }
         let dedans: Vec<Pid> = hote.into_iter().chain(hote.and_then(|q| self.personnes[q].conjoint).filter(|&q| q != p && self.adulte(q) && self.personnes[q].lieu == l)).collect();
         let chance = 58 + self.personnes[p].traits.ruse / 4 + self.savoir(p, Savoir::Discretion) / 2 - 3 * dedans.len() as i32 - if manoir { 20 } else { 0 } - dedans.iter().map(|&q| self.chien_de_garde(q)).max().unwrap_or(0);
         self.pratiquer(p, Savoir::Discretion, 160);
         let vu = !self.alea.pct(chance.clamp(10, 95));
-        let n = if vu { 0 } else if manoir { let n = self.alea.entre(12, 30); self.payer(Bourse::Maison(m), Bourse::Personne(p), n) } else { dedans.iter().map(|&q| { let or = self.personnes[q].or; self.payer(Bourse::Personne(q), Bourse::Personne(p), or) }).sum() };
+        let n = if vu { 0 } else if manoir { let n = self.alea.entre(12, 30); self.payer(Bourse::Maison(m), Bourse::Personne(p), n) } else { dedans.iter().map(|&q| { let or = self.personnes[q].or(); self.payer(Bourse::Personne(q), Bourse::Personne(p), or) }).sum() };
         if !vu && n == 0 { return; }
         let e = self.voler(p, l, if manoir { "au manoir" } else { "dans une maison" }, &dedans, vu);
         if vu {
@@ -204,7 +204,7 @@ impl Monde {
     }
 
     fn prendre_un_apprenti(&mut self, p: Pid, s: Savoir, l: Lid) {
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.age(q) < 26 && self.personnes[q].maison.is_none() && self.personnes[q].metier == Metier::Paysan && self.personnes[q].or >= 3 && self.opinion(p, q) >= 0).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.age(q) < 26 && self.personnes[q].maison.is_none() && self.personnes[q].metier == Metier::Paysan && self.personnes[q].or() >= 3 && self.opinion(p, q) >= 0).collect();
         let Some(q) = self.tirer(&v) else { return };
         self.payer(Bourse::Personne(q), Bourse::Personne(p), 6);
         self.personnes[q].metier = if s == Savoir::Forge { Metier::Artisan } else { Metier::Pretre };
@@ -217,7 +217,7 @@ impl Monde {
     }
 
     fn vendre_une_epee(&mut self, p: Pid, l: Lid) {
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or >= LAME && self.personnes[q].traits.courage > 50).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or() >= LAME && self.personnes[q].traits.courage > 50).collect();
         let Some(q) = self.tirer(&v) else { return };
         if !self.puiser(l, Denree::Fer, 2 * matiere::BALLOT) { return; }
         self.payer(Bourse::Personne(q), Bourse::Personne(p), LAME);
@@ -244,7 +244,7 @@ impl Monde {
     fn acheter_des_champs(&mut self) {
         for p in self.vivants.clone() {
             let q = &self.personnes[p];
-            if q.maison.is_some() || q.or < CHAMP + 10 || q.terres >= 4 || q.metier == Metier::Chevalier || !self.disponible(p) || !self.alea.pct(if self.a_jure(p, Envie::Champs) { 80 } else { 35 }) { continue; }
+            if q.maison.is_some() || q.or() < CHAMP + 10 || q.terres >= 4 || q.metier == Metier::Chevalier || !self.disponible(p) || !self.alea.pct(if self.a_jure(p, Envie::Champs) { 80 } else { 35 }) { continue; }
             let (l, premier) = (q.lieu, q.terres == 0);
             if self.lieux[l].hameau.is_some() { continue; }
             self.payer(Bourse::Personne(p), Bourse::Lieu(l), CHAMP);
@@ -333,7 +333,7 @@ impl Monde {
     /// p n'a pas le cran d'y aller. Il demande à plus fort que lui, et peut tomber sur quelqu'un d'honnête.
     pub(super) fn louer_des_poings(&mut self, p: Pid, c: Pid, causes: &[Eid]) -> bool {
         let l = self.personnes[c].lieu;
-        if self.personnes[p].lieu != l || self.personnes[c].maison.is_some() || !self.disponible(c) || self.personnes[p].or < 6 { return false; }
+        if self.personnes[p].lieu != l || self.personnes[c].maison.is_some() || !self.disponible(c) || self.personnes[p].or() < 6 { return false; }
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&x| x != p && x != c && self.disponible(x) && self.personnes[x].maison.is_none() && self.vigueur(x) > 50 && self.personnes[x].traits.courage > 50 && self.opinion(x, p) > -10 && self.proche(x, c) < 2).collect();
         let Some(x) = self.tirer(&v) else { return false };
         if self.personnes[x].traits.honneur > 58 || self.opinion(x, c) > 25 { self.trahir_un_projet(x, p, c, l, causes.last().copied()); return true; }
@@ -347,11 +347,11 @@ impl Monde {
     /// L'or enterré par un mort attend qu'on se trompe de chemin.
     pub(super) fn trouver_un_tresor(&mut self) {
         if !self.alea.sur10k(120) { return; }
-        let Some(m) = (0..self.personnes.len()).rev().find(|&p| !self.vivant(p) && self.personnes[p].cache > 0 && !self.joue(p) && !self.ruines.iter().any(|r| r.gens[0] == p)) else { return };
+        let Some(m) = (0..self.personnes.len()).rev().find(|&p| !self.vivant(p) && self.personnes[p].cache() > 0 && !self.joue(p) && !self.ruines.iter().any(|r| r.gens[0] == p)) else { return };
         let l = self.personnes[m].lieu;
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none()).collect();
         let Some(p) = self.tirer(&v) else { return };
-        let or = self.personnes[m].cache;
+        let or = self.personnes[m].cache();
         let n = self.payer(Bourse::Cache(m), Bourse::Personne(p), or);
         let causes: Vec<Eid> = self.personnes[m].evts.iter().rev().copied().find(|&e| self.evts[e].titre.contains("prend le maquis")).into_iter().collect();
         let t = self.dire("tresor", Scene { a: Some(p), b: Some(m), l: Some(l), mots: &[("n", n.to_string())] });

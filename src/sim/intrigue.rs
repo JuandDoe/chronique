@@ -414,11 +414,11 @@ impl Monde {
                 Sujet::Meurtre { tueur, .. } => (tueur, "du sang sur les mains"),
             };
             if !self.vivant(cible) || self.joue(cible) || cible == p || !self.adulte(cible) { continue; }
-            if t.avidite > 60 && t.ruse > 48 && t.honneur < 50 && self.personnes[cible].or >= 12
+            if t.avidite > 60 && t.ruse > 48 && t.honneur < 50 && self.personnes[cible].or() >= 12
                 && !self.personnes[cible].souvenirs.iter().any(|s| s.cible == p && s.motif == "un chantage") && self.alea.pct(40)
             {
                 let l = self.personnes[cible].lieu;
-                let n = (self.personnes[cible].or / 2).min(60);
+                let n = (self.personnes[cible].or() / 2).min(60);
                 let n = self.payer(Bourse::Personne(cible), Bourse::Personne(p), n);
                 let mut txt = self.dire("chantage", Scene { a: Some(p), b: Some(cible), mots: &[("quoi", quoi.into()), ("n", n.to_string())], ..Default::default() });
                 if !r.vraie { txt.push_str(" C'est pourtant un mensonge, mais un mensonge peut suffire à perdre quelqu'un."); }

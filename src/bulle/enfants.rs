@@ -30,7 +30,7 @@ impl Bulle {
     pub(super) fn parler_de_l_heritage(&self, q: Pid) -> Option<Choses> {
         let w = &self.w;
         if !w.adulte(q) || !w.personnes[q].souvenirs.iter().any(|s| s.cible == self.moi && s.motif == HERITAGE) { return None; }
-        let n = (w.personnes[self.moi].or / 2).max(4);
+        let n = (w.personnes[self.moi].or() / 2).max(4);
         Some(vec![(format!("ouvrir ta bourse, et partager : {}", pieces(n)), 0, Offre::Partage(q, n))])
     }
 
@@ -57,9 +57,9 @@ impl Bulle {
                 dit(self, q, if honte { "« C'est donc vrai, ce qu'ils disent. »" } else { "« Et après ? » Il n'y a pas toujours d'après." });
             }
             Offre::Envoyer(q) => {
-                let avant = self.w.personnes[moi].or;
+                let avant = self.w.personnes[moi].or();
                 self.w.passer_un_jour(moi, q, Jour::Envoyer);
-                let n = self.w.personnes[moi].or - avant;
+                let n = self.w.personnes[moi].or() - avant;
                 if n == 0 { return self.noter("On ne l'a pas payé : il n'y a pas d'or au village. Les ampoules, si.".into()); }
                 dit(self, q, "Il pose l'or sur la table sans te regarder.".replace("Il", if self.w.femme(q) { "Elle" } else { "Il" }).as_str());
                 self.noter(format!("{} de plus. Des ampoules, aussi, mais pas à toi.", majuscule(&pieces(n))));

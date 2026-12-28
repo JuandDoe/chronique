@@ -60,7 +60,7 @@ impl Bulle {
         let moi = self.moi;
         let n = self.missions.iter().position(|m| m.de == q && m.faite.is_some() || m.vers == q && matches!(m.quoi, Demande::Lettre | Demande::Avertir | Demande::Paquet))?;
         let m = self.missions.remove(n);
-        let bourse = self.w.personnes[q].or;
+        let bourse = self.w.personnes[q].or();
         Some(match (m.quoi, m.faite) {
             (_, Some(e)) => {
                 let n = self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), (bourse / 2).min(15));
@@ -210,7 +210,7 @@ impl Bulle {
             }
             Offre::Ecouter(c, q) => { self.w.confier_au_joueur(moi, c, q); self.noter("Un nom de plus à garder pour toi. Ou pas : le seigneur écoute, et le coupable paierait.".into()); }
             Offre::Chantage(q, c) => {
-                let n = (self.w.personnes[q].or * 2 / 3).min(30);
+                let n = (self.w.personnes[q].or() * 2 / 3).min(30);
                 self.w.payer(Bourse::Personne(q), Bourse::Personne(moi), n);
                 self.w.monnayer(moi, q, l, c);
                 self.parole = Some((q, if n > 0 { format!("{} dans ta main. « Et ne reviens jamais. »", majuscule(&pieces(n))) } else { "« Je n'ai rien. Mais je me souviendrai de ton visage. »".into() }, self.tic));

@@ -663,7 +663,7 @@ impl<'a> Plume<'a> {
             Some(d) => { let _ = writeln!(o, "Éteinte en {}.\n", an(d)); }
             None => {
                 let t = w.terres(m);
-                let _ = writeln!(o, "{}Siège : [[{}]]. Trésor : {} pièces d'or. Force : {}.\n\nTerres : {}\n", if w.trone == m { "**Tient le Haut-Siège.** " } else { "" }, w.lieux[q.siege].nom, q.or, w.force(m),
+                let _ = writeln!(o, "{}Siège : [[{}]]. Trésor : {} pièces d'or. Force : {}.\n\nTerres : {}\n", if w.trone == m { "**Tient le Haut-Siège.** " } else { "" }, w.lieux[q.siege].nom, q.or(), w.force(m),
                     t.iter().map(|&l| format!("[[{}]]", w.lieux[l].nom)).collect::<Vec<_>>().join(", "));
                 if let Some(d) = w.decideur(m) {
                     o.push_str("## Ce que son chef pense des autres\n\n");

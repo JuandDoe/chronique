@@ -45,7 +45,7 @@ impl Bulle {
         let a_nous = |v: Pid, t: Pid| w.vivant(t) && w.adulte(t) && !self.guide(t) && (w.proche(moi, v) >= 2 || w.opinion(moi, v) >= 25 || avant.contains(&v));
         let mut morts: Vec<(Pid, Pid)> = w.personnes[moi].croyances.keys().filter_map(|&c| match w.rumeurs[c].sujet { Sujet::Meurtre { tueur, victime } if a_nous(victime, tueur) => Some((victime, tueur)), _ => None }).collect();
         morts.sort_unstable();
-        let or = [60, 150, 400, 1000].into_iter().find(|&n| w.solde(Bourse::Personne(moi)) + w.personnes[moi].cache < n * 2 / 3).unwrap_or(3000);
+        let or = [60, 150, 400, 1000].into_iter().find(|&n| w.solde(Bourse::Personne(moi)) + w.personnes[moi].cache() < n * 2 / 3).unwrap_or(3000);
         let metier = Savoir::TOUS.into_iter().max_by_key(|&s| (w.su(moi, s) < 62, w.su(moi, s), std::cmp::Reverse(s as usize))).unwrap();
         v.extend(morts.into_iter().take(2).map(|(a, c)| Envie::Venger(a, c))
             .chain([Envie::Or(or), Envie::Pays, Envie::Metier(metier), Envie::Nom, Envie::Champs, Envie::Hameau, Envie::Fief, Envie::Maison])

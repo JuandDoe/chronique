@@ -56,7 +56,7 @@ fn le_sac(b: &Bulle, q: Pid) -> Vue {
     lignes.push(vec![dit(if sac.is_empty() { "TON SAC EST VIDE" } else { "DANS TON SAC" }, 400.0)]);
     lignes.extend(sac.iter().enumerate().map(|(n, a)| { let mut v = chose(a); v.push(fait(if q == b.moi { "mettre" } else { "donner" }, 92.0, Geste::Faire(Ordre::Mettre(n, q)))); v.push(fait("jeter", 92.0, Geste::Certain(Ordre::Jeter(n)))); v }));
     let ballots: Vec<String> = b.commerce.cargaison.iter().map(|(d, n)| format!("{n} de {}", d.nom())).collect();
-    let mots = format!("{}{}", or(b.w.personnes[b.moi].or), if ballots.is_empty() { String::new() } else { format!(". Ballots : {}", ballots.join(", ")) });
+    let mots = format!("{}{}", or(b.w.personnes[b.moi].or()), if ballots.is_empty() { String::new() } else { format!(". Ballots : {}", ballots.join(", ")) });
     Vue { titre: "Le sac".into(), mots, lignes, pied: "F3 : ta bande.   F2 : fermer".into(), milieu: true }
 }
 
@@ -94,7 +94,7 @@ fn les_gestes(p: &Partie, manette: &Manette, lettres: &gestes::Lettres) -> Vue {
 /// Ce qui se choisit au comptoir : l'étal a ses colonnes, le reste est une liste.
 fn le_comptoir(b: &Bulle) -> Option<Vue> {
     let c = b.comptoir.as_ref()?;
-    let bourse = b.w.personnes[b.moi].or;
+    let bourse = b.w.personnes[b.moi].or();
     let mut lignes = vec![];
     for r in b.etal().unwrap_or_default() {
         let achat = if !r.place { dit("il n'y en a plus", 170.0) } else if r.achat > bourse { dit(format!("{}, trop cher", or(r.achat)), 170.0) } else { fait(format!("acheter, {}", or(r.achat)), 170.0, Geste::Faire(Ordre::Troquer(r.quoi, true))) };

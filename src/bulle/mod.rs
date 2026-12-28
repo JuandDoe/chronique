@@ -556,7 +556,7 @@ impl Bulle {
         if !inconnu { return; }
         self.corps[i].arme = Arme::Poings;
         self.tout_laisser();
-        let bourse = match self.w.personnes[moi].or { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
+        let bourse = match self.w.personnes[moi].or() { 0 => "sans une pièce".into(), 1 => "avec une pièce d'or".into(), n => format!("avec {n} pièces d'or") };
         let t = Plume::new(&self.w).texte(&format!("Tu arrives {} {bourse}. Personne ne te connaît.", crate::sim::al(self.lieu)), false);
         self.noter(t);
     }
@@ -1121,7 +1121,7 @@ impl Bulle {
         if !w.vivant(q) { v.push(format!("Mort{e}, {}", pl.texte(&x.cause_mort, false))); return v; }
         if q == self.moi {
             if let Some(m) = w.masque_de(q) { v.push(match m.tenue { Tenue::Pelerin => format!("Se fait appeler {}", m.nom), Tenue::Couleurs(h) => format!("Aux couleurs des {}, sous le nom de {}", w.nom_maison(h), m.nom) }); if m.somme > 0 { v.push(format!("Ce nom vaut {}", pieces(m.somme))); } }
-            v.push(match x.or { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
+            v.push(match x.or() { 0 => "Pas une pièce".into(), 1 => "1 pièce d'or".into(), n => format!("{n} pièces d'or") });
             if !self.sac.is_empty() { v.push(format!("Dans ton sac : {}", self.sac.iter().map(|t| t.quoi.nom()).collect::<Vec<_>>().join(", "))); }
             if !self.commerce.cargaison.is_empty() { v.push(format!("Tu portes : {}", self.commerce.cargaison.iter().map(|(d, n)| format!("{n} {}", d.nom())).collect::<Vec<_>>().join(", "))); }
             if let Some(k) = w.cherche(q) { v.push(format!("Te cherche : {}", w.nom(k.qui))); }

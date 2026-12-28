@@ -277,7 +277,7 @@ impl Bulle {
     fn a_la_chapelle(&self) -> (String, Choses) {
         let mut v: Choses = vec![];
         if self.w.malade(self.moi) || self.corps_de(self.moi).is_some_and(|c| !c.sante.intacte()) { v.push(("faire soigner tes plaies".into(), 3, Offre::Soigner)); }
-        if self.w.personnes[self.moi].or == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
+        if self.w.personnes[self.moi].or() == 0 && self.faim(self.moi) > 0 { v.push(("demander du pain".into(), 0, Offre::Aumone)); }
         let (mots, x) = self.choix_de_la_chapelle();
         v.extend(x);
         (mots, v)
@@ -320,7 +320,7 @@ impl Bulle {
         let (moi, ici) = (self.moi, Bourse::Lieu(self.lieu));
         let don = self.comptoir.as_ref().is_some_and(|c| c.don);
         let Some(i) = self.indice(moi).filter(|&i| self.tranquille(i) || don && !self.sonne(i)) else { return };
-        if self.w.personnes[moi].or < k.prix { return self.noter(format!("Il te faudrait {}.", pieces(k.prix))); }
+        if self.w.personnes[moi].or() < k.prix { return self.noter(format!("Il te faudrait {}.", pieces(k.prix))); }
         let ferme = self.comptoir.take();
         if k.offre == Offre::Soigner && self.corps[i].sante.intacte() && !self.w.malade(moi) { return self.noter("Tu n'as pas une égratignure.".into()); }
         self.w.payer(Bourse::Personne(moi), ici, k.prix);
@@ -568,7 +568,7 @@ impl Bulle {
     /// Une route dont on se plaint ce mois-ci, et d'où des brigands peuvent vraiment venir.
     fn route_infestee(&self) -> Option<Lid> {
         let v = &self.plan.sorties;
-        if self.w.lieux[self.lieu].or < 20 || v.is_empty() { return None; }
+        if self.w.lieux[self.lieu].or() < 20 || v.is_empty() { return None; }
         // Une vraie bande passe avant les racontars.
         if let Some(s) = v.iter().find(|s| self.w.bande_sur(self.lieu, s.0).is_some()) { return Some(s.0); }
         if (self.w.date as usize / 2 + self.lieu).is_multiple_of(3) { return None; }

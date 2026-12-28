@@ -668,7 +668,7 @@ impl Bulle {
     }
 
     fn fouiller(&mut self, a: Pid, q: Pid) {
-        let or = if self.w.vivant(q) { let n = self.w.personnes[q].or; self.w.payer(Bourse::Personne(q), Bourse::Personne(a), n) } else { 0 };
+        let or = if self.w.vivant(q) { let n = self.w.personnes[q].or(); self.w.payer(Bourse::Personne(q), Bourse::Personne(a), n) } else { 0 };
         if self.guide(a) { self.depouiller(q, or); self.prendre_ses_couleurs(q); }
         let Some(i) = self.indice(a) else { return };
         let mienne = self.corps[i].arme;

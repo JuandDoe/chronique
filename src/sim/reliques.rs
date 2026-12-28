@@ -179,7 +179,7 @@ impl Monde {
             if self.joue(q) { continue; }
             // Une belle lame au côté d'un pauvre fait envie à deux sortes de gens.
             let riche = self.decideur(self.lieux[l].proprietaire).filter(|&d| d != q && self.disponible(d) && self.relique_de(d, Chose::Lame).is_none() && self.personnes[d].traits.armes > 40);
-            if let Some(d) = riche.filter(|_| self.adulte(q) && self.personnes[q].maison.is_none() && self.personnes[q].or < 20 && self.personnes[q].traits.avidite > 35) {
+            if let Some(d) = riche.filter(|_| self.adulte(q) && self.personnes[q].maison.is_none() && self.personnes[q].or() < 20 && self.personnes[q].traits.avidite > 35) {
                 let m = self.personnes[d].maison.map_or(Bourse::Personne(d), Bourse::Maison);
                 if self.solde(m) >= OCCASION + 40 && self.alea.pct(15) { self.acheter_la_lame(d, q, r, l, m); continue; }
             }

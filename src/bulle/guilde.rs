@@ -41,7 +41,7 @@ impl Bulle {
         let Some(g) = w.guilde(evt).cloned() else { return };
         let chef = g.gens[0];
         let mut v: Choses = vec![];
-        if let Some(r) = w.relique_de(moi, Chose::Lame).filter(|_| w.disponible(chef) && w.relique_de(chef, Chose::Lame).is_none()) { v.push((format!("poser {} sur le comptoir, contre {}", w.nom_de_relique(r), pieces(RECEL.min(w.personnes[chef].or))), 0, Offre::Receler(evt))); }
+        if let Some(r) = w.relique_de(moi, Chose::Lame).filter(|_| w.disponible(chef) && w.relique_de(chef, Chose::Lame).is_none()) { v.push((format!("poser {} sur le comptoir, contre {}", w.nom_de_relique(r), pieces(RECEL.min(w.personnes[chef].or()))), 0, Offre::Receler(evt))); }
         for c in g.commandes.iter().filter(|c| c.cible != moi && !self.bande.contains(&c.cible)).take(2) {
             if c.prise && self.besogne_faite(c) { v.push((format!("« C'est fait. » {}", majuscule(&self.mots_de_besogne(c))), 0, Offre::Livraison(evt, c.evt))); }
             else if !c.prise { v.push((format!("{} : {} pour toi", self.mots_de_besogne(c), pieces(c.somme * 2 / 3)), 0, Offre::Besogne(evt, c.evt))); }
@@ -55,7 +55,7 @@ impl Bulle {
             Some(_) => {}
             None => {
                 if let Some(p) = self.au_trou() { v.push((format!("payer pour qu'on sorte {} du cachot, et en être", w.nom(p)), GRILLE, Offre::Grille(evt, p))); }
-                else if w.mains_libres(&g).len() >= 3 && w.opinion(chef, moi) >= 5 && w.maisons[w.lieux[g.lieu].proprietaire].or >= 30 { v.push(("parler du coffre du seigneur".into(), 0, Offre::Projet(evt))); }
+                else if w.mains_libres(&g).len() >= 3 && w.opinion(chef, moi) >= 5 && w.maisons[w.lieux[g.lieu].proprietaire].or() >= 30 { v.push(("parler du coffre du seigneur".into(), 0, Offre::Projet(evt))); }
             }
         }
         if g.commandes.len() < 3 {
@@ -74,7 +74,7 @@ impl Bulle {
         if c.quoi == Besogne::Raclee { return self.couches.contains(&(c.cible, c.evt)); }
         self.w.personnes[c.cible].evts.iter().rev().take_while(|&&e| e > c.evt).any(|&e| {
             let x = &self.w.evts[e];
-            x.acteurs.contains(&(Role::Acteur, self.moi)) && x.acteurs.contains(&(Role::Victime, c.cible)) && (x.titre.contains(" détrousse ") || x.titre.starts_with("Un vol ")) && self.w.personnes[c.cible].or < 5
+            x.acteurs.contains(&(Role::Acteur, self.moi)) && x.acteurs.contains(&(Role::Victime, c.cible)) && (x.titre.contains(" détrousse ") || x.titre.starts_with("Un vol ")) && self.w.personnes[c.cible].or() < 5
         })
     }
     /// q vient de tomber devant nous : quelqu'un a peut-être payé pour le voir.
@@ -210,9 +210,9 @@ impl Bulle {
         self.nuit = None;
         let mut gens = vec![self.moi];
         gens.extend(&n.gens);
-        let avant = self.w.personnes[self.moi].or;
+        let avant = self.w.personnes[self.moi].or();
         let (e, pris) = self.w.vider_le_manoir(n.guilde, &gens, true);
-        let mien = self.w.personnes[self.moi].or - avant;
+        let mien = self.w.personnes[self.moi].or() - avant;
         self.noter(format!("Il y a {} dans le coffre. On compte dans le noir, au toucher. Ta part : {}.", pieces(pris), pieces(mien)));
         self.finir_la_nuit(&n, e, 30);
         true
@@ -276,7 +276,7 @@ impl Bulle {
     /// Ce que laisse la charrette, une fois le bruit retombé.
     pub(super) fn fouiller_la_charrette(&mut self, gagne: bool, avant: i64) {
         if !gagne { return; }
-        let n = self.w.personnes[self.moi].or - avant;
+        let n = self.w.personnes[self.moi].or() - avant;
         self.noter(format!("Sous la paille, des sacs. On partage sur une souche : {} pour toi.", pieces(n)));
         self.commettre(self.bataille.as_ref().map_or(0, |b| b.champ.evt), 10);
     }

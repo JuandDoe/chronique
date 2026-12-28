@@ -39,7 +39,7 @@ impl Bulle {
                 v.push(("dormir sur la paille, derrière l'autel".into(), 0, Offre::Dormir));
                 // Qui se cache derrière un autel a rarement la bourse pleine : on donne ce qu'on a, et le seigneur compte.
                 if let Some(t) = w.tete_de(moi) {
-                    let (lui, or, voulu) = (if w.femme(q) { "la prêtresse" } else { "le prêtre" }, w.personnes[moi].or, (t.somme / 2).max(5));
+                    let (lui, or, voulu) = (if w.femme(q) { "la prêtresse" } else { "le prêtre" }, w.personnes[moi].or(), (t.somme / 2).max(5));
                     if or > 0 { v.push((format!("payer {lui} pour qu'on plaide ta grâce"), or.min(voulu), Offre::Intercession(voulu))); }
                     else if self.supplie != Some(w.date) { v.push((format!("supplier {lui} de plaider ta grâce, les mains vides"), 0, Offre::Intercession(voulu))); }
                 }
