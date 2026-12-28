@@ -56,14 +56,21 @@ Sans option, reprend la dernière partie jouée, ou en commence une.
   --sans-auto    pas de sauvegarde automatique cette fois-ci
   --parties D    le dossier des parties
   --rendu R    simple (défaut) ou pixel : le même jeu, en volume et en gros pixels ; demande une carte graphique
-  --photo F    prend une image après trois secondes (ou --apres N), puis quitte
+  --photo F    prend une image après trois secondes (ou --apres N), dit combien d'images il a dessinées par seconde, puis quitte
   --heure N    laisse passer les heures avant de commencer
-  --mois N     avec --photo, le mois de l'image (défaut : 1, janvier)";
+  --mois N     avec --photo, le mois de l'image (défaut : 1, janvier)
+  --cadre X,Y,Z  avec --photo, regarde la case X,Y du plan (de 0 à 120), Z fois plus près
+  --nu         avec --photo, sans les panneaux
+  --page P     avec --photo, ouvre cette page : aide, sac, tiens, carte, vie, parties";
 
 #[derive(Default)]
 struct Options { destin: Option<String>, qui: Option<String>,
     graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
-    mois: Option<u64>, pixel: bool }
+    mois: Option<u64>, pixel: bool, pose: Pose }
+
+/// Ce qu'on demande à une photo : où regarder, de cacher les panneaux, d'appuyer sur la touche d'une page.
+#[derive(Resource, Default, Clone, Copy)]
+struct Pose { cadre: Option<Vec3>, nu: bool, page: Option<KeyCode> }
 
 fn options() -> Result<Options, String> {
     let mut o = Options { apres: 3, ..default() };
@@ -88,6 +95,15 @@ fn options() -> Result<Options, String> {
             "--rendu" => o.pixel = match suite()?.as_str() { "pixel" => true, "simple" => false, r => return Err(format!("Rendu inconnu : {r}. Il y a : simple, pixel.")) },
             "--apres" => o.apres = nombre(suite()?)?,
             "--photo" => o.photo = Some(suite()?),
+            "--nu" => o.pose.nu = true,
+            "--page" => o.pose.page = Some(match suite()?.as_str() { "aide" => KeyCode::F1, "sac" => KeyCode::F2, "tiens" => KeyCode::F3, "carte" => KeyCode::KeyM, "vie" => KeyCode::KeyL, "parties" => KeyCode::F9,
+                x => return Err(format!("Page inconnue : {x}. Il y a : aide, sac, tiens, carte, vie, parties.")) }),
+            "--cadre" => {
+                let v = suite()?;
+                let n: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                let [x, y, z] = n[..] else { return Err(format!("« {v} » : il faut trois nombres, comme 60,60,1.")) };
+                o.pose.cadre = Some(Vec3::new(x, y, z.max(0.1)));
+            }
             _ => return Err(format!("Option inconnue : {k}")),
         }
     }
@@ -117,6 +133,8 @@ struct Formes {
     police: Handle<Font>,
     halo: Handle<Image>,
     maisons: Vec<Color>,
+    /// De combien élargir les colonnes : une police de rendu peut être plus large que l'autre.
+    ampleur: f32,
 }
 
 #[derive(Resource, Default)]
@@ -142,6 +160,9 @@ struct Tache(bool);
 struct Jauge(usize);
 #[derive(Component)]
 struct Anneau;
+/// La caméra du joueur : un rendu peut en avoir d'autres, pour son propre travail.
+#[derive(Component)]
+struct Vue;
 /// La mule, et les ballots sur son dos.
 #[derive(Component)]
 struct Mule;
@@ -170,6 +191,9 @@ enum Page { Aide, Vie(usize), Carnet, Ailleurs, Sac(Pid), Bande }
 
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
+/// Un panneau de l'écran : un rendu peut l'habiller à sa façon.
+#[derive(Component, PartialEq, Clone, Copy)]
+enum Panneau { Temps, Fiche, Corps, Journal, Voix, Page }
 
 fn ecran(x: i32, y: i32) -> Vec2 { let m = COTE * CASE / 2; Vec2::new((x - m) as f32, (m - y) as f32) * METRE / CASE as f32 }
 fn terrain(v: Vec2) -> (i32, i32) { let m = COTE * CASE / 2; let k = CASE as f32 / METRE; ((v.x * k) as i32 + m, m - (v.y * k) as i32) }
@@ -183,6 +207,7 @@ fn main() {
         .insert_resource(Time::<Fixed>::from_hz(TICS_PAR_SECONDE as f64))
         .insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, photo: o.photo.map(|f| (f, o.apres as f32)), ailleurs: None })
         .insert_resource(coffre)
+        .insert_resource(o.pose)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
         .init_resource::<poids::Poids>()
@@ -191,9 +216,10 @@ fn main() {
         .init_resource::<Relief>()
         .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, fanions::preparer, feu::preparer, guilde::preparer, manette::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (manette::lire, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
+        .add_systems(Update, (manette::lire, feuilleter, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(),
+            (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
             fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
-            ciel::tomber, ciel::voiler).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain())
+            ciel::tomber, ciel::voiler).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, poser, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);
     if o.pixel { jeu.add_plugins(pixel::Pixel); }
     jeu.run();
@@ -203,7 +229,7 @@ fn main() {
 fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mesh>>, mut teintes: ResMut<Assets<ColorMaterial>>, mut polices: ResMut<Assets<Font>>, mut images: ResMut<Assets<Image>>) {
     let b = &partie.b;
     let maisons = bannieres::nuancier(&b.w);
-    c.spawn((Camera2d, Projection::from(OrthographicProjection { scaling_mode: ScalingMode::WindowSize, scale: 0.55, ..OrthographicProjection::default_2d() })));
+    c.spawn((Vue, Camera2d, Projection::from(OrthographicProjection { scaling_mode: ScalingMode::WindowSize, scale: 0.55, ..OrthographicProjection::default_2d() })));
     c.spawn((Nuit, Sprite::from_color(Color::NONE, Vec2::splat(COTE as f32 * METRE * 3.0)), Transform::from_xyz(0.0, 0.0, 50.0)));
     let police = polices.add(Font::from_bytes(include_bytes!("../assets/NotoSerif-Regular.ttf").to_vec()));
     c.spawn((Anneau, Mesh2d(mailles.add(Annulus::new(0.74 * METRE, 0.84 * METRE))), MeshMaterial2d(teintes.add(Color::srgb(0.95, 0.80, 0.42))), Transform::from_xyz(0.0, 0.0, 5.0)));
@@ -221,9 +247,9 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
     let fond = BackgroundColor(Color::srgba(0.07, 0.08, 0.10, 0.80));
     let lettre = |t: f32| TextFont { font: police.clone().into(), font_size: FontSize::Px(t), ..default() };
     let cadre = |n: Node| Node { position_type: PositionType::Absolute, padding: UiRect::axes(px(14), px(10)), border_radius: BorderRadius::all(px(6)), ..n };
-    c.spawn((cadre(Node { top: px(14), left: px(14), ..default() }), fond, children![(Ecrit::Temps, Text::new(""), lettre(20.0), encre)]));
-    c.spawn((cadre(Node { top: px(14), right: px(14), max_width: px(320), ..default() }), fond, children![(Ecrit::Fiche, Text::new(""), lettre(16.0), encre)]));
-    c.spawn((cadre(Node { bottom: px(14), right: px(14), flex_direction: FlexDirection::Column, ..default() }), fond)).with_children(|c| {
+    c.spawn((Panneau::Temps, cadre(Node { top: px(14), left: px(14), ..default() }), fond, children![(Ecrit::Temps, Text::new(""), lettre(20.0), encre)]));
+    c.spawn((Panneau::Fiche, cadre(Node { top: px(14), right: px(14), max_width: px(320), ..default() }), fond, children![(Ecrit::Fiche, Text::new(""), lettre(16.0), encre)]));
+    c.spawn((Panneau::Corps, cadre(Node { bottom: px(14), right: px(14), flex_direction: FlexDirection::Column, ..default() }), fond)).with_children(|c| {
         for k in 0..=MEMBRES.len() + 1 {
             let nom = MEMBRES.get(k).map_or(if k > MEMBRES.len() { "souffle" } else { "sang" }, |m| m.nom());
             c.spawn((Node { align_items: AlignItems::Center, column_gap: px(10), margin: UiRect::top(px(1)), ..default() }, children![
@@ -232,19 +258,19 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
             ]));
         }
     });
-    c.spawn((cadre(Node { bottom: px(14), left: px(14), max_width: px(460), ..default() }), fond, children![(Ecrit::Journal, Text::new(""), lettre(14.0), encre)]));
+    c.spawn((Panneau::Journal, cadre(Node { bottom: px(14), left: px(14), max_width: px(460), ..default() }), fond, children![(Ecrit::Journal, Text::new(""), lettre(14.0), encre)]));
     c.spawn((Node { position_type: PositionType::Absolute, bottom: px(90), width: percent(100), justify_content: JustifyContent::Center, ..default() },
-        children![(Node { max_width: px(620), padding: UiRect::axes(px(18), px(12)), border_radius: BorderRadius::all(px(6)), ..default() }, fond, children![(Ecrit::Parole, Text::new(""), lettre(19.0), encre)])]));
+        children![(Panneau::Voix, Node { max_width: px(620), padding: UiRect::axes(px(18), px(12)), border_radius: BorderRadius::all(px(6)), ..default() }, fond, children![(Ecrit::Parole, Text::new(""), lettre(19.0), encre)])]));
 
     c.spawn((GlobalZIndex(5), Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
-        children![(Node { max_width: px(760), padding: UiRect::axes(px(26), px(20)), border_radius: BorderRadius::all(px(8)), ..default() }, BackgroundColor(Color::srgba(0.07, 0.08, 0.10, 0.96)), children![(Ecrit::Menu, Text::new(""), lettre(18.0), encre)])]));
+        children![(Panneau::Page, Node { max_width: px(760), padding: UiRect::axes(px(26), px(20)), border_radius: BorderRadius::all(px(8)), ..default() }, BackgroundColor(Color::srgba(0.07, 0.08, 0.10, 0.96)), children![(Ecrit::Menu, Text::new(""), lettre(18.0), encre)])]));
 
     let peaux = [(0.93, 0.76, 0.62), (0.85, 0.65, 0.50), (0.72, 0.52, 0.38), (0.55, 0.38, 0.27)].map(|(r, v, b)| teintes.add(Color::srgb(r, v, b))).to_vec();
     c.insert_resource(Formes {
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
         jambes: mailles.add(Capsule2d::new(0.17 * METRE, 0.55 * METRE)), lame: mailles.add(Rectangle::new(1.0, 1.0)),
         acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), dorure: teintes.add(Color::srgb(0.95, 0.76, 0.28)), bois: teintes.add(Color::srgb(0.36, 0.22, 0.12)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
-        noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), maisons,
+        noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), maisons, ampleur: 1.0,
     });
 }
 
@@ -257,7 +283,7 @@ fn planter(
     mut vue: Local<Option<(u32, bool)>>,
     decor: Query<Entity, With<Decor>>,
     mut la: ResMut<Presents>,
-    mut cam: Single<&mut Transform, With<Camera2d>>,
+    mut cam: Single<&mut Transform, With<Vue>>,
     mut fenetre: Single<&mut Window, With<PrimaryWindow>>,
 ) {
     let neige = p.b.enneige();
@@ -444,7 +470,7 @@ fn mener(p: Res<Partie>, temps: Res<Time>, mut mule: Single<(&mut Transform, &mu
 }
 
 /// Les chiffres et les taches que laissent les coups.
-fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vue: Single<&Projection, With<Camera2d>>, mut vu: Local<u64>, mut taches: Local<VecDeque<Entity>>, mut scene: Local<u32>, mut chiffres: Query<(Entity, &mut Chiffre, &mut Transform, &mut TextColor)>) {
+fn frapper(mut c: Commands, p: Res<Partie>, f: Res<Formes>, temps: Res<Time>, vue: Single<&Projection, With<Vue>>, mut vu: Local<u64>, mut taches: Local<VecDeque<Entity>>, mut scene: Local<u32>, mut chiffres: Query<(Entity, &mut Chiffre, &mut Transform, &mut TextColor)>) {
     let zoom = if let Projection::Orthographic(o) = *vue { o.scale } else { 1.0 };
     for (e, mut n, mut t, mut k) in &mut chiffres {
         n.0 -= temps.delta_secs();
@@ -500,8 +526,23 @@ fn eclairer(p: Res<Partie>, mut nuit: Single<&mut Sprite, With<Nuit>>, mut lueur
     for (l, mut v) in &mut lueurs { v.set_if_neq(if noir > 0.5 && !p.b.pieces.contains(&l.0) { Visibility::Inherited } else { Visibility::Hidden }); }
 }
 
-fn photographier(mut c: Commands, mut p: ResMut<Partie>, touches: Res<ButtonInput<KeyCode>>, temps: Res<Time>, mut fin: Local<Option<f32>>, mut sortie: MessageWriter<AppExit>) {
+/// Ouvre la page qu'une photo demande, comme le ferait le joueur.
+fn feuilleter(mut pose: ResMut<Pose>, temps: Res<Time>, mut touches: ResMut<ButtonInput<KeyCode>>) { if temps.elapsed_secs() > 1.0 && let Some(k) = pose.page.take() { touches.press(k); } }
+
+/// Tient la pose qu'une photo demande.
+fn poser(pose: Res<Pose>, mut p: ResMut<Partie>, cam: Single<(&mut Transform, &mut Projection), With<Vue>>, mut panneaux: Query<&mut Node, Without<ChildOf>>, mut base: Local<Option<f32>>) {
+    if pose.nu { for mut n in &mut panneaux { n.display = Display::None; } }
+    let (Some(k), (mut c, mut vue)) = (pose.cadre, cam.into_inner()) else { return };
+    p.suivre = false;
+    (c.translation.x, c.translation.y) = ((k.x - COTE as f32 / 2.0) * METRE, (COTE as f32 / 2.0 - k.y) * METRE);
+    if let Projection::Orthographic(o) = &mut *vue { o.scale = *base.get_or_insert(o.scale) / k.z; }
+}
+
+fn photographier(mut c: Commands, mut p: ResMut<Partie>, touches: Res<ButtonInput<KeyCode>>, temps: Res<Time>, mut fin: Local<Option<f32>>, mut sortie: MessageWriter<AppExit>, mut depuis: Local<Option<(f32, u32)>>) {
     let t = temps.elapsed_secs();
+    // Les premières images chargent tout : on ne compte qu'ensuite.
+    if t > 1.0 { depuis.get_or_insert((t, 0)).1 += 1; }
+    if let (Some(x), Some((debut, n))) = (&p.photo, *depuis) && t > x.1 { println!("{:.1} images par seconde", n as f32 / (t - debut).max(0.001)); }
     if touches.just_pressed(KeyCode::F12) { c.spawn(Screenshot::primary_window()).observe(save_to_disk(format!("photo-{}.png", p.b.tic))); }
     if p.photo.as_ref().is_some_and(|x| t > x.1) && let Some((f, _)) = p.photo.take() { c.spawn(Screenshot::primary_window()).observe(save_to_disk(f)); *fin = Some(t + 1.5); }
     if fin.is_some_and(|x| t > x) { sortie.write(AppExit::Success); }

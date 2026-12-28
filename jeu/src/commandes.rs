@@ -7,17 +7,18 @@ use super::*;
 pub struct Survol(pub Option<Pid>);
 
 /// Ce que la vue donne de hauteur aux choses. Vu d'aplomb, rien ne dépasse ; de biais, viser une tête ou un toit doit marcher aussi.
-/// `biais` : de combien un mètre de haut monte à l'écran, en mètres de sol. `toit` : le bâtiment sous le curseur, et un point de son sol.
+/// `biais` : de combien un mètre de haut monte à l'écran, en mètres de sol. `toit` : le bâtiment sous le curseur, et un point de son sol. `ailleurs` : ce qu'on voit de pays au-delà du plan, en mètres.
+/// `cale` : de combien regarder à côté de celui qu'on suit, quand un panneau cache le bas de la vue.
 #[derive(Resource)]
-pub struct Relief { pub biais: f32, pub toit: fn(&Bulle, Vec2) -> Option<Vec2> }
-impl Default for Relief { fn default() -> Self { Relief { biais: 0.0, toit: |_, _| None } } }
+pub struct Relief { pub biais: f32, pub toit: fn(&Bulle, Vec2) -> Option<Vec2>, pub ailleurs: f32, pub cale: Vec2 }
+impl Default for Relief { fn default() -> Self { Relief { biais: 0.0, toit: |_, _| None, ailleurs: 0.0, cale: Vec2::ZERO } } }
 impl Relief {
     /// La distance du curseur à quelqu'un debout, des pieds à la tête.
     pub fn ecart(&self, pieds: Vec2, haut: f32, v: Vec2) -> f32 { let h = (v.y - pieds.y).clamp(0.0, haut * self.biais * METRE); v.distance(pieds + Vec2::Y * h) }
 }
 
-pub fn souris(ecran: Res<ecrans::Ecran>, relief: Res<Relief>, manette: Res<Manette>, mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, gens: Query<&Silhouette>,
-    fauves: Query<&betes::Fauve>) {
+pub fn souris(ecran: Res<ecrans::Ecran>, relief: Res<Relief>, manette: Res<Manette>, mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>,
+    cam: Single<(&Camera, &GlobalTransform), With<Vue>>, gens: Query<&Silhouette>, fauves: Query<&betes::Fauve>) {
     // À la manette, sans rien montrer, c'est ce qu'on a devant soi.
     survol.0 = manette.devant;
     if coffre.menu.is_some() || p.page.is_some() || ecran.dessus { return; }
@@ -35,7 +36,9 @@ pub fn souris(ecran: Res<ecrans::Ecran>, relief: Res<Relief>, manette: Res<Manet
         match survol.0.filter(|&q| q != p.b.mene) {
             Some(q) if p.b.mene == p.b.moi || !p.b.w.vivant(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
             _ => {
+                // Au-delà du bord, on marche jusqu'au bord.
                 let (x, y) = terrain(toit.unwrap_or(v));
+                let (x, y) = (x.clamp(0, COTE * CASE - 1), y.clamp(0, COTE * CASE - 1));
                 let c = (x.div_euclid(CASE), y.div_euclid(CASE));
                 // Dehors, on clique sur un toit ; dedans, sur le sol, le coffre ou le comptoir.
                 let ordre = match p.b.plan.dans(c) {
@@ -140,7 +143,8 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
     }
 }
 
-pub fn camera(mut p: ResMut<Partie>, mut manette: ResMut<Manette>, t: Res<ButtonInput<KeyCode>>, molette: Res<AccumulatedMouseScroll>, temps: Res<Time>, cam: Single<(&mut Transform, &mut Projection), With<Camera2d>>, gens: Query<&Silhouette>, fenetre: Single<&Window, With<PrimaryWindow>>) {
+pub fn camera(mut p: ResMut<Partie>, relief: Res<Relief>, mut manette: ResMut<Manette>, t: Res<ButtonInput<KeyCode>>, molette: Res<AccumulatedMouseScroll>, temps: Res<Time>, cam: Single<(&mut Transform, &mut Projection), With<Vue>>,
+    gens: Query<&Silhouette>, fenetre: Single<&Window, With<PrimaryWindow>>) {
     let (mut c, mut vue) = cam.into_inner();
     let Projection::Orthographic(o) = &mut *vue else { return };
     // Une molette donne des crans, un pavé tactile des dizaines de pixels.
@@ -155,9 +159,9 @@ pub fn camera(mut p: ResMut<Partie>, mut manette: ResMut<Manette>, t: Res<Button
     // Celui qui est à l'intérieur est caché : on regarde la porte.
     let porte = p.b.corps_de(p.b.mene).and_then(|k| p.b.plan.batiments.get(k.dedans?)).map(|d| ecran(d.porte.0 * CASE, d.porte.1 * CASE));
     let ou = porte.or(gens.iter().find(|s| s.qui == p.b.mene).map(|s| s.apres));
-    if p.suivre && let Some(v) = ou { let z = c.translation.z; c.translation.smooth_nudge(&v.extend(z), 4.0, temps.delta_secs()); }
-    // On ne regarde pas au-delà du plan, tant qu'il est plus grand que la fenêtre.
-    let marge = (Vec2::splat(COTE as f32 * METRE) - Vec2::new(fenetre.width(), fenetre.height()) * o.scale).max(Vec2::ZERO) / 2.0;
+    if p.suivre && let Some(v) = ou { let z = c.translation.z; c.translation.smooth_nudge(&(v + relief.cale).extend(z), 4.0, temps.delta_secs()); }
+    // On ne regarde pas au-delà du plan, tant qu'il est plus grand que la fenêtre. Vue de biais, elle embrasse plus de sol en hauteur.
+    let marge = (Vec2::splat((COTE as f32 + 2.0 * relief.ailleurs) * METRE) - Vec2::new(fenetre.width(), fenetre.height()) * o.scale * c.scale.truncate()).max(Vec2::ZERO) / 2.0;
     let v = c.translation.truncate().clamp(-marge, marge);
     (c.translation.x, c.translation.y) = (v.x, v.y);
 }

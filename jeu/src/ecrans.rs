@@ -21,6 +21,11 @@ pub struct Ecran { vue: Option<Vue>, ici: (usize, usize), sur: Option<Ordre>, so
     /// Le curseur est sur l'écran : le monde derrière ne prend pas le clic.
     pub dessus: bool }
 
+impl Ecran {
+    /// On nous demande de choisir, en bas de l'écran.
+    pub fn demande(&self) -> bool { self.vue.as_ref().is_some_and(|v| !v.milieu) }
+}
+
 /// Ce qui tient tout l'écran, invisible.
 #[derive(Component)]
 pub struct Voile;
@@ -174,21 +179,22 @@ pub fn tenir(mut c: Commands, mut e: ResMut<Ecran>, mut p: ResMut<Partie>, coffr
     }
 }
 
-fn teinte(tenue: bool, vif: bool) -> Color { if tenue { Color::srgba(0.95, 0.80, 0.42, 0.38) } else if vif { Color::srgba(1.0, 1.0, 1.0, 0.22) } else { Color::srgba(1.0, 1.0, 1.0, 0.07) } }
+pub fn teinte(tenue: bool, vif: bool) -> Color { if tenue { Color::srgba(0.95, 0.80, 0.42, 0.38) } else if vif { Color::srgba(1.0, 1.0, 1.0, 0.22) } else { Color::srgba(1.0, 1.0, 1.0, 0.07) } }
 
 fn dresser(c: &mut Commands, v: &Vue, f: &Formes, ici: (usize, usize)) {
     let lettre = |t: f32| TextFont { font: f.police.clone().into(), font_size: FontSize::Px(t), ..default() };
     let encre = |k: f32| TextColor(Color::srgba(0.93, 0.90, 0.83, k));
     let place = if v.milieu { Node { align_items: AlignItems::Center, ..default() } } else { Node { align_items: AlignItems::End, padding: UiRect::bottom(px(90)), ..default() } };
     c.spawn((GlobalZIndex(5), Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), justify_content: JustifyContent::Center, ..place }, Voile)).with_children(|c| {
-        c.spawn((Cadre, Node { flex_direction: FlexDirection::Column, row_gap: px(4), max_width: px(if v.milieu || v.lignes.iter().any(|l| l.len() > 3) { 960 } else { 640 }), padding: UiRect::axes(px(20), px(14)), border_radius: BorderRadius::all(px(6)), ..default() }, BackgroundColor(Color::srgba(0.07, 0.08, 0.10, if v.milieu { 0.96 } else { 0.86 })))).with_children(|c| {
+        c.spawn((Cadre, Node { flex_direction: FlexDirection::Column, row_gap: px(4), max_width: px(f.ampleur * if v.milieu || v.lignes.iter().any(|l| l.len() > 3) { 960.0 } else { 640.0 }), padding: UiRect::axes(px(20), px(14)),
+            border_radius: BorderRadius::all(px(6)), ..default() }, BackgroundColor(Color::srgba(0.07, 0.08, 0.10, if v.milieu { 0.96 } else { 0.86 })))).with_children(|c| {
             c.spawn((Text::new(v.titre.clone()), lettre(21.0), encre(1.0)));
             if !v.mots.is_empty() { c.spawn((Text::new(v.mots.clone()), lettre(16.0), encre(0.80), Node { margin: UiRect::bottom(px(4)), ..default() })); }
             for (l, ligne) in v.lignes.iter().enumerate() {
                 c.spawn(Node { column_gap: px(6), align_items: AlignItems::Center, ..default() }).with_children(|c| {
                     let mut n = 0;
                     for k in ligne {
-                        let taille = Node { padding: UiRect::axes(px(if k.geste.is_some() { 9 } else { 2 }), px(3)), border_radius: BorderRadius::all(px(4)), width: if k.large > 0.0 { px(k.large) } else { auto() }, ..default() };
+                        let taille = Node { padding: UiRect::axes(px(if k.geste.is_some() { 9 } else { 2 }), px(3)), border_radius: BorderRadius::all(px(4)), width: if k.large > 0.0 { px(k.large * f.ampleur) } else { auto() }, ..default() };
                         let texte = (Text::new(k.mots.clone()), lettre(16.0), encre(if k.geste.is_some() { 1.0 } else { 0.78 }));
                         if k.geste.is_some() { c.spawn((Place(l, n), taille, BackgroundColor(teinte((l, n) == ici && v.milieu, k.vif)), children![texte])); n += 1; } else { c.spawn((taille, children![texte])); }
                     }

@@ -35,7 +35,7 @@ pub fn preparer(mut c: Commands, mut images: ResMut<Assets<Image>>) {
 }
 
 /// Le vent, la vitesse, l'allongement : la pluie raye, la neige danse, la tempête fouette.
-pub fn tomber(p: Res<Partie>, temps: Res<Time>, cam: Single<(&Transform, &Projection), With<Camera2d>>, mut gouttes: Query<(&mut Goutte, &mut Transform, &mut Sprite, &mut Visibility), Without<Camera2d>>) {
+pub fn tomber(p: Res<Partie>, temps: Res<Time>, cam: Single<(&Transform, &Projection), With<Vue>>, mut gouttes: Query<(&mut Goutte, &mut Transform, &mut Sprite, &mut Visibility), Without<Vue>>) {
     let ciel = p.b.ciel();
     // Sous un toit, on voit la pièce, pas l'averse.
     let part = if p.b.pieces.is_empty() { match ciel { Ciel::Pluie => 1.0, Ciel::Neige => 0.55, Ciel::Tempete => 1.0, _ => 0.0 } } else { 0.0 };

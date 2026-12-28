@@ -132,7 +132,10 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
                 std::process::exit(r.code().unwrap_or(1));
             }
             eprintln!("Reprise de {}…", f.display());
-            Partie::reprendre(&f, &mut progres).map_err(|e| format!("{e}\n--nouvelle recommence, sans toucher à cette partie."))?
+            let (p, mut b) = Partie::reprendre(&f, &mut progres).map_err(|e| format!("{e}\n--nouvelle recommence, sans toucher à cette partie."))?;
+            // Pour une image, on attend l'heure voulue ; la partie n'en saura rien.
+            if o.photo.is_some() { patienter(&mut b); return Ok((b, coffre(None))); }
+            (p, b)
         }
         None => { let (p, mut b) = Partie::commencer(&dossier, depart()?)?; patienter(&mut b); (p, b) }
     };

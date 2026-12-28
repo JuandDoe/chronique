@@ -17,12 +17,31 @@ pub fn sort(x: i32, y: i32, n: i32) -> f32 {
     ((k ^ (k >> 15)) & 0xFFFF) as f32 / 65536.0
 }
 
-pub struct Glaise { p: Vec<[f32; 3]>, n: Vec<[f32; 3]>, c: Vec<Teinte>, pub ou: Affine3A }
+/// Un gros pixel sur un mur qui nous fait face, en mètres : la vue de biais écrase la hauteur.
+pub const PX: f32 = 1.0 / super::CASE_EN_PIXELS;
+pub const PY: f32 = PX / super::HAUT;
+/// Et le même, posé par terre : la vue de biais écrase aussi la profondeur.
+pub const PZ: f32 = PX / super::SOL;
 
-impl Default for Glaise { fn default() -> Self { Glaise { p: vec![], n: vec![], c: vec![], ou: Affine3A::IDENTITY } } }
+/// La peau d'une matière, que `matiere.wesl` peint au pixel près. À partir du chaume, on compte depuis le bas de `pente`.
+/// `Peinte` : c'est déjà un dessin, il n'y a rien à ombrer. `Flamme` : elle danse. `Onde` : c'est de l'eau, plus claire à mesure que le rouge approche de 1, qui est la rive. `Roc` : la pente en dit le dos, où la mousse prend.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Peau { Unie, Paille, BoisDebout, BoisCouche, Crepi, Taillee, Moellons, Feuillage, Chaume, Tuile, Ardoise, Bardeau, Sapin, Epis, Peinte, Flamme, Onde, Roc }
+
+pub struct Glaise { p: Vec<[f32; 3]>, n: Vec<[f32; 3]>, c: Vec<Teinte>, uv: Vec<[f32; 2]>, pub ou: Affine3A, peau: Peau,
+    /// Plus personne pour entretenir le feu : les flammes ne se dessinent pas.
+    pub eteint: bool,
+    /// D'où l'on compte les rangs d'un toit, et vers où ils montent.
+    pub pente: (Vec3, Vec3) }
+
+impl Default for Glaise { fn default() -> Self { Glaise { p: vec![], n: vec![], c: vec![], uv: vec![], ou: Affine3A::IDENTITY, peau: Peau::Unie, eteint: false, pente: (Vec3::ZERO, Vec3::Y) } } }
 
 impl Glaise {
     pub fn vide(&self) -> bool { self.p.is_empty() }
+    /// Ce qui suit est fait de cela.
+    pub fn en(&mut self, p: Peau) -> &mut Self { self.peau = p; self }
+    /// Ce qui suit, tourné et déplacé, sans perdre l'endroit où l'on était.
+    pub fn sous(&mut self, ou: Vec3, tour: Quat, f: impl FnOnce(&mut Glaise)) { let avant = self.ou; self.ou = avant * Affine3A::from_rotation_translation(tour, ou); f(self); self.ou = avant; }
     /// Ce qui suit se pose là, tourné ainsi.
     pub fn aller(&mut self, ou: Vec3, tour: Quat) -> &mut Self { self.ou = Affine3A::from_rotation_translation(tour, ou); self }
     fn sommet(&mut self, p: Vec3, n: Vec3, c: Teinte) {
@@ -30,6 +49,7 @@ impl Glaise {
         self.n.push(self.ou.transform_vector3(n).normalize_or(Vec3::Y).to_array());
         // Les couleurs s'écrivent comme on les voit, la lumière compte autrement.
         self.c.push([c[0].powf(2.2), c[1].powf(2.2), c[2].powf(2.2), c[3]]);
+        self.uv.push([self.peau as u8 as f32, (p - self.pente.0).dot(self.pente.1)]);
     }
     pub fn tri(&mut self, a: Vec3, b: Vec3, d: Vec3, c: Teinte) { let n = (b - a).cross(d - a); for p in [a, b, d] { self.sommet(p, n, c); } }
     /// Un triangle éclairé comme s'il regardait par là : l'herbe et les feuilles.
@@ -46,7 +66,64 @@ impl Glaise {
         self.quad(v(-1.0, 1.0, 1.0), v(1.0, 1.0, 1.0), v(1.0, 1.0, -1.0), v(-1.0, 1.0, -1.0), c);
         self.quad(v(-1.0, -1.0, -1.0), v(1.0, -1.0, -1.0), v(1.0, -1.0, 1.0), v(-1.0, -1.0, 1.0), c);
     }
-    /// Un tronc de cône debout : un fût, une tour, une robe, un toit pointu.
+    /// Ce qu'on voit d'une boîte posée contre un mur : sa face et son dessus.
+    pub fn plaque(&mut self, m: Vec3, t: Vec3, c: Teinte) {
+        let v = |x: f32, y: f32, z: f32| m + Vec3::new(x, y, z) * t / 2.0;
+        self.quad(v(-1.0, -1.0, 1.0), v(1.0, -1.0, 1.0), v(1.0, 1.0, 1.0), v(-1.0, 1.0, 1.0), c);
+        self.quad(v(-1.0, 1.0, 1.0), v(1.0, 1.0, 1.0), v(1.0, 1.0, -1.0), v(-1.0, 1.0, -1.0), c);
+    }
+    /// Un dessin sur un pan debout qui nous fait face, pixel par pixel depuis le haut à gauche. `ou` est le milieu de son pied.
+    pub fn dessin(&mut self, ou: Vec3, (l, h): (i32, i32), f: impl Fn(i32, i32) -> Option<Teinte>) {
+        let coin = ou - Vec3::X * l as f32 * PX / 2.0;
+        for j in 0..h { let mut i = 0; while i < l {
+            let (c, d) = (f(i, j), i);
+            while i < l && f(i, j) == c { i += 1; }
+            let v = |x: i32, y: i32| coin + Vec3::new(x as f32 * PX, (h - y) as f32 * PY, 0.0);
+            if let Some(c) = c { self.quad(v(d, j + 1), v(i, j + 1), v(i, j), v(d, j), c); }
+        } }
+    }
+    /// Le même, écrit en toutes lettres ; le point laisse voir ce qui est derrière.
+    pub fn motif(&mut self, ou: Vec3, lignes: &[&str], ton: impl Fn(char) -> Teinte) {
+        let l: Vec<Vec<char>> = lignes.iter().map(|l| l.chars().collect()).collect();
+        self.dessin(ou, (l.iter().map(Vec::len).max().unwrap_or(0) as i32, l.len() as i32), |i, j| l[j as usize].get(i as usize).filter(|c| **c != '.').map(|c| ton(*c)));
+    }
+    /// Un dessin posé à plat, vu d'en haut : un tapis, un plateau. `ou` est le milieu de son bord du fond.
+    pub fn nappe(&mut self, ou: Vec3, (l, h): (i32, i32), f: impl Fn(i32, i32) -> Option<Teinte>) {
+        let coin = ou - Vec3::X * l as f32 * PX / 2.0;
+        for j in 0..h { let mut i = 0; while i < l {
+            let (c, d) = (f(i, j), i);
+            while i < l && f(i, j) == c { i += 1; }
+            let v = |x: i32, y: i32| coin + Vec3::new(x as f32 * PX, 0.0, y as f32 * PZ);
+            if let Some(c) = c { self.quad(v(d, j + 1), v(i, j + 1), v(i, j), v(d, j), c); }
+        } }
+    }
+    /// Une flamme de `l` pixels sur `h`, posée par son pied, que `matiere.wesl` fait danser. Une lampe de nuit ne brûle que le soir.
+    pub fn flamme(&mut self, ou: Vec3, taille: (i32, i32), nuit: bool) {
+        let ici = self.ou.transform_point3(ou) * 16.0;
+        if !self.eteint { self.langue(ou, taille, if nuit { 1.5 } else { 6.0 }, sort(ici.x as i32, ici.z as i32, 71)); }
+    }
+    /// La même, dont on choisit le pas : deux flammes de même graine dansent ensemble.
+    pub fn langue(&mut self, ou: Vec3, (l, h): (i32, i32), quand: f32, graine: f32) {
+        let (d, m) = (l as f32 * PX / 2.0, h as f32 * PY);
+        let avant = (self.peau, self.pente);
+        (self.peau, self.pente) = (Peau::Flamme, (ou, Vec3::Y / m));
+        // Le rouge dit où l'on est en travers, le vert laquelle c'est, l'opacité quand elle brûle.
+        let [a, b, c, e] = [(-1.0, 0.0), (1.0, 0.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y): (f32, f32)| (ou + Vec3::new(x * d, y * m, 0.0), [(x + 1.0) / 2.0, graine, 0.0, quand]));
+        self.feuille(a.0, b.0, c.0, Vec3::Z, [a.1, b.1, c.1]);
+        self.feuille(a.0, c.0, e.0, Vec3::Z, [a.1, c.1, e.1]);
+        (self.peau, self.pente) = avant;
+    }
+    /// Une tour ou un toit pointu à pans francs : chaque pan prend la lumière d'un bloc, et compte ses rangs depuis le bas.
+    pub fn pans(&mut self, bas: Vec3, r0: f32, r1: f32, h: f32, cotes: u32, c: Teinte) {
+        let v = |k: u32, r: f32, y: f32| { let a = (k as f32 + 0.5) / cotes as f32 * std::f32::consts::TAU; bas + Vec3::new(a.sin() * r, y, a.cos() * r) };
+        for k in 0..cotes {
+            let (a, b, d, e) = (v(k, r0, 0.0), v(k + 1, r0, 0.0), v(k + 1, r1, h), v(k, r1, h));
+            let pied = (a + b) / 2.0;
+            self.pente = (pied, ((d + e) / 2.0 - pied).normalize());
+            if r1 > 0.01 { self.quad(a, b, d, e, c); self.tri(bas + Vec3::Y * h, e, d, c); } else { self.tri(a, b, d, c); }
+        }
+    }
+    /// Un tronc de cône debout : un fût, une robe, une branche.
     pub fn fut(&mut self, bas: Vec3, r0: f32, r1: f32, h: f32, cotes: u32, c: Teinte) { self.fut_ovale(bas, Vec2::splat(r0), Vec2::splat(r1), h, cotes, c); }
     pub fn fut_ovale(&mut self, bas: Vec3, r0: Vec2, r1: Vec2, h: f32, cotes: u32, c: Teinte) {
         let v = |k: u32, r: Vec2, y: f32| { let a = (k as f32 + 0.5) / cotes as f32 * std::f32::consts::TAU; bas + Vec3::new(a.sin() * r.x, y, a.cos() * r.y) };
@@ -67,6 +144,6 @@ impl Glaise {
     }
     pub fn maille(self) -> Mesh {
         Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD).with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.p)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.n).with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.c)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.n).with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.c).with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uv)
     }
 }
