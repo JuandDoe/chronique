@@ -59,6 +59,7 @@ pub mod siege;
 mod seigneurie;
 pub mod taches;
 pub mod tir;
+mod regards;
 pub mod visites;
 pub mod voisinage;
 
@@ -297,6 +298,9 @@ pub struct Bulle {
     /// Celui qui marche vers nous pour nous parler, et ce que la journée a déjà donné.
     solliciteur: Option<voisinage::Solliciteur>,
     journee: voisinage::Journee,
+    /// Ceux à qui l'on a parlé, et les villages quittés : quand, et où en était la chronique.
+    entendus: std::collections::BTreeSet<Pid>,
+    laisses: BTreeMap<Lid, (Date, usize)>,
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
     pub ruines_vues: std::collections::BTreeSet<Eid>,
@@ -474,6 +478,8 @@ impl Bulle {
             commerce: Commerce::default(),
             solliciteur: None,
             journee: Default::default(),
+            entendus: Default::default(),
+            laisses: Default::default(),
             foyer: None,
             maisonnee: Maisonnee::default(),
             passage: None,
@@ -547,6 +553,8 @@ impl Bulle {
         self.repas = BTreeMap::from([(moi, self.tic)]);
         self.commerce = Commerce::default();
         (self.solliciteur, self.journee) = (None, Default::default());
+        self.entendus.clear();
+        self.laisses.clear();
         (self.prime, self.sac, self.comptoir, self.labeur) = (None, vec![], None, None);
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
         (self.bande, self.tiennent, self.hure) = (vec![], vec![], false);
@@ -920,6 +928,7 @@ impl Bulle {
             if self.approche == Approche::Parler && self.se_trahir_en_parlant(q) { return; }
             if self.approche == Approche::Engager { self.negocier(q) } else if self.approche == Approche::Detrousser { self.detrousser(q) } else {
                 self.corps[j].mots += 1;
+                self.entendus.insert(q);
                 let n = self.corps[j].mots - 1;
                 let t = self.tenir_parole(q).unwrap_or_else(|| self.dire(q, n));
                 let mut demande = self.demander(q, n);
@@ -979,8 +988,8 @@ impl Bulle {
                 Tenue::Couleurs(h) => format!("« Que veulent les {}, cette fois ? »", w.nom_maison(h)),
             };
         }
+        if let Some(t) = self.se_souvenir_de_nous(q).filter(|_| n.is_multiple_of(3)) { return t; }
         if w.opinion(q, self.moi) <= -40 { return ["« Toi. Ne t'approche pas. »", "« Je n'ai rien oublié. »", "« Un jour, tu paieras. »"][n % 3].into(); }
-        if x.souvenirs.iter().any(|s| s.cible == self.moi && w.poids_actuel(s) >= 30) && n == 0 { return "« Sans toi, je serais sous terre. Je ne l'oublie pas. »".into(); }
         let salut = match (x.metier, x.traits.compassion > 50) {
             (Metier::Noble, true) => format!("« {}. Et toi, tu as un nom ? »", w.nom(q)),
             (Metier::Noble, false) => "« On s'écarte, quand je passe. »".into(),
@@ -1048,6 +1057,7 @@ impl Bulle {
             if self.au_travail() { v.push("Travaille".into()); }
             return v;
         }
+        v.extend(self.regard(q));
         if let Some(m) = x.maison { v.push(format!("Maison {}{}", w.nom_maison(m), if w.maisons[m].chef == Some(q) { ", à sa tête" } else { "" })); }
         if let Some(k) = w.compagnie_de(q) { v.push(if k.gens[0].0 == q { "Mène une compagnie sur les routes".into() } else { format!("Marche avec {}", w.nom(k.gens[0].0)) }); }
         if let Some(l) = w.arrive_depuis(q, 120) { v.push(pl.texte(&format!("Arrivé{e} {}", crate::sim::dl(l)), false)); }

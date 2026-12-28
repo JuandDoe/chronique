@@ -362,7 +362,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (22, 14318997511108694893);
+    const TEMOIN: (u32, u64) = (23, 12611124197054287644);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -378,7 +378,7 @@ fn on_voyage_de_village_en_village() {
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let (debut, mut vus, mut scene, mut arrivees) = (b.w.evts.len(), std::collections::BTreeSet::from([l]), 0, [0; 5]);
-        for t in 0..JOUR * 12 {
+        for t in 0..JOUR * 24 {
             if t % 100 == 0 {
                 let moi = b.moi;
                 if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); }
@@ -592,7 +592,7 @@ fn perdre_n_est_pas_la_fin() {
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let (debut, mut cible, mut vus, mut pris, mut perdus) = (b.w.evts.len(), None, [0; 9], None, vec![]);
-        for t in 0..JOUR * 12 {
+        for t in 0..JOUR * 24 {
             // Les uns cherchent querelle au village, les autres tiennent tête aux brigands des routes.
             if t % 100 == 0 { if g % 2 == 0 { querelleur(&mut b, &mut cible); } else { bravache(&mut b); } }
             b.tic();
@@ -900,7 +900,7 @@ fn le_don_se_paie() {
             let elus: Vec<Pid> = std::iter::once(b.moi).chain(b.w.par_lieu[l].iter().copied().filter(|&p| b.w.adulte(p)).step_by(9)).collect();
             for p in elus { b.w.personnes[p].genes = 2; b.w.personnes[p].don = Don::Cache; }
             let (debut, mut n) = (b.w.evts.len(), [0u32; 6]);
-            for t in 0..JOUR * 12 {
+            for t in 0..JOUR * 24 {
                 if t % 100 == 0 {
                     let moi = b.moi;
                     if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); b.w.personnes[b.moi].don = Don::Cache; }
@@ -1491,7 +1491,7 @@ fn on_tire_de_loin() {
         let l = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none() && matches!(w.lieux[l].terrain, Terrain::Foret | Terrain::Montagne)).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap();
         let mut b = Bulle::new(w, l);
         let (mut n, mut scene, mut morts, mut loin) = ([0u32; 6], u32::MAX, std::collections::BTreeSet::new(), 0);
-        for t in 0..JOUR * 12 {
+        for t in 0..JOUR * 24 {
             let moi = b.moi;
             if t % 40 == 0 {
                 if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); continue; }
@@ -1692,7 +1692,7 @@ fn chacun_a_sa_tache() {
         let mut fer = false;
         // On nous connaît, ici : on ne refuse pas de nous suivre.
         for q in b.w.par_lieu[l].clone() { b.w.personnes[q].souvenirs.push(Souvenir { cible: moi, poids: 45, evt: 0, date: b.w.date, herite_de: None, motif: "un vieux service".into() }); }
-        for t in 0..JOUR * 12 {
+        for t in 0..JOUR * 24 {
             if b.moi != moi || !b.w.vivant(moi) { break; }
             if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() {
                 b.w.personnes[moi].traits.armes = 80;
@@ -1800,7 +1800,7 @@ fn on_tue_sans_se_battre() {
         if g % 4 == 1 { let q = b.corps.iter().map(|c| c.qui).find(|&q| q != b.moi && b.w.adulte(q)).unwrap(); let t = &mut b.w.personnes[q].traits; (t.ruse, t.honneur) = (70, 30); }
         let debut = b.w.evts.len();
         let mut n = [0i64; 12];
-        for t in 0..JOUR * 12 {
+        for t in 0..JOUR * 24 {
             let moi = b.moi;
             if !b.w.vivant(moi) { break; }
             if t % 60 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap().en_combat() && !b.corps_de(moi).unwrap().occupe() {
@@ -2891,7 +2891,7 @@ fn l_ennemi_jure_revient() {
                 let moi = b.moi;
                 b.w.personnes[moi].traits.armes = 95;
                 let mut vus = vec![];
-                for t in 0..JOUR * 12 {
+                for t in 0..JOUR * 24 {
                     if t % 40 == 0 && !captif(&mut b) && !b.a_terre(moi) && b.w.vivant(moi) {
                         let c = b.corps_de(moi).unwrap().clone();
                         if b.exigence().is_some() { b.ordonner(Ordre::Payer); } else if b.comptoir.is_some() { b.ordonner(Ordre::Arreter); }
@@ -3827,6 +3827,7 @@ fn on_se_fait_une_carte() {
             }
             b.tic();
         }
+        for x in b.journal.iter().filter(|x| x.1.contains("vient de toi")) { eprintln!("{}", x.1); }
         n[4] = b.journal.iter().filter(|x| x.1.contains("Tu corriges")).count();
         for (&l, r) in b.carte.iter().filter(|c| c.1.vu) { assert_eq!(b.w.erreur(l, r), 0, "graine {g}"); }
         let vus = b.carte.values().filter(|r| r.vu).count();
@@ -4273,4 +4274,45 @@ fn une_journee_de_travail_nourrit_et_loge() {
     commander(&mut b, Usage::Taverne, "rien de tel");
     let c = b.comptoir.clone().expect("la taverne");
     assert!(c.choix.iter().any(|x| x.mots.contains("dormir dans la paille") && x.prix == 0), "{:?}", c.choix);
+}
+
+/// On lit sur les visages, mais pas dans les têtes : la raison ne s'affiche que si l'on y était, ou si l'on s'est parlé. De retour, on voit ce qu'on a laissé.
+#[test]
+fn on_sait_pourquoi() {
+    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+        let w = monde(g, 30);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (moi, mut cible, mut n) = (b.moi, None, [0; 5]);
+        // Les uns frappent deux jours, les autres attendent qu'on les prenne pour juge. Puis la route, et le retour, encore et encore.
+        let juge = |b: &Bulle| b.w.evts.iter().rev().any(|e| e.titre.contains(" donne raison à ") && e.acteurs[0].1 == moi);
+        for t in 0..JOUR * 24 {
+            if let Some(i) = b.comptoir.as_ref().and_then(|c| c.choix.iter().position(|x| x.mots.contains("donner raison"))) { b.ordonner(Ordre::Choisir(i)); }
+            if t % 100 == 0 && b.w.vivant(moi) {
+                let ici = b.route.is_none() && b.lieu == l;
+                if b.tic < JOUR * 3 && ici && g % 2 == 0 { querelleur(&mut b, &mut cible); } else if b.tic < JOUR * 9 && ici && g % 2 == 1 && !juge(&b) { if b.exigence().is_some() { b.ordonner(Ordre::Payer); } } else if !captif(&mut b) && !b.a_terre(moi) && b.corps_de(moi).is_some_and(|c| c.chemin_vide() && !c.en_combat()) {
+                    if b.exigence().is_some() { b.ordonner(Ordre::Payer); }
+                    else if b.tic % JOUR > JOUR / 3 || !ici { let s = b.plan.sorties.iter().find(|s| s.0 == l).unwrap_or(&b.plan.sorties[0]).1; b.ordonner(Ordre::Aller(s.0 * CASE, s.1 * CASE)); }
+                }
+            }
+            b.tic();
+            if t % 500 == 0 {
+                for q in b.corps.iter().map(|c| c.qui).filter(|&q| q != moi).collect::<Vec<_>>() {
+                    let Some(r) = b.regard(q) else { continue };
+                    assert!(!r.contains('{') && !r.contains('<') && b.fiche(q).contains(&r), "graine {g} : {r}");
+                    let n_ = b.w.opinion(q, moi);
+                    assert_eq!(r.starts_with("T'en veut") || r.starts_with("Te hait"), n_ <= -25, "graine {g} : {r}, {n_}");
+                    if r.contains(" : ") { n[0] += 1; } else { n[1] += 1; }
+                }
+            }
+            n[2] += b.parole.as_ref().is_some_and(|p| p.1.contains("oublié") || p.1.contains("de loin") || p.1.contains("On n'est pas quittes") || p.1.contains("Tu oses")) as usize;
+        }
+        n[3] = b.journal.iter().filter(|x| x.1.starts_with("En ton absence")).count();
+        for x in b.journal.iter().filter(|x| x.1.contains("vient de toi")) { eprintln!("{}", x.1); }
+        n[4] = b.journal.iter().filter(|x| x.1.contains("la suite de ceci")).count();
+        n
+    })).collect();
+    let mut s = [0; 5];
+    for f in fils { let v = f.join().unwrap(); for i in 0..5 { s[i] += v[i]; } }
+    assert!(s[0] > 20 && s[1] > 20 && s[3] > 0 && s[4] > 0, "raisons sues, airs sans raison, rappels, absences, suites : {s:?}");
 }

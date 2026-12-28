@@ -100,6 +100,12 @@ Parle à quelqu'un qui a une arme et défie-le devant tous : au premier sang, po
 
 Le Haut-Siège annonce ses tournois trois mois à l'avance, et toutes les tavernes en parlent. Le mois venu, inscris-toi au manoir : trois adversaires, trois touches chacun. On parie à la taverne, on paie l'écuyer d'en face si l'on n'a pas peur d'être chassé, et l'on tend la main au vaincu, ou pas. Un héritier couché dans la boue ne l'oubliera jamais.
 
+## Pourquoi
+
+Regarde quelqu'un : sa fiche dit l'air qu'il te fait. Il t'aime bien, se méfie, te hait. Elle dit aussi pourquoi, mais seulement si tu peux le savoir : tu y étais avec lui, ou vous vous êtes parlé. Sinon, un visage fermé reste un visage fermé, et il faut aller demander. On te parle de ce que tu as fait, en bien comme en mal.
+
+Quand tu reviens dans un village, le journal dit ce qui s'y est passé sans toi. D'abord ce qui vient de tes actes, avec l'acte : tu avais donné raison à l'un, et l'autre l'a frappé ; tu avais volé, et un innocent est accusé.
+
 ## Les usages
 
 Tous les villages ne jugent pas pareil, et la taverne te le dira. Ici, refuser un gant te suit toute ta vie ; là, tuer en duel mène devant le juge. Ici, un mort se rachète en or ; là, la corde vient vite. L'étranger mange à table, ou paie plus cher tant qu'il n'a pas de toit. À ta mort, tes enfants partagent, ou l'aîné prend tout.

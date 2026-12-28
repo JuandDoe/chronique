@@ -128,6 +128,7 @@ impl Bulle {
             }
         };
         v.push(passer);
+        self.entendus.insert(q);
         self.noter(format!("{nom} vient vers toi."));
         self.proposer(nom, mots, v);
     }

@@ -48,6 +48,7 @@ impl Bulle {
 
     /// Vide l'endroit qu'on quitte. Rend le corps de ceux qui voyagent, et ceux qui nous poursuivent.
     pub(super) fn quitter(&mut self) -> (Vec<Corps>, Vec<Pid>) {
+        self.laisser_le_lieu();
         let ici = self.ou(self.indice(self.moi).unwrap());
         // À cheval, seul un autre cavalier nous rattrape.
         let sellé = self.a_cheval(self.moi);
@@ -210,6 +211,7 @@ impl Bulle {
         self.conclure_l_escorte();
         self.reconnaitre();
         self.etre_reconnu();
+        self.retrouver_le_lieu();
     }
 
     /// Dresse le village où l'on est, avec tous ses habitants à leur affaire. Ceux qu'on dirige sont posés à part.
