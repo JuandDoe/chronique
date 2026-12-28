@@ -74,7 +74,9 @@ Les destins sont `forcat`, `ruine`, `veuf`, `mage`, `deserteur`, `orphelin` et `
 
 ## Survivre
 
-Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Qui travaille mange à la marmite de midi et dort dans la paille sans payer. Les champs paient selon la saison, la forge toute l'année, et des mains habiles valent deux pièces, puis trois. En quelques jours, de quoi s'acheter un couteau ; en trois semaines, une épée. Il y a plus court : porter un paquet au village d'à côté, chasser les brigands d'une route contre une prime, ou ouvrir le paquet et vendre ce qu'il y a dedans.
+Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Qui travaille mange à la marmite de midi et dort dans la paille sans payer. Les champs paient selon la saison, la forge toute l'année, et des mains habiles valent deux pièces, puis trois. En quelques jours, de quoi s'acheter un couteau ; en trois semaines, une épée. Il y a plus court : porter un paquet au village d'à côté, chasser les brigands d'une route contre une prime, ou ouvrir le paquet et vendre ce qu'il y a dedans. Qui apporte quelque chose au village, un ballot, un paquet, une route libre, y mange et y dort ce jour-là sans payer, lui et les siens.
+
+Une prime vaut plusieurs journées de champs, et tu gardes ce que les brigands avaient enterré. N'y va pas seul : tant qu'elle est promise, ceux qui te suivent le font pour une part, sans avance, et rentrent chez eux une fois payés. Si tu traînes huit mois, le village cherche quelqu'un d'autre et tes associés s'en vont. Si la route est déjà vide, personne ne paie.
 
 ## On vient te trouver
 

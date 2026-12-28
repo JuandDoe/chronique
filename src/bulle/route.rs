@@ -243,7 +243,10 @@ impl Bulle {
         self.croiser_un_depart(de, vers, trajet[trajet.len() / 3]);
         let milieu = trajet[trajet.len() / 2];
         if self.alea.pct(50) && self.etre_traque() { return; }
-        let piste = self.sur_la_piste();
+        // D'un bout ou de l'autre, pourvu qu'il en reste. Sinon la prime tombe : attendre ne ferait venir personne.
+        let promise = self.sur_la_piste();
+        let piste = promise.and_then(|v| [v, de, vers].into_iter().find(|&l| self.brigands(l).len() >= 2));
+        if promise.is_some() && piste.is_none() { self.route_deserte(); }
         if piste.is_none() && self.croiser_des_betes(de, vers, milieu) { return; }
         // Une mule chargée se voit de loin.
         let tentant = if self.commerce.charge() >= 6 { 62 } else { 99 };

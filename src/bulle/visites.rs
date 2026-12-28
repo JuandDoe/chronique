@@ -328,7 +328,7 @@ impl Bulle {
                 }
                 // Ils prennent ce qu'ils voient. Une pièce cousue dans l'ourlet ne se voit pas.
                 g.somme = { let or = self.w.personnes[moi].or; (or * 2 / 3).max(or.min(4)) };
-                if g.somme == 0 && self.commerce.cargaison.is_empty() {
+                if g.somme == 0 && self.commerce.cargaison.is_empty() && self.sur_la_piste().is_none() {
                     self.parole = Some((a, "« Rien ? Garde ta misère, on trouvera mieux. »".into(), self.tic));
                     self.querelles.pop();
                     g.cible = match self.proie(&[moi]) { Some(q) => q, None => return self.clore(g) };
