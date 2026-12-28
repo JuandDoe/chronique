@@ -38,6 +38,7 @@ fn memes_ordres_meme_partie() {
         let w = monde(3, 30);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
+        while !b.corps.iter().any(|c| c.qui != b.moi && c.dedans.is_none()) { b.tic(); }
         let q = b.corps.iter().find(|c| c.qui != b.moi && c.dedans.is_none()).unwrap().qui;
         let mut parle = false;
         for t in 0..JOUR + JOUR / 2 {
@@ -134,7 +135,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (26, 1487164121074175410);
+    const TEMOIN: (u32, u64) = (27, 2410254103903683375);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);

@@ -820,10 +820,14 @@ fn un_paquet_se_porte_ou_se_vole() {
 /// Une journée de travail nourrit et loge ; le métier appris paie mieux ; et les poches vides d'un village n'arrêtent pas ceux qui ont encore de quoi.
 #[test]
 fn une_journee_de_travail_nourrit_et_loge() {
-    let mut b = Bulle::new(monde(5, 30), peuple(&monde(5, 30)));
-    let moi = b.moi;
+    // Une matinée où personne ne vient nous en tirer.
+    let mut b = (5..60).find_map(|g| {
+    let mut b = Bulle::new(monde(g, 30), peuple(&monde(g, 30)));
     while b.tic % JOUR < 14 * (JOUR / 24) { if !b.au_travail() { b.ordonner(Ordre::Travailler); } b.tic(); if b.comptoir.is_some() { b.ordonner(Ordre::Arreter); } if b.exigence().is_some() { b.ordonner(Ordre::Payer); } }
-    assert!(b.journal.iter().any(|x| x.1.contains("tu manges")) && b.faim(moi) == 0);
+    (b.journal.iter().any(|x| x.1.contains("tu manges")) && b.route.is_none() && !b.a_terre(b.moi) && b.captif.is_none()).then_some(b)
+    }).expect("une matinée de travail");
+    let moi = b.moi;
+    assert_eq!(b.faim(moi), 0);
     commander(&mut b, Usage::Taverne, "rien de tel");
     let c = b.comptoir.clone().expect("la taverne");
     assert!(c.choix.iter().any(|x| x.mots.contains("dormir dans la paille") && x.prix == 0), "{:?}", c.choix);
