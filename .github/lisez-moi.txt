@@ -1,0 +1,18 @@
+CHRONIQUE
+Un monde médiéval avec magie, qui vit tout seul.
+
+POUR JOUER
+  Windows : double-clique sur jeu.exe. Windows peut prévenir que l'éditeur est inconnu :
+            « Informations complémentaires », puis « Exécuter quand même ».
+  Linux   : ./jeu dans un terminal, ou double-clique dessus.
+  F1 montre les touches. Une manette Xbox marche aussi.
+  Le rendu en volume et en gros pixels, pour une vraie carte graphique :  jeu --rendu pixel
+
+POUR LIRE UNE HISTOIRE DANS OBSIDIAN
+  Dans un terminal :  chronique --graine 10
+  puis, dans Obsidian, « Ouvrir un dossier comme coffre » et choisir monde-10.
+
+TES PARTIES
+  Elles se sauvegardent seules, hors de ce dossier : tu peux l'effacer sans les perdre.
+  Une nouvelle version les retrouve. Celles d'avant se rouvrent avec F9, dans la version
+  qui les a vues naître.

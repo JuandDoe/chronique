@@ -17,6 +17,10 @@ too_many_arguments = "allow"
 type_complexity = "allow"
 
 # Notre code se recompile vite, Bevy et le moteur tournent vite.
+# Sans les symboles, le programme pèse trois fois moins. Le moteur optimisé comme partout ailleurs.
+[profile.release]
+strip = true
+
 [profile.dev]
 opt-level = 1
 

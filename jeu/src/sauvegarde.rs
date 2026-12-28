@@ -8,7 +8,7 @@ use std::{path::{Path, PathBuf}, sync::Mutex};
 /// Secondes entre deux sauvegardes automatiques.
 const RYTHME: f32 = 10.0;
 /// La partie à ouvrir une fois la fenêtre fermée.
-static SUITE: Mutex<Option<Vec<String>>> = Mutex::new(None);
+static SUITE: Mutex<Option<(Option<PathBuf>, Vec<String>)>> = Mutex::new(None);
 
 #[derive(Resource)]
 pub struct Coffre {
@@ -19,7 +19,8 @@ pub struct Coffre {
     /// Un mot à l'écran, et le temps qu'il lui reste.
     avis: Option<(String, f32)>,
     pub menu: Option<String>,
-    choix: Vec<PathBuf>,
+    /// Les parties du menu, et le programme qui les ouvre quand ce n'est pas celui-ci.
+    choix: Vec<(PathBuf, Option<PathBuf>)>,
     /// Les vies à reprendre, quand le menu les montre : le nom, et ce qu'on en dit.
     vies: Vec<(String, String)>,
     /// La touche qui ferme le menu ne doit rien faire d'autre.
@@ -30,6 +31,35 @@ pub struct Coffre {
 fn dossier_habituel() -> PathBuf {
     let v = |k: &str| std::env::var_os(k).filter(|x| !x.is_empty()).map(PathBuf::from);
     v("XDG_DATA_HOME").or_else(|| v("APPDATA")).or_else(|| v("HOME").map(|h| h.join(".local/share"))).unwrap_or_default().join("chronique").join("parties")
+}
+
+// ---------- Les parties d'avant ----------
+
+/// Une partie se rejoue ordre par ordre : elle a besoin des règles qui l'ont vue naître. Chaque version laisse donc une copie d'elle-même à côté des parties, et c'est elle qui rouvre les siennes.
+fn versions(dossier: &Path) -> PathBuf { dossier.join("versions") }
+/// Le nom d'une copie : `jeu-0.19-23`, et `.exe` là où il le faut.
+fn copie(dossier: &Path, regles: &str) -> PathBuf { versions(dossier).join(format!("jeu-{regles}{}", std::env::consts::EXE_SUFFIX)) }
+/// Le programme qui sait ouvrir cette partie, si ce n'est pas nous et s'il est là.
+fn moteur_de(dossier: &Path, regles: &str) -> Option<PathBuf> { Some(copie(dossier, regles)).filter(|c| regles != nos_regles() && c.is_file()) }
+
+/// Se copie dans le dossier, et retire les copies dont plus aucune partie n'a besoin.
+fn se_garder(dossier: &Path, moi: &Path) -> std::io::Result<()> {
+    let (la, ici) = (versions(dossier), copie(dossier, &nos_regles()));
+    std::fs::create_dir_all(&la)?;
+    let taille = |f: &Path| std::fs::metadata(f).map(|m| m.len()).ok();
+    if moi.canonicalize()? != ici.canonicalize().unwrap_or_default() && taille(moi) != taille(&ici) {
+        // Une copie interrompue ne doit pas passer pour un programme.
+        let essai = la.join(format!("en-cours-{}", std::process::id()));
+        let r = std::fs::copy(moi, &essai).and_then(|_| std::fs::rename(&essai, &ici));
+        if r.is_err() { let _ = std::fs::remove_file(&essai); }
+        r?;
+    }
+    let utiles: Vec<PathBuf> = anciennes(dossier).iter().map(|(_, r)| copie(dossier, r)).chain([ici]).collect();
+    for f in std::fs::read_dir(&la)?.flatten().map(|f| f.path()) {
+        let copie = f.file_name().is_some_and(|n| n.to_string_lossy().starts_with("jeu-"));
+        if copie && !utiles.contains(&f) { std::fs::remove_file(f)?; }
+    }
+    Ok(())
 }
 
 fn lieu_de(w: &Monde, nom: &Option<String>) -> Result<usize, String> {
@@ -83,7 +113,7 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     } else if o.reprendre.is_some() { o.reprendre.clone() } else if o.nouvelle { None } else {
         let v = parties(&dossier);
         let la = std::fs::read_dir(&dossier).map_or(0, |d| d.flatten().filter(|f| f.path().extension().is_some_and(|e| e == EXTENSION)).count());
-        if la > v.len() { eprintln!("{} partie(s) d'une autre version, ou illisibles, laissées de côté dans {}.", la - v.len(), dossier.display()); }
+        if la > v.len() { eprintln!("{} partie(s) d'une autre version, ou illisibles, dans {}. F9 montre celles qui se rouvrent.", la - v.len(), dossier.display()); }
         // On ne compare que ce qui a été demandé.
         let lieu = if o.lieu.is_some() { Some(depart()?.lieu) } else { None };
         v.into_iter().find(|(_, d)| o.graine.is_none_or(|g| g == d.graine) && o.annees.is_none_or(|a| a == d.annees) && lieu.is_none_or(|l| l == d.lieu)).map(|x| x.0)
@@ -96,12 +126,22 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     }
     let (partie, b) = match connue {
         Some(f) => {
+            if let Some(e) = regles_de(&f).and_then(|r| moteur_de(&dossier, &r)) {
+                eprintln!("Cette partie s'ouvre avec la version qui l'a faite…");
+                let r = std::process::Command::new(&e).args(std::env::args_os().skip(1)).status().map_err(|x| format!("Impossible de lancer {} : {x}", e.display()))?;
+                std::process::exit(r.code().unwrap_or(1));
+            }
             eprintln!("Reprise de {}…", f.display());
             Partie::reprendre(&f, &mut progres).map_err(|e| format!("{e}\n--nouvelle recommence, sans toucher à cette partie."))?
         }
         None => { let (p, mut b) = Partie::commencer(&dossier, depart()?)?; patienter(&mut b); (p, b) }
     };
     eprintln!("Partie : {}", partie.chemin.display());
+    // Pas pendant qu'on développe : le programme y pèse dix fois plus, et change toutes les heures.
+    if !cfg!(debug_assertions) {
+        let dossier = dossier.clone();
+        std::thread::spawn(move || if let Err(e) = std::env::current_exe().and_then(|moi| se_garder(&dossier, &moi)) { eprintln!("Cette version n'a pas pu se garder pour plus tard : {e}"); });
+    }
     Ok((b, coffre(Some(partie))))
 }
 
@@ -127,8 +167,12 @@ impl Coffre {
         let ici = self.partie.as_ref().map(|p| p.chemin.clone());
         let nom = |f: &Path| f.file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned());
         let mut t = String::from("PARTIES\n\n");
-        self.choix = v.into_iter().map(|x| x.0).take(9).collect();
-        for (i, f) in self.choix.iter().enumerate() { t += &format!("{} : {}{}\n", i + 1, nom(f), if Some(f) == ici.as_ref() { "   (en cours)" } else { "" }); }
+        let avant = anciennes(&self.dossier).into_iter().filter_map(|(f, r)| moteur_de(&self.dossier, &r).map(|m| (f, Some(m))));
+        self.choix = v.into_iter().map(|x| (x.0, None)).chain(avant).take(9).collect();
+        for (i, (f, m)) in self.choix.iter().enumerate() {
+            let note = if Some(f) == ici.as_ref() { "   (en cours)".into() } else if m.is_some() { regles_de(f).map_or(String::new(), |r| format!("   (version {})", r.split('-').next().unwrap_or_default())) } else { String::new() };
+            t += &format!("{} : {}{note}\n", i + 1, nom(f));
+        }
         t += &format!("\nN : nouvelle partie, dans le même monde\nV : reprendre la vie de quelqu'un de ce monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
         t += &format!("Pour importer une partie, dépose son fichier .{EXTENSION} dans\n{}", self.dossier.display());
         if let Some((a, _)) = &self.avis { t += &format!("\n\n{a}"); }
@@ -179,12 +223,13 @@ pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, t: Res<ButtonInput<KeyCode>>,
     let ici = c.partie.as_ref().unwrap();
     let monde = |v: [String; 2]| [vec!["--nouvelle".to_string(), "--graine".into(), ici.depart.graine.to_string(), "--annees".into(), ici.depart.annees.to_string()], v.to_vec()].concat();
     let chiffre = touches.into_iter().position(|k| t.just_pressed(k));
-    let autre = if !c.vies.is_empty() { chiffre.and_then(|i| c.vies.get(i)).map(|v| monde(["--qui".into(), v.0.clone()])) } else { chiffre.and_then(|i| c.choix.get(i)).filter(|f| **f != ici.chemin).map(|f| vec!["--reprendre".to_string(), f.to_string_lossy().into_owned()]) };
-    let neuve = t.just_pressed(KeyCode::KeyN).then(|| monde(["--lieu".into(), p.b.w.lieux[ici.depart.lieu].nom.clone()]));
-    if let Some(mut args) = autre.or(neuve) {
+    let autre = if !c.vies.is_empty() { chiffre.and_then(|i| c.vies.get(i)).map(|v| (None, monde(["--qui".into(), v.0.clone()]))) }
+        else { chiffre.and_then(|i| c.choix.get(i)).filter(|f| f.0 != ici.chemin).map(|(f, m)| (m.clone(), vec!["--reprendre".to_string(), f.to_string_lossy().into_owned()])) };
+    let neuve = t.just_pressed(KeyCode::KeyN).then(|| (None, monde(["--lieu".into(), p.b.w.lieux[ici.depart.lieu].nom.clone()])));
+    if let Some((moteur, mut args)) = autre.or(neuve) {
         if !c.auto && ici.en_retard(&p.b) { c.dire("Cette partie n'est pas sauvegardée : F5 d'abord.".into()); c.ecrire_menu(); return; }
         args.extend(["--parties".into(), c.dossier.to_string_lossy().into_owned()]);
-        *SUITE.lock().unwrap() = Some(args);
+        *SUITE.lock().unwrap() = Some((moteur, args));
         fin.write(AppExit::Success);
         return;
     }
@@ -203,7 +248,38 @@ pub fn tenir_a_jour(mut c: ResMut<Coffre>, p: Res<Jeu>, temps: Res<Time>, mut fi
 
 /// Ouvre la partie choisie dans le menu, dans une fenêtre neuve.
 pub fn relancer() {
-    let Some(args) = SUITE.lock().unwrap().take() else { return };
-    let r = std::env::current_exe().and_then(|e| std::process::Command::new(e).args(args).status());
+    let Some((moteur, args)) = SUITE.lock().unwrap().take() else { return };
+    let r = moteur.map_or_else(std::env::current_exe, Ok).and_then(|e| std::process::Command::new(e).args(args).status());
     if let Err(e) = r { eprintln!("Impossible d'ouvrir l'autre partie : {e}"); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Une version se garde une fois, et ne garde des autres que celles dont une partie a encore besoin.
+    #[test]
+    fn les_parties_gardent_leur_version() {
+        let d = std::env::temp_dir().join(format!("chronique-versions-{}", std::process::id()));
+        std::fs::create_dir_all(versions(&d)).unwrap();
+        let partie = |nom: &str, version: &str| std::fs::write(d.join(format!("{nom}.{EXTENSION}")), format!("chronique partie\nversion {version}\ngraine 1\n")).unwrap();
+        partie("vieille", "0.3.1 7");
+        partie("perdue", "0.2.0 5");
+        partie("louche", "../../x.1 7");
+        std::fs::write(copie(&d, "0.3-7"), "trois").unwrap();
+        std::fs::write(copie(&d, "0.1-2"), "inutile").unwrap();
+        let moi = d.join("moi");
+        std::fs::write(&moi, "moi-même").unwrap();
+        for _ in 0..2 { se_garder(&d, &moi).unwrap(); }
+        assert_eq!(std::fs::read_to_string(copie(&d, &nos_regles())).unwrap(), "moi-même");
+        assert_eq!(moteur_de(&d, "0.3-7"), Some(copie(&d, "0.3-7")));
+        assert!(moteur_de(&d, "0.2-5").is_none() && moteur_de(&d, &nos_regles()).is_none() && !copie(&d, "0.1-2").exists());
+        assert_eq!(std::fs::read_dir(versions(&d)).unwrap().count(), 2);
+        assert_eq!(anciennes(&d).len(), 2, "un nom qui sort du dossier ne se lit pas");
+        // La vieille partie effacée, sa version s'en va aussi.
+        std::fs::remove_file(d.join(format!("vieille.{EXTENSION}"))).unwrap();
+        se_garder(&d, &moi).unwrap();
+        assert!(!copie(&d, "0.3-7").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

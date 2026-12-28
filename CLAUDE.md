@@ -101,7 +101,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/hameau.rs`, `src/sim/hameau.rs` | fonder et bâtir un hameau, avec ou sans joueur ; ses habitants, ses récoltes, ses ennuis. Il coupe une route en deux (`etape()`) sans figurer parmi les `voisins` des villages |
 | `src/bulle/siege.rs`, `src/sim/siege.rs` | refuser l'impôt, les gardes, l'assaut : une bataille sans guerre (`Champ.guerre` vide) |
 | `src/bulle/seigneurie.rs`, `src/sim/seigneurie.rs` | tenir un village (`Tenure`, `Lieu::fief()`) : le recevoir, l'acheter, le prendre ; impôt, litiges, émeutes. Un hameau a aussi sa `Tenure` ; `Motif` dit pourquoi l'on se bat |
-| `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise |
+| `src/bulle/partie.rs` | les sauvegardes : les ordres du joueur, rejoués à la reprise ; `regles_de()` dit quelle version sait les rouvrir, et `jeu/src/sauvegarde.rs` en garde une copie (`se_garder()`) |
+| `.github/workflows/versions.yml` | à chaque tag, les archives Linux et Windows jointes à la release |
 | `src/bulle/visites.rs` | brigands, vengeurs, justice ; laisser passer le temps |
 | `src/bulle/proces.rs`, `src/sim/proces.rs` | les audiences (`Audience`) : témoins, faux témoins, plaidoiries, sentences ; l'exil et l'échafaud du joueur |
 | `src/sim/rixe.rs` | ce que la chronique retient des coups, et qui elle envoie au joueur |
@@ -126,7 +127,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 ## Travailler
 
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
-- **Chaque fusion dans `main` donne une version** : un tag annoté `vX.Y.Z`, celui de `Cargo.toml`, et une release GitHub aux notes écrites sur le modèle [.github/patchnote.md](.github/patchnote.md). La fusion n'est finie qu'une fois la release en ligne. Le dernier chiffre augmente à chaque fusion ; le deuxième, si les mondes ou les parties d'avant ne se reprennent plus.
+- **Chaque fusion dans `main` donne une version** : un tag annoté `vX.Y.Z`, celui de `Cargo.toml`, et une release GitHub aux notes écrites sur le modèle [.github/patchnote.md](.github/patchnote.md). La fusion n'est finie qu'une fois la release en ligne, avec ses deux archives. Le dernier chiffre augmente à chaque fusion ; le deuxième, si les mondes ou les parties d'avant ne se reprennent plus.
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
 - **Toute nouveauté du jeu passe par les robots** : leur apprendre à s'en servir dans `vouloir()`, lancer `cargo run --release --no-default-features --example equilibre -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Une borne ne s'élargit que si c'est voulu. GitHub refait ce contrôle à chaque envoi.
 - Une fonctionnalité et sa documentation vont dans le même commit : `src/wiki/jouer.md` pour le joueur, `src/wiki/histoires.md` pour les habitants. Le README ne change que si la façon de lancer change. Partout, on remplace plutôt qu'on n'ajoute.

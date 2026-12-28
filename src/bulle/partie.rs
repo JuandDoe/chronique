@@ -236,6 +236,35 @@ pub fn parties(dossier: &Path) -> Vec<(PathBuf, Depart)> {
     v.into_iter().map(|(_, f, d)| (f, d)).collect()
 }
 
+/// Les règles d'une partie, telles que `0.19-23` : deux versions qui ont les mêmes se reprennent l'une l'autre.
+pub fn regles_de(chemin: &Path) -> Option<String> {
+    let mut l = String::new();
+    let mut f = std::io::BufReader::new(File::open(chemin).ok()?).take(400);
+    std::io::BufRead::read_line(&mut f, &mut l).ok().filter(|_| l.starts_with(ENTETE))?;
+    l.clear();
+    std::io::BufRead::read_line(&mut f, &mut l).ok()?;
+    cle(l.trim().strip_prefix("version ")?)
+}
+/// Celles de ce programme.
+pub fn nos_regles() -> String { cle(&version()).unwrap_or_default() }
+fn cle(version: &str) -> Option<String> {
+    let (v, r) = version.split_once(' ')?;
+    let (v, _) = v.rsplit_once('.')?;
+    // Ce qu'on lit dans un fichier finit dans un nom de fichier : rien que des chiffres.
+    let sain = |t: &str| !t.is_empty() && t.bytes().all(|c| c.is_ascii_digit() || c == b'.');
+    (sain(v) && sain(r)).then(|| format!("{v}-{r}"))
+}
+
+/// Les parties du dossier faites sous d'autres règles, la dernière jouée d'abord, et ces règles.
+pub fn anciennes(dossier: &Path) -> Vec<(PathBuf, String)> {
+    let Ok(d) = fs::read_dir(dossier) else { return vec![] };
+    let ici = nos_regles();
+    let mut v: Vec<_> = d.flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == EXTENSION))
+        .filter_map(|f| { let r = regles_de(&f).filter(|r| *r != ici)?; Some((fs::metadata(&f).ok()?.modified().ok()?, f, r)) }).collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    v.into_iter().map(|(_, f, r)| (f, r)).collect()
+}
+
 /// Copie une partie ailleurs. Refuse d'écraser.
 pub fn exporter(partie: &Path, vers: &Path) -> Result<(), String> {
     let t = lire(partie)?;

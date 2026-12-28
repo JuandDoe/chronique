@@ -433,5 +433,5 @@ La partie s'enregistre toutes les dix secondes et en quittant, sans rien faire. 
 
 Pour lire une partie dans Obsidian, avec sa carte et le récit de tes vies, depuis la racine du projet : `cargo run --release -- raconter ma-vie.partie`. La partie n'est que lue.
 
-Le fichier ne contient que tes ordres : le jeu rejoue tout à la reprise, soit une dizaine de secondes pour cent journées. Une partie ne se reprend donc qu'avec les règles qui l'ont vue naître ; sinon, le jeu la refuse sans y toucher.
+Le fichier ne contient que tes ordres : le jeu rejoue tout à la reprise, soit une dizaine de secondes pour cent journées. Une partie ne se reprend donc qu'avec les règles qui l'ont vue naître. Pour cela, chaque version compilée avec `--release` se copie dans le sous-dossier `versions` des parties ; après une mise à jour, `F9` montre aussi les parties d'avant, avec leur version, et les rouvre avec elle. Elles gardent leurs règles, et ne gagnent pas les nouveautés. Une copie s'efface quand plus aucune partie n'en a besoin. S'il n'y a pas de copie, le jeu laisse la partie de côté sans y toucher.
 
