@@ -32,7 +32,7 @@ fn on_pese_sur_la_chronique() {
 
 #[test]
 fn on_fonde_un_foyer_et_il_continue() {
-    let fils = ensemble(1..=24, |g| {
+    let fils = ensemble(1..=40, |g| {
         let jouer = |jours: u64| {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -828,8 +828,9 @@ fn on_fonde_sa_maison() {
                     if manoir(&mut b, &["partir te battre"]) && b.forces().is_some() {
                         n[4] += 1;
                         let x = b.w.guerres.iter().rposition(|x| x.attaque.contains(&m)).unwrap();
+                        let avant = b.w.guerres[x].score;
                         for t in 0..JOUR { if b.forces().is_none() || !b.w.vivant(moi) { break; } if t % 40 == 0 && !b.a_terre(moi) { let c = b.corps_de(moi).unwrap().clone(); if let Some(q) = b.corps.iter().filter(|k| b.camp_adverse(k.qui) == Some(true) && k.sante.sonne == 0).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui) { b.ordonner(Ordre::Attaquer(q)); } } b.tic(); }
-                        assert!(b.w.guerres[x].score != 0 || b.w.guerres[x].finie || b.forces().is_some() || !b.w.vivant(moi), "graine {g} : une bataille pour rien");
+                        assert!(b.w.guerres[x].score != avant || b.w.guerres[x].finie || b.forces().is_some() || !b.w.vivant(moi), "graine {g} : une bataille pour rien");
                     }
                 }
                 1 => {

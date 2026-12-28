@@ -8,8 +8,8 @@ pub(crate) const AFFICHE: i64 = 15;
 const TENTANT: i64 = 20;
 /// Au-delà, on se fait remarquer.
 const BANDE: usize = 5;
-/// Ce que verse un village pour qu'on nettoie sa route.
-pub(super) const PRIME: i64 = 15;
+/// Ce que verse un village pour qu'on nettoie sa route : quelques jours de champs au moins, car on peut y rester. Un village riche paie le double.
+const PRIME: (i64, i64) = (15, 30);
 
 impl Monde {
     pub fn tete_de(&self, p: Pid) -> Option<&Tete> { self.tetes.iter().find(|t| t.qui == p) }
@@ -25,6 +25,13 @@ impl Monde {
     /// La chronique peut-elle décider pour p, et p est-il libre d'agir ?
     pub(crate) fn disponible(&self, p: Pid) -> bool { self.vivant(p) && self.adulte(p) && !self.joue(p) && !self.suite.contains(&p) && !self.a_l_ecart(p) }
     pub(super) fn tirer(&mut self, v: &[Pid]) -> Option<Pid> { if v.is_empty() { None } else { Some(*self.alea.choix(v)) } }
+
+    /// Ce que le village l promet pour une route libre.
+    pub(crate) fn prix_d_une_prime(&self, l: Lid) -> i64 { (self.lieux[l].or / 8).clamp(PRIME.0, PRIME.1) }
+    /// Qui chasse une bande trouve ce qu'elle avait enterré.
+    pub(crate) fn vider_la_cachette(&mut self, a: Pid, gens: &[Pid]) -> i64 {
+        gens.iter().map(|&g| { let n = self.solde(Bourse::Cache(g)); self.payer(Bourse::Cache(g), Bourse::Personne(a), n) }).sum()
+    }
 
     /// Un crime de plus. Passé un certain prix, on le crie sur les places.
     pub(crate) fn mettre_a_prix(&mut self, p: Pid, crime: Eid, n: i64) {
@@ -268,7 +275,7 @@ impl Monde {
                 if x != y { if self.opinion(x, y) >= 0 && self.alea.pct(60) { self.fraterniser(x, y); } else { let pour = self.alea.pct(50); let e = self.trancher_dispute(chef, x, y, ici, pour); self.retenir(y, x, -20, e, "une dispute autour du feu".into()); } }
             }
             if self.alea.pct(16) { self.guetter_la_route(evt, ici); }
-            else if self.date - depuis > 5 && self.lieux[ici].or >= PRIME && self.alea.pct(9) { self.payer_une_prime(evt, ici, if ici == a { b } else { a }); }
+            else if self.date - depuis > 5 && self.lieux[ici].or >= PRIME.0 && self.alea.pct(9) { self.payer_une_prime(evt, ici, if ici == a { b } else { a }); }
             else if self.date - depuis > 30 && self.alea.pct(5) {
                 let t = self.dire("bande_dissoute", Scene { a: Some(chef), l: Some(ici), ..Default::default() });
                 self.evt(Genre::Reconciliation, ici, 14, format!("La bande {} se disperse", dp(chef)), t, &[(Role::Acteur, chef)], &[evt]);

@@ -323,7 +323,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 10802637217707341969), (10, 500, 8796847168263123194), (7, 2000, 13722399722435518506)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15216637652266183960), (10, 500, 17704009941737937411), (7, 2000, 979435648758201578)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }

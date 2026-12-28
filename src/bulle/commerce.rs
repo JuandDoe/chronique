@@ -71,7 +71,10 @@ impl Bulle {
                 if let Some(t) = refus { self.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), prix); self.noter(t.into()); return self.tenir_marche(false); }
                 if d == Denree::Grain { self.w.lieux[l].grenier -= SAC_DE_GRAIN; }
                 *self.commerce.cargaison.entry(d).or_insert(0) += 1;
-                *self.commerce.ventes.entry((l, d)).or_insert(0) -= 1;
+                // Racheter ce qu'on vient de vendre, ce n'est rien apporter.
+                let n = self.commerce.ventes.entry((l, d)).or_insert(0);
+                *n -= 1;
+                if *n >= 0 { self.rendre_service(-1); }
                 *self.w.cours.entry((l, d)).or_insert(0) -= 1;
                 self.tenir_marche(false);
             }
@@ -80,7 +83,9 @@ impl Bulle {
                 if !self.w.ceder_un_ballot(moi, l, d) { self.noter("Plus personne ici n'a de quoi payer.".into()); self.comptoir = None; return; }
                 let n = self.commerce.cargaison.get_mut(&d).map_or(0, |n| { *n -= 1; *n });
                 if n <= 0 { self.commerce.cargaison.remove(&d); }
-                *self.commerce.ventes.entry((l, d)).or_insert(0) += 1;
+                let n = self.commerce.ventes.entry((l, d)).or_insert(0);
+                *n += 1;
+                if *n > 0 { self.rendre_service(1); }
                 if d == Denree::Grain {
                     // Trois sacs dans l'année à un village qui a faim, et l'on s'en souvient.
                     let vendus = self.commerce.ventes[&(l, d)];

@@ -1,7 +1,6 @@
 //! Des gens sans terre qui prennent la route ensemble. Chacun a sa tâche, et la garde tant qu'il marche.
 
 use super::*;
-use super::hors_la_loi::PRIME;
 
 /// Combien marchent ensemble, au plus.
 const COMPAGNIE: usize = 5;
@@ -187,12 +186,14 @@ impl Monde {
         let (x, y) = (force(self, nous) * (self.alea.i32(90, 170) + cri(0)), force(self, &gens) * (self.alea.i32(75, 125) + cri(1)));
         if let Some(cle) = cris[(x < y) as usize] { let (g, p) = if x >= y { (a, chef) } else { (chef, a) }; self.completer_rixe(e, cle, g, p); }
         if x >= y {
+            let butin = self.vider_la_cachette(a, &gens);
             for &g in &gens {
                 if self.alea.pct(28) { self.tuer_en_rixe(a, g, e, false, &[]); } else if self.alea.pct(50) { let m = self.lieux[l].proprietaire; self.arreter(g, m, Some(e)); }
             }
             self.bandes.retain(|b| b.evt != evt);
-            self.payer(Bourse::Lieu(l), Bourse::Personne(a), PRIME);
-            for &q in &nous[1..] { self.payer(Bourse::Personne(a), Bourse::Personne(q), PRIME / (2 * nous.len() as i64 - 1)); self.fraterniser(q, a); }
+            let prime = self.prix_d_une_prime(l);
+            let gain = self.payer(Bourse::Lieu(l), Bourse::Personne(a), prime) + butin;
+            for &q in &nous[1..] { self.payer(Bourse::Personne(a), Bourse::Personne(q), gain / (2 * nous.len() as i64 - 1)); self.fraterniser(q, a); }
             self.nettoyer_la_route(a, l, vers, e);
             return true;
         }
