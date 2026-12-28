@@ -732,6 +732,8 @@ fn on_eleve_ses_enfants() {
                     b.w.personnes[moi].naissance = date - 95 * 12;
                     for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
                     if b.w.vivant(moi) || !v.iter().all(|&q| b.w.vivant(q)) || b.heritier() != Some(if hait { aine } else { autre }) { continue; }
+                    // Entre-temps, ils ont pu faire la paix.
+                    if hait && b.w.opinion(aine, moi) > -60 { continue; }
                     b.ordonner(Ordre::Renaitre);
                     if hait { assert!(b.moi == aine && b.journal.iter().any(|j| j.1.contains("Qu'on la jette")), "graine {g}"); n[7] = 1; continue; }
                     assert_eq!(b.moi, autre, "graine {g}");

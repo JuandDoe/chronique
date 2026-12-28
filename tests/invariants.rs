@@ -527,7 +527,7 @@ fn les_lames_ont_une_histoire() {
 /// Des compagnies prennent la route, chacun à sa tâche, s'y font des amis, et finissent par s'arrêter.
 #[test]
 fn des_compagnies_prennent_la_route() {
-    let fils = ensemble(1..=10, |g| {
+    let fils = ensemble(1..=24, |g| {
         let mut w = chronique::sim::creer(Config { graine: g + ailleurs(), annees: 200, population: 500 });
         let mut n = [0; 9];
         for _ in 0..200 {
