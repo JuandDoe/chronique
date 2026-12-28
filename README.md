@@ -6,6 +6,10 @@ Personne n'écrit les histoires. Environ 500 personnes croient, aiment, mentent 
 
 ## Lancer
 
+Sans rien installer : la page [Releases](https://github.com/JuandDoe/chronique/releases) donne une archive pour Linux et une pour Windows. On la décompresse, on lance `jeu`.
+
+Depuis le code :
+
 Installer Rust : https://rustup.rs (sur Windows, accepter les « Visual Studio Build Tools » proposés).
 
 | Pour | Dans le dossier du projet |
@@ -49,6 +53,8 @@ cargo wiki
 ## Changer de version
 
 Un monde vivant ou une partie se reprend tant que seul le dernier chiffre de la version a changé : de 0.9.0 à 0.9.1, oui ; de 0.9 à 0.10, non. Le programme refuse les autres sans y toucher.
+
+Les parties du jeu ont mieux : chaque version laisse une copie d'elle-même à côté d'elles, et `F9` rouvre une ancienne partie avec la version qui l'a vue naître.
 
 ## Modifier le programme
 

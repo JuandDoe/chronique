@@ -1,0 +1,58 @@
+# À chaque tag, le jeu prêt à lancer pour Linux et Windows, joint à la release du même nom.
+name: versions
+
+on:
+  push:
+    tags: ['v*']
+    # Et quand ce fichier change, pour l'essayer : tout se construit, rien ne se publie.
+    branches: ['**']
+    paths: ['.github/workflows/versions.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Une vieille Ubuntu : le programme marche ensuite sur toutes les plus récentes.
+          - { os: ubuntu-22.04, nom: linux, exe: "" }
+          - { os: windows-latest, nom: windows, exe: ".exe" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.nom == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libxkbcommon-dev
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked
+      - run: cargo build --release --locked
+        working-directory: jeu
+      - name: ranger
+        run: |
+          d="chronique-${GITHUB_REF_NAME//\//-}-${{ matrix.nom }}"
+          mkdir "$d"
+          cp "target/release/chronique${{ matrix.exe }}" "jeu/target/release/jeu${{ matrix.exe }}" "$d"
+          cp .github/lisez-moi.txt "$d/LISEZ-MOI.txt"
+          cp jeu/assets/NotoSerif-LICENCE.txt "$d"
+          if [ "${{ matrix.nom }}" = windows ]; then 7z a "$d.zip" "$d" > /dev/null; else tar czf "$d.tar.gz" "$d"; fi
+          ls -l "$d" "$d".*
+          echo "dossier=$d" >> "$GITHUB_ENV"
+      # Sans écran, on ne voit pas le jeu ; on sait au moins que les deux programmes démarrent.
+      - name: essayer
+        run: |
+          "./$dossier/chronique" --graine 1 --annees 5 --sans-fichiers
+          "./$dossier/jeu" --parties vide --exporter rien 2>&1 | tee sortie.txt || true
+          grep -q "pas encore de partie" sortie.txt
+      - name: publier
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 20); do gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 && break; sleep 15; done
+          gh release upload "$GITHUB_REF_NAME" "$dossier".* --clobber
