@@ -63,6 +63,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/jeux.rs`, `src/sim/jeux.rs` | les dés et les bras de fer : tricheurs, mordus (`Mordu`), ce qu'on mise quand on n'a plus d'or |
 | `src/bulle/mine.rs`, `src/sim/mine.rs` | la mine et le bagne (`Galerie`, `Captif.mine`, `Geole::Mine`) : éboulements, pépites, soulèvements ; y descendre libre. Le bâtiment est `Usage::Mine` |
 | `src/bulle/ennemis.rs`, `src/sim/ennemis.rs` | l'ennemi juré (`Ennemi`) : il s'entraîne, revient (`Affaire::Retour`), renonce ou s'estime (`s_estimer()`). Les chutes du jour attendent la nuit dans `Bulle.chutes` |
+| `src/bulle/ecrans.rs`, `jeu/src/ecrans.rs` | ce que montrent le sac, les tiens et l'étal (`Article`, `Rayon`), et ce qu'on y fait (`Mettre`, `Jeter`, `Confier`, `Troquer`) ; l'image les dit en lignes de cases (`Vue`), comme toutes les listes d'un comptoir |
 | `src/bulle/besoins.rs` | manger, dormir, travailler, acheter : les comptoirs et leurs choix, les primes |
 | `src/bulle/commerce.rs` | les denrées, leurs prix, la charge et la mule |
 | `src/sim/matiere.rs`, `src/bulle/matiere.rs` | les réserves de chaque lieu (`Remise`, `besoin()`, `avance()`), les routes coupées (`route_coupee()`), les pénuries et leurs suites ; barrer une route. Tout ce qui se fabrique passe par `puiser()` |

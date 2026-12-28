@@ -43,7 +43,7 @@ impl Bulle {
             for (&d, &n) in &self.commerce.cargaison { v.push((format!("vendre {} {} : {} le ballot, il t'en reste {n}", d.du(), d.nom(), pieces(self.cours(l, d))), 0, Offre::Ceder(d))); }
             v.push(("voir ce qui s'achète".into(), 0, Offre::Marche(false)));
         } else {
-            for d in Denree::TOUTES { if d != Denree::Grain && self.w.lieux[l].matiere.reserves[d as usize] < BALLOT { continue; } v.push((format!("acheter {} {}", d.du(), d.nom()), self.cours(l, d) + 1, Offre::Charger(d))); }
+            for d in Denree::TOUTES { if d != Denree::Grain && !self.en_vente(d) { continue; } v.push((format!("acheter {} {}", d.du(), d.nom()), self.cours(l, d) + 1, Offre::Charger(d))); }
             if !self.commerce.mule { v.push(("acheter une mule, qui porte douze ballots".into(), MULE, Offre::Mule)); }
             v.extend(self.acheter_une_bete());
             if charge > 0 { v.push(("vendre ce que tu portes".into(), 0, Offre::Marche(true))); }
@@ -53,7 +53,10 @@ impl Bulle {
         }
         let t = format!("Le marché {}", de(&self.w.lieux[l].nom));
         self.proposer(t, mots, v);
+        if let Some(c) = &mut self.comptoir { c.marche = true; }
     }
+    /// Reste-t-il de cette denrée à vendre ici ?
+    pub(super) fn en_vente(&self, d: Denree) -> bool { if d == Denree::Grain { self.w.lieux[self.lieu].grenier >= SAC_DE_GRAIN } else { self.w.lieux[self.lieu].matiere.reserves[d as usize] >= BALLOT } }
 
     /// Le prix d'un achat est déjà dans la caisse du village.
     pub(super) fn commercer(&mut self, o: Offre, prix: i64) {

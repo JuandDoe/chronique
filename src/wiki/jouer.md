@@ -26,7 +26,7 @@ cargo run --release -- --rendu pixel
 | `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour |
 | `H` | crier un ordre aux tiens, ou à la ligne que tu mènes ; si tu en diriges un, à lui seul |
 | `P` | payer ce qu'on exige de toi |
-| clic droit sur un bâtiment | y entrer, et voir ce qui s'y propose ; les chiffres choisissent. Dedans, sur un coffre : l'ouvrir |
+| clic droit sur un bâtiment | y entrer, et voir ce qui s'y propose ; un clic ou les chiffres choisissent. Dedans, sur un coffre : l'ouvrir |
 | `V` | louer tes bras au champ le plus proche |
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
 | `B`, `E` | panser (toi, si tu ne vises personne), fouiller quelqu'un à terre ; `E` sur l'un des tiens l'équipe avec ton butin |
@@ -37,8 +37,13 @@ cargo run --release -- --rendu pixel
 | `G`, `Y`, `X` | se mettre en garde, garder l'arc au dos, tout arrêter |
 | `Q`, `Z`, Maj, Ctrl | choisir où frapper, appuyer le prochain coup, un pas en arrière, bousculer |
 | `I` | charger sur ton dos quelqu'un qui est à terre, ou le poser ; sinon, ce que tu as entendu sur les morts |
+| `F2`, `F3` | ton sac, et ce que chacun porte ; les tiens, comment ils vont et ce qu'ils font |
 | `M`, `L`, `F1` | ta carte, le récit de ta vie, toutes les touches |
 | Espace, `1` `2` `3` | pause, vitesse |
+
+### Le sac, les tiens, l'étal
+
+Trois écrans se tiennent à la souris, aux flèches avec Entrée, ou à la manette. **Le sac** (`F2`) met côte à côte ce que tu portes et ce que tu as ramassé, avec ce que vaut chaque chose : tu mets ce que tu veux, même si c'est moins bon, et l'ancien prend sa place dans le sac. Les noms en haut passent à chacun des tiens présents. **Les tiens** (`F3`) dit comment va chacun et lui confie une tâche sans aller le trouver. Ces deux-là arrêtent le monde. **L'étal** s'ouvre au marché : une ligne par denrée, ce qu'elle coûte, ce qu'on t'en donne, ce que tu en portes. Lui n'arrête rien. Jeter et laisser partir se demandent deux fois.
 
 ### À la manette
 
@@ -53,7 +58,7 @@ Une manette Xbox, ou une autre du même genre, se branche quand on veut. Dès qu
 | `X` | attaquer, achever, dépecer : d'abord celui qui te menace, sinon celui que montre l'anneau |
 | `Y` | la liste de tous les autres gestes ; le monde attend |
 | `LT` tenu, `RT`, `LB`, `RB` | se garder, bousculer, un pas en arrière, appuyer le prochain coup |
-| croix | crier un ordre, panser, choisir où frapper, diriger chacun des tiens ; dans une liste, monter et descendre |
+| croix | crier un ordre, panser, choisir où frapper, diriger chacun des tiens ; dans une liste, monter et descendre ; sur l'étal, dans le sac, aller d'une case à l'autre |
 | Start, Select | pause, carte |
 | sticks enfoncés | à gauche la vitesse, à droite le zoom |
 

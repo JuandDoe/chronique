@@ -6,6 +6,7 @@ mod betes;
 mod carte;
 mod ciel;
 mod commandes;
+mod ecrans;
 mod enquete;
 mod feu;
 mod foire;
@@ -163,8 +164,8 @@ struct Foyer(usize);
 #[derive(Component)]
 enum Marque { Croix(usize), Barriere }
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
-#[derive(Clone, Copy, PartialEq)]
-enum Page { Aide, Vie(usize), Carnet, Ailleurs }
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Page { Aide, Vie(usize), Carnet, Ailleurs, Sac(Pid), Bande }
 
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
@@ -183,11 +184,12 @@ fn main() {
         .insert_resource(coffre)
         .init_resource::<Presents>()
         .init_resource::<Survol>()
+        .init_resource::<ecrans::Ecran>()
         .init_resource::<Manette>()
         .init_resource::<Relief>()
         .add_systems(Startup, (preparer, animaux::preparer, betes::preparer, ciel::preparer, fanions::preparer, feu::preparer, guilde::preparer, manette::preparer, mer::preparer, murs::preparer, tir::preparer, verre::preparer))
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain())
-        .add_systems(Update, (manette::lire, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
+        .add_systems(Update, (manette::lire, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
             fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
             ciel::tomber, ciel::voiler).chain(), dessiner, (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain())
         .add_systems(Last, tenir_a_jour);

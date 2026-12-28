@@ -16,11 +16,11 @@ impl Relief {
     pub fn ecart(&self, pieds: Vec2, haut: f32, v: Vec2) -> f32 { let h = (v.y - pieds.y).clamp(0.0, haut * self.biais * METRE); v.distance(pieds + Vec2::Y * h) }
 }
 
-pub fn souris(relief: Res<Relief>, manette: Res<Manette>, mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, gens: Query<&Silhouette>,
+pub fn souris(ecran: Res<ecrans::Ecran>, relief: Res<Relief>, manette: Res<Manette>, mut p: ResMut<Partie>, coffre: Res<Coffre>, mut survol: ResMut<Survol>, boutons: Res<ButtonInput<MouseButton>>, fenetre: Single<&Window, With<PrimaryWindow>>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, gens: Query<&Silhouette>,
     fauves: Query<&betes::Fauve>) {
     // À la manette, sans rien montrer, c'est ce qu'on a devant soi.
     survol.0 = manette.devant;
-    if coffre.menu.is_some() || p.page.is_some() { return; }
+    if coffre.menu.is_some() || p.page.is_some() || ecran.dessus { return; }
     let curseur = || fenetre.cursor_position().and_then(|c| cam.0.viewport_to_world_2d(cam.1, c).ok());
     let Some(v) = (if manette.active { manette.montre } else { curseur() }) else { return };
     // Un toit cache ce qui est derrière lui.
@@ -66,10 +66,18 @@ pub fn clavier(mut p: ResMut<Partie>, coffre: Res<Coffre>, survol: Res<Survol>, 
             if t.just_pressed(KeyCode::ArrowLeft) { p.page = Some(Page::Vie(n.saturating_sub(1))); }
             if t.just_pressed(KeyCode::ArrowRight) { p.page = Some(Page::Vie((n + 1).min(p.b.vies.len() - 1))); }
         }
+        // D'un écran à l'autre, ou dehors.
+        if matches!(page, Page::Sac(_) | Page::Bande) {
+            let sac = matches!(page, Page::Sac(_));
+            if t.just_pressed(KeyCode::F2) { p.page = if sac { None } else { Some(Page::Sac(p.b.moi)) }; return; }
+            if t.just_pressed(KeyCode::F3) { p.page = sac.then_some(Page::Bande); return; }
+        }
         if [KeyCode::Escape, KeyCode::Space, KeyCode::KeyL, KeyCode::KeyI, KeyCode::F1].into_iter().any(|k| t.just_pressed(k)) { p.page = None; }
         return;
     }
     if t.just_pressed(KeyCode::F1) { p.page = Some(Page::Aide); return; }
+    if p.b.w.vivant(p.b.moi) && t.just_pressed(KeyCode::F2) { p.page = Some(Page::Sac(p.b.mene)); return; }
+    if p.b.w.vivant(p.b.moi) && t.just_pressed(KeyCode::F3) { p.page = Some(Page::Bande); return; }
     if t.just_pressed(KeyCode::KeyL) { p.page = Some(Page::Vie(p.b.vies.len() - 1)); return; }
     if t.just_pressed(KeyCode::Space) { p.pause = !p.pause; }
     // Devant un comptoir, les chiffres choisissent ; sinon, ils règlent la vitesse.
@@ -139,7 +147,9 @@ pub fn camera(mut p: ResMut<Partie>, mut manette: ResMut<Manette>, t: Res<Button
     if molette.delta.y != 0.0 { o.scale = (o.scale * 0.88f32.powf(molette.delta.y.clamp(-2.0, 2.0))).clamp(0.12, 1.3); }
     if let Some(z) = manette.zoom.take() { o.scale = z; }
     // Les touches se lisent par leur place : ZQSD sur un clavier français, WASD ailleurs.
-    let axe = |a, b, c, d| (t.pressed(a) || t.pressed(b)) as i32 as f32 - (t.pressed(c) || t.pressed(d)) as i32 as f32;
+    // Devant un étal, les flèches vont d'une case à l'autre.
+    let fleches = !ecrans::tient(&p);
+    let axe = |a, b, c, d| (t.pressed(a) || fleches && t.pressed(b)) as i32 as f32 - (t.pressed(c) || fleches && t.pressed(d)) as i32 as f32;
     let v = if p.page.is_some() { Vec2::ZERO } else { Vec2::new(axe(KeyCode::KeyD, KeyCode::ArrowRight, KeyCode::KeyA, KeyCode::ArrowLeft), axe(KeyCode::KeyW, KeyCode::ArrowUp, KeyCode::KeyS, KeyCode::ArrowDown)) + manette.pousse };
     if v != Vec2::ZERO { p.suivre = false; c.translation += (v.normalize() * 900.0 * o.scale * temps.delta_secs()).extend(0.0); }
     // Celui qui est à l'intérieur est caché : on regarde la porte.

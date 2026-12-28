@@ -4332,3 +4332,56 @@ fn on_sait_pourquoi() {
     for f in fils { let v = f.join().unwrap(); for i in 0..5 { s[i] += v[i]; } }
     assert!(s[0] > 20 && s[1] > 20 && s[3] > 0 && s[4] > 0, "raisons sues, airs sans raison, rappels, absences, suites : {s:?}");
 }
+
+/// Le sac, les tiens, l'étal : ce qu'on y choisit se fait, rien ne se perd, et cela s'enregistre avec la partie.
+#[test]
+fn on_se_sert_des_ecrans() {
+    let w = monde(3, 40);
+    let l = peuple(&w);
+    let mut b = Bulle::new(w, l);
+    let moi = b.moi;
+    let ami = b.corps.iter().map(|c| c.qui).find(|&q| q != moi && b.w.adulte(q)).unwrap();
+    b.bande.push(ami);
+    let arme = |b: &Bulle, q: Pid| b.corps_de(q).unwrap().arme;
+    b.corps.iter_mut().find(|c| c.qui == moi).unwrap().arme = Arme::Epee;
+    b.sac = vec![EnSac { quoi: Objet::Arme(Arme::Gourdin), etat: 60 }, EnSac { quoi: Objet::Armure(Morceau::Tete, Armure::Cuir), etat: 80 }, EnSac { quoi: Objet::Manteau, etat: 100 }];
+    // Moins bon, mais c'est nous qui choisissons ; et l'on revient en arrière.
+    b.ordonner(Ordre::Mettre(0, moi));
+    assert!(arme(&b, moi) == Arme::Gourdin && b.sac[0].quoi == Objet::Arme(Arme::Epee) && b.sac.len() == 3);
+    b.ordonner(Ordre::Mettre(0, moi));
+    assert!(arme(&b, moi) == Arme::Epee && b.sac[0] == EnSac { quoi: Objet::Arme(Arme::Gourdin), etat: 60 });
+    // Ce qu'on met sur un autre se voit sur lui. Mains nues, il n'a rien à rendre.
+    b.corps.iter_mut().find(|c| c.qui == ami).unwrap().arme = Arme::Poings;
+    b.w.personnes[ami].manteau = false;
+    for n in [2, 1, 0] { b.ordonner(Ordre::Mettre(n, ami)); }
+    assert!(arme(&b, ami) == Arme::Gourdin && b.corps_de(ami).unwrap().harnois.piece(Morceau::Tete) != Armure::Rien && b.w.personnes[ami].manteau);
+    assert!(b.porte(ami).iter().any(|a| a.nom.contains("gourdin") && a.etat == 60), "{:?}", b.porte(ami));
+    // À qui n'est pas des nôtres, on ne met rien.
+    b.sac = vec![EnSac { quoi: Objet::Arme(Arme::Marteau), etat: 100 }];
+    let autre = b.corps.iter().map(|c| c.qui).find(|&q| q != moi && q != ami).unwrap();
+    b.ordonner(Ordre::Mettre(0, autre));
+    b.ordonner(Ordre::Mettre(7, moi));
+    assert_eq!(b.dans_le_sac().len(), 1);
+    b.ordonner(Ordre::Jeter(0));
+    b.ordonner(Ordre::Jeter(0));
+    assert!(b.dans_le_sac().is_empty());
+    b.ordonner(Ordre::Confier(ami, Some(Emploi::Garder)));
+    assert_eq!(b.tache_de(ami), Some(Emploi::Garder));
+    b.ordonner(Ordre::Confier(ami, None));
+    assert_eq!(b.tache_de(ami), None);
+    // Sans étal devant soi, on ne troque rien.
+    b.ordonner(Ordre::Troquer(Denree::Sel, true));
+    assert_eq!(b.commerce.charge(), 0);
+    enrichir(&mut b.w, moi, 60);
+    b.w.lieux[l].matiere.reserves = [200; 5];
+    let total = b.w.or_total();
+    while b.heure().0 != 9 { b.tic(); }
+    assert!(commander(&mut b, Usage::Atelier, "s'achète et se vend"));
+    let rayon = |b: &Bulle| b.etal().unwrap().into_iter().find(|r| r.quoi == Denree::Sel).unwrap();
+    let (r, avant) = (rayon(&b), b.w.personnes[moi].or);
+    b.ordonner(Ordre::Troquer(Denree::Sel, true));
+    assert!(b.w.personnes[moi].or == avant - r.achat && rayon(&b).mien == 1);
+    let (r, avant) = (rayon(&b), b.w.personnes[moi].or);
+    b.ordonner(Ordre::Troquer(Denree::Sel, false));
+    assert!(b.w.personnes[moi].or == avant + r.vente && rayon(&b).mien == 0 && b.w.or_total() == total + b.w.or_frappe - (total - b.w.or_initial));
+}

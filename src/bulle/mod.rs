@@ -25,6 +25,7 @@ mod dettes;
 mod enquetes;
 mod ennemis;
 mod duels;
+pub mod ecrans;
 pub mod feu;
 mod fleuve;
 mod masques;
@@ -146,6 +147,13 @@ pub enum Ordre {
     Detrousser(Pid),
     /// Donner à l'un des nôtres le meilleur de ce qu'on a dans le sac.
     Equiper(Pid),
+    /// Mettre sur soi, ou sur l'un des nôtres, telle chose du sac ; ou la laisser là.
+    Mettre(usize, Pid),
+    Jeter(usize),
+    /// Donner une tâche à l'un des nôtres, ou la lui ôter.
+    Confier(Pid, Option<Emploi>),
+    /// À l'étal : acheter un ballot (vrai), ou en vendre un.
+    Troquer(Denree, bool),
     /// Changer d'habit et de nom, ou reprendre les siens.
     SeVetir,
     /// Vrai : que tous les nôtres restent où ils sont. Faux : qu'ils nous suivent.
@@ -590,6 +598,7 @@ impl Bulle {
         if let Ordre::Crier(q) = o { return self.crier(q); }
         if let Ordre::Tenir(t) = o { self.consignes.clear(); self.tiennent = if t { self.bande.clone() } else { vec![] }; return self.noter(if t { "Les tiens t'attendent ici." } else { "Les tiens te suivent." }.into()); }
         if let Ordre::Equiper(q) = o { return self.equiper(q); }
+        match o { Ordre::Mettre(n, q) => return self.mettre(n, q), Ordre::Jeter(n) => return self.jeter(n), Ordre::Confier(q, e) => return self.confier(q, e), Ordre::Troquer(d, achete) => return self.troquer(d, achete), _ => {} }
         if o == Ordre::Payer { return self.payer(); }
         if o == Ordre::Attendre { return self.laisser_passer(); }
         if let Ordre::Choisir(n) = o { return self.choisir(n); }

@@ -66,7 +66,9 @@ impl Choix {
 #[derive(Clone, Debug)]
 pub struct Comptoir { pub titre: String, pub mots: String, pub choix: Vec<Choix>,
     /// C'est au don qu'on parle : les coups n'interrompent pas.
-    pub(super) don: bool }
+    pub(super) don: bool,
+    /// C'est un étal : on y achète et on y vend.
+    pub marche: bool }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Poste { Forge, Champ(usize), Chantier(usize) }
@@ -261,7 +263,7 @@ impl Bulle {
         // Neuf touches, pas une de plus.
         v.truncate(9);
         self.parole = None;
-        self.comptoir = Some(Comptoir { titre, mots, choix: v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect(), don: false });
+        self.comptoir = Some(Comptoir { titre, mots, choix: v.into_iter().map(|(mots, prix, offre)| Choix { mots, prix, offre }).collect(), don: false, marche: false });
     }
 
     fn arme_de(&self, p: Pid) -> Arme { self.corps_de(p).map_or(Arme::Poings, |c| c.arme) }
