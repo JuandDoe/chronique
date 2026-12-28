@@ -1,9 +1,15 @@
 [package]
 name = "chronique"
-version = "0.19.3"
+version = "0.19.4"
 edition = "2021"
 rust-version = "1.89"
 description = "Un monde médiéval simulé, raconté en markdown"
+
+# Le programme n'a pas d'essais à lui : inutile de le compiler une deuxième fois pour en chercher.
+[[bin]]
+name = "chronique"
+path = "src/main.rs"
+test = false
 
 [dependencies]
 rusqlite = { version = "0.32", features = ["bundled"], optional = true }
@@ -21,6 +27,8 @@ type_complexity = "allow"
 
 [profile.release]
 opt-level = 3
+# Après une retouche, on ne recompile que ce qui en dépend : deux fois moins d'attente, et le programme tourne aussi vite.
+incremental = true
 
 [profile.test]
 opt-level = 2

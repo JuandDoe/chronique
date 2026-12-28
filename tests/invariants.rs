@@ -1,7 +1,10 @@
 //! Ce qui doit rester vrai dans tout monde, quelle que soit la graine.
 
+mod commun;
+
 #[cfg(feature = "sqlite")]
 use chronique::base;
+use commun::ensemble;
 use chronique::{bulle::plan::Plan, export::{couleurs, Plume}, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande}, sim, vivant::{empreinte, Vivant}};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Write};
@@ -112,7 +115,7 @@ fn verifier(w: &Monde) {
 
 #[test]
 fn les_lois_du_monde_tiennent() {
-    std::thread::scope(|s| { for k in 0..8 { s.spawn(move || for g in (1..=40).skip(k).step_by(8) { verifier(vu(g)); }); } });
+    ensemble(1..=40, |g| verifier(vu(g)));
 }
 
 #[test]
@@ -170,13 +173,13 @@ fn liens_valides(contenu: &HashMap<PathBuf, String>) {
 
 #[test]
 fn les_maisons_meurent_et_renaissent() {
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=24, |g| {
         let w = monde(g, 900, 200);
         verifier(&w);
         let _ = Plume::new(&w).recits(5);
         w.maisons.iter().filter(|m| m.eteinte.is_some()).count()
-    })).collect();
-    let eteintes: usize = fils.into_iter().map(|f| f.join().unwrap()).sum();
+    });
+    let eteintes: usize = fils.into_iter().sum();
     eprintln!("maisons éteintes : {eteintes}");
     assert!(eteintes > 0, "aucune extinction : la règle n'est pas éprouvée");
 }
@@ -428,14 +431,14 @@ fn la_carte_en_direct_ne_parle_qu_a_cette_machine() {
 /// Les bêtes tuent, se font un nom, et l'on organise des battues : tout cela sans joueur.
 #[test]
 fn les_betes_ont_leur_histoire() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=10, |g| {
         let w = vu(g);
         for m in &w.meutes { assert!(m.nombre > 0 && m.evt.is_none_or(|e| w.evts[e].date <= w.date), "graine {g}"); }
         let c = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| f(e)).count();
         for e in w.evts.iter().filter(|e| e.genre == Genre::Betes) { assert!(e.acteurs.iter().all(|a| e.date - w.personnes[a.1].naissance >= 18 * 12), "graine {g} : un enfant dans {}", e.titre); }
         [c(&|e| e.titre.starts_with("Les loups tuent") || e.titre.starts_with("Un ours tue")), c(&|e| e.titre.starts_with("On l'appelle")), c(&|e| e.genre == Genre::Betes && e.titre.contains(" abat ")), c(&|e| e.titre.contains("fait belle chasse"))]
-    })).collect();
-    let v: Vec<[usize; 4]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 4]> = fils;
     eprintln!("morts, bêtes nommées, abattues, belles chasses : {v:?}");
     let s: [usize; 4] = v.iter().fold([0; 4], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     assert!((80..=600).contains(&s[0]) && s[1] >= 5 && s[2] > 80 && s[3] > 50, "{s:?}");
@@ -444,13 +447,13 @@ fn les_betes_ont_leur_histoire() {
 /// La neige isole des villages, le froid tue, et quelqu'un passe quand même. Le manteau s'achète.
 #[test]
 fn l_hiver_a_ses_histoires() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=10, |g| {
         let w = vu(g);
         let c = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
         let couverts = w.vivants.iter().filter(|&&p| w.adulte(p) && w.personnes[p].manteau).count() * 100 / w.vivants.iter().filter(|&&p| w.adulte(p)).count();
         [c(" du monde"), c("Le froid emporte"), c("ouvre sa porte à"), c("passe la neige pour"), c("s'enfonce dans la neige"), couverts]
-    })).collect();
-    let v: Vec<[usize; 6]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 6]> = fils;
     eprintln!("villages isolés, morts de froid, portes ouvertes, neiges forcées, neiges fatales, manteaux sur cent : {v:?}");
     let s: [usize; 6] = v.iter().fold([0; 6], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     assert!((1000..=4500).contains(&s[0]) && (50..=1100).contains(&s[1]) && s[2] > 30 && s[3] > 5 && s[4] > 2 && (250..=800).contains(&s[5]), "{s:?}");
@@ -459,15 +462,15 @@ fn l_hiver_a_ses_histoires() {
 /// On se taille un arc, on braconne, on partage, et tous ne reviennent pas de la chasse.
 #[test]
 fn les_bois_ont_leurs_histoires() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=10, |g| {
         let w = vu(g);
         let n = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| f(e)).count();
         let adultes: Vec<Pid> = w.vivants.iter().copied().filter(|&p| w.adulte(p)).collect();
         [n(&|e| e.titre.contains("braconne")), n(&|e| e.titre.contains("ferme les yeux")), n(&|e| e.titre.contains("fait un exemple")), n(&|e| e.titre.contains("nourrit ses voisins")), n(&|e| e.titre.contains("Grande chasse")),
             n(&|e| e.titre.contains("ne revient pas de la chasse") && e.genre == Genre::Chasse), n(&|e| e.titre.contains("ne revient pas de la chasse") && e.genre == Genre::Meurtre), adultes.iter().filter(|&&p| w.personnes[p].jet != Jet::Rien).count() * 100 / adultes.len(),
             w.lieux.iter().map(|l| l.gibier as usize).sum::<usize>() / w.lieux.len()]
-    })).collect();
-    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 9]> = fils;
     eprintln!("braconniers, graciés, mutilés, partages, grandes chasses, accidents, meurtres, archers sur cent, gibier : {v:?}");
     for k in 0..8 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
 }
@@ -475,7 +478,7 @@ fn les_bois_ont_leurs_histoires() {
 /// Les ruines naissent de l'histoire, on y va, on n'en revient pas toujours, et ce qu'on en rapporte se transmet.
 #[test]
 fn les_lieux_perdus_viennent_de_l_histoire() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=10, |g| {
         let w = vu(g);
         for r in &w.ruines {
             assert!(!r.gens.is_empty() && r.gens.iter().all(|&p| !w.vivant(p)), "graine {g} : un vivant dans une tombe");
@@ -490,8 +493,8 @@ fn les_lieux_perdus_viennent_de_l_histoire() {
         let n = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().filter(|e| e.genre == Genre::Ruine && f(e)).count();
         [n(&|e| e.titre.starts_with("Le vieux fort")), n(&|e| e.titre.starts_with("Le tertre")), n(&|e| e.titre.starts_with("Le tombeau")), n(&|e| e.titre.contains("ne revient pas")), n(&|e| e.titre.contains("rapporte")), n(&|e| e.titre.contains("fouille")),
             n(&|e| e.titre.starts_with("Plus personne")), w.reliques.iter().filter(|r| r.passe.len() > 2).count(), w.ruines.iter().filter(|r| r.vide.is_none()).count()]
-    })).collect();
-    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 9]> = fils;
     eprintln!("forts, tertres, tombeaux, morts, reliques rapportées, fouilles, hameaux déserts, reliques transmises, ruines intactes : {v:?}");
     for k in [0, 1, 2, 3, 4, 7, 8] { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
 }
@@ -499,7 +502,7 @@ fn les_lieux_perdus_viennent_de_l_histoire() {
 /// Une lame a un forgeron, des maîtres et des morts, et l'on se la dispute.
 #[test]
 fn les_lames_ont_une_histoire() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=10, |g| {
         let w = vu(g);
         for (k, r) in w.reliques.iter().enumerate() {
             assert!(r.tues.iter().all(|x| w.personnes[x.0].evt_mort == Some(x.1)), "graine {g} : {} a tué un vivant", r.nom);
@@ -509,8 +512,8 @@ fn les_lames_ont_une_histoire() {
         }
         let n = |x: &str| w.evts.iter().filter(|e| e.genre == Genre::Relique && e.titre.contains(x)).count();
         [n(" forge "), n(" prend "), n(" reprend "), n(" rend "), n(" réclame "), n(" achète "), w.reliques.iter().map(|r| r.tues.len()).sum(), w.reliques.iter().filter(|r| r.chose == Chose::Lame).map(|r| r.passe.len()).max().unwrap_or(0)]
-    })).collect();
-    let v: Vec<[usize; 8]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 8]> = fils;
     eprintln!("lames forgées, prises, reprises, rendues, réclamées en vain, achetées, tués, maîtres au plus : {v:?}");
     for k in 0..7 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
 }
@@ -518,7 +521,7 @@ fn les_lames_ont_une_histoire() {
 /// Des compagnies prennent la route, chacun à sa tâche, s'y font des amis, et finissent par s'arrêter.
 #[test]
 fn des_compagnies_prennent_la_route() {
-    let fils: Vec<_> = (1..=10).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=10, |g| {
         let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
         let mut n = [0; 9];
         for _ in 0..200 {
@@ -534,8 +537,8 @@ fn des_compagnies_prennent_la_route() {
         n[7] = w.evts.iter().filter(|e| e.titre.contains("chasse les brigands")).count();
         if g == 1 { for e in w.evts.iter().filter(|e| e.genre == Genre::Compagnie).take(12) { eprintln!("{} | {}", chronique::export::Plume::new(&w).texte(&e.titre, false), chronique::export::Plume::new(&w).texte(&e.texte, false)); } }
         n
-    })).collect();
-    let v: Vec<[usize; 9]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 9]> = fils;
     eprintln!("compagnies, départs, nouveaux chefs, chasses, soins, haltes, amitiés sans maison, primes, plus grande : {v:?}");
     for k in 0..9 { assert!(v.iter().map(|x| x[k]).sum::<usize>() > 0, "rien pour la colonne {k}"); }
 }
@@ -543,7 +546,7 @@ fn des_compagnies_prennent_la_route() {
 /// La peste dure, passe de lit en lit, et chacun y choisit : veiller, fuir, barrer, ouvrir ses coffres.
 #[test]
 fn la_peste_montre_ce_que_chacun_vaut() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=12, |g| {
         let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
         for _ in 0..2400 {
             w.avancer(1);
@@ -554,8 +557,8 @@ fn la_peste_montre_ce_que_chacun_vaut() {
         let v = [n("La peste de ") + n("La peste d'") + w.evts.iter().filter(|e| e.genre == Genre::Peste && e.poids == 68).count(), n("La peste gagne"), n("La peste emporte"), n("sort du lit"), n("fuit la peste"), n("et laisse"), n("fait barrer"), n("ouvre ses coffres"), n("La peste quitte"), w.evts.iter().filter(|e| e.genre == Genre::Mort).count()];
         if g <= 2 { let pl = Plume::new(&w); for e in w.evts.iter().filter(|e| e.genre == Genre::Peste).take(14) { eprintln!("{} | {}", pl.texte(&e.titre, false), pl.texte(&e.texte, false)); } }
         v
-    })).collect();
-    let v: Vec<[usize; 10]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 10]> = fils;
     eprintln!("pestes, villages gagnés, morts, guéris veillés, fuites, abandons, routes barrées, secours, fins, toutes les morts : {v:?}");
     let s: [usize; 10] = v.iter().fold([0; 10], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
@@ -564,7 +567,7 @@ fn la_peste_montre_ce_que_chacun_vaut() {
 /// Le poison, l'accident maquillé, l'innocent accusé, la calomnie : les habitants le font seuls, et la vérité ressort parfois.
 #[test]
 fn les_secrets_finissent_par_sortir() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=12, |g| {
         let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
         w.avancer(2400);
         for r in w.rumeurs.iter().filter(|r| r.eventee) { assert!(!r.vraie && r.auteur.is_some(), "graine {g} : une vérité démentie"); }
@@ -577,8 +580,8 @@ fn les_secrets_finissent_par_sortir() {
         let faux: Vec<usize> = w.rumeurs.iter().filter(|r| r.auteur.is_some()).map(|r| r.evt).collect();
         let suites = w.evts.iter().filter(|e| matches!(e.genre, Genre::Meurtre | Genre::Duel | Genre::Proces | Genre::Guerre) && e.causes.iter().any(|c| faux.contains(c))).count();
         [n("L'accident "), n(" fait accuser "), n(" ment à "), n("n'était pas un accident"), n(" éclate"), suites, t("On parle d'une fièvre") + t("sentir la coupe") + t("Une fièvre, dit-on") + t("mauvais mal de ventre")]
-    })).collect();
-    let v: Vec<[usize; 7]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 7]> = fils;
     let s: [usize; 7] = v.iter().fold([0; 7], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("accidents, faux coupables, calomnies, yeux ouverts, démasqués, sang versé pour un mensonge, fièvres : {s:?} {v:?}");
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
@@ -587,15 +590,15 @@ fn les_secrets_finissent_par_sortir() {
 /// La lice vit sans joueur : on l'annonce, on y triche, on y humilie, on y parie.
 #[test]
 fn la_lice_a_ses_tricheurs() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=12, |g| {
         let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
         w.avancer(2400);
         for e in w.evts.iter().filter(|e| e.titre.starts_with("Tournoi ")) { assert!(e.causes.iter().any(|&c| w.evts[c].titre.contains("On prépare un tournoi") && w.evts[c].date < e.date), "un tournoi que personne n'avait annoncé"); }
         let n = |x: &str| w.evts.iter().filter(|e| e.titre.contains(x)).count();
         let triches = ["sangle", "limée", "un écuyer, et"].iter().map(|x| w.evts.iter().filter(|e| e.titre.starts_with("Tournoi ") && e.texte.contains(x)).count()).sum();
         [n("On prépare un tournoi"), n("Tournoi "), triches, n("dans la lice"), n("Un pari perdu"), w.evts.iter().filter(|e| e.genre == Genre::Duel).count()]
-    })).collect();
-    let v: Vec<[usize; 6]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 6]> = fils;
     let s: [usize; 6] = v.iter().fold([0; 6], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("annoncés, tenus, triches, humiliés, paris, duels : {s:?} {v:?}");
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
@@ -604,7 +607,7 @@ fn la_lice_a_ses_tricheurs() {
 /// Un procès prend un mois, et chacun s'en mêle : on ment, on achète, on fuit, on se bat.
 #[test]
 fn la_justice_se_plaide() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=12, |g| {
         let mut w = chronique::sim::creer(Config { graine: g, annees: 200, population: 500 });
         w.avancer(2400);
         for a in &w.audiences { assert!(w.adulte(a.accuse) && a.quand >= w.date && w.audiences.iter().filter(|b| b.accuse == a.accuse).count() == 1); }
@@ -614,8 +617,8 @@ fn la_justice_se_plaide() {
         let t = |x: &[&str]| w.evts.iter().filter(|e| x.iter().any(|x| e.texte.contains(x))).count();
         [n(" accusé"), n("Exécution"), n("Exil "), n(" gracié"), n(" témoigne pour"), n(" témoigne contre"), n("n'a plus rien vu"), n("ne se taira pas"),
             n("n'attend pas son procès"), t(&["Que le fer décide", "en pleine audience"]), t(&["une seule question", "la question de trop", "se trompe de jour"])]
-    })).collect();
-    let v: Vec<[usize; 11]> = fils.into_iter().map(|f| f.join().unwrap()).collect();
+    });
+    let v: Vec<[usize; 11]> = fils;
     let s: [usize; 11] = v.iter().fold([0; 11], |a, v| std::array::from_fn(|i| a[i] + v[i]));
     eprintln!("accusés, exécutés, exilés, graciés, pour, contre, tus, pas tus, fuites, fer, confondus : {s:?}");
     for (k, n) in s.iter().enumerate() { assert!(*n > 0, "rien pour la colonne {k}"); }
@@ -624,7 +627,7 @@ fn la_justice_se_plaide() {
 /// Un village change de mains, paie, se plaint et se soulève, sans joueur pour l'y pousser.
 #[test]
 fn les_villages_ont_des_seigneurs() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=12, |g| {
         let w = monde(g, 200, 300);
         verifier(&w);
         let n = |t: &str| w.evts.iter().filter(|e| e.titre.contains(t)).count();
@@ -632,9 +635,9 @@ fn les_villages_ont_des_seigneurs() {
         for l in &w.lieux { if let Some(t) = l.fief() { assert!(w.maisons[l.proprietaire].siege != w.lieux.iter().position(|x| x.nom == l.nom).unwrap() || t.insoumis.is_some(), "graine {g} : un siège donné"); } }
         let juges = w.evts.iter().filter(|e| e.genre == Genre::Proces && e.titre.contains("raison")).count();
         [n(" reçoit {l:"), n(" achète {l:"), n(" prend {l:"), n(" perd {l:"), n(" hérite "), n("chasse son seigneur"), n("l'impôt {al:"), juges, n("se passent de juge"), tenus]
-    })).collect();
+    });
     let mut s = [0; 10];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("reçues, achetées, prises, perdues, héritées, chassés, impôts changés, jugements, litiges oubliés, tenus : {s:?}");
     assert!(s[..8].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
     assert_eq!(s[8], 0, "seul le joueur oublie de juger");
@@ -643,7 +646,7 @@ fn les_villages_ont_des_seigneurs() {
 /// Des chevaux et des chiens vivent, servent et meurent, sans joueur pour les siffler.
 #[test]
 fn les_betes_ont_un_maitre() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=12, |g| {
         let w = monde(g, 200, 300);
         verifier(&w);
         for a in w.animaux.iter() {
@@ -656,9 +659,9 @@ fn les_betes_ont_un_maitre() {
         [n(" a un cheval, "), n(" a un chien, "), n(" garde "), m(&["s'est couché sur la tombe", "On a ramené"]), n(" vole "), n(" fait fuir "), m(&["La pique était pour", "roule dessous", "hors de la mêlée, puis"]),
             m(&["se couche sur l'encolure", "de meilleures jambes que"]), m(&["avait grogné le premier", "qui a réveillé", "n'avait pas compté sur"]), n(" au meurtrier "), m(&["s'est jeté devant", "est resté avec les bêtes"]),
             w.animaux.iter().filter(|a| a.mort.is_none() && a.maitre.is_some()).count()]
-    })).collect();
+    });
     let mut s = [0; 12];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
     eprintln!("chevaux, chiens, gardés, tombes, volés, alarmes, batailles, fuites, assassins gênés, pistes, loups, vivants : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -666,15 +669,15 @@ fn les_betes_ont_un_maitre() {
 /// On change de nom et de village, on se fait reconnaître, on tue sous les couleurs d'un autre : le tout sans joueur.
 #[test]
 fn on_vit_sous_un_faux_nom() {
-    let fils: Vec<_> = (1..=28).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=28, |g| {
         let w = monde(g, 200, 300);
         verifier(&w);
         for m in &w.masques { assert!(w.masques.iter().filter(|x| x.qui == m.qui).count() == 1 && w.nom(m.qui) != m.nom, "graine {g} : deux masques"); assert!(m.dettes.iter().all(|d| d.2 > m.evt)); }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Masque && e.titre.contains(t)).count();
         [n(" devient "), n(" démasque "), n("et se tait"), n("reprend son nom"), w.evts.iter().filter(|e| ["un manteau aux couleurs des", "une agrafe des"].iter().any(|x| e.texte.contains(x))).count(), w.masques.len()]
-    })).collect();
+    });
     let mut s = [0; 6];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..6 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..6 { s[i] += v[i]; } }
     eprintln!("noms changés, démasqués, reconnus en silence, noms repris, crimes sous d'autres couleurs, masqués : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -682,7 +685,7 @@ fn on_vit_sous_un_faux_nom() {
 /// Des toits brûlent, par accident ou par vengeance. On y court, on y reste, on se trompe de coupable, et l'on rebâtit.
 #[test]
 fn le_feu_prend_et_l_on_rebatit() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=12, |g| {
         let w = vu(g);
         verifier(w);
         assert!(w.etincelles.is_empty(), "un feu attend un joueur qui n'existe pas");
@@ -691,9 +694,9 @@ fn le_feu_prend_et_l_on_rebatit() {
         let m = |c: &[&str]| w.evts.iter().filter(|e| e.genre == Genre::Feu && c.iter().any(|c| e.texte.contains(c))).count();
         [n("Le feu chez "), n(" met le feu chez "), n(" des flammes"), w.personnes.iter().filter(|p| p.cause_mort.ends_with("dans les flammes")).count(), n(" du feu"), n(" quitte ses cendres"), n("Un toit neuf pour "),
             m(&["jusqu'à l'aube", "la paille à temps", "Tout le puits"]), m(&["a sauté la rue", "De chaume en chaume"]), w.evts.iter().filter(|e| e.texte.contains("pour incendie")).count()]
-    })).collect();
+    });
     let mut s = [0; 10];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("feux, incendiaires vus, sauvés, morts, accusés, partis, toits relevés, éteints, plusieurs toits, procès : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -701,7 +704,7 @@ fn le_feu_prend_et_l_on_rebatit() {
 /// On emprunte, on rend, on efface, on saisit ; les dettes passent aux enfants, et les princes paient en terres, en serments ou pas du tout.
 #[test]
 fn les_dettes_se_paient_toujours_un_peu() {
-    let fils: Vec<_> = (1..=36).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=36, |g| {
         let w = vu(g);
         verifier(w);
         for d in &w.dettes { assert!(d.du > 0 && [d.de, d.a].iter().all(|c| c.maison.is_some() || w.vivant(c.qui)) && d.de.qui != d.a.qui && w.evts[d.evt].genre == Genre::Dette, "graine {g}"); }
@@ -709,9 +712,9 @@ fn les_dettes_se_paient_toujours_un_peu() {
         let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
         [n(" emprunte à "), n("empruntent à "), n(" rend son dû"), n(" efface la dette"), n(" perd ses champs"), n(" hérite d'une dette"), n(" hérite d'une créance"), n(" réclame son dû"), n(" travaille pour rien"), n(" ne doit plus rien"),
             n(" paie d'un serment"), n(" se fait donner "), n(" renie sa dette"), n("vaut une dette")]
-    })).collect();
+    });
     let mut s = [0; 14];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..14 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..14 { s[i] += v[i]; } }
     eprintln!("prêts, maisons, rendus, effacés, champs perdus, héritées, créances héritées, recouvreurs, labeur, purgées, serments, villages, reniées, grâces : {s:?}");
     // La grâce contre une dette se voit surtout dans le jeu : il faut un marchand hors la loi et un prince ruiné.
     assert!(s[..13].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
@@ -720,7 +723,7 @@ fn les_dettes_se_paient_toujours_un_peu() {
 /// Des saints qu'on n'attendait pas, des pèlerins, des autels où l'on se cache, des prêches qui courent, et des torches.
 #[test]
 fn on_croit_et_l_on_se_dechire() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=16, |g| {
         let w = vu(g);
         verifier(w);
         for a in &w.asiles { assert!(w.vivant(a.qui) && w.captif(a.qui).is_none(), "graine {g}"); }
@@ -732,9 +735,9 @@ fn on_croit_et_l_on_se_dechire() {
         [n(" demande asile "), n(" obtient la grâce "), n(" viole l'asile "), n("On prie sur la tombe "), n(" part prier "), n(" revient de pèlerinage"), n(" reste prier "), n(" fonde les "), n(" suit les "), n(" renie les "),
             w.evts.iter().filter(|e| e.titre.contains("d'hérésie")).count(), n("Les torches devant chez "), m(&["n'a plus bougé", "me brûlerez avec"]), m(&["sans bagages", "couru toute la nuit"]), w.personnes.iter().filter(|p| p.cause_mort.ends_with("par la foule")).count(),
             v.iter().filter(|e| !e.maisons.is_empty() && e.titre.contains(" suit les ")).count(), n("ont leur banc") + n("Il n'y a plus de")]
-    })).collect();
+    });
     let mut s = [0; 17];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
     eprintln!("asiles, grâces, viols, saints, départs, retours, restés, prêches, convertis, reniements, jugés, torches, arrêtées, fuites, brûlés, maisons, finis : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -742,7 +745,7 @@ fn on_croit_et_l_on_se_dechire() {
 /// On loue des lames, on les perd au plus offrant, et l'on regrette de les avoir laissées sans solde.
 #[test]
 fn des_lames_se_louent() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=16, |g| {
         let w = vu(g);
         verifier(w);
         for k in &w.contrats { assert!(w.vivant(k.chef) && w.active(k.pour) && k.compagnie.is_some_and(|e| w.compagnies.iter().any(|c| c.evt == e)), "graine {g} : un contrat sans compagnie"); }
@@ -750,9 +753,9 @@ fn des_lames_se_louent() {
         let n = |t: &str| v.iter().filter(|e| e.titre.contains(t)).count();
         let morts = w.evts.iter().filter(|e| e.genre == Genre::Mort && e.titre.contains(" tombe ")).filter(|e| v.iter().any(|x| x.acteurs.first().map(|a| a.1) == e.acteurs.first().map(|a| a.1))).count();
         [n(" se bat pour l'or "), n(" ne sert plus "), n(" change de camp"), n(" fait les poches "), n(" à sac"), n(" ne se laisse pas piller"), morts]
-    })).collect();
+    });
     let mut s = [0; 7];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
     eprintln!("contrats, finis, retournés, butins, sacs, repoussés, chefs tués à la bataille : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -760,7 +763,7 @@ fn des_lames_se_louent() {
 /// Une chanson part d'un fait, le déforme, court les villages, et survit à ceux qu'elle raconte.
 #[test]
 fn on_chante_ce_qui_est_arrive() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=16, |g| {
         let w = vu(g);
         verifier(w);
         for c in &w.chansons {
@@ -775,9 +778,9 @@ fn on_chante_ce_qui_est_arrive() {
         let t = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Chanson && e.titre.contains(t)).count();
         [t(" prend une vielle"), w.chansons.len(), n(&|c| c.ton == Ton::Honte), n(&|c| c.ton == Ton::Larmes), n(&|c| c.client.is_some()), n(&|c| c.client.is_some() && c.ton == Ton::Honte), n(&|c| matches!(c.ecart, Ecart::Autre(_))), n(&|c| c.connue.len() >= 5),
             t("On casse la vielle"), t("On chante encore"), n(&|c| c.oubliee.is_some()), w.personnes.iter().flat_map(|p| &p.actes).filter(|a| w.evts[a.2].genre == Genre::Chanson).count()]
-    })).collect();
+    });
     let mut s = [0; 12];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..12 { s[i] += v[i]; } }
     eprintln!("ménestrels, chansons, honte, larmes, payées, contre quelqu'un, mal attribuées, connues loin, vielles cassées, survivent, oubliées, renoms touchés : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -785,7 +788,7 @@ fn on_chante_ce_qui_est_arrive() {
 /// Le corps cède, les cicatrices restent, et ce que l'on sait passe à quelqu'un avant de se perdre.
 #[test]
 fn on_transmet_avant_de_mourir() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=16, |g| {
         let w = vu(g);
         verifier(w);
         for k in &w.ecoles {
@@ -801,9 +804,9 @@ fn on_transmet_avant_de_mourir() {
         [w.personnes.iter().filter(|p| p.balafres[0]).count(), w.personnes.iter().filter(|p| p.balafres[1]).count(), t(" se met à trembler"), e(&|k| k.quoi == Matiere::Armes), e(&|k| k.quoi != Matiere::Armes),
             t("plus rien à apprendre"), e(&|k| k.fache), t(" perd son maître"), w.evts.iter().filter(|e| e.genre == Genre::Relique && e.titre.contains(" donne ")).count(),
             w.personnes.iter().flat_map(|p| &p.souvenirs).filter(|s| s.motif.ends_with(", son maître")).count()]
-    })).collect();
+    });
     let mut s = [0; 10];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("balafres, cicatrices, mains qui tremblent, élèves aux armes, au métier, égalent, claquent la porte, enterrent leur maître, lames données, maîtres à venger : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -811,7 +814,7 @@ fn on_transmet_avant_de_mourir() {
 /// Des montagnes à la mer : on y passe du grain et des gens, on y paie des chaînes, on s'y noie, et l'eau monte.
 #[test]
 fn le_fleuve_coule_vers_la_mer() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=16, |g| {
         let w = vu(g);
         verifier(w);
         let f = &w.fleuve;
@@ -827,9 +830,9 @@ fn le_fleuve_coule_vers_la_mer() {
         for &p in &w.passeurs { assert!(w.vivant(p) && w.port(w.personnes[p].lieu).is_some(), "graine {g}"); }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Fleuve && e.titre.contains(t)).count();
         [n(" achète une barque"), n(" en crue "), n(" se noie"), n(" du fleuve"), n("Une chaîne sur"), n("La chaîne tombe"), n(" passe sous la chaîne"), n(" aborde la barque"), n("Du grain par le fleuve"), w.personnes.iter().filter(|p| p.cause_mort.starts_with("jeté")).count()]
-    })).collect();
+    });
     let mut s = [0; 10];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("barques, crues, noyés, repêchés, chaînes, chaînes tombées, fraudes, abordages, grain, jetés à l'eau : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -837,16 +840,16 @@ fn le_fleuve_coule_vers_la_mer() {
 /// Des gens qu'on a mis à terre reviennent, des années durant : on s'entretue, on se lasse, ou l'on finit par s'estimer.
 #[test]
 fn des_ennemis_se_retrouvent() {
-    let fils: Vec<_> = (1..=12).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=12, |g| {
         let w = vu(g);
         verifier(w);
         for k in &w.ennemis { assert!(w.vivant(k.qui) && k.qui != k.cible && w.ennemis.iter().filter(|x| x.qui == k.qui).count() == 1, "graine {g}"); }
         for e in w.evts.iter().filter(|e| e.genre == Genre::Ennemi) { assert!(!e.causes.is_empty() && !e.texte.contains('<'), "graine {g} : {}", e.texte); }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Ennemi && e.titre.contains(t)).count();
         [n(" jure de retrouver"), n(" revient chercher"), n(" en finit avec"), n(" se serrent la main"), n(" ne cherche plus")]
-    })).collect();
+    });
     let mut s = [0; 5];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..5 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..5 { s[i] += v[i]; } }
     eprintln!("serments, retours, morts, estimes, abandons : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -854,7 +857,7 @@ fn des_ennemis_se_retrouvent() {
 /// Un long crime se creuse. Le plafond tombe, on se tire des pierres, on garde une pépite, et l'on remonte parfois tous ensemble.
 #[test]
 fn on_creuse_au_bagne() {
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=16, |g| {
         let w = vu(g);
         verifier(w);
         for x in &w.galeries { assert!(w.lieux[x.lieu].mine && (0..=100).contains(&x.peril), "graine {g}"); }
@@ -862,9 +865,9 @@ fn on_creuse_au_bagne() {
         for k in w.captifs.iter().filter(|k| k.mine) { assert!(w.lieux[k.lieu].mine && !k.brigands && w.personnes[k.qui].maison.is_none(), "graine {g}"); }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Mine && e.titre.contains(t)).count();
         [n(" à la mine "), n("La mine s'effondre"), n(" de la pierre"), n(" reste sous la pierre"), n(" garde une pépite"), n(" se lèvent"), n(" est maté")]
-    })).collect();
+    });
     let mut s = [0; 7];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
     eprintln!("condamnés, éboulements, sauvés, ensevelis, pépites, soulèvements, matés : {s:?}");
     assert!(s.iter().all(|&n| n > 0) && s[5] > s[6], "il manque quelque chose : {s:?}");
 }
@@ -872,16 +875,16 @@ fn on_creuse_au_bagne() {
 /// Les dés : on y prend un tricheur, on y laisse un cheval ou un champ, et quelqu'un finit par jeter les dés au feu.
 #[test]
 fn on_joue_a_la_taverne() {
-    let fils: Vec<_> = (1..=14).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=14, |g| {
         let w = vu(g);
         verifier(w);
         for m in &w.mordus { assert!(w.vivant(m.qui) && m.perdu > 0 && w.mordus.iter().filter(|x| x.qui == m.qui).count() == 1, "graine {g}"); }
         for e in w.evts.iter().filter(|e| e.genre == Genre::Jeu) { assert!(!e.texte.contains('<') && !e.texte.contains("<x>"), "graine {g} : {}", e.texte); }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Jeu && e.titre.contains(t)).count();
         [n(" couche le bras "), n(" ne quitte plus la table"), n(" triche aux dés"), n(", le cheval "), n(" joue son champ"), n(" s'en va de nuit"), n(" ne touche plus un dé")]
-    })).collect();
+    });
     let mut s = [0; 7];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..7 { s[i] += v[i]; } }
     eprintln!("bras, mordus, tricheurs, chevaux, champs, partis, guéris : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -889,7 +892,7 @@ fn on_joue_a_la_taverne() {
 /// Des voiles remontent le fleuve : on paie, on tient le quai, on est emmené, on revient, ou l'on revient avec eux.
 #[test]
 fn des_voiles_remontent_le_fleuve() {
-    let fils: Vec<_> = (1..=14).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=14, |g| {
         let w = vu(g);
         verifier(w);
         for v in &w.voiles {
@@ -900,9 +903,9 @@ fn des_voiles_remontent_le_fleuve() {
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Mer && e.titre.contains(t)).count();
         let traitres = w.evts.iter().filter(|e| e.genre == Genre::Mer && e.titre.starts_with("Les gens de la mer") && e.causes.len() > 1).count();
         [n("Des voiles au large"), n("Les gens de la mer "), n(" paie les gens"), n("La chaîne tient"), n(" emmène "), n(" revient de la mer"), n(" n'atteint pas"), n(" rame avec "), n(" ne reprend pas"), traitres]
-    })).collect();
+    });
     let mut s = [0; 10];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..10 { s[i] += v[i]; } }
     eprintln!("équipages, raids, tributs, chaînes, emmenés, revenus, noyés, rameurs, restés, guides : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -910,7 +913,7 @@ fn des_voiles_remontent_le_fleuve() {
 /// On vend des chandelles, on rachète, on commande des coups, on en monte à plusieurs, et quelqu'un parle.
 #[test]
 fn la_guilde_vit_sans_joueur() {
-    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=20, |g| {
         let w = vu(g);
         verifier(w);
         for x in &w.guildes {
@@ -922,9 +925,9 @@ fn la_guilde_vit_sans_joueur() {
         let m = |t: &str, x: &str| w.evts.iter().filter(|e| e.titre.contains(t) && e.texte.contains(x)).count();
         [n("vend des chandelles"), n("entre dans la guilde"), n("Plus de chandelles"), n("sous le comptoir"), n("paie pour la bourse"), n("paie pour faire rosser"), n("On a payé pour"),
             n("On guette l'impôt"), n("On parle du coffre"), n("On ira chercher"), n("est vide"), n("Une mauvaise nuit"), n("n'arrive pas"), m("n'arrive pas", "ralenti") + m("n'arrive pas", "plus nombreuses"), n("parle à l'intendant"), n("On les attendait"), n("sait qui a parlé")]
-    })).collect();
+    });
     let mut s = [0; 17];
-    for f in fils { let v = f.join().unwrap(); eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
+    for v in fils { eprintln!("{v:?}"); for i in 0..17 { s[i] += v[i]; } }
     eprintln!("guildes, entrées, finies, recels, bourses, raclées commandées, raclées, convois guettés, coffres, amis, coffres vides, nuits ratées, convois, convois passés, vendus, pièges, traîtres connus : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -932,7 +935,7 @@ fn la_guilde_vit_sans_joueur() {
 /// On plante des tentes devant un manoir : on monte, on enfonce, on creuse, on a faim, on trahit, on se rend, on s'en va.
 #[test]
 fn on_assiege_sans_joueur() {
-    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=20, |g| {
         let w = vu(g);
         for s in &w.sieges {
             assert!(!w.guerres[s.guerre].finie && w.lieux[s.lieu].proprietaire == s.contre && s.par != s.contre, "graine {g}");
@@ -943,9 +946,9 @@ fn on_assiege_sans_joueur() {
         let m = |t: &[&str]| w.evts.iter().filter(|e| e.genre == Genre::Siege && e.titre.starts_with("L'assaut") && t.iter().any(|t| e.texte.contains(t))).count();
         [n("Le siège"), n("L'assaut"), m(&["chelles, avant", "dresser les", "appuyé les"]), m(&["huit roues", "comptait les coups", "pris son élan"]), m(&["les étais", "Un porc", "a fait reculer"]), m(&["petite porte", "escalier des"]),
             n("galerie"), n("La faim"), n("se rend"), n("ouvre la poterne"), n("brûle le bélier"), n("Une sortie"), n("On lève")]
-    })).collect();
+    });
     let mut s = [0; 13];
-    for f in fils { let v = f.join().unwrap(); for i in 0..13 { s[i] += v[i]; } }
+    for v in fils { for i in 0..13 { s[i] += v[i]; } }
     eprintln!("sièges, assauts, échelles, béliers, sapes, poternes, sapeurs, faim, redditions, traîtres, béliers brûlés, sorties ratées, levés : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -953,7 +956,7 @@ fn on_assiege_sans_joueur() {
 /// Une fois l'an, un village triple : on lutte, on court, on coupe des bourses, on rapporte un miroir, et l'on tombe sur qui l'on fuyait.
 #[test]
 fn les_foires_se_tiennent_sans_joueur() {
-    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=20, |g| {
         let w = vu(g);
         for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Foire) {
             assert!(!e.texte.contains('<') && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
@@ -961,9 +964,9 @@ fn les_foires_se_tiennent_sans_joueur() {
         }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Foire && e.titre.contains(t)).count();
         [n("On crie la foire"), n("reste debout"), n("gagne la course"), n("La bourse"), n("la main dans un sac"), n("rapporte quelque chose"), n("se retrouvent à la foire")]
-    })).collect();
+    });
     let mut s = [0; 7];
-    for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
+    for v in fils { for i in 0..7 { s[i] += v[i]; } }
     eprintln!("foires, luttes, courses, bourses coupées, mains prises, cadeaux, retrouvailles : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
     assert!((2000..=4000).contains(&s[0]), "une foire par an, pas plus : {}", s[0]);
@@ -973,7 +976,7 @@ fn les_foires_se_tiennent_sans_joueur() {
 #[test]
 fn on_eleve_ses_enfants_sans_joueur() {
     const T: [&str; 14] = ["apprend quelque chose", " attend ", "met un bâton", "raconte", "envoie travailler", "parle durement", "promet tout", "est vide", "ramène", "ne rentrera pas", "fait comme", "ne fera pas comme", "partagent", "se disputent"];
-    let fils: Vec<_> = (1..=20).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=20, |g| {
         let w = vu(g);
         for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Enfance) {
             assert!(!e.texte.contains('<') && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
@@ -982,9 +985,9 @@ fn on_eleve_ses_enfants_sans_joueur() {
         for f in &w.fugues { assert!(w.vivant(f.qui) && w.evts[f.evt].titre.contains("est vide"), "graine {g}"); }
         for &(p, c) in &w.testaments { assert!(w.personnes[p].enfants.contains(&c), "graine {g}"); }
         T.map(|t| w.evts.iter().filter(|e| e.genre == Genre::Enfance && e.titre.contains(t)).count())
-    })).collect();
+    });
     let mut s = [0; 14];
-    for f in fils { let v = f.join().unwrap(); for i in 0..14 { s[i] += v[i]; } }
+    for v in fils { for i in 0..14 { s[i] += v[i]; } }
     eprintln!("{:?}", T.iter().zip(s).collect::<Vec<_>>());
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -993,7 +996,7 @@ fn on_eleve_ses_enfants_sans_joueur() {
 #[test]
 fn la_terre_se_souvient_du_don() {
     const T: [&str; 10] = ["Le Verre", "vu une bête", "couche une bête", "Une bête blême tue", "revient du verre", "vend du verre", "a oublié", "referme la terre", "L'herbe est revenue", "mourants"];
-    let fils: Vec<_> = (1..=24).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=24, |g| {
         let w = vu(g);
         for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Friche || e.titre.contains("blême")) {
             assert!(!e.texte.contains('<') && !e.causes.is_empty() == !e.titre.contains("vend du verre") | !e.causes.is_empty() && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
@@ -1007,9 +1010,9 @@ fn la_terre_se_souvient_du_don() {
         let mut n = T.map(|t| w.evts.iter().filter(|e| (e.genre == Genre::Friche || e.genre == Genre::Mort) && e.titre.contains(t)).count());
         n[9] = w.friches.len();
         n
-    })).collect();
+    });
     let mut s = [0; 10];
-    for f in fils { let v = f.join().unwrap(); for i in 0..10 { s[i] += v[i]; } }
+    for v in fils { for i in 0..10 { s[i] += v[i]; } }
     eprintln!("terres mortes, vues, couchées, tués, glaneurs, ventes, oublis, refermées, reverdies, encore là : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -1017,7 +1020,7 @@ fn la_terre_se_souvient_du_don() {
 /// Un seigneur cloue un drap à sa porte, et n'obéit plus à personne : sa maison signe, se bat, hérite, s'éteint, et prend parfois le trône.
 #[test]
 fn on_fonde_sa_maison_sans_joueur() {
-    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=30, |g| {
         let w = vu(g);
         let mut n = [0; 8];
         for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.titre.contains("fonde une maison") && e.texte.contains("Sa devise") && !e.texte.contains("sans titre")) {
@@ -1041,9 +1044,9 @@ fn on_fonde_sa_maison_sans_joueur() {
         assert!(v.iter().enumerate().all(|(i, b)| !v[..i].contains(b)), "graine {g} : deux fois le même blason");
         assert!(w.appels.is_empty(), "graine {g} : personne à appeler");
         n
-    })).collect();
+    });
     let mut s = [0; 8];
-    for f in fils { let v = f.join().unwrap(); for i in 0..8 { s[i] += v[i]; } }
+    for v in fils { for i in 0..8 { s[i] += v[i]; } }
     eprintln!("fondées, transmises, pactes, guerres, éteintes, agrandies, trônes, vivantes : {s:?}");
     assert!(s[..6].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -1055,7 +1058,7 @@ fn des_vies_attendent_quelqu_un() {
     let mut s = [0; 7];
     let mut mondes = 0;
     for a in [50, 120, 105, 90, 130] {
-        let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+        let fils = ensemble(1..=30, |g| {
             let mut n = [0; 7];
             let w = monde(g, a, 500);
             let pl = chronique::export::Plume::new(&w);
@@ -1066,8 +1069,8 @@ fn des_vies_attendent_quelqu_un() {
                 n[Destin::TOUS.iter().position(|&d| d == s.destin).unwrap()] += 1;
             }
             n
-        })).collect();
-        for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
+        });
+        for v in fils { for i in 0..7 { s[i] += v[i]; } }
         mondes += 30;
         if s.iter().all(|&n| n > 0) { break; }
     }
@@ -1078,7 +1081,7 @@ fn des_vies_attendent_quelqu_un() {
 /// On frappe aux portes, on nous ment, on se trompe de nom ; et parfois les enfants d'un pendu reprennent tout depuis le début.
 #[test]
 fn on_enquete_et_l_on_se_trompe() {
-    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=30, |g| {
         let w = vu(g);
         let mut n = [0; 7];
         for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.genre == Genre::Enquete) {
@@ -1092,9 +1095,9 @@ fn on_enquete_et_l_on_se_trompe() {
             n[6] += e.titre.contains(" ne croit pas ") as usize;
         }
         n
-    })).collect();
+    });
     let mut s = [0; 7];
-    for f in fils { let v = f.join().unwrap(); for i in 0..7 { s[i] += v[i]; } }
+    for v in fils { for i in 0..7 { s[i] += v[i]; } }
     eprintln!("ouvertes, portes, vaines, justes, fausses, procès, reprises, en 6000 ans : {s:?}");
     assert!(s.iter().all(|&n| n > 0) && s[3] > s[4] / 2, "il manque quelque chose : {s:?}");
 }
@@ -1102,7 +1105,7 @@ fn on_enquete_et_l_on_se_trompe() {
 /// Quelqu'un dresse une carte, une maison l'achète, une armée la suit : elle arrive avant tout le monde, ou se perd.
 #[test]
 fn des_armees_suivent_des_cartes() {
-    let fils: Vec<_> = (1..=30).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=30, |g| {
         let w = vu(g);
         let mut n = [0; 5];
         for (i, e) in w.evts.iter().enumerate() {
@@ -1120,9 +1123,9 @@ fn des_armees_suivent_des_cartes() {
         n[4] = w.vivants.iter().filter(|&&p| w.personnes[p].souvenirs.iter().any(|s| s.motif == "une carte fausse")).count();
         for &p in w.vivants.iter().take(20) { for l in 0..w.lieux.len() { let r = w.de_memoire(p, l); assert!(r == w.de_memoire(p, l) && r.maitre < w.maisons.len() && (l != w.personnes[p].lieu || w.erreur(l, &r) == 0)); } }
         n
-    })).collect();
+    });
     let mut s = [0; 5];
-    for f in fils { let v = f.join().unwrap(); for i in 0..5 { s[i] += v[i]; } }
+    for v in fils { for i in 0..5 { s[i] += v[i]; } }
     eprintln!("dressées, vendues, suivies, perdues, rancunes : {s:?}");
     assert!(s[..4].iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
@@ -1213,7 +1216,7 @@ fn les_villages_changent_d_usages() {
 #[test]
 fn le_pays_change() {
     use chronique::bulle::plan::{Case, Plan, Sol, COTE};
-    let fils: Vec<_> = (1..=16).map(|g| std::thread::spawn(move || {
+    let fils = ensemble(1..=16, |g| {
         let mut w = monde(g, 0, 500);
         let mut n = [0usize; 9];
         for k in 0..8 {
@@ -1239,8 +1242,8 @@ fn le_pays_change() {
         for e in w.evts.iter().filter(|e| e.genre == Genre::Pays) { for &c in &e.causes { assert!(w.evts[c].date <= e.date); } }
         eprintln!("graine {g} : {n:?}, hameaux devenus bourgs {}", w.lieux.iter().filter(|x| x.hameau.is_some() && x.visage.bourg.is_some()).count());
         n
-    })).collect();
-    let n = fils.into_iter().map(|f| f.join().unwrap()).fold([0; 9], |mut a, b| { for k in 0..9 { a[k] += b[k]; } a });
+    });
+    let n = fils.into_iter().fold([0; 9], |mut a, b| { for k in 0..9 { a[k] += b[k]; } a });
     eprintln!("champs gagnés, perdus, repris, bourgs, murs finis, ponts ; enceintes debout, dessinées, ponts dessinés : {n:?}");
     assert!(n[..6].iter().all(|&x| x > 0) && n[7] * 10 >= n[6] * 9, "{n:?}");
 }
@@ -1251,7 +1254,7 @@ fn les_meneurs_apprennent() {
     use Tactique::*;
     for t in Tactique::TOUTES { assert!(!t.bat(t) && Tactique::TOUTES.iter().any(|&o| o.bat(t)), "{t:?} ne craint personne"); }
     assert!(Ligne.bat(Charge) && Flanc.bat(Ligne) && Charge.bat(Flanc) && Feinte.bat(Charge) && Ligne.bat(Feinte));
-    let v: Vec<[usize; 5]> = (1..=12u64).map(|g| std::thread::spawn(move || {
+    let v: Vec<[usize; 5]> = ensemble(1..=12u64, |g| {
         let w = vu(g);
         let mut n = [0; 5];
         for (i, e) in w.evts.iter().enumerate() {
@@ -1267,7 +1270,7 @@ fn les_meneurs_apprennent() {
         }
         for (&p, &(_, e)) in &w.revers { assert!(e < w.evts.len() && p < w.personnes.len()); }
         n
-    })).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect();
+    });
     println!("batailles, leçons apprises, ordres qui décident, cris sur la route, replis : {v:?}");
     for k in 0..5 { assert!(v.iter().map(|n| n[k]).sum::<usize>() > 0, "colonne {k} : {v:?}"); }
 }
@@ -1275,7 +1278,7 @@ fn les_meneurs_apprennent() {
 /// Du minerai à la lame : on commande, on attend le fer, une armure sauve, une autre lâche, une lame se brise et se reforge.
 #[test]
 fn le_fer_compte() {
-    let v: Vec<[usize; 10]> = (1..=12u64).map(|g| std::thread::spawn(move || {
+    let v: Vec<[usize; 10]> = ensemble(1..=12u64, |g| {
         let w = vu(g);
         let n = |t: &str| w.evts.iter().filter(|e| matches!(e.genre, Genre::Forge | Genre::Relique) && e.titre.contains(t)).count();
         for e in w.evts.iter().filter(|e| e.genre == Genre::Forge) {
@@ -1286,7 +1289,7 @@ fn le_fer_compte() {
         let mort = w.evts.iter().filter(|e| e.genre == Genre::Mort && e.causes.iter().any(|&c| w.evts[c].genre == Genre::Forge || w.evts[c].titre.contains("se brise"))).count();
         for c in w.cottes.values() { assert!((0..=100).contains(&c.etat)); }
         [n("commande une armure"), n("livre une armure"), n("attend du fer"), n("reste au clou") + n("porte l'armure"), n("sans forgeron"), n("Pas de fer"), n(" tient"), n(" lâche"), n("se brise"), n("est reforgée")].into_iter().enumerate().map(|(i, x)| if i == 7 { x * 100 + mort } else { x }).collect::<Vec<_>>().try_into().unwrap()
-    })).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect();
+    });
     println!("commandées, livrées, en retard, client mort, forgeron mort, sans fer, sauvés, lâchées*100+morts, brisées, reforgées : {v:?}");
     for k in 0..10 { assert!(v.iter().map(|n| n[k]).sum::<usize>() > 0, "colonne {k} : {v:?}"); }
 }

@@ -136,16 +136,14 @@ impl Monde {
     /// La place libre la plus proche de `pres`, d'où l'on n'enferme personne. `vu` : le hameau tel qu'il est.
     pub(crate) fn emplacement(&mut self, l: Lid, e: Edifice, pres: (i32, i32), vu: &Plan) -> Option<(i32, i32, i32, i32)> {
         let (large, haut) = e.taille();
+        let marge = if e == Edifice::Champ { 1 } else { 2 };
         let mut v = vec![];
         if e == Edifice::Palissade { v.push((0, (0, 0, 0, 0))); } else {
-            for dx in -12..=12 { for dy in -12..=12 { for (l, h) in [(large, haut), (haut, large)] {
-                let z = Zone { x: pres.0 + dx - l / 2, y: pres.1 + dy - h / 2, l, h };
-                if vu.constructible(z, if e == Edifice::Champ { 1 } else { 2 }) { v.push((dx * dx + dy * dy, (z.x, z.y, l, h))); }
-            } } }
+            for dx in -12..=12 { for dy in -12..=12 { for (l, h) in [(large, haut), (haut, large)] { v.push((dx * dx + dy * dy, (pres.0 + dx - l / 2, pres.1 + dy - h / 2, l, h))); } } }
             v.sort_unstable();
         }
-        // On imagine tout fini : chaque porte doit encore mener au puits.
-        v.into_iter().step_by(6).take(8).map(|x| x.1).find(|&zone| {
+        // On imagine tout fini : chaque porte doit encore mener au puits. La première place convient presque toujours : on ne regarde les autres qu'au besoin.
+        v.into_iter().filter(|&(_, (x, y, l, h))| e == Edifice::Palissade || vu.constructible(Zone { x, y, l, h }, marge)).step_by(6).take(8).map(|x| x.1).find(|&zone| {
             self.lieux[l].hameau.as_mut().unwrap().chantiers.push(Bati { quoi: e, zone, reste: 1 });
             let bon = Plan::hameau(self, l, true).ouvert();
             self.lieux[l].hameau.as_mut().unwrap().chantiers.pop();

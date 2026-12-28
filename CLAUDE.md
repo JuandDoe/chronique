@@ -121,6 +121,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/serveur.rs` | le serveur local de la carte en direct ; `Jeu`, dans `main.rs`, lui répond |
 | `src/terminal.rs` | couleurs, cadres, graphiques et repli du texte dans le terminal. `Niveau` et `Signes` disent ce qu'il sait montrer : tout ornement a sa version pauvre ; rien que la bibliothèque standard |
 | `src/base.rs` | l'export SQLite |
+| `tests/commun/mod.rs` | `ensemble()` : une graine par fil, jamais plus de fils que de cœurs. Dans `tests/bulle.rs`, `monde()` ne joue un monde qu'une fois et le recopie |
 | `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Avec `verifier`, échoue si une façon de vivre sort de ses `BORNES` ou si un ordre n'est essayé par aucun robot |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 

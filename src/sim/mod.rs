@@ -96,8 +96,8 @@ pub(crate) struct Scene<'a> {
 impl Monde {
     /// Choisit une tournure qui n'a pas servi récemment, et la remplit.
     pub(crate) fn dire(&mut self, cle: &'static str, s: Scene) -> String {
-        let mut r: Vec<(String, String)> = vec![];
-        let mut met = |k: &str, v: String| r.push((format!("<{k}>"), v));
+        let mut r: Vec<(&str, String)> = vec![];
+        let mut met = |k, v| r.push((k, v));
         for (p, n, m, d, dm, il, il2, e) in [(s.a, "a", "A", "da", "dA", "il", "Il", "e"), (s.b, "b", "B", "db", "dB", "ilb", "Ilb", "eb")] {
             let Some(p) = p else { continue };
             met(n, tp(p));
@@ -122,7 +122,7 @@ impl Monde {
         }
         for (k, v) in s.mots { met(k, v.clone()); }
         let v = crate::textes::tournures(cle);
-        let connus = |t: &str| t.split('<').skip(1).all(|x| x.split_once('>').is_some_and(|(k, _)| r.iter().any(|(c, _)| c[1..c.len() - 1] == *k)));
+        let connus = |t: &str| t.split('<').skip(1).all(|x| x.split_once('>').is_some_and(|(k, _)| r.iter().any(|x| x.0 == k)));
         let ok: Vec<usize> = (0..v.len()).filter(|&i| connus(v[i])).collect();
         assert!(!ok.is_empty(), "aucune tournure pour {cle}");
         let dits = self.dits.entry(cle).or_default();
@@ -131,8 +131,15 @@ impl Monde {
         let i = *self.verbe.choix(if frais.is_empty() { &ok } else { &frais });
         dits.push(i);
         if dits.len() > 24 { dits.remove(0); }
-        let mut t = v[i].to_string();
-        for (k, x) in &r { t = t.replace(k, x); }
+        // Chaque morceau commence par un repère : on le remplace, on garde la suite.
+        let mut morceaux = v[i].split('<');
+        let mut t = morceaux.next().unwrap_or_default().to_string();
+        for m in morceaux {
+            let (k, suite) = m.split_once('>').unwrap();
+            let mot = &r.iter().find(|x| x.0 == k).unwrap().1;
+            t.push_str(mot);
+            t.push_str(suite);
+        }
         t
     }
 

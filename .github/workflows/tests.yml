@@ -1,29 +1,45 @@
 name: tests
 
-on: push
+# Les branches, pas les tags : un tag désigne une fusion que « main » vient déjà d'essayer.
+on:
+  push:
+    branches: ['**']
 
 permissions:
   contents: read
+
+# Un envoi plus récent sur la même branche rend l'essai d'avant inutile.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_INCREMENTAL: 0 # Tout se compile une seule fois : rien à garder pour la suivante.
 
 jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - nom: avec SQLite
-            options: ""
-          - nom: sans SQLite
-            options: --no-default-features
-    name: ${{ matrix.nom }}
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo test --release --locked ${{ matrix.options }}
+      - run: cargo test --release --locked
       # Un lien cassé dans le wiki fait échouer la vérification.
-      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items ${{ matrix.options }}
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items
+
+  # SQLite ne change que l'export et le programme : la bulle, longue à essayer, est la même qu'au-dessus.
+  sans-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked --no-default-features
+      - run: cargo test --release --locked --no-default-features --lib --test invariants
+      - run: cargo test --release --locked --no-default-features --doc
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items --no-default-features
+      # Des robots jouent des centaines de parties : trop sûr, trop mortel, ou un ordre que personne n'essaie, et c'est refusé.
+      - run: cargo run --release --locked --no-default-features --example equilibre -- verifier
 
   clippy:
     runs-on: ubuntu-latest
@@ -33,15 +49,6 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo clippy --all-targets --locked --no-default-features -- -D warnings
-
-  equilibre:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      # Des robots jouent des centaines de parties : trop sûr, trop mortel, ou un ordre que personne n'essaie, et c'est refusé.
-      - run: cargo run --release --locked --no-default-features --example equilibre -- verifier
 
   jeu:
     runs-on: ubuntu-latest
@@ -54,6 +61,21 @@ jobs:
       # Le moteur graphique et les manettes demandent ces bibliothèques pour se lier.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libxkbcommon-dev
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: echo "COMPILATEUR=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_ENV"
+      # Bevy ne change qu'avec Cargo.lock : on le garde tout compilé. Ce que garde « main » sert à toutes les branches.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            jeu/target
+          key: jeu-${{ env.COMPILATEUR }}-${{ hashFiles('jeu/Cargo.lock', 'jeu/Cargo.toml') }}
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --release --locked
       - run: cargo build --release --locked
+      # On ne garde que Bevy : notre code change à chaque fois.
+      - run: |
+          cargo clean --release -p jeu -p chronique
+          cargo clean -p jeu -p chronique
+          rm -rf target/*/incremental
+          du -sh target

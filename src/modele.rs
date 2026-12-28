@@ -549,6 +549,7 @@ pub enum Matiere { Armes, Main(Savoir) }
 impl Matiere { pub fn nom(self) -> &'static str { match self { Matiere::Armes => "armes", Matiere::Main(s) => s.nom() } } }
 
 /// Quelqu'un qui apprend de quelqu'un, jusqu'à en savoir autant, claquer la porte (`fache`), ou l'enterrer.
+#[derive(Clone)]
 pub struct Ecole { pub maitre: Pid, pub eleve: Pid, pub quoi: Matiere, pub depuis: Date, pub evt: Eid, pub fin: Option<Date>, pub fache: bool }
 
 /// L'état d'un bras ou d'une jambe : là, perdu, ou remplacé par du bois ou du fer.
@@ -578,6 +579,7 @@ impl Savoir {
 }
 
 /// Quelqu'un, vivant ou mort. On n'efface personne : la chronique en a encore besoin.
+#[derive(Clone)]
 pub struct Personne {
     pub prenom: String,
     pub famille: Fid,
@@ -641,6 +643,7 @@ pub struct Personne {
 }
 
 /// Les gens du commun qui portent le même nom.
+#[derive(Clone)]
 pub struct Famille {
     pub nom: String,
     pub gens: Vec<Pid>,
@@ -655,6 +658,7 @@ pub struct Blason { pub champ: u8, pub meuble: u8, pub or: bool }
 pub struct Appel { pub guerre: usize, pub evt: Eid, pub par: Mid, pub allie: Mid, pub quand: Date }
 
 /// Une maison noble : son chef, son or, sa devise.
+#[derive(Clone)]
 pub struct Maison {
     pub famille: Fid,
     pub siege: Lid,
@@ -696,6 +700,7 @@ pub struct Visage {
 pub struct Murs { pub evt: Eid, pub pans: i32 }
 
 /// Un village ou un hameau.
+#[derive(Clone)]
 pub struct Lieu {
     pub visage: Visage,
     pub nom: String,
@@ -936,6 +941,7 @@ pub enum Role {
 }
 
 /// Dans les textes, `{p:3}` désigne une personne, `{l:2}` un lieu, `{m:1}` une maison.
+#[derive(Clone)]
 pub struct Evenement {
     pub date: Date,
     pub genre: Genre,
@@ -949,6 +955,7 @@ pub struct Evenement {
 }
 
 /// Une alliance entre deux maisons.
+#[derive(Clone)]
 pub struct Pacte {
     pub a: Mid,
     pub b: Mid,
@@ -975,6 +982,7 @@ pub enum Enjeu {
 }
 
 /// Une guerre, ses deux camps et ses batailles.
+#[derive(Clone)]
 pub struct Guerre {
     pub nom: String,
     pub attaque: Vec<Mid>,
@@ -1000,6 +1008,7 @@ pub enum Bourse {
 }
 
 /// Ce qui suffit à refaire un monde à l'identique.
+#[derive(Clone)]
 pub struct Config {
     pub graine: u64,
     pub annees: i32,
@@ -1010,6 +1019,7 @@ pub struct Config {
 pub const AN_DEBUT: i32 = 300;
 
 /// Tout ce qui existe. Les règles sont dans [`sim`](crate::sim) et [`bulle`](crate::bulle).
+#[derive(Clone)]
 pub struct Monde {
     pub cfg: Config,
     pub alea: Alea,
