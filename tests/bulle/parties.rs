@@ -134,7 +134,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 /// Si c'est voulu, augmenter `REGLES` dans `partie.rs`, recopier les valeurs, et prévenir le joueur.
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
-    const TEMOIN: (u32, u64) = (23, 12611124197054287644);
+    const TEMOIN: (u32, u64) = (24, 6723731312387735809);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -212,7 +212,7 @@ fn on_voit_le_monde_sans_soi() {
 /// On lit sur les visages, mais pas dans les têtes : la raison ne s'affiche que si l'on y était, ou si l'on s'est parlé. De retour, on voit ce qu'on a laissé.
 #[test]
 fn on_sait_pourquoi() {
-    let fils = ensemble(1..=16, |g| {
+    let fils = ensemble(1..=40, |g| {
         let w = monde(g, 30);
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);

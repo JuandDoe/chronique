@@ -12,7 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 23;
+pub const REGLES: u32 = 24;
 const ENTETE: &str = "chronique partie";
 pub const EXTENSION: &str = "partie";
 
@@ -23,9 +23,14 @@ pub struct Depart { pub graine: u64, pub annees: i32, pub lieu: Lid,
     pub qui: Option<Pid> }
 
 impl Depart {
+    /// Le mois où l'on arrive, compté depuis janvier.
+    pub const MOIS: i32 = 3;
+    /// Le pays à sa création, avant que rien n'arrive.
+    fn naissance(graine: u64) -> Monde { crate::sim::creer(Config { graine, annees: 200, population: 500 }) }
     pub fn monde(graine: u64, annees: i32) -> Monde {
-        let mut w = crate::sim::creer(Config { graine, annees: 200, population: 500 });
-        w.avancer(annees * 12);
+        let mut w = Self::naissance(graine);
+        // On arrive au printemps : les routes sont sèches, et les gens dehors.
+        w.avancer(annees * 12 + Self::MOIS);
         w
     }
     fn bulle(&self) -> Result<Bulle, String> {
@@ -130,9 +135,9 @@ fn lire_ligne(t: &str) -> Option<Ligne> {
 pub fn relire(chemin: &Path, avance: &mut dyn FnMut(u64)) -> Result<(Bulle, Observatoire), String> {
     let t = lire(chemin)?;
     let (depart, _) = entete(&t)?;
-    let mut w = Depart::monde(depart.graine, 0);
+    let mut w = Depart::naissance(depart.graine);
     let mut o = Observatoire::new(&w);
-    o.avancer(&mut w, depart.annees * 12);
+    o.avancer(&mut w, depart.annees * 12 + Depart::MOIS);
     let mut date = w.date;
     let (_, b, _) = rejouer_en_regardant(&t, avance, &mut |w| if w.date != date { date = w.date; o.regarder(w); })?;
     o.regarder(&b.w);

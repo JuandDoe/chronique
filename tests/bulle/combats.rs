@@ -78,6 +78,8 @@ fn on_boite_on_rampe_on_guerit() {
         if t % 100 == 0 { querelleur(&mut b, &mut cible); }
         for k in &b.w.captifs { captifs.insert(k.qui, t); }
         let (avant, quand, scene): (Vec<Corps>, _, _) = (b.corps.clone(), b.tic, b.scene);
+        // Sans jambes, un cheval les porte encore.
+        let en_selle: Vec<Pid> = avant.iter().map(|c| c.qui).filter(|&q| b.a_cheval(q)).collect();
         b.tic();
         // Pendant qu'on nous emmène ou qu'on nous veille, des heures passent d'un coup.
         if b.tic != quand + 1 || b.scene != scene || b.captif.is_some() { continue; }
@@ -92,7 +94,7 @@ fn on_boite_on_rampe_on_guerit() {
             // Sur le dos d'un autre, on va où il va.
             if b.porteur(c.qui).is_some() || c.sante.sonne != 0 && pas > 0.0 && b.corps.iter().any(|x| (x.x, x.y) == (d.x, d.y) && x.qui != c.qui) { continue; }
             if sonne { assert!(pas == 0.0, "{} marche sans connaissance", b.w.nom(c.qui)); }
-            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0, "graine {g}, tic {t} : {} va de {:?} à {:?} (pas {pas}), {:?} puis {:?}, {:?}", b.w.nom(c.qui), (c.x, c.y), (d.x, d.y), c.sante, d.sante, d.fait); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0); rampe |= pas > 0.0; } _ => {} }
+            match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0, "graine {g}, tic {t} : {} va de {:?} à {:?} (pas {pas}), {:?} puis {:?}, {:?}", b.w.nom(c.qui), (c.x, c.y), (d.x, d.y), c.sante, d.sante, d.fait); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0 || en_selle.contains(&c.qui), "graine {g}, tic {t} : {} rampe de {pas}", b.w.nom(c.qui)); rampe |= pas > 0.0 && pas <= 5.0; } _ => {} }
             releve |= sonne && d.sante.sonne == 0;
             panse |= c.sante.saigne > 1 && d.sante.saigne == 0;
             for m in MEMBRES { assert!(d.sante.vie(m) <= m.plein() && d.sante.vie(m) >= -m.plein()); }

@@ -41,7 +41,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/pouvoir.rs` | récoltes, impôts, révoltes, pactes, guerres |
 | `src/sim/haut_siege.rs` | charges, arbitrages, otages |
 | `src/sim/magie.rs` | le don et son prix |
-| `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées, déplacements, paroles |
+| `src/bulle/mod.rs` | un lieu vu de près, en temps réel : journées (`emploi()`, `corvee()`, `jour_de_marche()`), déplacements, paroles |
 | `src/sim/pays.rs` | ce qui change pour de bon (`Visage`, `Travaux`) : champs défrichés, ronces, bourgs, murs (`emmure()`), ponts, bois restants (`bois()`). `Plan::agrandir()` ajoute à la fin, dans l'ordre des années : rien de ce qui était là ne bouge |
 | `src/bulle/sauvage.rs`, `src/sim/sauvage.rs`, `jeu/src/lointain.rs` | hors des routes : le pays découpé en carrés (`Pan`, `nature()`, `merveille()`, calculés sans tirage), les endroits qu'on y trouve (`Trouvaille`), ceux qui s'y perdent (`Perdu`). Dans la bulle, `Bulle.hors` dit où l'on est ; `route` reste remplie avec les deux villages les plus proches, et `en_chemin()` dit si l'on est vraiment sur une route |
 | `src/bulle/destins.rs`, `src/sim/destins.rs` | reprendre la vie d'un habitant (`Destin`, `Sort`, `vie_libre()`), au départ (`Depart.qui`) ou à la mort (`Ordre::Incarner`) ; la page Destins |
@@ -111,6 +111,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/interieur.rs` | qui est dedans et ce qu'on en voit, les portes fermées, les coffres, les dormeurs, l'évasion |
 | `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
 | `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `manette.rs` (la manette : elle appuie sur les touches du clavier, sans règle à elle), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto), `accueil.rs` (l'écran de départ, les réglages, le repli sur le rendu simple). Ce qui se prépare au début va dans `Lever`, pas dans `Startup` : la partie n'est pas encore là |
+| `jeu/src/basse_cour.rs`, `jeu/src/pixel/cour.rs` | ce qui entoure les maisons, dans les deux rendus : potagers, bois, linge, bancs, poules et cochons, étals du marché. Du décor : rien n'y barre le passage, un test le vérifie |
 | `jeu/CHARTE_GRAPHIQUE.md` | le style du rendu pixel : palette, proportions, lumière, interdits, marche à suivre |
 | `jeu/src/pixel/` | le rendu pixel, celui par défaut : `mod.rs` (lumière, caméra, fumées), `decor.rs` (le lieu en volume), `gens.rs` (gens et bêtes), `effets.rs` (flèches, sang, feux, peste), `passages.rs` (bateau, attelage, siège, foire, draps, mine, verre), `glaise.rs` (la pâte à modeler), `matiere.wesl` (vent, eau, neige), `ecran.wesl` (contours, reflets, palette). Il double les silhouettes du rendu simple, qui reste la référence |
 | `src/textes.rs`, `src/noms.rs` | les tournures, les noms |

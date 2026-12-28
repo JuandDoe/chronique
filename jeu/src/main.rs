@@ -3,6 +3,7 @@
 mod accueil;
 mod animaux;
 mod bannieres;
+mod basse_cour;
 mod betes;
 mod carte;
 mod ciel;
@@ -61,7 +62,7 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --rendu R    pixel (défaut) ou simple : le même jeu, en volume et en gros pixels, ou à plat, pour toutes les machines
   --photo F    prend une image après trois secondes (ou --apres N), puis quitte
   --heure N    laisse passer les heures avant de commencer
-  --mois N     avec --photo, le mois de l'image (défaut : 1, janvier)";
+  --mois N     avec --photo, le mois de l'image (défaut : 4, avril)";
 
 #[derive(Default)]
 struct Options { destin: Option<String>, qui: Option<String>,
@@ -125,6 +126,7 @@ struct Formes {
     habits: HashMap<u32, Handle<ColorMaterial>>,
     police: Handle<Font>,
     halo: Handle<Image>,
+    rond: Handle<Image>,
     maisons: Vec<Color>,
 }
 
@@ -206,7 +208,8 @@ fn main() {
         .add_systems(FixedUpdate, (avancer, betes::suivre, animaux::suivre).chain().run_if(resource_exists::<Partie>))
         .add_systems(Update, (manette::lire, ecrans::tenir, (choisir, souris, clavier).chain(), bannieres::teindre, (carte::ouvrir, planter, peupler).chain(), (betes::lacher, betes::courir, animaux::amener, animaux::trotter, mer::voguer, guilde::arreter, murs::dresser, (tir::voler, verre::briller,
             fanions::planter, enquete::poser, enquete::vaciller, lointain::semer, ombres::venir, ombres::attendre),
-            ciel::tomber, ciel::voiler).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain().run_if(resource_exists::<Partie>))
+            ciel::tomber, ciel::voiler, 
+            basse_cour::elever, basse_cour::picorer, basse_cour::marcher).chain(), (poids::peser, dessiner).chain(), (decouvrir, marquer, feu::consumer, feu::flamber).chain(), mener, frapper, eteindre, (camera, manette::montrer).chain(), eclairer, ecrire, jauger, photographier).chain().run_if(resource_exists::<Partie>))
         .add_systems(Last, tenir_a_jour.run_if(resource_exists::<Partie>));
     if demarre { jeu.insert_resource(accueil::Accueil::new(&o, pixel)).add_systems(Startup, accueil::preparer).add_systems(Update, (accueil::tenir, accueil::glisser).run_if(resource_exists::<accueil::Accueil>)); }
     if pixel { jeu.add_plugins(pixel::Pixel).insert_resource(accueil::Veille::de(&o)).add_systems(Lever, accueil::essayer).add_systems(Last, accueil::veiller.run_if(resource_exists::<Partie>)); }
@@ -258,7 +261,7 @@ fn preparer(mut c: Commands, partie: Res<Partie>, mut mailles: ResMut<Assets<Mes
         corps: mailles.add(Ellipse::new(0.40 * METRE, 0.25 * METRE)), tete: mailles.add(Circle::new(0.17 * METRE)), ombre: mailles.add(Ellipse::new(0.42 * METRE, 0.32 * METRE)),
         jambes: mailles.add(Capsule2d::new(0.17 * METRE, 0.55 * METRE)), lame: mailles.add(Rectangle::new(1.0, 1.0)),
         acier: teintes.add(Color::srgb(0.78, 0.79, 0.80)), dorure: teintes.add(Color::srgb(0.95, 0.76, 0.28)), bois: teintes.add(Color::srgb(0.36, 0.22, 0.12)), rouge: teintes.add(Color::srgba(0.85, 0.10, 0.08, 0.65)), sang: teintes.add(Color::srgba(0.35, 0.04, 0.03, 0.75)),
-        noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), maisons,
+        noir: teintes.add(Color::srgba(0.0, 0.0, 0.0, 0.30)), peaux, habits: HashMap::new(), police, halo: images.add(peinture::halo()), rond: images.add(basse_cour::rond()), maisons,
     });
 }
 
@@ -285,6 +288,8 @@ fn planter(
     let b = &p.b;
     c.spawn((Decor, Sprite { image: images.add(peinture::peindre(&b.plan, b.terrain(), neige, b.desert())), custom_size: Some(Vec2::splat(COTE as f32 * METRE)), ..default() }, Transform::from_xyz(0.0, 0.0, 0.0)));
     if b.foire_ouverte() { foire::dresser(&mut c, b); }
+    if !b.desert() && b.route.is_none() { basse_cour::poser(&mut c, b, &f, neige); }
+    for (n, e) in basse_cour::etals(b) { foire::etaler(&mut c, n, e, |e| { e.insert((basse_cour::Marche, Visibility::Hidden)); }); }
     bannieres::pendre(&mut c, b);
     dresser_les_toits(&mut c, b, &f, &mut images, neige);
     planter_les_poteaux(&mut c, b, &f);

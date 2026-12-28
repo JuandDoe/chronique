@@ -824,3 +824,31 @@ fn on_change_le_pays() {
     eprintln!("bois abattus, ronces arrachées, murs, ponts, changements en vingt-cinq ans : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
+
+/// Un village a l'air habité : en plein jour il y a du monde dehors, du marché certains matins, et l'on se tient près des autres.
+#[test]
+fn le_village_vit_dehors() {
+    let fils = ensemble(1..=8, |g| {
+        let w = Depart::monde(g, 40);
+        let l = peuple(&w);
+        let mut b = Bulle::new(w, l);
+        let (mut n, mut vus) = ([0; 2], std::collections::BTreeSet::new());
+        for _ in 0..JOUR * 6 {
+            b.tic();
+            if b.lieu != l || b.route.is_some() || b.captif.is_some() { break; }
+            let h = b.heure().0;
+            if !b.tic.is_multiple_of(JOUR / 48) || !(8..17).contains(&h) { continue; }
+            let dehors: Vec<Pid> = b.corps.iter().filter(|c| c.dedans.is_none() && c.qui != b.moi).map(|c| c.qui).collect();
+            n = [n[0] + dehors.len(), n[1] + 1];
+            for q in dehors {
+                let f = b.fiche(q);
+                for (k, mot) in ["Fait le marché", "Tire de l'eau", "Fend du bois", "Joue"].iter().enumerate() { if f.iter().any(|x| x == mot) { vus.insert(k); assert!(k != 0 || b.jour_de_marche(), "graine {g} : un marché sans jour de marché"); } }
+            }
+        }
+        (n, vus)
+    });
+    let (mut n, mut vus) = ([0; 2], std::collections::BTreeSet::new());
+    for (m, v) in fils { n = [n[0] + m[0], n[1] + m[1]]; vus.extend(v); }
+    assert!(n[0] > 12 * n[1], "gens dehors, en {} relevés : {}", n[1], n[0]);
+    assert_eq!(vus.len(), 4, "marché, puits, bois, jeux : {vus:?}");
+}

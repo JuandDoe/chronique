@@ -124,7 +124,7 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     // Une image de démonstration ne laisse pas de partie derrière elle.
     if o.photo.is_some() && o.reprendre.is_none() {
         let mut w = Depart::monde(o.graine.unwrap_or(1), o.annees.unwrap_or(50));
-        w.avancer(o.mois.unwrap_or(1).saturating_sub(1) as i32);
+        if let Some(m) = o.mois { w.avancer((m as i32 - 1 - Depart::MOIS).rem_euclid(12)); }
         let mut b = match vie_de(&w, o)? { Some(q) => Bulle::dans_la_peau(w, q), None => { let l = lieu_de(&w, &o.lieu)?; Bulle::new(w, l) } };
         patienter(&mut b);
         return Ok((b, coffre(None)));
