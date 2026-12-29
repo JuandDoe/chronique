@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn ils_flottent() {
         let (mut droits, mut biais, mut ponts) = (0, 0, 0);
-        for graine in 1..=4 {
+        for graine in 1..=12 {
             let w = Depart::monde(graine, 40);
             for l in 0..w.lieux.len() {
                 let plan = Plan::new(&w, l);
