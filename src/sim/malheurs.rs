@@ -34,6 +34,18 @@ impl Monde {
         (self.cfg.population as i64 * peuple / plein.max(1)) as i32
     }
 
+    /// Combien d'enfants la terre d'ici peut encore porter, sur cent. Un hameau suit son nombre de lits. Le pays est à tous : ce que les hameaux nourrissent, les villages ne l'ont plus.
+    pub(super) fn place_au_monde(&self, l: Lid) -> i32 {
+        let (x, gens) = (&self.lieux[l], self.par_lieu[l].len().max(1) as i64);
+        let pays = self.cfg.population as i64 * 110 / self.vivants.len().max(1) as i64;
+        // Un quart de trop, et chaque berceau pèse double.
+        let pays = if pays < 90 { pays * pays / 90 } else { pays }.clamp(35, 115);
+        if let Some(h) = &x.hameau { return (h.lits() as i64 * pays / gens).clamp(25, 120) as i32; }
+        let plein = (0..self.lieux.len()).filter(|&v| self.lieux[v].hameau.is_none()).map(|v| self.plafond(v)).sum::<i64>().max(1);
+        let porte = self.cfg.population as i64 * x.peuple.min(self.plafond(l)) * pays / plein;
+        (porte * 68 / 100 / gens * if x.grenier * 4 > x.peuple { 100 } else { 85 } / 100).clamp(25, 150) as i32
+    }
+
     /// Le deuil le plus proche des deux dernières années : un conjoint ou un enfant.
     fn deuil_de(&self, p: Pid) -> Option<(Eid, Pid)> {
         let q = &self.personnes[p];
@@ -142,7 +154,7 @@ mod essais {
     #[test]
     fn on_fuit_la_faim_vers_un_village_qui_mange() {
         let (mut w, _, l, e) = village_affame();
-        for _ in 0..60 { w.fuir_la_faim(); }
+        for _ in 0..60 { w.date += 1; w.evts[e].date = w.date; w.fuir_la_faim(); }
         let partis: Vec<&Evenement> = w.evts.iter().filter(|x| x.titre.ends_with("fuit la faim") && x.causes == [e]).collect();
         assert!(!partis.is_empty(), "personne n'est parti");
         for x in partis { assert!(x.lieu != l && w.personnes[x.acteurs[0].1].lieu == x.lieu); }

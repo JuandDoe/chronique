@@ -15,7 +15,7 @@ const GESTES: [&str; 11] = [" part chercher fortune ", " rachète un champ à ",
 impl Monde {
     pub(super) fn vie_des_buts(&mut self) {
         for p in self.vivants.clone() {
-            if (p as i32 + self.date) % 12 != 9 || !self.disponible(p) || !self.adulte(p) || self.joue(p) || self.age(p) > 68 || !self.alea.pct(ELAN) { continue; }
+            if (p as i32 + self.date) % 12 != 9 || !self.disponible(p) || !self.adulte(p) || self.joue(p) || self.age(p) > 68 || !self.a_le_temps(p) || !self.alea.pct(ELAN) { continue; }
             let roture = self.personnes[p].maison.is_none();
             let fait = match self.personnes[p].but {
                 But::Richesse if roture => self.racheter_un_champ(p) || self.chercher_fortune(p) || self.se_louer(p),
@@ -58,6 +58,7 @@ impl Monde {
         self.personnes[p].terres += 1;
         let causes: Vec<Eid> = self.ce_qui_pousse(q).into_iter().collect();
         let e = self.faire(Genre::Affront, "but_champ", p, Some(q), l, 9, format!("{} rachète un champ à {}", tp(p), tp(q)), &causes);
+        self.attester(l, Disputable::Champ, p, Some(q), e);
         self.retenir(q, p, -24, e, "un champ vendu trop bas".into());
         true
     }

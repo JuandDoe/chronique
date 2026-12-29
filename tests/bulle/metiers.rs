@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn on_travaille_on_mange_on_s_equipe() {
-    // Des jours de printemps où personne ne vient nous vider les poches.
+    // Des jours de printemps où personne ne vient nous vider les poches. Qu'on vienne nous parler n'empêche pas de travailler.
     let (mut b, avant, gagne, total, vus, tombe) = (10..120).find_map(|g| {
         let mut w = monde(g, 50);
         w.avancer(4);
@@ -15,11 +15,10 @@ fn on_travaille_on_mange_on_s_equipe() {
         for _ in 0..5000 { b.tic(); }
         let (moi, total) = (b.moi, b.w.or_total());
         let gagne = b.w.personnes[moi].or();
-        let derange = b.journal.iter().any(|j| j.1.ends_with("vient vers toi.") || j.1.contains("s'en prend à"));
         // Un jour sans manger se sent, deux affaiblissent, quatre font tomber sans tuer.
         let (mut vus, mut tombe) = ([false; 3], false);
         for _ in 0..JOUR * 4 { b.tic(); if b.faim(moi) < 3 { vus[b.faim(moi) as usize] = true; } tombe |= b.a_terre(moi); }
-        (!derange && !b.journal.iter().any(|j| j.1.contains("rigand") || j.1.contains("te met à terre") || j.1.contains("neige") || j.1.contains("plus de quoi te payer"))).then_some((b, avant, gagne, total, vus, tombe))
+        (!b.journal.iter().any(|j| j.1.contains("rigand") || j.1.contains("te met à terre") || j.1.contains("neige") || j.1.contains("plus de quoi te payer"))).then_some((b, avant, gagne, total, vus, tombe))
     }).expect("des journées calmes");
     let moi = b.moi;
     assert!(gagne > avant, "dix heures de travail n'ont rien rapporté : {:?}", b.journal);

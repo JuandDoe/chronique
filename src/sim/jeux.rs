@@ -119,6 +119,7 @@ impl Monde {
         let e = self.evt(Genre::Jeu, l, 16, format!("{} joue son champ et le perd", tp(d)), t, &[(Role::Acteur, d), (Role::Acteur, g)], &[cause]);
         self.personnes[d].terres -= 1;
         self.personnes[g].terres += 1;
+        self.attester(l, Disputable::Champ, g, Some(d), e);
         self.retenir(d, g, -34, e, "un champ perdu aux dés".into());
         for q in self.parente(d).into_iter().filter(|&q| self.adulte(q) && self.proche(q, d) == 3).collect::<Vec<_>>() { self.retenir(q, d, -24, e, "notre champ, sur une table de taverne".into()); }
     }

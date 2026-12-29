@@ -4,9 +4,7 @@
 
 use super::{rescapes::Peril, *};
 
-const CHAMP: i64 = 30;
 const JAMBE_DE_BOIS: i64 = 14;
-const LAME: i64 = 25;
 
 impl Monde {
     /// Ce que p vaut dans un combat. Un membre perdu compte, du bois ou du fer un peu moins, et les années aussi.
@@ -221,10 +219,10 @@ impl Monde {
     }
 
     fn vendre_une_epee(&mut self, p: Pid, l: Lid) {
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or() >= LAME && self.personnes[q].traits.courage > 50).collect();
+        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].or() >= 12 && self.personnes[q].traits.courage > 50).collect();
         let Some(q) = self.tirer(&v) else { return };
+        if self.lieux[l].matiere.reserves[Denree::Fer as usize] < 2 * matiere::BALLOT || self.marchander(l, Bien::Lame, q, Bourse::Personne(p)).is_none() { return; }
         if !self.puiser(l, Denree::Fer, 2 * matiere::BALLOT) { return; }
-        self.payer(Bourse::Personne(q), Bourse::Personne(p), LAME);
         let a = &mut self.personnes[q].traits.armes;
         *a = (*a + 5).min(100);
         self.pratiquer(p, Savoir::Forge, 340);
@@ -249,14 +247,15 @@ impl Monde {
         for p in self.vivants.clone() {
             self.des_de("acheter_des_champs", p);
             let q = &self.personnes[p];
-            if q.maison.is_some() || q.or() < CHAMP + 10 || q.terres >= 4 || q.metier == Metier::Chevalier || !self.disponible(p) || !self.alea.pct(if self.a_jure(p, Envie::Champs) { 80 } else { 35 }) { continue; }
+            if q.maison.is_some() || q.or() < 14 || q.terres >= 4 || q.metier == Metier::Chevalier || !self.disponible(p) || !self.alea.pct(if self.a_jure(p, Envie::Champs) { 80 } else { 35 }) { continue; }
             let (l, premier) = (q.lieu, q.terres == 0);
             if self.lieux[l].hameau.is_some() { continue; }
-            self.payer(Bourse::Personne(p), Bourse::Lieu(l), CHAMP);
+            if self.marchander(l, Bien::Champ, p, Bourse::Lieu(l)).is_none() { continue; }
             self.personnes[p].terres += 1;
             if !premier { continue; }
             let t = self.dire("terre_achetee", Scene { a: Some(p), l: Some(l), ..Default::default() });
-            self.evt(Genre::Fondation, l, 10, format!("{} achète un champ", tp(p)), t, &[(Role::Acteur, p)], &[]);
+            let e = self.evt(Genre::Fondation, l, 10, format!("{} achète un champ", tp(p)), t, &[(Role::Acteur, p)], &[]);
+            self.attester(l, Disputable::Champ, p, None, e);
         }
     }
     fn moissonner_ses_champs(&mut self) {

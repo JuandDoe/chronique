@@ -158,8 +158,9 @@ impl Monde {
             if !self.vivant(p) || !self.adulte(p) || self.joue(p) || self.captif(p).is_some() { continue; }
             if (p as i32 + self.date) % 12 == 0 { self.personnes[p].but = self.choisir_but(p); }
             let n = if self.personnes[p].maison.is_some() { 7 } else { 2 };
-            if self.date - self.personnes[p].derniere_action < 18 || !self.alea.pct(n) { continue; }
-            if self.agir(p) { self.personnes[p].derniere_action = self.date; }
+            if !self.a_le_temps(p) || !self.alea.pct(n) { continue; }
+            // Se venger, comploter, calomnier : cela prend des mois, et l'on ne fait rien d'autre.
+            if self.agir(p) { self.personnes[p].derniere_action = self.date; self.prendre(p, temps::INTRIGUE); }
         }
     }
 
@@ -195,7 +196,7 @@ impl Monde {
         let (mp, mc) = (self.personnes[p].maison, self.personnes[c].maison);
         // Un chef a une armée pour cela : il attend le conseil de mars.
         if let (Some(a), Some(b)) = (mp, mc) {
-            if a != b && self.decideur(a) == Some(p) && self.maisons[a].lasse_jusqua <= self.date && self.alea.pct(60) { return false; }
+            if a != b && self.decideur(a) == Some(p) && self.alea.pct(60) { return false; }
         }
         let motif = self.motif_de(p, s);
         let causes = vec![s.evt];

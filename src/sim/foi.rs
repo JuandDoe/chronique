@@ -148,6 +148,7 @@ impl Monde {
         let t = self.dire(cle, Scene { a: Some(p), b: Some(s.qui), l: Some(s.lieu), ..Default::default() });
         let causes: Vec<Eid> = [s.evt].into_iter().chain(cause).collect();
         let e = self.evt(Genre::Foi, l, 11 + self.rang(p) * 4, format!("{} part prier {}", tp(p), al(s.lieu)), t, &[(Role::Acteur, p), (Role::Evoque, s.qui)], &causes);
+        self.prendre(p, 60);
         self.pelerins.push(Pelerin { qui: p, de: l, vers: s.lieu, retour: self.date + 2, voeu, evt: e });
         self.placer(p, s.lieu);
     }
@@ -210,7 +211,6 @@ impl Monde {
     // ---------- Les prêches ----------
 
     fn precher(&mut self) {
-        self.naitre_un_preche();
         for k in 0..self.heresies.len() {
             self.des_sur("precher_2", self.heresies[k].evt);
             let mut gens = std::mem::take(&mut self.heresies[k].gens);
@@ -255,14 +255,10 @@ impl Monde {
         if let Some(m) = maison { self.lier_maison(e, m); }
     }
 
-    /// Après un malheur, quelqu'un explique pourquoi.
-    fn naitre_un_preche(&mut self) {
-        if self.heresies.len() >= 2 || !self.alea.sur10k(self.au_temps(Air::Foi, 420, 80)) { return; }
-        let lieux: Vec<(Lid, Eid)> = (0..self.lieux.len()).filter(|&l| self.lieux[l].hameau.is_none()).filter_map(|l| self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 24).map(|e| (l, e))).collect();
-        if lieux.is_empty() { return; }
-        let (l, malheur) = *self.alea.choix(&lieux);
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none() && self.heresie_de(p).is_none() && (self.personnes[p].metier == Metier::Pretre || self.personnes[p].traits.piete > 58) && self.personnes[p].traits.courage > 45).collect();
-        let Some(p) = self.tirer(&v) else { return };
+    /// Après un malheur, quelqu'un a trouvé le coupable. p trouve aussi ce qu'il faut croire.
+    pub(super) fn naitre_un_preche(&mut self, l: Lid, malheur: Eid, p: Pid) {
+        let q = &self.personnes[p];
+        if self.heresies.len() >= 2 || !self.disponible(p) || q.maison.is_some() || self.heresie_de(p).is_some() || q.metier != Metier::Pretre && q.traits.piete <= 55 || q.traits.courage <= 45 { return; }
         let t = self.personnes[p].traits;
         let mage = self.personnes[p].don != Don::Aucun || self.parente(p).iter().any(|&x| self.personnes[x].don != Don::Aucun);
         let credo = if mage { Credo::Don } else if t.compassion < 48 { Credo::Flammes } else { Credo::Pauvrete };

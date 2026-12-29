@@ -243,7 +243,7 @@ Le toit se lève sur la pièce où tu entres. À la taverne, on s'attable, on bo
 
 ## Le commerce
 
-Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et fourrures. Chaque ballot est venu de quelque part par la route : le prix dépend de ce qui reste dans les greniers et les remises, et trop vendre au même endroit le fait tomber. Un village coupé du monde finit par ne plus rien avoir, et la forge par ne plus vendre d'épées. On te dira pourquoi, et celui qui en rapporte s'y fait des amis. On porte peu sur le dos, une mule porte douze ballots, mais elle ralentit et se voit de loin. Battu, tu perds tout. Du grain vendu à un village affamé le nourrit pour de bon, et il s'en souvient.
+Les marchands et les ateliers achètent et vendent grain, sel, fer, drap et fourrures. Chaque ballot est venu de quelque part par la route : le prix dépend de ce qui reste dans les greniers et les remises, et trop vendre au même endroit le fait tomber. Un village coupé du monde finit par ne plus rien avoir, et la forge par ne plus vendre d'épées. On te dira pourquoi, et celui qui en rapporte s'y fait des amis. On porte peu sur le dos, une mule porte douze ballots, mais elle ralentit et se voit de loin. Battu, tu perds tout. Du grain vendu à un village affamé le nourrit pour de bon, et il s'en souvient. Un champ et une mule n'ont pas de prix fixe non plus : c'est ce qu'on en a donné ici la dernière fois, et ce que tu paies compte pour le suivant. Après une famine, la terre ne vaut presque rien.
 
 ## Devoir et prêter
 
@@ -415,7 +415,7 @@ Chez toi, tu peux cesser de payer l'impôt. Le seigneur prévient, puis envoie d
 
 Un village, ses gens, son impôt. Une maison en donne un au chevalier qui l'a servie et qu'elle estime, en vend un quand l'or lui manque : demande au manoir de son siège. Ou bien prends-le : avec deux compagnons au moins, appuie sur `N` au milieu d'un village qui n'est pas un siège. Plus il est en colère, plus on te suivra ; la maison enverra du monde pour le reprendre, comme pour un hameau qui ne paie plus.
 
-Chez toi, `N` ouvre tes affaires. Tu fixes l'impôt, et un tiers va à la maison, à moins de refuser. Tu nommes des gardes et tu peux les emmener. Tu juges ceux qu'on accuse, et les petites querelles : celui qui a tort a parfois une bourse. Si tu ne juges pas, on s'en passe, et on t'en veut. Quand le village n'en peut plus, quelqu'un vient te le dire. Baisse l'impôt, ou attends les fourches.
+Chez toi, `N` ouvre tes affaires. Tu fixes l'impôt, et un tiers va à la maison, à moins de refuser. Tu nommes des gardes et tu peux les emmener. Tu juges ceux qu'on accuse, et les petites querelles : on te dit qui s'en souvient encore, ou qu'il y a une feuille dans un coffre. Celui qui a tort a parfois une bourse. Si tu ne juges pas, on s'en passe, et on t'en veut. Quand le village n'en peut plus, quelqu'un vient te le dire. Baisse l'impôt, ou attends les fourches.
 
 ## Ta maison
 

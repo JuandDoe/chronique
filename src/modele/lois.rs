@@ -60,8 +60,8 @@ impl Monde {
                 if self.vivant(k.avec) && !self.personnes[k.avec].liens.iter().any(|x| x.avec == p && x.ami == k.ami) { non.push(format!("{} et {} : un lien à sens unique", self.nom(p), self.nom(k.avec))); }
             }
         }
+        for (i, k) in self.projets.iter().enumerate() { if self.projets[..i].iter().any(|x| x.qui == k.qui && x.but == k.but) { non.push(format!("deux fois le même projet pour {}", self.nom(k.qui))); } }
         let mut deux = |quoi: &str, v: Vec<Pid>| for p in en_double(v) { non.push(format!("{quoi} pour {}", self.nom(p))); };
-        deux("deux projets", self.projets.iter().map(|k| k.qui).collect());
         deux("deux serments", self.jures.iter().map(|k| k.qui).collect());
         deux("deux promesses", self.promesses.iter().flat_map(|k| [k.a, k.b]).collect());
         deux("deux geôles", self.captifs.iter().map(|k| k.qui).collect());
@@ -86,12 +86,12 @@ impl Monde {
         let Monde {
             // Personne n'y est désigné : de l'or, des dates, des lieux, des maisons, des événements.
             cfg: _, alea: _, verbe: _, dits: _, nb_maisons: _, date: _, joues: _, idx_rumeurs: _, evts: _, pactes: _, guerres: _, trone: _, tournoi: _, fleaux: _, a_eprouver: _, meutes: _, meutes_vues: _,
-            penuries: _, evts_juges: _, evts_annonces: _, evts_precises: _, evts_retombes: _, epoques: _, echos: _, fleuve: _, peages: _, crues: _, galeries: _, sieges: _, foire: _, appels: _, manoirs: _, cours: _, nourris: _,
+            penuries: _, evts_juges: _, evts_vus: _, evts_annonces: _, evts_precises: _, evts_retombes: _, epoques: _, echos: _, fleuve: _, peages: _, crues: _, galeries: _, sieges: _, foire: _, appels: _, manoirs: _, cours: _, prix: _, trajets: _, passages: _, nourris: _,
             or_initial: _, or_frappe: _, meteo: _, evt_meteo: _, a_regler: _,
             // Les gens eux-mêmes, et les index : `lois_des_places` les relit.
             personnes: _, vivants: _, par_lieu, par_maison: _, familles: _,
             // Ce qui est arrivé reste arrivé, même à un mort : meurtres, bruits, cartes, chansons, tombes, trouvailles, reliques, malades guéris, terres brûlées.
-            suspects: _, contestes: _, rumeurs: _, mysteres: _, cartes: _, palmares: _, remis: _, ruines: _, trouvailles: _, perdus: _, reliques: _, saints: _, nouvelles: _, chansons: _, friches: _, a_enterrer: _,
+            suspects: _, contestes: _, droits: _, attentes: _, revenants: _, rumeurs: _, mysteres: _, cartes: _, palmares: _, remis: _, ruines: _, trouvailles: _, perdus: _, reliques: _, saints: _, nouvelles: _, chansons: _, friches: _, a_enterrer: _,
             // Un serment attend qu'on le reprenne. Des sceaux sans personne sont une charge à donner. Une armure se rend en fin d'année. Une défaite ne se retient que pour qui se bat encore.
             jures: _, senechal: _, cottes: _, revers: _,
             // Le joueur meurt dans la bulle, et y choisit la suite ; ceux qui venaient le voir l'apprennent en arrivant. Un feu prend le mois même. D'autres prennent les pierres d'un toit dont tout le monde est mort.
@@ -151,8 +151,8 @@ impl Monde {
         if vivants != self.vivants { non.push("l'index des vivants est faux".into()); }
         for (l, _) in lieux.iter().enumerate().filter(|(l, v)| **v != self.par_lieu[*l]) { non.push(format!("l'index {} est faux", de(&self.lieux[l].nom))); }
         for (m, _) in maisons.iter().enumerate().filter(|(m, v)| **v != self.par_maison[*m]) { non.push(format!("l'index des {} est faux", self.nom_maison(m))); }
-        let actives = (0..self.maisons.len()).filter(|&m| self.active(m)).count();
-        if !(self.nb_maisons..=self.nb_maisons + 2).contains(&actives) { non.push(format!("{actives} maisons, pour {} au départ", self.nb_maisons)); }
+        for (m, n) in (0..self.maisons.len()).filter(|&m| self.active(m)).flat_map(|m| (0..m).filter(|&n| self.active(n)).map(move |n| (m, n))) { if self.maisons[m].famille == self.maisons[n].famille { non.push(format!("deux maisons {}", self.nom_maison(m))); } }
+        for m in (0..self.maisons.len()).filter(|&m| self.active(m)) { if self.lieux[self.maisons[m].siege].proprietaire != m { non.push(format!("les {} siègent chez les autres", self.nom_maison(m))); } }
         if !self.active(self.trone) { non.push("une maison éteinte tient le trône".into()); }
         for l in &self.lieux { if !self.active(l.proprietaire) { non.push(format!("{} est à une maison éteinte", l.nom)); } }
         for m in self.maisons.iter().filter(|m| m.eteinte.is_none() && self.lieux[m.siege].hameau.is_some()) { non.push(format!("les {} siègent dans un hameau", self.familles[m.famille].nom)); }

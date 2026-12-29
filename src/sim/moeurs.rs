@@ -90,19 +90,20 @@ impl Monde {
         p.traces.clear();
     }
 
-    /// Une fois l'an, chaque village déteint un peu sur ses voisins. Ce que personne ne nourrit s'use, bien plus lentement.
+    /// Une fois l'an, chaque village déteint un peu sur ceux où ses gens sont passés. Ce que personne ne nourrit s'use, bien plus lentement.
     fn deteindre(&mut self) {
         let use_ = self.date.div_euclid(12) % 4 == 0;
         let avant: Vec<[i32; 5]> = self.lieux.iter().map(|x| [0, 1, 2, 3, 4].map(|k| x.moeurs[k].tenu)).collect();
         for l in 0..self.lieux.len() {
             if self.lieux[l].hameau.is_some() { continue; }
             for u in Usance::TOUTES {
-                let autour: i32 = self.lieux[l].voisins.iter().map(|&v| avant[v][u as usize]).sum();
+                let autour: i32 = self.lieux[l].voisins.iter().filter(|&&v| self.venus_de(v, l) > 5).map(|&v| avant[v][u as usize]).sum();
                 let p = &mut self.lieux[l].moeurs[u as usize];
                 p.pente = (p.pente - if use_ { p.pente.signum() } else { 0 } + autour.signum()).clamp(-100, 100);
                 self.changer_d_usage(l, u);
             }
         }
+        self.passages.values_mut().for_each(|n| *n = 0);
     }
 
     /// Le seigneur vient d'ailleurs, et l'on y fait autrement.

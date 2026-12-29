@@ -150,14 +150,30 @@ impl Monde {
         self.mourir(p, mort, e);
     }
 
-    /// La fonte ou les pluies : l'eau passe les berges, et suit la pente.
+    /// Ce qu'on a coupé en amont, là où l'eau ne s'arrête plus, et la coupe dont on se souvient. Un arbre met dix ans à manquer.
+    pub(crate) fn bois_perdus(&self, k: usize) -> (i32, Option<Eid>) {
+        let mut v: Vec<Lid> = (k.saturating_sub(4)..=k).flat_map(|j| { let l = self.fleuve[j]; self.lieux[l].voisins.iter().copied().chain([l]) }).collect();
+        v.sort_unstable();
+        v.dedup();
+        let coupes: Vec<Eid> = v.iter().flat_map(|&l| self.lieux[l].visage.defriches.iter().copied()).filter(|&e| self.date - self.evts[e].date > 120).collect();
+        let ronces = v.iter().map(|&l| self.lieux[l].visage.ronces.len() as i32).sum::<i32>();
+        ((coupes.len() as i32 - ronces).max(0), coupes.into_iter().max())
+    }
+
+    /// La fonte ou les pluies : l'eau que plus un arbre ne retient passe les berges, et suit la pente.
     fn monter(&mut self) {
         let neige = self.fleuve.iter().any(|&l| self.isole(l));
-        if !self.crues.is_empty() || !self.alea.sur10k(if neige { 320 } else { 130 }) { return; }
+        if !self.crues.is_empty() || !(neige || matches!(self.date.rem_euclid(12), 2..=4 | 9 | 10)) { return; }
         let n = self.fleuve.len();
-        let debut = self.alea.entre(0, n as i64 - 2) as usize;
+        // Elle passe là où il manque le plus de bois.
+        let nus: Vec<(i32, Option<Eid>)> = (0..n - 1).map(|k| self.bois_perdus(k)).collect();
+        let pire = nus.iter().map(|x| x.0).max().unwrap_or(0);
+        if !self.alea.sur10k((if neige { 90 } else { 20 }) + 36 * pire.min(16)) { return; }
+        let v: Vec<Lid> = (0..n - 1).filter(|&k| nus[k].0 == pire).map(|k| self.fleuve[k]).collect();
+        let ici = *self.alea.elire(&v);
+        let debut = self.port(ici).unwrap();
         let fin = (debut + self.alea.entre(1, 3) as usize).min(n - 1);
-        let mut cause: Vec<Eid> = self.fleuve[debut..=fin].iter().find_map(|&l| self.lieux[l].neige.map(|x| x.1)).into_iter().collect();
+        let mut cause: Vec<Eid> = self.fleuve[debut..=fin].iter().find_map(|&l| self.lieux[l].neige.map(|x| x.1)).into_iter().chain(nus[debut].1.filter(|_| pire > 2)).collect();
         for k in debut..=fin {
             let l = self.fleuve[k];
             let perdu = self.lieux[l].grenier / 5;

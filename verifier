@@ -43,6 +43,8 @@ if git diff --name-only "$depuis" HEAD | grep -qv '\.md$'; then
     etape essais cargo test --locked
     etape sante mesure sante -- verifier
     avertir sante-mondes-neufs mesure sante -- neuves
+    etape organique mesure organique -- verifier
+    avertir organique-mondes-neufs mesure organique -- neuves
     etape equilibre mesure equilibre -- verifier
     avertir equilibre-mondes-neufs mesure equilibre -- neuves 48
     etape jeu-clippy dans_jeu cargo clippy --all-targets --locked -- -D warnings

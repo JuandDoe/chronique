@@ -163,7 +163,7 @@ impl Monde {
         if !self.alea.pct(2) { return; }
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| (18..27).contains(&self.age(p)) && !self.joue(p) && !self.suite.contains(&p) && self.disponible(p) && self.jure_de(p).is_none() && self.personnes[p].traits.courage > 50).collect();
         let Some(p) = self.tirer(&v) else { return };
-        let Some(but) = self.de_quoi_rever(p) else { return };
+        let Some((but, _)) = self.envier(p) else { return };
         self.faire_serment(p, but, &[chanson]);
         self.personnes[p].traits.courage = (self.personnes[p].traits.courage + 4).min(100);
     }

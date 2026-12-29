@@ -118,7 +118,7 @@ impl Monde {
     // ---------- Ce qu'elle fait ----------
 
     /// Un village de plus la connaît. On y pense autre chose de quelqu'un qu'on n'a jamais vu.
-    fn apprendre_une_chanson(&mut self, k: usize, l: Lid) {
+    pub(super) fn apprendre_une_chanson(&mut self, k: usize, l: Lid) {
         self.chansons[k].connue.push(l);
         let c = self.chansons[k].clone();
         // Mort, il laisse son nom à ses enfants.

@@ -12,7 +12,7 @@ fn royaume() -> Monde {
     let maison = || { let mut m = Maison::neuve(0, 0, "", Blason::default(), 0); m.or = or(); m };
     let gens = || {
         let traits = Traits { ambition: 50, honneur: 50, courage: 50, ruse: 50, compassion: 50, avidite: 50, piete: 50, armes: 50 };
-        let mut p = Personne::nouvelle(String::new(), 0, Sexe::F, 0, 0, traits);
+        let mut p = Personne::nouvelle(String::new(), 0, Sexe::F, 0, 0, traits, 0);
         (p.or, p.cache) = (or(), or());
         p
     };

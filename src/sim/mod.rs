@@ -3,11 +3,15 @@
 //! Repères : La boucle : `avancer()`, `mois()`, `evt()`, `dire()`.
 
 pub(crate) mod animaux;
+#[cfg(test)]
+mod essais;
 mod bataille;
 pub(crate) mod betes;
 mod departs;
 mod dettes;
 pub mod destins;
+mod droit;
+mod envie;
 mod duels;
 mod age;
 mod buts;
@@ -16,6 +20,7 @@ mod chansons;
 mod chasse;
 mod cartes;
 mod compagnies;
+mod coupable;
 mod coups_bas;
 pub(crate) mod commerce;
 mod enfants;
@@ -54,6 +59,7 @@ pub(crate) mod pays;
 mod petites_gens;
 mod pouvoir;
 mod precisions;
+mod prix;
 pub(crate) mod projets;
 pub(crate) mod reliques;
 mod proces;
@@ -65,13 +71,16 @@ mod ruines;
 pub mod sauvage;
 mod affaires;
 mod rixe;
+mod routes;
 mod siege;
 mod moeurs;
+mod obeissance;
 pub(crate) mod nouvelles;
 pub use nouvelles::public as nouvelles_publiques;
 pub(crate) mod seigneurie;
 mod suites;
 mod tactique;
+mod temps;
 mod vie;
 mod voisinage;
 
@@ -206,10 +215,13 @@ impl Monde {
     fn mois(&mut self) {
         // Chaque règle a ses propres dés : en ajouter une ne change rien à ce que tirent les autres.
         macro_rules! regle { ($f:ident) => { self.des(stringify!($f), 0); self.$f(); } }
+        regle!(compter_le_temps);
         regle!(vie_des_epoques);
+        regle!(vie_des_cles);
         regle!(mortalite);
         regle!(vie_de_la_peste);
         regle!(fuir_la_faim);
+        regle!(vendre_pour_du_pain);
         self.regler_successions();
         regle!(naissances);
         regle!(vie_des_metiers);
@@ -225,6 +237,7 @@ impl Monde {
         if self.date.rem_euclid(12) == 2 { regle!(repeupler); }
         regle!(vie_du_pays);
         regle!(vie_des_hameaux);
+        regle!(vie_des_droits);
         regle!(vie_des_fiefs);
         self.regler_successions();
         regle!(vie_de_la_matiere);
@@ -268,8 +281,10 @@ impl Monde {
         regle!(vie_des_secrets);
         regle!(vie_des_enquetes);
         regle!(vie_des_moeurs);
-        regle!(vie_des_nouvelles);
+        regle!(vie_des_routes);
+        regle!(vie_des_revenants);
         regle!(vie_des_retombees);
+        regle!(colere_des_villages);
         regle!(intrigues);
         self.regler_successions();
         regle!(colporter);
@@ -282,6 +297,7 @@ impl Monde {
             1 => { regle!(donner_des_terres); },
             2 => { regle!(conseils); },
             3 => { regle!(projets_de_fiancailles); },
+            4 => { regle!(caser_les_cadets); },
             5 => { regle!(grande_cour); regle!(vie_du_trone); }
             8 => { regle!(recoltes); },
             9 => { regle!(impots); },
@@ -324,6 +340,7 @@ impl Monde {
             self.maisons[m].evts.push(id);
         }
         self.lieux[lieu].evts.push(id);
+        self.payer_de_son_temps(genre, acteurs);
         let mut c: Vec<Eid> = causes.to_vec();
         c.sort_unstable();
         c.dedup();
@@ -357,6 +374,17 @@ impl Monde {
             return;
         }
         self.personnes[p].souvenirs.push(Souvenir { cible, poids, evt, date, herite_de: None, motif });
+        if poids <= -40 { self.l_avoir_bien_cherche(cible, p, poids, evt); }
+    }
+
+    /// Celui qui a fait du mal à quelqu'un lui en veut : sans cela, il faudrait s'en vouloir à soi. Les plus honnêtes y arrivent.
+    fn l_avoir_bien_cherche(&mut self, fautif: Pid, victime: Pid, poids: i32, evt: Eid) {
+        if !self.vivant(fautif) || self.joue(fautif) || self.proche(fautif, victime) == 3 || !self.evts[evt].acteurs.contains(&(Role::Acteur, fautif)) { return; }
+        let t = self.personnes[fautif].traits;
+        let rancune = -poids * (110 - t.honneur - t.compassion / 4).max(0) / 160;
+        if rancune < 5 || self.personnes[fautif].souvenirs.iter().any(|s| s.evt == evt && s.cible == victime) { return; }
+        let (date, motif) = (self.date, format!("une faute qu'{} n'avouera pas", self.il(fautif)));
+        self.personnes[fautif].souvenirs.push(Souvenir { cible: victime, poids: -rancune.min(38), evt, date, herite_de: None, motif });
     }
 
     /// Ce que b est pour a, vu par a : "son père", "sa fille"...

@@ -333,7 +333,9 @@ impl Monde {
     fn piller_le_hameau(&mut self, l: Lid) {
         let x = &self.lieux[l];
         let h = x.hameau.as_ref().unwrap();
-        if h.compte(Edifice::Palissade) > 0 || self.ten(l).gardes.len() >= 2 || x.or() < 20 || self.par_lieu[l].is_empty() { return; }
+        let mur = h.compte(Edifice::Palissade) as i64 + self.ten(l).gardes.len() as i64;
+        // Un mur et des gardes découragent. Un coffre plein encourage davantage.
+        if x.or() < 20 + 60 * mur || self.par_lieu[l].is_empty() { return; }
         let ((a, b), e, or) = (h.entre, h.fondation, x.or() / 3);
         let mut v: Vec<Pid> = self.par_lieu[a].iter().chain(&self.par_lieu[b]).copied().filter(|&p| self.disponible(p) && self.age(p) < 50 && self.personnes[p].maison.is_none() && self.personnes[p].metier != Metier::Pretre && self.personnes[p].traits.honneur < 48).collect();
         v.sort_by_key(|&p| (self.personnes[p].traits.honneur, p));

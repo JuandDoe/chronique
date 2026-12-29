@@ -551,6 +551,8 @@ fn on_traverse_une_terre_morte() {
             let moi = b.moi;
             { let p = &mut b.w.personnes[moi]; (p.traits.armes, p.raison) = (95, if mode == 1 { 40 } else { 100 }); if mode == 2 { p.don = Don::Cache; } }
             b.w.personnes[moi].souvenirs.push(Souvenir { cible: b.w.par_lieu[l].iter().copied().find(|&q| q != moi).unwrap(), poids: -80, evt: 0, date: b.w.date, herite_de: None, motif: "un vieux tort".into() });
+            // Le mage a déjà de quoi payer, et de quoi refermer.
+            if mode == 2 { b.w.eclats.push((moi, 3)); }
             while b.heure().0 != 9 { b.tic(); }
             let avant = b.w.eclats_de(moi);
             for t in 0..JOUR {

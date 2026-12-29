@@ -23,15 +23,18 @@ impl Monde {
 
     pub(super) fn recoltes(&mut self) {
         let n = self.lieux.len();
+        let mut sur_pied = vec![];
         for l in 0..n {
             self.des("recoltes_2", l as u64);
             let meteo = self.meteo + self.alea.i32(-8, 8);
             let hameau = self.moisson_du_hameau(l);
+            let (bras, prise) = self.bras_de_la_moisson(l);
+            sur_pied.push(prise.filter(|_| bras < 95));
             let x = &mut self.lieux[l];
-            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite as i64 * 20 * (90 + x.matiere.outils as i64 / 10) / 100 * if x.visage.bourg.is_some() { 114 } else { 100 } / 100 } * meteo as i64 / 100;
+            x.grenier += if x.hameau.is_some() { hameau } else { x.fertilite as i64 * 205 / 10 * (90 + x.matiere.outils as i64 / 10) / 100 * if x.visage.bourg.is_some() { 114 } else { 100 } / 100 } * meteo as i64 / 100 * bras / 100;
             if x.fertilite < x.fertilite_base { x.fertilite += 3; }
         }
-        for l in 0..n {
+        for (l, prise) in sur_pied.into_iter().enumerate() {
             self.des("recoltes", l as u64);
             // Un hameau désert n'a personne à nourrir.
             if self.lieux[l].hameau.is_some() && self.par_lieu[l].is_empty() { continue; }
@@ -61,6 +64,8 @@ impl Monde {
                 self.lieux[l].peuple -= morts;
                 if self.lieux[l].matiere.outils < 70 { causes.extend(self.penurie(l, Denree::Fer)); }
                 causes.extend(self.penurie(l, Denree::Sel));
+                // Le blé était mûr. Ceux qui savaient le couper étaient à la guerre.
+                causes.extend(prise);
                 self.lieux[l].colere += 28;
                 let txt = self.dire(if hameau { "famine_hameau" } else { "famine" }, Scene { l: Some(l), mots: &[("n", morts.to_string())], ..Default::default() });
                 let e = self.evt(Genre::Famine, l, 30 + (manque * 30 / besoin) as i32, format!("Famine {}", al(l)),
@@ -95,13 +100,14 @@ impl Monde {
             if self.lieux[l].tenure.as_ref().is_some_and(|t| t.insoumis.is_some() && self.lieux[l].hameau.is_some()) { self.lieux[l].colere = (self.lieux[l].colere - 10).max(0); continue; }
             if self.lieux[l].fief().is_some() { self.lever_la_taille(l); continue; }
             let Some(d) = self.decideur(m) else { continue };
-            // Un domaine trop vaste se gouverne mal.
-            let eloignement = (self.terres(m).iter().filter(|&&l| self.lieux[l].hameau.is_none()).count() as i32 - 7).max(0) * 4;
+            // Un village ne paie que s'il croit que les autres paient.
+            if self.lieux[l].hameau.is_none() && !self.obeir(l, m, d) { self.lieux[l].colere = (self.lieux[l].colere - 8).max(0); continue; }
             let taux = self.maisons[m].taux.unwrap_or(if self.joue(d) { seigneurie::JUSTE } else { 10 + self.personnes[d].traits.avidite / 7 });
             self.payer(Bourse::Lieu(l), Bourse::Maison(m), self.lieux[l].or() * taux as i64 / 100);
             let x = &mut self.lieux[l];
-            x.colere = (x.colere + (taux - 17) * 3 - 6 + eloignement).clamp(0, 150);
-            if x.colere > 85 && self.alea.pct(45) { self.revolte(l, d); }
+            x.colere = (x.colere + (taux - 17) * 3 - 6).clamp(0, 150);
+            // Le jour de l'impôt, tout le monde fait la queue, et se regarde.
+            if self.lieux[l].hameau.is_none() { self.jour_de_l_impot(l, d); }
         }
         for m in 0..self.maisons.len() {
             if !self.active(m) { continue; }
@@ -135,22 +141,32 @@ impl Monde {
         let avant = std::mem::replace(&mut self.lieux[l].proprietaire, m);
         if avant == m { return; }
         self.lieux[l].ancien = Some((avant, e));
+        self.lieux[l].refus = None;
         if self.lieux[l].fief().is_some_and(|t| t.insoumis.is_none()) { self.perdre_la_terre(l, "fief_confisque", e); }
         if self.alea.pct(22) { self.laisser_un_fort(avant, l, e); }
+        if self.active(avant) && self.maisons[avant].siege == l { self.perdre_son_siege(avant, m, e); }
     }
 
-    fn revolte(&mut self, l: Lid, d: Pid) {
+    fn jour_de_l_impot(&mut self, l: Lid, d: Pid) {
+        let debout = self.qui_bougerait(l, d);
+        if self.assez_nombreux(l, debout.len()) { self.revolte(l, d, &debout, usize::MAX); }
+    }
+
+    /// Le premier s'est levé, les autres ont suivi : `debout`, dans l'ordre.
+    pub(super) fn revolte(&mut self, l: Lid, d: Pid, debout: &[Pid], occasion: Eid) {
         let m = self.lieux[l].proprietaire;
         let mut causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 60).into_iter().collect();
-        let meneur = self.par_lieu[l].iter().copied().filter(|&p| self.personnes[p].maison.is_none() && self.disponible(p))
-            .max_by_key(|&p| (self.personnes[p].traits.courage + self.personnes[p].traits.ambition, p));
-        let Some(q) = meneur else { return };
+        causes.extend(self.evts.get(occasion).map(|_| occasion));
+        let q = debout[0];
+        let foule = debout.len() as i32 * 100 / self.par_lieu[l].iter().filter(|&&p| self.adulte(p)).count().max(1) as i32;
+        let suite = { let v: Vec<String> = debout[1..].iter().take(2).map(|&x| tp(x)).collect(); self.dire("ont_suivi", Scene { a: Some(q), l: Some(l), mots: &[("qui", v.join(" et ")), ("n", debout.len().to_string())], ..Default::default() }) };
+        let avant = self.evts.len();
         if let Some(s) = self.pire_contre(q, d) { causes.push(s.evt); }
         causes.extend(self.exemple(l));
         self.lieux[l].colere = 20;
         let siege = self.maisons[m].siege == l;
         let voisin = self.lieux[l].voisins.iter().map(|&v| self.lieux[v].proprietaire).filter(|&x| x != m && self.active(x) && self.decideur(x).is_some()).min_by_key(|&x| (self.terres(x).len(), x));
-        let gagne = !siege && self.alea.i32(0, 100) + self.personnes[q].traits.armes / 3 > 45 + self.personnes[d].traits.courage / 3;
+        let gagne = !siege && foule + self.personnes[q].traits.armes / 3 > 45 + self.personnes[d].traits.courage / 3;
         let t = self.personnes[q].traits;
         if gagne && t.ambition > 55 && t.courage > 50 && self.fief_de(q).is_none() && self.alea.pct(45) {
             self.infeoder(q, l, Titre::Pris, causes);
@@ -168,7 +184,9 @@ impl Monde {
             let t = self.dire("doleances", Scene { a: Some(q), b: Some(d), l: Some(l), ..Default::default() });
             let e = self.evt(Genre::Revolte, l, 38, format!("On gronde {}", al(l)), t, &[(Role::Acteur, q), (Role::Evoque, d)], &causes);
             self.lier_maison(e, m);
-        } else { self.ecraser(l, q, d, causes); }
+        } else { self.ecraser(l, q, d, causes); self.impressionner(m, 8); }
+        if gagne { if let Some(&x) = debout.iter().find(|&&x| self.disponible(x)) { self.bruler_le_coffre(l, x, avant); } self.lieux[l].refus = None; self.impressionner(m, -12); }
+        self.evts[avant].texte.push_str(&format!(" {suite}"));
     }
 
     /// La révolte de q contre d finit mal.
@@ -195,7 +213,7 @@ impl Monde {
     // ---------- Diplomatie ----------
 
     pub(crate) fn force(&self, m: Mid) -> i32 {
-        let sol: i64 = self.terres(m).iter().map(|&l| self.lieux[l].peuple).sum::<i64>() / 10;
+        let sol: i64 = self.terres(m).iter().filter(|&&l| self.paie(l)).map(|&l| self.lieux[l].peuple).sum::<i64>() / 10;
         let chev: i32 = self.membres(m).iter().filter(|&&p| self.adulte(p)).map(|&p| self.personnes[p].traits.armes).sum::<i32>() / 6;
         sol as i32 + chev + (self.maisons[m].or() / 12) as i32
     }
@@ -212,15 +230,19 @@ impl Monde {
             .find_map(|x| self.lien(d, x).map(|l| (x, l)))
     }
 
-    fn allies(&self, m: Mid) -> Vec<Mid> {
+    pub(super) fn allies(&self, m: Mid) -> Vec<Mid> {
         (0..self.maisons.len()).filter(|&x| x != m && self.active(x) && self.pacte(m, x).is_some()).collect()
     }
 
     pub(super) fn conseils(&mut self) {
         for m in 0..self.maisons.len() {
             self.des("conseils", m as u64);
-            if !self.active(m) || self.en_guerre(m) || self.maisons[m].lasse_jusqua > self.date { continue; }
+            if !self.active(m) { continue; }
             let Some(d) = self.decideur(m) else { continue };
+            self.regarder_autour(m, d);
+            self.tenir_son_monde(m, d);
+            self.des("projets_des_maisons", m as u64);
+            if self.en_guerre(m) { continue; }
             if !self.adulte(d) || self.joue(d) { continue; }
             if !self.projet_de_guerre(m, d) { self.projet_de_pacte(m, d); }
         }
@@ -228,15 +250,19 @@ impl Monde {
 
     fn projet_de_guerre(&mut self, m: Mid, d: Pid) -> bool {
         let t = self.personnes[d].traits;
-        if self.maisons[m].or() < 60 { return false; }
-        let moi = self.force(m) + self.allies(m).iter().map(|&a| self.force(a) / 2).sum::<i32>();
+        // Plus on est grand, plus il faut de grain, de chevaux et de promesses pour se mettre en route.
+        let cout = 30 + 12 * self.villages_de(m).len() as i64;
+        if self.maisons[m].or() < cout { return false; }
+        let moi = self.croit_valoir(m, d);
         let mut meilleur: Option<(i32, Mid, Vec<Eid>, String, Enjeu)> = None;
         for n in 0..self.maisons.len() {
-            if n == m || !self.active(n) || self.maisons[n].lasse_jusqua > self.date { continue; }
+            if n == m || !self.active(n) || self.en_guerre(n) { continue; }
             if self.nb_maisons > 8 && n != self.trone && !self.voisines(m, n) { continue; }
             let Some(c) = self.decideur(n) else { continue };
-            let lui = self.force(n) + self.allies(n).iter().map(|&a| self.force(a) / 2).sum::<i32>();
-            let mut s = (moi * 40 / lui.max(1) - 40).clamp(-45, 45) + t.ambition / 4 + t.courage / 6 - t.compassion / 5;
+            let lui = self.croit_du_camp(m, n);
+            // Il a déjà plié devant tout le monde : que lui prendre de plus ?
+            if self.personnes[d].souvenirs.iter().any(|s| s.cible == c && s.poids > 0 && self.evts[s.evt].genre == Genre::Paix && self.date - self.evts[s.evt].date < 180) { continue; }
+            let mut s = (moi * 40 / lui.max(1) - 40).clamp(-45, 12) + t.ambition / 4 + t.courage / 6 - t.compassion / 5;
             let mut causes = vec![];
             let mut raisons = vec![];
             if let Some(g) = self.pire_grief(d, n) {
@@ -282,8 +308,15 @@ impl Monde {
         let Some((s, n, causes, raison, enjeu)) = meilleur else { return false };
         // Il y a des temps où l'on marche pour un rien, et d'autres où l'on préfère vendre.
         let humeur = self.au_temps(Air::Fer, 38, 0) - self.au_temps(Air::Or, 14, 0);
-        if s + humeur < self.alea.i32(40, 104) { return false; }
+        if s + humeur < self.alea.i32(18, 74) { return false; }
         let raison = if raison.is_empty() { self.dire("ambition", Scene { a: Some(d), ..Default::default() }) } else { raison };
+        if self.plier(n, m, d, enjeu, causes.clone()) { return true; }
+        // Avant de seller, on envoie quelqu'un voir de plus près. Certains reviennent, et l'on ne selle pas.
+        let vu = (self.idee(m, n) * 3 + self.force(n)) / 4;
+        self.maisons[m].idees.insert(n, (vu, self.date));
+        if self.croit_valoir(m, d) * 100 < self.croit_du_camp(m, n) * 95 { return false; }
+        let s = self.maisons[m].siege;
+        self.payer(Bourse::Maison(m), Bourse::Lieu(s), cout / 2);
         self.declarer(m, n, d, enjeu, causes, raison);
         true
     }
@@ -322,7 +355,7 @@ impl Monde {
         if enjeu == Enjeu::Trone {
             let mut ligue = vec![];
             for x in 0..self.maisons.len() {
-                if !self.active(x) || att.contains(&x) || def.contains(&x) || self.en_guerre(x) || self.maisons[x].lasse_jusqua > self.date { continue; }
+                if !self.active(x) || att.contains(&x) || def.contains(&x) || self.en_guerre(x) { continue; }
                 let Some(dx) = self.decideur(x) else { continue };
                 if self.adulte(dx) && !self.joue(dx) && self.opinion(dx, c) < -28 && self.opinion(dx, d) > -30 && self.alea.pct(60) {
                     if let Some(g) = self.pire_contre(dx, c) { if !self.evts[e].causes.contains(&g.evt) && g.evt < e { self.evts[e].causes.push(g.evt); } }
@@ -369,6 +402,9 @@ impl Monde {
             if self.guerres[g].finie { continue; }
             let (a, d) = (self.guerres[g].attaque[0], self.guerres[g].defense[0]);
             if self.decideur(a).is_none() || self.decideur(d).is_none() { continue; }
+            // Qui fait campagne n'est pas chez lui.
+            let camps: Vec<Mid> = self.guerres[g].attaque.iter().chain(&self.guerres[g].defense).copied().collect();
+            for p in self.combattants(&camps) { self.personnes[p].dehors = self.date + 2; self.prendre(p, 12); }
             // La solde retourne aux villages d'où viennent les soldats.
             for m in [a, d] {
                 let s = self.maisons[m].siege;
@@ -377,8 +413,25 @@ impl Monde {
             if (3..=9).contains(&self.date.rem_euclid(12)) && self.alea.pct(24) { self.bataille(g); self.regler_successions(); }
             if self.decideur(a).is_none() || self.decideur(d).is_none() { continue; }
             let w = &self.guerres[g];
-            if w.score.abs() >= 3 || self.date - w.debut > 34 { self.paix(g); }
+            let (score, mois) = (w.score, self.date - w.debut);
+            // S'arrêter, ce serait dire qu'il est mort pour rien.
+            let deuils = |m: Mid| self.morts_pour_rien(g, m);
+            let perdant = if score > 0 { d } else { a };
+            let (da, dd) = (self.decideur(a).unwrap(), self.decideur(d).unwrap());
+            // Les deux finissent par voir la même chose : l'un des deux ne peut plus gagner.
+            let vu = if perdant == d { self.croit_valoir(d, dd) * 100 < self.croit_du_camp(d, a) * 65 } else { self.croit_valoir(a, da) * 100 < self.croit_du_camp(a, d) * 65 };
+            let tetu = deuils(perdant);
+            if score.abs() >= if tetu > 0 { 5 } else { 3 } || score.abs() >= 2 && vu && tetu == 0 || mois > 34 + 24 * (deuils(a) + deuils(d)).min(4) as i32 { self.paix(g); }
         }
+    }
+
+    /// Les enfants, les frères et les conjoints que celui qui mène la maison m a perdus dans cette guerre.
+    pub(super) fn morts_pour_rien(&self, g: usize, m: Mid) -> usize {
+        let (w, Some(d)) = (&self.guerres[g], self.decideur(m)) else { return 0 };
+        let q = &self.personnes[d];
+        let freres = self.parents(d).into_iter().flat_map(|x| self.personnes[x].enfants.iter().copied());
+        let siens: BTreeSet<Pid> = q.enfants.iter().chain(&q.unions).copied().chain(freres).filter(|&x| x != d).collect();
+        siens.into_iter().filter(|&x| self.personnes[x].evt_mort.is_some_and(|e| self.evts[e].causes.iter().any(|c| w.batailles.contains(c)))).count()
     }
 
     pub(super) fn combattants(&self, camp: &[Mid]) -> Vec<Pid> {
@@ -427,7 +480,7 @@ impl Monde {
         let guides = [guide(att[0]), guide(def[0])];
         for (i, (camp, mg, mag)) in [(&att, ga, ma), (&def, gd, md)].into_iter().enumerate() {
             let f: i32 = camp.iter().map(|&m| self.force(m) * self.armement(m).0 / 100).sum::<i32>() + self.renfort(camp);
-            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { if self.emmure(l).is_some() { 18 } else { 8 } } else { 0 } + guides[i] + plans.avantage(i);
+            let b = 85 + self.alea.i32(0, 40) + mg.map_or(0, |x| self.personnes[x].traits.armes / 4) + mag.map_or(0, |x| x.1) + if self.lieux[l].proprietaire == camp[0] { if self.emmure(l).is_some() { 28 } else { 18 } } else { 0 } + guides[i] + plans.avantage(i);
             p[i] = f * b / 100;
         }
         let att_gagne = p[0] > p[1];
@@ -501,6 +554,10 @@ impl Monde {
         self.compter_les_morts([&cg, &cp], [chef_g, chef_p], ecart, l, e);
         self.ravager(l, e, &gc, &pc);
         self.piller_le_champ(l, e, &gc);
+        // Maintenant, chacun sait ce que vaut l'autre.
+        for &x in &att { for &y in &def { self.savoir_la_force(x, y); self.savoir_la_force(y, x); } }
+        self.impressionner(gc[0], 10);
+        self.impressionner(pc[0], -16);
         let w = &mut self.guerres[g];
         w.attaque = att;
         w.defense = def;
@@ -610,7 +667,6 @@ impl Monde {
         let (a, d, enjeu, score, nom) = (w.attaque[0], w.defense[0], w.enjeu, w.score, w.nom.clone());
         let mut causes = vec![w.evt];
         causes.extend(w.batailles.last());
-        for m in w.attaque.iter().chain(&w.defense).copied().collect::<Vec<_>>() { self.maisons[m].lasse_jusqua = self.date + self.alea.i32(40, 100); }
         let (ca, cd) = (self.decideur(a).unwrap(), self.decideur(d).unwrap());
         let l = self.maisons[d].siege;
         if score.abs() < 2 {
@@ -629,7 +685,7 @@ impl Monde {
                 perte = "le trône perdu".into();
                 format!("Le Haut-Siège passe des {} aux {}", tm(d), tm(a))
             }
-            Enjeu::Terre(t) if score > 0 && self.lieux[t].proprietaire == d && self.maisons[d].siege != t => {
+            Enjeu::Terre(t) if score > 0 && self.lieux[t].proprietaire == d && (self.maisons[d].siege != t || !self.joue(cd)) => {
                 self.lieux[t].colere = 45;
                 cedee = Some(t);
                 poids = 58;
@@ -640,7 +696,16 @@ impl Monde {
         };
         let titre = if poids == 88 { format!("{} prend le Haut-Siège", tp(cv)) } else { format!("Paix dictée par les {}", tm(v)) };
         let e = self.evt(Genre::Paix, l, poids, titre, format!("{clause}. {} s'agenouille devant {}. *({nom})*", tp(cp), tp(cv)), &[(Role::Acteur, cv), (Role::Acteur, cp)], &causes);
-        if let Some(t) = cedee { self.ceder(t, a, e); }
+        let deuils = self.morts_pour_rien(g, p);
+        if self.date - self.guerres[g].debut > 34 && deuils > 0 { let t = self.dire("mort_pour_rien", Scene { a: Some(cp), ..Default::default() }); self.evts[e].texte.push_str(&format!(" {t}")); }
+        self.impressionner(v, 10);
+        self.impressionner(p, -10);
+        if let Some(t) = cedee {
+            self.ceder(t, a, e);
+            // Les villages d'à côté ont vu passer l'armée, et savent compter.
+            self.entrainer(d, a, score.unsigned_abs() as usize - 1, e);
+        }
+        if self.decideur(p).is_none() { return; }
         if self.alea.pct(65) { self.livrer_otage(p, v, e); } else { self.promesse_de_paix(p, v, e); }
         let w = if poids == 88 { -80 } else { -52 };
         for q in self.membres(p) {

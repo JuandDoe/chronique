@@ -32,6 +32,17 @@ impl Monde {
         let v: Vec<Lid> = (0..self.lieux.len()).filter(|&l| self.lieux[l].hameau.is_none() && self.lieux[l].voisins.len() >= 2 && self.par_lieu[l].len() > 10 && self.siege_devant(l).is_none() && self.crue_ici(l).is_none() && !self.par_lieu[l].iter().any(|&p| self.malade(p))).collect();
         if v.is_empty() { return; }
         let l = *self.alea.elire(&v);
+        // Une foire, c'est un village entier qui se compte.
+        let d = self.decideur(self.lieux[l].proprietaire);
+        let craint = d.filter(|&d| self.lieux[l].colere > 50 && !self.joue(d) && self.adulte(d) && self.personnes[d].traits.ruse > 45);
+        // Il se souvient de la dernière fois qu'on a crié sous ses fenêtres.
+        let avant = craint.and_then(|_| (0..self.evts.len()).rev().take_while(|&e| self.date - self.evts[e].date < 240).find(|&e| self.evts[e].lieu == l && matches!(self.evts[e].genre, Genre::Revolte | Genre::Famine | Genre::Guerre)));
+        if let (Some(d), Some(avant)) = (craint, avant) {
+            let t = self.dire("foire_interdite", Scene { b: Some(d), l: Some(l), ..Default::default() });
+            self.evt(Genre::Foire, l, 20, format!("Pas de foire {}", al(l)), t, &[(Role::Acteur, d)], &[avant]);
+            self.lieux[l].colere += 6;
+            return;
+        }
         let t = self.dire("foire_criee", Scene { l: Some(l), ..Default::default() });
         let evt = self.evt(Genre::Foire, l, 9, format!("On crie la foire {}", dl(l)), t, &[], &[]);
         self.foire = Some(Foire { lieu: l, quand: self.date + 1, evt, lutte: false, course: false });

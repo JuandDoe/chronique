@@ -18,8 +18,8 @@ pub(crate) fn vide(cfg: Config) -> Monde {
         heresies: vec![], contrats: vec![], penuries: vec![], barrage: None, evts_juges: 0, evts_annonces: 0, evts_precises: 0, evts_retombes: 0, epoques: vec![], nouvelles: vec![],
         echos: vec![], menestrels: vec![], chansons: vec![], ecoles: vec![], fleuve: vec![], passeurs: vec![], peages: vec![], crues: vec![], ennemis: vec![], galeries: vec![], mordus: vec![], voiles: vec![], guildes: vec![], sieges: vec![], foire: None,
         fugues: vec![], friches: vec![], appels: vec![], manoirs: vec![], eclats: vec![], testaments: vec![], a_enterrer: vec![],
-        meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![], jures: vec![],
-        guerres: vec![], trone: 0, senechal: None, audiences: vec![], litiges: vec![], tournoi: None, palmares: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
+        meutes_vues: 0, cours: BTreeMap::new(), prix: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![], jures: vec![],
+        guerres: vec![], trone: 0, senechal: None, audiences: vec![], litiges: vec![], droits: vec![], trajets: vec![], passages: BTreeMap::new(), attentes: vec![], revenants: vec![], evts_vus: 0, tournoi: None, palmares: None, or_initial: 0, or_frappe: 0, meteo: 100, evt_meteo: None,
         a_regler: vec![],
     }
 }

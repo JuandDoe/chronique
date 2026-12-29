@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9441148568634362523), (10, 500, 11077386295137406925), (7, 2000, 486196157380014565)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 3286182109752063231), (10, 500, 15843223758787713100), (7, 2000, 10280720408740971691)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -268,7 +268,7 @@ fn le_monde_reste_equilibre() {
     let mondes: Vec<&Monde> = (1..=12).map(vu).collect();
     let mut derives = vec![];
     for (genre, min, max) in [
-        (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 28),
+        (Genre::Meurtre, 15, 45), (Genre::Guerre, 6, 30), (Genre::Trahison, 5, 28),
         (Genre::Duel, 15, 55), (Genre::Magie, 7, 30), (Genre::Famine, 12, 55),
         (Genre::Projet, 900, 3400), (Genre::Amitie, 500, 1700), (Genre::Rivalite, 60, 250),
     ] {
@@ -906,13 +906,16 @@ fn les_foires_se_tiennent_sans_joueur() {
             assert!(e.titre.starts_with("On crie") || !e.causes.is_empty() && e.acteurs.iter().all(|&(_, p)| (w.personnes[p].naissance + 18 * 12) <= e.date), "graine {g} : {}", e.titre);
         }
         let n = |t: &str| w.evts.iter().filter(|e| e.genre == Genre::Foire && e.titre.contains(t)).count();
+        // Aux belles années, il y en a une au printemps aussi.
+        let belles: i32 = w.epoques.iter().filter(|x| x.air == Air::Or).map(|x| x.fin.map_or(w.date, |f| f.0) - x.depuis).sum();
+        assert!(n("On crie") as i32 <= 200 + belles / 12 + 1, "graine {g} : une foire par an, pas plus");
         [n("On crie la foire"), n("reste debout"), n("gagne la course"), n("La bourse"), n("la main dans un sac"), n("rapporte quelque chose"), n("se retrouvent à la foire")]
     });
     let mut s = [0; 7];
     for v in fils { for i in 0..7 { s[i] += v[i]; } }
     eprintln!("foires, luttes, courses, bourses coupées, mains prises, cadeaux, retrouvailles : {s:?}");
     assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
-    assert!((2000..=4000).contains(&s[0]), "une foire par an, pas plus : {}", s[0]);
+    assert!(s[0] >= 2000, "si peu de foires : {}", s[0]);
 }
 
 /// On apprend quelque chose à ses enfants, ou l'on oublie de venir : ils partent, on va les chercher, ils mettent le tablier ou le jettent. Et devant le coffre, on compte.
@@ -969,9 +972,9 @@ fn on_fonde_sa_maison_sans_joueur() {
         for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.titre.contains("fonde une maison") && e.texte.contains("Sa devise") && !e.texte.contains("sans titre")) {
             assert!(!e.texte.contains('<') && !e.causes.is_empty() && e.causes.iter().all(|&c| c < i), "graine {g} : {}", e.texte);
             let p = e.acteurs[0].1;
-            let (m, q) = w.maisons.iter().enumerate().find(|(_, m)| m.chefs[0] == (p, e.date) && m.siege == e.lieu).expect("sa maison");
+            let (m, q) = w.maisons.iter().enumerate().find(|(_, m)| m.chefs[0] == (p, e.date)).expect("sa maison");
             // Elle part d'une terre qu'on tenait déjà.
-            assert!(e.causes.iter().any(|&c| w.evts[c].lieu == e.lieu) && w.manoirs.contains(&q.siege), "graine {g}");
+            assert!(e.causes.iter().any(|&c| w.evts[c].lieu == e.lieu) && w.manoirs.contains(&e.lieu) && w.manoirs.contains(&q.siege), "graine {g}");
             let siens = |g: Genre| q.evts.iter().filter(|&&x| w.evts[x].genre == g).count();
             n[0] += 1;
             n[1] += (q.chefs.len() > 1) as usize;

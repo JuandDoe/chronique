@@ -41,12 +41,13 @@ impl Monde {
         x.acteurs.iter().find(|a| a.0 == Role::Acteur).map(|a| a.1).filter(|&p| ["p", "dp"].iter().any(|k| x.titre.contains(&format!("{{{k}:{p}}}"))))
     }
 
-    pub(super) fn vie_des_nouvelles(&mut self) {
+    /// Chaque voyageur répète ce qu'on savait déjà, au début du mois, là d'où il vient.
+    pub(super) fn repandre_les_nouvelles(&mut self, trajets: &[Trajet]) {
         let date = self.date;
         for e in self.evts_annonces..self.evts.len() {
             let x = &self.evts[e];
             // Une famine, même petite, fait lever la tête aux voisins.
-            if x.poids >= if x.genre == Genre::Famine { 30 } else { POIDS } && public(x.genre) { self.nouvelles.push(Nouvelle { evt: e, recues: Default::default(), aidee: false }); }
+            if x.poids >= if x.genre == Genre::Famine { 30 } else { POIDS } && public(x.genre) && !self.nouvelles.iter().any(|n| n.evt == e) { self.nouvelles.push(Nouvelle { evt: e, recues: Default::default(), aidee: false }); }
         }
         self.evts_annonces = self.evts.len();
         self.nouvelles.retain(|n| date - self.evts[n.evt].date < OUBLI);
@@ -54,24 +55,21 @@ impl Monde {
             self.des_sur("vie_des_nouvelles", self.nouvelles[k].evt);
             let e = self.nouvelles[k].evt;
             if date - self.evts[e].date >= FRAICHE || self.evts[e].date == date { continue; }
-            // Ceux qui savaient déjà au début du mois parlent ; les autres écoutent.
-            let source = (self.evts[e].lieu, Dite::Vraie);
-            let savent: Vec<(Lid, Dite)> = [source].into_iter().chain(self.nouvelles[k].recues.iter().filter(|r| r.1.date < date).map(|(&l, r)| (l, r.dite))).collect();
-            let elan = 18 + self.evts[e].poids / 3;
-            for (de, dite) in savent {
-                for v in self.lieux[de].voisins.clone() {
-                    if v == source.0 { continue; }
-                    let l = self.etape(de, v);
-                    for v in [l, v] {
-                        if v == de || v == source.0 { continue; }
+            let chez = self.evts[e].lieu;
+            let elan = 16 + self.evts[e].poids / 3;
+            for t in trajets {
+                for (de, vers) in [(t.de, t.a), (t.a, t.de)].into_iter().take(1 + t.retour as usize) {
+                    // Il répète ce qu'on savait là-bas avant ce mois-ci.
+                    let dite = if de == chez { Dite::Vraie } else { match self.nouvelles[k].recues.get(&de) { Some(r) if r.date < date => r.dite, _ => continue } };
+                    let halte = if self.lieux[de].voisins.contains(&vers) { self.etape(de, vers) } else { vers };
+                    for v in if halte == vers { vec![vers] } else { vec![halte, vers] } {
+                        if v == de || v == chez || self.par_lieu[v].is_empty() { continue; }
                         if let Some(r) = self.nouvelles[k].recues.get(&v).copied() { self.redresser(k, v, r, dite); continue; }
-                        let chance = if self.route_coupee(de, v).is_some() { elan / 6 } else { elan };
-                        if self.par_lieu[v].is_empty() || !self.alea.pct(chance) { continue; }
+                        if !self.alea.pct(elan) { continue; }
                         // Celui qui brode a un nom, et l'on s'en souviendra.
-                        let dite2 = if dite == Dite::Vraie { self.deformer(e) } else { dite };
-                        let par = if dite == Dite::Vraie && dite2 == Dite::Enflee { let qui: Vec<Pid> = self.par_lieu[de].iter().copied().filter(|&p| self.disponible(p) && (self.personnes[p].metier == Metier::Marchand || self.est_menestrel(p))).collect(); self.tirer(&qui) } else { None };
-                        let dite = dite2;
-                        self.apprendre_la_nouvelle(k, v, Recue { date, de, dite, par, fausse: dite != Dite::Vraie });
+                        let neuve = if dite == Dite::Vraie { self.deformer(e) } else { dite };
+                        let par = (dite == Dite::Vraie && neuve == Dite::Enflee && self.vivant(t.qui)).then_some(t.qui);
+                        self.apprendre_la_nouvelle(k, v, Recue { date, de, dite: neuve, par, fausse: neuve != Dite::Vraie });
                     }
                 }
             }

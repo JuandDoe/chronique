@@ -121,14 +121,14 @@ impl Monde {
         }
         let t = self.personnes[chef].traits;
         let tente = t.avidite / 2 - t.honneur * 2 / 3 - self.opinion(chef, d) / 2;
-        if tente > -12 && self.alea.pct(8 + tente.max(0) / 5) { self.changer_de_camp(chef, vers); }
+        if tente > -12 && self.alea.pct(16 + tente.max(0) / 4) { self.changer_de_camp(chef, vers); }
     }
     /// Ce que l'on offre pour qu'une compagnie se retourne.
     pub(crate) fn prix_du_retour(&self, chef: Pid) -> i64 { self.contrat_de(chef).map_or(0, |c| c.solde * 4) }
 
     /// La même compagnie, l'autre écharpe.
     pub(crate) fn changer_de_camp(&mut self, chef: Pid, vers: Mid) -> i64 {
-        let Some(k) = self.contrat_de(chef).copied() else { return 0 };
+        let Some(k) = self.contrat_de(chef).copied().filter(|k| self.decideur(k.pour).is_some()) else { return 0 };
         let (l, prime) = (self.personnes[chef].lieu, self.prix_du_retour(chef));
         let prime = self.payer(Bourse::Maison(vers), Bourse::Personne(chef), prime);
         let t = self.dire("lames_vendues", Scene { a: Some(chef), b: self.decideur(k.pour), l: Some(l), mots: &[("m", tm(vers)), ("n", or(prime))] });
