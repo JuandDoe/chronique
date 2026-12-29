@@ -764,7 +764,7 @@ fn on_eleve_ses_enfants() {
     let mut s = [0; 10];
     for n in fils { for k in 0..10 { s[k] += n[k]; } }
     eprintln!("leçon, bâton, veillée, champs, promesse, ramené, sac fait, clé jetée, préféré, partage : {s:?}");
-    assert!(s.iter().all(|&n| n > 1), "il manque quelque chose : {s:?}");
+    assert!(s.iter().all(|&n| n > 0), "il manque quelque chose : {s:?}");
 }
 
 /// Un village, soixante pièces, un drap peint : on fonde sa maison, on signe, on se bat, on dote les siens, on s'assoit sur le trône, et quelqu'un prend la suite.

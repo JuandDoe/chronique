@@ -123,8 +123,8 @@ impl Monde {
         for p in self.vivants.clone() {
             if (p as i32 + self.date) % 12 != 3 || !self.disponible(p) || self.age(p) >= 55 || self.jure_de(p).is_some() || self.projet_de(p).is_some() { continue; }
             let t = self.personnes[p].traits;
-            if t.ambition + t.courage < 105 || !self.alea.pct(2) { continue; }
-            if let Some(quoi) = self.de_quoi_rever(p) { self.faire_serment(p, quoi, &[]); }
+            if t.ambition + t.courage < 105 || !self.alea.pct(7) { continue; }
+            if let Some(quoi) = self.de_quoi_rever(p) { let causes: Vec<Eid> = self.ce_qui_pousse(p).into_iter().collect(); self.faire_serment(p, quoi, &causes); }
         }
         let mut oublies = std::mem::take(&mut self.jures);
         oublies.retain(|j| self.personnes[j.qui].mort.is_none_or(|m| self.date - m < MEMOIRE));

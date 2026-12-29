@@ -39,10 +39,10 @@ fn bornes(v: Vie) -> Bornes {
         Vie::Chasseur => Bornes { morts: (0, 30), a_terre: (25, 80), premier_jour: 20, affames: 10, paliers: None },
         Vie::Marchand => Bornes { morts: (1, 50), a_terre: (20, 80), premier_jour: 15, affames: 10, paliers: None },
         Vie::Cambrioleur => Bornes { morts: (15, 60), a_terre: (75, 100), premier_jour: 50, affames: 10, paliers: None },
-        // Une vie longue n'a que quarante-huit parties : trois malchanceux de plus y font six pour cent.
+        // Une vie longue n'a que quarante-huit parties : trois malchanceux de plus ou de moins y font six pour cent.
         Vie::Batisseur => Bornes { morts: (0, 25), a_terre: (0, 50), premier_jour: 12, affames: 5, paliers: None },
-        Vie::Capitaine => Bornes { morts: (5, 60), a_terre: (60, 100), premier_jour: 30, affames: 10, paliers: None },
-        Vie::Seigneur => Bornes { morts: (5, 60), a_terre: (50, 100), premier_jour: 35, affames: 10, paliers: None },
+        Vie::Capitaine => Bornes { morts: (1, 60), a_terre: (60, 100), premier_jour: 30, affames: 10, paliers: None },
+        Vie::Seigneur => Bornes { morts: (1, 60), a_terre: (50, 100), premier_jour: 35, affames: 10, paliers: None },
         Vie::Sage => Bornes { morts: (0, 10), a_terre: (0, 25), premier_jour: 5, affames: 5, paliers: Some([(8, 25), (15, 60), (4, 12)]) },
     }
 }

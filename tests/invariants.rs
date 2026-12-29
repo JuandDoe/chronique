@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 5584803670629912150), (10, 500, 15607113832091697251), (7, 2000, 9551342243079623731)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 1200745155184011190), (10, 500, 4199815604253209937), (7, 2000, 18328513312254669205)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -270,7 +270,7 @@ fn le_monde_reste_equilibre() {
     for (genre, min, max) in [
         (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 28),
         (Genre::Duel, 15, 55), (Genre::Magie, 7, 30), (Genre::Famine, 12, 55),
-        (Genre::Projet, 250, 900), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
+        (Genre::Projet, 900, 3400), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
     ] {
         let n = mondes.iter().flat_map(|w| &w.evts).filter(|e| e.genre == genre).count() as f64 / 12.0;
         println!("{genre:?} : {n:.1}");

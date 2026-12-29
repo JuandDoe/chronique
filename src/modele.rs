@@ -623,6 +623,8 @@ pub struct Personne {
     cache: i64,
     pub mule: bool,
     pub manteau: bool,
+    /// La dernière fois qu'on a tenté quelque chose pour son but.
+    pub geste: Option<Date>,
     pub jet: Jet,
     /// La maison qu'il a juré de servir.
     pub serment: Option<(Mid, Eid)>,
@@ -658,7 +660,7 @@ impl Personne {
         Personne {
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
-            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, jet: Jet::Rien, serment: None, venu: None,
+            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, geste: None, jet: Jet::Rien, serment: None, venu: None,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
             croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,
