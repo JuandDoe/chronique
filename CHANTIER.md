@@ -32,7 +32,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 6 | le caractère change | **fait** |
 | 7 | l'amitié et l'amour pour tous, nés de ce qu'on a vécu | **fait** |
 | 8 | noces, veillées, naissances, disputes en plein jour | **fait** |
-| 9 | la journée suit les liens, le deuil et la saison | à faire |
+| 9 | la journée suit les liens, le deuil et la saison | **fait** |
 | 10 | les habitants se parlent | à faire |
 | 11 | des villages deux fois plus peuplés, et des lieux qui rassemblent | à faire |
 | 12 | des villages qui ne se ressemblent pas | à faire |
@@ -78,7 +78,6 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 Ce que `sante` ne mesure pas encore :
 
 - **Buts.** 78 à 81 % des adultes affichent un but que rien ne lit (devoir, richesse, pouvoir). 2 à 6 % ont un serment en cours.
-- **Journée.** De jour, deux conjoints sont côte à côte dehors 1,5 à 3,8 % du temps, deux indifférents 1,0 à 3,2 %.
 - **Villages.** 20 bâtiments partout, sur le même plan. Avec 1000 personnes suivies : 41 à 45 au village médian, pour un tic toujours sous 0,02 ms.
 - **Robots.** En 20 jours, le Curieux meurt dans 45 % des parties et perd un membre dans 77 % ; 1 à 4 % des adultes du monde sont dans ce cas.
 
@@ -104,3 +103,4 @@ Ce que `sante` ne mesure pas encore :
 - **Point 7.** L'amitié était réservée aux nobles et l'amour se tirait au sort. `vecu()`, dans `src/sim/liens.rs`, cherche ce que deux personnes ont en commun, et c'est de là que naissent l'une et l'autre. Avant, après : gens du commun qui ont un ami 1,4 → 39 % ; amours qui ont une cause 0 → 95 % ; écart entre couples 21 → 26 ; événements isolés 17 → 15 % ; causes croisées 60 → 63 %. Bornes resserrées en conséquence.
 - **Point 8.** La chronique mariait et enterrait, et rien ne se voyait au village. `src/bulle/assemblees.rs` joue le jour même ce que le mois vient d'écrire : noces, enterrements, berceaux, disputes, et une veillée un soir sur trois, où l'on raconte un vrai fait du lieu. Mesure ajoutée : jours où cinq personnes se retrouvent pour la même chose, 0 → 48 %. Le sage et le paysan des robots y vont.
 - **Essais.** Quatre essais de la bulle attendaient encore le hasard (prime, masque, sorcellerie, commerce) : ils posent leur scène, ou regardent plus de mondes.
+- **Point 9.** Une journée ne dépendait que du métier. `src/bulle/journees.rs` relit chaque matin qui l'on aime, qui l'on pleure et le mois où l'on est. Mesure ajoutée : ceux qui s'aiment sont côte à côte dehors 1,3 → 2,8 fois plus que deux voisins quelconques. L'essai du deuil a trouvé que `parente()` ne rend que les vivants : on ne peut pas y chercher ses morts. Les robots ont trouvé un mort qui enlevait le joueur : le ravisseur perdait tout son sang en chemin.

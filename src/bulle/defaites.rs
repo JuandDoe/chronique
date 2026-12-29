@@ -104,9 +104,11 @@ impl Bulle {
             let Some(vers) = self.plan.sorties.iter().map(|s| s.0).min_by_key(|&l| (l != chez, l)) else { return };
             self.etre_emmene_sur_la_route(vers);
         }
-        let evt = self.w.enlever(d.par, self.moi, self.lieu, Some(d.evt).filter(|&e| e > 0));
-        if let Some(a) = self.w.bete_de(self.moi, Betail::Cheval) { self.w.prendre_le_cheval(d.par, a, self.lieu, &[evt]); }
-        self.captif = Some(Captivite { geole: Geole::Brigands, par: d.par, mois: 6, somme: 0, evt, en_fuite: false });
+        // Lui aussi pouvait saigner : s'il est mort en chemin, un autre prend sa place, ou personne ne nous tient.
+        let Some(par) = std::iter::once(d.par).chain(d.bande.iter().copied()).find(|&p| self.w.vivant(p)) else { return self.noter("Tu rouvres les yeux au bord d'une route. Ceux qui te portaient n'ont pas été plus loin.".into()) };
+        let evt = self.w.enlever(par, self.moi, self.lieu, Some(d.evt).filter(|&e| e > 0));
+        if let Some(a) = self.w.bete_de(self.moi, Betail::Cheval) { self.w.prendre_le_cheval(par, a, self.lieu, &[evt]); }
+        self.captif = Some(Captivite { geole: Geole::Brigands, par, mois: 6, somme: 0, evt, en_fuite: false });
         let Some(i) = self.indice(self.moi) else { return };
         let ici = self.case(i);
         for (k, &p) in d.bande.iter().filter(|&&p| self.w.vivant(p)).collect::<Vec<_>>().into_iter().enumerate() {
