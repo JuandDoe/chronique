@@ -13,6 +13,7 @@ impl Monde {
         self.lois_des_vies(&mut fautes);
         self.lois_des_liens(&mut fautes);
         self.lois_des_places(&mut fautes);
+        self.lois_des_vivants(&mut fautes);
         for f in &mut fautes { *f = format!("graine {}, {} : {f}", self.cfg.graine, date_txt(self.date)); }
         fautes
     }
@@ -77,6 +78,66 @@ impl Monde {
         }
         // La prime d'un mort se touche encore le mois où il tombe.
         for t in &self.tetes { if !la(t.qui) { non.push(format!("on cherche {}, qui est mort", self.nom(t.qui))); } }
+    }
+
+    /// Là où l'on range des vivants, pas de mort. Le monde s'ouvre ici champ par champ, sans « .. », exprès : un champ nouveau ne se compile pas
+    /// tant qu'on n'a pas dit s'il désigne des gens, et pourquoi l'un d'eux aurait le droit d'être mort.
+    fn lois_des_vivants(&self, non: &mut Vec<String>) {
+        let Monde {
+            // Personne n'y est désigné : de l'or, des dates, des lieux, des maisons, des événements.
+            cfg: _, alea: _, verbe: _, dits: _, nb_maisons: _, date: _, joues: _, idx_rumeurs: _, evts: _, pactes: _, guerres: _, trone: _, tournoi: _, fleaux: _, a_eprouver: _, meutes: _, meutes_vues: _,
+            penuries: _, evts_juges: _, evts_annonces: _, evts_precises: _, evts_retombes: _, echos: _, fleuve: _, peages: _, crues: _, galeries: _, sieges: _, foire: _, appels: _, manoirs: _, cours: _, nourris: _,
+            or_initial: _, or_frappe: _, meteo: _, evt_meteo: _, a_regler: _,
+            // Les gens eux-mêmes, et les index : `lois_des_places` les relit.
+            personnes: _, vivants: _, par_lieu, par_maison: _, familles: _,
+            // Ce qui est arrivé reste arrivé, même à un mort : meurtres, bruits, cartes, chansons, tombes, trouvailles, reliques, malades guéris, terres brûlées.
+            suspects: _, contestes: _, rumeurs: _, mysteres: _, cartes: _, palmares: _, remis: _, ruines: _, trouvailles: _, perdus: _, reliques: _, saints: _, nouvelles: _, chansons: _, friches: _, a_enterrer: _,
+            // Un serment attend qu'on le reprenne. Des sceaux sans personne sont une charge à donner. Une armure se rend en fin d'année. Une défaite ne se retient que pour qui se bat encore.
+            jures: _, senechal: _, cottes: _, revers: _,
+            // Le joueur meurt dans la bulle, et y choisit la suite ; ceux qui venaient le voir l'apprennent en arrivant. Un feu prend le mois même. D'autres prennent les pierres d'un toit dont tout le monde est mort.
+            joueur: _, visites: _, etincelles: _, brulis: _,
+            maisons, lieux, enquetes, promesses, projets, audiences, litiges, suite, tetes, captifs, bandes, compagnies, malades, facons, animaux, masques, dettes, asiles, pelerins, heresies, contrats, barrage,
+            menestrels, ecoles, passeurs, ennemis, mordus, voiles, guildes, fugues, eclats, testaments,
+        } = self;
+        let mut v: Vec<(&str, Pid)> = vec![];
+        for m in maisons.iter().filter(|m| m.eteinte.is_none()) { v.extend(m.chef.map(|p| ("à la tête d'une maison", p))); v.extend(m.regent.map(|p| ("régent", p))); }
+        // Un hameau désert, ou sans un adulte pour reprendre la clé, garde le nom de son dernier maître. L'exilé arrivé ce mois-ci la prendra le mois prochain.
+        let releve = |gens: &Vec<Pid>| gens.iter().any(|&p| self.adulte(p) && !self.joue(p) && self.captif(p).is_none() && self.personnes[p].maison.is_none() && self.personnes[p].evts.last().is_none_or(|&e| self.evts[e].date < self.date));
+        for t in lieux.iter().zip(par_lieu).filter(|(l, gens)| l.hameau.is_none() || releve(gens)).filter_map(|(l, _)| l.tenure.as_ref()) { v.push(("maître d'une terre", t.maitre)); v.extend(t.gardes.iter().map(|&p| ("garde", p))); }
+        v.extend(enquetes.iter().map(|k| ("en train d'enquêter", k.qui)));
+        v.extend(promesses.iter().flat_map(|k| [k.a, k.b]).map(|p| ("promis en mariage", p)));
+        // Celui qu'on vise peut mourir avant qu'on l'apprenne : le projet tombe à l'étape suivante.
+        v.extend(projets.iter().map(|k| ("en plein projet", k.qui)));
+        v.extend(audiences.iter().flat_map(|k| [("accusé", k.accuse), ("plaignant", k.plaignant)]));
+        v.extend(litiges.iter().flat_map(|k| [k.entre.0, k.entre.1]).map(|p| ("en procès", p)));
+        v.extend(suite.iter().map(|&p| ("à la suite du joueur", p)));
+        v.extend(tetes.iter().map(|k| ("recherché", k.qui)));
+        v.extend(captifs.iter().flat_map(|k| [("captif", k.qui), ("geôlier", k.par)]));
+        v.extend(bandes.iter().flat_map(|k| &k.gens).map(|&p| ("dans les bois", p)));
+        v.extend(compagnies.iter().flat_map(|k| &k.gens).map(|k| ("sur les routes", k.0)));
+        for k in malades { v.push(("malade", k.qui)); v.extend(k.garde.map(|p| ("au chevet d'un malade", p))); }
+        v.extend(facons.iter().flat_map(|k| [("en attente d'une armure", k.pour), ("à la forge", k.artisan)]));
+        v.extend(animaux.iter().filter(|k| k.mort.is_none()).filter_map(|k| k.maitre).map(|p| ("maître d'une bête", p)));
+        v.extend(masques.iter().map(|k| ("sous un faux nom", k.qui)));
+        v.extend(dettes.iter().flat_map(|k| [("endetté", k.de.qui), ("créancier", k.a.qui)]));
+        v.extend(asiles.iter().flat_map(|k| [("réfugié", k.qui), ("gardien d'un asile", k.gardien)]));
+        v.extend(pelerins.iter().map(|k| ("en pèlerinage", k.qui)));
+        v.extend(heresies.iter().flat_map(|k| &k.gens).map(|&p| ("dans une hérésie", p)));
+        v.extend(contrats.iter().map(|k| ("à la solde d'une maison", k.chef)));
+        v.extend(barrage.iter().map(|k| ("en travers d'une route", k.par)));
+        v.extend(menestrels.iter().map(|&p| ("ménestrel", p)));
+        v.extend(ecoles.iter().filter(|k| k.fin.is_none()).flat_map(|k| [("maître d'un élève", k.maitre), ("élève", k.eleve)]));
+        v.extend(passeurs.iter().map(|&p| ("passeur", p)));
+        v.extend(ennemis.iter().flat_map(|k| [("en quête d'un ennemi", k.qui), ("cherché par un ennemi", k.cible)]));
+        v.extend(mordus.iter().map(|k| ("à la table de jeu", k.qui)));
+        for k in voiles { v.extend(k.gens.iter().map(|&p| ("en mer", p))); v.extend(k.prises.iter().map(|x| ("emmené par la mer", x.qui))); }
+        // Un contrat est payé d'avance : la mort de qui l'a payé n'y change rien.
+        for k in guildes { v.extend(k.gens.iter().map(|&p| ("dans une guilde", p))); v.extend(k.commandes.iter().map(|x| ("visé par un contrat", x.cible))); }
+        v.extend(fugues.iter().map(|k| ("en fugue", k.qui)));
+        v.extend(eclats.iter().map(|k| ("chargé d'éclats", k.0)));
+        v.extend(testaments.iter().flat_map(|k| [("testateur", k.0), ("héritier désigné", k.1)]));
+        // Une mort de ce mois-ci n'est pas encore connue de tous.
+        for (quoi, p) in v { if self.personnes[p].mort.is_some_and(|m| m < self.date) { non.push(format!("{} est mort, et encore {quoi}", self.nom(p))); } }
     }
 
     /// Les index disent la même chose qu'une relecture complète, et toute terre a un maître.

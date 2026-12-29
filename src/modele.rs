@@ -1,4 +1,6 @@
 //! Les données du monde. Aucune règle ici : elles sont dans `sim/`.
+//!
+//! Repères : Les données, `opinion()`, `payer()`, les index.
 
 use crate::alea::Alea;
 use std::collections::{BTreeMap, BTreeSet};

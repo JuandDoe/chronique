@@ -1,4 +1,6 @@
 //! Des preuves, et non des essais : Kani les vérifie pour toutes les valeurs à la fois. Voir [la page sur l'or](crate::wiki::or).
+//!
+//! Repères : Les preuves de `payer()` et des index, vérifiées par Kani.
 
 use super::*;
 

@@ -714,7 +714,7 @@ impl Bulle {
     // ---------- Le lien avec la chronique ----------
 
     /// La chronique ne décide pas à la place de ceux qui nous suivent : elle doit savoir qui.
-    fn dire_qui_nous_suit(&mut self) { self.w.suite = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).chain(self.maisonnee.restes.iter().copied()).collect(); }
+    fn dire_qui_nous_suit(&mut self) { self.w.suite = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).chain(self.maisonnee.restes.iter().copied()).filter(|&q| self.w.vivant(q)).collect(); }
 
     /// Un mois passe dans le monde entier, puis on regarde ce qui a changé ici.
     fn mois(&mut self) {

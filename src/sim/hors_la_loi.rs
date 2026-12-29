@@ -162,7 +162,9 @@ impl Monde {
             // Exilé, marié ailleurs, ou gardé par quelqu'un qui n'est plus là : plus rien ne le retient.
             if !self.vivant(p) || self.personnes[p].lieu != k.lieu || k.brigands && self.bande_de(k.par).is_none() { self.relacher(p); continue; }
             k.mois -= 1;
-            if let Some(x) = self.captifs.iter_mut().find(|x| x.qui == p) { x.mois = k.mois; }
+            // Le seigneur est mort : ses clés passent à qui décide après lui. Si c'est le prisonnier, il sort.
+            if !self.vivant(k.par) { if let Some(d) = self.decideur(self.lieux[k.lieu].proprietaire) { if d == p { self.relacher(p); continue; } k.par = d; } }
+            if let Some(x) = self.captifs.iter_mut().find(|x| x.qui == p) { (x.mois, x.par) = (k.mois, k.par); }
             let t = self.personnes[p].traits;
             if k.mois <= 0 {
                 self.relacher(p);
@@ -372,5 +374,33 @@ impl Monde {
         let t = self.dire("maquis", Scene { a: Some(p), l: Some(l), mots: &[("vers", dl(vers))], ..Default::default() });
         let causes: Vec<Eid> = self.tete_de(p).map(|t| t.evt).into_iter().collect();
         self.evt(Genre::Fondation, l, 14, format!("{} prend le maquis", tp(p)), t, &[(Role::Acteur, p)], &causes);
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Le seigneur meurt, sa geôle reste : la clé passe à qui décide après lui, et personne n'échappe à un mort.
+    #[test]
+    fn la_cle_passe_a_l_heritier() {
+        let mut w = crate::sim::creer(Config { graine: 10, annees: 30, population: 500 });
+        w.avancer(24);
+        let m = (0..w.maisons.len()).find(|&m| w.active(m) && w.decideur(m).is_some() && w.par_maison[m].iter().filter(|&&p| w.adulte(p)).count() > 2).unwrap();
+        let (seigneur, siege) = (w.decideur(m).unwrap(), w.maisons[m].siege);
+        let p = w.vivants.iter().copied().find(|&p| w.adulte(p) && w.personnes[p].maison.is_none() && w.captif(p).is_none() && w.asile_de(p).is_none()).unwrap();
+        w.arreter(p, m, None);
+        let k = w.captifs.iter_mut().find(|k| k.qui == p).unwrap();
+        (k.mois, k.somme) = (40, 1_000_000);
+        assert_eq!((k.par, w.lieux[k.lieu].proprietaire), (seigneur, m), "{siege}");
+        let e = w.evt(Genre::Mort, siege, 10, "Une fièvre".into(), String::new(), &[(Role::Victime, seigneur)], &[]);
+        w.mourir(seigneur, "une fièvre".into(), e);
+        w.regler_successions();
+        w.vie_des_geoles();
+        let heritier = w.decideur(m).unwrap();
+        assert!(heritier != seigneur && w.vivant(heritier));
+        if let Some(k) = w.captif(p) { assert_eq!(k.par, heritier); }
+        let depuis = w.personnes[p].evts.iter().filter(|&&x| x > e).any(|&x| w.evts[x].acteurs.contains(&(Role::Evoque, seigneur)));
+        assert!(!depuis, "il a échappé à un mort");
     }
 }

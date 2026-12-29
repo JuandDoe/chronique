@@ -67,6 +67,7 @@ impl Monde {
         self.ennemis.retain(|k| k.qui != p);
         self.asiles.retain(|a| a.qui != p);
         self.quitter_les_bois(p);
+        for k in &mut self.malades { if k.garde == Some(p) { k.garde = None; } }
         let (l, m) = (self.personnes[p].lieu, self.personnes[p].maison);
         oter(&mut self.par_lieu[l], p);
         if let Some(m) = m { oter(&mut self.par_maison[m], p); }
