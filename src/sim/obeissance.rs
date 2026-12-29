@@ -200,7 +200,7 @@ impl Monde {
     /// Ce que l'on voit d'une maison : ses terres et ses gens. Son coffre, on le devine à la parade.
     fn apparence(&self, n: Mid) -> i32 { (self.force(n) - (self.maisons[n].or() / 24) as i32) * if self.maisons[n].parade > self.date { 135 } else { 105 } / 100 }
     /// Ce que m croit de la force de n, d'après la dernière fois qu'on y est passé. Faute de savoir, on imagine les autres comme soi.
-    pub(super) fn idee(&self, m: Mid, n: Mid) -> i32 { self.maisons[m].idees.get(&n).map_or_else(|| self.force(m) * 9 / 10, |i| i.0) }
+    pub(super) fn idee(&self, m: Mid, n: Mid) -> i32 { self.maisons[m].idees.get(&n).map_or(self.force(m) * 9 / 10, |i| i.0) }
     pub(super) fn croit_du_camp(&self, m: Mid, n: Mid) -> i32 { self.idee(m, n) + self.allies(n).iter().filter(|&&a| a != m).map(|&a| self.idee(m, a) / 2).sum::<i32>() }
     /// Ce que m croit valoir, alliés compris. L'orgueil compte pour des hommes.
     pub(super) fn croit_valoir(&self, m: Mid, d: Pid) -> i32 {
