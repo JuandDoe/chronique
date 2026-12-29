@@ -140,6 +140,10 @@ impl Monde {
     fn pleurer(&mut self, p: Pid, k: &Lien) {
         let q = k.avec;
         self.personnes[p].liens.retain(|x| x.avec != q);
+        // L'ami vient à l'enterrement, et ceux du mort s'en souviennent.
+        if let Some(e) = self.personnes[q].evt_mort.filter(|_| k.ami && self.personnes[p].lieu == self.personnes[q].lieu) {
+            for x in self.parente(q) { if self.vivant(x) && self.proche(x, q) == 3 { self.retenir(x, p, 14, e, "sa présence, le jour où l'on enterrait l'un des nôtres".into()); } }
+        }
         if !self.cela_se_raconte(p, q, 15) { return; }
         let l = self.personnes[p].lieu;
         let t = self.dire(if k.ami { "ami_mort" } else { "rival_mort" }, Scene { a: Some(p), b: Some(q), ..Default::default() });

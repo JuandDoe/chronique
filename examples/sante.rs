@@ -14,7 +14,7 @@ use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
 struct Mesure { quoi: &'static str, tenir: (f64, f64), viser: (f64, f64) }
 const fn m(quoi: &'static str, tenir: (f64, f64), viser: (f64, f64)) -> Mesure { Mesure { quoi, tenir, viser } }
 const SANS_FIN: f64 = f64::INFINITY;
-const MESURES: [Mesure; 29] = [
+const MESURES: [Mesure; 30] = [
     m("paysans, au plus bas (% des adultes)", (28.0, 100.0), (30.0, 80.0)),
     m("prêtres, au plus haut (%)", (0.0, 20.0), (2.0, 15.0)),
     m("nobles, au plus haut (%)", (0.0, 38.0), (5.0, 30.0)),
@@ -44,6 +44,7 @@ const MESURES: [Mesure; 29] = [
     m("sortes d'histoires qui s'éteignent", (0.0, 4.0), (0.0, 1.0)),
     m("gens suivis dans le village médian", (10.0, 200.0), (30.0, 200.0)),
     m("de jour, gens dehors à moins d'un écran", (1.5, 200.0), (8.0, 200.0)),
+    m("jours où cinq personnes se retrouvent pour la même chose (%)", (30.0, 95.0), (30.0, 85.0)),
 ];
 
 /// Combien d'années entre deux relevés.
@@ -54,7 +55,7 @@ const METIERS: [(Metier, &str); 6] = [(Metier::Paysan, "paysans"), (Metier::Arti
 #[derive(Default)]
 struct Releve {
     metiers: Vec<[f64; 6]>, noms: Vec<f64>, premier: Vec<f64>, homonymes: Vec<f64>, foule: Vec<f64>, bourse: Vec<f64>, endormi: Vec<f64>, actifs: Vec<f64>, gestes: Vec<f64>, jures: Vec<f64>, changes: Vec<f64>, amis: Vec<f64>, couples: Vec<f64>, village: Vec<f64>,
-    famine: [(f64, f64); 2], sans_raison: f64, amours: f64, isoles: f64, croises: f64, neufs: Vec<f64>, siecles: f64, eteints: Vec<String>, rue: f64,
+    famine: [(f64, f64); 2], sans_raison: f64, amours: f64, isoles: f64, croises: f64, neufs: Vec<f64>, siecles: f64, eteints: Vec<String>, rue: (f64, f64),
 }
 
 fn part(n: usize, sur: usize) -> f64 { 100.0 * n as f64 / sur.max(1) as f64 }
@@ -142,18 +143,20 @@ fn relever(graine: u64, annees: i32) -> Releve {
 }
 
 /// Deux jours dans le village médian, sans rien faire : combien de gens dehors, à moins d'un écran, de huit heures à vingt heures ?
-fn rue(w: &Monde) -> f64 {
+fn rue(w: &Monde) -> (f64, f64) {
     let mut v: Vec<Lid> = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).collect();
     v.sort_by_key(|&l| (w.par_lieu[l].len(), l));
     let mut b = Bulle::new(w.clone(), v[v.len() / 2]);
-    let mut vus = vec![];
-    for t in 0..2 * JOUR {
+    let (mut vus, mut jours) = (vec![], vec![0; 6]);
+    for t in 0..6 * JOUR {
         b.tic();
         if t % (JOUR / 48) != 0 || !(8..20).contains(&b.heure().0) { continue; }
+        if let Some(a) = b.assemblee() { let n = b.reunis(a); let j = &mut jours[(t / JOUR) as usize]; *j = n.max(*j); }
+        if t >= 2 * JOUR { continue; }
         let Some((x, y)) = b.corps.iter().find(|c| c.qui == b.moi).map(|c| (c.x, c.y)) else { continue };
         vus.push(b.corps.iter().filter(|c| c.qui != b.moi && c.dedans.is_none() && (c.x - x).abs() < 15 * CASE && (c.y - y).abs() < 9 * CASE).count() as f64);
     }
-    moyenne(&vus)
+    (moyenne(&vus), part(jours.iter().filter(|&&n| n >= 5).count(), jours.len()))
 }
 
 fn main() {
@@ -189,7 +192,7 @@ fn main() {
         bas(r.iter().flat_map(|x| x.noms.iter().copied())), haut(r.iter().flat_map(|x| x.premier.iter().copied())), haut(r.iter().flat_map(|x| x.homonymes.iter().copied())),
         de(&|x| 100.0 * (haut(x.foule.iter().copied()) - bas(x.foule.iter().copied())) / moyenne(&x.foule)), famine(0), famine(1), de(&|x| x.sans_raison),
         de(&|x| moyenne(&x.bourse)), de(&|x| moyenne(&x.endormi)), de(&|x| moyenne(&x.actifs)), de(&|x| moyenne(&x.gestes)), de(&|x| moyenne(&x.jures)), de(&|x| moyenne(&x.changes)), de(&|x| moyenne(&x.amis)), de(&|x| moyenne(&x.couples)), de(&|x| x.amours),
-        de(&|x| x.isoles), de(&|x| x.croises), neuf(50), neuf(100), neuf(annees), de(&|x| x.siecles), de(&|x| x.eteints.len() as f64), de(&|x| moyenne(&x.village)), de(&|x| x.rue),
+        de(&|x| x.isoles), de(&|x| x.croises), neuf(50), neuf(100), neuf(annees), de(&|x| x.siecles), de(&|x| x.eteints.len() as f64), de(&|x| moyenne(&x.village)), de(&|x| x.rue.0), de(&|x| x.rue.1),
     ];
     let borne = |(a, b): (f64, f64)| if b == SANS_FIN { format!("{a} ou plus") } else { format!("{a} à {b}") };
     let (mut ecarts, mut loin) = (vec![], 0);
