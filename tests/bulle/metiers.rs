@@ -393,6 +393,8 @@ fn on_doit_et_on_nous_doit() {
         let mut b = Bulle::new(w, l);
         let (moi, m, mut n) = (b.moi, b.w.lieux[l].proprietaire, [0i64; 15]);
         let r = (0..b.w.maisons.len()).max_by_key(|&m| b.w.maisons[m].or()).unwrap();
+        // Une seule maison n'a pas toujours de quoi : on fait le tour des coffres.
+        let doter = |b: &mut Bulle, p: Pid, n: i64| { let mut reste = n; for k in (0..b.w.maisons.len()).filter(|&k| k != m) { reste -= b.w.payer(Bourse::Maison(k), Bourse::Personne(p), reste); } for k in 0..b.w.lieux.len() { reste -= b.w.payer(Bourse::Lieu(k), Bourse::Personne(p), reste); } };
         let gens: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&q| q != moi && b.w.adulte(q) && b.w.age(q) < 60 && b.w.personnes[q].maison.is_none() && b.w.personnes[q].metier != Metier::Pretre && b.corps_de(q).is_some() && !b.w.a_l_ecart(q)).collect();
         if gens.len() < 4 { return n; }
         let (riche, pauvre, dur) = (gens[0], gens[1], gens[2]);
@@ -400,12 +402,12 @@ fn on_doit_et_on_nous_doit() {
         b.w.personnes[riche].traits.avidite = 70;
         while b.heure().0 != 8 { b.tic(); }
         // La maison en gage, une fois sur trois ; sinon, la parole.
-        b.w.payer(Bourse::Maison(r), Bourse::Personne(riche), 120);
+        doter(&mut b, riche, 120);
         let date = b.w.date;
         b.w.personnes[riche].souvenirs.push(Souvenir { cible: moi, poids: 60, evt: 0, date, herite_de: None, motif: "un service".into() });
         let gage = g % 3 == 0;
         if gage {
-            b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 60);
+            doter(&mut b, moi, 60);
             if let Some(k) = (0..b.plan.batiments.len()).find(|&k| b.a_vendre(k)) { faire(&mut b, Ordre::Entrer(k), "acheter cette maison", JOUR / 3); }
         }
         let mot = if gage && b.foyer.is_some() { "ta maison en gage" } else { "sur ta parole" };
@@ -430,18 +432,22 @@ fn on_doit_et_on_nous_doit() {
                 }
                 if b.journal.iter().any(|j| j.1.contains("Ta maison est à")) { n[4] = 1; assert!(b.foyer.is_none()); }
                 n[5] = b.journal.iter().any(|j| j.1.contains("retourne tes poches") || j.1.contains("le compte est bon") || j.1.contains("regarde tes bottes")) as i64;
-                if let Some(x) = b.w.creance(d.evt).map(|d| d.du) { b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), x); if faire(&mut b, Ordre::Parler(riche), "lui rendre", JOUR / 3) && b.w.creance(d.evt).is_none() { n[6] = 1; } }
+                if let Some(x) = b.w.creance(d.evt).map(|d| d.du) { doter(&mut b, moi, x); if faire(&mut b, Ordre::Parler(riche), "lui rendre", JOUR / 3) && b.w.creance(d.evt).is_none() { n[6] = 1; } }
             }
         }
-        if !b.w.vivant(moi) || b.captif.is_some() { return n; }
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        // La suite se joue un autre jour : ce que le recouvreur nous a fait n'y change rien.
+        b = Bulle::new(monde(g, 60), l);
+        assert_eq!(b.moi, moi);
+        b.w.dettes.retain(|d| ![riche, pauvre, dur].contains(&d.de.qui) && ![riche, pauvre, dur].contains(&d.a.qui) && d.de.maison != Some(m));
         // Prêter à qui n'a rien, puis réclamer, ou laisser.
         while b.heure().0 != 9 { b.tic(); }
-        b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 90);
+        doter(&mut b, moi, 90);
         let or = b.w.personnes[pauvre].or();
         b.w.payer(Bourse::Personne(pauvre), Bourse::Maison(r), or);
         if faire(&mut b, Ordre::Parler(pauvre), "lui prêter", JOUR / 3) {
             n[7] = 1;
-            if g % 2 == 0 { b.w.payer(Bourse::Maison(r), Bourse::Personne(pauvre), 20); }
+            if g % 2 == 0 { doter(&mut b, pauvre, 20); }
             if g % 4 == 3 { b.w.personnes[pauvre].terres = 1; for d in &mut b.w.dettes { if d.a.qui == moi { d.quand = date; } } }
             let mot = ["réclamer tes", "c'est oublié", "réclamer tes", "prendre ses champs"][g as usize % 4];
             if faire(&mut b, Ordre::Parler(pauvre), mot, JOUR / 3) { n[if g % 4 == 1 { 9 } else if g % 4 == 3 { 10 } else { 8 }] = 1; }
@@ -456,7 +462,7 @@ fn on_doit_et_on_nous_doit() {
         if b.w.vivant(moi) && b.captif.is_none() && b.route.is_none() && b.w.decideur(m).is_some() {
             while b.heure().0 != 9 { b.tic(); }
             let v = batiment(&b, Usage::Manoir);
-            b.w.payer(Bourse::Maison(r), Bourse::Personne(moi), 60);
+            doter(&mut b, moi, 60);
             let or = b.w.maisons[m].or();
             b.w.payer(Bourse::Maison(m), Bourse::Lieu(l), or);
             if faire(&mut b, Ordre::Entrer(v), "à la maison, qui en rendra", JOUR / 3) {

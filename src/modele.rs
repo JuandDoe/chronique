@@ -47,7 +47,11 @@ pub enum Metier {
     Paysan,
 }
 
-/// Le caractère, de 1 à 100. Il pèse sur chaque décision. Seules les `armes` progressent, en se battant.
+/// Ce qui, dans un caractère, peut changer avec la vie. Les `armes` s'apprennent autrement.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Trempe { Honneur, Courage, Compassion, Ruse, Avidite, Piete, Ambition }
+
+/// Le caractère, de 1 à 100. Il pèse sur chaque décision. Les épreuves le déplacent (`sim/caractere.rs`), les `armes` progressent en se battant.
 #[derive(Clone, Copy, Debug)]
 pub struct Traits {
     pub ambition: i32,
@@ -625,6 +629,8 @@ pub struct Personne {
     pub manteau: bool,
     /// La dernière fois qu'on a tenté quelque chose pour son but.
     pub geste: Option<Date>,
+    /// Ce que la vie a changé à son caractère : quel trait, de combien, et par quoi.
+    pub epreuves: Vec<(Trempe, i32, Eid)>,
     pub jet: Jet,
     /// La maison qu'il a juré de servir.
     pub serment: Option<(Mid, Eid)>,
@@ -660,7 +666,7 @@ impl Personne {
         Personne {
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
-            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, geste: None, jet: Jet::Rien, serment: None, venu: None,
+            unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, geste: None, epreuves: vec![], jet: Jet::Rien, serment: None, venu: None,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
             croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
             derniere_action: 0, recents: vec![], otage: None,
@@ -1131,6 +1137,8 @@ pub struct Monde {
     pub malades: Vec<Malade>,
     /// Ceux qui ont eu cette peste-là, et n'y reviendront pas.
     pub remis: BTreeMap<Pid, Eid>,
+    /// Le premier événement dont on n'a pas encore regardé ce qu'il a changé chez les gens.
+    pub a_eprouver: Eid,
     pub meutes: Vec<Meute>,
     /// Combien de meutes ce monde a connues : le numéro de la prochaine.
     pub meutes_vues: usize,

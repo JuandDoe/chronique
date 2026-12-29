@@ -29,7 +29,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 2 | les noms de famille naissent aussi | **fait** |
 | 3 | les catastrophes laissent des traces | **fait** |
 | 5 | les buts font agir | **fait** |
-| 6 | le caractère change | à faire |
+| 6 | le caractère change | **fait** |
 | 7 | l'amitié et l'amour pour tous, nés de ce qu'on a vécu | à faire |
 | 8 | noces, veillées, naissances, disputes en plein jour | à faire |
 | 9 | la journée suit les liens, le deuil et la saison | à faire |
@@ -98,3 +98,6 @@ Ce que `sante` ne mesure pas encore :
 - **Piège.** Un premier essai écrivait tout : 6 000 « relève un voisin » par monde. Les événements isolés tombaient à 13 % et les causes croisées montaient à 71 %, par simple dilution. Avant de croire une mesure qui s'améliore, compter combien d'événements on a ajoutés.
 - **Ce que ça a coûté.** Récits jamais lus, en l'an 50 : 14 → 11 % (point 14).
 - **Essais au bord.** Avec `GRAINES`, `on_passe_la_seconde_porte` (la charrette) et `le_don_se_paie` (l'accusation de sorcellerie) tombent parfois : trois à cinq cas par série, donc zéro de temps en temps. Comparés avant et après sur cinq séries : ce n'est pas une régression.
+- **Point 6.** Les traits étaient fixés à la naissance. `src/sim/caractere.rs` relit les événements du mois et déplace un trait, avec sa cause. Passé quarante ans, 64 % des gens ont un trait qui a bougé de dix points ou plus, dans les deux sens : la moyenne de chaque trait reste à deux points au plus de celle de la naissance. Avant, après : serments 9 → 10 % ; ce qui change d'un siècle à l'autre 25 %, inchangé.
+- **Piège.** Le premier réglage usait l'ambition de tout le monde, sept points en moyenne, parce que chaque deuil la baissait. Après un réglage de ce genre, regarder la moyenne, pas seulement la part de ceux qui ont changé.
+- **Trouvé en chemin.** Le garde debout dans l'ouverture restait pris dans la grille quand on refermait la cage ; une enquêtrice posait une question à une seule réponse. Les deux dataient d'avant. L'essai `on_doit_et_on_nous_doit` posait mal sa scène (une seule maison payait tout, et l'on mourait avant la moitié) : au moins huit cas par ligne, contre zéro à quatre. Une maison qui paie sa dette d'un serment ne se voit que trois fois en trente-six mondes : à reprendre au point 15.

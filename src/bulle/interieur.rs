@@ -137,6 +137,9 @@ impl Bulle {
         let ici = self.case(i);
         if (ici.0 - c.fond.0).abs() <= 1 && (ici.1 - c.fond.1).abs() <= 1 { return true; }
         if self.plan.ouvrir_la_cage(b, false) { self.scene += 1; }
+        // Qui se tenait dans l'ouverture fait un pas en arrière, côté couloir.
+        let recul = [(1, 0), (-1, 0), (0, 1), (0, -1)].map(|d| (c.grille.0 + d.0, c.grille.1 + d.1)).into_iter().filter(|&x| self.plan.sol(x).passe()).max_by_key(|&x| ((x.0 - c.fond.0).pow(2) + (x.1 - c.fond.1).pow(2), x));
+        for k in 0..self.corps.len() { if k != i && self.case(k) == c.grille { if let Some(x) = recul { (self.corps[k].x, self.corps[k].y) = Self::repere(self.corps[k].qui, x); self.corps[k].chemin.clear(); } } }
         (self.corps[i].x, self.corps[i].y) = Self::repere(self.moi, c.fond);
         self.corps[i].dedans = None;
         self.groupe = None;

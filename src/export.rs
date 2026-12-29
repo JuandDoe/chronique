@@ -400,6 +400,13 @@ impl<'a> Plume<'a> {
         majuscule(&s.into_iter().map(|x| x.1).collect::<Vec<_>>().join(", ")) + "."
     }
 
+    /// Ce que la vie a changé en lui, et ce qui l'a le plus changé.
+    fn ce_qu_il_est_devenu(&self, p: Pid) -> String {
+        let mut v: Vec<(i32, Trempe, Eid)> = Trempe::TOUTES.into_iter().filter_map(|t| { let (n, e) = self.w.change(p, t); (n.abs() >= 10).then(|| e.map(|e| (n, t, e))).flatten() }).collect();
+        v.sort_by_key(|x| -x.0.abs());
+        v.iter().take(2).map(|&(n, t, e)| format!(" {} depuis {} : {}.", majuscule(t.devenir(n > 0, self.w.femme(p))), an(self.w.evts[e].date), self.lien_evt(e))).collect()
+    }
+
     fn sujet(&self, c: Cid) -> String {
         {
             let cache = self.sujets.borrow();
@@ -445,7 +452,7 @@ impl<'a> Plume<'a> {
             None => format!("né{e} en {}, {} ans en l'an {}", an(q.naissance), w.age(p), an(w.date)),
         };
         if let Some(r) = q.renom { let _ = writeln!(o, "**Dit{e} {}.**\n", r.surnom(w.femme(p))); }
-        let _ = writeln!(o, "*{}* ^p{p}\n\n{}\n", majuscule(&format!("{}, {}", self.metier(p), vie)), self.caractere(p));
+        let _ = writeln!(o, "*{}* ^p{p}\n\n{}\n", majuscule(&format!("{}, {}", self.metier(p), vie)), self.caractere(p) + &self.ce_qu_il_est_devenu(p));
 
         self.son_etat(p, &mut o);
         o.push_str("### Famille\n\n");

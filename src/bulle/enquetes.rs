@@ -157,6 +157,11 @@ impl Bulle {
         let sus: Vec<Pid> = self.w.personnes[moi].croyances.keys().filter_map(|&r| match self.w.rumeurs[r].sujet { Sujet::Meurtre { tueur, victime } if victime == v && tueur != moi && self.w.vivant(tueur) => Some(tueur), _ => None }).collect();
         for &y in sus.iter().take(2) { c.push((format!("dire ce que tu sais : {}", self.w.nom(y)), 0, Offre::Deposer(k, Some(y)))); }
         for y in self.w.faux_coupables(moi, v).into_iter().filter(|&y| y != k && !sus.contains(&y) && !self.guide(y)).take(3) { c.push((format!("donner un nom au hasard des rancunes : {}", self.w.nom(y)), 0, Offre::Deposer(k, Some(y)))); }
+        // Faute de rancune, il reste celui qu'on aime le moins.
+        if c.len() < 2 && x.tueur != moi {
+            let autre = self.w.par_lieu[self.lieu].iter().copied().filter(|&y| y != k && y != moi && self.w.adulte(y) && self.w.proche(k, y) < 3 && !self.guide(y)).min_by_key(|&y| (self.w.opinion(moi, y), y));
+            if let Some(y) = autre { c.push((format!("donner un nom, n'importe lequel : {}", self.w.nom(y)), 0, Offre::Deposer(k, Some(y)))); }
+        }
         if x.tueur == moi { c.push(("dire que c'est toi".into(), 0, Offre::Avouer(k))); }
         self.noter(format!("{} fait le tour des portes, et te demande où tu étais la nuit où {} est mort{}.", self.w.nom(k), self.w.nom(v), self.w.e(v)));
         self.proposer(self.w.nom(k), "« Je n'accuse personne. Je demande. »".into(), c);
