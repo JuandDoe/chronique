@@ -42,8 +42,6 @@ impl Monde {
         let (avant, libre) = (self.lieux[l].proprietaire, t.repousses >= 2);
         let m = self.ajouter_maison(self.personnes[p].famille, l, devise);
         self.maisons[m].blason = blason;
-        // Personne ne marche contre un drap qui n'est pas sec.
-        self.maisons[m].lasse_jusqua = self.date + 12;
         if !self.manoirs.contains(&l) { self.manoirs.push(l); }
         self.payer(Bourse::Personne(p), Bourse::Maison(m), FONDER);
         let fam = self.personnes[p].famille;
@@ -77,8 +75,8 @@ impl Monde {
         for a in std::mem::take(&mut self.appels) {
             if self.date <= a.quand { self.appels.push(a); } else if !self.guerres[a.guerre].finie { self.laisser_sans_reponse(a); }
         }
-        if self.maisons.iter().filter(|m| m.eteinte.is_none()).count() >= self.nb_maisons + 2 { return; }
         for l in 0..self.lieux.len() {
+            self.des("vie_des_maisons", l as u64);
             let Some(p) = self.lieux[l].fief().map(|t| t.maitre) else { continue };
             let t = self.personnes[p].traits;
             let libre = self.ten(l).insoumis.is_some();
@@ -89,19 +87,6 @@ impl Monde {
             self.fonder_sa_maison(p, l, b, dv);
             return;
         }
-    }
-
-    /// La maison m n'est plus, et il en reste bien assez : la plus proche prend ses terres et son coffre. Faux s'il en faut une neuve.
-    pub(super) fn se_partager_les_restes(&mut self, m: Mid, fin: Eid) -> bool {
-        if self.maisons.iter().filter(|x| x.eteinte.is_none()).count() < self.nb_maisons { return false; }
-        let Some(n) = (0..self.maisons.len()).filter(|&n| self.active(n) && self.decideur(n).is_some() && self.voisines(n, m)).max_by_key(|&n| (self.force(n), n)) else { return false };
-        let (d, l) = (self.decideur(n).unwrap(), self.maisons[m].siege);
-        let t = self.dire("maison_avalee", Scene { a: Some(d), l: Some(l), mots: &[("m", tm(m)), ("n", tm(n))], ..Default::default() });
-        let e = self.evt(Genre::Cour, l, 34, format!("Les {} héritent des {}", tm(n), tm(m)), t, &[(Role::Acteur, d)], &[fin]);
-        let or = self.maisons[m].or();
-        self.payer(Bourse::Maison(m), Bourse::Maison(n), or);
-        for t in self.terres(m) { self.ceder(t, n, e); }
-        true
     }
 
     // ---------- Pactes ----------
@@ -172,6 +157,8 @@ impl Monde {
     /// Ce que m prendrait aux n : ce qui la touche d'abord, puis ce qui pousse le mieux. Le siège s'il n'y a rien d'autre.
     pub(super) fn terre_convoitee(&self, m: Mid, n: Mid) -> Option<Lid> {
         let mut f: Vec<Lid> = self.terres(n).into_iter().filter(|&l| l != self.maisons[n].siege).collect();
+        // Il ne lui reste que ses murs : ce sont eux qu'on vient prendre.
+        if f.is_empty() { f.push(self.maisons[n].siege); }
         f.sort_by_key(|&l| (-(self.lieux[l].voisins.iter().filter(|&&v| self.lieux[v].proprietaire == m).count() as i32), -self.lieux[l].fertilite, l));
         f.first().copied()
     }

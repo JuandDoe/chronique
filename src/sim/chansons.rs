@@ -18,8 +18,8 @@ impl Monde {
         v.retain(|&p| self.vivant(p) && (self.disponible(p) || self.captif(p).is_some() || self.suite.contains(&p)) && self.personnes[p].maison.is_none() && self.compagnie_de(p).is_none());
         self.menestrels = v;
         if self.date.rem_euclid(12) == 5 && self.menestrels.len() < self.vivants.len() / RARETE + 1 { self.prendre_la_vielle(); }
-        for p in self.menestrels.clone() { if self.disponible(p) { self.courir_les_tavernes(p); } }
-        for k in 0..self.chansons.len() { self.user_une_chanson(k); }
+        for p in self.menestrels.clone() { self.des_de("menestrels", p); if self.disponible(p) { self.courir_les_tavernes(p); } }
+        for k in 0..self.chansons.len() { self.des_sur("chansons", self.chansons[k].evt); self.user_une_chanson(k); }
     }
 
     fn prendre_la_vielle(&mut self) {
@@ -40,7 +40,7 @@ impl Monde {
         let l = self.personnes[p].lieu;
         if self.alea.pct(30) && !(10..12).contains(&self.date.rem_euclid(12)) {
             let v = self.lieux[l].voisins.clone();
-            if let Some(vers) = self.tirer(&v) {
+            if let Some(vers) = self.elire(&v) {
                 self.placer(p, vers);
                 for k in self.chansons_ici(l) { if !self.chansons[k].connue.contains(&vers) && self.alea.pct(if self.chansons[k].auteur == p { 80 } else { 45 }) { self.apprendre_une_chanson(k, vers); } }
             }
@@ -118,7 +118,7 @@ impl Monde {
     // ---------- Ce qu'elle fait ----------
 
     /// Un village de plus la connaît. On y pense autre chose de quelqu'un qu'on n'a jamais vu.
-    fn apprendre_une_chanson(&mut self, k: usize, l: Lid) {
+    pub(super) fn apprendre_une_chanson(&mut self, k: usize, l: Lid) {
         self.chansons[k].connue.push(l);
         let c = self.chansons[k].clone();
         // Mort, il laisse son nom à ses enfants.

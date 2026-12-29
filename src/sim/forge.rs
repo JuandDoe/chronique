@@ -38,6 +38,7 @@ impl Monde {
         cottes.retain(|&p, _| self.vivant(p) && !self.joue(p));
         self.cottes = cottes;
         for p in self.vivants.clone() {
+            self.des_de("entretenir", p);
             if !self.porte_le_fer(p) { continue; }
             let l = self.personnes[p].lieu;
             let use_ = self.alea.i32(6, 14) + if self.personnes[p].maison.is_some_and(|m| self.en_guerre(m)) { 14 } else { 0 };
@@ -71,6 +72,7 @@ impl Monde {
     /// Quand les charrettes ne viennent plus, quelqu'un part avec une pioche, et revient noir de la tête aux pieds.
     fn aller_au_minerai(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("aller_au_minerai", l as u64);
             let Some(m) = self.penurie(l, Denree::Fer) else { continue };
             if !self.alea.pct(12) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 50 && matches!(self.personnes[p].metier, Metier::Paysan | Metier::Artisan) && self.personnes[p].traits.courage > 50).collect();
@@ -87,6 +89,7 @@ impl Monde {
 
     fn commander_des_armures(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("commander_des_armures", p);
             if !self.porte_le_fer(p) || self.age(p) > 50 || self.facons.iter().any(|f| f.pour == p) { continue; }
             if self.cottes.get(&p).is_some_and(|c| c.mailles && c.etat >= USE) || !self.alea.pct(self.au_temps(Air::Fer, 32, 13)) { continue; }
             let (l, bourse) = (self.personnes[p].lieu, self.sa_bourse(p));
@@ -192,6 +195,7 @@ impl Monde {
 
     fn ressouder(&mut self) {
         for r in 0..self.reliques.len() {
+            self.des("ressouder", r as u64);
             let Some(p) = self.reliques[r].main.filter(|&p| self.reliques[r].brisee.is_some() && self.disponible(p)) else { continue };
             let Some(f) = self.maitre_pres_de(self.personnes[p].lieu).filter(|_| self.alea.pct(45)) else { continue };
             let bourse = self.sa_bourse(p);

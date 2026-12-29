@@ -77,6 +77,8 @@ impl Monde {
         // La bulle range elle-même les champs du joueur.
         if !self.joue(a) && self.personnes[a].maison.is_none() { self.personnes[a].terres = (self.personnes[a].terres + n).min(8); }
         let e = self.solder(&d, "dette_saisie", "perd ses champs au profit de", 16);
+        let l = self.personnes[a].lieu;
+        self.attester(l, Disputable::Champ, a, Some(p), e);
         self.retenir(p, a, -52, e, "des champs perdus pour une dette".into());
         for x in self.parente(p) { if self.adulte(x) && self.proche(x, p) == 3 { self.retenir(x, a, -26, e, format!("les champs {}", dp(p))); } }
         self.reputer(a, Renom::Cruel, 12, e);
@@ -100,7 +102,13 @@ impl Monde {
             let l = self.personnes[h].lieu;
             let t = self.dire(if doit { "dette_heritee" } else { "creance_heritee" }, Scene { a: Some(h), b: Some(autre), l: Some(l), mots: &[("mort", tp(p)), ("du", d.du.to_string())] });
             let titre = if doit { format!("{} hérite d'une dette", tp(h)) } else { format!("{} hérite d'une créance", tp(h)) };
-            self.evt(Genre::Dette, l, 11, titre, t, &[(Role::Evoque, h), (Role::Evoque, autre), (Role::Evoque, p)], &[d.evt, mort]);
+            let e = self.evt(Genre::Dette, l, 11, titre, t, &[(Role::Evoque, h), (Role::Evoque, autre), (Role::Evoque, p)], &[d.evt, mort]);
+            // Ceux qui s'étaient serré la main ne sont plus là tous les deux. L'autre peut toujours dire qu'il ne sait pas de quoi l'on parle.
+            let (de, a) = if doit { (h, autre) } else { (autre, h) };
+            if self.dettes[k].de.maison.is_none() && self.dettes[k].a.maison.is_none() && !self.joue(de) && !self.joue(a) && self.personnes[de].lieu == self.personnes[a].lieu && self.personnes[de].maison.is_none() && self.personnes[de].traits.honneur < 50 && self.alea.pct(40) {
+                let du = self.dettes.remove(k).du;
+                self.attester(l, Disputable::Dette(du), a, Some(de), e);
+            }
         }
     }
 
@@ -122,7 +130,7 @@ impl Monde {
 
     pub(super) fn vie_des_dettes(&mut self) {
         self.tenir_les_comptes();
-        for l in 0..self.lieux.len() { if self.lieux[l].hameau.is_none() && self.alea.sur10k(if self.a_faim(l) { 1500 } else { self.au_temps(Air::Froid, 800, 400) }) { self.demander_un_pret(l); } }
+        for l in 0..self.lieux.len() { self.des("vie_des_dettes", l as u64); if self.lieux[l].hameau.is_none() && self.alea.sur10k(if self.a_faim(l) { 1500 } else { self.au_temps(Air::Froid, 800, 400) }) { self.demander_un_pret(l); } }
         if self.date.rem_euclid(3) == 1 { for m in 0..self.maisons.len() { self.renflouer(m); } }
         for e in self.dettes.iter().map(|d| d.evt).collect::<Vec<_>>() { self.suivre_une_dette(e); }
     }

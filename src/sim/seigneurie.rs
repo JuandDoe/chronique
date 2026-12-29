@@ -8,7 +8,6 @@ pub(crate) const JUSTE: i32 = 17;
 pub(crate) const LOURDE: i32 = 30;
 /// Ce qu'un seigneur reverse à la maison : une pièce sur trois.
 const PART: i64 = 3;
-const QUERELLES: &[&str] = &["une borne déplacée", "une vache morte", "un puits à deux", "une dette de grain", "un mur mal placé", "un chemin fermé"];
 
 /// Comment on a eu sa terre.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -97,7 +96,8 @@ impl Monde {
         self.ten_mut(l).rente = n;
         let x = &mut self.lieux[l];
         x.colere = (x.colere + (t.taille - JUSTE) * 3 - 6).clamp(0, 150);
-        if x.colere > 85 && self.alea.pct(45) { self.gronder(l); }
+        let debout = self.qui_bougerait(l, t.maitre);
+        if self.assez_nombreux(l, debout.len()) { self.gronder(l); }
     }
 
     pub(crate) fn fixer_la_taille(&mut self, l: Lid, taille: i32) {
@@ -122,7 +122,7 @@ impl Monde {
     }
 
     /// Le village n'en peut plus de son seigneur.
-    fn gronder(&mut self, l: Lid) {
+    pub(super) fn gronder(&mut self, l: Lid) {
         let t = self.ten(l).clone();
         let (p, traits) = (t.maitre, self.personnes[t.maitre].traits);
         let Some(q) = self.meneur(l, p) else { return };
@@ -224,23 +224,16 @@ impl Monde {
 
     // ---------- La justice d'un village ----------
 
-    fn se_quereller(&mut self, l: Lid) {
-        let p = self.ten(l).maitre;
-        let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].maison.is_none()).collect();
-        let Some(a) = self.tirer(&v) else { return };
-        let Some(b) = v.into_iter().filter(|&q| q != a && self.proche(q, a) < 2).min_by_key(|&q| (self.opinion(q, a) + self.opinion(a, q), q)) else { return };
-        let quoi = *self.alea.choix(QUERELLES);
-        let droit = self.personnes[a].traits.honneur + self.alea.i32(-25, 25) >= self.personnes[b].traits.honneur;
-        let t = self.dire("litige", Scene { a: Some(a), b: Some(b), l: Some(l), mots: &[("quoi", quoi.into())] });
-        let evt = self.evt(Genre::Proces, l, 14, format!("{} et {} devant leur seigneur", tp(a), tp(b)), t, &[(Role::Acteur, a), (Role::Acteur, b), (Role::Evoque, p)], &[self.ten(l).origine]);
-        self.litiges.push(Litige { lieu: l, entre: (a, b), quoi, droit, evt, depuis: self.date });
-    }
-
     /// Le seigneur tranche : `pour` le premier, le second, ou coupe en deux. `epices` : ce que le gagnant lui glisse.
     pub(crate) fn trancher_le_litige(&mut self, l: Lid, pour: Option<bool>, epices: i64) {
+        let p = self.ten(l).maitre;
+        self.trancher(l, p, pour, epices);
+    }
+    /// p rend la sentence : le seigneur, ou l'ancien du village.
+    pub(super) fn trancher(&mut self, l: Lid, p: Pid, pour: Option<bool>, epices: i64) {
         let Some(k) = self.litiges.iter().position(|x| x.lieu == l) else { return };
         let x = self.litiges.remove(k);
-        let ((a, b), p) = (x.entre, self.ten(l).maitre);
+        let (a, b) = x.entre;
         let (g, d) = if pour == Some(false) { (b, a) } else { (a, b) };
         let juste = pour == Some(x.droit);
         let cle = match pour { None => "litige_coupe", Some(_) if juste => "litige_juste", _ => "litige_inique" };
@@ -257,6 +250,7 @@ impl Monde {
         let c = &mut self.lieux[l].colere;
         *c = (*c + if juste { -10 } else if pour.is_none() { -3 } else { 8 }).max(0);
         if juste { self.reputer(p, Renom::Juste, 14, e); }
+        self.appliquer(&x, pour, e);
     }
 
     /// Le joueur n'a jamais répondu : ils ont réglé cela à leur façon.
@@ -304,6 +298,7 @@ impl Monde {
         let aisance = self.aisance().max(1) as i32;
         let envie = |n: i32| (n * 100 / aisance).max(1);
         for m in 0..self.maisons.len() {
+            self.des("donner_des_terres", m as u64);
             let Some(l) = self.terre_a_ceder(m) else { continue };
             let d = self.decideur(m).unwrap();
             if self.joue(d) { continue; }
@@ -326,6 +321,7 @@ impl Monde {
 
     pub(super) fn vie_des_fiefs(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("vie_des_fiefs", l as u64);
             if self.lieux[l].fief().is_none() { continue; }
             if !self.vivant(self.ten(l).maitre) { self.heriter_du_fief(l); if self.lieux[l].tenure.is_none() { continue; } }
             self.tenir_tete(l);
@@ -342,9 +338,9 @@ impl Monde {
                     let or = |q: Pid| self.personnes[q].or();
                     // L'or parle à ceux qui l'écoutent.
                     if t.avidite > t.honneur && or(a).max(or(b)) >= 6 && self.alea.pct(70) { self.trancher_le_litige(l, Some(self.personnes[a].or() >= self.personnes[b].or()), 4); }
-                    else { let vu = self.alea.pct(50 + t.honneur / 3 + t.ruse / 6); let moitie = self.alea.pct(15); self.trancher_le_litige(l, if moitie { None } else { Some(x.droit == vu) }, 0); }
+                    else { let pour = self.entendre(&x, p); self.trancher_le_litige(l, pour, 0); }
                 }
-            } else if self.alea.pct(if self.joue(p) { 14 } else { 3 }) { self.se_quereller(l); }
+            }
             if !self.joue(p) && self.captif(p).is_none() { self.gouverner(l); }
         }
     }

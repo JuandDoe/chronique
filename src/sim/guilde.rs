@@ -32,6 +32,7 @@ impl Monde {
         for k in (0..self.guildes.len()).rev() { self.compter_la_guilde(k); }
         if self.guildes.len() < 2 && self.alea.sur10k(self.au_temps(Air::Or, 400, 80)) { self.ouvrir_une_guilde(); }
         for evt in self.guildes.iter().map(|g| g.evt).collect::<Vec<_>>() {
+            self.des_sur("guildes", evt);
             self.racheter(evt);
             self.prendre_une_commande(evt);
             self.faire_les_besognes(evt);

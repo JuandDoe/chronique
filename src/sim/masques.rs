@@ -103,7 +103,7 @@ impl Monde {
         if q.maison.is_some() || q.traits.ruse < 42 || q.conjoint.is_some() || q.enfants.iter().any(|&x| self.vivant(x) && !self.adulte(x)) || self.lieux[q.lieu].hameau.is_some() { return false; }
         let l = q.lieu;
         let v: Vec<Lid> = (0..self.lieux.len()).filter(|&x| x != l && self.lieux[x].hameau.is_none() && !self.lieux[l].voisins.contains(&x)).collect();
-        let Some(&vers) = (!v.is_empty()).then(|| self.alea.choix(&v)) else { return false };
+        let Some(&vers) = (!v.is_empty()).then(|| self.alea.elire(&v)) else { return false };
         let n = self.personnes[p].or().min(HABIT);
         self.payer(Bourse::Personne(p), Bourse::Lieu(l), n);
         self.se_masquer(p, Tenue::Pelerin, &[], &[cause]);
@@ -114,6 +114,7 @@ impl Monde {
     /// Chaque mois : on se méfie, on reconnaît une démarche, ou l'on oublie de mentir.
     pub(super) fn vie_des_masques(&mut self) {
         for p in self.masques.iter().map(|m| m.qui).collect::<Vec<_>>() {
+            self.des_de("vie_des_masques", p);
             if !self.vivant(p) { self.masques.retain(|m| m.qui != p); continue; }
             if self.joue(p) || self.suite.contains(&p) { continue; }
             if self.a_l_ecart(p) { self.oter_le_masque(p, None); continue; }

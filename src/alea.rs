@@ -6,6 +6,20 @@ pub struct Alea {
     s: [u64; 4],
 }
 
+/// Mélange un nombre : deux clés voisines donnent deux nombres sans rapport.
+pub fn brasser(x: u64) -> u64 {
+    let z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    let z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Ce qui distingue une chose dans une liste, où qu'elle s'y trouve et si longue qu'elle soit.
+pub trait Cle { fn cle(&self) -> u64; }
+impl Cle for usize { fn cle(&self) -> u64 { *self as u64 } }
+impl Cle for str { fn cle(&self) -> u64 { self.bytes().fold(0xCBF2_9CE4_8422_2325, |h, c| (h ^ c as u64).wrapping_mul(0x0100_0000_01B3)) } }
+impl<T: Cle + ?Sized> Cle for &T { fn cle(&self) -> u64 { (**self).cle() } }
+
 impl Alea {
     pub fn new(graine: u64) -> Self {
         let mut x = graine;
@@ -56,9 +70,16 @@ impl Alea {
         ((self.i32(0, 100) + self.i32(0, 100) + self.i32(0, 100)) / 3).clamp(1, 100)
     }
 
-    /// Un élément au hasard. La liste ne doit pas être vide.
+    /// Un élément au hasard, dans une liste toujours la même. Elle ne doit pas être vide.
     pub fn choix<'a, T>(&mut self, v: &'a [T]) -> &'a T {
         let i = self.entre(0, v.len() as i64 - 1) as usize;
         &v[i]
+    }
+
+    /// Un élément au hasard, dans une liste qui change. Ni l'ordre ni la longueur ne comptent : en ajouter un ne change le choix que s'il est choisi.
+    /// Pour des gens, `Monde::tirer` : leur numéro dépend de tous ceux qui sont nés avant.
+    pub fn elire<'a, T: Cle>(&mut self, v: &'a [T]) -> &'a T {
+        let sel = self.brut();
+        v.iter().max_by_key(|x| brasser(sel ^ x.cle())).unwrap()
     }
 }

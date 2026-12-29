@@ -5,6 +5,7 @@ use super::*;
 impl Monde {
     pub(super) fn eveils(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("eveils", p);
             if self.personnes[p].genes < 2 || self.personnes[p].don != Don::Aucun || !(13..=25).contains(&self.age(p)) || !self.alea.pct(4) { continue; }
             self.personnes[p].don = Don::Cache;
             let l = self.personnes[p].lieu;
@@ -78,7 +79,7 @@ impl Monde {
         let m = self.suzerain(c);
         let terres = self.terres(m);
         if terres.is_empty() || self.personnes[p].maison == Some(m) { return false; }
-        let l = *self.alea.choix(&terres);
+        let l = *self.alea.elire(&terres);
         self.gater_la_terre(p, Some(c), l, &format!("{motif} "), causes);
         true
     }
@@ -171,7 +172,7 @@ impl Monde {
         causes.extend(self.dernier_evt(p, Genre::Eveil));
         self.personnes[p].raison = 55;
         if pres.is_empty() { return false; }
-        let v = *self.alea.choix(&pres);
+        let v = self.tirer(&pres).unwrap();
         let lien = self.lien(p, v).map(|x| format!(", {x}")).unwrap_or_default();
         let debut = self.dire("folie", Scene { a: Some(p), ..Default::default() });
         let e = self.evt(Genre::Folie, l, 50 + self.rang(v) * 8, format!("La nuit de folie {}", dp(p)),

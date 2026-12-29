@@ -5,6 +5,7 @@ use super::*;
 impl Monde {
     pub(super) fn mortalite(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("mortalite", p);
             // Le joueur ne meurt pas de maladie dans son dos ; la vieillesse, elle, ne prévient personne.
             if self.joue(p) && self.age(p) + self.personnes[p].usure < 60 { continue; }
             let a = self.age(p) + self.personnes[p].usure;
@@ -56,7 +57,7 @@ impl Monde {
         }
     }
 
-    pub(crate) fn mourir(&mut self, p: Pid, cause: String, e: Eid) {
+    pub fn mourir(&mut self, p: Pid, cause: String, e: Eid) {
         if !self.vivant(p) { return; }
         self.personnes[p].mort = Some(self.date);
         self.personnes[p].cause_mort = cause;
@@ -74,6 +75,7 @@ impl Monde {
         let conjoint = self.personnes[p].conjoint.take();
         if let Some(c) = conjoint {
             self.personnes[c].conjoint = None;
+            self.laisser_attendre(p, c, e);
         }
         let enfants: Vec<Pid> = self.personnes[p].enfants.iter().copied().filter(|&c| self.vivant(c)).collect();
         // L'or passe à celui à qui on l'a promis, à l'aîné, sinon au conjoint, sinon à celui à qui l'on a tout appris, sinon il reste au village.
@@ -90,7 +92,7 @@ impl Monde {
         if !self.joue(p) && self.adulte(p) && (self.personnes[p].don == Don::Connu || m.is_some() && self.evts[e].causes.iter().any(|&c| self.evts[c].genre == Genre::Bataille)) { self.a_enterrer.push((p, e)); }
         // Les champs suivent l'or.
         let terres = std::mem::take(&mut self.personnes[p].terres);
-        if let Bourse::Personne(h) = vers { if self.personnes[h].maison.is_none() { self.personnes[h].terres = (self.personnes[h].terres + terres).min(8); } }
+        if let Bourse::Personne(h) = vers { if self.personnes[h].maison.is_none() { self.personnes[h].terres = (self.personnes[h].terres + terres).min(8); if terres > 0 { let puine = enfants.iter().copied().find(|&c| c != h && self.personnes[c].lieu == l && self.personnes[c].maison.is_none()); self.attester(l, Disputable::Champ, h, puine, e); } } }
         // Les rancunes s'héritent.
         let legs: Vec<Souvenir> = self.personnes[p].souvenirs.iter()
             .filter(|s| self.poids_actuel(s) <= -40 && self.vivant(s.cible)).cloned().collect();
@@ -120,10 +122,11 @@ impl Monde {
     }
 
     pub(super) fn naissances(&mut self) {
-        let vivants = self.vivants.len() as i32;
         let cible = self.monde_attendu();
+        let berceaux: Vec<i32> = (0..self.lieux.len()).map(|l| self.place_au_monde(l)).collect();
         let neiges: Vec<Option<Eid>> = (0..self.lieux.len()).map(|l| self.neuf_mois_apres(l)).collect();
         for p in self.vivants.clone() {
+            self.des_de("naissances", p);
             if !self.femme(p) || !(18..=43).contains(&self.age(p)) || !self.vivant(p) { continue; }
             let mari = self.personnes[p].conjoint.filter(|&h| !self.femme(h));
             let amant = self.personnes[p].amour.filter(|&a| self.vivant(a) && !self.femme(a)
@@ -133,9 +136,10 @@ impl Monde {
             let maison = self.personnes[p].maison;
             let mut chance = if mari.is_some() { 178 } else if amant.is_some() { 50 } else { continue };
             chance = match maison {
-                Some(m) => chance * 13 / (self.par_maison[m].len() as i32).max(4),
-                // Plus le pays est plein, plus les berceaux sont rares.
-                None => { let r = cible * 100 / vivants.max(1); chance * r / 100 * r / 100 * r / 100 }
+                // On fait des enfants tant qu'il y a de quoi les nourrir : ceux qui seront de trop viendront plus tard.
+                Some(m) => chance * (20 + (self.maisons[m].or() / (self.par_maison[m].len() as i64 + 1)) as i32 * 8).clamp(30, 120) / 100,
+                // Chaque village fait les siens, selon ce que ses champs peuvent porter.
+                None => { let r = berceaux[self.personnes[p].lieu]; chance * r / 100 * r / 100 * r / 100 }
             };
             let neige = neiges[self.personnes[p].lieu].filter(|_| mari.is_some());
             if neige.is_some() { chance *= 3; }
@@ -190,8 +194,7 @@ impl Monde {
         // Des visages sortent de la foule quand la chronique se vide.
         while (self.vivants.len() as i32) < cible * 9 / 10 {
             let a = self.alea.i32(18, 30);
-            // Là où il manque du monde.
-            let l = self.village_clairseme();
+            let l = self.ou_il_y_a_de_la_place();
             self.roturier_de(l, a);
         }
     }
@@ -200,7 +203,8 @@ impl Monde {
 
     pub(super) fn mariages(&mut self) {
         for p in self.vivants.clone() {
-            if !self.vivant(p) || self.joue(p) || self.a_l_ecart(p) || self.personnes[p].conjoint.is_some() || self.promis(p).is_some() { continue; }
+            self.des_de("mariages", p);
+            if !self.vivant(p) || self.joue(p) || self.a_l_ecart(p) || self.personnes[p].conjoint.is_some() || self.promis(p).is_some() || self.attend(p) { continue; }
             let age = self.age(p);
             if !(18..=if self.femme(p) { 38 } else { 50 }).contains(&age) { continue; }
             if !self.alea.pct(if self.personnes[p].maison.is_some() { 7 } else { 4 }) { continue; }
@@ -356,6 +360,7 @@ impl Monde {
 
     pub(super) fn amours(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("amours", p);
             if !self.adulte(p) || self.age(p) > 55 || !self.vivant(p) || self.joue(p) || self.a_l_ecart(p) { continue; }
             if let Some(a) = self.personnes[p].amour {
                 if !self.vivant(a) {
@@ -428,15 +433,22 @@ impl Monde {
     }
 
     pub(crate) fn regler_successions(&mut self) {
+        let mut plus_tard = vec![];
         while let Some((m, e)) = self.a_regler.pop() {
-            if self.active(m) && self.maisons[m].chef.is_none() { self.succession(m, e); }
+            if !self.active(m) || self.maisons[m].chef.is_some() { continue; }
+            // Il est mort loin d'ici, et l'on met encore son couvert.
+            if !self.maison_prevenue(m, e) { plus_tard.push((m, e)); continue; }
+            self.succession(m, e);
         }
+        self.a_regler = plus_tard;
     }
 
     fn succession(&mut self, m: Mid, mort: Eid) {
+        self.des("successions", m as u64);
         let h = self.heritiers(m);
         let Some(&aine) = h.first() else { return };
         let l = self.maisons[m].siege;
+        let tenait = self.maisons[m].regent.take();
         let mut gagnant = aine;
         let ancien = self.maisons[m].chefs.last().unwrap().0;
         let siege = if m == self.trone { "le Haut-Siège" } else { "la maison" };
@@ -445,6 +457,8 @@ impl Monde {
             let b = self.croit_batard(r, aine);
             let mut s = self.personnes[r].traits.ambition - self.opinion(r, aine) / 2 - self.personnes[r].traits.honneur / 3;
             if b.is_some() { s += 45; }
+            // Il avait les clés pendant que l'autre mourait au loin.
+            if tenait == Some(r) { s += 18; }
             if !self.adulte(aine) { s += 25; }
             (s > 62).then_some((s, r, b))
         }).max();
@@ -453,6 +467,7 @@ impl Monde {
             let (mut pour, mut contre) = (0, 0);
             let mut camp_aine = vec![];
             for p in self.membres(m) {
+                self.des_de("succession", p);
                 if !self.adulte(p) || p == r || p == aine { continue; }
                 let mut v = self.opinion(p, r) - self.opinion(p, aine) + self.alea.i32(-20, 20);
                 if self.croit_batard(p, aine).is_some() { v += 50; }
@@ -502,6 +517,8 @@ impl Monde {
         }
         self.lier_maison(e, m);
         self.maisons[m].chef = Some(gagnant);
+        // Un nouveau visage : chacun se demande si les autres vont encore payer.
+        self.maisons[m].prestige = self.maisons[m].prestige.min(0) - if !self.adulte(gagnant) { 28 } else if rival.is_some() { 24 } else { 12 } - (self.villages_de(m).len() as i32 - 4).max(0);
         (self.maisons[m].regent, self.maisons[m].taux) = (None, None);
         self.maisons[m].chefs.push((gagnant, self.date));
         self.demenager(gagnant, l);
@@ -531,6 +548,7 @@ impl Monde {
                 if self.maisons[m].regent.is_none() && !self.adulte(c) { self.nommer_regent(m); }
                 continue;
             }
+            if self.a_regler.iter().any(|x| x.0 == m) && !self.membres(m).is_empty() { continue; }
             let derniere = self.maisons[m].evts.last().copied();
             let l = self.maisons[m].siege;
             self.maisons[m].eteinte = Some(self.date);
@@ -555,7 +573,7 @@ impl Monde {
                 }
             }
             self.laisser_un_fort(m, l, fin);
-            if !self.se_partager_les_restes(m, fin) { self.anoblir(m, fin); }
+            if !self.disperser(m, fin) { self.anoblir(m, fin); }
         }
     }
 
@@ -575,8 +593,6 @@ impl Monde {
         });
         let devises = ["Partis de rien", "Le nom se gagne", "Hier la boue", "Ce que nos mains ont pris", "Nul ne nous l'a donné"];
         let dv = *self.alea.choix(&devises);
-        // Un tirage qui ne sert plus. L'ôter décalerait tout le hasard qui suit, donc l'histoire.
-        self.alea.brut();
         let m = self.ajouter_maison(self.personnes[p].famille, l, dv);
         let or = self.maisons[ancienne].or();
         self.payer(Bourse::Maison(ancienne), Bourse::Maison(m), or);

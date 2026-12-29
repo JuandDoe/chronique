@@ -24,6 +24,7 @@ impl Monde {
     pub(super) fn vie_des_betes(&mut self) {
         let hiver = self.hiver();
         for l in 0..self.lieux.len() {
+            self.des("vie_des_betes_2", l as u64);
             if self.lieux[l].hameau.is_some() || !self.sauvage(l) || self.meutes.iter().any(|m| m.lieu == l) || !self.alea.sur10k(if hiver { 400 } else { 70 } * self.au_temps(Air::Froid, 2, 1)) { continue; }
             let espece = if self.alea.pct(22) { Espece::Ours } else { Espece::Loup };
             let nombre = if espece == Espece::Ours { 1 } else { self.alea.i32(3, 6) };
@@ -31,11 +32,12 @@ impl Monde {
             self.meutes_vues += 1;
         }
         for id in self.meutes.iter().map(|m| m.id).collect::<Vec<_>>() {
+            self.des("vie_des_betes", id as u64);
             let Some(k) = self.meutes.iter().position(|m| m.id == id) else { continue };
             // La faim les pousse vers les étables ; au printemps, elles remontent dans les bois.
             if self.alea.pct(if hiver { 25 } else { 12 }) {
                 let v: Vec<Lid> = self.lieux[self.meutes[k].lieu].voisins.iter().copied().filter(|&v| hiver || self.sauvage(v)).collect();
-                if !v.is_empty() { self.meutes[k].lieu = *self.alea.choix(&v); }
+                if !v.is_empty() { self.meutes[k].lieu = *self.alea.elire(&v); }
             }
             let m = &self.meutes[k];
             let faim = match (m.espece, hiver) { (Espece::Loup, true) => 380, (Espece::Loup, false) => 60, (_, true) => 25, (_, false) => 130 };
@@ -175,6 +177,7 @@ impl Monde {
     /// L'hiver, on tend des collets et l'on vend les peaux.
     fn chasser(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("chasser", l as u64);
             if !self.sauvage(l) || !self.alea.pct(30) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 60 && self.personnes[p].maison.is_none() && self.personnes[p].metier == Metier::Paysan).collect();
             let Some(p) = self.tirer(&v) else { continue };

@@ -30,7 +30,7 @@ impl Monde {
 
     /// p prépare-t-il déjà sa vengeance contre c ? Alors il n'improvise pas.
     pub(super) fn poursuit(&self, p: Pid, c: Pid) -> bool {
-        self.projet_de(p).is_some_and(|k| k.cible == Some(c))
+        self.projets.iter().any(|k| k.qui == p && k.cible == Some(c))
     }
 
     /// Gardé pour un mariage au Haut-Siège, d'un côté ou de l'autre : on ne le marie pas ailleurs.
@@ -40,7 +40,7 @@ impl Monde {
 
     pub(super) fn vie_des_projets(&mut self) {
         for p in self.vivants.clone() {
-            if (p as i32 + self.date) % 12 == 6 && self.adulte(p) && !self.joue(p) && self.projet_de(p).is_none() { self.concevoir(p); }
+            if (p as i32 + self.date) % 12 == 6 && self.adulte(p) && !self.joue(p) && self.a_le_temps(p) { self.concevoir(p); }
         }
         let mut i = 0;
         while i < self.projets.len() {
@@ -78,7 +78,7 @@ impl Monde {
             if let Some(x) = x { let q = self.parti_royal(x); self.lancer(p, Dessein::HautSiege(x), q, "projet_haut", vec![]); return; }
         }
         if self.maisons[m].or() >= 120 && t.compassion + t.piete > 95 && self.alea.pct(12) {
-            let l = *self.alea.choix(&self.terres(m));
+            let l = *self.alea.elire(&self.terres(m));
             let i = self.alea.entre(0, OUVRAGES.len() as i64 - 1) as usize;
             // Un pont, il faut de l'eau dessous.
             let i = if i == PONT && self.port(l).is_none() { HALLE } else { i };
@@ -115,6 +115,7 @@ impl Monde {
         self.raconter(&mut k, cle, titre, 26 + self.rang(p) * 3, causes);
         self.attendre(&mut k);
         self.personnes[p].desseins.push(but);
+        self.prendre(p, temps::PROJET);
         self.projets.push(k);
     }
 
@@ -309,7 +310,7 @@ impl Monde {
                     self.ceder(l, m, e);
                     return;
                 }
-                let libres = [m, n].iter().all(|&x| !self.en_guerre(x) && self.maisons[x].lasse_jusqua <= self.date) && self.pacte(m, n).is_none();
+                let libres = [m, n].iter().all(|&x| !self.en_guerre(x)) && self.pacte(m, n).is_none();
                 if libres && t.ambition + t.courage > 95 && self.maisons[m].or() >= 40 && self.force(m) * 10 > self.force(n) * 8 && self.alea.pct(50) {
                     let raison = self.dire("terre_guerre", Scene { a: Some(p), l: Some(l), ..Default::default() });
                     self.declarer(m, n, p, Enjeu::Terre(l), vec![k.evt], raison);

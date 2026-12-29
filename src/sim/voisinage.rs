@@ -55,6 +55,7 @@ impl Monde {
         let recents: Vec<Eid> = (0..self.evts.len()).rev().take_while(|&e| self.date - self.evts[e].date <= 10).filter(|&e| self.evts[e].date < self.date).collect();
         let deja: BTreeSet<Eid> = recents.iter().flat_map(|&e| self.evts[e].causes.iter().copied()).collect();
         for e in recents.into_iter().rev().filter(|e| !deja.contains(e)) {
+            self.des_sur("suites_entre_voisins", e);
             let (l, titre) = (self.evts[e].lieu, self.evts[e].titre.as_str());
             if titre.contains(" donne raison à ") {
                 let (a, b) = (self.evts[e].acteurs[1].1, self.evts[e].acteurs[2].1);
@@ -92,6 +93,7 @@ impl Monde {
     pub(super) fn vie_des_voisins(&mut self) {
         self.suites_entre_voisins();
         for l in 0..self.lieux.len() {
+            self.des("vie_des_voisins", l as u64);
             if self.lieux[l].hameau.is_some() { continue; }
             if self.alea.sur10k(55) {
                 let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 55 && self.personnes[p].maison.is_none() && self.personnes[p].or() < 8 && !matches!(self.personnes[p].metier, Metier::Pretre | Metier::Chevalier)).collect();

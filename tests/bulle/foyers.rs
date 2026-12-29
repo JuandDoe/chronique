@@ -7,6 +7,8 @@ fn on_pese_sur_la_chronique() {
     let fils = ensemble(1..=12, |g| {
         let mut w = monde(g, 45);
         let l = if g % 2 == 0 { peuple(&w) } else { w.maisons[w.lieux[0].proprietaire].siege };
+        // Un village sur trois n'attend que quelqu'un pour le dire tout haut.
+        if g % 3 == 0 { w.lieux[l].colere = 90; }
         // Trois timides en veulent au même voisin, et n'oseront pas le lui dire.
         let v: Vec<Pid> = w.par_lieu[l].iter().copied().filter(|&p| w.adulte(p) && w.personnes[p].maison.is_none()).collect();
         if let Some((&z, reste)) = v.split_first() {
@@ -401,6 +403,11 @@ fn on_devient_seigneur() {
                     if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 600) as usize % v.len()])); } }
                 // Ailleurs, on prend le village sans tomber, rien ne le calme, et l'on tient assez longtemps pour l'entendre.
                 if g % 4 == 2 { if b.mon_fief() == Some(l) { b.w.lieux[l].colere = 150; } for q in b.bande.clone().into_iter().chain([moi]) { if let Some(c) = b.corps.iter_mut().find(|c| c.qui == q) { c.sante = sain.clone(); } } }
+                // Deux voisins ont toujours quelque chose à se disputer.
+                if g % 4 == 2 && b.mon_fief() == Some(l) && !b.w.litiges.iter().any(|x| x.lieu == l) {
+                    let v: Vec<Pid> = b.w.par_lieu[l].iter().copied().filter(|&p| p != moi && b.w.adulte(p) && b.w.captif(p).is_none() && b.w.personnes[p].maison.is_none() && !b.bande.contains(&p)).take(2).collect();
+                    if v.len() == 2 { let (evt, depuis) = (b.w.evts.len() - 1, b.w.date); b.w.litiges.push(Litige { lieu: l, entre: (v[0], v[1]), quoi: "une clôture", droit: true, evt, depuis, sur: None }); }
+                }
                 if b.mon_fief() == Some(l) && !accuse {
                     accuse = true;
                     // Une fois sur deux, la maison renonce tout de suite : il ne reste que le village à craindre.
@@ -886,7 +893,7 @@ fn on_fonde_sa_maison() {
                     if b.w.pacte(m, o).is_none() || !b.w.active(avant) || b.w.en_guerre(o) { continue; }
                     // On l'attaque. Il rappelle ce qui fut juré.
                     let evt = b.w.evts.len() - 1;
-                    b.w.guerres.push(Guerre { nom: "guerre d'essai".into(), attaque: vec![avant], defense: vec![o], enjeu: Enjeu::Terre(b.w.maisons[o].siege), debut: b.w.date, evt, score: 0, batailles: vec![], traitres: vec![], finie: false });
+                    b.w.guerres.push(Guerre { forces: (10, 10), nom: "guerre d'essai".into(), attaque: vec![avant], defense: vec![o], enjeu: Enjeu::Terre(b.w.maisons[o].siege), debut: b.w.date, evt, score: 0, batailles: vec![], traitres: vec![], finie: false });
                     let guerre = b.w.guerres.len() - 1;
                     b.w.appels.push(Appel { guerre, evt, par: o, allie: m, quand: b.w.date + 2 });
                     b.w.visites.push(Visite { qui: d, affaire: Affaire::Appel, evt });

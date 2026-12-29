@@ -12,8 +12,9 @@ impl Monde {
         let mut v = std::mem::take(&mut self.mordus);
         v.retain(|m| self.vivant(m.qui) && !self.joue(m.qui));
         self.mordus = v;
-        for l in 0..self.lieux.len() { if self.lieux[l].hameau.is_none() && self.alea.sur10k(self.au_temps(Air::Or, 560, 220)) { self.soir_de_des(l); } }
+        for l in 0..self.lieux.len() { self.des("vie_des_jeux_2", l as u64); if self.lieux[l].hameau.is_none() && self.alea.sur10k(self.au_temps(Air::Or, 560, 220)) { self.soir_de_des(l); } }
         for m in self.mordus.clone() {
+            self.des_de("vie_des_jeux", m.qui);
             if !self.disponible(m.qui) { continue; }
             if self.alea.sur10k(120 + m.perdu as i32 * 4) { self.lacher_les_des(m); } else if self.alea.pct(50) { self.se_ruiner(m); }
         }
@@ -95,7 +96,7 @@ impl Monde {
         // Plus rien à poser sur la table : on s'en va avant le jour, sans dire au revoir.
         if self.dettes_de(p).is_empty() || !self.alea.pct(12) { return; }
         let v: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none()).collect();
-        let Some(v) = self.tirer(&v) else { return };
+        let Some(v) = self.elire(&v) else { return };
         let causes: Vec<Eid> = [m.evt].into_iter().chain(self.dettes_de(p).iter().map(|d| d.evt).filter(|&e| e != m.evt)).collect();
         let t = self.dire("jeu_parti", Scene { a: Some(p), l: Some(l), ..Default::default() });
         self.evt(Genre::Jeu, l, 14, format!("{} s'en va de nuit", tp(p)), t, &[(Role::Acteur, p)], &causes);
@@ -118,6 +119,7 @@ impl Monde {
         let e = self.evt(Genre::Jeu, l, 16, format!("{} joue son champ et le perd", tp(d)), t, &[(Role::Acteur, d), (Role::Acteur, g)], &[cause]);
         self.personnes[d].terres -= 1;
         self.personnes[g].terres += 1;
+        self.attester(l, Disputable::Champ, g, Some(d), e);
         self.retenir(d, g, -34, e, "un champ perdu aux dés".into());
         for q in self.parente(d).into_iter().filter(|&q| self.adulte(q) && self.proche(q, d) == 3).collect::<Vec<_>>() { self.retenir(q, d, -24, e, "notre champ, sur une table de taverne".into()); }
     }

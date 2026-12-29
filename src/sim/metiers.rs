@@ -94,7 +94,7 @@ impl Monde {
             foyer(p) && self.age(p) < 40 && q.serment.is_none() && q.conjoint.is_none_or(|c| foyer(c) && self.maisons[m].chef != Some(c) && !self.heritiers(m).iter().take(4).any(|&h| h == c))
         });
         let Some(p) = elu else { return };
-        let (de, vers) = (self.personnes[p].lieu, self.village_clairseme());
+        let (de, vers) = (self.personnes[p].lieu, self.ou_il_y_a_de_la_place());
         let mut foyer = vec![p];
         foyer.extend(self.personnes[p].conjoint);
         for x in foyer.clone() { for &c in &self.personnes[x].enfants { if self.vivant(c) && self.age(c) < 18 && self.personnes[c].maison == Some(m) && self.promis(c).is_none() && !self.a_l_ecart(c) && !foyer.contains(&c) { foyer.push(c); } } }

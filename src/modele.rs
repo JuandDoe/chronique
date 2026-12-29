@@ -626,6 +626,8 @@ impl Savoir {
 /// Quelqu'un, vivant ou mort. On n'efface personne : la chronique en a encore besoin.
 #[derive(Clone)]
 pub struct Personne {
+    /// Ce qui fait ses dés à lui, tiré à sa naissance. Son numéro ne convient pas : il dépend de tous ceux qui sont nés avant.
+    pub sceau: u64,
     pub prenom: String,
     pub famille: Fid,
     pub sexe: Sexe,
@@ -685,6 +687,9 @@ pub struct Personne {
     pub desseins: Vec<Dessein>,
     pub evts: Vec<Eid>,
     pub derniere_action: Date,
+    /// Les jours déjà promis à quelque chose, et jusqu'à quand on est loin.
+    pub pris: i32,
+    pub dehors: Date,
     /// Ce qu'on a appris récemment, dans l'ordre : seule matière des conversations.
     pub recents: Vec<(Cid, Date)>,
     /// Chez qui l'on grandit en gage de paix.
@@ -692,14 +697,15 @@ pub struct Personne {
 }
 
 impl Personne {
-    pub(crate) fn nouvelle(prenom: String, famille: Fid, sexe: Sexe, naissance: Date, lieu: Lid, traits: Traits) -> Personne {
+    pub(crate) fn nouvelle(prenom: String, famille: Fid, sexe: Sexe, naissance: Date, lieu: Lid, traits: Traits, sceau: u64) -> Personne {
         Personne {
+            sceau,
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
             unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, geste: None, epreuves: vec![], jet: Jet::Rien, serment: None, venu: None,
             genes: 0, don: Don::Aucun, raison: 100, usure: 0, or: 0, souvenirs: vec![],
             croyances: BTreeMap::new(), but: But::Devoir, amour: None, actes: vec![], renom: None, liens: vec![], desseins: vec![], evts: vec![],
-            derniere_action: 0, recents: vec![], otage: None,
+            derniere_action: 0, pris: 0, dehors: 0, recents: vec![], otage: None,
         }
     }
     /// Ce qu'il a sur lui. Pour le changer : `Monde::payer`.
@@ -739,14 +745,21 @@ pub struct Maison {
     pub eteinte: Option<Date>,
     pub chefs: Vec<(Pid, Date)>,
     pub evts: Vec<Eid>,
-    pub lasse_jusqua: Date,
+    /// Ce qu'on croit d'elle : une victoire, une pendaison ou un défilé le montent, une défaite ou un refus impuni le baissent.
+    pub prestige: i32,
+    /// Qui garde la maison quand le chef est loin, et depuis quel départ.
+    pub cles: Option<(Pid, Eid)>,
+    /// Jusqu'à quand son dernier défilé la fait paraître plus forte qu'elle n'est.
+    pub parade: Date,
+    /// Ce qu'elle croit de la force des autres, et depuis quand.
+    pub idees: BTreeMap<Mid, (i32, Date)>,
 }
 
 impl Maison {
     pub(crate) fn neuve(famille: Fid, siege: Lid, devise: &str, blason: Blason, fondee: Date) -> Maison {
         Maison {
             famille, siege, devise: devise.into(), blason, taux: None, chef: None, regent: None, or: 0,
-            fondee, eteinte: None, chefs: vec![], evts: vec![], lasse_jusqua: 0,
+            fondee, eteinte: None, chefs: vec![], evts: vec![], prestige: 0, cles: None, parade: 0, idees: BTreeMap::new(),
         }
     }
     /// Son trésor. Pour le changer : `Monde::payer`.
@@ -802,7 +815,10 @@ pub struct Lieu {
     pub gibier: i32,
     or: i64,
     pub mine: bool,
+    /// Ce que le village a à reprocher à son maître. Personne ne sait combien les autres en pensent : voir `qui_bougerait()`.
     pub colere: i32,
+    /// Depuis quand il ne paie plus sa maison, et le jour où il l'a dit.
+    pub refus: Option<(Date, Eid)>,
     pub malheur: Option<Eid>,
     /// Coupé du monde par la neige : jusqu'à quand, et depuis quel événement.
     pub neige: Option<(Date, Eid)>,
@@ -817,7 +833,7 @@ impl Lieu {
     pub(crate) fn neuf(nom: String, terrain: Terrain, (x, y): (i32, i32), fertilite: i32, peuple: i64, grenier: i64) -> Lieu {
         Lieu {
             nom, terrain, x, y, voisins: vec![], proprietaire: 0, fertilite, fertilite_base: fertilite, peuple, grenier, gibier: 40, or: 0,
-            mine: false, colere: 0, malheur: None, neige: None, matiere: Remise::neuve(peuple), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None, visage: Visage::default(),
+            mine: false, colere: 0, refus: None, malheur: None, neige: None, matiere: Remise::neuve(peuple), moeurs: Default::default(), ancien: None, ouvrages: vec![], evts: vec![], hameau: None, tenure: None, visage: Visage::default(),
         }
     }
     /// L'or du village. Pour le changer : `Monde::payer`.
@@ -920,7 +936,21 @@ impl Tenure { pub fn new(maitre: Pid, origine: Eid, taille: i32) -> Tenure { Ten
 
 /// Deux villageois devant leur seigneur. `droit` : le premier a raison.
 #[derive(Clone, Copy, Debug)]
-pub struct Litige { pub lieu: Lid, pub entre: (Pid, Pid), pub quoi: &'static str, pub droit: bool, pub evt: Eid, pub depuis: Date }
+pub struct Litige { pub lieu: Lid, pub entre: (Pid, Pid), pub quoi: &'static str, pub droit: bool, pub evt: Eid, pub depuis: Date,
+    /// Le droit qu'on se dispute.
+    pub sur: Option<Eid> }
+/// Quelqu'un est allé d'un village à l'autre, et peut-être revenu.
+#[derive(Clone, Copy, Debug)]
+pub struct Trajet { pub qui: Pid, pub de: Lid, pub a: Lid, pub retour: bool }
+/// `qui` attend quelqu'un qui est mort loin de là. `fini` : le jour où l'on a cessé de mettre son écuelle.
+#[derive(Clone, Copy, Debug)]
+pub struct Attente { pub qui: Pid, pub mort: Pid, pub evt: Eid, pub fini: Option<Eid> }
+/// Ce qui peut se disputer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Disputable { Champ, Dette(i64) }
+/// Un droit, et ceux qui s'en souviennent. `contre` : celui qui le tenait avant, ou qui doit. `dernier` : la dernière fois qu'un témoin s'est perdu.
+#[derive(Clone, Debug)]
+pub struct Droit { pub lieu: Lid, pub quoi: Disputable, pub qui: Pid, pub contre: Option<Pid>, pub evt: Eid, pub temoins: Vec<Pid>, pub ecrit: bool, pub dernier: Option<Eid> }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Genre {
@@ -1062,6 +1092,10 @@ pub struct Promesse {
     pub evt: Eid,
 }
 
+/// Ce qui se marchande de gré à gré.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Bien { Champ, Lame, Mule }
+
 /// Pourquoi on fait la guerre.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Enjeu {
@@ -1078,6 +1112,8 @@ pub struct Guerre {
     pub enjeu: Enjeu,
     pub debut: Date,
     pub evt: Eid,
+    /// Ce que valaient les deux camps le jour où l'on a marché.
+    pub forces: (i32, i32),
     pub score: i32,
     pub batailles: Vec<Eid>,
     /// On ne trahit qu'une fois par guerre.
@@ -1148,6 +1184,15 @@ pub struct Monde {
     pub trone: Mid,
     pub audiences: Vec<Audience>,
     pub litiges: Vec<Litige>,
+    pub droits: Vec<Droit>,
+    /// Qui a marché ce mois-ci, et combien sont passés d'un village à l'autre dans l'année.
+    pub trajets: Vec<Trajet>,
+    pub passages: BTreeMap<(Lid, Lid), i32>,
+    pub attentes: Vec<Attente>,
+    /// Celui qui a pris la place d'un mort, le mort, et le jour où il a frappé à la porte.
+    pub revenants: Vec<(Pid, Pid, Eid)>,
+    /// Jusqu'où l'on a déjà cherché ce qui rassemble, et ce qui se reproche.
+    pub evts_vus: usize,
     /// Le tournoi qu'on prépare, puis celui qu'on a gagné en dernier : quand, qui, où c'est écrit.
     pub tournoi: Option<Tournoi>,
     pub palmares: Option<(Date, Pid, Eid)>,
@@ -1237,6 +1282,8 @@ pub struct Monde {
     pub a_enterrer: Vec<(Pid, Eid)>,
     /// Ce qu'on a vendu quelque part, moins ce qu'on y a acheté, il y a peu.
     pub cours: BTreeMap<(Lid, Denree), i64>,
+    /// Le dernier prix accepté dans chaque village, en centièmes de pièce.
+    pub prix: BTreeMap<(Lid, Bien), i64>,
     /// Les villages nourris cette année.
     pub nourris: BTreeMap<Lid, Date>,
     pub or_initial: i64,
@@ -1352,6 +1399,7 @@ impl Monde {
         let avant = std::mem::replace(&mut self.personnes[p].lieu, l);
         oter(&mut self.par_lieu[avant], p);
         mettre(&mut self.par_lieu[l], p);
+        if avant != l { self.trajets.push(Trajet { qui: p, de: avant, a: l, retour: false }); }
     }
     pub fn affilier(&mut self, p: Pid, m: Option<Mid>) {
         if let Some(a) = std::mem::replace(&mut self.personnes[p].maison, m) { oter(&mut self.par_maison[a], p); }
@@ -1421,6 +1469,21 @@ impl Monde {
         s.poids * (80 - ans).max(10) / 80
     }
 
+    /// Ce que ceux que `a` aime pensent de `b` : on pense à travers les siens, en bien comme en mal.
+    fn par_les_siens(&self, a: Pid, b: Pid) -> i32 {
+        let q = &self.personnes[a];
+        let mut n = 0;
+        for x in q.liens.iter().filter(|k| k.ami).map(|k| k.avec).chain(q.conjoint) {
+            if x == b { continue; }
+            let y = &self.personnes[x];
+            if let Some(k) = y.liens.iter().find(|k| k.avec == b) { n += if k.ami { 24 } else { -30 }; }
+            if y.conjoint == Some(b) { n += 20; }
+            n += y.souvenirs.iter().filter(|s| s.cible == b).map(|s| self.poids_actuel(s)).sum::<i32>().clamp(-60, 60);
+        }
+        // Une bonne parole pèse moins qu'une mauvaise.
+        (if n > 0 { n / 5 } else { n / 3 }).clamp(-25, 18)
+    }
+
     /// Ce que `a` pense de `b`, de -200 à 200.
     pub fn opinion(&self, a: Pid, b: Pid) -> i32 {
         if a == b {
@@ -1432,9 +1495,7 @@ impl Monde {
         // Les siens savent à quoi s'en tenir ; les autres écoutent ce qu'on dit.
         if let Some(k) = pa.liens.iter().find(|k| k.avec == b) { o += if k.ami { 40 } else { -22 }; }
         if proche < 3 { o += pb.renom.map_or(0, |r| r.regard(&pa.traits)); }
-        if pa.maison.is_some() && pa.maison == pb.maison {
-            o += 10;
-        }
+        o += self.par_les_siens(a, b);
         if pa.amour == Some(b) {
             o += 60;
         }

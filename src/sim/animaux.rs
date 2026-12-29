@@ -29,6 +29,7 @@ impl Monde {
             }
         }
         for p in self.vivants.clone() {
+            self.des_de("vie_des_animaux", p);
             let chevalier = self.personnes[p].maison.is_some() || self.personnes[p].metier == Metier::Chevalier || self.personnes[p].or() >= 50;
             let espece = if chevalier && self.alea.pct(65) { Betail::Cheval } else { Betail::Chien };
             let chance = if espece == Betail::Cheval { 110 } else if chevalier || self.personnes[p].jet != Jet::Rien { 50 } else { 16 };

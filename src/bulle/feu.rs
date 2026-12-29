@@ -106,8 +106,8 @@ impl Bulle {
             let bras = self.a_la_chaine(b);
             let f = &mut self.brasiers[k];
             f.force = (f.force + souffle + f.force / 60 - bras).min(1000);
-            // Ce qui couve sous les seaux finit par s'éteindre : sinon, dix voisins et une braise se tiendraient tête pour toujours.
-            if bras > 0 && f.force < 100 { f.force -= 2; }
+            // Ce qui couve sous les seaux finit par s'éteindre : sinon, dix voisins et un feu qui n'avance plus se tiendraient tête pour toujours.
+            if bras > 0 && (f.force < 100 || f.force <= avant) { f.force -= 2; }
             f.mange += f.force.max(0) / 100;
             let (force, mange) = (f.force, f.mange);
             if avant < FOURNAISE && force >= FOURNAISE { self.noter("Le toit entier est pris. On sent la chaleur de l'autre bout de la place.".into()); }

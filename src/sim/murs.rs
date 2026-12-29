@@ -25,9 +25,10 @@ impl Monde {
     pub(crate) fn assieges(&self, s: &Siege) -> Vec<Pid> { self.par_lieu[s.lieu].iter().copied().filter(|&p| self.personnes[p].maison == Some(s.contre) && self.captif(p).is_none()).collect() }
 
     pub(super) fn vie_des_sieges(&mut self) {
-        for s in self.sieges.clone() { self.tenir_un_siege(s); }
+        for s in self.sieges.clone() { self.des("sieges", s.lieu as u64); self.tenir_un_siege(s); }
         if !(2..8).contains(&self.date.rem_euclid(12)) { return; }
         for g in 0..self.guerres.len() {
+            self.des_sur("vie_des_sieges", self.guerres[g].evt);
             let w = &self.guerres[g];
             if w.finie || w.score == 0 || self.sieges.iter().any(|s| s.guerre == g) { continue; }
             let (par, contre) = if w.score > 0 { (w.attaque[0], w.defense[0]) } else { (w.defense[0], w.attaque[0]) };

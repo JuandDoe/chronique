@@ -110,6 +110,7 @@ impl Monde {
         if self.alea.sur10k(260) { self.couper_a_travers(); }
         // On cherche ceux qui manquent. Passé quelques années, on tombe dessus par hasard.
         for k in 0..self.perdus.len() {
+            self.des_de("vie_sauvage", self.perdus[k].qui);
             let x = self.perdus[k];
             let age = self.date - self.evts[x.evt].date;
             if x.trouve.is_some() || age < 1 || !self.alea.sur10k(if age < 24 { 320 } else { 25 }) { continue; }

@@ -70,7 +70,7 @@ impl Monde {
     pub(super) fn a_l_ecart_de(&mut self, l: Lid) -> Option<(Lid, Lid)> {
         let l = self.lieux[l].hameau.as_ref().map_or(l, |h| h.entre.0);
         let v: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.ruine_sur(l, v).is_none() && self.friche_sur(l, v).is_none()).collect();
-        self.tirer(&v).map(|v| (l.min(v), l.max(v)))
+        self.elire(&v).map(|v| (l.min(v), l.max(v)))
     }
 
     /// m a perdu l : ses murs y restent, et personne ne veut y dormir.
@@ -125,6 +125,7 @@ impl Monde {
         let date = self.date;
         self.ruines.retain(|r| r.vide.is_none_or(|(d, _)| date - d < 180));
         for r in 0..self.ruines.len() {
+            self.des("vie_des_ruines", r as u64);
             if self.ruines[r].vide.is_some() || !self.alea.sur10k(28) { continue; }
             let (a, b) = self.ruines[r].entre;
             let v: Vec<Pid> = [a, b].iter().flat_map(|&l| self.par_lieu[l].iter().copied()).filter(|&p| { let t = self.personnes[p].traits; self.disponible(p) && self.age(p) < 55 && t.courage > 50 && (t.avidite > 50 || t.ambition > 55) }).collect();

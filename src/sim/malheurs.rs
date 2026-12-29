@@ -34,6 +34,18 @@ impl Monde {
         (self.cfg.population as i64 * peuple / plein.max(1)) as i32
     }
 
+    /// Combien d'enfants la terre d'ici peut encore porter, sur cent. Un hameau suit son nombre de lits. Le pays est à tous : ce que les hameaux nourrissent, les villages ne l'ont plus.
+    pub(super) fn place_au_monde(&self, l: Lid) -> i32 {
+        let (x, gens) = (&self.lieux[l], self.par_lieu[l].len().max(1) as i64);
+        let pays = self.cfg.population as i64 * 110 / self.vivants.len().max(1) as i64;
+        // Un quart de trop, et chaque berceau pèse double.
+        let pays = if pays < 90 { pays * pays / 90 } else { pays }.clamp(35, 115);
+        if let Some(h) = &x.hameau { return (h.lits() as i64 * pays / gens).clamp(25, 120) as i32; }
+        let plein = (0..self.lieux.len()).filter(|&v| self.lieux[v].hameau.is_none()).map(|v| self.plafond(v)).sum::<i64>().max(1);
+        let porte = self.cfg.population as i64 * x.peuple.min(self.plafond(l)) * pays / plein;
+        (porte * 68 / 100 / gens * if x.grenier * 4 > x.peuple { 100 } else { 85 } / 100).clamp(25, 150) as i32
+    }
+
     /// Le deuil le plus proche des deux dernières années : un conjoint ou un enfant.
     fn deuil_de(&self, p: Pid) -> Option<(Eid, Pid)> {
         let q = &self.personnes[p];
@@ -81,12 +93,13 @@ impl Monde {
     /// Une année sans grain, ceux qui n'ont ni champ ni or s'en vont chez les voisins. Quelqu'un leur ouvre, ou non.
     pub(super) fn fuir_la_faim(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("fuir_la_faim", l as u64);
             let Some(cause) = self.famine_ici(l) else { continue };
             if self.lieux[l].hameau.is_some() || !self.alea.pct(22) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.adulte(p) && self.personnes[p].terres == 0 && self.personnes[p].or() < 2 * PAUVRE && self.peut_partir(p) && !self.malade(p)
                 && self.personnes[p].conjoint.is_none_or(|c| self.personnes[c].lieu != l || self.peut_partir(c))).collect();
             let ou: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.famine_ici(v).is_none() && self.peste_ici(v).is_none()).collect();
-            let (Some(p), Some(vers)) = (self.tirer(&v), self.tirer(&ou)) else { continue };
+            let (Some(p), Some(vers)) = (self.tirer(&v), self.elire(&ou)) else { continue };
             let hote = self.par_lieu[vers].iter().copied().filter(|&q| self.disponible(q) && !self.joue(q) && self.personnes[q].traits.compassion > 60 && self.opinion(q, p) > -20).max_by_key(|&q| (self.opinion(q, p) + self.personnes[q].traits.compassion, q));
             let t = self.dire(if hote.is_some() { "faim_accueil" } else { "faim_exode" }, Scene { a: Some(p), b: hote, l: Some(vers), mots: &[("de", dl(l))] });
             let mut acteurs = vec![(Role::Acteur, p)];
@@ -141,7 +154,7 @@ mod essais {
     #[test]
     fn on_fuit_la_faim_vers_un_village_qui_mange() {
         let (mut w, _, l, e) = village_affame();
-        for _ in 0..60 { w.fuir_la_faim(); }
+        for _ in 0..60 { w.date += 1; w.evts[e].date = w.date; w.fuir_la_faim(); }
         let partis: Vec<&Evenement> = w.evts.iter().filter(|x| x.titre.ends_with("fuit la faim") && x.causes == [e]).collect();
         assert!(!partis.is_empty(), "personne n'est parti");
         for x in partis { assert!(x.lieu != l && w.personnes[x.acteurs[0].1].lieu == x.lieu); }

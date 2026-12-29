@@ -29,15 +29,17 @@ impl Monde {
         if mois == 8 { self.grandes_chasses(); }
         if !(6..12).contains(&mois) && mois != 0 { return; }
         for l in 0..self.lieux.len() {
+            self.des("vie_des_chasseurs_2", l as u64);
             if self.lieux[l].gibier < 15 { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.archer(p) && self.personnes[p].maison.is_none() && self.age(p) < 62).collect();
-            for p in v { if self.alea.pct(if self.a_faim(l) { 30 } else { 9 }) { self.guetter_le_cerf(p, l); } }
+            for p in v { self.des_de("vie_des_chasseurs", p); if self.alea.pct(if self.a_faim(l) { 30 } else { 9 }) { self.guetter_le_cerf(p, l); } }
         }
     }
 
     /// L'été, ceux des bois se taillent un arc ; d'autres paient une arbalète.
     fn tailler_des_arcs(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("tailler_des_arcs", p);
             let q = &self.personnes[p];
             let l = q.lieu;
             if q.jet != Jet::Rien { if self.alea.pct(4) && !self.joue(p) && !self.suite.contains(&p) { self.personnes[p].jet = Jet::Rien; } continue; }
@@ -106,6 +108,7 @@ impl Monde {
     /// À l'automne, les maisons chassent à courre. Dans les fourrés, on ne voit pas toujours qui tire, ni pourquoi.
     fn grandes_chasses(&mut self) {
         for m in 0..self.maisons.len() {
+            self.des("grandes_chasses", m as u64);
             let Some(c) = self.decideur(m).filter(|_| self.active(m)) else { continue };
             let l = self.maisons[m].siege;
             if self.lieux[l].gibier < 10 || !self.alea.pct(14) || self.joue(c) { continue; }
@@ -117,7 +120,7 @@ impl Monde {
             // Celui qui hait quelqu'un, et qui sait que les bois sont profonds.
             let haine = v.iter().flat_map(|&p| v.iter().map(move |&x| (p, x))).filter(|&(p, x)| p != x && self.proche(p, x) < 3 && self.personnes[p].traits.honneur < 50 && self.personnes[p].traits.ruse > 45 && self.opinion(p, x) < -45).min_by_key(|&(p, x)| (self.opinion(p, x), p, x));
             if let Some((p, x)) = haine.filter(|_| self.alea.pct(45)) { self.tuer_a_la_chasse(p, x, l, true); }
-            else if self.alea.pct(5) { let x = *self.alea.choix(&v); let p = v.iter().copied().find(|&p| p != x).unwrap(); self.tuer_a_la_chasse(p, x, l, false); }
+            else if self.alea.pct(5) { let x = self.tirer(&v).unwrap(); let p = v.iter().copied().find(|&p| p != x).unwrap(); self.tuer_a_la_chasse(p, x, l, false); }
             else {
                 let g = v.into_iter().max_by_key(|&p| (self.savoir(p, Savoir::Tir) + self.personnes[p].traits.courage / 3, p)).unwrap();
                 let t = self.dire("grande_chasse", Scene { a: Some(c), b: (g != c).then_some(g), l: Some(l), ..Default::default() });
