@@ -347,6 +347,8 @@ mod tests {
         drop(c);
         let a = Accueil::new(&o, false);
         assert!(a.choix.len() == 2 && matches!(a.lignes()[0].geste, Some(Geste::Ouvrir(0))));
-        std::fs::remove_dir_all(o.parties.unwrap()).unwrap();
+        // Le programme se copie encore dans ce dossier, sur un autre fil : on l'efface quand il a fini.
+        let d = o.parties.unwrap();
+        while std::fs::remove_dir_all(&d).is_err() && d.exists() { std::thread::sleep(std::time::Duration::from_millis(20)); }
     }
 }
