@@ -128,7 +128,11 @@ impl Terre {
             Genre::Union => format!("{} meurt sans fils au logis. {} est mariée au loin : {} passe à la maison de son mari.", self.jp(q), self.jp(p), self.jf(x.trones[0])),
             Genre::Querelle => { let quoi = AFFAIRES.get(a as usize).copied().unwrap_or("un rien"); [format!("{} : {} et {} en viennent aux mains, au bord des champs. {} ne se relève pas.", majuscule(quoi), self.jp(p), self.jp(q), self.jp(p)), format!("{al}, {} meurt pour {quoi}. C'est {} {} qui a frappé.", self.jp(p), self.jp(q), self.de_l(x.autre))][k(2)].clone() }
             Genre::Represailles => format!("Ceux {} passent la limite la nuit et brûlent des granges {al}. {} morts. C'était pour {}.", self.de_l(x.autre), majuscule(&lettres(a)), AFFAIRES.get(b as usize).copied().unwrap_or("un rien")),
-            Genre::Guerre => { let (f, g) = (self.jf(x.trones[0]), self.jf(x.trones[1])); match a { 0 => format!("{} veut une terre que tient {g}, et le fait dire.", majuscule(&f)), 1 => format!("{} exige qu{} plie le genou. {} refuse.", self.titre_et_nom(p), que(&self.titre_et_nom(q)), majuscule(il(q))), 2 => format!("Deux prétendants, un seul siège : {f} et {g} prennent les armes."), 3 => format!("Trop de morts entre {f} et {g}. Cette fois, on y va tous."), 4 => format!("L'hiver a été maigre. {} part prendre son pain chez les autres : {g}.", majuscule(&f)), _ => format!("{} part en guerre contre {g}.", majuscule(&f)) } }
+            Genre::Guerre => { let (f, g) = (self.jf(x.trones[0]), self.jf(x.trones[1])); match a { 0 => format!("{} veut une terre que tient {g}, et le fait dire.", majuscule(&f)), 1 => format!("{} exige qu{} plie le genou. {} refuse.", self.titre_et_nom(p), que(&self.titre_et_nom(q)), majuscule(il(q))), 2 => format!("Deux prétendants, un seul siège : {f} et {g} prennent les armes."), 3 => format!("Trop de morts entre {f} et {g}. Cette fois, on y va tous."), 4 => format!("L'hiver a été maigre. {} part prendre son pain chez les autres : {g}.", majuscule(&f)),
+                5 => format!("{} part délivrer une ville où presque personne n'est jamais allé. {} se trouve devant.", majuscule(&f), majuscule(&g)),
+                6 => format!("On voit d'abord la poussière. Puis on comprend qu'elle vient vers {g}."),
+                7 => format!("{} fait dire aux gueux de rentrer chez eux. Ils répondent qu'ils y sont.", majuscule(&self.titre_et_nom(p))),
+                _ => format!("{} part en guerre contre {g}.", majuscule(&f)) } }
             Genre::Ralliement => format!("{} tient parole et rejoint {}.", self.titre_et_nom(p), self.jf(x.trones[1])),
             Genre::Levee => format!("On sonne les cloches dans {} village{}. {} hommes partent avec {}.", lettres(b), pluriel(b), m(a), self.jf(x.trones[0])),
             Genre::Croisement => format!("Près {dl}, deux armées passent à une vallée l'une de l'autre et ne se voient pas : {} hommes d'un côté, {} de l'autre. Chacune marche sur la ville de l'autre.", m(a), m(b)),
@@ -194,6 +198,16 @@ impl Terre {
             Genre::Sauterelles => format!("Un nuage arrive {al}, et il fait du bruit. {} villages n'ont plus une feuille.", m(a)),
             Genre::Proces => format!("On fait un procès aux sauterelles. {} lit la sentence dans un champ : elles ont {} jours pour quitter le pays. Elles partent le lendemain du dernier.", self.jp(p), lettres(a)),
             Genre::Danse => format!("{} se met à danser sur la place {dl} et ne s'arrête pas. Au bout de deux semaines, ils sont {}.{} {} en meurent.", self.jp(p), m(b / 2), if b % 2 == 1 { " Le médecin dit que cela passera en dansant : on paie des musiciens." } else { "" }, m(a)),
+            Genre::Horde => format!("{} les a réunis. {} personnes attellent leurs chariots et quittent l'herbe, avec les vieux, les brebis et les morts qu'on n'a pas voulu laisser. {} hommes à cheval marchent devant. Ils vont là où il pleut.", self.jp(p), m(a), m(b)),
+            Genre::Installation => format!("Ils descendent de cheval {al}. {} personnes se partagent {} villages, et ne savent pas encore à quoi sert un verger. {} s'assied dans une chaise trop haute.", m(a), m(b), self.jp(p)),
+            Genre::HordeBrisee => format!("La horde n'existe plus. Ils étaient {} au départ ; près {dl}, il en restait {}, et il y avait des enfants dans les chariots.", m(b), m(a)),
+            Genre::Compagnie => format!("La guerre est finie, et {} hommes ne rentrent pas. Ils n'ont pas d'autre métier. {} parle pour eux.", m(a), self.jp(p)),
+            Genre::Embauche => format!("{} loue {} hommes à {}, moitié tout de suite, moitié après.{}", majuscule(&self.titre_et_nom(q)), m(a), self.jp(p), if b > 0 { format!(" {} pièces.", m(b)) } else { String::new() }),
+            Genre::Mutinerie => format!("{} pièces : c'est ce que {} doit encore à {} et à ses {} hommes. Ils viennent les chercher.", m(b), self.titre_et_nom(q), self.jp(p), m(a)),
+            Genre::Condottiere => format!("{} hommes entrent {al} sans que personne les ait invités. {} s'assied dans la grande salle et demande ce qu'on mange. {} personnes ont un nouveau seigneur.", m(a), self.jp(p), m(b)),
+            Genre::Gueux => format!("{}, {al}, monte sur une charrette et compte tout haut : tant de pains cuits, tant de pains mangés ici. Le soir, {} villages ont décroché les faux.", self.jp(p), m(a)),
+            Genre::RoiDesGueux => format!("Les portes {dl} s'ouvrent toutes seules. {} dort dans le lit {}. Au matin, on lui demande quoi faire pour l'impôt.", self.jp(p), de(&self.titre_et_nom(q))),
+            Genre::Pendus => if b == 1 { format!("On leur a tout promis, et ils sont rentrés chez eux. En novembre, on vient les chercher un par un. {} pendus le long de la route {dl}.", m(a)) } else { format!("{} pendus entre {l} et la capitale. {} les a fait compter, et n'a pas trouvé que c'était beaucoup.", m(a), majuscule(&self.titre_et_nom(p))) },
             Genre::Rempart => format!("{l} a maintenant un mur assez haut pour qu'on dorme derrière. {} l'a voulu.", self.jp(p)),
         };
         majuscule(&s)
@@ -261,7 +275,7 @@ impl Terre {
     /// Combien de gens cet événement a tués, lui et pas ses suites.
     pub fn morts_de(&self, e: Eid) -> i64 {
         let x = &self.evts[e as usize];
-        (match x.genre { Genre::Famine | Genre::Ravage | Genre::Fievre | Genre::Tempete | Genre::Bataille | Genre::Sac | Genre::Assaut | Genre::Represailles | Genre::Soumission | Genre::Eruption | Genre::Tremblement | Genre::Vague | Genre::Incendie | Genre::DigueRompue | Genre::Crue | Genre::LacSouffle | Genre::MineBrule | Genre::Effondrement | Genre::Peste | Genre::Danse => x.n[0], Genre::Glace => x.n[1], Genre::Bouches => if x.n[1] == 0 { x.n[0] } else { 0 }, Genre::Querelle | Genre::Execution | Genre::Coupable => 1, Genre::Siege => x.n[1], _ => 0 }) as i64
+        (match x.genre { Genre::Famine | Genre::Ravage | Genre::Fievre | Genre::Tempete | Genre::Bataille | Genre::Sac | Genre::Assaut | Genre::Represailles | Genre::Soumission | Genre::Eruption | Genre::Tremblement | Genre::Vague | Genre::Incendie | Genre::DigueRompue | Genre::Crue | Genre::LacSouffle | Genre::MineBrule | Genre::Effondrement | Genre::Peste | Genre::Danse | Genre::Pendus => x.n[0], Genre::Glace => x.n[1], Genre::Bouches => if x.n[1] == 0 { x.n[0] } else { 0 }, Genre::Querelle | Genre::Execution | Genre::Coupable => 1, Genre::Siege => x.n[1], _ => 0 }) as i64
     }
     /// Tout ce que quelqu'un a laissé dans l'histoire.
     pub fn traces(&self, p: Aid) -> Vec<Eid> { (0..self.evts.len() as Eid).filter(|&e| self.evts[e as usize].qui.contains(&p)).collect() }

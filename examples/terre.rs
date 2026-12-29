@@ -12,7 +12,11 @@ fn main() {
     let d = std::time::Instant::now();
     for k in 0..ans {
         w.passer_un_an();
-        if std::env::var("LOIS").is_ok() && k % 5 == 0 { let f = w.lois(); if !f.is_empty() { eprintln!("an {} : {}", w.an(), f.join(" ; ")); break; } }
+        if std::env::var("LOIS").is_ok() && k % if k > std::env::var("FIN").ok().and_then(|x| x.parse().ok()).unwrap_or(i32::MAX) { 1 } else { 5 } == 0 { let f = w.lois(); if !f.is_empty() {
+            eprintln!("an {} : {}", w.an(), f.join(" ; "));
+            for n in f[0].split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse::<u32>().ok()).filter(|&x| x > 5000) { let v = w.registre.vie(n); eprintln!("  {n} : {:?} {:?} {}\n    {}", w.trouver(n), v, v.filter(|v| v.evt > 0).map_or(String::new(), |v| chronique::grand::dits::clair(&w.dire(v.evt - 1))), w.traces(n).iter().rev().take(4).map(|&e| format!("{} {}", w.quand(e), chronique::grand::dits::clair(&w.dire(e)))).collect::<Vec<_>>().join(" | ")); }
+            break;
+        } }
         if k % (ans / 20).max(1) == 0 || k + 1 == ans {
             let vivants = w.lieux.iter().filter(|l| l.vivant()).count();
             let gros = w.lieux.iter().max_by_key(|l| l.ames.len()).unwrap();

@@ -63,6 +63,9 @@ pub struct Fief {
     pub regence: Date,
     /// La dernière année où l'on a levé le ban.
     pub leve: i32,
+    /// La dernière fois que les paysans se sont levés contre lui, et si cette terre est à eux.
+    pub gueux: Date,
+    pub jacquerie: bool,
 }
 
 /// Une maison : tous ceux qui descendent de la même souche et portent le même nom.
@@ -165,7 +168,7 @@ impl Terre {
 
     pub fn fonder_un_fief(&mut self, siege: usize, a: Ame, maison: u16, suzerain: Option<Fid>, evt: Eid) -> Fid {
         let f = self.fiefs.len();
-        self.fiefs.push(Fief { siege: siege as u16, lieux: vec![siege as u16], seigneur: 0, maison, suzerain: PERSONNE, tete: f as u16, grain: 0, or: 0, loyal: 70, prestige: 0, impot: 10, fonde: self.date, mort: None, evt, depuis: self.date, titre: Titre::Chef, gens: self.lieux[siege].ames.len() as u32, propres: self.lieux[siege].ames.len() as u32, villages: 1, las: 0, regence: 0, leve: i32::MIN });
+        self.fiefs.push(Fief { siege: siege as u16, lieux: vec![siege as u16], seigneur: 0, maison, suzerain: PERSONNE, tete: f as u16, grain: 0, or: 0, loyal: 70, prestige: 0, impot: 10, fonde: self.date, mort: None, evt, depuis: self.date, titre: Titre::Chef, gens: self.lieux[siege].ames.len() as u32, propres: self.lieux[siege].ames.len() as u32, villages: 1, las: 0, regence: 0, leve: i32::MIN, gueux: i32::MIN / 2, jacquerie: false });
         self.branches.push(vec![]);
         self.lieux[siege].fief = f as u16;
         if let Some(s) = suzerain { self.jurer(f, s); }
@@ -448,7 +451,7 @@ impl Terre {
         let mut v = Vec::with_capacity(morts.len());
         self.lieux[l].ames.retain(|a| if morts.binary_search(&a.id).is_ok() { v.push(*a); false } else { true });
         for a in v {
-            if a.conjoint != 0 { if let Some(k) = self.lieux[l].trouver(a.conjoint) { let c = &mut self.lieux[l].ames[k]; c.conjoint = 0; c.etat |= VEUF; } }
+            if a.conjoint != 0 { if let Some(k) = self.lieux[l].trouver(a.conjoint) { let c = &mut self.lieux[l].ames[k]; if c.conjoint == a.id { c.conjoint = 0; c.etat |= VEUF; } } }
             self.mourir(&a, l, fin, evt);
         }
     }
@@ -497,7 +500,7 @@ impl Terre {
             self.fiefs[f].evt = e;
             self.investir(f, h, e);
             if h.age(d) < 16 && tete { let e = self.arrive(Evt::new(Genre::Regence).a(siege).qui(h.id).n(f as i32, h.age(d)).trone(f).car(e)); self.fiefs[f].evt = e; }
-            if coutume == Coutume::Partage && choix.len() > 1 { self.partager(f, &enfants[1..], e); }
+            if coutume == Coutume::Partage && choix.len() > 1 { self.partager(f, enfants.get(1..).unwrap_or_default(), e); }
             self.ebranler(f, h, e);
             // Celui qui ne règne pas, et qui y avait pensé.
             if tete && self.fiefs[f].titre >= Titre::Comte {

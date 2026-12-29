@@ -195,7 +195,11 @@ impl Lieu {
             if let Some(j) = self.trouver(a.conjoint) { self.ames[j].enfants = self.ames[j].enfants.saturating_add(1); }
             if des.n(1000) < 9 { b.morts.push((self.ames[i], Fin::Couches)); partis.push(i); }
         }
-        for &i in &partis { let q = self.ames[i].conjoint; if q != 0 { if let Some(j) = self.trouver(q) { self.ames[j].conjoint = 0; self.ames[j].etat |= VEUF; } } }
+        for &i in &partis {
+            let (p, q) = (self.ames[i].id, self.ames[i].conjoint);
+            // Il s'est peut-être remarié, en la croyant morte : ce veuvage-là n'est plus le sien.
+            if q != 0 { if let Some(j) = self.trouver(q) { if self.ames[j].conjoint == p { self.ames[j].conjoint = 0; self.ames[j].etat |= VEUF; } } }
+        }
         // La mort relit la dernière page : les enfants comptés cette année aussi.
         for (m, _) in &mut b.morts { if let Some(j) = self.trouver(m.id) { *m = self.ames[j]; } }
         if !partis.is_empty() { let mut k = 0; let mut i = 0; self.ames.retain(|_| { let sort = partis.get(k) == Some(&i); i += 1; if sort { k += 1; } !sort }); }
@@ -215,7 +219,12 @@ impl Lieu {
             let a = self.ames[k];
             if a.metier != Metier::Captif || !c.depart.pour(a.id as u64 ^ 3 << 40).pct(9) { continue; }
             self.ames[k].metier = Metier::Paysan;
-            if a.conjoint != 0 && self.trouver(a.conjoint).is_some() || a.age(c.date) < 15 { continue; }
+            if let Some(j) = self.trouver(a.conjoint).filter(|_| a.conjoint != 0) {
+                // On les avait séparés, et ils se retrouvent ici, sans l'avoir cherché.
+                match self.ames[j].conjoint { 0 => { self.ames[j].conjoint = a.id; self.ames[j].etat &= !VEUF; } q if q != a.id => self.ames[k].conjoint = 0, _ => {} }
+                continue;
+            }
+            if a.age(c.date) < 15 { continue; }
             partis.push(a.id);
             b.libres.push(self.ames[k]);
         }

@@ -168,6 +168,26 @@ genres! {
     Proces 20,
     /// `n` : les morts, et deux fois les danseurs, plus un si l'on a payé des musiciens.
     Danse 34,
+    /// Un peuple entier attelle ses chariots. `n` : combien ils sont, et combien se battent.
+    Horde 80,
+    /// Ils descendent de cheval. `n` : combien ils sont, et dans combien de villages.
+    Installation 60,
+    /// `n` : ceux qui restaient, et combien ils étaient partis.
+    HordeBrisee 56,
+    /// Ils ne rentrent pas : ils n'ont pas d'autre métier. `n` : combien.
+    Compagnie 14,
+    /// `n` : combien, et le prix.
+    Embauche 10,
+    /// On leur devait de l'argent. `n` : combien ils sont, et combien on leur doit.
+    Mutinerie 24,
+    /// Ils entrent dans une ville et leur chef s'assied. `n` : combien, et les gens de la ville.
+    Condottiere 34,
+    /// Les paysans. `n` : les villages, et les gens.
+    Gueux 40,
+    /// Il dort dans le lit du roi. `n` : ceux qui ont maintenant ce roi-là.
+    RoiDesGueux 70,
+    /// `n` : combien, et 1 si on leur avait promis la vie.
+    Pendus 34,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

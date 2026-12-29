@@ -6,7 +6,7 @@ use super::ames::*;
 use super::bataille::Bataille;
 use super::bourses::Bourse;
 use super::des::{ensemble, Des};
-use super::evts::{Eid, Evt, Genre, RIEN};
+use super::evts::{Eid, Evt, Genre, NULLE_PART, RIEN};
 use super::fiefs::{Fid, Titre, PERSONNE};
 use super::lieux::Lieu;
 use super::melee::Arme;
@@ -33,12 +33,18 @@ pub enum But {
     Butin,
     /// Les tombeaux des saints, ou ce qu'on en dit.
     Foi,
+    /// Passer, et ne rien laisser debout.
+    Passage,
+    /// Remettre chacun à sa place.
+    Gueux,
 }
-impl But { pub fn code(self) -> i32 { match self { But::Terre(_) => 0, But::Hommage => 1, But::Trone(_) => 2, But::Vengeance => 3, But::Butin => 4, But::Foi => 5 } } }
+impl But { pub fn code(self) -> i32 { match self { But::Terre(_) => 0, But::Hommage => 1, But::Trone(_) => 2, But::Vengeance => 3, But::Butin => 4, But::Foi => 5, But::Passage => 6, But::Gueux => 7 } } }
 
 pub struct Guerre {
     /// Les têtes de chaque camp. La première est celle dont c'est l'affaire.
     pub camps: [Vec<u16>; 2],
+    /// Celui à qui on l'a déclarée, même s'il n'est plus là.
+    pub ennemi: u16,
     pub but: But,
     pub evt: Eid,
     /// La dernière chose qui s'y est passée.
@@ -88,6 +94,18 @@ pub struct Armee {
     pub ravage: Eid,
     pub siege: Option<Siege>,
     pub fievre: Eid,
+    /// Les femmes, les vieux et les enfants, dans les chariots, et le village d'où ils viennent.
+    pub suite: Vec<(u16, Ame)>,
+    /// Une horde ne rentre pas l'hiver : elle n'a plus de chez elle.
+    pub errante: bool,
+    /// La compagnie que l'on a louée.
+    pub troupe: u16,
+}
+
+impl Armee {
+    pub fn partir(guerre: Gid, camp: usize, tete: Fid, hommes: Vec<Homme>, partis: BTreeMap<u16, u32>, ou: u16, evt: Eid) -> Armee {
+        Armee { guerre: guerre as u16, camp: camp as u8, tete: tete as u16, chef: 0, genie: 0, partie: hommes.len() as u32, hommes, partis, ou, route: vec![], reste: 0, vivres: 0, moral: 0, mal: 0, fievreux: 0, ordre: Ordre::Attendre, evt, pilles: BTreeSet::new(), prises: BTreeSet::new(), ravage: RIEN, siege: None, fievre: RIEN, suite: vec![], errante: false, troupe: NULLE_PART }
+    }
 }
 
 /// Quelqu'un d'important, enfermé chez un autre.
@@ -111,7 +129,7 @@ impl Terre {
         let bas = self.fiefs[a].titre.min(self.fiefs[b].titre) as i32;
         let e = self.arrive(Evt::new(Genre::Guerre).a(ici).vers(la).qui(self.fiefs[a].seigneur).qui(self.fiefs[b].seigneur).n(but.code(), (self.fiefs[a].gens + self.fiefs[b].gens) as i32).trone(a).trone(b).car(cause).car(self.fiefs[a].evt).pese(6 + bas * 13 + haut * 4));
         let g = self.guerres.len();
-        self.guerres.push(Guerre { camps: [vec![a as u16], vec![b as u16]], but, evt: e, derniere: e, debut: self.date, fin: None, morts: [0; 2], civils: 0, batailles: 0, score: 0 });
+        self.guerres.push(Guerre { camps: [vec![a as u16], vec![b as u16]], ennemi: b as u16, but, evt: e, derniere: e, debut: self.date, fin: None, morts: [0; 2], civils: 0, batailles: 0, score: 0 });
         self.actives.push(g);
         self.refaire_les_camps();
         let mut d = self.cle("alliés").pour(g as u64);
@@ -198,7 +216,8 @@ impl Terre {
         let vivres = self.fiefs[t].grain.min(n as i64 * 26).max(0);
         self.fiefs[t].grain -= vivres;
         let moral = if camp == 1 { 9 } else { 0 } - self.fiefs[t].las / 4 + self.fiefs[t].prestige / 12;
-        let mut a = Armee { guerre: g as u16, camp: camp as u8, tete: t as u16, chef: 0, genie: 0, partie: n as u32, hommes, partis, ou: siege, route: vec![], reste: (18 + self.fiefs[t].villages as i32 / 3).min(150), vivres: vivres + n as i64 * 4, moral, mal: 0, fievreux: 0, ordre: Ordre::Attendre, evt: e, pilles: BTreeSet::new(), prises: BTreeSet::new(), ravage: RIEN, siege: None, fievre: RIEN };
+        let mut a = Armee::partir(g, camp, t, hommes, partis, siege, e);
+        (a.reste, a.vivres, a.moral) = ((18 + self.fiefs[t].villages as i32 / 3).min(150), vivres + n as i64 * 4, moral);
         self.choisir_un_chef(&mut a);
         self.armees.push(a);
         true
@@ -242,7 +261,9 @@ impl Terre {
     pub(super) fn ranger_les_lieux(&mut self) { for l in &mut self.lieux { l.ranger(); } }
 
     /// Une armée se défait. Chacun rentre, et l'on apprend dans chaque village qui ne rentre pas.
-    pub(super) fn renvoyer(&mut self, a: Armee) {
+    pub(super) fn renvoyer(&mut self, mut a: Armee) {
+        if a.troupe != NULLE_PART { self.rendre_la_compagnie(a); return; }
+        if self.guerres[a.guerre as usize].fin.is_some() { self.garder_une_compagnie(&mut a); }
         let d = self.date;
         let mut des = self.cle("retour").pour(a.evt as u64);
         for l in a.partis.keys() { self.lieux[*l as usize].ranger(); }
@@ -325,6 +346,7 @@ impl Terre {
         let mut k = 0;
         while k < self.armees.len() {
             let a = &self.armees[k];
+            if a.errante { k += 1; continue; }
             let finie = self.guerres[a.guerre as usize].fin.is_some() || !self.fiefs[a.tete as Fid].souverain();
             if a.hommes.len() < 10 || finie || a.ordre == Ordre::Rentrer || hiver && a.siege.is_none() {
                 let a = self.armees.remove(k);
@@ -355,6 +377,7 @@ impl Terre {
     }
 
     fn marcher(&mut self, a: usize, mois: i32, pas: i32) {
+        if self.armees[a].guerre as usize >= self.guerres.len() { return; }
         self.nourrir(a);
         self.fievre(a, mois, pas);
         if self.armees[a].hommes.len() < 10 || self.armees[a].siege.is_some() { return; }
@@ -412,7 +435,7 @@ impl Terre {
 
     /// Ce qu'une armée mange, elle le prend. Chez l'ennemi, elle prend le reste aussi.
     fn nourrir(&mut self, a: usize) {
-        let n = self.armees[a].hommes.len() as i64;
+        let n = (self.armees[a].hommes.len() + self.armees[a].suite.len() * 7 / 10) as i64;
         let mut besoin = n * 137 / 100 + 1;
         let (ou, t) = (self.armees[a].ou as usize, self.armees[a].tete as Fid);
         let en_mer = self.armees[a].route.last().is_some_and(|r| r.2) && self.armees[a].reste > 0;
@@ -481,6 +504,12 @@ impl Terre {
         if e != RIEN { self.evts[e as usize].n[0] = fievreux as i32; }
         let e = if e == RIEN { evt } else { e };
         for x in &tues { self.mourir(x, ou, Fin::Maladie, Some(e)); }
+        // Dans les chariots, on tousse aussi.
+        if !self.armees[a].suite.is_empty() {
+            let (perdus, vifs): (Vec<_>, Vec<_>) = std::mem::take(&mut self.armees[a].suite).into_iter().partition(|_| d.n(10_000) < mal * 2 / 3);
+            for x in &perdus { self.mourir(&x.1, ou, Fin::Maladie, Some(e)); }
+            self.armees[a].suite = vifs;
+        }
         let (g, c) = (self.armees[a].guerre as usize, self.armees[a].camp as usize);
         self.guerres[g].morts[c] += tues.len() as u32;
         if tues.iter().any(|x| x.id == chef) { self.remplacer_le_chef(a); }
@@ -570,7 +599,8 @@ impl Terre {
         self.lieux[de].ranger();
         let mut v: Vec<Ame> = self.lieux[de].ames.iter().filter(|a| qui(a)).take(au_plus).copied().collect();
         let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
-        v.retain(|a| a.conjoint == 0 || a.a(ATTEND) || a.metier == Metier::Captif || ids.binary_search(&a.conjoint).is_ok());
+        let li = &self.lieux[de];
+        v.retain(|a| a.conjoint == 0 || ids.binary_search(&a.conjoint).is_ok() || !li.trouver(a.conjoint).is_some_and(|k| li.ames[k].conjoint == a.id));
         if v.is_empty() || v.len() + 9 > self.lieux[de].ames.len() { return 0; }
         let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
         self.lieux[de].ames.retain(|a| ids.binary_search(&a.id).is_err());
@@ -625,6 +655,9 @@ impl Terre {
             let plie = self.fiefs[perd].gens < self.fiefs[gagne].gens * 13 / 10;
             match (but, camp) {
                 (But::Trone(p), 0) => self.couronner(p, gagne, perd, e),
+                // Ils ne veulent pas de cette terre. Ils veulent la suivante.
+                (But::Passage, 0) => { let or = self.fiefs[perd].or * 7 / 10; self.payer(Bourse::Fief(perd as u16), Bourse::Fief(gagne as u16), or); self.fiefs[perd].prestige = -90; if d.pct(58) && !self.branches[perd].is_empty() { self.eclater(perd, e); } }
+                (But::Passage, _) | (But::Gueux, _) => {}
                 (But::Hommage | But::Vengeance, 0) | (But::Hommage, 1) if plie => self.plier(perd, gagne, grace, e, &mut d),
                 (But::Terre(f), 0) if self.fiefs[f as Fid].vit() && self.fiefs[f as Fid].tete as Fid == perd => self.ceder(f as Fid, gagne, grace, e, &mut d),
                 (But::Butin, 0) => { let n = self.fiefs[perd].grain / 2; self.fiefs[perd].grain -= n; self.fiefs[gagne].grain += n; }
@@ -635,6 +668,7 @@ impl Terre {
                 }
             }
         }
+        if but == But::Gueux { self.finir_les_gueux(a, b, vainqueur, e); }
         // Les prisonniers de marque rentrent, un peu plus pauvres.
         self.vider_les_prisons(a, b);
         for (x, y) in [(a, b)] {
@@ -685,7 +719,7 @@ impl Terre {
         self.investir(f, c, e);
     }
     /// Celui pour qui l'on s'est battu s'assied enfin.
-    fn couronner(&mut self, p: Aid, partisan: Fid, trone: Fid, e: Eid) {
+    pub(super) fn couronner(&mut self, p: Aid, partisan: Fid, trone: Fid, e: Eid) {
         let (la, ici) = (self.fiefs[partisan].siege as usize, self.fiefs[trone].siege as usize);
         let ou = [la, ici].into_iter().find(|&l| self.lieux[l].trouver(p).is_some());
         let Some(ou) = ou else { return };
