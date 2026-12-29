@@ -72,7 +72,9 @@ struct Bilan { abordables: BTreeMap<String, u32>, longueurs: Vec<usize>, rescape
     /// L'or, et tout ce qui se revendrait : ballots, bête de somme, arme au côté.
     fortune: Vec<i64>,
     /// Ce qu'on tient à la fin : les âmes et les bâtiments d'un hameau, un village ; et les batailles livrées.
-    hameau: Option<(usize, usize)>, fief: bool, adoube: bool, batailles: u32 }
+    hameau: Option<(usize, usize)>, fief: bool, adoube: bool, batailles: u32,
+    /// Les lois du monde que la partie a enfreintes.
+    fautes: Vec<String> }
 
 /// Un hasard à part, pour ne rien prendre à celui du jeu.
 struct De(u64);
@@ -407,6 +409,7 @@ fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
         compter(&mut x, &b, &mut bourse, &dernier);
     }
     x.rescape = b.journal.iter().any(|l| l.1.starts_with("On t'a cru mort"));
+    x.fautes = b.w.lois(0);
     x.entier = b.w.personnes[moi].membres.iter().all(|&m| m == Moignon::Entier);
     if b.w.vivant(moi) {
         x.hameau = b.mon_hameau().map(|l| (b.w.par_lieu[l].len(), b.w.lieux[l].hameau.as_ref().map_or(0, |h| h.batis.len())));
@@ -460,7 +463,7 @@ fn main() {
         bilans.lock().unwrap().push((v, x));
     }); });
     let bilans = bilans.into_inner().unwrap();
-    let mut ecarts: Vec<String> = vec![];
+    let mut ecarts: Vec<String> = bilans.iter().flat_map(|b| b.1.fautes.iter().map(|f| format!("{:?}, {f}", VIES[b.0]))).collect();
     println!("{n} parties de {jours} jours par façon de vivre\n");
     let jour = |t: u64| t as f64 / JOUR as f64;
     for (v, vie) in VIES.iter().enumerate() {

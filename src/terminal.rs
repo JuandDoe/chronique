@@ -541,10 +541,10 @@ mod windows {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
 
     fn reglage(tty: bool, vars: &[(&str, &str)], native: Option<usize>, systeme: bool) -> Terminal {
-        let m: HashMap<&str, &str> = vars.iter().copied().collect();
+        let m: BTreeMap<&str, &str> = vars.iter().copied().collect();
         let var = |k: &str| m.get(k).map(|v| v.to_string());
         Terminal::configurer(tty, &var, native, systeme)
     }

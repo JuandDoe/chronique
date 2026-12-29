@@ -1,4 +1,5 @@
 //! Ce qui doit rester vrai dans tout monde, quelle que soit la graine.
+#![allow(clippy::disallowed_types)] // L'ordre n'y compte pas : on n'y fait que comparer.
 
 mod commun;
 
@@ -25,97 +26,30 @@ fn vu(graine: u64) -> &'static Monde {
 }
 
 fn verifier(w: &Monde) {
+    let fautes = w.lois(0);
+    assert!(fautes.is_empty(), "{}", fautes.join("\n"));
     let g = w.cfg.graine;
-    assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : de l'or est apparu ou a disparu");
-    assert!(w.personnes.iter().all(|p| p.or() >= 0) && w.maisons.iter().all(|m| m.or() >= 0) && w.lieux.iter().all(|l| l.or() >= 0 && l.peuple > 0));
-    for (i, e) in w.evts.iter().enumerate() {
-        for &c in &e.causes {
-            assert!(c < i && w.evts[c].date <= e.date, "graine {g} : la cause {c} suit son effet {i}");
-        }
-        for &(r, p) in &e.acteurs {
-            let q = &w.personnes[p];
-            assert!(q.naissance <= e.date, "graine {g} : {} agit avant sa naissance", w.nom(p));
-            if matches!(r, Role::Acteur | Role::Temoin) {
-                assert!(q.mort.is_none_or(|m| m > e.date || q.evt_mort.is_some_and(|x| x >= i)), "graine {g} : {} est mort et agit : {}", w.nom(p), e.titre);
-            }
-        }
-    }
-    for (i, p) in w.personnes.iter().enumerate() {
-        if let Some(m) = p.mere {
-            let q = &w.personnes[m];
-            assert!(q.sexe == Sexe::F && p.naissance - q.naissance >= 17 * 12, "graine {g} : mère trop jeune pour {}", w.nom(i));
-            assert!(q.mort.is_none_or(|d| d >= p.naissance));
-        }
-        for d in [p.pere, p.pere_reel].into_iter().flatten() {
-            assert!(w.personnes[d].sexe == Sexe::H && p.naissance - w.personnes[d].naissance >= 17 * 12, "graine {g} : père trop jeune pour {}", w.nom(i));
-        }
-        if let Some(c) = p.conjoint {
-            assert_eq!(w.personnes[c].conjoint, Some(i));
-            assert!(p.mort.is_none() && w.vivant(c));
-        }
-        assert_eq!(p.don != Don::Aucun, p.don != Don::Aucun && p.genes == 2, "un mage sans les deux allèles");
-        for (&c, k) in &p.croyances {
-            assert!(k.date >= w.rumeurs[c].date);
-            assert!(k.source.is_none_or(|s| s != i));
-        }
-    }
-    // Un lien existe des deux côtés.
-    for &p in &w.vivants {
-        for k in &w.personnes[p].liens {
-            assert!(!w.vivant(k.avec) || w.personnes[k.avec].liens.iter().any(|x| x.avec == p && x.ami == k.ami), "graine {g} : lien à sens unique");
-        }
-    }
-    // Un projet au plus par personne, et jamais de cible déjà vengée.
-    for k in &w.projets {
-        assert_eq!(w.projets.iter().filter(|x| x.qui == k.qui).count(), 1, "graine {g} : deux projets pour {}", w.nom(k.qui));
-        assert!(k.etape < 3 && k.echecs <= 3 && w.evts[k.evt].date <= w.date);
-    }
-    // Un serment au plus par vivant, dit par un adulte. Ceux des morts attendent.
-    for j in &w.jures {
-        assert_eq!(w.jures.iter().filter(|x| x.qui == j.qui).count(), 1, "graine {g} : deux serments pour {}", w.nom(j.qui));
-        assert!(j.debut - w.personnes[j.qui].naissance >= 18 * 12 && w.evts[j.evt].date == j.debut);
-    }
-    // Une promesse unit deux maisons vivantes, et ne devient un mariage qu'entre adultes.
-    // Une mort de ce mois-ci n'a pas encore été annoncée à l'autre famille.
-    let la = |p: Pid| w.vivant(p) || w.personnes[p].evt_mort.is_some_and(|e| w.evts[e].date == w.date);
-    for k in &w.promesses {
-        assert!(la(k.a) && la(k.b) && w.personnes[k.a].conjoint.is_none() && w.personnes[k.b].conjoint.is_none());
-        assert_eq!(w.promesses.iter().filter(|x| [x.a, x.b].contains(&k.a) || [x.a, x.b].contains(&k.b)).count(), 1, "graine {g} : promis deux fois");
-    }
-    for e in w.evts.iter().filter(|e| e.genre == Genre::Mariage) {
-        assert!(e.acteurs.iter().filter(|a| a.0 == Role::Acteur).all(|a| e.date - w.personnes[a.1].naissance >= 18 * 12), "graine {g} : {}", e.titre);
-    }
-    // Ni prisonnier ni brigand qui soit mort ou enfant ; une seule bande par route, et chacun n'a qu'une place.
-    for k in &w.captifs { assert!(w.vivant(k.qui) && w.adulte(k.qui) && w.captifs.iter().filter(|x| x.qui == k.qui).count() == 1 && w.bande_de(k.qui).is_none(), "graine {g} : captif {}", w.nom(k.qui)); }
-    for (i, b) in w.bandes.iter().enumerate() {
-        assert!(!b.gens.is_empty() && b.gens.iter().all(|&p| w.vivant(p) && w.adulte(p)), "graine {g} : une bande de morts ou d'enfants");
-        assert!(w.bandes.iter().skip(i + 1).all(|c| c.entre != b.entre && b.gens.iter().all(|p| !c.gens.contains(p))));
-    }
-    assert!(w.tetes.iter().all(|t| w.vivant(t.qui)), "graine {g} : on cherche un mort");
-    for e in w.evts.iter().filter(|e| [" frappe {", " détrousse {", "Un vol ", " au cachot ", " prend le maquis"].iter().any(|t| e.titre.contains(t))) {
-        assert!(e.acteurs.iter().all(|a| e.date - w.personnes[a.1].naissance >= 18 * 12), "graine {g} : un enfant dans {}", e.titre);
-    }
-    for (l, x) in w.lieux.iter().enumerate().filter(|x| x.1.hameau.is_some()) {
-        assert!(Plan::hameau(w, l, true).ouvert(), "graine {g} : {} enferme quelqu'un", x.nom);
-        assert!(w.maisons.iter().all(|m| m.eteinte.is_some() || m.siege != l), "graine {g} : une maison siège dans un hameau");
-    }
-    let actives = (0..w.maisons.len()).filter(|&m| w.active(m)).count();
-    assert!((w.nb_maisons..=w.nb_maisons + 2).contains(&actives), "graine {g} : {actives} maisons");
-    assert!(w.active(w.trone));
-    for l in &w.lieux { assert!(w.active(l.proprietaire)); }
-    // Les index doivent dire la même chose qu'une relecture complète du monde.
-    for l in 0..w.lieux.len() {
-        let v: Vec<Pid> = w.vivants.iter().copied().filter(|&p| w.personnes[p].lieu == l).collect();
-        assert_eq!(w.par_lieu[l], v);
-    }
-    for m in 0..w.maisons.len() {
-        let v: Vec<Pid> = w.vivants.iter().copied().filter(|&p| w.personnes[p].maison == Some(m)).collect();
-        assert_eq!(w.par_maison[m], v);
-    }
+    for (l, x) in w.lieux.iter().enumerate().filter(|x| x.1.hameau.is_some()) { assert!(Plan::hameau(w, l, true).ouvert(), "graine {g} : {} enferme quelqu'un", x.nom); }
     for &p in w.vivants.iter().take(150) {
         let v: Vec<Pid> = w.vivants.iter().copied().filter(|&q| w.proche(p, q) > 0).collect();
         assert_eq!(w.parente(p), v);
     }
+}
+
+/// Une faute de l'an 20 peut s'être effacée en l'an 200 : on regarde chaque mois, pas seulement la fin.
+#[test]
+fn les_lois_tiennent_chaque_mois() {
+    ensemble(1..=16, |g| {
+        let mut w = sim::creer(Config { graine: 200 + g + ailleurs(), annees: 200, population: 500 });
+        for _ in 0..200 * 12 {
+            let n = w.evts.len();
+            w.avancer(1);
+            // Le camp de l'assiégeant se plante du même côté de l'eau que le village.
+            for s in w.sieges.iter().filter(|s| s.depuis == w.date) { assert!(Plan::new(&w, s.lieu).ouvert(), "graine {}, {} : {} est coupé en deux", w.cfg.graine, date_txt(w.date), w.lieux[s.lieu].nom); }
+            let fautes = w.lois(n);
+            assert!(fautes.is_empty(), "{}", fautes.join("\n"));
+        }
+    });
 }
 
 #[test]
@@ -323,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15216637652266183960), (10, 500, 17704009941737937411), (7, 2000, 979435648758201578)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15858485400416453595), (10, 500, 2441218837039760694), (7, 2000, 13105295742347082100)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1316,4 +1250,24 @@ fn on_se_jure_quelque_chose() {
     let mut s = [0; 4];
     for n in fils { for i in 0..4 { s[i] += n[i]; } }
     assert!(s[0] > 400 && s[1] * 5 > s[0] && s[2] * 5 > s[0] && s[3] > 5, "jurés, tenus, rompus, repris : {s:?}");
+}
+
+/// Un métier se prend parce qu'il manque, un nom se donne parce que trop de gens portent le même, un cadet part quand la table est pleine.
+#[test]
+fn les_metiers_et_les_noms_se_renouvellent() {
+    let mondes: Vec<&Monde> = (1..=12).map(vu).collect();
+    let evts = || mondes.iter().flat_map(|w| w.evts.iter().map(move |e| (w, e)));
+    for t in [" prend la suite {", " prend la charrue", " quitte les {"] { assert!(evts().any(|(_, e)| e.titre.contains(t)), "en 2400 ans, jamais « {t} »"); }
+    for (w, e) in evts().filter(|(_, e)| e.titre.contains(" prend la suite {")) { assert!(e.causes.iter().any(|&c| w.evts[c].genre == Genre::Mort || !w.evts[c].acteurs.is_empty()), "{}", e.titre); }
+    let neufs: usize = mondes.iter().map(|w| w.familles.iter().filter(|f| ["Charron", "Dubois", "Aldric", "Laboureur", "Dupont", "Robin"].contains(&f.nom.as_str())).count()).sum();
+    assert!(neufs > 0, "aucun nom n'est né en 2400 ans");
+    // Les enfants d'un même couple portent le même nom, né du premier.
+    for w in &mondes { for p in w.personnes.iter().filter(|p| p.maison.is_none()) {
+        let siens: Vec<&Personne> = p.enfants.iter().map(|&c| &w.personnes[c]).filter(|c| c.maison.is_none() && c.mort.is_none()).collect();
+        for x in siens.windows(2).filter(|x| x[0].pere.is_some() && x[0].pere == x[1].pere && x[0].mere == x[1].mere && x[0].evt_naissance.is_some() && x[1].evt_naissance.is_some()) {
+            // Un cadet garde le nom de sa maison, et ses enfants nés après aussi, tant qu'ils ne sont pas trop.
+            if w.maisons.iter().any(|m| m.famille == x[0].famille || m.famille == x[1].famille) { continue; }
+            assert_eq!(x[0].famille, x[1].famille, "graine {} : {} et {}", w.cfg.graine, x[0].prenom, x[1].prenom);
+        }
+    } }
 }

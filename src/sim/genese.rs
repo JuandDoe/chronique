@@ -34,7 +34,7 @@ pub fn creer(cfg: Config) -> Monde {
 
 /// Complète une liste de noms par combinaisons, sans doublon.
 fn completer(noms: &mut Vec<String>, n: usize, debuts: &[&str], fins: &[&str]) {
-    let vus: std::collections::HashSet<String> = noms.iter().cloned().collect();
+    let vus: std::collections::BTreeSet<String> = noms.iter().cloned().collect();
     let suite = fins.iter().enumerate().flat_map(|(i, _)| debuts.iter().enumerate().map(move |(j, d)| format!("{d}{}", fins[(i + j) % fins.len()])));
     let manque = n.saturating_sub(noms.len());
     noms.extend(suite.filter(|x| !vus.contains(x)).take(manque));

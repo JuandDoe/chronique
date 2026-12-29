@@ -4,6 +4,8 @@ Un monde médiéval avec magie qui vit tout seul, en Rust, et se raconte dans un
 
 Parle français avec l'utilisateur. Donne des commandes complètes à copier (Linux) et explique Git et GitHub simplement.
 
+**Chantier en cours** : [CHANTIER.md](CHANTIER.md) dit ce qui reste à faire, point par point, et comment le reprendre. Le lire d'abord.
+
 ## Décisions prises
 
 - L'état vit en mémoire. Le markdown est une sortie, SQLite une copie optionnelle.
@@ -12,8 +14,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 
 ## Règles à ne pas casser
 
-1. **Même graine, même monde.** Tout hasard passe par `alea` (l'histoire) ou `verbe` (les tournures). L'ordre d'une `HashMap` ne doit jamais influencer un résultat.
-2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`. Les champs sont privés : on lit par `or()` et `cache()`. Après avoir touché à `payer()`, relancer sa preuve ([src/wiki/or.md](src/wiki/or.md)).
+1. **Même graine, même monde.** Tout hasard passe par `alea` (l'histoire) ou `verbe` (les tournures). Pas de `HashMap` dans le moteur : son ordre change à chaque lancement, et clippy la refuse.
+2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`. Les champs sont privés : on lit par `or()` et `cache()`. Kani prouve `payer()` et les index, et GitHub refait la preuve dès que `src/modele*` change.
 3. **Un mort n'agit pas**, et une cause précède toujours son effet. Chaque événement cite ses causes : c'est le cœur du projet.
 4. **Index justes** : déplacer par `placer()`, changer de maison par `affilier()`.
 5. **Mariages, amours et liaisons à partir de 18 ans.** Dans la bulle, personne ne frappe un enfant.
@@ -29,11 +31,13 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | Fichier | Rôle |
 |---|---|
 | `src/modele.rs` | les données, `opinion()`, `payer()`, les index |
-| `src/modele/preuves.rs` | la preuve de `payer()`, vérifiée par Kani |
+| `src/modele/lois.rs` | les lois du monde (`lois()`), vérifiées chaque mois par les essais et après chaque partie de robot |
+| `src/modele/preuves.rs` | les preuves de `payer()` et des index, vérifiées par Kani |
 | `src/sim/mod.rs` | la boucle : `avancer()`, `mois()`, `evt()`, `dire()` |
 | `src/sim/genese.rs` | la création du monde |
 | `src/sim/vie.rs` | naissances, mariages, amours, successions |
 | `src/sim/departs.rs` | mariages d'un village à l'autre, départs vers les villages clairsemés |
+| `src/sim/metiers.rs` | qui fait quoi (`voulus()`, `metier_pour()`), qui prend la suite, les cadets sans terre, les noms de famille qui naissent (`nom_du_foyer()`) |
 | `src/sim/fiancailles.rs` | promesses de mariage, dots, ruptures |
 | `src/sim/renom.rs` | la réputation : actes publics et surnoms |
 | `src/sim/liens.rs` | amitiés et rivalités |
@@ -128,6 +132,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `tests/bulle/` | les essais de la bulle, un fichier par thème, un seul programme : ils partagent leurs mondes |
 | `tests/commun/mod.rs` | `ensemble()` : une graine par fil, jamais plus de fils que de cœurs. Dans `tests/bulle/main.rs`, `monde()` ne joue un monde qu'une fois et le recopie. `GRAINES=100 cargo test --release` joue les mêmes essais sur d'autres mondes |
 | `examples/equilibre.rs` | des centaines de vies jouées par des robots : de quoi l'on tombe, ce qu'on gagne, les choix que personne ne prend. Trois vies longues (bâtisseur, capitaine, seigneur) essaient la suite du jeu. Avec `verifier`, échoue si une façon de vivre sort de ses `bornes()`, si une journée de prime ne rapporte plus davantage qu'une journée aux champs, ou si un ordre n'est essayé par aucun robot |
+| `examples/sante.rs` | huit mondes de mille ans, sans joueur : métiers, noms, naissances et morts, or, liens, causes, variété des récits. `MESURES` dit ce que chaque chiffre doit `tenir`, et où l'on veut l'amener (`viser`). Avec `verifier`, échoue si l'un sort de ce qu'il doit tenir |
 | `src/wiki/` | les pages du wiki, incluses dans la documentation par `src/lib.rs` |
 
 ## Travailler
@@ -135,8 +140,10 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
 - **Chaque fusion dans `main` donne une version** : un tag annoté `vX.Y.Z`, celui de `Cargo.toml`, et une release GitHub aux notes écrites sur le modèle [.github/patchnote.md](.github/patchnote.md). La fusion n'est finie qu'une fois la release en ligne, avec ses deux archives. Le dernier chiffre augmente à chaque fusion ; le deuxième, si les mondes ou les parties d'avant ne se reprennent plus.
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
+- **Une règle qui se vérifie s'écrit pour la machine**, pas ici : d'abord le compilateur (champ privé), sinon `Monde::lois()`, sinon une mesure de `sante`. Kani seulement pour une petite fonction pure dont tout dépend. Voir [src/wiki/lois.md](src/wiki/lois.md).
 - **Un essai pose sa scène, il ne l'attend pas** : donner l'or, l'arme, le caractère qu'il faut, plutôt que d'ajouter des graines jusqu'à ce que cela arrive. Avant une version, lancer deux ou trois autres séries de mondes avec `GRAINES` : ce qui tombe est un essai fragile, ou un vrai bug.
 - **Toute nouveauté du jeu passe par les robots** : leur apprendre à s'en servir dans `vouloir()`, lancer `cargo run --release --no-default-features --example equilibre -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Une borne ne s'élargit que si c'est voulu. GitHub refait ce contrôle à chaque envoi.
+- **Toute règle du monde passe par mille ans** : `cargo run --release --no-default-features --example sante -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Quand une mesure progresse, resserrer ce qu'elle doit `tenir`. GitHub refait aussi ce contrôle.
 - Une fonctionnalité et sa documentation vont dans le même commit : `src/wiki/jouer.md` pour le joueur, `src/wiki/histoires.md` pour les habitants. Le README ne change que si la façon de lancer change. Partout, on remplace plutôt qu'on n'ajoute.
 - Une règle qui surprend s'explique dans une page de `src/wiki/`, avec un exemple que `cargo test` exécute. `cargo wiki` ouvre le tout.
 - Supprimer ce qui ne sert plus. Demander à l'utilisateur avant d'ajouter une dépendance.

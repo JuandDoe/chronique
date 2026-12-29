@@ -1,7 +1,7 @@
 //! Les données du monde. Aucune règle ici : elles sont dans `sim/`.
 
 use crate::alea::Alea;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Une personne : sa place dans `Monde::personnes`.
 pub type Pid = usize;
@@ -90,7 +90,7 @@ pub struct Croyance {
 }
 
 /// Ce dont on parle à voix basse.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Sujet {
     Meurtre { tueur: Pid, victime: Pid },
     Batard { enfant: Pid, pere: Pid },
@@ -1073,7 +1073,7 @@ pub struct Monde {
     pub alea: Alea,
     /// Hasard réservé aux tournures : changer un texte ne change pas l'histoire.
     pub verbe: Alea,
-    pub dits: HashMap<&'static str, Vec<usize>>,
+    pub dits: BTreeMap<&'static str, Vec<usize>>,
     pub nb_maisons: usize,
     /// Le dernier mois joué.
     pub date: Date,
@@ -1084,11 +1084,11 @@ pub struct Monde {
     /// Index des vivants par lieu et par maison, triés : ils évitent de relire tout le monde à chaque événement.
     pub par_lieu: Vec<Vec<Pid>>,
     pub par_maison: Vec<Vec<Pid>>,
-    pub idx_rumeurs: HashMap<Sujet, Cid>,
+    pub idx_rumeurs: BTreeMap<Sujet, Cid>,
     /// Combien de noms circulent pour le meurtre de chaque victime.
-    pub suspects: HashMap<Pid, usize>,
+    pub suspects: BTreeMap<Pid, usize>,
     /// Enfants dont la naissance est mise en doute.
-    pub contestes: HashSet<Pid>,
+    pub contestes: BTreeSet<Pid>,
     pub familles: Vec<Famille>,
     pub maisons: Vec<Maison>,
     pub lieux: Vec<Lieu>,
@@ -1432,5 +1432,6 @@ pub fn de(nom: &str) -> String {
     }
 }
 
+mod lois;
 #[cfg(kani)]
 mod preuves;

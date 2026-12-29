@@ -5,8 +5,17 @@ use super::*;
 #[test]
 fn on_pese_sur_la_chronique() {
     let fils = ensemble(1..=12, |g| {
-        let w = monde(g, 45);
+        let mut w = monde(g, 45);
         let l = if g % 2 == 0 { peuple(&w) } else { w.maisons[w.lieux[0].proprietaire].siege };
+        // Trois timides en veulent au même voisin, et n'oseront pas le lui dire.
+        let v: Vec<Pid> = w.par_lieu[l].iter().copied().filter(|&p| w.adulte(p) && w.personnes[p].maison.is_none()).collect();
+        if let Some((&z, reste)) = v.split_first() {
+            let (evt, date) = (w.evts.len() - 1, w.date);
+            for &q in reste.iter().filter(|&&q| w.proche(q, z) == 0).take(3).collect::<Vec<_>>() {
+                w.personnes[q].traits.courage = 30;
+                w.personnes[q].souvenirs.push(Souvenir { cible: z, poids: -95, evt, date, herite_de: None, motif: "une grange brûlée".into() });
+            }
+        }
         let mut b = Bulle::new(w, l);
         let (debut, mut prises) = (b.w.evts.len(), std::collections::BTreeMap::new());
         for t in 0..JOUR * 25 { if t % 100 == 0 { aventurier(&mut b, t, &mut prises); } b.tic(); }

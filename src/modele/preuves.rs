@@ -2,9 +2,6 @@
 
 use super::*;
 
-/// Kani ne sait pas demander du hasard au système, et l'ordre des tables ne compte pas ici.
-fn sans_hasard() -> std::hash::RandomState { unsafe { std::mem::transmute([1u64, 2u64]) } }
-
 /// Deux lieux, deux maisons, deux personnes, et n'importe quel or dans chaque bourse.
 fn royaume() -> Monde {
     let mut w = crate::sim::vide(Config { graine: 1, annees: 1, population: 1 });
@@ -41,7 +38,6 @@ fn verser(w: &mut Monde, de: Bourse, a: Bourse) {
 macro_rules! payer_depuis { ($nom:ident, $de:expr) => {
     #[kani::proof]
     #[kani::unwind(9)]
-    #[kani::stub(std::hash::RandomState::new, sans_hasard)]
     fn $nom() {
         let mut w = royaume();
         match kani::any::<u8>() {
@@ -57,3 +53,24 @@ payer_depuis!(payer_depuis_un_lieu, Bourse::Lieu(0));
 payer_depuis!(payer_depuis_une_maison, Bourse::Maison(0));
 payer_depuis!(payer_depuis_quelqu_un, Bourse::Personne(0));
 payer_depuis!(payer_depuis_une_cache, Bourse::Cache(0));
+
+/// Un index reste trié et sans doublon, et n'y change que celui qu'on y met ou qu'on en ôte. `placer()` et `affilier()` ne font rien d'autre.
+fn un_index(plein: &[Pid], entre: bool) {
+    let trie = |v: &[Pid]| (1..v.len()).all(|i| v[i - 1] < v[i]);
+    kani::assume(trie(plein));
+    let (p, autre): (Pid, Pid) = (kani::any(), kani::any());
+    let mut v = Vec::with_capacity(4);
+    for &x in plein { v.push(x); }
+    if entre { mettre(&mut v, p) } else { oter(&mut v, p) }
+    let la = |v: &[Pid], q: Pid| (0..v.len()).any(|i| v[i] == q);
+    assert!(trie(&v) && la(&v, p) == entre);
+    assert!(autre == p || la(&v, autre) == la(plein, autre));
+    std::mem::forget(v);
+}
+macro_rules! index { ($nom:ident, $n:expr, $entre:expr) => {
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn $nom() { un_index(&kani::any::<[Pid; $n]>(), $entre); }
+} }
+index!(mettre_dans_un_index, 3, true);
+index!(oter_d_un_index, 3, false);

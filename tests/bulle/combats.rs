@@ -95,7 +95,7 @@ fn on_boite_on_rampe_on_guerit() {
             // Sur le dos d'un autre, on va où il va.
             if b.porteur(c.qui).is_some() || c.sante.sonne != 0 && pas > 0.0 && b.corps.iter().any(|x| (x.x, x.y) == (d.x, d.y) && x.qui != c.qui) { continue; }
             // Un coup fait reculer, avec ou sans jambes.
-            if !sonne && (c.en_combat() || d.en_combat()) && pas > 10.0 && pas < 21.0 { continue; }
+            if !sonne && (c.en_combat() || d.en_combat()) && (10.0..21.0).contains(&pas) { continue; }
             if sonne { assert!(pas == 0.0, "{} marche sans connaissance", b.w.nom(c.qui)); }
             match c.sante.jambes_perdues() { 1 => { assert!(pas < 10.0, "graine {g}, tic {t} : {} va de {:?} à {:?} (pas {pas}), {:?} puis {:?}, {:?}", b.w.nom(c.qui), (c.x, c.y), (d.x, d.y), c.sante, d.sante, d.fait); boite |= pas > 0.0; } 2 => { assert!(pas <= 5.0 || en_selle.contains(&c.qui), "graine {g}, tic {t} : {} rampe de {pas}", b.w.nom(c.qui)); rampe |= pas > 0.0 && pas <= 5.0; } _ => {} }
             releve |= sonne && d.sante.sonne == 0;
