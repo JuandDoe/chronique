@@ -37,7 +37,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 11 | des villages deux fois plus peuplés, et des lieux qui rassemblent | **fait** |
 | 12 | des villages qui ne se ressemblent pas | **fait** |
 | 13 | des nouvelles qui voyagent | **fait** |
-| 14 | des textes qui ne se répètent pas, et ne mentent pas | à faire |
+| 14 | des textes qui ne se répètent pas, et ne mentent pas | **fait** |
 | 15 | des effets d'un domaine à l'autre | à faire |
 | 16 | des époques | à faire |
 | 17 | la curiosité n'est plus punie | à faire |
@@ -110,3 +110,5 @@ Ce que `sante` ne mesure pas encore :
 - **Point 13.** Un événement grave se savait partout le jour même. `src/sim/nouvelles.rs` le fait marcher de village en village (5,5 mois pour la moitié du pays), trois arrivées sur dix sont fausses, et ceux qui l'apprennent agissent : 65 fois par siècle, contre jamais avant. Trois mesures ajoutées.
 - **Piège.** Au premier réglage, chaque révolte fâchait tout le pays, qui se révoltait : 3 000 en quatre siècles au lieu de 126. Ce qui se propage de village en village doit avoir un frein ; compter le genre d'événement qui se nourrit de lui-même.
 - **Bornes changées.** Élargies : bagarreur à terre 85 → 95 %, voleur et cambrioleur à terre le premier jour 85 → 92 et 50 → 60 % (deux fois plus de témoins), récits jamais lus 10 → 7 et 6 → 4,5 % (deux fois plus d'événements, à reprendre au point 14). Resserrées : population, morts sans raison, événements isolés, gens suivis, gens dehors.
+- **Point 14.** « donne à … une fille » revenait 2 428 fois en deux siècles. Trois remèdes : environ 350 tournures de plus pour les situations les plus fréquentes ; `dementi()`, qui écarte une tournure que la date ou le lieu contredit ; `src/sim/precisions.rs`, qui ajoute à la plupart des récits un fait vrai tiré du monde. Récits jamais lus, en l'an 50, après un siècle, à la fin : 9 / 6 / 2 → 52 / 42 / 18 %. La phrase de naissance la plus fréquente : 76 fois. Mesure ajoutée : récits démentis par la saison ou le lieu, 0 %.
+- **Ce que la mesure ne dit pas.** Un récit compte comme neuf dès qu'une de ses phrases change. À l'oreille, on reconnaît toujours les morceaux.

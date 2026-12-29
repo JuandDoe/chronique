@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9408550365378205346), (10, 500, 642945085146651955), (7, 2000, 17794714283281103346)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 2433519364750096516), (10, 500, 14140286519794260500), (7, 2000, 17809674122197775673)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1124,6 +1124,25 @@ fn la_matiere_vient_de_quelque_part() {
     // Ce qu'un barrage coûte aux villages se vérifie de près dans `on_coupe_une_route` : ici, une bande n'en tient un que de loin en loin.
     assert!(b[0] > 4, "{b:?}");
     assert!((1600..=7000).contains(&s[0]) && s[1] * 20 > s[0] * 13 && s[2] > 800 && s[3] > 10 && s[4] > 60 && s[5] > 60 && s[6] > 600, "{s:?}");
+}
+
+/// Une naissance n'est pas celle d'avant, et l'on ne parle pas de neige en juillet, ni du fleuve où il ne passe pas.
+#[test]
+fn les_recits_ne_se_repetent_pas_et_ne_mentent_pas() {
+    let sans_noms = |t: &str| t.split('{').enumerate().map(|(i, x)| if i == 0 { x } else { x.split_once('}').unwrap().1 }).filter(|x| !x.is_empty()).collect::<Vec<_>>().join("#");
+    for w in (1..=8).map(vu) {
+        for e in &w.evts {
+            let mois = e.date.rem_euclid(12);
+            let neige = w.lieux[e.lieu].terrain == Terrain::Montagne || matches!(mois, 10 | 11 | 0..=5);
+            assert!(!chronique::textes::dementi(&e.texte, mois, neige, w.port(e.lieu).is_some()), "graine {}, {} : {}", w.cfg.graine, date_txt(e.date), e.texte);
+        }
+        for g in [Genre::Naissance, Genre::Mort, Genre::Mariage] {
+            let mut lus: HashMap<String, usize> = HashMap::new();
+            for e in w.evts.iter().filter(|e| e.genre == g) { *lus.entry(sans_noms(&e.texte)).or_default() += 1; }
+            let (n, plus) = (lus.values().sum::<usize>(), lus.values().max().unwrap());
+            assert!(plus * 20 < n && lus.len() * 6 > n, "graine {}, {g:?} : {plus} fois la même phrase, {} récits pour {n}", w.cfg.graine, lus.len());
+        }
+    }
 }
 
 /// Les villages n'ont pas les mêmes usages, ils en changent, et l'on sait pourquoi. Et cela se paie en vies et en or.

@@ -71,6 +71,9 @@ fn nom_fichier(s: &str) -> String {
     t.chars().take(90).collect::<String>().trim_end_matches(['.', ' ']).to_string()
 }
 
+/// Une phrase vient de finir : ce qui suit prend une majuscule.
+fn au_debut(o: &str) -> bool { o.is_empty() || [". ", ". » ", "? » ", "! » "].iter().any(|x| o.ends_with(x)) }
+
 fn article(nom: &str, prep: &str) -> (String, String) {
     // Rend la préposition et le nom à lier : ("aux ", "Tourbières").
     let (contracte, simple) = if prep == "à" { ("aux ", "à ") } else { ("des ", "de ") };
@@ -270,7 +273,7 @@ impl<'a> Plume<'a> {
                 }
                 "l" => {
                     let nom = &self.w.lieux[n].nom;
-                    let debut = o.is_empty() || o.ends_with(". ");
+                    let debut = au_debut(&o);
                     match nom.split_once(' ').filter(|x| !debut && (x.0 == "Les" || x.0 == "La")) {
                         Some((a, r)) => { o.push_str(&a.to_lowercase()); o.push(' '); o.push_str(&rendre(SorteNom::Lieu, n, r)); }
                         None => o.push_str(&rendre(SorteNom::Lieu, n, nom)),
@@ -278,7 +281,7 @@ impl<'a> Plume<'a> {
                 }
                 "al" | "dl" => {
                     let (mut a, nom) = article(&self.w.lieux[n].nom, if k == "al" { "à" } else { "de" });
-                    if o.is_empty() || o.ends_with(". ") { a = majuscule(&a); }
+                    if au_debut(&o) { a = majuscule(&a); }
                     o.push_str(&a);
                     o.push_str(&rendre(SorteNom::Lieu, n, &nom));
                 }

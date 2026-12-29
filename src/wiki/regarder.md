@@ -85,7 +85,7 @@ Tout est fait avec la bibliothèque standard de Rust, sans dépendance suppléme
 ## Limites
 
 - En mode vivant, les récits sont recalculés à chaque pas : ils peuvent changer de numéro ou disparaître pendant qu'on les lit.
-- Les textes restent des tournures choisies au hasard, sans deux fois la même de suite. Ils varient, ils n'inventent pas.
+- Les textes restent des tournures choisies au hasard, sans deux fois la même de suite. Beaucoup finissent sur une chose vraie de plus : un deuil de l'année, une vieille rancune, la neige, « trois fois en six ans ». Ils varient, ils n'inventent pas.
 - Une seule unité de calcul travaille. Un monde de 20 000 personnes demande des dizaines de secondes, et son dossier contient des centaines de milliers de fichiers.
 
 `cargo build --release --no-default-features` compile sans SQLite, donc sans aucune dépendance externe.

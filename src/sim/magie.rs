@@ -17,7 +17,7 @@ impl Monde {
                 file.extend(self.parents(file[i]));
                 i += 1;
             }
-            let signe = self.dire("signe", Scene { a: Some(p), ..Default::default() });
+            let signe = self.dire("signe", Scene { a: Some(p), l: Some(self.personnes[p].lieu), ..Default::default() });
             let suite = match anc {
                 Some(a) => format!("Le don dormait dans son sang depuis {}.", tp(a)),
                 None => "Personne, dans sa famille, n'avait jamais parlé de cela.".into(),

@@ -36,7 +36,9 @@ while let Some(&cause) = w.evts[e].causes.first() {
 
 ## Ce que dit un texte
 
-Les tournures sont dans [`textes`](crate::textes). Un texte ne contient pas de noms mais des jetons, que [`Plume`](crate::export::Plume) remplace par un nom ou par un lien Obsidian.
+Les tournures sont dans [`textes`](crate::textes). Un texte ne contient pas de noms mais des jetons, que [`Plume`](crate::export::Plume) remplace par un nom ou par un lien Obsidian. Une tournure que la date ou le lieu dément est écartée ([`dementi`](crate::textes::dementi)) : pas de neige en juillet, pas de fleuve là où il ne passe pas.
+
+À la fin du mois, `src/sim/precisions.rs` relit ce qui vient de s'écrire et ajoute souvent une phrase tirée du monde : qui reste, qui l'on a enterré dans l'année, depuis quand on n'avait pas vu cela ici. Elle ne change rien à l'histoire.
 
 | Jeton | Devient |
 |---|---|
