@@ -473,6 +473,13 @@ fn un_toit_brule_sous_nos_yeux() {
             let (x, y) = (c.x / CASE, c.y / CASE);
             let mut v: Vec<usize> = (0..b.plan.batiments.len()).collect();
             v.sort_by_key(|&k| { let p = b.plan.batiments[k].porte; ((p.0 - x).pow(2) + (p.1 - y).pow(2), k) });
+            // Une fois sur deux, quelqu'un rentre tard et passe au mauvais moment.
+            if g % 2 == 0 { if let Some(&k) = v.iter().find(|&&k| b.plan.batiments[k].usage == Usage::Logis && b.corps.iter().any(|c| c.dedans == Some(k))) {
+                b.ordonner(Ordre::Entrer(k));
+                for _ in 0..1000 { if b.comptoir.is_some() { break; } b.tic(); }
+                let p = b.plan.batiments[k].porte;
+                for c in b.corps.iter_mut().filter(|c| c.qui != moi && c.dedans.is_some_and(|d| d != k)).take(4) { (c.x, c.y, c.dedans, c.fait) = (p.0 * CASE + 50, p.1 * CASE + 50, None, Fait::Flane); }
+            } }
             for k in v { if b.plan.batiments[k].usage == Usage::Logis && b.brasiers.is_empty() && b.corps.iter().any(|c| c.dedans == Some(k)) && !(5..22).contains(&b.heure().0) && faire(&mut b, k, "torche", 1100) { break; } b.ordonner(Ordre::Arreter); }
             n[0] = (!b.brasiers.is_empty()) as i64;
             n[1] = (b.w.prix_de_sa_tete(moi) > 0) as i64;

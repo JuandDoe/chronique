@@ -193,9 +193,9 @@ impl Bulle {
                 let mots = [format!("« C'était il y a {ans} ans. {}. »", pl.titre(a.evt)), format!("« J'avais {} ans. Je n'ai rien dit, à l'époque. »", (x.date - w.personnes[p].naissance) / 12),
                     match x.causes.first() { Some(&c) => format!("« Et tout cela pour quoi ? {}. Voilà pour quoi. »", pl.titre(c)), None => "« On n'a jamais su pourquoi. »".into() }, "« La suite, vous la connaissez. Vous marchez dessus. »".to_string()];
                 // Le conteur a la parole ; de temps en temps, quelqu'un l'interrompt.
-                if n % 4 == 3 && q != p { self.parole = Some((q, ["« Tu l'avais racontée autrement. »", "« Et après ? »", "« Chut. »"][n / 4 % 3].into(), self.tic)); return; }
-                let i = n / 4 * 3 + n % 4;
-                self.parole = Some((p, mots[i % 4].clone(), self.tic));
+                if n == 3 && q != p { self.parole = Some((q, ["« Tu l'avais racontée autrement. »", "« Et après ? »", "« Chut. »"][(p + q) % 3].into(), self.tic)); return; }
+                // L'histoire finie, chacun se remet à parler à son voisin.
+                if let Some(t) = mots.get(n / 4 * 3 + n % 4) { self.parole = Some((p, t.clone(), self.tic)); }
                 return;
             }
             (Rite::Noces, true) => ["« Mes pieds. Je ne sens plus mes pieds. »".to_string(), "« Reste. Mange quelque chose. »".into(), "« C'est aujourd'hui, alors. »".into()][n % 3].clone(),
@@ -243,6 +243,9 @@ mod essais {
             let mut w = crate::sim::creer(Config { graine, annees: 60, population: 500 });
             w.avancer(18);
             let l = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap();
+            // Ni brigands ni voleurs : c'est du village qu'on parle.
+            w.bandes.clear();
+            for p in &mut w.personnes { p.traits.honneur = 90; }
             let mut b = Bulle::new(w, l);
             b.assemblees.clear();
             while b.heure().0 != 7 { b.tic(); }

@@ -33,7 +33,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 7 | l'amitié et l'amour pour tous, nés de ce qu'on a vécu | **fait** |
 | 8 | noces, veillées, naissances, disputes en plein jour | **fait** |
 | 9 | la journée suit les liens, le deuil et la saison | **fait** |
-| 10 | les habitants se parlent | à faire |
+| 10 | les habitants se parlent | **fait** |
 | 11 | des villages deux fois plus peuplés, et des lieux qui rassemblent | à faire |
 | 12 | des villages qui ne se ressemblent pas | à faire |
 | 13 | des nouvelles qui voyagent | à faire |
@@ -104,3 +104,4 @@ Ce que `sante` ne mesure pas encore :
 - **Point 8.** La chronique mariait et enterrait, et rien ne se voyait au village. `src/bulle/assemblees.rs` joue le jour même ce que le mois vient d'écrire : noces, enterrements, berceaux, disputes, et une veillée un soir sur trois, où l'on raconte un vrai fait du lieu. Mesure ajoutée : jours où cinq personnes se retrouvent pour la même chose, 0 → 48 %. Le sage et le paysan des robots y vont.
 - **Essais.** Quatre essais de la bulle attendaient encore le hasard (prime, masque, sorcellerie, commerce) : ils posent leur scène, ou regardent plus de mondes.
 - **Point 9.** Une journée ne dépendait que du métier. `src/bulle/journees.rs` relit chaque matin qui l'on aime, qui l'on pleure et le mois où l'on est. Mesure ajoutée : ceux qui s'aiment sont côte à côte dehors 1,3 → 2,8 fois plus que deux voisins quelconques. L'essai du deuil a trouvé que `parente()` ne rend que les vivants : on ne peut pas y chercher ses morts. Les robots ont trouvé un mort qui enlevait le joueur : le ravisseur perdait tout son sang en chemin.
+- **Point 10.** On ne se parlait jamais devant le joueur. `src/bulle/causeries.rs` tire chaque échange d'un fait du monde (deuil, bruit, rancune, nouvelle, manque) et fait s'approcher deux personnes quand personne n'est face à face. Mesure ajoutée : phrases surprises en une journée sans bouger, 0,9 → 1,8 au village médian, une vingtaine dans un gros village : le point 11 doit la relever. Une question laissée sans réponse restait à l'écran les trois quarts du temps et faisait taire tout le monde ; elle s'en va.

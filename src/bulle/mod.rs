@@ -6,6 +6,7 @@
 pub mod affaires;
 mod ailleurs;
 pub mod assemblees;
+mod causeries;
 mod journees;
 pub mod animaux;
 pub mod bande;
@@ -383,6 +384,11 @@ pub struct Bulle {
     pub assemblees: Vec<Assemblee>,
     /// Avec qui chacun aime être, et qui il pleure.
     humeurs: BTreeMap<Pid, journees::Humeur>,
+    /// Ce qui se dit près de nous, ce qu'on a déjà surpris, et jusqu'à quand personne n'ouvre la bouche.
+    causerie: Option<causeries::Causerie>,
+    redites: std::collections::VecDeque<String>,
+    sujets: std::collections::VecDeque<causeries::Sorte>,
+    silence: u64,
     /// Le mois où l'on a pris du temps pour chacun de nos enfants, et depuis combien de mois ils ne nous ont pas vus.
     /// L'année du dernier caprice de notre règne, et le mois où l'on a cherché un parti à quelqu'un.
     decret: Option<Date>,
@@ -526,7 +532,7 @@ impl Bulle {
             nuit: None,
             charrette: None,
             breche: None,
-            cohue: None, assemblees: vec![], humeurs: BTreeMap::new(),
+            cohue: None, assemblees: vec![], humeurs: BTreeMap::new(), causerie: None, redites: Default::default(), sujets: Default::default(), silence: 0,
             decret: None,
             demarche: None,
             eduques: BTreeMap::new(),
@@ -693,6 +699,7 @@ impl Bulle {
         self.attendre_l_escalade();
         self.tenir_la_foire();
         self.tenir_l_assemblee();
+        self.causer();
         self.guetter_les_voiles();
         self.veiller_sur_la_nuit();
         self.se_reveiller();
@@ -1098,7 +1105,7 @@ impl Bulle {
         let mut v = vec![salut];
         if let Some(t) = self.propos_de_peste(q).filter(|_| n.is_multiple_of(2)) { return t; }
         if self.bande.contains(&q) { v = self.propos_de_route(q); }
-        if let Some(l) = w.arrive_depuis(q, 60) { v.push(format!("« J'ai vécu {}, avant. On s'habitue. »", pl.texte(&crate::sim::al(l), false))); }
+        if let Some(l) = w.arrive_depuis(q, 60) { v.push(pl.texte(&format!("« J'ai vécu {}, avant. On s'habitue. »", crate::sim::al(l)), false)); }
         if let Some(k) = w.compagnie_de(q) { v.push(if k.gens[0].0 == q { "« On ne reste nulle part. C'est là qu'on est le mieux. »".into() } else { format!("« Je marche avec {}. Demain, on sera ailleurs. »", w.personnes[k.gens[0].0].prenom) }); }
         // On ne confie ses rancunes qu'à quelqu'un qu'on ne déteste pas.
         if w.opinion(q, self.moi) > -15 {
@@ -1111,7 +1118,7 @@ impl Bulle {
             }
         }
         let proche = |f: &dyn Fn(&Evenement) -> bool| w.evts.iter().enumerate().rev().take_while(|(_, e)| w.date - e.date < 60).find(|(_, e)| f(e)).map(|(i, _)| i);
-        if let Some(e) = proche(&|e| e.poids >= 45) { v.push(format!("« Tu as entendu, à {} ? {}. »", w.lieux[w.evts[e].lieu].nom, pl.titre(e))); }
+        if let Some(e) = proche(&|e| e.poids >= 45) { v.push(format!("{} {}. »", pl.texte(&format!("« Tu as entendu, {} ?", crate::sim::al(w.evts[e].lieu)), false), pl.titre(e))); }
         if let Some(c) = x.conjoint { v.push(format!("« {} m'attend à la maison. »", w.personnes[c].prenom)); }
         if let Some(k) = x.liens.iter().find(|k| k.ami && w.vivant(k.avec)) { v.push(format!("« Si tu croises {}, dis bonjour de ma part. »", w.nom(k.avec))); }
         v[n % v.len()].clone()
