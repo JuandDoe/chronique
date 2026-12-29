@@ -3,7 +3,7 @@
 //! On empile des œufs, des fûts et des traits ; chacun dit sa couleur là où le regard le touche. La lumière vient toujours d'en haut à gauche, comme sur un dessin ; l'heure qu'il est s'y ajoute après, dans `matiere.wesl`.
 //! L'unité est le pixel. Le modèle a les pieds à l'origine, `y` monte, et `z` va devant lui.
 
-use super::{glaise::*, HAUT, SOL};
+use super::{glaise::*, mesure::marche, HAUT, SOL};
 use bevy::{math::{Affine3A, Vec3A}, prelude::*};
 use std::ops::Range;
 
@@ -20,9 +20,9 @@ const JOUR: Vec3 = Vec3::new(-0.501, 0.621, 0.602);
 
 /// Quatre tons par matière : l'ombre tire vers le prune, la clarté vers l'or.
 fn ombrer(c: Teinte, k: f32) -> Teinte {
-    let t = if c[3] == PLAT { [1.0; 3] } else if c[3] == METAL {
-        if k < 0.02 { [0.50, 0.48, 0.60] } else if k < 0.42 { [0.76, 0.76, 0.84] } else if k < 0.84 { [1.0; 3] } else if k < 0.96 { [1.20, 1.19, 1.16] } else { [1.45, 1.42, 1.32] }
-    } else if k < -0.12 { [0.52, 0.42, 0.56] } else if k < 0.34 { [0.75, 0.66, 0.76] } else if k < 0.86 { [1.0; 3] } else { [1.17, 1.13, 1.02] };
+    let t = if c[3] == PLAT { [1.0; 3] }
+        else if c[3] == METAL { [[0.50, 0.48, 0.60], [0.76, 0.76, 0.84], [1.0; 3], [1.20, 1.19, 1.16], [1.45, 1.42, 1.32]][marche(k, &[0.02, 0.42, 0.84, 0.96])] }
+        else { [[0.52, 0.42, 0.56], [0.75, 0.66, 0.76], [1.0; 3], [1.17, 1.13, 1.02]][marche(k, &[-0.12, 0.34, 0.86])] };
     [c[0] * t[0], c[1] * t[1], c[2] * t[2], 1.0]
 }
 

@@ -23,8 +23,18 @@ pub const PALETTE: [u32; 128] = [
 const RAMPES: [usize; 14] = [13, 11, 10, 6, 11, 6, 12, 8, 9, 14, 8, 8, 6, 6];
 
 const PRUNES: usize = 10;
-fn octets(h: u32) -> [u8; 3] { [(h >> 16) as u8, (h >> 8) as u8, h as u8] }
+
+/// Une teinte de la palette, par son nom. Dans une constante, une autre couleur ne se compile pas : ce qu'on écrit est ce qu'on verra.
+pub const fn ton(h: u32) -> Color {
+    let mut k = 0;
+    while k < PALETTE.len() && PALETTE[k] != h { k += 1; }
+    assert!(k < PALETTE.len(), "cette couleur n'est pas dans la palette");
+    let [r, v, b] = octets(h);
+    Color::srgb(r as f32 / 255.0, v as f32 / 255.0, b as f32 / 255.0)
+}
+const fn octets(h: u32) -> [u8; 3] { [(h >> 16) as u8, (h >> 8) as u8, h as u8] }
 fn oklab(c: Color) -> Vec3 { let c = Oklaba::from(c); Vec3::new(c.lightness, c.a, c.b) }
+fn teintes() -> [Vec3; 128] { PALETTE.map(|h| { let [r, v, b] = octets(h); oklab(Color::srgb_u8(r, v, b)) }) }
 
 /// D'abord la rampe, puis le ton. La teinte la plus proche, prise au hasard des rampes, ferait passer une même neige du bleu au gris et du gris au bleu à mesure qu'elle s'assombrit.
 fn choisir(teintes: &[Vec3; 128], ici: Vec3) -> usize {
@@ -47,39 +57,53 @@ fn choisir(teintes: &[Vec3; 128], ici: Vec3) -> usize {
     mieux.1
 }
 
-/// Le côté de la table, et ce que `ecran.wesl` y lit : à chaque couleur, la teinte la plus proche.
-const COTE: usize = 48;
-/// La table se calcule une fois, au lancement : chercher la plus proche des teintes à chaque pixel coûterait cent fois plus.
-pub fn table() -> Image {
-    let teintes = PALETTE.map(|h| { let [r, v, b] = octets(h); oklab(Color::srgb_u8(r, v, b)) });
-    let mut d = vec![0u8; COTE * COTE * COTE * 4];
-    std::thread::scope(|s| for (z, etage) in d.chunks_mut(COTE * COTE * 4).enumerate() { let teintes = &teintes; s.spawn(move || for (k, p) in etage.chunks_mut(4).enumerate() {
-        let v = |n: usize| n as f32 / (COTE - 1) as f32;
-        let c = Vec3::new(v(k % COTE), v(k / COTE), v(z));
-        let ici = oklab(Color::srgb(c.x, c.y, c.z));
-        p[..3].copy_from_slice(&octets(PALETTE[choisir(teintes, ici)]));
-        p[3] = 255;
+/// Une table de ce côté : à chaque couleur, le rang de la teinte la plus proche. Elle se calcule une fois, au lancement : chercher à chaque pixel coûterait cent fois plus.
+fn ranger(cote: usize) -> Vec<usize> {
+    let teintes = teintes();
+    let mut d = vec![0; cote * cote * cote];
+    std::thread::scope(|s| for (z, etage) in d.chunks_mut(cote * cote).enumerate() { let teintes = &teintes; s.spawn(move || for (k, p) in etage.iter_mut().enumerate() {
+        let v = |n: usize| n as f32 / (cote - 1) as f32;
+        *p = choisir(teintes, oklab(Color::srgb(v(k % cote), v(k / cote), v(z))));
     }); });
-    let cote = COTE as u32;
-    let mut image = Image::new(Extent3d { width: cote, height: cote, depth_or_array_layers: cote }, TextureDimension::D3, d, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    d
+}
+fn image(cote: usize, rangs: Vec<usize>) -> Image {
+    let d = rangs.into_iter().flat_map(|n| { let [r, v, b] = octets(PALETTE[n]); [r, v, b, 255] }).collect();
+    let mut image = Image::new(Extent3d { width: cote as u32, height: cote as u32, depth_or_array_layers: cote as u32 }, TextureDimension::D3, d, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
     image.sampler = ImageSampler::nearest();
     image
 }
+/// Celle du pays, que lit `ecran.wesl`.
+pub fn table() -> Image { image(48, ranger(48)) }
+
+/// Celle du vernis a une case tous les cinq niveaux, sur 256 : aucune couleur n'est à cheval sur deux cases, et deux teintes n'ont jamais la même.
+const COTE: usize = 52;
+fn case(c: [u8; 3]) -> usize { let [r, v, b] = c.map(|n| (n as usize + 2) / 5); (b * COTE + v) * COTE + r }
+/// Chaque teinte de la palette y garde la sienne : le vernis ne touche pas à ce qui est déjà juste.
+fn cases() -> Vec<usize> { let mut d = ranger(COTE); for (n, h) in PALETTE.into_iter().enumerate() { d[case(octets(h))] = n; } d }
+pub fn vernis() -> Image { image(COTE, cases()) }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Chaque rampe monte de l'ombre à la lumière, et une teinte de la palette reste elle-même.
+    /// Chaque rampe monte de l'ombre à la lumière.
     #[test]
     fn les_rampes_montent() {
         assert_eq!(RAMPES.iter().sum::<usize>(), PALETTE.len());
-        let teintes = PALETTE.map(|h| { let [r, v, b] = octets(h); oklab(Color::srgb_u8(r, v, b)) });
-        let mut debut = 0;
+        let (teintes, mut debut) = (teintes(), 0);
         for n in RAMPES {
             for k in debut + 1..debut + n { assert!(teintes[k].x > teintes[k - 1].x, "#{:06x} n'est pas plus clair que #{:06x}", PALETTE[k], PALETTE[k - 1]); }
             debut += n;
         }
-        for (k, t) in teintes.iter().enumerate() { let vu = choisir(&teintes, *t); assert!(vu == k || (teintes[vu] - *t).length() < 0.03, "#{:06x} devient #{:06x}", PALETTE[k], PALETTE[vu]); }
+    }
+
+    /// Les 256 niveaux de chaque voie tombent dans la bonne case, même si la carte graphique se trompe de presque un demi-niveau. Et une teinte de la palette reste elle-même : passer deux fois le vernis ne change rien.
+    #[test]
+    fn le_vernis_ne_se_trompe_pas() {
+        assert!(include_str!("vernis.wesl").contains(&format!("const CASES: f32 = {}.0;", COTE - 1)), "vernis.wesl ne lit pas une table de {COTE}");
+        for n in 0..=255u8 { for e in [-0.4, 0.0, 0.4] { assert_eq!(((n as f32 + e) / 255.0 * (COTE - 1) as f32 + 0.5) as usize, case([n, 0, 0]), "le niveau {n}"); } }
+        let cases = cases();
+        for (n, h) in PALETTE.into_iter().enumerate() { assert_eq!(cases[case(octets(h))], n, "#{h:06x} devient #{:06x}", PALETTE[cases[case(octets(h))]]); }
     }
 }

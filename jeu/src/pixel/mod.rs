@@ -17,6 +17,8 @@ mod interface;
 mod interieurs;
 mod lueurs;
 mod merveilles;
+pub mod controle;
+pub mod mesure;
 mod ouvrages;
 mod palette;
 mod parchemin;
@@ -26,6 +28,7 @@ pub mod rideau;
 mod saison;
 mod terre;
 mod toile;
+pub mod vernis;
 mod visages;
 mod volee;
 
@@ -34,18 +37,12 @@ use bevy::{asset::embedded_asset, camera::{visibility::{NoFrustumCulling, Render
     light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap, NotShadowCaster, ShadowFilteringMethod}, mesh::{MeshVertexBufferLayoutRef}, pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin}, post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter},
     render::render_resource::{AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, ColorWrites, Extent3d, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError, TextureFormat},
     shader::ShaderRef, sprite_render::{Material2d, Material2dPlugin}, tasks::{ComputeTaskPool, TaskPool}};
-use glaise::{rvb, Glaise, PX};
+use glaise::{rvb, Glaise};
 use lueurs::{Lampe, Sorte};
+use mesure::{avant, cadence, pres, Crans, CASE_EN_PIXELS, HAUT, PX, SOL};
 use rideau::Rideau;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
-/// Ce que font à l'écran un mètre de sol vers le fond et un mètre de haut : le triangle 3-4-5. Vue de trente-sept degrés, jamais tournée.
-const SOL: f32 = 0.6;
-const HAUT: f32 = 0.8;
-/// Une hauteur de fenêtre fait à peu près tant de gros pixels.
-const LIGNES: f32 = 400.0;
-/// De près comme on commence, une case fait seize gros pixels : ceux du sol tombent alors juste sur ceux de l'écran.
-const CASE_EN_PIXELS: f32 = 16.0;
 const BOUFFEES: usize = 130;
 const NOIRES: usize = 12;
 const LUCIOLES: usize = 40;
@@ -152,7 +149,7 @@ fn dresser(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>, mut plates: ResMu
     // La caméra plate ne voit plus que le tirage et les textes. Étirée en hauteur, elle tombe juste sur le sol vu de biais : la souris n'a rien à savoir.
     let (cam, mut vue) = cam.into_inner();
     if let Projection::Orthographic(o) = &mut *vue { o.scale = METRE / CASE_EN_PIXELS * fenetre.scale_factor() / gros(&fenetre); }
-    c.entity(cam).insert((RenderLayers::layer(1), Transform::from_scale(Vec3::new(1.0, 1.0 / SOL, 1.0))));
+    c.entity(cam).insert((vernis::Vernis, RenderLayers::layer(1), Transform::from_scale(Vec3::new(1.0, 1.0 / SOL, 1.0))));
     c.spawn((Cadre, RenderLayers::layer(1), Sprite { image: tirage.clone(), custom_size: Some(Vec2::ONE), ..default() }, Transform::default(), NoFrustumCulling));
     // Le volume, peint dans le tableau ; puis le tableau, repris pixel par pixel dans le tirage.
     c.spawn((Volume, Camera3d::default(), Camera { order: -2, clear_color: ClearColorConfig::Custom(Color::linear_rgba(0.004, 0.005, 0.008, 1.0)), ..default() }, RenderTarget::Image(ImageRenderTarget { handle: tableau, scale_factor: 1.0 }),
@@ -180,10 +177,10 @@ fn dresser(mut c: Commands, mut mailles: ResMut<Assets<Mesh>>, mut plates: ResMu
 const AU_BORD: Vec2 = Vec2::new(8.0, 14.0);
 /// À quelle distance on se tient du sol : juste assez pour que rien de haut ne passe derrière nous.
 const RECUL: f32 = 42.0;
-/// Combien de pixels de la fenêtre fait un gros pixel, de près comme on commence : c'est aussi la taille des panneaux.
-fn gros(f: &Window) -> f32 { (f.physical_height() as f32 / LIGNES).round().max(1.0) }
+/// Combien de pixels de cette fenêtre fait un gros pixel.
+fn gros(f: &Window) -> f32 { mesure::gros(f.physical_height()) }
 /// Le grain ne change jamais, un seizième de mètre : zoomer ne fait que le grossir, toujours d'un compte rond.
-fn crans(f: &Window) -> Crans { let g = gros(f); Crans { un: METRE / CASE_EN_PIXELS * f.scale_factor(), loin: (g / 2.6).round().max(1.0), pres: g * 4.0, pas: (g / 3.0).round().max(1.0) } }
+fn crans(f: &Window) -> Crans { Crans::autour(gros(f), METRE / CASE_EN_PIXELS * f.scale_factor()) }
 
 /// Le même travail sur chaque chose, partagé entre les cœurs : qui a fini prend la suivante. Les réponses gardent l'ordre des questions.
 fn partager<Q: Send, R: Send + 'static>(questions: impl IntoIterator<Item = Q>, f: impl Fn(Q) -> R + Sync) -> Vec<R> {
@@ -445,7 +442,7 @@ fn cycle(n: usize, k: i32) -> f32 { glaise::sort(n as i32, k, 99) }
 /// Les cheminées fument, les toits brûlent, les feux crachent des braises. Chaque étincelle ne dépend que de l'heure et de son numéro.
 fn fumer(p: Res<Partie>, temps: Res<Time>, torches: Res<Torches>, mut bouffees: Query<(&Bouffee, &mut Transform, &mut Visibility), (Without<Luciole>, Without<Panache>)>, mut panaches: Query<(&Panache, &mut Transform, &mut Visibility), Without<Luciole>>,
     mut lucioles: Query<(&Luciole, &mut Transform, &mut Visibility)>, cam: Single<&Transform, (With<Vue>, Without<Bouffee>, Without<Luciole>, Without<Panache>)>) {
-    let t = (temps.elapsed_secs() * 12.0).floor() / 12.0;
+    let t = cadence(temps.elapsed_secs(), 12.0);
     let (h, noir) = heure(&p);
     let vent = if p.b.ciel() == Ciel::Tempete { 3.0 } else { 0.7 };
     let brasiers: Vec<_> = p.b.brasiers.iter().filter_map(|f| p.b.plan.batiments.get(f.toit).map(|b| (b, (f.force as f32 / 1000.0).clamp(0.15, 1.0), p.b.brule(f.toit)))).collect();
@@ -525,29 +522,33 @@ fn regarder(p: Res<Partie>, mut relief: ResMut<Relief>, ecrans: Res<ecrans::Ecra
     if relief.cale != cale || relief.crans != crans { (relief.cale, relief.crans) = (cale, crans); }
 }
 
-/// Cale la vue sur la grille des gros pixels, et rend le reste à l'agrandissement : rien ne tremble, et tout glisse.
-fn cadrer(temps: Res<Time>, a: Res<Atelier>, fenetre: Single<&Window, With<PrimaryWindow>>, plate: Single<(&Transform, &Projection), (With<Vue>, Without<Volume>, Without<Cadre>)>, volume: Single<(&mut Transform, &mut Projection), (With<Volume>, Without<Vue>, Without<Cadre>)>,
+/// Cale la vue sur la grille des gros pixels, et rend le reste à l'agrandissement : rien ne tremble, et tout glisse. À l'arrêt, il n'y a plus de reste : le pays et les panneaux sont sur la même grille.
+fn cadrer(mut avant_elle: Local<Vec3>, mut grille: ResMut<controle::Grille>, temps: Res<Time>, a: Res<Atelier>, fenetre: Single<&Window, With<PrimaryWindow>>, plate: Single<(&Transform, &Projection), (With<Vue>, Without<Volume>, Without<Cadre>)>, volume: Single<(&mut Transform, &mut Projection), (With<Volume>, Without<Vue>, Without<Cadre>)>,
     mut cadre: Single<(&mut Transform, &mut Sprite), (With<Cadre>, Without<Volume>, Without<Vue>)>, mut images: ResMut<Assets<Image>>, mut plates: ResMut<Assets<Ecran>>) {
     let ((ici, vue), (mut vt, mut vp)) = (plate.into_inner(), volume.into_inner());
     let Projection::Orthographic(o) = vue else { return };
     // Pendant qu'on zoome, le tableau est à la taille du cran le plus lointain des deux.
-    let gros = (crans(&fenetre).un / o.scale + 0.01).floor().max(1.0);
+    let gros = crans(&fenetre).grain(o.scale);
     let pair = |n: u32| ((n as f32 / gros).ceil() as u32 + 3) & !1;
     let taille = UVec2::new(pair(fenetre.physical_width()), pair(fenetre.physical_height()));
     for i in [&a.tableau, &a.tirage] { if images.get(i).is_some_and(|i| i.size() != taille) && let Some(mut i) = images.get_mut(i) { i.resize(Extent3d { width: taille.x, height: taille.y, depth_or_array_layers: 1 }); } }
-    // Un gros pixel, en mètres.
-    let grain = 1.0 / CASE_EN_PIXELS;
     let c = ici.translation;
     let vise = Vec2::new(c.x / METRE, c.y / METRE * SOL);
-    let cale = (vise / grain).floor() * grain;
+    // En gros pixels par seconde : on marche à plus de quinze.
+    let arret = std::mem::replace(&mut *avant_elle, c).distance(c) / METRE / PX < 3.0 * temps.delta_secs();
+    grille.0 = arret.then_some(gros);
+    let cale = if arret { Vec2::new(pres(vise.x, PX), pres(vise.y, PX)) } else { Vec2::new(avant(vise.x, PX), avant(vise.y, PX)) };
     let cible = Vec3::new(cale.x, 0.0, -cale.y / SOL);
     *vt = Transform::from_translation(cible + Vec3::new(0.0, SOL, HAUT) * RECUL).looking_at(cible, Vec3::Y);
-    let etendue = taille.as_vec2() * grain;
+    let etendue = taille.as_vec2() * PX;
     if let Projection::Orthographic(o) = &mut *vp { o.scaling_mode = ScalingMode::Fixed { width: etendue.x, height: etendue.y }; }
-    let reste = (cale - vise) * METRE;
+    // Le milieu de la fenêtre ne tombe pas toujours entre deux gros pixels : on part de son coin, comme les panneaux.
+    let milieu = fenetre.physical_size().as_vec2() / 2.0;
+    let coin = Vec2::new(pres(milieu.x, gros) - milieu.x, milieu.y - pres(milieu.y, gros)) * PX / gros;
+    let reste = (if arret { Vec2::ZERO } else { cale - vise } + coin) * METRE;
     *cadre.0 = Transform::from_xyz(c.x + reste.x, c.y + reste.y / SOL, -50.0);
     cadre.1.custom_size = Some(Vec2::new(etendue.x * METRE, etendue.y * METRE / SOL));
-    if let Some(mut e) = plates.get_mut(&a.ecran) { e.r.taille = Vec4::new(taille.x as f32, taille.y as f32, grain, temps.elapsed_secs()); e.r.vue = Vec4::new(cale.x, cale.y, HAUT, SOL); e.tableau = a.tableau.clone(); }
+    if let Some(mut e) = plates.get_mut(&a.ecran) { e.r.taille = Vec4::new(taille.x as f32, taille.y as f32, PX, temps.elapsed_secs()); e.r.vue = Vec4::new(cale.x, cale.y, HAUT, SOL); e.tableau = a.tableau.clone(); }
 }
 
 #[cfg(test)]
@@ -562,7 +563,7 @@ mod tests {
         let dites: Vec<u32> = charte.split('#').skip(1).filter_map(|m| u32::from_str_radix(m.get(..6)?, 16).ok()).collect();
         assert_eq!(dites, palette::PALETTE, "la palette de CHARTE_GRAPHIQUE.md n'est pas celle du code");
         let virgule = |x: f32| x.to_string().replace('.', ",");
-        for (quoi, dit) in [("SOL", format!("{} m vers le fond", virgule(SOL))), ("HAUT", format!("{} m vers le haut", virgule(HAUT))), ("LIGNES", format!("environ {LIGNES} lignes")), ("EAU", format!("{} m sous le sol", virgule(-decor::EAU)))] {
+        for (quoi, dit) in [("SOL", format!("{} m vers le fond", virgule(SOL))), ("HAUT", format!("{} m vers le haut", virgule(HAUT))), ("LIGNES", format!("environ {} lignes", mesure::LIGNES)), ("EAU", format!("{} m sous le sol", virgule(-decor::EAU)))] {
             assert!(charte.contains(&dit), "{quoi} : la charte devrait dire « {dit} »");
         }
         assert!(include_str!("ecran.wesl").contains(&format!("const EAU: f32 = {};", decor::EAU)), "ecran.wesl met l'eau à un autre niveau");

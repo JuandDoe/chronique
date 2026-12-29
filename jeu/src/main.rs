@@ -35,7 +35,7 @@ use accueil::{Lever, Reglages};
 use commandes::*;
 use manette::Manette;
 use panneaux::*;
-use pixel::{frontispice, rideau::{Rideau, Tringle}};
+use pixel::{frontispice, rideau::{Rideau, Tringle}, vernis::Vernissage};
 use sauvegarde::*;
 use silhouettes::*;
 use std::{collections::{HashMap, VecDeque}, path::PathBuf};
@@ -251,7 +251,7 @@ fn main() {
             mener, frapper, eteindre, (camera, poser, manette::montrer).chain(), eclairer, ecrire, jauger).chain().before(photographier).run_if(resource_exists::<Partie>))
         .add_systems(Update, photographier)
         .add_systems(Last, tenir_a_jour.run_if(resource_exists::<Partie>));
-    if pixel || demarre { jeu.add_plugins(Tringle); }
+    if pixel || demarre { jeu.add_plugins((Tringle, Vernissage)); }
     if demarre { jeu.insert_resource(accueil::Accueil::new(&o, pixel)).add_systems(Startup, frontispice::dresser).add_systems(Update, (frontispice::defiler, accueil::tenir, frontispice::animer, frontispice::respirer).chain().run_if(resource_exists::<accueil::Accueil>)); }
     if pixel { jeu.add_plugins(pixel::Pixel).insert_resource(accueil::Veille::de(&o)).add_systems(Lever, accueil::essayer).add_systems(Last, accueil::veiller.run_if(resource_exists::<Partie>)); }
     jeu.run();
@@ -573,7 +573,7 @@ fn poser(pose: Res<Pose>, mut p: ResMut<Partie>, relief: Res<Relief>, cam: Singl
 }
 
 /// Une photo de ce qu'on voit, la partie ou l'écran de départ : celle qu'on a demandée en lançant, ou celle de F12.
-fn photographier(mut c: Commands, mut photo: ResMut<accueil::Photo>, p: Option<Res<Partie>>, touches: Res<ButtonInput<KeyCode>>, temps: Res<Time>, rideau: Res<Rideau>, prises: Query<(), With<Screenshot>>, mut sortie: MessageWriter<AppExit>, mut prise: Local<bool>,
+fn photographier(mut c: Commands, mut photo: ResMut<accueil::Photo>, p: Option<Res<Partie>>, touches: Res<ButtonInput<KeyCode>>, temps: Res<Time>, rideau: Res<Rideau>, prises: Query<(), With<Screenshot>>, vernie: Query<(), With<pixel::vernis::Vernis>>, mut sortie: MessageWriter<AppExit>, mut prise: Local<bool>,
     mut depuis: Local<Option<(f32, u32)>>) {
     let t = temps.elapsed_secs();
     if touches.just_pressed(KeyCode::F12) { c.spawn(Screenshot::primary_window()).observe(save_to_disk(format!("photo-{}.png", p.map_or(0, |p| p.b.tic)))); }
@@ -584,7 +584,9 @@ fn photographier(mut c: Commands, mut photo: ResMut<accueil::Photo>, p: Option<R
     let (debut, n) = depuis.get_or_insert((t, 0));
     if photo.0.as_ref().is_some_and(|x| t - *debut >= x.1) && let Some((f, _)) = photo.0.take() {
         println!("{:.1} images par seconde", *n as f32 / (t - *debut).max(0.001));
-        c.spawn(Screenshot::primary_window()).observe(save_to_disk(f));
+        let mut e = c.spawn(Screenshot::primary_window());
+        e.observe(save_to_disk(f));
+        if !vernie.is_empty() { e.observe(pixel::controle::juger); }
         *prise = true;
     }
     *n += 1;
