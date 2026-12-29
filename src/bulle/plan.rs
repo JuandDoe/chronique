@@ -257,10 +257,11 @@ impl Plan {
             self.sols.clone_from(&avant);
         }
         let Some(e) = self.enceinte.clone() else { return };
-        // Une tente, à une portée de flèche.
+        // Une tente, à une portée de flèche, et du même côté de l'eau.
+        let vu = self.atteint((CENTRE.0, CENTRE.1 + 1));
         let c = (e.porte.0 + 15 * vers.0, e.porte.1 + 15 * vers.1);
         let t = (0..COTE * COTE).map(|k| Zone { x: k % COTE, y: k / COTE, l: 5, h: 4 })
-            .filter(|t| t.x > 6 && t.y > 6 && t.x + 9 < COTE && t.y + 8 < COTE && t.large(2).cases().all(|c| matches!(self.sol(c), Sol::Herbe | Sol::Arbre) && self.dans(c).is_none() && !z.large(9).contient(c)))
+            .filter(|t| t.x > 6 && t.y > 6 && t.x + 9 < COTE && t.y + 8 < COTE && vu[(t.y * COTE + t.x) as usize] && t.large(2).cases().all(|c| matches!(self.sol(c), Sol::Herbe | Sol::Arbre) && self.dans(c).is_none() && !z.large(9).contient(c)))
             .min_by_key(|t| (carre((t.x + 2, t.y + 2), c), t.x, t.y));
         let Some(t) = t else { return };
         for c in t.large(3).cases() { self.degager(c); }

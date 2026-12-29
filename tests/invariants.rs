@@ -44,6 +44,8 @@ fn les_lois_tiennent_chaque_mois() {
         for _ in 0..200 * 12 {
             let n = w.evts.len();
             w.avancer(1);
+            // Le camp de l'assiégeant se plante du même côté de l'eau que le village.
+            for s in w.sieges.iter().filter(|s| s.depuis == w.date) { assert!(Plan::new(&w, s.lieu).ouvert(), "graine {}, {} : {} est coupé en deux", w.cfg.graine, date_txt(w.date), w.lieux[s.lieu].nom); }
             let fautes = w.lois(n);
             assert!(fautes.is_empty(), "{}", fautes.join("\n"));
         }
