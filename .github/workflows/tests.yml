@@ -38,10 +38,20 @@ jobs:
       - run: cargo test --release --locked --no-default-features --lib --test invariants
       - run: cargo test --release --locked --no-default-features --doc
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items --no-default-features
-      # Des robots jouent des centaines de parties : trop sûr, trop mortel, ou un ordre que personne n'essaie, et c'est refusé.
-      - run: cargo run --release --locked --no-default-features --example equilibre -- verifier
-      # Mille ans sans personne : un métier qui disparaît, un nom qui prend toute la place, et c'est refusé.
-      - run: cargo run --release --locked --no-default-features --example sante -- verifier
+
+  # Des robots jouent des centaines de parties : trop sûr, trop mortel, ou un ordre que personne n'essaie, et c'est refusé.
+  # Mille ans sans personne : un métier qui disparaît, un nom qui prend toute la place, et c'est refusé.
+  mesures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        quoi: [equilibre, sante]
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo run --release --locked --no-default-features --example ${{ matrix.quoi }} -- verifier
 
   clippy:
     runs-on: ubuntu-latest
