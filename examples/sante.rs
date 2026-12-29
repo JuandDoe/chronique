@@ -6,7 +6,7 @@
 //! `-- verifier` échoue si une mesure sort de ce qu'elle doit `tenir`. `viser` dit où l'on voudrait l'amener : tant qu'on n'y est pas, la ligne est marquée.
 //! Mêmes graines, mêmes chiffres. La vérification automatique de GitHub le lance à chaque envoi.
 
-use chronique::{bulle::{plan::*, *}, modele::*, sim};
+use chronique::{bulle::{plan::*, *}, modele::*, sim, textes::dementi};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
 
@@ -14,7 +14,7 @@ use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
 struct Mesure { quoi: &'static str, tenir: (f64, f64), viser: (f64, f64) }
 const fn m(quoi: &'static str, tenir: (f64, f64), viser: (f64, f64)) -> Mesure { Mesure { quoi, tenir, viser } }
 const SANS_FIN: f64 = f64::INFINITY;
-const MESURES: [Mesure; 36] = [
+const MESURES: [Mesure; 37] = [
     m("paysans, au plus bas (% des adultes)", (28.0, 100.0), (30.0, 80.0)),
     m("prêtres, au plus haut (%)", (0.0, 20.0), (2.0, 15.0)),
     m("nobles, au plus haut (%)", (0.0, 38.0), (5.0, 30.0)),
@@ -37,9 +37,10 @@ const MESURES: [Mesure; 36] = [
     m("amours qui ont une cause (%)", (75.0, 100.0), (60.0, 100.0)),
     m("événements sans cause ni suite (%)", (0.0, 18.0), (0.0, 15.0)),
     m("causes qui passent d'un domaine à l'autre (%)", (52.0, 100.0), (65.0, 100.0)),
-    m("récits jamais lus, en l'an 50 (%)", (7.0, 100.0), (30.0, 100.0)),
-    m("récits jamais lus, après un siècle (%)", (4.5, 100.0), (20.0, 100.0)),
-    m("récits jamais lus, à la fin (%)", (1.5, 100.0), (8.0, 100.0)),
+    m("récits jamais lus, en l'an 50 (%)", (42.0, 100.0), (30.0, 100.0)),
+    m("récits jamais lus, après un siècle (%)", (33.0, 100.0), (20.0, 100.0)),
+    m("récits jamais lus, à la fin (%)", (13.0, 100.0), (8.0, 100.0)),
+    m("récits que la saison ou le lieu dément (%)", (0.0, 0.02), (0.0, 0.02)),
     m("d'un siècle à l'autre, ce qui change (%)", (17.0, 200.0), (35.0, 200.0)),
     m("sortes d'histoires qui s'éteignent", (0.0, 4.0), (0.0, 1.0)),
     m("gens suivis dans le village médian", (24.0, 200.0), (30.0, 200.0)),
@@ -61,7 +62,7 @@ const METIERS: [(Metier, &str); 6] = [(Metier::Paysan, "paysans"), (Metier::Arti
 #[derive(Default)]
 struct Releve {
     metiers: Vec<[f64; 6]>, noms: Vec<f64>, premier: Vec<f64>, homonymes: Vec<f64>, foule: Vec<f64>, bourse: Vec<f64>, endormi: Vec<f64>, actifs: Vec<f64>, gestes: Vec<f64>, jures: Vec<f64>, changes: Vec<f64>, amis: Vec<f64>, couples: Vec<f64>, village: Vec<f64>,
-    famine: [(f64, f64); 2], sans_raison: f64, amours: f64, isoles: f64, croises: f64, neufs: Vec<f64>, siecles: f64, eteints: Vec<String>, rue: [f64; 4], traits: f64, delais: Vec<f64>, deformees: Vec<f64>, echos: f64,
+    famine: [(f64, f64); 2], sans_raison: f64, amours: f64, isoles: f64, croises: f64, neufs: Vec<f64>, dementis: f64, siecles: f64, eteints: Vec<String>, rue: [f64; 4], traits: f64, delais: Vec<f64>, deformees: Vec<f64>, echos: f64,
 }
 
 fn part(n: usize, sur: usize) -> f64 { 100.0 * n as f64 / sur.max(1) as f64 }
@@ -147,6 +148,10 @@ fn relever(graine: u64, annees: i32) -> Releve {
     let (mut lus, mut par) = (BTreeSet::new(), vec![(0, 0); (annees / PAS) as usize + 1]);
     for e in &w.evts { let x = &mut par[(an(e.date) - AN_DEBUT) as usize / PAS as usize]; x.1 += 1; if lus.insert(squelette(&e.texte)) { x.0 += 1; } }
     r.neufs = par.iter().take((annees / PAS) as usize).map(|&(n, sur)| part(n, sur)).collect();
+    r.dementis = part(w.evts.iter().filter(|e| {
+        let mois = e.date.rem_euclid(12);
+        dementi(&e.texte, mois, w.lieux[e.lieu].terrain == Terrain::Montagne || matches!(mois, 10 | 11 | 0..=5), w.port(e.lieu).is_some())
+    }).count(), w.evts.len());
     // Un genre qui compte autant à chaque siècle n'a pas d'histoire.
     let n = (annees / 100) as usize;
     let mut genres = BTreeMap::<String, Vec<f64>>::new();
@@ -236,7 +241,8 @@ fn main() {
         bas(r.iter().flat_map(|x| x.noms.iter().copied())), haut(r.iter().flat_map(|x| x.premier.iter().copied())), haut(r.iter().flat_map(|x| x.homonymes.iter().copied())),
         de(&|x| 100.0 * (haut(x.foule.iter().copied()) - bas(x.foule.iter().copied())) / moyenne(&x.foule)), famine(0), famine(1), de(&|x| x.sans_raison),
         de(&|x| moyenne(&x.bourse)), de(&|x| moyenne(&x.endormi)), de(&|x| moyenne(&x.actifs)), de(&|x| moyenne(&x.gestes)), de(&|x| moyenne(&x.jures)), de(&|x| moyenne(&x.changes)), de(&|x| moyenne(&x.amis)), de(&|x| moyenne(&x.couples)), de(&|x| x.amours),
-        de(&|x| x.isoles), de(&|x| x.croises), neuf(50), neuf(100), neuf(annees), de(&|x| x.siecles), de(&|x| x.eteints.len() as f64), de(&|x| moyenne(&x.village)), de(&|x| x.rue[0]), de(&|x| x.rue[1]), de(&|x| x.rue[2]), de(&|x| x.rue[3]), de(&|x| x.traits), de(&|x| moyenne(&x.delais)), de(&|x| moyenne(&x.deformees)), de(&|x| x.echos),
+        de(&|x| x.isoles), de(&|x| x.croises), neuf(50), neuf(100), neuf(annees), de(&|x| x.dementis), de(&|x| x.siecles), de(&|x| x.eteints.len() as f64), de(&|x| moyenne(&x.village)), de(&|x| x.rue[0]), de(&|x| x.rue[1]), de(&|x| x.rue[2]), de(&|x| x.rue[3]),
+        de(&|x| x.traits), de(&|x| moyenne(&x.delais)), de(&|x| moyenne(&x.deformees)), de(&|x| x.echos),
     ];
     let borne = |(a, b): (f64, f64)| if b == SANS_FIN { format!("{a} ou plus") } else { format!("{a} à {b}") };
     let (mut ecarts, mut loin) = (vec![], 0);

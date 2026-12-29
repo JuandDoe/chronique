@@ -35,11 +35,14 @@ impl Monde {
             else if age > 60 { "éteint de vieillesse" } else { *self.alea.choix(&["emporté par la maladie", if rang >= 1 { "tombé de cheval" } else { "tombé d'un toit" }, "pris par une mauvaise fièvre"]) };
         let cause = self.accorder(p, cause);
         let poids = [3, 5, 14, 34, 42][rang as usize].min(if age < 12 { 8 } else { 99 });
-        let beau = (rang >= 2 && age > 60 && !use_).then(|| self.dire("mort_age", Scene { a: Some(p), l: Some(l), mots: &[("n", age.to_string())], ..Default::default() }));
+        let cle = if use_ { "mort_magie" } else if age < 12 { "mort_petite" } else if age > 60 { if rang >= 2 { "mort_age" } else { "mort_vieillesse" } } else if cause.starts_with("tombé") { "mort_chute" } else { "mort_maladie" };
+        let ans = if age < 1 { "quelques mois".into() } else { format!("{age} an{}", if age > 1 { "s" } else { "" }) };
+        let mots = [("n", age.to_string()), ("ans", ans), ("cause", cause.clone()), ("quoi", if rang >= 1 { "cheval" } else { "toit" }.into())];
+        let texte = self.dire(cle, Scene { a: Some(p), l: Some(l), mots: &mots, ..Default::default() });
         let mut causes = vec![];
         if use_ { causes.extend(self.dernier_evt(p, Genre::Magie)); }
         let e = self.evt(Genre::Mort, l, poids, format!("Mort {}", dp(p)),
-            if let Some(t) = beau { t } else { format!("{} meurt {}, {} à l'âge de {} an{}.", tp(p), al(l), cause, age, if age > 1 { "s" } else { "" }) },
+            texte,
             &[(Role::Victime, p)], &causes);
         self.mourir(p, cause, e);
     }
@@ -155,11 +158,9 @@ impl Monde {
             let poids = if maison.is_some() { if mari.is_some_and(|h| self.rang(h) >= 3) || self.rang(p) >= 3 { 14 } else { 10 } } else { 3 };
             let causes: Vec<Eid> = if Some(reel) != mari { self.dernier_evt(p, Genre::Amour).into_iter().collect() }
                 else { self.dernier_evt(p, Genre::Mariage).into_iter().collect() };
-            let texte = match mari {
-                Some(h) if h == reel => format!("{} donne à {} {} : {}.", tp(p), tp(h), if self.femme(e) { "une fille" } else { "un fils" }, tp(e)),
-                Some(h) => format!("{} met au monde {}. {} reconnaît l'enfant sans se douter de rien : le père est {}.", tp(p), tp(e), tp(h), tp(reel)),
-                None => format!("{} met au monde {} hors mariage. Elle refuse de nommer le père. C'est {}.", tp(p), tp(e), tp(reel)),
-            };
+            let cle = match mari { Some(h) if h == reel => "naissance", Some(_) => "naissance_cachee", None => "naissance_seule" };
+            let mots = [("un", if self.femme(e) { "une fille" } else { "un fils" }.to_string()), ("x", tp(e)), ("p", tp(reel)), ("dp", dp(reel))];
+            let texte = self.dire(cle, Scene { a: Some(p), b: mari, l: Some(l), mots: &mots });
             let texte = texte + &nomme;
             let mut ac = vec![(Role::Acteur, p), (Role::Evoque, e)];
             if let Some(h) = mari { ac.push((Role::Evoque, h)); }
@@ -174,8 +175,9 @@ impl Monde {
             }
             // Mourir en couches.
             if self.alea.sur10k(110) && !self.joue(p) {
+                let t = self.dire("mort_en_couches", Scene { a: Some(p), b: Some(e), l: Some(l), ..Default::default() });
                 let d = self.evt(Genre::Mort, l, if maison.is_some() { 24 } else { 5 }, format!("{} meurt en couches", tp(p)),
-                    format!("{} ne survit pas à la naissance {}.", tp(p), dp(e)), &[(Role::Victime, p), (Role::Evoque, e)], &[ev]);
+                    t, &[(Role::Victime, p), (Role::Evoque, e)], &[ev]);
                 self.mourir(p, "morte en couches".into(), d);
             }
         }
@@ -296,7 +298,7 @@ impl Monde {
         let (mp, mq) = (self.personnes[p].maison, self.personnes[q].maison);
         let mut noble = mp.or(mq).is_some();
         noble |= m.is_some();
-        let txt = if noble { self.dire("noces", Scene { a: Some(p), b: Some(q), l: Some(l), ..Default::default() }) } else { format!("{} et {} se marient {}.", tp(p), tp(q), al(l)) };
+        let txt = self.dire(if noble { "noces" } else { "noces_simples" }, Scene { a: Some(p), b: Some(q), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Mariage, l, if mp.is_some() && mq.is_some() { 24 } else if noble { 16 } else { 3 },
             format!("Mariage {} et {}", dp(p), dp(q)), txt,
             &[(Role::Acteur, p), (Role::Acteur, q)], &causes);

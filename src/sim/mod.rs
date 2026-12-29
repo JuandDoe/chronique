@@ -50,6 +50,7 @@ pub(crate) mod peste;
 pub(crate) mod pays;
 mod petites_gens;
 mod pouvoir;
+mod precisions;
 pub(crate) mod projets;
 pub(crate) mod reliques;
 mod proces;
@@ -136,6 +137,11 @@ impl Monde {
         let connus = |t: &str| t.split('<').skip(1).all(|x| x.split_once('>').is_some_and(|(k, _)| r.iter().any(|x| x.0 == k)));
         let ok: Vec<usize> = (0..v.len()).filter(|&i| connus(v[i])).collect();
         assert!(!ok.is_empty(), "aucune tournure pour {cle}");
+        // Pas de neige en juillet, ni de fleuve où il n'y en a pas. Les chansons, elles, disent ce qu'elles veulent.
+        let mois = self.date.rem_euclid(12);
+        let (froid, eau) = match s.l { Some(l) => (self.enneige(l), self.port(l).is_some()), None => (matches!(mois, 11 | 0 | 1), true) };
+        let vrais: Vec<usize> = ok.iter().copied().filter(|&i| cle.starts_with("couplet") || !crate::textes::dementi(v[i], mois, froid, eau)).collect();
+        let ok = if vrais.is_empty() { ok } else { vrais };
         let dits = self.dits.entry(cle).or_default();
         let garde = ok.len().saturating_sub(2).min(ok.len() * 2 / 3);
         let frais: Vec<usize> = ok.iter().copied().filter(|i| !dits.iter().rev().take(garde).any(|d| d == i)).collect();
@@ -148,6 +154,9 @@ impl Monde {
         for m in morceaux {
             let (k, suite) = m.split_once('>').unwrap();
             let mot = &r.iter().find(|x| x.0 == k).unwrap().1;
+            // « qu'Arnaud », comme « d'Arnaud ».
+            let p = match k { "a" | "A" => s.a, "b" | "B" => s.b, _ => None };
+            if t.ends_with("que ") && p.is_some_and(|p| crate::modele::de(&self.personnes[p].prenom).starts_with("d'")) { t.truncate(t.len() - 2); t.push('\''); }
             t.push_str(mot);
             t.push_str(suite);
         }
@@ -160,7 +169,7 @@ impl Monde {
         let saison = match self.date.rem_euclid(12) { 11 | 0 | 1 => "hiver", 2..=4 => "printemps", 5..=7 => "ete", _ => "automne" };
         let terrain = match self.lieux[l].terrain { Terrain::Montagne if saison == "hiver" => "Montagne", Terrain::Cote => "Cote", Terrain::Foret => "Foret", _ => saison };
         let cle = if self.verbe.pct(40) { terrain } else { saison };
-        format!("{} ", self.dire(cle, Scene::default()))
+        format!("{} ", self.dire(cle, Scene { l: Some(l), ..Default::default() }))
     }
 
     pub fn simuler(&mut self) {
@@ -272,6 +281,7 @@ impl Monde {
         self.tetes = tetes;
         self.nettoyer_les_voiles();
         self.vie_des_caracteres();
+        self.preciser();
     }
 
     pub(crate) fn evt(

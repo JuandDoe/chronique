@@ -108,7 +108,7 @@ impl Monde {
         let e = self.evt(Genre::Hiver, l, if passe { 22 } else { 14 }, if passe { format!("{} passe la neige pour {}", tp(p), tp(q)) } else { format!("{} s'enfonce dans la neige", tp(p)) }, t, &[(Role::Acteur, p), (Role::Evoque, q)], &[cause]);
         if !passe { if self.en_rechapper(p, l, Peril::Froid, &[e]) { return; } self.mourir_de_froid(p, l, &[e]); return; }
         self.lieux[l].neige = None;
-        self.retenir(q, p, 55, e, "un traîneau dans la neige".into());
+        self.retenir(q, p, 55, e, "un traîneau tiré à bout de bras".into());
         self.reputer(p, Renom::Brave, 35, e);
     }
 

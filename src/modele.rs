@@ -1188,6 +1188,8 @@ pub struct Monde {
     pub evts_juges: usize,
     /// Le premier événement que personne n'a encore été raconter ailleurs, ce qui court en ce moment, et ce que cela a fait faire.
     pub evts_annonces: usize,
+    /// Le premier récit auquel on n'a pas encore cherché une précision vraie à ajouter.
+    pub evts_precises: usize,
     pub nouvelles: Vec<Nouvelle>,
     pub echos: Vec<Eid>,
     /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.
