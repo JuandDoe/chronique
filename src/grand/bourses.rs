@@ -30,5 +30,11 @@ impl Terre {
     }
     /// Une mine donne de l'or neuf.
     pub(super) fn frapper(&mut self, l: usize, combien: i64) { self.lieux[l].or += combien; self.or_frappe += combien; }
+    /// Chaque année, un peu d'or s'en va : des pièces rognées, et des pots que leur maître n'est pas revenu déterrer.
+    pub(super) fn user_l_or(&mut self) {
+        let an = self.date as i64 / 12;
+        for k in 0..self.lieux.len() { let n = (self.lieux[k].or + (an * 7 + k as i64) % 300) / 300; self.payer(Bourse::Lieu(k as u16), Bourse::Perdu, n); }
+        for f in 0..self.fiefs.len() { let n = (self.fiefs[f].or + (an * 7 + f as i64) % 300) / 300; self.payer(Bourse::Fief(f as u16), Bourse::Perdu, n); }
+    }
     pub fn or_en_tout(&self) -> i64 { self.lieux.iter().map(|l| l.or).sum::<i64>() + self.fiefs.iter().map(|f| f.or).sum::<i64>() + self.troupes.iter().map(|t| t.or).sum::<i64>() + self.or_du_dragon + self.or_perdu }
 }

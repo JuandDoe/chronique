@@ -134,25 +134,40 @@ impl Terre {
         // Ce que vaut une ration : tout l'or qui circule, partagé entre tout le monde.
         let circule = self.lieux.iter().map(|l| l.or).sum::<i64>() + self.fiefs.iter().map(|f| f.or).sum::<i64>();
         self.cours = (circule * 1000 / self.gens.max(1) as i64).clamp(1, 1_000_000);
+        // Ce que chaque marché doit à ses villages. Il n'y met jamais plus d'un tiers de sa bourse : sinon la plus grande ville du monde est aussi la plus pauvre.
+        let faim = |l: &super::lieux::Lieu| (150 - l.assiette as i64).clamp(30, 110);
+        let mut du = vec![0i64; self.lieux.len()];
+        let mut prix = vec![0i64; self.lieux.len()];
+        for k in 0..self.lieux.len() {
+            let m = self.voies.marche.get(k).copied().unwrap_or(NULLE_PART);
+            if m == NULLE_PART { continue; }
+            prix[k] = self.lieux[k].vente * self.cours * faim(&self.lieux[m as usize]) / 6_000_000;
+            du[m as usize] += prix[k];
+        }
+        let bourse: Vec<i64> = self.lieux.iter().map(|l| l.or / 3).collect();
         for k in 0..self.lieux.len() {
             let v = std::mem::take(&mut self.lieux[k].vente);
+            // Ce qu'une ville sait faire : du fer, du drap, du sel, des charrues. D'abord pour elle.
+            let ici = self.ouvrages(k);
             let m = self.voies.marche.get(k).copied().unwrap_or(NULLE_PART);
-            if m == NULLE_PART || !self.lieux[m as usize].vivant() { self.lieux[k].grain += v; let b = &mut self.lieux[k].biens; *b -= (*b + 7) / 8; continue; }
-            let m = m as usize;
-            let loin = self.voies.loin[k] as i64;
-            self.lieux[m].recu += v * (TROP_LOIN as i64 - loin.min(290)) / TROP_LOIN as i64;
-            // Le grain se paie plus cher quand on a faim ; les outils, toujours le même prix.
-            let faim = (150 - self.lieux[m].assiette as i64).clamp(30, 110);
-            self.payer(Bourse::Lieu(m as u16), Bourse::Lieu(k as u16), v * self.cours * faim / 6_000_000);
-            let achat = self.lieux[k].or * 9 / 100;
-            self.payer(Bourse::Lieu(k as u16), Bourse::Lieu(m as u16), achat);
-            // Ce qu'une ville sait faire : du fer, du drap, du sel, des charrues.
-            let grande = (self.lieux[m].ames.len() as u32).max(1).ilog2() as i32 * 9 - 42;
-            let vise = (grande - loin as i32 / 6 + self.savoir_de(m)).clamp(0, 100);
+            let mut vise = ici;
+            if m == NULLE_PART || !self.lieux[m as usize].vivant() { self.lieux[k].grain += v; } else {
+                let m = m as usize;
+                let loin = self.voies.loin[k] as i64;
+                self.lieux[m].recu += v * (TROP_LOIN as i64 - loin.min(290)) / TROP_LOIN as i64;
+                // Le grain se paie plus cher quand on a faim ; les outils, toujours le même prix.
+                let paye = if du[m] > bourse[m] { prix[k] * bourse[m] / du[m] } else { prix[k] };
+                self.payer(Bourse::Lieu(m as u16), Bourse::Lieu(k as u16), paye);
+                let achat = self.lieux[k].or * 38 / 100;
+                self.payer(Bourse::Lieu(k as u16), Bourse::Lieu(m as u16), achat);
+                vise = vise.max(self.ouvrages(m) - loin as i32 / 6);
+            }
             let b = &mut self.lieux[k].biens;
             *b += (vise - *b).signum() * ((vise - *b).abs() + 5) / 6;
         }
     }
+    /// Ce que valent les ateliers d'un lieu, de 0 à 100.
+    fn ouvrages(&self, m: usize) -> i32 { ((self.lieux[m].ames.len() as u32).max(1).ilog2() as i32 * 9 - 42 + self.savoir_de(m)).clamp(0, 100) }
     /// Ce que les ateliers d'une ville savent, en plus de leur nombre.
     fn savoir_de(&self, m: usize) -> i32 { (self.outils[self.lieux[m].peuple as usize] - 100) / 2 }
 

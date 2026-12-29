@@ -5,7 +5,7 @@
 use super::ames::*;
 use super::des::Des;
 use super::evts::{Eid, Evt, Genre, RIEN};
-use super::fiefs::{Fid, Titre, PERSONNE};
+use super::fiefs::{Fid, Titre};
 use super::pestes::Epidemie;
 use super::registre::Fin;
 use super::{carte::Sous, Terre, PAS};
@@ -132,6 +132,7 @@ impl Terre {
         let n = self.lieux[l].ames.len() * part.clamp(0, 1000) as usize / 1000;
         if n == 0 { return 0; }
         self.lieux[l].plaie = e;
+        if part > 250 && fin != Fin::Feu { self.oublier(l, part / 10, e); }
         self.faucher(l, n, d, |a, _| a.id != 0, fin, Some(e)) as i32
     }
     /// Met à jour ce qu'un malheur a coûté, et ce qu'il pèse.
@@ -274,8 +275,9 @@ impl Terre {
         li.grain = li.grain * (100 - part) as i64 / 100;
         // On rebâtit en pierre, quand il reste de quoi payer. Puis on oublie pourquoi.
         if part > 40 { li.pierre = true; }
+        self.oublier(l, part, e);
         self.fuir_le_pays(l, part / 5, d);
-        if let Some(b) = boulanger { if d.pct(55) && self.registre.vit(b.id) && self.lieux[l].trouver(b.id).is_some() { let x = self.arrive(Evt::new(Genre::Coupable).a(l).qui(b.id).n(0, 0).car(e)); self.retirer_les_morts(l, &[b.id], Fin::Supplice, Some(x)); } }
+        if let Some(b) = boulanger { if d.pct(55) && self.registre.vit(b.id) && self.lieux[l].trouver(b.id).is_some() { let x = self.arrive(Evt::new(Genre::Coupable).a(l).qui(b.id).n(0, 0).car(e)); self.retirer_les_morts(l, &[b.id], Fin::Supplice, Some(x)); self.mettre_en_legende(b.id, l, x); } }
     }
 
     // ---------- Le froid, la soif, l'eau ----------
@@ -450,6 +452,11 @@ impl Terre {
             if self.lieux[k].ames.len() < 1300 || !self.lieux[k].cases.iter().any(|&i| self.carte.cases[i as usize].mine == Sous::Houille) { continue; }
             if d.sur(1, 700) { let dans = d.entre(1, 20); self.annoncer(Quoi::Mine, k, dans, 0, None, &mut d); }
         }
+        // L'argent de tous les jours : de petites mines dans les collines, que personne ne raconte.
+        for k in 0..self.lieux.len() {
+            let veines = self.lieux[k].cases.iter().filter(|&&i| self.carte.cases[i as usize].mine == Sous::Cuivre).count() as i64;
+            if veines > 0 { let n = self.lieux[k].ames.len().min(700) as i64 * veines.min(3) * 4 / 3; self.frapper(k, n); }
+        }
         if self.malheurs.gisements.is_empty() { self.malheurs.gisements = (0..self.carte.cases.len()).filter(|&i| self.carte.cases[i].mine == Sous::Or).map(|i| i as u32).collect(); }
         for i in self.malheurs.gisements.clone() { self.chercher_l_or(i as usize, &mut d); }
         for (i, f) in self.malheurs.filons.clone() {
@@ -475,7 +482,7 @@ impl Terre {
         let date = self.date;
         let v = &self.lieux[k].ames;
         let q = (0..20).map(|_| v[d.n(v.len() as u32) as usize]).find(|a| (8..60).contains(&a.age(date)) && a.rang < 2).unwrap_or(v[0]).id;
-        let par_an = d.entre(1200, 5200) * if d.pct(16) { 12 } else { 1 };
+        let par_an = d.entre(4000, 16000) * if d.pct(16) { 12 } else { 1 };
         let mut gens = vec![];
         for (km, l) in self.autour_de(i, 150) {
             let (mut des, part) = (self.cle("ruée").pour(l as u64), 60 - km / 4);
@@ -520,5 +527,3 @@ impl Terre {
         self.malheurs.cours.clear();
     }
 }
-
-const _: () = assert!(PERSONNE == u16::MAX);

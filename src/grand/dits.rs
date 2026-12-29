@@ -47,6 +47,7 @@ pub fn lettres(n: i32) -> String {
     if (0..=20).contains(&n) { N[n as usize].into() } else { milliers(n as i64) }
 }
 fn pluriel(n: i32) -> &'static str { if n > 1 { "s" } else { "" } }
+fn minuscule(s: &str) -> String { let mut c = s.chars(); match c.next() { Some('⟦') | None => s.into(), Some(x) => x.to_lowercase().collect::<String>() + c.as_str() } }
 fn majuscule(s: &str) -> String { let mut c = s.chars(); match c.next() { Some('⟦') => { let Some(i) = s.find('|') else { return s.into() }; format!("{}{}", &s[..=i], majuscule(&s[i + 1..])) } Some(x) => x.to_uppercase().collect::<String>() + c.as_str(), None => String::new() } }
 
 impl Terre {
@@ -208,6 +209,28 @@ impl Terre {
             Genre::Gueux => format!("{}, {al}, monte sur une charrette et compte tout haut : tant de pains cuits, tant de pains mangés ici. Le soir, {} villages ont décroché les faux.", self.jp(p), m(a)),
             Genre::RoiDesGueux => format!("Les portes {dl} s'ouvrent toutes seules. {} dort dans le lit {}. Au matin, on lui demande quoi faire pour l'impôt.", self.jp(p), de(&self.titre_et_nom(q))),
             Genre::Pendus => if b == 1 { format!("On leur a tout promis, et ils sont rentrés chez eux. En novembre, on vient les chercher un par un. {} pendus le long de la route {dl}.", m(a)) } else { format!("{} pendus entre {l} et la capitale. {} les a fait compter, et n'a pas trouvé que c'était beaucoup.", m(a), majuscule(&self.titre_et_nom(p))) },
+            Genre::Culte => format!("{} a parlé {al}, et ils sont revenus le lendemain. Ils se disent {}. Ils croient que {}.", self.jp(p), self.foi.cultes.get(a as usize).map_or("autrement", |c| &c.nom), super::foi::DOGMES[b as usize % 24].0),
+            Genre::Conversion => format!("{} se met à prier comme {}. {} personnes apprennent qu'elles se trompaient depuis toujours.", majuscule(&self.titre_et_nom(p)), self.foi.cultes.get(a as usize).map_or("les autres", |c| &c.nom), m(b)),
+            Genre::Schisme => format!("On ne s'entend plus sur un point : {}. {}, {al}, dit que c'est grave. {} villages ne saluent plus {}.", super::foi::MOTS[b as usize % 12], self.jp(p), m(a), self.jl(x.autre)),
+            Genre::Croisade => format!("{} pleure sur la place {dl} : {} est aux mains des autres. {} personnes cousent un signe sur leur manteau et partent.{}", self.jp(p), self.jl(x.autre), m(a), if b > 0 { format!(" {} arrivent.", majuscule(&m(b))) } else { String::new() }),
+            Genre::VilleSainte => format!("{} entre {al} à pied, tête nue. C'est plus petit qu'on ne le disait.", majuscule(&self.titre_et_nom(p))),
+            Genre::Noyee => format!("On retrouve {} dans les roseaux, près {dl}. Elle avait {} ans et cherchait {}.", self.jp(p), lettres(a), super::foi::CHERCHAIT[b as usize % 10]),
+            Genre::Source => if fem(p) { format!("On dit que l'eau {dl} guérit les yeux. C'est à cause de {}, qui s'y serait jetée pour échapper à un seigneur, il y a longtemps.", self.jp(p)) } else { format!("On laisse du pain, le soir, là où l'on a pendu {}. On dit que la corde a cassé deux fois.", self.jp(p)) },
+            Genre::Sainte => format!("On bâtit une chapelle à {}, {al}. On a retrouvé trois de ses mains.", self.jp(p)),
+            Genre::Deesse => format!("{} a maintenant un temple {al}. {}", self.jp(p), if fem(p) { { let v = self.remonter(e, Genre::Noyee); format!("On la dit fille de la lune et mère des fleuves. Il y a {} ans, elle avait {} ans et cherchait {}.", m(self.depuis_la_mort(p, x.date)), lettres(v.map_or(7, |v| v.n[0])), super::foi::CHERCHAIT[v.map_or(0, |v| v.n[1]) as usize % 10]) } } else { format!("On le dit né sans père, et maître du feu. Il y a {} ans qu'il est mort, et il n'avait rien fait.", m(self.depuis_la_mort(p, x.date))) }),
+            Genre::FinAnnoncee => format!("{} a fait le calcul trois fois, {al}. Le monde finit en mars {b}. Dans {} villages, on n'achète plus de semences.", self.jp(p), m(a)),
+            Genre::Avril => format!("Le premier avril, il a fallu se lever. Dans {} villages, personne n'avait semé. {} dit qu'il y avait une erreur, et que c'est pour plus tard.", m(a), self.jp(p)),
+            Genre::Savoir => { let y = &super::savoirs::SAVOIRS[a as usize % 24]; let t = y.trouve.replacen("{q}", &self.jp(p), 1).replace("{q}", if fem(p) { "la" } else { "le" }); if b > 0 { format!("{t} Des vieux disent que leurs grands-pères savaient déjà le faire. C'était il y a {} ans.", m(b)) } else { format!("{al}, {}", minuscule(&t)) } }
+            Genre::SavoirPerdu => format!("Plus personne ne sait faire {}. {} s'en souvient à moitié, {al}, et l'on n'a pas le temps de l'écouter. On savait depuis {} ans.", super::savoirs::SAVOIRS[a as usize % 24].nom, majuscule(&self.jp(p)), m(b)),
+            Genre::Emeute => format!("{} demande le prix du pain, {al}, et le répète plus fort. Le soir, le grenier est ouvert, et {} n'aura plus besoin de la clé. {} morts. Il y a des rues où le guet ne va plus.", self.jp(p), if q != 0 { self.jp(q) } else { "le gardien".into() }, m(a)),
+            Genre::Chantier => format!("On pose la première pierre, {al} : {}. {} a fait les plans, et sait qu'{} n'en verra pas la fin.", super::villes::OEUVRES[a as usize % 6], self.jp(p), il(p)),
+            Genre::ChantierFini => format!("C'est fini, {al} : {}. Il a fallu {} ans. {} pose la dernière pierre. {} avait posé la première, et prévu autre chose.", super::villes::OEUVRES[a as usize % 6], m(b), self.jp(p), self.jp(q)),
+            Genre::VouteTombee => format!("La voûte {dl} tombe pendant l'office. {} morts. {} la pensait solide. Les {} maîtres d'avant n'avaient laissé que des dessins.", m(a), self.jp(p), lettres((b - 1).max(1))),
+            Genre::Charte => format!("{} vend {l} à ceux qui l'habitent, pour {} pièces. {} compte l'or devant lui, puis lui tient la porte. {} personnes n'ont plus de seigneur.", majuscule(&self.titre_et_nom(q)), m(a), self.jp(p), m(b)),
+            Genre::Maire => format!("{l} vote avec des fèves. {} l'emporte. On recompte, parce qu'il y a plus de fèves que de gens.", self.jp(p)),
+            Genre::Banque => format!("{} met un banc sur la place {dl}, et des papiers dessus. On lui confie son or, et {} le prête à d'autres.", self.jp(p), il(p)),
+            Genre::Pret => format!("{} emprunte {} pièces aux gens {dl}, et signe sans lire.", majuscule(&self.titre_et_nom(p)), m(a)),
+            Genre::Banqueroute => format!("{} ne paiera pas ses {} pièces. Un matin, il y a une queue devant une porte, {al}. À midi, elle fait le tour de la ville. {} familles ferment boutique.", majuscule(&if p != 0 { self.titre_et_nom(p) } else { self.nom_du_pays(x.trones[0] as usize) }), m(a), m(b)),
             Genre::Rempart => format!("{l} a maintenant un mur assez haut pour qu'on dorme derrière. {} l'a voulu.", self.jp(p)),
         };
         majuscule(&s)
@@ -275,8 +298,11 @@ impl Terre {
     /// Combien de gens cet événement a tués, lui et pas ses suites.
     pub fn morts_de(&self, e: Eid) -> i64 {
         let x = &self.evts[e as usize];
-        (match x.genre { Genre::Famine | Genre::Ravage | Genre::Fievre | Genre::Tempete | Genre::Bataille | Genre::Sac | Genre::Assaut | Genre::Represailles | Genre::Soumission | Genre::Eruption | Genre::Tremblement | Genre::Vague | Genre::Incendie | Genre::DigueRompue | Genre::Crue | Genre::LacSouffle | Genre::MineBrule | Genre::Effondrement | Genre::Peste | Genre::Danse | Genre::Pendus => x.n[0], Genre::Glace => x.n[1], Genre::Bouches => if x.n[1] == 0 { x.n[0] } else { 0 }, Genre::Querelle | Genre::Execution | Genre::Coupable => 1, Genre::Siege => x.n[1], _ => 0 }) as i64
+        (match x.genre { Genre::Famine | Genre::Ravage | Genre::Fievre | Genre::Tempete | Genre::Bataille | Genre::Sac | Genre::Assaut | Genre::Represailles | Genre::Soumission | Genre::Eruption | Genre::Tremblement | Genre::Vague | Genre::Incendie | Genre::DigueRompue | Genre::Crue | Genre::LacSouffle | Genre::MineBrule | Genre::Effondrement | Genre::Peste | Genre::Danse | Genre::Pendus | Genre::Emeute | Genre::VouteTombee => x.n[0], Genre::Glace => x.n[1], Genre::Bouches => if x.n[1] == 0 { x.n[0] } else { 0 }, Genre::Querelle | Genre::Execution | Genre::Coupable => 1, Genre::Siege => x.n[1], _ => 0 }) as i64
     }
+    /// Remonte la première cause, et la première de celle-là, jusqu'à ce genre de chose.
+    pub fn remonter(&self, e: Eid, genre: Genre) -> Option<&Evt> { let mut x = &self.evts[e as usize]; for _ in 0..24 { if x.genre == genre { return Some(x); } x = &self.evts[x.pourquoi().next()? as usize]; } None }
+    fn depuis_la_mort(&self, p: Aid, d: Date) -> i32 { self.figures.get(&p).and_then(|x| x.mort).map_or(0, |m| (d - m) / 12) }
     /// Tout ce que quelqu'un a laissé dans l'histoire.
     pub fn traces(&self, p: Aid) -> Vec<Eid> { (0..self.evts.len() as Eid).filter(|&e| self.evts[e as usize].qui.contains(&p)).collect() }
     pub fn quand(&self, e: Eid) -> String { en_toutes_lettres(self.evts[e as usize].date) }

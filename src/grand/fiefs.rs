@@ -66,6 +66,12 @@ pub struct Fief {
     /// La dernière fois que les paysans se sont levés contre lui, et si cette terre est à eux.
     pub gueux: Date,
     pub jacquerie: bool,
+    /// Une ville sans seigneur : on y élit un maire.
+    pub commune: bool,
+    /// Ce que celui qui règne a fait : guerres gagnées, villes saccagées, grands ouvrages.
+    pub victoires: u16,
+    pub sacs: u16,
+    pub batis: u16,
 }
 
 /// Une maison : tous ceux qui descendent de la même souche et portent le même nom.
@@ -151,6 +157,8 @@ impl Terre {
         let (siege, d) = (self.fiefs[f].siege as usize, self.date);
         self.fiefs[f].seigneur = a.id;
         self.fiefs[f].depuis = d;
+        self.fiefs[f].commune = false;
+        (self.fiefs[f].victoires, self.fiefs[f].sacs, self.fiefs[f].batis) = (0, 0, 0);
         self.fiefs[f].regence = if a.age(d) < 16 { a.ne as Date + 16 * 12 } else { 0 };
         self.marquer(siege, a.id, CONNU, 3);
         if a.conjoint != 0 { self.marquer(siege, a.conjoint, 0, 3); }
@@ -168,7 +176,7 @@ impl Terre {
 
     pub fn fonder_un_fief(&mut self, siege: usize, a: Ame, maison: u16, suzerain: Option<Fid>, evt: Eid) -> Fid {
         let f = self.fiefs.len();
-        self.fiefs.push(Fief { siege: siege as u16, lieux: vec![siege as u16], seigneur: 0, maison, suzerain: PERSONNE, tete: f as u16, grain: 0, or: 0, loyal: 70, prestige: 0, impot: 10, fonde: self.date, mort: None, evt, depuis: self.date, titre: Titre::Chef, gens: self.lieux[siege].ames.len() as u32, propres: self.lieux[siege].ames.len() as u32, villages: 1, las: 0, regence: 0, leve: i32::MIN, gueux: i32::MIN / 2, jacquerie: false });
+        self.fiefs.push(Fief { siege: siege as u16, lieux: vec![siege as u16], seigneur: 0, maison, suzerain: PERSONNE, tete: f as u16, grain: 0, or: 0, loyal: 70, prestige: 0, impot: 10, fonde: self.date, mort: None, evt, depuis: self.date, titre: Titre::Chef, gens: self.lieux[siege].ames.len() as u32, propres: self.lieux[siege].ames.len() as u32, villages: 1, las: 0, regence: 0, leve: i32::MIN, gueux: i32::MIN / 2, jacquerie: false, commune: false, victoires: 0, sacs: 0, batis: 0 });
         self.branches.push(vec![]);
         self.lieux[siege].fief = f as u16;
         if let Some(s) = suzerain { self.jurer(f, s); }
@@ -217,6 +225,7 @@ impl Terre {
     pub fn titre(&self, f: Fid) -> Titre {
         let x = &self.fiefs[f];
         let g = x.gens as i64 * 100 / self.taille.mesure();
+        if x.commune { return Titre::Chef; }
         if g >= 3000 && self.peuples_de(f) >= 2 || g >= 6000 { Titre::Empereur } else if g >= 420 { Titre::Roi } else if g >= 130 { Titre::Duc } else if g >= 28 { Titre::Comte } else { Titre::Chef }
     }
     fn peuples_de(&self, f: Fid) -> usize { let mut v: Vec<usize> = self.arbre(f).into_iter().map(|x| self.peuple_de(x)).collect(); v.sort_unstable(); v.dedup(); v.len() }
@@ -476,6 +485,7 @@ impl Terre {
     /// Le maître d'une terre est mort. Qui vient après dépend de l'usage, de ce qu'il a laissé, et de qui le veut.
     pub(super) fn heriter(&mut self, f: Fid, mort: Ame, evt: Eid) {
         if !self.fiefs[f].vit() || self.fiefs[f].seigneur != 0 { return; }
+        if self.fiefs[f].commune && self.elire(f, mort.id, evt) { return; }
         let (siege, d) = (self.fiefs[f].siege as usize, self.date);
         let coutume = self.peuples[self.peuple_de(f)].coutume;
         let enfant = |a: &Ame| mort.id != 0 && (a.pere == mort.id || a.mere == mort.id);
@@ -600,6 +610,7 @@ impl Terre {
     pub fn nom_du_pays(&self, f: Fid) -> String {
         let x = &self.fiefs[f];
         let nom = &self.lieux[x.siege as usize].nom;
+        if x.commune { return format!("la {} {}", if x.villages > 12 { "république" } else { "ville libre" }, noms::de(nom)); }
         if x.titre >= Titre::Roi { let p = &self.peuples[self.peuple_de(f)]; if p.berceau == x.siege || x.titre == Titre::Empereur { return format!("{} des {}", x.titre.terre(), p.nom); } }
         format!("{} {}", x.titre.terre(), noms::de(nom))
     }

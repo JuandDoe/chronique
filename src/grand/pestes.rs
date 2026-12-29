@@ -4,7 +4,6 @@
 
 use super::ames::*;
 use super::evts::{Eid, Evt, Genre};
-use super::fiefs::Fid;
 use super::registre::Fin;
 use super::Terre;
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,7 +54,8 @@ impl Terre {
             if !self.lieux[k].vivant() { continue; }
             let mut d = cle.pour(l as u64);
             // Un tiers l'attrape chaque mois, au plus fort ; ceux qui l'ont eue ne l'auront plus.
-            let prise = [18, 34, 30, 22, 14, 9, 6, 4][(mois as usize).min(7)] * if froid { 6 } else { 10 } / 10;
+            let prudents = self.ville_sait(k, super::savoirs::QUARANTAINE);
+            let prise = [18, 34, 30, 22, 14, 9, 6, 4][(mois as usize).min(7)] * if froid { 6 } else { 10 } / if prudents { 17 } else { 10 };
             let mortelle = p.mortelle;
             let mut morts = vec![];
             for a in &mut self.lieux[k].ames {
@@ -65,13 +65,16 @@ impl Terre {
             }
             self.lieux[k].plaie = p.evt;
             p.morts += morts.len() as u32;
+            let part = morts.len() * 100 / self.lieux[k].ames.len().max(1);
             self.retirer_les_morts(k, &morts, Fin::Peste, Some(p.evt));
+            if part > 12 { self.oublier(k, part as i32, p.evt); }
             // Elle prend la charrette du marché, et le premier bateau.
             if mois >= 1 {
                 for v in self.voies.de.get(k).cloned().unwrap_or_default() {
                     if p.vus.contains(&v.vers) || !self.lieux[v.vers as usize].vivant() || self.lieux[v.vers as usize].siege { continue; }
                     let gros = (self.lieux[v.vers as usize].ames.len() as u32).max(1).ilog2() as i32;
                     let part = if v.eau { 8 + gros * 2 - v.dixiemes as i32 / 14 } else { (gros * 2 - 3 - v.dixiemes as i32 / 2).max(1) };
+                    let part = if self.ville_sait(v.vers as usize, super::savoirs::QUARANTAINE) { part / 2 } else { part };
                     if d.pct(part) { p.vus.insert(v.vers); p.foyers.insert(v.vers, (0, d.entre(3, 7) as u8)); }
                 }
             }
@@ -156,9 +159,4 @@ impl Terre {
             self.arrive(Evt::new(Genre::Danse).a(l).qui(q).n(morts as i32, danseurs * 2 + musique as i32).car(mal).pese(30 + (morts as u32).max(1).ilog2() as i32 * 5));
         }
     }
-
-    /// Une croyance neuve, autour de quelqu'un : `foi.rs` en fait ce qu'il peut.
-    pub(super) fn croire(&mut self, l: usize, p: Aid, e: Eid) { let _ = (l, p, e); }
 }
-
-const _: fn(Fid) = |_| ();

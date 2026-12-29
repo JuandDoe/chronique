@@ -14,6 +14,7 @@ pub mod eaux;
 pub mod etincelles;
 pub mod evts;
 pub mod fiefs;
+pub mod foi;
 pub mod guerre;
 pub mod image;
 pub mod lieux;
@@ -26,7 +27,9 @@ pub mod registre;
 pub mod relief;
 pub mod routes;
 pub mod saisons;
+pub mod savoirs;
 pub mod siege;
+pub mod villes;
 
 use ames::*;
 use bandes::{Horde, Troupe};
@@ -36,6 +39,7 @@ use des::{ensemble, Cle, Des};
 use evts::{Eid, Evt, Genre, NULLE_PART, RIEN};
 use etincelles::Tension;
 use fiefs::{Coutume, Fief, Figure, Maison};
+use foi::Croyances;
 use guerre::{Armee, Captif, Guerre};
 use lieux::{An, Lieu, Pourquoi};
 use malheurs::Malheurs;
@@ -43,6 +47,8 @@ use peuples::Peuple;
 use registre::{Fin, Registre};
 use routes::Voies;
 use saisons::{vaut, Saison};
+use savoirs::Savoirs;
+use villes::{Banque, Chantier};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -118,6 +124,10 @@ pub struct Terre {
     pub attentes: Vec<(Date, u16, Aid)>,
     /// Ce qui couve.
     pub malheurs: Malheurs,
+    pub foi: Croyances,
+    pub savoirs: Savoirs,
+    pub chantiers: Vec<Chantier>,
+    pub banques: Vec<Banque>,
     /// « Et si cela n'était pas arrivé ? »
     pub interdits: Vec<Interdit>,
 }
@@ -135,7 +145,7 @@ impl Terre {
     pub fn creer(graine: u64, taille: Taille, registre: Option<&Path>) -> std::io::Result<Terre> {
         let carte = Carte::dresser(graine, taille);
         let tenu = vec![0; carte.cases.len()];
-        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), interdits: vec![] };
+        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(), savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], interdits: vec![] };
         t.debarquer();
         Ok(t)
     }
@@ -226,7 +236,8 @@ impl Terre {
         let mut d = self.cle("nommer").pour(case as u64);
         let nom = self.nommer(case, style, pourquoi, &mut d);
         let port = self.alentour(case, 1).any(|i| self.carte.cases[i].cote || self.carte.cases[i].navigable());
-        let mut l = Lieu { nom, pourquoi, case: case as u32, fonde: self.date, mere: mere as u16, grain: gens.len() as i64 * 60, ames: gens, peuple, accent, plein: self.date + 60, evt, faste: (0, self.date), port, ..Lieu::default() };
+        let culte = self.lieux.get(mere).map_or(0, |m| m.culte);
+        let mut l = Lieu { nom, pourquoi, culte, case: case as u32, fonde: self.date, mere: mere as u16, grain: gens.len() as i64 * 60, ames: gens, peuple, accent, plein: self.date + 60, evt, faste: (0, self.date), port, ..Lieu::default() };
         l.ranger();
         self.lieux.push(l);
         self.defricher(k, 460);
@@ -346,6 +357,7 @@ impl Terre {
             if mois > 1 { self.campagne(mois); }
             self.pourvoir();
             self.bandes(mois);
+            self.croyances(mois);
             if mois == 8 { self.vivre(); }
         }
         self.date = debut + 11;
@@ -358,6 +370,9 @@ impl Terre {
         if annee % 5 == 1 { self.tracer_les_routes(); }
         if annee % 5 == 1 || self.voies.vieux { self.ranger_les_marches(); }
         self.vendre();
+        self.user_l_or();
+        self.villes();
+        self.apprendre_des_autres();
         if annee % 10 == 0 { self.parler(); }
         if annee % 30 == 0 { self.se_separer(); }
         let _ = self.registre.ranger();
@@ -473,6 +488,7 @@ impl Terre {
             // Il s'est passé quelque chose ici, autrefois. On le voit encore dans l'herbe.
             let pourquoi = if let Some(e) = self.souvenir_ici(case).filter(|_| d.pct(70)) { Pourquoi::Souvenir(e) } else { match d.n(10) { 0..=1 => Pourquoi::Neuf(k as u16), 2 => Pourquoi::Fondateur(meneur), _ => Pourquoi::Terrain } };
             let e = self.arrive(Evt::new(Genre::Fondation).a(self.lieux.len()).vers(k).qui(meneur).n(gens.len() as i32, 0).car(self.lieux[k].evt));
+            let pourquoi = if pourquoi == Pourquoi::Terrain && d.pct(24) { self.un_saint(k).map_or(pourquoi, Pourquoi::Saint) } else { pourquoi };
             let (peuple, accent) = (self.lieux[k].peuple, self.lieux[k].accent);
             self.fonder(gens, case, k, peuple, accent, pourquoi, e);
         }

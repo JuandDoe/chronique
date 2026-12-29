@@ -23,6 +23,13 @@ fn main() {
             let assiette = w.lieux.iter().filter(|l| l.vivant()).map(|l| l.assiette as i64 * l.ames.len() as i64).sum::<i64>() / w.population().max(1) as i64;
             eprintln!("an {:>4} : {:>8} gens, {:>5} lieux ({} morts), assiette {assiette}, {} nés en tout, {} peuples, plus gros {} {} ; {:.1?}, registre {} Mo", w.an(), w.population(), vivants, w.lieux.len() - vivants, w.registre.suivant() - 1, w.peuples.len(), gros.nom, gros.ames.len(), d.elapsed(), w.registre.poids() / 1_000_000);
         }
+        // Les six plus grosses villes : ce qu'elles ont, et de qui elles dépendent.
+        if std::env::var("SONDE").is_ok() && k % (ans / 6).max(1) == 0 {
+            let mut v: Vec<usize> = (0..w.lieux.len()).collect();
+            v.sort_by_key(|&l| std::cmp::Reverse(w.lieux[l].ames.len()));
+            eprintln!("    frappé {}, perdu {}, chez les seigneurs {}, dans les villes {}, dans les villages {} ; cours {}", w.or_frappe, w.or_perdu, w.fiefs.iter().map(|f| f.or).sum::<i64>(), w.lieux.iter().filter(|l| l.ames.len() > 1500).map(|l| l.or).sum::<i64>(), w.lieux.iter().filter(|l| l.ames.len() <= 1500).map(|l| l.or).sum::<i64>(), w.cours); eprintln!("    savoirs : {:?}", w.savoirs.villes);
+            for &l in v.iter().take(6) { let x = &w.lieux[l]; let f = w.fiefs.get(x.fief as usize); eprintln!("    {:<24} {:>6} gens, or {:>6}, biens {:>3}, assiette {:>3}, murs {:>3}, sait {:>2} | seigneur : or {:>6}, {:>2} lieux, las {:>3}", x.nom, x.ames.len(), x.or, x.biens, x.assiette, x.murs, x.sait.count_ones(), f.map_or(0, |f| f.or), f.map_or(0, |f| f.lieux.len()), f.map_or(0, |f| w.fiefs[f.tete as usize].las)); }
+        }
         if d.elapsed().as_secs_f32() > limite { eprintln!("coupé en l'an {}", w.an()); break; }
     }
     let f = w.lois();

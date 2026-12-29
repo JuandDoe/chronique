@@ -11,6 +11,7 @@ use super::fiefs::{Fid, Titre, PERSONNE};
 use super::lieux::Lieu;
 use super::melee::Arme;
 use super::registre::Fin;
+use super::savoirs::{ARBALETE, EAU_BOUILLIE, ETRIER, GOUVERNAIL, PIQUE, POUDRE};
 use super::siege::Siege;
 use super::Terre;
 use std::cmp::Reverse;
@@ -177,6 +178,7 @@ impl Terre {
             for &l in &self.fiefs[f].lieux { du[l as usize] = Some((f as u16, riche)); }
         }
         let cases = &self.carte.cases;
+        let [etrier, arbalete, pique] = [ETRIER, ARBALETE, PIQUE].map(|s| self.sait(self.peuple_de(t), s));
         let mut v: Vec<(u16, u16, i32, &mut Lieu)> = self.lieux.iter_mut().enumerate().filter_map(|(l, li)| du[l].filter(|_| li.vivant() && !li.siege).map(|(f, riche)| (l as u16, f, riche, li))).collect();
         let bans = ensemble(self.fiefs[t].gens as usize, &mut v, |_, (l, f, riche, li)| {
             let (biens, steppe) = (li.biens, cases[li.case as usize].pluie < 380);
@@ -190,11 +192,11 @@ impl Terre {
                 if !des.sur(if a.rang >= 2 { 62 } else if metier { 90 } else { part }, 100) { return true; }
                 let arme = match a.metier {
                     _ if a.rang >= 2 => Arme::Cheval,
-                    Metier::Soldat => if des.pct(18 + *riche * 6) { Arme::Cheval } else if des.pct(62) { Arme::Epee } else { Arme::Pique },
+                    Metier::Soldat => if des.pct(9 + *riche * 6 + etrier as i32 * 13) { Arme::Cheval } else if !pique || des.pct(62) { Arme::Epee } else { Arme::Pique },
                     _ if steppe && des.pct(55) => Arme::Cheval,
                     Metier::Berger => Arme::Arc,
                     Metier::Paysan | Metier::Captif | Metier::Mendiant => if des.pct(16) { Arme::Arc } else if des.pct(biens + 12) { Arme::Lance } else { Arme::Fourche },
-                    _ => if des.pct(biens / 3) { Arme::Arbalete } else if des.pct(biens + 20) { Arme::Pique } else { Arme::Lance },
+                    _ => if des.pct(biens / 3) { if arbalete { Arme::Arbalete } else { Arme::Arc } } else if pique && des.pct(biens + 20) { Arme::Pique } else { Arme::Lance },
                 };
                 partis.push(Homme { ame: *a, lieu: *l, fief: *f, arme });
                 false
@@ -473,13 +475,14 @@ impl Terre {
 
     /// La fièvre des camps tue plus que l'ennemi. Elle vient de l'eau, et personne ne le sait.
     fn fievre(&mut self, a: usize, mois: i32, pas: i32) {
+        let bouillie = self.sait(self.peuple_de(self.armees[a].tete as Fid), EAU_BOUILLIE);
         let ar = &mut self.armees[a];
         let n = ar.hommes.len() as i32;
         let assis = ar.siege.is_some();
         let chaud = (5..=8).contains(&mois);
         ar.mal += (n / 9000).min(6) + if assis { 5 } else { 1 } + if chaud { 2 } else { 0 } - 4 - if ar.mal > 70 { 5 } else { 0 };
         ar.mal = ar.mal.clamp(3, 190);
-        let mal = ar.mal as u32;
+        let mal = ar.mal as u32 * if bouillie { 6 } else { 10 } / 10;
         if n < 40 { return; }
         let mut d = Des::semer(self.graine ^ (self.date as u64) << 24 ^ (a as u64) << 8 ^ pas as u64 ^ 0xF1E5);
         // Pour une grande armée, on compte d'abord combien, puis qui.
@@ -535,7 +538,9 @@ impl Terre {
     /// La mer. On ne la passe pas toujours.
     fn tempete(&mut self, a: usize, mois: i32, pas: i32) -> bool {
         let mut d = Des::semer(self.graine ^ (self.date as u64) << 24 ^ (a as u64) << 8 ^ pas as u64 ^ 0x5EA);
-        if !d.sur(if mois >= 9 { 60 } else { 14 }, 1000) { return false; }
+        let mut vent = if mois >= 9 { 60 } else { 14 };
+        if self.sait(self.peuple_de(self.armees[a].tete as Fid), GOUVERNAIL) { vent = vent * 6 / 10; }
+        if !d.sur(vent, 1000) { return false; }
         let n = self.armees[a].hommes.len();
         let part = d.entre(18, 74) as u32;
         // Un bateau porte soixante hommes, et coule avec les soixante.
@@ -650,6 +655,7 @@ impl Terre {
             let or = self.fiefs[perd].or * 45 / 100;
             self.payer(Bourse::Fief(perd as u16), Bourse::Fief(gagne as u16), or);
             self.fiefs[gagne].prestige = (self.fiefs[gagne].prestige + 12 + haut * 5).min(100);
+            self.fiefs[gagne].victoires += 1;
             self.fiefs[perd].prestige = (self.fiefs[perd].prestige - 14 - haut * 5).max(-100);
             let camp = vainqueur.unwrap();
             let plie = self.fiefs[perd].gens < self.fiefs[gagne].gens * 13 / 10;
@@ -657,6 +663,7 @@ impl Terre {
                 (But::Trone(p), 0) => self.couronner(p, gagne, perd, e),
                 // Ils ne veulent pas de cette terre. Ils veulent la suivante.
                 (But::Passage, 0) => { let or = self.fiefs[perd].or * 7 / 10; self.payer(Bourse::Fief(perd as u16), Bourse::Fief(gagne as u16), or); self.fiefs[perd].prestige = -90; if d.pct(58) && !self.branches[perd].is_empty() { self.eclater(perd, e); } }
+                (But::Foi, 0) => self.delivrer(g, gagne, e),
                 (But::Passage, _) | (But::Gueux, _) => {}
                 (But::Hommage | But::Vengeance, 0) | (But::Hommage, 1) if plie => self.plier(perd, gagne, grace, e, &mut d),
                 (But::Terre(f), 0) if self.fiefs[f as Fid].vit() && self.fiefs[f as Fid].tete as Fid == perd => self.ceder(f as Fid, gagne, grace, e, &mut d),
@@ -765,7 +772,8 @@ impl Terre {
             let (f, chez) = (c.fief as Fid, c.chez as Fid);
             if (f, chez) != (a, b) && (f, chez) != (b, a) && self.fiefs[f].vit() && self.fiefs[chez].vit() && self.en_guerre(self.fiefs[f].tete as Fid, self.fiefs[chez].tete as Fid) { self.prison.push(c); continue; }
             let or = self.payer(Bourse::Fief(f as u16), Bourse::Fief(chez as u16), self.fiefs[f].or * 35 / 100);
-            let l = if self.fiefs[f].vit() { self.fiefs[f].siege as usize } else { self.autre_lieu(self.fiefs[f].siege as usize) };
+            let l = self.fiefs[f].siege as usize;
+            let l = if self.fiefs[f].vit() && self.lieux[l].vivant() { l } else { self.autre_lieu(l) };
             if self.fiefs[f].titre >= Titre::Comte { self.arrive(Evt::new(Genre::Rancon).a(l).qui(c.ame.id).trone(f).trone(chez).n(or as i32, self.date - c.depuis).car(c.evt).pese(8 + self.fiefs[f].titre as i32 * 5)); }
             let mut x = c.ame;
             if x.conjoint != 0 && !self.lieux[l].ames.iter().any(|q| q.id == x.conjoint) { x.conjoint = 0; x.etat |= VEUF; } else if x.conjoint != 0 { if let Some(q) = self.lieux[l].ames.iter_mut().find(|q| q.id == x.conjoint) { q.etat &= !ATTEND; } }
@@ -793,7 +801,8 @@ impl Terre {
         (self.fiefs[t].gens, self.fiefs[t].villages) = (g, n);
     }
     pub fn batailles_de(&self, g: Gid) -> impl Iterator<Item = &Bataille> + '_ { self.batailles.iter().filter(move |b| b.guerre as usize == g) }
-    fn savoir_du_feu(&self, t: Fid) -> i32 { let o = self.outils[self.peuple_de(t)]; ((o - 168) / 2).clamp(0, 34) }
+    /// La part de ceux qui portent une poudre, sur cent : rien, puis une compagnie sur trente, puis une sur trois.
+    fn savoir_du_feu(&self, t: Fid) -> i32 { if !self.sait(self.peuple_de(t), POUDRE) { return 0; } self.savoirs.trouves.get(POUDRE).copied().flatten().map_or(0, |(_, d)| (3 + (self.date - d) / 12 / 5).min(38)) }
 }
 
 /// Ceux d'un même lit, ceux d'une même mère : un nombre qu'ils ont en commun, de 0 à 99.

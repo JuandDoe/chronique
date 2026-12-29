@@ -135,6 +135,13 @@ impl Terre {
             if self.fiefs[b].regence > self.date { envie += 14; }
             if self.guerres_de(b) > 0 { envie += 10; }
             if self.allies(a, b) { envie -= 38; }
+            // On ne prie pas pareil. Le pire, c'est quand on prie presque pareil.
+            let (la, lb) = (self.fiefs[a].siege as usize, self.fiefs[b].siege as usize);
+            let (ca, cb) = (self.lieux[la].culte, self.lieux[lb].culte);
+            if ca != cb { envie += if self.foi.cultes[ca as usize].parent == cb || self.foi.cultes[cb as usize].parent == ca { 15 } else { 6 }; }
+            envie += match self.effet(la) { super::foi::Effet::Glaive => 6, super::foi::Effet::Douceur => -9, _ => 0 };
+            // Des marchands préfèrent payer.
+            if self.fiefs[a].commune { envie -= 30; }
             // Un pays neuf veut s'étendre ; un vieux pays repu n'en a plus envie.
             let age = (self.date - self.fiefs[a].fonde) / 12;
             envie += if age < 90 { 6 } else if age > 260 { -8 } else { 0 };

@@ -188,6 +188,45 @@ genres! {
     RoiDesGueux 70,
     /// `n` : combien, et 1 si on leur avait promis la vie.
     Pendus 34,
+    /// Ceux qui ont écouté se comptent. `n` : le culte, et ce qu'il dit (`DOGMES`).
+    Culte 32,
+    /// Un prince change de dieu. `n` : pour lequel, et les gens du pays.
+    Conversion 24,
+    /// Un mot. `n` : les lieux qui s'en vont, et le mot (`MOTS`).
+    Schisme 56,
+    /// `n` : combien partent, et combien arrivent.
+    Croisade 60,
+    VilleSainte 46,
+    /// `n` : son âge, et ce qu'elle cherchait.
+    Noyee 6,
+    /// Ce qu'on raconte, trois générations après. `n` : les années.
+    Source 9,
+    Sainte 20,
+    Deesse 36,
+    /// `n` : les villages qui y croient, et l'année.
+    FinAnnoncee 34,
+    /// Le monde est toujours là. `n` : les villages où personne n'a semé.
+    Avril 30,
+    /// Quelqu'un a une idée. `n` : laquelle (`SAVOIRS`), et depuis combien d'années on l'avait oubliée.
+    Savoir 26,
+    /// Plus personne ne sait. `n` : quoi, et depuis combien d'années on savait.
+    SavoirPerdu 36,
+    /// `n` : les morts, et les gens de la ville.
+    Emeute 20,
+    /// La première pierre. `n` : ce qu'on bâtit (`OEUVRES`), et ce qu'il faudra.
+    Chantier 16,
+    /// `n` : ce que c'était, et les années.
+    ChantierFini 30,
+    /// `n` : les morts, et combien de maîtres s'étaient suivis.
+    VouteTombee 30,
+    /// Une ville s'achète. `n` : le prix, et ses gens.
+    Charte 30,
+    Maire 7,
+    Banque 20,
+    /// `n` : combien.
+    Pret 9,
+    /// `n` : ce qu'il devait, et les familles.
+    Banqueroute 34,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

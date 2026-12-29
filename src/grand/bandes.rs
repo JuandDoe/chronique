@@ -435,8 +435,9 @@ impl Terre {
             if v.is_empty() { continue; }
             let faim: Vec<usize> = v.iter().copied().filter(|&l| self.lieux[l].assiette < 84 && self.lieux[l].taux >= 12).collect();
             let durs = faim.len() * 100 / v.len();
+            let sans_rois = self.effet(self.fiefs[t].siege as usize) == super::foi::Effet::SansRois;
             let riche = self.evts.get(self.fiefs[t].evt as usize).is_some_and(|e| e.genre == Genre::Salaires);
-            if !d.sur((durs as u32).pow(2) / 60 + riche as u32 * 26, 1000) { continue; }
+            if !d.sur((durs as u32).pow(2) / 60 + riche as u32 * 26 + sans_rois as u32 * 5, 1000) { continue; }
             let date = self.date;
             let source = if faim.is_empty() { &v } else { &faim };
             // Celui qui parle. Un prêtre sans église, un soldat qui boite, une fille d'auberge.

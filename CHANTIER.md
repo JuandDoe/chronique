@@ -11,9 +11,10 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
 - [x] **2. Les âmes** : tout le monde existe, des premiers débarqués aux millions
 - [x] **3. Les lieux** : villages, villes, vivres, routes
 - [x] **4. Les trônes** : seigneurs, royaumes, empires, successions
-- [ ] **5. La guerre** : étincelles, levées, batailles, sièges, sacs et paix sont faits ; restent la horde, la croisade, les mercenaires et les gueux
+- [x] **5. La guerre** : étincelles, levées, batailles, sièges, sacs, paix, hordes, compagnies sans solde (`bandes.rs`), gueux et croisades
 - [x] **6. Les catastrophes** : la terre, le feu, l'eau, le froid, l'or et les maladies (`malheurs.rs`, `pestes.rs`)
-- [ ] **7. Les civilisations** : foi, savoirs, chantiers, banques
+- [x] **7. Les civilisations** : foi (`foi.rs`), savoirs (`savoirs.rs`), chantiers, villes libres, émeutes et banques (`villes.rs`)
+- [ ] **7 bis. Après la guerre** : armes qui changent, trois versions, le lendemain, la pierre, les os, la mémoire (26, 28, 30, 34 à 36)
 - [ ] **8. La folie**
 - [ ] **9. Suivre** : atlas, pages, affiche, étincelle, et si
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
@@ -44,15 +45,15 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes · [ ] 6 le monde d'avant · [ ] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [ ] 10 quatre tailles · [ ] 11 la création comme spectacle
 
-**La guerre** : [x] 12 levées village par village · [x] 13 bataille homme par homme · [x] 14 gens connus dans les rangs · [x] 15 l'ordre qui n'arrive pas · [x] 16 armées qui se ratent · [x] 17 campagnes · [x] 18 sièges de deux ans · [x] 19 guerre générale · [x] 20 guerre civile · [ ] 21 la horde · [x] 22 trois cents voiles · [ ] 23 croisade · [ ] 24 soldats sans solde · [ ] 25 roi des gueux · [ ] 26 les armes changent · [x] 27 le génie du siècle
+**La guerre** : [x] 12 levées village par village · [x] 13 bataille homme par homme · [x] 14 gens connus dans les rangs · [x] 15 l'ordre qui n'arrive pas · [x] 16 armées qui se ratent · [x] 17 campagnes · [x] 18 sièges de deux ans · [x] 19 guerre générale · [x] 20 guerre civile · [x] 21 la horde · [x] 22 trois cents voiles · [x] 23 croisade · [x] 24 soldats sans solde · [x] 25 roi des gueux · [ ] 26 les armes changent · [x] 27 le génie du siècle
 
 **Après** : [ ] 28 trois versions · [x] 29 génération creuse · [ ] 30 le lendemain · [x] 31 la liste · [x] 32 prisonniers · [x] 33 villages morts · [ ] 34 la pierre aux noms · [ ] 35 les os parlent · [ ] 36 mémoire des peuples
 
-**Catastrophes** : [x] 37 volcan · [x] 38 tremblement de terre · [x] 39 la vague · [x] 40 grande sécheresse · [x] 41 sauterelles · [x] 42 peste par les routes · [x] 43 mort des bœufs · [x] 44 la danse · [x] 45 le lac qui souffle · [x] 46 le feu sous la ville · [x] 47 la ville de bois · [x] 48 grand hiver · [x] 49 la digue · [x] 50 le fleuve change de lit · [x] 51 l'éclipse · [x] 52 l'île · [x] 53 crise de l'or · [ ] 54 dominos
+**Catastrophes** : [x] 37 volcan · [x] 38 tremblement de terre · [x] 39 la vague · [x] 40 grande sécheresse · [x] 41 sauterelles · [x] 42 peste par les routes · [x] 43 mort des bœufs · [x] 44 la danse · [x] 45 le lac qui souffle · [x] 46 le feu sous la ville · [x] 47 la ville de bois · [x] 48 grand hiver · [x] 49 la digue · [x] 50 le fleuve change de lit · [x] 51 l'éclipse · [x] 52 l'île · [x] 53 crise de l'or · [x] 54 dominos
 
-**Folie** : [ ] 55 la bataille qui recommence · [ ] 56 le creux · [ ] 57 le mage et les années des autres · [ ] 58 le dragon · [ ] 59 le Verre avance · [ ] 60 la peste de l'oubli · [ ] 61 la ville des mages · [ ] 62 un dieu naît · [ ] 63 la fin du monde pour mars · [ ] 64 le roi de verre · [ ] 65 le procès du mort · [ ] 66 l'empereur au poisson · [ ] 67 celui qui ne meurt pas · [ ] 68 un monde peut finir
+**Folie** : [ ] 55 la bataille qui recommence · [ ] 56 le creux · [ ] 57 le mage et les années des autres · [ ] 58 le dragon · [ ] 59 le Verre avance · [ ] 60 la peste de l'oubli · [ ] 61 la ville des mages · [x] 62 un dieu naît · [x] 63 la fin du monde pour mars · [ ] 64 le roi de verre · [ ] 65 le procès du mort · [ ] 66 l'empereur au poisson · [ ] 67 celui qui ne meurt pas · [ ] 68 un monde peut finir
 
-**Civilisations** : [ ] 69 une ville comme une personne · [ ] 70 le grand chantier · [ ] 71 savoirs perdus · [ ] 72 le schisme · [ ] 73 la ville sans roi · [ ] 74 la banque
+**Civilisations** : [ ] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
 **Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [ ] 81 la main cachée · [ ] 82 celle qui a tout vu · [ ] 83 bataille rejouée · [ ] 84 carte vivante · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [ ] 87 records · [ ] 88 concours des mondes · [ ] 89 générique de fin
 
@@ -62,7 +63,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 ## L'année, dans l'ordre
 
-`Terre::passer_un_an()` : en janvier on compte ce qui s'est effacé, puis chaque mois les affaires de la frontière (`etincelles.rs`) et les malheurs (`malheurs.rs`, `pestes.rs`), en février les conseils et les révoltes, de mars à novembre les campagnes (`guerre.rs`, `bataille.rs`, `melee.rs`, `siege.rs`), en septembre la moisson, les morts et les berceaux (`lieux.rs`, en parallèle), en décembre l'impôt, les serments, les titres, les noces des grands et les marchés (`fiefs.rs`, `routes.rs`). Une terre sans maître est pourvue à la fin de chaque mois.
+`Terre::passer_un_an()` : en janvier on compte ce qui s'est effacé, puis chaque mois les affaires de la frontière (`etincelles.rs`) et les malheurs (`malheurs.rs`, `pestes.rs`), les hordes et les troupes sans solde (`bandes.rs`), les cultes (`foi.rs`), en février les conseils et les révoltes, de mars à novembre les campagnes (`guerre.rs`, `bataille.rs`, `melee.rs`, `siege.rs`), en septembre la moisson, les morts et les berceaux (`lieux.rs`, en parallèle), en décembre l'impôt, les serments, les titres, les noces des grands, les marchés (`fiefs.rs`, `routes.rs`), les villes (`villes.rs`) et les idées qui passent (`savoirs.rs`). Une terre sans maître est pourvue à la fin de chaque mois.
 
 Un pays est un arbre de fiefs : `suzerain` vers le haut, `branches` vers le bas, `tete` en cache. Les guerres opposent des têtes. Une armée contient les vraies âmes, retirées de leur village ; leurs femmes portent `ATTEND`. Une bataille garde la liste de ses hommes au-delà de 1 500 : `rejouer()` la refait à l'identique.
 
@@ -85,7 +86,7 @@ name = "terre"
 path = "…/examples/terre.rs"
 ```
 
-Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérifie les lois tous les cinq ans et s'arrête à la première faute ; `DITS=1` raconte les pires journées et une phrase de chaque genre.
+Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérifie les lois tous les cinq ans et s'arrête à la première faute ; `DITS=1` raconte les pires journées et une phrase de chaque genre ; `SONDE=1` montre l'or, les savoirs et les six plus grandes villes.
 
 ## Mesures
 
@@ -106,4 +107,6 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 - **L'impôt valait zéro partout** : le champ existait, personne ne le remplissait. Les villes ne vivaient que du marché. Un champ neuf se lit au moins une fois dans une mesure avant qu'on y croie.
 - **Deux seigneurs mariés, chacun sa terre** : celui qui partait hériter laissait l'autre marié à personne. `deplacer()` défait alors le mariage.
 - **La liste d'un lieu doit être en ordre** avant `trouver()` : `ranger()` après chaque arrivée.
+- **La plus grande ville du monde était la plus pauvre** : elle vidait sa bourse pour payer le grain, et rien ne lui revenait. Aucune banque, aucune charte, aucun mercenaire payé n'arrivait, sans qu'une seule loi soit en faute. Un marché ne met plus qu'un tiers de sa bourse par an, les villages y achètent leurs outils, et de petites mines d'argent frappent chaque année. Quand quelque chose n'arrive **jamais**, regarder d'abord ce dont cela dépend (`SONDE=1`).
+- **Un prisonnier rentrait dans une ville morte** : vérifier que le lieu vit avant d'y ramener quelqu'un.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.
