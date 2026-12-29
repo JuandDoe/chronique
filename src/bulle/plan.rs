@@ -1,4 +1,6 @@
 //! Le plan d'un lieu, au mètre près : rues, maisons, champs, arbres. Le même lieu donne toujours le même plan.
+//!
+//! Repères : Le plan d'un village ou d'une route, et la recherche de chemin. `Allure` dit comment les maisons se rangent, sans rien tirer dans l'histoire.
 
 use crate::alea::Alea;
 use crate::modele::*;
@@ -369,7 +371,7 @@ impl Plan {
             let c = if prise(c) && !prise((-c.0, -c.1)) || prise(c) == prise((-c.0, -c.1)) && l.is_multiple_of(2) { (-c.0, -c.1) } else { c };
             (bord(d1, c, 45), bord(d2, c, 45), c)
         } else { (bord(d1, d2, 16), bord(d2, d1, 16), (d1.0 + d2.0, d1.1 + d2.1)) };
-        let point = |t: i32| { let e = (3.0 * ((t + l as i32 * 7) as f32 / 13.0).sin()) as i32; (a.0 + (b.0 - a.0) * t / 200 + dehors.0 * e, a.1 + (b.1 - a.1) * t / 200 + dehors.1 * e) };
+        let point = |t: i32| { let e = onde(3, t + l as i32 * 7, 13); (a.0 + (b.0 - a.0) * t / 200 + dehors.0 * e, a.1 + (b.1 - a.1) * t / 200 + dehors.1 * e) };
         for t in -10..=210 {
             let c = point(t);
             for k in Zone::large(Zone { x: c.0, y: c.1, l: 1, h: 1 }, 5).cases() {
@@ -491,7 +493,7 @@ impl Plan {
         let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ f.evt as u64);
         let r = 9 + f.force / 25;
         let bosses: Vec<i32> = (0..12).map(|_| a.i32(-2, 2)).collect();
-        let rayon = |c: Case| { let t = ((c.1 - CENTRE.1) as f32).atan2((c.0 - CENTRE.0) as f32) / std::f32::consts::TAU * 12.0 + 6.0; r + bosses[t as usize % 12] };
+        let rayon = |c: Case| { r + bosses[heure_du_cadran(c.0 - CENTRE.0, c.1 - CENTRE.1)] };
         let rond: Vec<Case> = point(CENTRE).large(r + 2).cases().filter(|&c| self.dedans(c) && !matches!(self.sol(c), Sol::Eau) && carre(c, CENTRE) <= rayon(c) * rayon(c)).collect();
         for &c in &rond { let route = self.sol(c) == Sol::Chemin; self.poser(c, if !route && carre(c, CENTRE) > 9 && a.pct(3) { Sol::Rocher } else { Sol::Verre }); }
         for _ in 0..200 {
@@ -587,7 +589,7 @@ impl Plan {
         if w.au_fil_de_l_eau(l, m) {
             let s = if a.pct(50) { 1 } else { -1 };
             let (u, v) = (a.i32(0, 90), a.i32(12, 19));
-            for t in 0..COTE { let e = s * (40 + (4.0 * ((t + u) as f32 / v as f32).sin()) as i32); for d in -5..=5 { p.poser(case(t, e + d), Sol::Eau); } }
+            for t in 0..COTE { let e = s * (40 + onde(4, t + u, v)); for d in -5..=5 { p.poser(case(t, e + d), Sol::Eau); } }
         }
         for t in [w.lieux[l].terrain, w.lieux[m].terrain] { p.planter(&mut a, t); }
         p.eclaircir((w.bois(l) + w.bois(m)) / 2);
@@ -798,6 +800,44 @@ fn pourtour(mut v: Vec<Case>) -> Vec<Case> {
     }
     tour
 }
+/// `ampleur` fois le sinus de `n / d`, sans la virgule. Le sinus de la machine n'est pas le même partout : l'eau d'une partie aurait pu changer de place d'un système à l'autre.
+fn onde(ampleur: i32, n: i32, d: i32) -> i32 {
+    const UN: i64 = 1 << 24;
+    const TOUR: i64 = 105_414_357; // 2π
+    let mut x = (n as i64 * UN / d as i64).rem_euclid(TOUR);
+    let signe = if x >= TOUR / 2 { x -= TOUR / 2; -1 } else { 1 };
+    x = x.min(TOUR / 2 - x);
+    // x - x³/6 + x⁵/120 - …
+    let (c, mut terme, mut s) = (x * x / UN, x, x);
+    for k in 1..6 { terme = -terme * c / UN / (2 * k * (2 * k + 1)); s += terme; }
+    (signe * ampleur as i64 * s / UN) as i32
+}
+/// Dans laquelle des douze parts d'un cadran tombe ce point : la 6 part vers la droite, puis on tourne.
+fn heure_du_cadran(mut x: i32, mut y: i32) -> usize {
+    let mut part = 6;
+    if (x, y) == (0, 0) { return part; }
+    while !(x > 0 && y >= 0) { (x, y) = (y, -x); part += 3; }
+    // Trente degrés, puis soixante.
+    (part + (3 * y * y >= x * x) as usize + (y * y >= 3 * x * x) as usize) % 12
+}
 fn point((x, y): Case) -> Zone { Zone { x, y, l: 1, h: 1 } }
 pub fn carre(a: Case, b: Case) -> i32 { (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2) }
 fn eloignement(a: Case, b: Case) -> i32 { (a.0 - b.0).abs().max((a.1 - b.1).abs()) }
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Les calculs en entiers donnent ce que donnaient ceux à virgule : aucun village n'a bougé.
+    #[test]
+    #[allow(clippy::disallowed_methods)] // On compare justement à ce que calcule la machine.
+    fn l_eau_reste_ou_elle_etait() {
+        for d in 12..=19 { for n in -10..700 { for a in [3, 4] {
+            assert_eq!(onde(a, n, d), (a as f32 * (n as f32 / d as f32).sin()) as i32, "{a} fois le sinus de {n}/{d}");
+        } } }
+        for x in -40..=40i32 { for y in -40..=40i32 {
+            let t = (y as f32).atan2(x as f32) / std::f32::consts::TAU * 12.0 + 6.0;
+            assert_eq!(heure_du_cadran(x, y), t as usize % 12, "({x}, {y})");
+        } }
+    }
+}

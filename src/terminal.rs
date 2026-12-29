@@ -1,4 +1,6 @@
 //! L'affichage dans le terminal : couleurs, cadres et ornements, sans aucune dépendance.
+//!
+//! Repères : Couleurs, cadres, graphiques et repli du texte dans le terminal. `Niveau` et `Signes` disent ce qu'il sait montrer : tout ornement a sa version pauvre ; rien que la bibliothèque standard.
 
 use crate::modele::Genre;
 use std::env;
@@ -649,6 +651,7 @@ mod tests {
 
     /// Personne ne nous dit si le fond est clair ou sombre : nos nuances se lisent sur les deux.
     #[test]
+    #[allow(clippy::disallowed_methods)] // Des couleurs, pas de l'histoire.
     fn les_nuances_se_lisent_sur_tous_les_fonds() {
         let clarte = |n: Nuance| { let k = n.map(|v| { let v = v as f32 / 255.0; if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) } }); 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2] };
         let contraste = |a: f32, b: f32| (a.max(b) + 0.05) / (a.min(b) + 0.05);

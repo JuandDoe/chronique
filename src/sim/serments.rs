@@ -173,12 +173,12 @@ impl Monde {
             Envie::Or(_) | Envie::Champs => if self.lieux[l].or() > 80 && self.alea.pct(40) { self.payer(Bourse::Lieu(l), Bourse::Personne(p), 1); },
             Envie::Metier(s) => self.pratiquer(p, s, 12),
             // À la belle saison, un village de plus, de proche en proche, et l'on rentre pour les foins.
-            Envie::Pays => if (3..10).contains(&self.date.rem_euclid(12)) && self.alea.pct(30) {
+            Envie::Pays if (3..10).contains(&self.date.rem_euclid(12)) && self.alea.pct(30) => {
                 let vus = &j.vus;
                 let v: Vec<Lid> = vus.iter().flat_map(|&x| self.lieux[x].voisins.iter().copied()).filter(|&x| self.lieux[x].hameau.is_none() && !vus.contains(&x)).collect();
                 let suivant = v.into_iter().min_by_key(|&x| ((self.lieux[x].x - self.lieux[l].x).pow(2) + (self.lieux[x].y - self.lieux[l].y).pow(2), x));
                 if let (Some(x), Some(m)) = (suivant, self.jures.iter_mut().find(|m| m.qui == p)) { m.vus.push(x); }
-            },
+            }
             _ => {}
         }
     }
