@@ -130,7 +130,7 @@ pub fn voguer(p: Res<Partie>, temps: Res<Time>, mut quitte: Local<Option<(f32, u
     ou.translation = ecran((but.x * CASE as f32) as i32, (but.y * CASE as f32) as i32).extend(8.0);
     ou.rotation = Quat::from_rotation_z(cap.to_angle() - FRAC_PI_2 + houle * 0.012);
     // On nage en mesure, huit poses par seconde. Les derniers mètres se font sur l'élan, les rames couchées le long de la coque.
-    let mesure = (temps.elapsed_secs() * 8.0).floor() / 8.0 * 2.9 * allure.signum();
+    let mesure = pixel::mesure::cadence(temps.elapsed_secs(), 8.0) * 2.9 * allure.signum();
     let couche = if allure < 0.0 { 1.0 + 20.0 * allure } else { 10.0 * (0.34 - allure) }.clamp(0.0, 1.0);
     for (mut r, mut t) in &mut rames {
         let arriere = (0.16 - 0.42 * mesure.cos()).lerp(1.42, couche);

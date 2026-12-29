@@ -7,11 +7,11 @@ use crate::{carte::Carte, *};
 use bevy::{image::ImageSampler, render::render_resource::{Extent3d, TextureDimension, TextureFormat}, ui::{widget::NodeImageMode, VisualBox}};
 use chronique::sim::sauvage::centre;
 
-const ENCRE: u32 = 0x32200f;
-const PASSEE: u32 = 0x7d5c3a;
-const CRAYON: u32 = 0x9c7e56;
-const SANGUINE: u32 = 0xb02c22;
-const PAPIER: [u32; 5] = [0xecdbaf, 0xe6d3a4, 0xdfca98, 0xd0b57f, 0xba9760];
+const ENCRE: u32 = 0x321e1b;
+const PASSEE: u32 = 0x7b5743;
+const CRAYON: u32 = 0xa37d60;
+const SANGUINE: u32 = 0x8d2611;
+const PAPIER: [u32; 5] = [0xf1dabb, 0xdfcbab, 0xdfcbab, 0xcbaf8c, 0xb69472];
 
 /// Les dessins de la carte. `k` cerne ; les autres lettres prennent la couleur qu'on leur donne.
 const ARBRE: &[&str] = &["..kkk..", ".kaabk.", "kaabbbk", "kabbbck", ".kbbck.", "..kkk..", "...k...", "..kkk.."];
@@ -49,7 +49,6 @@ enum Cote { Bas, Haut, Droite, Gauche }
 
 impl Toile {
     fn mettre(&mut self, x: i32, y: i32, k: u32) { if x >= 0 && y >= 0 && x < self.l && y < self.h && self.points[(y * self.l + x) as usize] != 0 { self.points[(y * self.l + x) as usize] = 0xff00_0000 | k; } }
-    fn teinter(&mut self, x: i32, y: i32, k: u32, a: f32) { if x >= 0 && y >= 0 && x < self.l && y < self.h { let p = self.points[(y * self.l + x) as usize]; if p != 0 { self.mettre(x, y, meler(p, k, a)); } } }
     /// Un dessin, posé par le milieu de son pied.
     fn tampon(&mut self, dessin: &[&str], (x, y): (i32, i32), encre: impl Fn(char) -> u32) {
         let (l, h) = (dessin[0].len() as i32, dessin.len() as i32);
@@ -92,7 +91,7 @@ impl Toile {
             let v = a + vers * k as f32 + vers.perp() * ((bruit(k as f32, graine as f32 * 7.0, 14.0) - 0.5) * 5.0 * (k as f32 / long * std::f32::consts::PI).sin());
             let (x, y) = (v.x.round() as i32, v.y.round() as i32);
             self.pris_autour(x, y, 1);
-            if suivie { for d in 0..2 { self.mettre(x, y + d, SANGUINE); } } else if k % 7 < 5 { self.mettre(x, y, PASSEE); self.teinter(x, y + 1, 0x8a6a44, 0.35); }
+            if suivie { for d in 0..2 { self.mettre(x, y + d, SANGUINE); } } else if k % 7 < 5 { self.mettre(x, y, PASSEE); self.mettre(x, y + 1, PAPIER[3]); }
         }
     }
     fn pris_autour(&mut self, x: i32, y: i32, r: i32) { self.prendre((x - r, y - r, 2 * r + 1, 2 * r + 1)); }
@@ -127,8 +126,8 @@ fn papier(l: i32, h: i32) -> Vec<u32> {
         let (u, v) = (x as f32, y as f32);
         let bord = x.min(y).min(l - 1 - x).min(h - 1 - y) as f32 + (bruit(u, v, 11.0) - 0.5) * 7.0 + (bruit(u + 90.0, v, 3.5) - 0.5) * 4.0;
         if bord < 1.0 { return 0; }
-        if bord < 2.2 { return 0xff00_0000 | 0x4a2c18; }
-        if bord < 4.0 { return 0xff00_0000 | 0x80552e; }
+        if bord < 2.2 { return 0xff00_0000 | 0x432b24; }
+        if bord < 4.0 { return 0xff00_0000 | 0x7b5743; }
         let tache = bruit(u, v, 46.0) * 0.6 + bruit(u + 200.0, v + 50.0, 15.0) * 0.4 - (1.0 - bord / 26.0).max(0.0) * 0.42;
         let mut n = if tache > 0.56 { 0 } else if tache > 0.33 { 1 } else if tache > 0.17 { 2 } else if tache > 0.02 { 3 } else { 4 };
         // Les plis, et les fibres.
@@ -168,7 +167,7 @@ fn rose(t: &mut Toile) {
         let branche = |a: f32, b: f32, long: f32, large: f32| { let (p, q) = (a.abs().max(b.abs()), a.abs().min(b.abs())); q < (1.0 - p / long) * large && p < long };
         let (a, b) = ((u + v) * std::f32::consts::FRAC_1_SQRT_2, (v - u) * std::f32::consts::FRAC_1_SQRT_2);
         let sombre = |a: f32, b: f32| if a.abs() > b.abs() { (b > 0.0) == (a > 0.0) } else { (a < 0.0) == (b > 0.0) };
-        if branche(u, v, R as f32, 4.6) { t.mettre(x + i, y + j, if sombre(u, v) { SANGUINE } else { 0xe9c987 }); } else if branche(a, b, 12.0, 3.6) { t.mettre(x + i, y + j, if sombre(a, b) { PASSEE } else { PAPIER[0] }); }
+        if branche(u, v, R as f32, 4.6) { t.mettre(x + i, y + j, if sombre(u, v) { SANGUINE } else { 0xd5bb75 }); } else if branche(a, b, 12.0, 3.6) { t.mettre(x + i, y + j, if sombre(a, b) { PASSEE } else { PAPIER[0] }); }
     } }
     let large = t.long("N");
     t.ecrire("N", (x - large / 2, y - R - 11), ENCRE, true);
@@ -207,8 +206,8 @@ fn peindre(b: &Bulle, f: &Formes, (l, h): (i32, i32), manette: bool) -> (Image, 
     let mut couler = |plus: f32, encre: &dyn Fn(i32, i32) -> u32| for &(v, r) in &eaux {
         let r = r + plus; for j in -(r.ceil() as i32)..=r.ceil() as i32 { for i in -(r.ceil() as i32)..=r.ceil() as i32 { let (x, y) = (v.x.round() as i32 + i, v.y.round() as i32 + j); if (i * i + j * j) as f32 <= r * r { t.mettre(x, y, encre(x, y)); if plus > 0.5 { t.pris_autour(x, y, 0); } } } }
     };
-    couler(1.0, &|_, _| 0x4a6470);
-    couler(0.0, &|x, y| if sort(x / 4, y, 71) > 0.90 { 0xb9d3c8 } else { 0x7fa9ad });
+    couler(1.0, &|_, _| 0x316a74);
+    couler(0.0, &|x, y| if sort(x / 4, y, 71) > 0.90 { 0xcad7dc } else { 0x7fb3b0 });
 
     // Les routes qu'on connaît, celle qu'on suit à la sanguine.
     for (n, &(x, y)) in b.chemins.iter().filter(|x| b.carte.contains_key(&x.0) && b.carte.contains_key(&x.1)).enumerate() {
@@ -236,13 +235,13 @@ fn peindre(b: &Bulle, f: &Formes, (l, h): (i32, i32), manette: bool) -> (Image, 
     // Les terres mortes, les ruines, les endroits qui ont un nom.
     let plume = chronique::export::Plume::new(&b.w);
     let mut perdus: Vec<(&[&str], (i32, i32), String, u32, [u32; 3])> = vec![];
-    for (n, x) in b.w.friches.iter().enumerate().filter(|(_, x)| b.friches_vues.contains(&x.evt)) { perdus.push((VERRE, a(ou(x.entre.0).midpoint(ou(x.entre.1))), plume.texte(&b.w.nom_de_friche(n), false), ENCRE, [0x8fb8c8, 0x41607a, 0x1f2c44])); }
+    for (n, x) in b.w.friches.iter().enumerate().filter(|(_, x)| b.friches_vues.contains(&x.evt)) { perdus.push((VERRE, a(ou(x.entre.0).midpoint(ou(x.entre.1))), plume.texte(&b.w.nom_de_friche(n), false), ENCRE, [0x8ca4be, 0x405179, 0x202446])); }
     for (n, r) in b.w.ruines.iter().enumerate().filter(|(_, r)| b.ruines_vues.contains(&r.evt)) {
         let (p, q) = (ou(r.entre.0), ou(r.entre.1));
         perdus.push((VESTIGE, a(dedans(p.midpoint(q) + (q - p).perp().normalize_or_zero() * 11.0)), plume.texte(&b.w.nom_de_ruine(n), false), if r.vide.is_some() { CRAYON } else { PASSEE }, [0; 3]));
     }
     for &o in &b.explores { if let Some(m) = b.w.trouvaille(o) {
-        let (dessin, encres): (&[&str], _) = match m.quoi { Merveille::Source => (SOURCE, [0xb9d8d6, 0x6fa2ad, 0x477482]), Merveille::Arbre => (ARBRE, VERTS), _ => (PIERRES, [0; 3]) };
+        let (dessin, encres): (&[&str], _) = match m.quoi { Merveille::Source => (SOURCE, [0xcad7dc, 0x5d989a, 0x316a74]), Merveille::Arbre => (ARBRE, VERTS), _ => (PIERRES, [0; 3]) };
         perdus.push((dessin, a(dedans(point(centre(o)))), m.nom.clone(), PASSEE, encres));
     } }
     for p in &perdus { t.prendre((p.1.0 - 5, p.1.1 - 7, 11, 9)); }
@@ -265,10 +264,10 @@ fn peindre(b: &Bulle, f: &Formes, (l, h): (i32, i32), manette: bool) -> (Image, 
     for m in &mots { t.ecrire(&m.mots, m.ou, m.encre, m.encre != CREME); }
     (t.image(), moi)
 }
-const VERTS: [u32; 3] = [0xaab56c, 0x85954e, 0x60713a];
-const CREME: u32 = 0xfaeecb;
+const VERTS: [u32; 3] = [0xafb96e, 0x7f924c, 0x56713b];
+const CREME: u32 = 0xf9efdb;
 
-fn teinte(c: char, encres: &[u32; 3]) -> u32 { match c { 'a' => encres[0], 'b' => encres[1], 'c' => encres[2], 'd' => 0x9a7a58, 'w' => 0xf6f1e4, 'p' => 0xcfc3ae, 'q' => 0x9f917d, _ => ENCRE } }
+fn teinte(c: char, encres: &[u32; 3]) -> u32 { match c { 'a' => encres[0], 'b' => encres[1], 'c' => encres[2], 'd' => 0xa37d60, 'w' => 0xf9efdb, 'p' => 0xcac3b9, 'q' => 0x9d9792, _ => ENCRE } }
 
 /// Des mots trop longs pour une ligne en font deux ou trois.
 fn couper(t: &Toile, mots: &str) -> Vec<String> {
@@ -279,7 +278,7 @@ fn couper(t: &Toile, mots: &str) -> Vec<String> {
 
 /// Le titre sur son ruban, et la légende au pied de la carte.
 fn ruban(t: &mut Toile, titre: String, legende: String) -> Vec<Ligne> {
-    let encre = |c: char| match c { 'a' => 0xd2684e, 'b' => 0xb23a2d, 'c' => 0x8a2620, 'd' => 0x5e1714, _ => 0x3a0f0e };
+    let encre = |c: char| match c { 'a' => 0xa56950, 'b' => 0x8d2611, 'c' => 0x6f181a, 'd' => 0x510e1a, _ => 0x330814 };
     let (large, y) = (t.long(&titre) + 12, 20);
     let x = (t.l - large) / 2;
     let h = RUBAN[1].len() as i32;
@@ -298,10 +297,10 @@ fn traverser(t: &mut Toile, (x, y): (i32, i32), n: Nature, o: (i32, i32)) {
     for k in 0..18 {
         let v = (x + ((sort(o.0, o.1, k) - 0.5) * 34.0) as i32, y + ((sort(o.0, o.1, k + 40) - 0.5) * 26.0) as i32);
         faits += match n {
-            Nature::Bois => if k % 3 == 0 { t.semer(SAPIN, v, |c| teinte(c, &[0x8fa068, 0x6a7f4c, 0x4b5f3a])) } else { t.semer(ARBRE, v, |c| teinte(c, &VERTS)) },
-            Nature::Marais => if k % 3 == 0 { t.semer(VAGUE, v, |_| 0x6a98a2) } else { t.semer(ROSEAU, v, |c| if c == 'k' { 0x6a98a2 } else { teinte(c, &[0xa08a48, 0x7d8247, 0]) }) },
-            Nature::Col => t.semer(PIC, v, |c| teinte(c, &[0xdfcda8, 0xc3a87e, 0])),
-            Nature::Lande => t.semer(TOUFFE, v, |c| teinte(c, &[0xb79a4c, 0x94803e, 0])),
+            Nature::Bois => if k % 3 == 0 { t.semer(SAPIN, v, |c| teinte(c, &[0x758e77, 0x5a7763, 0x325245])) } else { t.semer(ARBRE, v, |c| teinte(c, &VERTS)) },
+            Nature::Marais => if k % 3 == 0 { t.semer(VAGUE, v, |_| 0x5d989a) } else { t.semer(ROSEAU, v, |c| if c == 'k' { 0x5d989a } else { teinte(c, &[0x9b763a, 0x6d7333, 0]) }) },
+            Nature::Col => t.semer(PIC, v, |c| teinte(c, &[0xdfcbab, 0xcbaf8c, 0])),
+            Nature::Lande => t.semer(TOUFFE, v, |c| teinte(c, &[0xaf8d4a, 0x8d8c41, 0])),
         } as i32;
         if faits > 6 { return; }
     }
@@ -313,12 +312,12 @@ fn entourer(t: &mut Toile, (x, y): (i32, i32), terrain: Terrain, l: i32) {
     for k in 0..60 {
         let (a, r) = (sort(l, k, 1) * std::f32::consts::TAU, 0.75 + sort(l, k, 2) * 0.75);
         let v = (x + (a.cos() * 31.0 * r) as i32, y + (a.sin() * 24.0 * r) as i32);
-        let blond = [0xe0b84e, 0xbf9236, 0x8f6d2c];
+        let blond = [0xd5bb75, 0xaf8d4a, 0x86612c];
         faits += match terrain {
-            Terrain::Montagne => if k % 3 < 2 { t.semer(MONT, v, |c| teinte(c, &[0xe2d2ae, 0xc6ac82, 0x6f553d])) } else { t.semer(PIC, v, |c| teinte(c, &[0xdfcda8, 0xc3a87e, 0])) },
-            Terrain::Foret => if k % 2 == 0 { t.semer(SAPIN, v, |c| teinte(c, &[0x8fa068, 0x6a7f4c, 0x4b5f3a])) } else { t.semer(ARBRE, v, |c| teinte(c, &VERTS)) },
-            Terrain::Cote => t.semer(VAGUE, v, |_| 0x6a98a2),
-            Terrain::Vallee => if k % 4 < 3 { t.semer(COLLINE, v, |c| teinte(c, &[0xc3c587, 0xa3aa67, 0x828c50])) } else { t.semer(ARBRE, v, |c| teinte(c, &VERTS)) },
+            Terrain::Montagne => if k % 3 < 2 { t.semer(MONT, v, |c| teinte(c, &[0xdfcbab, 0xcbaf8c, 0x7b5743])) } else { t.semer(PIC, v, |c| teinte(c, &[0xdfcbab, 0xcbaf8c, 0])) },
+            Terrain::Foret => if k % 2 == 0 { t.semer(SAPIN, v, |c| teinte(c, &[0x758e77, 0x5a7763, 0x325245])) } else { t.semer(ARBRE, v, |c| teinte(c, &VERTS)) },
+            Terrain::Cote => t.semer(VAGUE, v, |_| 0x5d989a),
+            Terrain::Vallee => if k % 4 < 3 { t.semer(COLLINE, v, |c| teinte(c, &[0xc9cd89, 0xafb96e, 0x7f924c])) } else { t.semer(ARBRE, v, |c| teinte(c, &VERTS)) },
             Terrain::Plaine => if k % 5 < 4 { t.semer(EPIS, v, |c| teinte(c, &blond)) } else { t.semer(ARBRE, v, |c| teinte(c, &VERTS)) },
         } as i32;
         if faits > match terrain { Terrain::Foret => 12, Terrain::Montagne | Terrain::Vallee => 6, _ => 8 } { return; }
@@ -329,13 +328,13 @@ fn entourer(t: &mut Toile, (x, y): (i32, i32), terrain: Terrain, l: i32) {
 fn batir(t: &mut Toile, (x, y): (i32, i32), toit: Srgba, vu: bool, hameau: bool, bourg: bool, mure: bool) {
     let k = toit.to_u8_array().iter().take(3).fold(0u32, |s, v| s << 8 | *v as u32);
     let encre = move |c: char| match (c, vu) {
-        ('r', true) => meler(k, 0xfff2d0, 0.22), ('s', true) => meler(k, 0x2a1420, 0.30), ('p', true) => 0xf4e8ca, ('q', true) => 0xc9ae84, ('o', true) => 0x74879c, ('k', true) => ENCRE,
+        ('r', true) => meler(k, 0xf9efdb, 0.22), ('s', true) => meler(k, 0x231413, 0.30), ('p', true) => 0xf9efdb, ('q', true) => 0xcbaf8c, ('o', true) => 0x758ead, ('k', true) => ENCRE,
         ('r', _) => meler(k, PAPIER[1], 0.55), ('s', _) => meler(k, PAPIER[2], 0.62), ('p', _) => PAPIER[0], ('q', _) => PAPIER[2], ('o', _) => PAPIER[3], _ => CRAYON,
     };
     let places: &[(i32, i32)] = if hameau { &[(0, 2)] } else if bourg { &[(-10, 0), (10, 0), (-5, 4), (6, 5)] } else { &[(1, -3), (-7, 2), (7, 3)] };
     if bourg { t.tampon(EGLISE, (x + 1, y - 3), encre); }
     for (i, j) in places { t.tampon(MAISON, (x + i, y + j), encre); }
-    if mure { t.tampon(REMPART, (x, y + 9), |c| if c == 'k' { ENCRE } else if c == 'p' { 0xc6bdb0 } else { 0x9b9186 }); }
+    if mure { t.tampon(REMPART, (x, y + 9), |c| if c == 'k' { ENCRE } else if c == 'p' { 0xcac3b9 } else { 0x9d9792 }); }
 }
 
 /// L'épingle qui montre où l'on est, et à quelle hauteur elle se plante.

@@ -1,6 +1,6 @@
 # Charte graphique du rendu pixel
 
-À lire avant d'ajouter ou de changer quoi que ce soit qui se voit avec `--rendu pixel`. Elle dit à quoi ressemble Chronique, pour que ce qu'on y ajoute dans un an ait l'air d'y avoir toujours été. Le code est dans [src/pixel/](src/pixel/). Si un choix d'ici doit changer, on le change ici et dans le code, dans le même commit ; `cargo test`, dans `jeu/`, compare les chiffres et la palette.
+À lire avant d'ajouter ou de changer quoi que ce soit qui se voit avec `--rendu pixel`. Elle dit à quoi ressemble Chronique, pour que ce qu'on y ajoute dans un an ait l'air d'y avoir toujours été. Le code est dans [src/pixel/](src/pixel/). Si un choix d'ici doit changer, on le change ici et dans le code, dans le même commit. Une partie se vérifie toute seule : voir « Ce qui la fait tenir ».
 
 ## L'intention
 
@@ -12,22 +12,22 @@ Le code **modèle les masses en volume**, **peint les surfaces au pixel près**,
 
 | Quoi | Valeur | Où |
 |---|---|---|
-| Inclinaison de la vue, jamais tournée | un mètre de sol fait 0,6 m vers le fond, un mètre de haut 0,8 m vers le haut | `SOL`, `HAUT`, `mod.rs` |
-| Hauteur de l'image avant agrandissement, au zoom de départ | environ 400 lignes | `LIGNES`, `mod.rs` |
-| Une case | 16 gros pixels, à tous les zooms : le sol peint tombe toujours juste sur l'écran | `CASE_EN_PIXELS`, `mod.rs` |
-| Un gros pixel, à l'écran | un nombre entier de pixels : la molette va par crans | `crans()`, `mod.rs` |
-| Un gros pixel, en mètres | `PX` en largeur, `PY` sur un mur, `PZ` par terre | `glaise.rs` |
+| Inclinaison de la vue, jamais tournée | un mètre de sol fait 0,6 m vers le fond, un mètre de haut 0,8 m vers le haut | `SOL`, `HAUT`, `mesure.rs` |
+| Hauteur de l'image avant agrandissement, au zoom de départ | environ 400 lignes | `LIGNES`, `mesure.rs` |
+| Une case | 16 gros pixels, à tous les zooms : le sol peint tombe toujours juste sur l'écran | `CASE_EN_PIXELS`, `mesure.rs` |
+| Un gros pixel, à l'écran | un nombre entier de pixels : la molette va par crans | `gros()`, `Crans`, `mesure.rs` |
+| Un gros pixel, en mètres | `PX` en largeur, `PY` sur un mur, `PZ` par terre | `mesure.rs` |
 | Un adulte | 36 gros pixels de haut, la tête 11 de large | `corps.rs`, `visages.rs` |
 | Palette | 128 teintes en 14 rampes, les mêmes à toute heure | `PALETTE`, `palette.rs` |
 | Niveau de l'eau | 0,35 m sous le sol ; elle affleure au marais et en crue | `EAU` et `CRUE`, `decor.rs` ; `ecran.wesl` |
 | Autour du plan | 10 m de pays peints ; la vue déborde de 8 m sur les côtés, 14 m en haut et en bas | `AILLEURS`, `terre.rs` ; `AU_BORD`, `mod.rs` |
 | Unité | 1 = un mètre = une case du plan | partout |
 
-La projection est orthographique : rien ne rapetisse au loin. La vue se cale sur la grille des gros pixels. Le nord est en haut, x va vers l'est, y monte, z va vers le sud, donc vers nous. On ne voit que deux côtés des choses, leur dessus et leur face sud : c'est là que va le détail.
+La projection est orthographique : rien ne rapetisse au loin. La vue se cale sur la grille des gros pixels, comptée du coin de la fenêtre ; elle ne la quitte que le temps de glisser. Le nord est en haut, x va vers l'est, y monte, z va vers le sud, donc vers nous. On ne voit que deux côtés des choses, leur dessus et leur face sud : c'est là que va le détail.
 
 ## La palette
 
-Tout finit dans l'une de ces teintes, **sans tramage**. `palette.rs` cherche d'abord la rampe, puis le ton : une couleur qui s'assombrit descend sa rampe, elle ne saute pas dans une autre. Chaque rampe va du froid de l'ombre au chaud de la lumière. Le mauve ne se donne qu'à ce qui l'est franchement : sinon, tout ce qu'une lampe touche la nuit rosirait par plaques.
+Tout finit dans l'une de ces teintes, **sans tramage**, panneaux et carte compris : le vernis (`vernis.rs`), dernière passe avant la fenêtre, y ramène ce qui n'y est pas. `palette.rs` cherche d'abord la rampe, puis le ton : une couleur qui s'assombrit descend sa rampe, ou glisse vers la voisine. Chaque rampe va du froid de l'ombre au chaud de la lumière. Le mauve ne se donne qu'à ce qui l'est franchement : sinon, tout ce qu'une lampe touche la nuit rosirait par plaques.
 
 - **Gris, linge** : #111019 #1e1d26 #2b2a33 #3b3941 #4b494f #5d595e #716d70 #888182 #9d9792 #b3ada5 #cac3b9 #e2dacb #f9efdb
 - **Bruns, terre, bois** : #231413 #321e1b #432b24 #54382d #674738 #7b5743 #8d6850 #a37d60 #b69472 #cbaf8c #dfcbab
@@ -120,7 +120,7 @@ L'opacité du petit tableau, elle, porte la **hauteur**, plus un mètre ; vingt 
 
 ## L'interface
 
-- Elle est du même dessin que l'image : la police (`police.rs`), les cadres de bronze, les pancartes et la carte sur parchemin sont faits de gros pixels, posés sur la même grille. Les couleurs des panneaux sont opaques.
+- Elle est du même dessin que l'image : la police (`police.rs`), les cadres de bronze, les pancartes et la carte sur parchemin sont faits de gros pixels, posés sur la même grille (`poser()`, `vernis.rs`). Les couleurs des panneaux sont opaques, et s'écrivent avec `ton()`, qui refuse de compiler une couleur étrangère à la palette : le vernis en choisirait une à notre place, et le bronze virerait au kaki.
 - **Les mots restent ceux du rendu simple.** Ses textes continuent de vivre, cachés, et `interface.rs` en affiche le double. Une phrase ne s'écrit donc jamais ici.
 - Les touches sont en or. Une lettre nouvelle s'ajoute dans `LETTRES` : un test vérifie que tout ce que le jeu écrit y est. Un titre prend les mêmes lettres, doublées puis arrondies (`ttf(true)`).
 - Deux noms ne se couvrent jamais : celui qui n'a pas la place laisse un petit losange aux couleurs de son camp.
@@ -134,6 +134,33 @@ L'opacité du petit tableau, elle, porte la **hauteur**, plus un mètre ; vingt 
 - Du pixel plus fin ou plus gros à un endroit de l'image, textes compris.
 - Une flèche, une icône ou un halo qui guide le joueur. Le jeu est brut, l'image aussi.
 - Une règle de jeu. Ce rendu lit l'état et ne décide de rien.
+
+## Ce qui la fait tenir
+
+Une règle tient d'autant mieux qu'on n'a pas à y penser. Du plus sûr au moins sûr :
+
+| Règle | Ce qui la garde |
+|---|---|
+| Aucune couleur hors de la palette à l'écran | le vernis, par construction ; `le_vernis_ne_se_trompe_pas` ; chaque photo |
+| Les encres de l'interface sont choisies, pas corrigées | `ton()`, à la compilation ; `les_encres_sont_de_la_palette` |
+| Un gros pixel fait un nombre entier de pixels, à toute taille de fenêtre et à tout zoom | prouvé : `un_gros_pixel_est_un_compte_rond`, `le_zoom_s_arrete_sur_un_compte_rond` |
+| La vue, les gens et les panneaux tombent sur la grille | prouvé : `la_vue_tombe_sur_la_grille`, `ce_qui_se_pose_tombe_sur_la_grille` ; `les_panneaux_tombent_sur_la_grille` ; chaque photo, si la vue est à l'arrêt |
+| Le mouvement va par à-coups, on se tourne de seize côtés | prouvé : `le_mouvement_va_par_a_coups`, `on_se_tourne_de_seize_cotes` |
+| Plus de lumière ne rend jamais les gens plus sombres | prouvé : `plus_de_jour_ne_rend_jamais_plus_sombre` |
+| Le hasard de l'image est à elle, et reste dans ses listes | prouvé : `le_sort_reste_dans_sa_liste` ; `les_encres_sont_de_la_palette` |
+| Les rampes montent ; les chiffres et les teintes d'ici sont ceux du code | `les_rampes_montent`, `la_charte_dit_vrai` |
+| On clique où l'on voit, et l'on sait qui est caché | `on_vise_ce_qu_on_voit`, `on_vise_une_tete`, `on_sait_qui_est_cache` |
+| **Tout le reste** : les formes, la lumière, le calme des aplats, la beauté | l'œil, sur les photos |
+
+Une preuve vaut pour toutes les valeurs à la fois, un essai pour celles qu'il essaie, une photo pour elle-même. Les preuves portent sur les calculs de `mesure.rs`, pas sur la carte graphique : c'est la photo qui dit si l'écran les suit. [Kani](https://model-checking.github.io/kani/) les refait en moins d'une minute ; les relancer après avoir touché à `mesure.rs` :
+
+```sh
+cargo install --locked kani-verifier && cargo kani setup   # une seule fois
+cd jeu
+kani src/pixel/mesure.rs --output-format terse -j --target-dir /tmp/kani
+```
+
+Une règle nouvelle qui se mesure prend sa ligne ici ; on ne remplace pas l'œil par une moyenne.
 
 ## Ajouter quelque chose
 
@@ -160,7 +187,7 @@ L'opacité du petit tableau, elle, porte la **hauteur**, plus un mètre ; vingt 
 | un écran | `interface.rs`, `parchemin.rs` pour la carte, `frontispice.rs` pour l'écran de départ |
 
 3. Si elle dépasse du sol et se clique, vérifier qu'on la vise à l'endroit où on la voit (`Relief`, dans `src/commandes.rs`, et `dimensions()`, dans `batiments.rs`, pour ce qui a une emprise).
-4. La photographier, de jour, de nuit et par mauvais temps, puis **regarder** les images :
+4. La photographier, de jour, de nuit et par mauvais temps, puis **regarder** les images. La photo contrôle elle-même sa palette et sa grille, et échoue si la charte est enfreinte ; elle ne sait pas si c'est beau :
 
 ```sh
 cd jeu

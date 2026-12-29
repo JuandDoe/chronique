@@ -106,7 +106,7 @@ pub fn vivre(p: Res<Partie>, temps: Res<Time>, coins: Res<Coins>, nuee: Res<Nuee
     (With<Silhouette>, Without<Vie>, Without<Ombrelle>)>,
     mut vies: Query<(&mut Vie, &mut Transform, &mut Visibility, &mut Mesh3d), Without<Ombrelle>>, mut ombres: Query<(&Ombrelle, &mut Transform, &mut Visibility), Without<Vie>>) {
     let Some(saison) = coins.saison else { return };
-    let t = (temps.elapsed_secs() * 12.0).floor() / 12.0;
+    let t = cadence(temps.elapsed_secs(), 12.0);
     let (h, _) = heure(&p);
     let ciel = p.b.ciel();
     let (jour, sec) = ((6.5..19.8).contains(&h), !matches!(ciel, Ciel::Pluie | Ciel::Tempete));

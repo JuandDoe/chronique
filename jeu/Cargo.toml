@@ -11,6 +11,10 @@ description = "Vivre dans un monde de Chronique, vu de dessus"
 bevy = { version = "0.20", default-features = false, features = ["2d", "ui", "bevy_pbr"] }
 chronique = { path = "..", default-features = false }
 
+[lints.rust]
+# Les preuves de `src/pixel/mesure.rs` ne se compilent que sous Kani.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
 [lints.clippy]
 # Un système de Bevy demande tout ce qu'il touche en argument.
 too_many_arguments = "allow"

@@ -1,7 +1,7 @@
 //! Ce qui s'écrit par-dessus l'image, dans le style de l'image : la police en pixels, les cadres, les pancartes, les noms, le corps qu'on mène.
 //! Les mots restent ceux du rendu simple. Ses textes continuent de vivre, cachés, et chacun a ici son double.
 
-use super::{gros, heure, police};
+use super::{gros, heure, palette::ton, police};
 use crate::{ecrans, *};
 use bevy::{image::ImageSampler, render::render_resource::{Extent3d, TextureDimension, TextureFormat}, sprite::{BorderRect, SliceScaleMode, TextureSlicer}, text::{FontSmoothing, LineHeight}, ui::{widget::NodeImageMode, UiScale, VisualBox}, window::{CursorIcon, CustomCursor, CustomCursorImage}};
 
@@ -10,22 +10,28 @@ pub const PIXEL: f32 = 2.0;
 /// Nos lettres sont plus larges que celles du rendu simple : les colonnes aussi.
 const AMPLEUR: f32 = 1.35;
 
-pub const OR: Color = Color::srgb(0.94, 0.80, 0.45);
-pub const CREME: Color = Color::srgb(0.91, 0.87, 0.78);
-pub const PALE: Color = Color::srgb(0.62, 0.58, 0.53);
-const BRONZE: Color = Color::srgb(0.72, 0.58, 0.34);
-const PARCHEMIN: Color = Color::srgb(0.98, 0.93, 0.80);
-const NOIR: Color = Color::srgba(0.045, 0.03, 0.045, 0.95);
+pub const OR: Color = ton(0xf0c87a);
+pub const CREME: Color = ton(0xe2dacb);
+pub const PALE: Color = ton(0x9d9792);
+const BRONZE: Color = ton(0xaf8d4a);
+const PARCHEMIN: Color = ton(0xf9efdb);
+const NOIR: Color = ton(0x111019);
 
 /// Les encres des dessins ci-dessous, une lettre chacune.
 const ENCRES: &[(char, u32, u8)] = &[
-    ('K', 0x120c12, 255), ('i', 0x17141e, 255), ('I', 0x0e0b13, 255),
-    ('W', 0xa56c3b, 255), ('w', 0x7a4a28, 255), ('v', 0x55301c, 255), ('G', 0xf4dc92, 255), ('g', 0xc9963f, 255), ('h', 0x855726, 255),
-    ('R', 0xf08a74, 255), ('r', 0xb12c33, 255), ('q', 0x651622, 255), ('a', 0x2c2734, 255), ('b', 0x3a3444, 255), ('c', 0x1f1b26, 255),
-    ('m', 0x5a1c28, 255), ('n', 0x7a2730, 255), ('o', 0x42141f, 255), ('t', 0x4c3423, 255), ('u', 0x66482f, 255), ('s', 0x332217, 255),
-    ('S', 0xffe9a0, 255), ('y', 0xf2b544, 255), ('z', 0xc9762c, 255), ('M', 0xeef0f4, 255), ('l', 0xb4bccb, 255), ('L', 0x7d879c, 255), ('d', 0x565e74, 255),
-    ('B', 0x86c0e8, 255), ('x', 0x4d86bd, 255), ('P', 0xf6ead0, 255), ('p', 0xcfae80, 255), ('j', 0xdfb25a, 255), ('E', 0x1f2b55, 255), ('e', 0x4d6fae, 255), ('1', 0xffffff, 255), ('2', 0xd2d2d6, 255), ('3', 0x9c9ca6, 255), ('0', 0x120c12, 150),
+    ('K', 0x111019, 255), ('i', 0x111019, 255), ('I', 0x070517, 255),
+    ('W', 0x9b763a, 255), ('w', 0x724c21, 255), ('v', 0x5c391a, 255), ('G', 0xe6d497, 255), ('g', 0xc2a45f, 255), ('h', 0x86612c, 255),
+    ('R', 0xdd8d26, 255), ('r', 0x8d2611, 255), ('q', 0x510e1a, 255), ('a', 0x2b2a33, 255), ('b', 0x3b3941, 255), ('c', 0x1e1d26, 255),
+    ('m', 0x510e1a, 255), ('n', 0x6f181a, 255), ('o', 0x330814, 255), ('t', 0x54382d, 255), ('u', 0x674738, 255), ('s', 0x321e1b, 255),
+    ('S', 0xf8e5ad, 255), ('y', 0xe8aa4d, 255), ('z', 0xce7006, 255), ('M', 0xe3edf3, 255), ('l', 0xaabdce, 255), ('L', 0x758ead, 255), ('d', 0x5d6775, 255),
+    ('B', 0xaabdce, 255), ('x', 0x758ead, 255), ('P', 0xf9efdb, 255), ('p', 0xcbaf8c, 255), ('j', 0xf0c87a, 255), ('E', 0x202446, 255), ('e', 0x4e638b, 255), ('0', 0x111019, 150),
+    // Pas des couleurs, mais des clartés : le corps et le losange se teignent.
+    ('1', CLAIR, 255), ('2', MOYEN, 255), ('3', SOMBRE, 255),
 ];
+
+const CLAIR: u32 = u32::from_be_bytes([0, 255, 255, 255]);
+const MOYEN: u32 = u32::from_be_bytes([0, 210, 210, 214]);
+const SOMBRE: u32 = u32::from_be_bytes([0, 156, 156, 166]);
 
 /// Une image tirée d'un dessin ; le point laisse voir ce qui est derrière.
 pub fn tirer<L: AsRef<str>>(lignes: &[L], fois: usize) -> Image {
@@ -251,9 +257,7 @@ pub const CURSEUR: &[&str] = &["K...........", "KK..........", "KPK.........", "
 /// Les images de l'interface, prêtes à poser.
 #[derive(Resource)]
 pub struct Gravures { grande: Handle<Font>, filet: Handle<Image>, rubis: Handle<Image>, cases: [Handle<Image>; 3], pancarte: Handle<Image>, fleches: [Handle<Image>; 2], poteau: Handle<Image>,
-    ombre: Handle<Image>, losange: Handle<Image>, filets: [Handle<Image>; 2], viseur: Handle<Image>, ciels: Vec<Handle<Image>>,
-    /// Combien de pixels de la fenêtre fait un gros pixel, en ce moment.
-    grain: f32 }
+    ombre: Handle<Image>, losange: Handle<Image>, filets: [Handle<Image>; 2], viseur: Handle<Image>, ciels: Vec<Handle<Image>> }
 
 /// Le double d'un texte du rendu simple : il en suit les mots, avec ses couleurs à lui.
 #[derive(Component)]
@@ -274,9 +278,9 @@ pub fn lettre(police: &Handle<Font>, fois: f32) -> (TextFont, LineHeight) {
 }
 pub fn portee() -> TextShadow { TextShadow { offset: Vec2::splat(PIXEL), color: NOIR } }
 /// Une image en neuf morceaux : les coins gardent leurs pixels, le reste s'étire. Les bords vont de gauche à droite, puis de haut en bas.
-pub fn cadre(image: &Handle<Image>, [g, d, h, b]: [i32; 4], grain: f32) -> ImageNode {
+pub fn cadre(image: &Handle<Image>, [g, d, h, b]: [i32; 4]) -> ImageNode {
     let border = BorderRect { min_inset: Vec2::new(g as f32, h as f32), max_inset: Vec2::new(d as f32, b as f32) };
-    ImageNode { image: image.clone(), image_mode: NodeImageMode::Sliced(TextureSlicer { border, center_scale_mode: SliceScaleMode::Stretch, sides_scale_mode: SliceScaleMode::Stretch, max_corner_scale: grain }), visual_box: VisualBox::BorderBox, ..default() }
+    ImageNode { image: image.clone(), image_mode: NodeImageMode::Sliced(TextureSlicer { border, center_scale_mode: SliceScaleMode::Stretch, sides_scale_mode: SliceScaleMode::Stretch, max_corner_scale: PIXEL }), visual_box: VisualBox::BorderBox, ..default() }
 }
 pub fn image(i: &Handle<Image>, l: i32, h: i32) -> (ImageNode, Node) { (ImageNode { image: i.clone(), image_mode: NodeImageMode::Stretch, visual_box: VisualBox::BorderBox, ..default() }, Node { width: u(l), height: u(h), flex_shrink: 0.0, ..default() }) }
 
@@ -291,14 +295,14 @@ pub fn graver(mut c: Commands, mut f: ResMut<Formes>, mut polices: ResMut<Assets
     let (contour, a_gauche) = (images.add(tirer(&cerner(), 1)), images.add(tirer(&FLECHE.iter().map(|l| l.chars().rev().collect()).collect::<Vec<String>>(), 1)));
     let mut g = |l: &[&str]| images.add(tirer(l, 1));
     let k = Gravures { grande: polices.add(Font::from_bytes(police::ttf(true))), filet: g(FILET), rubis: g(RUBIS), cases: CASES.map(&mut g), pancarte: g(PANCARTE),
-        fleches: [a_gauche, g(FLECHE)], poteau: g(POTEAU), ombre: g(OMBRE), losange: g(LOSANGE), filets: [g(TRAIT), g(JOYAU)], viseur: g(VISEUR), ciels: CIELS.iter().map(|l| g(l)).collect(), grain };
+        fleches: [a_gauche, g(FLECHE)], poteau: g(POTEAU), ombre: g(OMBRE), losange: g(LOSANGE), filets: [g(TRAIT), g(JOYAU)], viseur: g(VISEUR), ciels: CIELS.iter().map(|l| g(l)).collect() };
     let (goutte, haleine) = (g(GOUTTE), g(HALEINE));
     for (e, genre, mut n, enfants) in panneaux {
         n.border_radius = BorderRadius::ZERO;
         let page = *genre == Panneau::Page;
         n.max_width = match genre { Panneau::Page => px(1180), Panneau::Voix => percent(33), Panneau::Journal => percent(32), Panneau::Fiche => percent(30), _ => auto() };
         n.padding = if page { UiRect::axes(u(14), u(12)) } else { UiRect::axes(u(8), u(6)) };
-        c.entity(e).remove::<BackgroundColor>().insert(if page { cadre(&k.rubis, [8; 4], grain) } else { cadre(&k.filet, [5; 4], grain) });
+        c.entity(e).remove::<BackgroundColor>().insert(if page { cadre(&k.rubis, [8; 4]) } else { cadre(&k.filet, [5; 4]) });
         if *genre == Panneau::Temps { (n.column_gap, n.align_items) = (u(6), AlignItems::Start); let i = c.spawn((Girouette, image(&k.ciels[0], 15, 15))).id(); c.entity(e).insert_children(0, &[i]); }
         if *genre != Panneau::Corps { continue; }
         // À la place des huit lignes, le corps lui-même, et deux fioles.
@@ -315,7 +319,7 @@ pub fn graver(mut c: Commands, mut f: ResMut<Formes>, mut polices: ResMut<Assets
                 for (n, i, (l, h), nom) in [(MEMBRES.len(), &goutte, (7, 10), "sang"), (MEMBRES.len() + 1, &haleine, (9, 10), "souffle")] {
                     c.spawn(Node { flex_direction: FlexDirection::Column, row_gap: u(2), ..default() }).with_children(|c| {
                         c.spawn(Node { column_gap: u(3), align_items: AlignItems::Center, height: u(10), ..default() }).with_children(|c| { c.spawn(image(i, l, h)); c.spawn((Text::new(nom), lettre(&f.police, 1.0), TextColor(PALE), portee())); });
-                        c.spawn((cadre(&k.cases[0], [3; 4], grain), Node { width: u(56), height: u(7), padding: UiRect::all(u(2)), ..default() })).with_children(|c| {
+                        c.spawn((cadre(&k.cases[0], [3; 4]), Node { width: u(56), height: u(7), padding: UiRect::all(u(2)), ..default() })).with_children(|c| {
                             let reflet = (Node { width: percent(100), height: u(1), ..default() }, BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.30)));
                             c.spawn((Jauge(n), Node { width: percent(100), height: percent(100), ..default() }, BackgroundColor(Color::WHITE), children![reflet]));
                         });
@@ -342,11 +346,9 @@ pub fn viser(mut c: Commands, g: Res<Gravures>, mut neufs: Query<(Entity, &mut N
 }
 
 /// L'interface grandit avec l'image : un pixel de lettre fait toujours un gros pixel.
-pub fn ajuster(mut g: ResMut<Gravures>, mut echelle: ResMut<UiScale>, fenetre: Single<&Window, With<PrimaryWindow>>, mut cadres: Query<&mut ImageNode>) {
-    let grain = gros(&fenetre);
-    let juste = grain / (PIXEL * fenetre.scale_factor());
+pub fn ajuster(mut echelle: ResMut<UiScale>, fenetre: Single<&Window, With<PrimaryWindow>>) {
+    let juste = gros(&fenetre) / (PIXEL * fenetre.scale_factor());
     if echelle.0 != juste { echelle.0 = juste; }
-    if g.grain != grain { g.grain = grain; for mut i in &mut cadres { if let NodeImageMode::Sliced(s) = &mut i.image_mode { s.max_corner_scale = grain; } } }
 }
 
 /// Des mots, coupés en morceaux d'une seule encre : ce qui se nomme avant un deux-points, touche ou personne, est en or.
@@ -409,9 +411,9 @@ pub fn habiller(mut c: Commands, f: Res<Formes>, g: Res<Gravures>, mut textes: Q
             let (i, taille) = if n == 0 { image(&g.filets[0], 1, 2) } else { image(&g.filets[1], 9, 7) };
             c.spawn((i, Node { flex_grow: 1.0 - n as f32, ..taille }));
         }).id();
-        c.entity(e).remove::<BackgroundColor>().insert(cadre(&g.rubis, [8; 4], g.grain)).insert_children(1, &[sous]);
+        c.entity(e).remove::<BackgroundColor>().insert(cadre(&g.rubis, [8; 4])).insert_children(1, &[sous]);
     }
-    for (e, mut n) in &mut places { (n.border_radius, n.padding) = (BorderRadius::ZERO, UiRect::axes(u(6), u(2))); c.entity(e).insert(cadre(&g.cases[0], [3; 4], g.grain)); }
+    for (e, mut n) in &mut places { (n.border_radius, n.padding) = (BorderRadius::ZERO, UiRect::axes(u(6), u(2))); c.entity(e).insert(cadre(&g.cases[0], [3; 4])); }
 }
 
 /// La case choisie, celle qu'on tient : le rendu simple les teint, nous changeons leur bois.
@@ -426,7 +428,7 @@ pub fn etiqueter(mut c: Commands, p: Res<Partie>, f: Res<Formes>, g: Res<Gravure
         let mots = mots.0.clone();
         let racine = |ecart: Vec2, ancre: Vec2| (Etiquette { de, ecart, ancre }, GlobalZIndex(-1), Visibility::Hidden, Node { position_type: PositionType::Absolute, flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() });
         let texte = |fois: f32, k: Color| (Text::new(mots.clone()), TextLayout::no_wrap(), lettre(if fois > 1.0 { &g.grande } else { &f.police }, fois), TextColor(k), portee());
-        let planche = |i: &Handle<Image>, bords: [i32; 4], [g1, d, h, b]: [i32; 4]| (cadre(i, bords, g.grain), Node { padding: UiRect { left: u(g1), right: u(d), top: u(h), bottom: u(b) }, ..default() });
+        let planche = |i: &Handle<Image>, bords: [i32; 4], [g1, d, h, b]: [i32; 4]| (cadre(i, bords), Node { padding: UiRect { left: u(g1), right: u(d), top: u(h), bottom: u(b) }, ..default() });
         if nom {
             c.spawn(racine(Vec2::Y * monte(2.35), Vec2::new(0.5, 1.0))).with_children(|c| {
                 c.spawn(planche(&g.ombre, [2; 4], [3, 2, 0, 0])).with_child(texte(1.0, CREME));
@@ -525,7 +527,7 @@ pub fn montrer(p: Res<Partie>, g: Res<Gravures>, mut membres: Query<(&Membre, &m
     if ciel.image != g.ciels[n] { ciel.image = g.ciels[n].clone(); }
 }
 /// D'un membre sain à un membre perdu.
-const TONS: [(f32, u32); 6] = [(0.90, 0x9fbf5e), (0.65, 0xd2c057), (0.40, 0xe09a40), (0.18, 0xd45a35), (0.01, 0xa3262e), (-1.0, 0x3c343f)];
+const TONS: [(f32, u32); 6] = [(0.90, 0x95a459), (0.65, 0xd5bb75), (0.40, 0xdd8d26), (0.18, 0xbb5603), (0.01, 0x8d2611), (-1.0, 0x3b3941)];
 
 #[cfg(test)]
 mod tests {
