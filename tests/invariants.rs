@@ -255,7 +255,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15216637652266183960), (10, 500, 17704009941737937411), (7, 2000, 979435648758201578)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15858485400416453595), (10, 500, 2441218837039760694), (7, 2000, 13105295742347082100)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1248,4 +1248,24 @@ fn on_se_jure_quelque_chose() {
     let mut s = [0; 4];
     for n in fils { for i in 0..4 { s[i] += n[i]; } }
     assert!(s[0] > 400 && s[1] * 5 > s[0] && s[2] * 5 > s[0] && s[3] > 5, "jurés, tenus, rompus, repris : {s:?}");
+}
+
+/// Un métier se prend parce qu'il manque, un nom se donne parce que trop de gens portent le même, un cadet part quand la table est pleine.
+#[test]
+fn les_metiers_et_les_noms_se_renouvellent() {
+    let mondes: Vec<&Monde> = (1..=12).map(vu).collect();
+    let evts = || mondes.iter().flat_map(|w| w.evts.iter().map(move |e| (w, e)));
+    for t in [" prend la suite {", " prend la charrue", " quitte les {"] { assert!(evts().any(|(_, e)| e.titre.contains(t)), "en 2400 ans, jamais « {t} »"); }
+    for (w, e) in evts().filter(|(_, e)| e.titre.contains(" prend la suite {")) { assert!(e.causes.iter().any(|&c| w.evts[c].genre == Genre::Mort || !w.evts[c].acteurs.is_empty()), "{}", e.titre); }
+    let neufs: usize = mondes.iter().map(|w| w.familles.iter().filter(|f| ["Charron", "Dubois", "Aldric", "Laboureur", "Dupont", "Robin"].contains(&f.nom.as_str())).count()).sum();
+    assert!(neufs > 0, "aucun nom n'est né en 2400 ans");
+    // Les enfants d'un même couple portent le même nom, né du premier.
+    for w in &mondes { for p in w.personnes.iter().filter(|p| p.maison.is_none()) {
+        let siens: Vec<&Personne> = p.enfants.iter().map(|&c| &w.personnes[c]).filter(|c| c.maison.is_none() && c.mort.is_none()).collect();
+        for x in siens.windows(2).filter(|x| x[0].pere.is_some() && x[0].pere == x[1].pere && x[0].mere == x[1].mere && x[0].evt_naissance.is_some() && x[1].evt_naissance.is_some()) {
+            // Un cadet garde le nom de sa maison, et ses enfants nés après aussi, tant qu'ils ne sont pas trop.
+            if w.maisons.iter().any(|m| m.famille == x[0].famille || m.famille == x[1].famille) { continue; }
+            assert_eq!(x[0].famille, x[1].famille, "graine {} : {} et {}", w.cfg.graine, x[0].prenom, x[1].prenom);
+        }
+    } }
 }

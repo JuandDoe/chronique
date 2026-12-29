@@ -37,6 +37,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/genese.rs` | la création du monde |
 | `src/sim/vie.rs` | naissances, mariages, amours, successions |
 | `src/sim/departs.rs` | mariages d'un village à l'autre, départs vers les villages clairsemés |
+| `src/sim/metiers.rs` | qui fait quoi (`voulus()`, `metier_pour()`), qui prend la suite, les cadets sans terre, les noms de famille qui naissent (`nom_du_foyer()`) |
 | `src/sim/fiancailles.rs` | promesses de mariage, dots, ruptures |
 | `src/sim/renom.rs` | la réputation : actes publics et surnoms |
 | `src/sim/liens.rs` | amitiés et rivalités |

@@ -147,6 +147,7 @@ impl Monde {
                 (None, Some(h)) => self.personnes[h].famille,
                 _ => self.personnes[p].famille,
             });
+            let (fam, nomme) = if maison.is_none() { self.nom_du_foyer(p, mari, fam) } else { (fam, String::new()) };
             let e = self.enfant(p, mari, Some(reel), maison, fam);
             let poids = if maison.is_some() { if mari.is_some_and(|h| self.rang(h) >= 3) || self.rang(p) >= 3 { 14 } else { 10 } } else { 3 };
             let causes: Vec<Eid> = if Some(reel) != mari { self.dernier_evt(p, Genre::Amour).into_iter().collect() }
@@ -156,6 +157,7 @@ impl Monde {
                 Some(h) => format!("{} met au monde {}. {} reconnaît l'enfant sans se douter de rien : le père est {}.", tp(p), tp(e), tp(h), tp(reel)),
                 None => format!("{} met au monde {} hors mariage. Elle refuse de nommer le père. C'est {}.", tp(p), tp(e), tp(reel)),
             };
+            let texte = texte + &nomme;
             let mut ac = vec![(Role::Acteur, p), (Role::Evoque, e)];
             if let Some(h) = mari { ac.push((Role::Evoque, h)); }
             if Some(reel) != mari { ac.push((Role::Evoque, reel)); }

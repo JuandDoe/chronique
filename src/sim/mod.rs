@@ -35,6 +35,7 @@ mod magie;
 pub(crate) mod maisons;
 pub(crate) mod matiere;
 mod mercenaires;
+mod metiers;
 mod guilde;
 mod jeux;
 mod mer;
@@ -174,6 +175,7 @@ impl Monde {
         self.vie_de_la_peste();
         self.regler_successions();
         self.naissances();
+        self.vie_des_metiers();
         self.eveils();
         self.suivre_promesses();
         self.mariages();

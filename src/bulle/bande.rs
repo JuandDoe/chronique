@@ -150,6 +150,8 @@ impl Bulle {
 
     pub(super) fn trancher(&mut self, o: Offre) {
         match o {
+            // Le temps de choisir, l'un des deux est mort.
+            Offre::Trancher(a, b) | Offre::Separer(a, b) | Offre::Accompagner(a, b) | Offre::Retenir(a, b) if !self.w.vivant(a) || !self.w.vivant(b) => self.noter("Il n'y a plus rien à trancher.".into()),
             Offre::Trancher(a, b) => {
                 let e = self.w.trancher_dispute(self.moi, a, b, self.lieu, true);
                 self.w.retenir(a, self.moi, 12, e, "un arbitrage juste".into());
@@ -326,5 +328,26 @@ impl Bulle {
         self.w.placer(x.qui, x.de);
         self.parole = Some((x.qui, format!("« Entiers, tous les deux ! Voilà {}, comme promis. »", pieces(n)), self.tic));
         self.noter(format!("On te paie l'escorte : {}.", pieces(n)));
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// La querelle attendait qu'on tranche ; entre-temps, l'un des deux est mort.
+    #[test]
+    fn on_ne_tranche_pas_pour_un_mort() {
+        let mut w = crate::sim::creer(Config { graine: 2, annees: 40, population: 200 });
+        w.simuler();
+        let l = (0..w.lieux.len()).max_by_key(|&l| w.par_lieu[l].len()).unwrap();
+        let mut b = Bulle::new(w, l);
+        let mort = (0..b.w.personnes.len()).find(|&p| !b.w.vivant(p) && b.w.age(p) >= 18).unwrap();
+        let vif = b.corps.iter().map(|c| c.qui).find(|&q| q != b.moi && b.w.adulte(q)).unwrap();
+        for o in [Offre::Trancher(mort, vif), Offre::Trancher(vif, mort), Offre::Separer(vif, mort)] {
+            let n = b.w.evts.len();
+            b.trancher(o);
+            assert_eq!(b.w.evts.len(), n, "un mort s'est disputé");
+        }
     }
 }

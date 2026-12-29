@@ -60,3 +60,18 @@ pub const FINS: &[&str] = &[
 ];
 pub const DEBUTS_MAISONS: &[&str] = &["Haut", "Noir", "Rouge", "Fer", "Loup", "Grand", "Clair", "Mal", "Beau", "Sang", "Vert", "Franc", "Dur"];
 pub const FINS_MAISONS: &[&str] = &["fort", "castel", "mont", "bois", "court", "pré", "lac", "fief", "roc", "heaume", "lys", "estoc"];
+/// Les noms qui se donnent quand trop de gens portent le même : par métier (paysan, artisan, marchand, prêtre, chevalier), puis par terrain (plaine, vallée, côte, montagne, forêt).
+pub const DE_METIER: [&[&str]; 5] = [
+    &["Bouvier", "Charrue", "Faucheur", "Gerbier", "Laboureur", "Métayer", "Porcher", "Semeur"],
+    &["Charron", "Fèvre", "Maréchal", "Potier", "Sabotier", "Tonnelier", "Charpentier", "Serrurier"],
+    &["Besace", "Colporteur", "Mulet", "Péager", "Saunier", "Sonnemaille", "Trébuchet", "Balancier"],
+    &["Chantre", "Clocher", "Lévêque", "Moine", "Prieur", "Psautier", "Sacristain", "Cierge"],
+    &["Écuyer", "Gantelet", "Haubert", "Lancier", "Pavois", "Sergent", "Tranchelance", "Vaillant"],
+];
+pub const DE_TERRE: [&[&str]; 5] = [
+    &["Deschamps", "Duchêne", "Duclos", "Dupré", "Lagrange", "Plantier", "Sillon", "Froment"],
+    &["Duval", "Dupont", "Lariveraine", "Dumoulin", "Desprez", "Fontaine", "Dugué", "Prairie"],
+    &["Dugrain", "Falaise", "Goémon", "Lagrève", "Marin", "Rivage", "Salin", "Legoéland"],
+    &["Aigremont", "Dumont", "Durocher", "Larroque", "Pierrefeu", "Ravin", "Combes", "Neige"],
+    &["Dubois", "Duhoux", "Fougère", "Laforêt", "Lecerf", "Loubier", "Rameau", "Taillis"],
+];

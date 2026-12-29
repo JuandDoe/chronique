@@ -177,8 +177,7 @@ impl Monde {
             self.retenir(p, c, 14, e, "un tablier repris".into());
         } else if o < BOUDE {
             let causes: Vec<Eid> = self.pire_contre(c, p).map(|s| s.evt).into_iter().collect();
-            let v: Vec<Metier> = [Metier::Paysan, Metier::Artisan, Metier::Marchand].into_iter().filter(|&m| m != self.personnes[p].metier).collect();
-            let m = *self.alea.choix(&v);
+            let m = self.metier_pour(c, l, Some(self.personnes[p].metier));
             self.personnes[c].metier = m;
             let t = self.dire("enfance_refus", Scene { a: Some(c), b: Some(p), l: Some(l), ..Default::default() });
             let e = self.evt(Genre::Enfance, l, 14, format!("{} ne fera pas comme {}", tp(c), tp(p)), t, &[(Role::Acteur, c), (Role::Evoque, p)], &causes);

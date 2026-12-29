@@ -25,8 +25,8 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 |---|---|---|
 | 4 | un contrôle de santé du monde | **fait**, v0.25.2 |
 | – | les lois du monde, gardées par la machine (`lois()`, clippy, Kani) | **fait** |
-| 1 | les métiers répondent à un besoin | à faire |
-| 2 | les noms de famille naissent aussi | à faire |
+| 1 | les métiers répondent à un besoin | **fait** |
+| 2 | les noms de famille naissent aussi | **fait** |
 | 3 | les catastrophes laissent des traces | à faire |
 | 5 | les buts font agir | à faire |
 | 6 | le caractère change | à faire |
@@ -87,3 +87,5 @@ Ce que `sante` ne mesure pas encore :
 - **28 décembre 2026.** Ouverture du chantier. Copie de travail à part, à partir de `main` (v0.25.1).
 - **Point 4.** `examples/sante.rs`, 26 mesures, branché sur la vérification automatique. L'histoire ne change pas.
 - **29 décembre 2026.** Les lois sortent des consignes : `Monde::lois()`, vérifiées chaque mois et après chaque partie de robot ; `HashMap` refusée par clippy ; Kani prouve `payer()` et les index, et GitHub la relance. Kani ne peut rien dire d'un monde entier : c'est écrit dans [src/wiki/lois.md](src/wiki/lois.md). **Le lancer dans une enceinte** (`systemd-run --user --scope -p MemoryMax=6G`) : une preuve mal posée mange toute la mémoire et fait tomber la session.
+- **Points 1 et 2.** Un enfant héritait toujours du métier et du nom de son père : une loterie, qui finit forcément sur un seul gagnant. `src/sim/metiers.rs` y met un besoin. Avant, après, sur huit mondes de mille ans : paysans au plus bas 0 → 34 % ; prêtres au plus haut 87 → 15 % ; nobles au plus haut 42 → 22 % ; noms au plus bas 10 → 101 ; nom le plus porté 67 → 7 % ; homonymes 72 → 0,6 % ; or endormi 22 → 2 %. Onze mesures sur 26 au but, au lieu de trois.
+- **Ce que ça a coûté.** Village médian 17,8 → 14,4 : les hameaux refusaient les prêtres, ils se remplissent maintenant (à reprendre au point 11). Ce qui change d'un siècle à l'autre 33 → 22 % : la dérive comptait pour du changement (à reprendre au point 16) ; sa borne a été élargie, de 22 à 17.
