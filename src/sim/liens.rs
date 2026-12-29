@@ -133,7 +133,7 @@ impl Monde {
                 if !self.vivant(q) { self.pleurer(p, &k); }
                 // Chaque paire n'est vue qu'une fois.
                 else if p < q {
-                    if k.ami { self.eprouver_amitie(p, &k); } else if self.alea.sur10k(260) { self.rivaliser(p, &k); }
+                    if k.ami { self.eprouver_amitie(p, &k); } else if self.alea.sur10k(self.au_temps(Air::Fer, 450, 220)) { self.rivaliser(p, &k); }
                 }
             }
         }

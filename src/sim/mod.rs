@@ -19,6 +19,7 @@ mod compagnies;
 mod coups_bas;
 pub(crate) mod commerce;
 mod enfants;
+mod epoques;
 pub(crate) mod friches;
 mod ennemis;
 mod enquetes;
@@ -189,6 +190,7 @@ impl Monde {
     }
 
     fn mois(&mut self) {
+        self.vie_des_epoques();
         self.mortalite();
         self.vie_de_la_peste();
         self.fuir_la_faim();

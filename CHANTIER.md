@@ -39,7 +39,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 13 | des nouvelles qui voyagent | **fait** |
 | 14 | des textes qui ne se répètent pas, et ne mentent pas | **fait** |
 | 15 | des effets d'un domaine à l'autre | **fait** |
-| 16 | des époques | à faire |
+| 16 | des époques | **fait** |
 | 17 | la curiosité n'est plus punie | à faire |
 | 18 | regarder le monde sans personnage | à faire |
 | – | petits défauts : question qui reste à l'écran, « à les Tourbières » | **fait** |
@@ -114,3 +114,6 @@ Ce que `sante` ne mesure pas encore :
 - **Ce que la mesure ne dit pas.** Un récit compte comme neuf dès qu'une de ses phrases change. À l'oreille, on reconnaît toujours les morceaux.
 - **Point 15.** Une carte de qui entraîne quoi a montré les impasses : un surnom ne provoquait rien, une foire ne transmettait rien, une crue ne nourrissait rien. `src/sim/retombees.rs` ajoute onze effets d'un domaine à l'autre, qui changent tous quelque chose et citent leur cause. Causes croisées 64,8 → 65,2 %, au but. Une maison qui paie sa dette d'un serment, notée au point 6 : elle n'arrivait presque jamais ; six fois maintenant, en trois mondes de trois cents ans et mille personnes.
 - **Piège.** Une part se dilue : onze effets nouveaux ne la font monter que de 0,4 point sur 160 000 liens. Pour savoir s'ils arrivent, l'essai `un_domaine_en_touche_un_autre` les compte un par un.
+- **Point 16.** Rien ne distinguait le troisième siècle du huitième. `src/sim/epoques.rs` fait naître des époques de 45 à 105 ans (froid, guerres, prêches, voiles, belles années) de ce qui vient d'arriver, et leur donne un nom. `au_temps()` change une vingtaine de chances tant qu'elles durent. Dedans et dehors, par siècle, sur quarante mondes de deux cents ans : villages coupés par la neige 263 et 138, guerres 19 et 11, pèlerins et prêches 416 et 117, raids de la mer 40 et 13, foires 200 et 77.
+- **But non atteint.** Ce qui change d'un siècle à l'autre : 22 → 26 %, pour 35 visés. Neuf chances de plus réglées sur l'époque n'y ont rien changé : la mesure compte aussi les naissances, les noces et les vieux jours, qui varient de 3 à 7 % quoi qu'il arrive. Borne resserrée à 22.
+- **Bornes changées.** Élargie : chasseur de primes à terre 80 → 90 % (on arrive parfois dans une mauvaise époque). Au premier réglage, le froid doublait les famines (78 par monde, 55 au plus) et les rancunes faisaient trop de duels : l'un et l'autre ont été ramenés sous leur borne, inchangée.

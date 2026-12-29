@@ -101,7 +101,7 @@ impl Monde {
 
     /// Une mort qui laisse les gens à genoux : un juste, un innocent, quelqu'un qui soignait.
     fn reconnaitre_un_saint(&mut self) {
-        if self.saints.len() >= 9 || self.saints.last().is_some_and(|s| self.date - self.evts[s.evt].date < 96) { return; }
+        if self.saints.len() >= 9 || self.saints.last().is_some_and(|s| self.date - self.evts[s.evt].date < self.au_temps(Air::Foi, 40, 110)) { return; }
         let morts: Vec<(Pid, Eid)> = (0..self.evts.len()).rev().take_while(|&e| self.evts[e].date == self.date).flat_map(|e| self.evts[e].acteurs.iter().map(move |a| (a.1, e))).filter(|&(p, e)| self.personnes[p].evt_mort == Some(e)).collect();
         for (p, e) in morts {
             let q = &self.personnes[p];
@@ -121,7 +121,7 @@ impl Monde {
     fn prendre_le_baton(&mut self) {
         if self.saints.is_empty() { return; }
         for l in 0..self.lieux.len() {
-            if self.lieux[l].hameau.is_some() || !self.alea.sur10k(120) { continue; }
+            if self.lieux[l].hameau.is_some() || !self.alea.sur10k(self.au_temps(Air::Foi, 330, 90)) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| {
                 let q = &self.personnes[p];
                 self.disponible(p) && self.age(p) < 66 && (q.traits.piete > 52 || self.a_du_sang_sur_les_mains(p)) && q.metier != Metier::Pretre && self.compagnie_de(p).is_none() && self.asile_de(p).is_none() && self.projet_de(p).is_none() && self.fief_de(p).is_none()
@@ -211,7 +211,7 @@ impl Monde {
             gens.retain(|&p| self.vivant(p));
             self.heresies[k].gens = gens;
             for p in self.heresies[k].gens.clone() {
-                if !self.disponible(p) || !self.alea.pct(6) { continue; }
+                if !self.disponible(p) || !self.alea.pct(self.au_temps(Air::Foi, 11, 6)) { continue; }
                 let l = self.personnes[p].lieu;
                 let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.heresie_de(q).is_none() && self.ecouterait(q, p, k)).collect();
                 if let Some(q) = self.tirer(&v).filter(|_| self.heresies[k].gens.len() < 60) { self.convertir(q, p, k); }
@@ -250,7 +250,7 @@ impl Monde {
 
     /// Après un malheur, quelqu'un explique pourquoi.
     fn naitre_un_preche(&mut self) {
-        if self.heresies.len() >= 2 || !self.alea.sur10k(110) { return; }
+        if self.heresies.len() >= 2 || !self.alea.sur10k(self.au_temps(Air::Foi, 420, 80)) { return; }
         let lieux: Vec<(Lid, Eid)> = (0..self.lieux.len()).filter(|&l| self.lieux[l].hameau.is_none()).filter_map(|l| self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 24).map(|e| (l, e))).collect();
         if lieux.is_empty() { return; }
         let (l, malheur) = *self.alea.choix(&lieux);
@@ -323,7 +323,7 @@ impl Monde {
             let l = self.personnes[p].lieu;
             let foule: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].croyances.contains_key(&c) && self.opinion(q, p) < 15
                 && (self.heresie_de(q).is_some_and(|h| h.credo == Credo::Flammes) || self.personnes[q].metier == Metier::Pretre && self.personnes[q].traits.compassion < 42)).collect();
-            let elan = match self.coutume(l, Usance::Magie) { 1 => 0, 0 => 1, _ => 3 };
+            let elan = match self.coutume(l, Usance::Magie) { 1 => 0, 0 => 1, _ => 3 } * self.au_temps(Air::Foi, 2, 1);
             if foule.is_empty() || !self.alea.pct((1 + 3 * foule.len().min(5) as i32) * elan) { continue; }
             let q = foule.iter().copied().max_by_key(|&q| (self.personnes[q].traits.piete, q)).unwrap();
             if self.joue(p) { if !self.visites.iter().any(|v| v.affaire == Affaire::Purifier) { self.aller_trouver(q, Affaire::Purifier, self.rumeurs[c].evt); } continue; }

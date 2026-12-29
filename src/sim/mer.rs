@@ -18,7 +18,7 @@ impl Monde {
         let Some(mer) = self.embouchure() else { return };
         let mois = self.date.rem_euclid(12);
         for k in (0..self.voiles.len()).rev() { self.compter_l_equipage(k, mer); }
-        if self.voiles.is_empty() && (3..8).contains(&mois) && self.alea.sur10k(75) { self.lever_un_equipage(mer); }
+        if self.voiles.is_empty() && (3..8).contains(&mois) && self.alea.sur10k(self.au_temps(Air::Voiles, 700, 45)) { self.lever_un_equipage(mer); }
         for chef in self.voiles.iter().map(|v| v.gens[0]).collect::<Vec<_>>() {
             let v = self.equipage_de(chef).unwrap().clone();
             // L'hiver, on répare la coque et l'on se raconte l'été.

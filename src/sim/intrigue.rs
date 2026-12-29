@@ -202,9 +202,9 @@ impl Monde {
         if let Some(r) = accus {
             if t.honneur > 48 && t.ruse < 65 && self.alea.pct(60) { return self.proces(p, c, r, causes); }
         }
-        if self.joue(c) { let a = if t.honneur > 50 && t.armes + t.courage > 113 { Affaire::Defi } else { Affaire::Venger }; self.aller_trouver(p, a, s.evt); return true; }
+        if self.joue(c) { let a = if t.honneur > 50 && t.armes + t.courage > 117 { Affaire::Defi } else { Affaire::Venger }; self.aller_trouver(p, a, s.evt); return true; }
         // Face à face, tant que le bras suit.
-        if self.declin(p) < 15 && t.honneur > 50 && t.armes + t.courage > 113 && self.age(c) < 65 && self.adulte(c) && !self.a_l_ecart(c) && self.personnes[c].traits.armes > 25 {
+        if self.declin(p) < 15 && t.honneur > 50 && t.armes + t.courage > 117 && self.age(c) < 65 && self.adulte(c) && !self.a_l_ecart(c) && self.personnes[c].traits.armes > 25 {
             let tc = self.personnes[c].traits;
             if tc.courage < 49 && tc.armes < t.armes + 10 && self.alea.pct(80) { self.refuser_le_duel(p, c, motif, causes); } else { self.duel(p, c, motif, causes); }
             return true;

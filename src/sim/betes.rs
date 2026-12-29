@@ -24,7 +24,7 @@ impl Monde {
     pub(super) fn vie_des_betes(&mut self) {
         let hiver = self.hiver();
         for l in 0..self.lieux.len() {
-            if self.lieux[l].hameau.is_some() || !self.sauvage(l) || self.meutes.iter().any(|m| m.lieu == l) || !self.alea.sur10k(if hiver { 400 } else { 70 }) { continue; }
+            if self.lieux[l].hameau.is_some() || !self.sauvage(l) || self.meutes.iter().any(|m| m.lieu == l) || !self.alea.sur10k(if hiver { 400 } else { 70 } * self.au_temps(Air::Froid, 2, 1)) { continue; }
             let espece = if self.alea.pct(22) { Espece::Ours } else { Espece::Loup };
             let nombre = if espece == Espece::Ours { 1 } else { self.alea.i32(3, 6) };
             self.meutes.push(Meute { id: self.meutes_vues, espece, nombre, lieu: l, tues: 0, evt: None, nom: None, depuis: self.date });

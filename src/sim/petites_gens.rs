@@ -39,7 +39,7 @@ impl Monde {
 
     fn commettre_des_crimes(&mut self) {
         for l in 0..self.lieux.len() {
-            if self.lieux[l].hameau.is_some() || !self.alea.sur10k(if self.a_faim(l) { 170 } else { 80 }) { continue; }
+            if self.lieux[l].hameau.is_some() || !self.alea.sur10k(if self.a_faim(l) { 170 } else { self.au_temps(Air::Or, 110, 70) }) { continue; }
             let v: Vec<Pid> = self.par_lieu[l]
                 .iter()
                 .copied()
@@ -98,7 +98,7 @@ impl Monde {
 
     fn se_battre(&mut self) {
         for l in 0..self.lieux.len() {
-            if !self.alea.sur10k(75) { continue; }
+            if !self.alea.sur10k(self.au_temps(Air::Fer, 95, 65)) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 60 && self.personnes[p].maison.is_none()).collect();
             let fiers: Vec<Pid> = v.iter().copied().filter(|&p| self.personnes[p].traits.courage > 52 && self.personnes[p].traits.compassion < 65).collect();
             let Some(a) = self.tirer(&fiers) else { continue };

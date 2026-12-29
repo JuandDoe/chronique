@@ -6,6 +6,7 @@ use super::*;
 
 /// Le mois où on la crie, et celui où on la tient.
 const CRIEE: i32 = 7;
+const PRINTEMPS: i32 = 3;
 /// Ce que gagne celui qui reste debout, ou qui arrive devant.
 pub(crate) const PRIX: i64 = 10;
 
@@ -23,7 +24,11 @@ impl Monde {
     pub(super) fn vie_des_foires(&mut self) {
         // Elle ferme le mois d'après : ce que le joueur n'y a pas fait, d'autres l'ont fait.
         if let Some(f) = self.foire.filter(|f| self.date > f.quand) { self.foire = None; self.tenir_la_foire(f); }
-        if self.date.rem_euclid(12) != CRIEE || self.foire.is_some() { return; }
+        // Aux belles années, une foire au printemps en plus de celle d'août. Quand on se bat ou qu'on a froid, il n'y en a pas toujours une.
+        let mois = self.date.rem_euclid(12);
+        let deux = self.au_temps(Air::Or, 1, 0) == 1;
+        if mois != CRIEE && !(deux && mois == PRINTEMPS) || self.foire.is_some() { return; }
+        if self.epoque().is_some_and(|x| matches!(x.air, Air::Fer | Air::Froid)) && self.alea.pct(40) { return; }
         let v: Vec<Lid> = (0..self.lieux.len()).filter(|&l| self.lieux[l].hameau.is_none() && self.lieux[l].voisins.len() >= 2 && self.par_lieu[l].len() > 10 && self.siege_devant(l).is_none() && self.crue_ici(l).is_none() && !self.par_lieu[l].iter().any(|&p| self.malade(p))).collect();
         if v.is_empty() { return; }
         let l = *self.alea.choix(&v);

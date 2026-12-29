@@ -48,7 +48,7 @@ impl Monde {
         let l = self.personnes[p].lieu;
         if self.lieux[l].or() > 30 { self.payer(Bourse::Lieu(l), Bourse::Personne(p), 1); }
         if self.alea.sur10k(110) && self.trouver_un_client(p, l) { return; }
-        if self.alea.sur10k(120) { if let Some((fait, sur)) = self.trouver_un_sujet(l) { let ton = self.ton_de(fait, sur); self.composer(p, sur, fait, ton, None); } }
+        if self.alea.sur10k(self.au_temps(Air::Or, 300, 90)) { if let Some((fait, sur)) = self.trouver_un_sujet(l) { let ton = self.ton_de(fait, sur); self.composer(p, sur, fait, ton, None); } }
     }
 
     // ---------- De quoi l'on chante ----------

@@ -25,7 +25,7 @@ impl Monde {
     pub(super) fn vie_du_feu(&mut self) {
         for l in 0..self.lieux.len() {
             let n = if self.hiver() || matches!(self.date.rem_euclid(12), 6 | 7) && self.meteo < 90 { 16 } else { 5 };
-            if self.lieux[l].hameau.is_none() && self.alea.sur10k(35) { self.guetter_une_nuit_de_vent(l); }
+            if self.lieux[l].hameau.is_none() && self.alea.sur10k(self.au_temps(Air::Froid, 70, 30)) { self.guetter_une_nuit_de_vent(l); }
             if !self.alea.sur10k(n) { continue; }
             if self.lieux[l].hameau.is_some() { self.un_toit_du_hameau(l); continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.peut_bruler(p)).collect();

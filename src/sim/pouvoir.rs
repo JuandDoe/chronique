@@ -11,7 +11,7 @@ impl Monde {
     pub(super) fn meteo_annuelle(&mut self) {
         // Les mauvaises années vont souvent par deux.
         let elan = if self.meteo < 82 { -12 } else { 0 };
-        self.meteo = 100 + elan + (self.alea.i32(-30, 24) + self.alea.i32(-30, 24)) / 2;
+        self.meteo = self.au_temps(Air::Froid, 97, 101) + elan + (self.alea.i32(-30, 24) + self.alea.i32(-30, 24)) / 2;
         self.evt_meteo = None;
         if self.meteo < 82 {
             let l = self.maisons[self.trone].siege;
@@ -276,7 +276,9 @@ impl Monde {
             if meilleur.as_ref().is_none_or(|b| s > b.0) { meilleur = Some((s, n, causes, raisons.join(" ; "), enjeu)); }
         }
         let Some((s, n, causes, raison, enjeu)) = meilleur else { return false };
-        if s < self.alea.i32(40, 104) { return false; }
+        // Il y a des temps où l'on marche pour un rien, et d'autres où l'on préfère vendre.
+        let humeur = self.au_temps(Air::Fer, 38, 0) - self.au_temps(Air::Or, 14, 0);
+        if s + humeur < self.alea.i32(40, 104) { return false; }
         let raison = if raison.is_empty() { self.dire("ambition", Scene { a: Some(d), ..Default::default() }) } else { raison };
         self.declarer(m, n, d, enjeu, causes, raison);
         true

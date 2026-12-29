@@ -553,6 +553,13 @@ pub enum Voie { Echelles, Belier, Sape, Poterne }
 pub struct Siege { pub guerre: usize, pub lieu: Lid, pub par: Mid, pub contre: Mid, pub evt: Eid, pub depuis: Date, pub vivres: i32, pub sape: i32, pub belier: bool, pub rates: i32,
     pub assaut: Option<(Date, Voie)>, pub camp: Option<usize> }
 
+/// Ce qui pèse sur tout un temps.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Air { Froid, Fer, Foi, Voiles, Or }
+/// Des dizaines d'années qui se ressemblent, et le nom qu'elles ont pris. `jusque` : quand elle s'usera ; une fois finie, quand une autre peut commencer. `fin` : le mois où l'on en a parlé au passé.
+#[derive(Clone, Debug)]
+pub struct Epoque { pub air: Air, pub nom: String, pub evt: Eid, pub depuis: Date, pub jusque: Date, pub fin: Option<(Date, Eid)> }
+
 /// Un receleur (le premier des `gens`) et ceux qui travaillent pour lui. `quand` : le mois où l'on repensera à un coup.
 #[derive(Clone, Debug)]
 pub struct Guilde { pub gens: Vec<Pid>, pub lieu: Lid, pub evt: Eid, pub quand: Date, pub coup: Option<Casse>, pub commandes: Vec<Commande> }
@@ -1194,6 +1201,8 @@ pub struct Monde {
     pub evts_precises: usize,
     /// Le premier événement dont on n'a pas encore cherché ce qu'il entraîne ailleurs (`sim/retombees.rs`).
     pub evts_retombes: usize,
+    /// Les époques, de la plus ancienne à celle où l'on est.
+    pub epoques: Vec<Epoque>,
     pub nouvelles: Vec<Nouvelle>,
     pub echos: Vec<Eid>,
     /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.

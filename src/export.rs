@@ -1162,6 +1162,14 @@ impl<'a> Plume<'a> {
             c(Genre::Eveil),
             w.rumeurs.len()
         );
+        if !w.epoques.is_empty() {
+            o.push_str("## Les époques\n\n");
+            for x in &w.epoques {
+                let fin = x.fin.map_or("aujourd'hui".into(), |f| an(f.0).to_string());
+                let _ = writeln!(o, "- **{} – {fin}** : {}, {}", an(x.depuis), self.lien_evt(x.evt), if x.fin.is_none() { x.air.trait_() } else { x.air.jadis() });
+            }
+            o.push('\n');
+        }
         o.push_str("[[Destins|Ceux qui portent le plus lourd en ce moment]] · [[Reliques]] · [[Chansons]]\n\n");
         if !w.projets.is_empty() {
             o.push_str("## Projets en cours\n\n");

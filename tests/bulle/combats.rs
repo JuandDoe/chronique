@@ -817,10 +817,13 @@ fn on_crie_aux_siens() {
         assert!(!crier(&mut b, None, "tenir") && b.comptoir.is_none(), "personne n'écoute");
         while !(9..16).contains(&b.heure().0) { b.tic(); }
         // Deux solides gaillards nous suivent ; un troisième nous attend de pied ferme.
-        let gens: Vec<Pid> = b.corps.iter().map(|c| c.qui).filter(|&p| p != moi && (18..50).contains(&b.w.age(p)) && b.w.personnes[p].maison.is_none()).collect();
+        let gens: Vec<Pid> = b.corps.iter().filter(|c| !c.en_combat() && !matches!(c.fait, Fait::Fuit | Fait::SeBat)).map(|c| c.qui).filter(|&p| p != moi && (18..50).contains(&b.w.age(p)) && b.w.personnes[p].maison.is_none()).collect();
         if gens.len() < 6 { return n; }
         let amis = [gens[0], gens[1]];
         for q in amis { b.bande.push(q); b.w.personnes[q].traits.armes = 60; b.w.personnes[q].traits.courage = 95; }
+        // Ils sont déjà près de nous, pas à l'autre bout du village.
+        let (x, y) = b.corps_de(moi).map(|c| (c.x, c.y)).unwrap();
+        for c in b.corps.iter_mut().filter(|c| amis.contains(&c.qui)) { (c.x, c.y, c.dedans) = (x, y, None); }
         // Devant une porte.
         let porte = b.plan.batiments[batiment(&b, Usage::Taverne)].porte;
         b.ordonner(Ordre::Aller(porte.0 * CASE + 50, porte.1 * CASE + 50));

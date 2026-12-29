@@ -44,7 +44,7 @@ const MESURES: [Mesure; 37] = [
     m("récits jamais lus, après un siècle (%)", (33.0, 100.0), (20.0, 100.0)),
     m("récits jamais lus, à la fin (%)", (13.0, 100.0), (8.0, 100.0)),
     m("récits que la saison ou le lieu dément (%)", (0.0, 0.02), (0.0, 0.02)),
-    m("d'un siècle à l'autre, ce qui change (%)", (17.0, 200.0), (35.0, 200.0)),
+    m("d'un siècle à l'autre, ce qui change (%)", (22.0, 200.0), (35.0, 200.0)),
     m("sortes d'histoires qui s'éteignent", (0.0, 4.0), (0.0, 1.0)),
     m("gens suivis dans le village médian", (24.0, 200.0), (30.0, 200.0)),
     m("de jour, gens dehors à moins d'un écran", (4.0, 200.0), (8.0, 200.0)),
