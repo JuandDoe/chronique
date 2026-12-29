@@ -56,6 +56,62 @@ genres! {
     Noces 10,
     /// Deux terres n'ont plus qu'un maître, parce que quelqu'un s'est marié.
     Union 34,
+    /// Deux personnes que personne ne connaît, au bord de deux pays. L'une en meurt. `n` : pour quoi (`AFFAIRES`).
+    Querelle 5,
+    /// Les siens passent la limite, la nuit. `n` : les morts, et pour quoi.
+    Represailles 14,
+    /// Un roi le dit à voix haute. `n` : ce qu'il veut (`But::code`), et les gens des deux pays.
+    Guerre 30,
+    Ralliement 16,
+    /// Le ban. `n` : les hommes, et les villages.
+    Levee 8,
+    /// Deux armées qui se sont manquées, et qui vont chacune chez l'autre. `n` : combien, et combien.
+    Croisement 26,
+    /// Des villages sur le passage. `n` : les morts, et les villages.
+    Ravage 10,
+    /// `n` : ceux qu'elle a tués, et ceux qui étaient là.
+    Fievre 18,
+    /// `n` : les noyés, et les bateaux.
+    Tempete 26,
+    /// `n` : les morts, et les hommes en ligne.
+    Bataille 30,
+    /// Celui qui menait est tombé ; le second l'a frappé. `n` : 1 s'il régnait, et la minute.
+    ChefTue 30,
+    Pris 34,
+    /// Un mage a levé la main. `n` : combien.
+    Sortilege 30,
+    /// Quelqu'un que personne ne regardait. `n` : son talent, et ce qu'il faisait avant.
+    Genie 40,
+    /// `n` : les gens dans la ville, et ceux qui y sont morts.
+    Siege 26,
+    /// `n` : les jours, et ce qu'on y a laissé.
+    SiegeLeve 14,
+    /// Les vieux et les enfants, entre deux murs. `n` : combien, et 1 si on les a laissés passer.
+    Bouches 30,
+    /// Quelqu'un a ouvert une porte. `n` : les jours.
+    Trahison 34,
+    /// `n` : les morts, et 1 si l'on est passé.
+    Assaut 16,
+    /// La ville est tombée. `n` : ses gens, et les jours.
+    Chute 30,
+    /// Trois jours. `n` : les morts, et ceux qui y vivaient.
+    Sac 50,
+    /// `n` : combien on en a emmené.
+    Deportation 30,
+    /// Un village compte ceux qui ne rentrent pas. `n` : partis, revenus.
+    Deuil 16,
+    /// Une lettre qui s'était perdue. `n` : les mois de retard.
+    Lettre 9,
+    /// Un homme qu'on disait mort pousse la porte. `n` : les années.
+    Revenant 13,
+    /// `n` : ce qu'on y a pris (`But::code`, ou -1 si personne n'a rien pris), et tous les morts de la guerre.
+    Paix 24,
+    Execution 30,
+    Rancon 12,
+    /// Celui qui n'a pas hérité, et qui a des amis. `n` : combien, et leur part des forces.
+    Pretendant 32,
+    /// Une enceinte autour d'une ville. `n` : ce qu'elle vaut.
+    Rempart 10,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

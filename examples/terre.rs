@@ -12,6 +12,7 @@ fn main() {
     let d = std::time::Instant::now();
     for k in 0..ans {
         w.passer_un_an();
+        if std::env::var("LOIS").is_ok() && k % 5 == 0 { let f = w.lois(); if !f.is_empty() { eprintln!("an {} : {}", w.an(), f.join(" ; ")); break; } }
         if k % (ans / 20).max(1) == 0 || k + 1 == ans {
             let vivants = w.lieux.iter().filter(|l| l.vivant()).count();
             let gros = w.lieux.iter().max_by_key(|l| l.ames.len()).unwrap();
@@ -22,6 +23,18 @@ fn main() {
     }
     let f = w.lois();
     eprintln!("lois : {}", if f.is_empty() { "tout tient".into() } else { f.join("\n  ") });
+    // Ce que l'histoire a produit.
+    let mut n = std::collections::BTreeMap::new();
+    for e in &w.evts { let x = n.entry(format!("{:?}", e.genre)).or_insert((0, 0i64)); x.0 += 1; x.1 += e.n[0] as i64; }
+    eprintln!("{}", n.iter().map(|(k, v)| format!("{k} {} ({})", v.0, v.1)).collect::<Vec<_>>().join(", "));
+    let mut b: Vec<_> = w.batailles.iter().collect();
+    b.sort_by_key(|b| std::cmp::Reverse(b.morts()));
+    for b in b.iter().take(6) { let c = &b.camps; eprintln!("  bataille {} en {} : {} contre {}, {} morts en {} min, héros {} coups ; {:?}", chronique::grand::noms::de(&w.lieux[b.lieu as usize].nom), chronique::grand::ames::an(w.evts[b.evt as usize].date), c[0].hommes, c[1].hommes, b.morts(), b.minutes, b.coups, b.forts.iter().map(|f| f.quoi).collect::<Vec<_>>()); }
+    let mut t: Vec<_> = w.souverains().collect();
+    t.sort_by_key(|&f| std::cmp::Reverse(w.fiefs[f].gens));
+    eprintln!("{} terres sans maître au-dessus, {} fiefs en tout ; {}", t.len(), w.fiefs.iter().filter(|f| f.vit()).count(), t.iter().take(8).map(|&f| format!("{} ({} gens, {} lieux)", w.nom_du_pays(f), w.fiefs[f].gens, w.fiefs[f].villages)).collect::<Vec<_>>().join(", "));
+    use chronique::grand::registre::Fin;
+    eprintln!("morts : {}", Fin::TOUTES.iter().filter(|f| w.registre.fins[**f as usize] > 0).map(|f| format!("{f:?} {}", w.registre.fins[*f as usize])).collect::<Vec<_>>().join(", "));
     for p in &w.peuples { eprintln!("  {} (style {}), né en {}, {} lieux", p.nom, p.style, chronique::grand::ames::an(p.ne), w.lieux.iter().filter(|l| l.vivant() && w.peuples[l.peuple as usize].nom == p.nom).count()); }
     let nes = w.registre.suivant() as u64;
     let o = w.registre.fermer().unwrap();

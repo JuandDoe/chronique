@@ -39,6 +39,8 @@ impl Cle {
 pub struct Des(u64);
 
 impl Des {
+    /// Des dés faits d'un nombre, quand une règle n'a personne à qui les donner.
+    pub fn semer(g: u64) -> Des { Des(brasser(g.wrapping_add(PHI))) }
     #[inline]
     pub fn brut(&mut self) -> u64 { self.0 = self.0.wrapping_add(PHI); brasser(self.0) }
     /// De 0 à k, sans atteindre k.

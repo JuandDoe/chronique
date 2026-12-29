@@ -43,18 +43,21 @@ fn loin(a: &[f32; 3], b: &[f32; 3]) -> f32 { ((a[0] - b[0]) * (a[0] - b[0]) + (a
 impl Terre {
     /// Tous les dix ans, on parle un peu autrement : chaque pays à sa façon, et chaque village un peu comme ses voisins.
     pub(super) fn parler(&mut self) {
-        let avant: Vec<[f32; 3]> = self.lieux.iter().map(|l| l.accent).collect();
+        // On parle surtout à ceux qui ont le même maître, et la cour lance des modes.
+        let avant: Vec<([f32; 3], u16)> = self.lieux.iter().map(|l| (l.accent, if l.fief == super::fiefs::PERSONNE { super::fiefs::PERSONNE } else { self.fiefs[l.fief as usize].tete })).collect();
         let (g, t, large) = (brasser(self.graine ^ nom("accents") ^ (self.date as u64) << 20), self.carte.l, 26.0);
-        ensemble(self.lieux.len() * 40, &mut self.lieux, |_, l| {
+        let cour = brasser(self.graine ^ nom("cour") ^ (self.date as u64 / 720) << 20);
+        ensemble(self.lieux.len() * 40, &mut self.lieux, |k, l| {
             if !l.vivant() { return; }
             let (x, y) = ((l.case as usize % t) as f32 / large, (l.case as usize / t) as f32 / large);
             let mut m = l.accent;
+            let maitre = avant[k].1;
             if !l.voisins.is_empty() {
-                let mut s = [0.0; 3];
-                for v in &l.voisins { for (q, a) in s.iter_mut().zip(avant[v.0 as usize]) { *q += a; } }
-                for (q, a) in m.iter_mut().zip(s) { *q = *q * 0.72 + a / l.voisins.len() as f32 * 0.28; }
+                let (mut s, mut n) = ([0.0; 3], 0.0);
+                for v in &l.voisins { let (a, m) = avant[v.0 as usize]; let p = if m == maitre { 1.0 } else { 0.22 }; n += p; for (q, a) in s.iter_mut().zip(a) { *q += a * p; } }
+                for (q, a) in m.iter_mut().zip(s) { *q = *q * 0.72 + a / n * 0.28; }
             }
-            for (k, q) in m.iter_mut().enumerate() { *q += 0.26 * bruit(g ^ k as u64, x, y); }
+            for (k, q) in m.iter_mut().enumerate() { *q += 0.24 * bruit(g ^ k as u64, x, y); if maitre != super::fiefs::PERSONNE { *q += 0.09 * bruit(cour ^ k as u64, maitre as f32 * 1.37 + 0.5, 0.31); } }
             l.accent = m;
         });
     }

@@ -61,6 +61,8 @@ pub struct Fief {
     pub las: i32,
     /// Trop jeune pour régner : jusqu'à quand quelqu'un d'autre décide.
     pub regence: Date,
+    /// La dernière année où l'on a levé le ban.
+    pub leve: i32,
 }
 
 /// Une maison : tous ceux qui descendent de la même souche et portent le même nom.
@@ -116,14 +118,30 @@ impl Terre {
     pub fn arbre(&self, f: Fid) -> Vec<Fid> { let mut v = vec![f]; let mut i = 0; while i < v.len() { v.extend(self.branches[v[i]].iter().map(|&x| x as Fid)); i += 1; } v }
     pub fn tete_de(&self, l: usize) -> Option<Fid> { let f = self.lieux[l].fief; (f != PERSONNE).then(|| self.fiefs[f as usize].tete as Fid) }
     pub fn peuple_de(&self, f: Fid) -> usize { self.lieux[self.fiefs[f].siege as usize].peuple as usize }
-    /// Le seigneur, là où il vit.
-    pub fn ame_de(&self, f: Fid) -> Option<Ame> { let x = &self.fiefs[f]; let l = &self.lieux[x.siege as usize]; l.trouver(x.seigneur).map(|k| l.ames[k]) }
+    /// Le seigneur, là où il se trouve : chez lui, à la guerre, ou en prison.
+    pub fn ame_de(&self, f: Fid) -> Option<Ame> {
+        let x = &self.fiefs[f];
+        let l = &self.lieux[x.siege as usize];
+        if x.seigneur == 0 { return None; }
+        l.trouver(x.seigneur).map(|k| l.ames[k]).or_else(|| self.armees.iter().find_map(|a| a.hommes.binary_search_by_key(&x.seigneur, |h| h.ame.id).ok().map(|k| a.hommes[k].ame))).or_else(|| self.prison.iter().find(|c| c.ame.id == x.seigneur).map(|c| c.ame))
+    }
+    /// Ceux d'une maison : ceux qui sont là, et ceux qui sont partis se battre.
+    fn les_siens(&self, siege: usize) -> Vec<Ame> {
+        let mut v: Vec<Ame> = self.lieux[siege].ames.iter().filter(|a| a.rang >= 1).copied().collect();
+        for a in &self.armees { v.extend(a.hommes.iter().filter(|h| h.lieu as usize == siege && h.ame.rang >= 1).map(|h| h.ame)); }
+        v.sort_unstable_by_key(|a| a.id);
+        v
+    }
 
     /// Quelqu'un entre dans l'histoire : on gardera de quoi parler de lui.
     pub fn retenir(&mut self, a: &Ame, evt: Eid) -> &mut Figure {
         self.figures.entry(a.id).or_insert_with(|| Figure { id: a.id, prenom: a.prenom, famille: a.famille, femme: a.femme(), ne: a.ne as Date, mort: None, fin: Fin::Vivant, maison: PERSONNE, mere: a.mere, pere: a.pere, fief: PERSONNE, titre: Titre::Chef, rang: 0, surnom: None, evt })
     }
-    fn marquer(&mut self, l: usize, p: Aid, etat: u8, rang: u8) { if let Some(k) = self.lieux[l].trouver(p) { let a = &mut self.lieux[l].ames[k]; a.etat |= etat; a.rang = a.rang.max(rang); a.metier = Metier::Noble; } }
+    fn marquer(&mut self, l: usize, p: Aid, etat: u8, rang: u8) {
+        let faire = |a: &mut Ame| { a.etat |= etat; a.rang = a.rang.max(rang); a.metier = Metier::Noble; };
+        if let Some(k) = self.lieux[l].trouver(p) { faire(&mut self.lieux[l].ames[k]); return; }
+        for a in &mut self.armees { if let Ok(k) = a.hommes.binary_search_by_key(&p, |h| h.ame.id) { faire(&mut a.hommes[k].ame); return; } }
+    }
 
     /// Met quelqu'un à la tête d'une terre.
     pub fn investir(&mut self, f: Fid, a: Ame, evt: Eid) {
@@ -147,7 +165,7 @@ impl Terre {
 
     pub fn fonder_un_fief(&mut self, siege: usize, a: Ame, maison: u16, suzerain: Option<Fid>, evt: Eid) -> Fid {
         let f = self.fiefs.len();
-        self.fiefs.push(Fief { siege: siege as u16, lieux: vec![siege as u16], seigneur: 0, maison, suzerain: PERSONNE, tete: f as u16, grain: 0, or: 0, loyal: 70, prestige: 0, impot: 10, fonde: self.date, mort: None, evt, depuis: self.date, titre: Titre::Chef, gens: self.lieux[siege].ames.len() as u32, propres: self.lieux[siege].ames.len() as u32, villages: 1, las: 0, regence: 0 });
+        self.fiefs.push(Fief { siege: siege as u16, lieux: vec![siege as u16], seigneur: 0, maison, suzerain: PERSONNE, tete: f as u16, grain: 0, or: 0, loyal: 70, prestige: 0, impot: 10, fonde: self.date, mort: None, evt, depuis: self.date, titre: Titre::Chef, gens: self.lieux[siege].ames.len() as u32, propres: self.lieux[siege].ames.len() as u32, villages: 1, las: 0, regence: 0, leve: i32::MIN });
         self.branches.push(vec![]);
         self.lieux[siege].fief = f as u16;
         if let Some(s) = suzerain { self.jurer(f, s); }
@@ -210,7 +228,7 @@ impl Terre {
     }
 
     /// Compte les gens de chaque terre, puis de chaque arbre. Un siège mort emporte son fief.
-    fn recenser(&mut self) {
+    pub(super) fn recenser(&mut self) {
         for f in 0..self.fiefs.len() {
             if !self.fiefs[f].vit() { continue; }
             let v = std::mem::take(&mut self.fiefs[f].lieux);
@@ -255,8 +273,9 @@ impl Terre {
         let Some(k) = self.lieux[de].trouver(p) else { return };
         let c = self.lieux[de].ames[k].conjoint;
         let part = |a: &Ame| a.id == p || c != 0 && a.id == c || avec && a.age(d) < 18 && a.conjoint == 0 && (a.pere == p || a.mere == p || c != 0 && (a.pere == c || a.mere == c));
-        let v: Vec<Ame> = self.lieux[de].ames.iter().filter(|a| part(a)).copied().collect();
-        self.lieux[de].ames.retain(|a| !part(a));
+        // Celle qui règne ne suit pas son mari : elle a une terre à garder.
+        let v: Vec<Ame> = self.lieux[de].ames.iter().filter(|a| part(a) && (a.id == p || self.regne(a.id).is_none())).copied().collect();
+        self.lieux[de].ames.retain(|a| !v.iter().any(|b| b.id == a.id));
         for a in v { self.lieux[vers].accueillir(a); }
         self.lieux[vers].ranger();
     }
@@ -297,8 +316,19 @@ impl Terre {
                 // L'or aussi se dépense : des pierres, des gardes, du vin.
                 let or = self.fiefs[x].or * 22 / 100;
                 self.payer(Bourse::Fief(x as u16), Bourse::Lieu(siege as u16), or);
+                self.batir_les_murs(x, siege);
             }
         }
+    }
+
+    /// On lève un mur autour de ce qu'on a peur de perdre.
+    fn batir_les_murs(&mut self, f: Fid, l: usize) {
+        let gens = self.lieux[l].ames.len() as i32;
+        let vise = (4 + self.fiefs[f].titre as i32 * 13 + (gens / 700).min(40)).min(96);
+        let murs = self.lieux[l].murs;
+        if murs >= vise || gens < 500 || self.fiefs[f].impot == 0 { return; }
+        self.lieux[l].murs += 1 + (vise - murs) / 14;
+        if murs < 40 && self.lieux[l].murs >= 40 { let p = self.fiefs[f].seigneur; let (e, m) = (self.fiefs[f].evt, self.lieux[l].murs); self.arrive(Evt::new(Genre::Rempart).a(l).qui(p).trone(f).n(m, gens).car(e)); }
     }
 
     /// Ce que chacun pense de son serment, cette année.
@@ -425,12 +455,17 @@ impl Terre {
         let coutume = self.peuples[self.peuple_de(f)].coutume;
         let enfant = |a: &Ame| mort.id != 0 && (a.pere == mort.id || a.mere == mort.id);
         let frere = |a: &Ame| mort.id != 0 && a.id != mort.id && (mort.pere != 0 && a.pere == mort.pere || mort.mere != 0 && a.mere == mort.mere);
-        let mut enfants: Vec<Ame> = self.lieux[siege].ames.iter().filter(|a| enfant(a)).copied().collect();
+        let siens = self.les_siens(siege);
+        let mut enfants: Vec<Ame> = siens.iter().filter(|a| enfant(a)).copied().collect();
         // D'usage, les fils passent d'abord. Pas partout.
         let egaux = self.peuples[self.peuple_de(f)].egaux;
         enfants.sort_by_key(|a| (!egaux && a.femme(), a.id));
-        let freres: Vec<Ame> = self.lieux[siege].ames.iter().filter(|a| frere(a) && a.age(d) >= 16).copied().collect();
+        let freres: Vec<Ame> = siens.iter().filter(|a| frere(a) && a.age(d) >= 16).copied().collect();
+        // Et derrière eux, les petits-enfants et les neveux.
+        let parent = |p: Aid| self.registre.proche(p).map_or((0, 0), |v| (v.mere, v.pere));
+        let neveux: Vec<Ame> = siens.iter().filter(|a| mort.id != 0 && !enfant(a) && !frere(a) && [a.mere, a.pere].iter().any(|&q| q != 0 && { let (m, p) = parent(q); m == mort.id || p == mort.id || p != 0 && p == mort.pere || m != 0 && m == mort.mere })).copied().collect();
         let mut choix: Vec<Ame> = match coutume { Coutume::Frere => freres.iter().chain(&enfants).copied().collect(), _ => enfants.iter().chain(&freres).copied().collect() };
+        choix.extend(neveux);
         if coutume == Coutume::Election { choix.sort_by_key(|a| std::cmp::Reverse((a.age(d) >= 18) as i32 * 100 + a.trait_(Trait::Parole) + a.trait_(Trait::Courage) / 2)); }
         choix.retain(|a| self.regne(a.id).is_none());
         let tete = self.fiefs[f].souverain();
@@ -457,7 +492,7 @@ impl Terre {
             self.fiefs[f].evt = e;
         }
         let e = self.fiefs[f].evt;
-        if tete && self.branches[f].len() >= 2 { self.eclater(f, e); }
+        if tete && self.branches[f].len() >= 2 && self.cle("éclater").pour(f as u64).pct(34 + self.fiefs[f].titre as i32 * 7) { self.eclater(f, e); }
         // Le plus fort de ceux qui restent là se sert.
         let Some(a) = self.lieux[siege].ames.iter().filter(|a| (20..58).contains(&a.age(d)) && a.metier != Metier::Captif).max_by_key(|a| ((a.metier == Metier::Soldat) as i32 * 30 + a.rang as i32 * 25 + a.trait_(Trait::Ambition) + a.trait_(Trait::Courage), a.id)).copied() else { self.dissoudre(f); return };
         let e = self.arrive(Evt::new(Genre::Usurpation).a(siege).qui(a.id).qui(mort.id).n(f as i32, 0).trone(f).car(e).pese(12 + self.fiefs[f].titre as i32 * 10));
@@ -604,15 +639,17 @@ impl Terre {
     pub fn unir(&mut self, l: usize, a: Aid, b: Aid) { if let (Some(i), Some(j)) = (self.lieux[l].trouver(a), self.lieux[l].trouver(b)) { let v = &mut self.lieux[l].ames; if v[i].conjoint == 0 && v[j].conjoint == 0 { (v[i].conjoint, v[j].conjoint) = (b, a); } } }
     /// Deux maisons unies par un mariage qui compte encore.
     pub fn allies(&self, f: Fid, g: Fid) -> bool { let (m, n) = (self.fiefs[f].maison, self.fiefs[g].maison); m == n || self.alliances.contains_key(&(m.min(n), m.max(n))) }
-    pub fn en_guerre(&self, _x: Fid, _y: Fid) -> bool { false }
-    pub fn pretendre(&mut self, _f: Fid, _a: Ame, _e: Eid) {}
 
     pub(super) fn lois_des_fiefs(&self, f: &mut Vec<String>) {
         for (k, x) in self.fiefs.iter().enumerate() {
+            if f.len() > 12 { return; }
             if !x.vit() { if !x.lieux.is_empty() || !self.branches[k].is_empty() || x.or != 0 { f.push(format!("le fief {k} n'existe plus, et tient encore quelque chose")); } continue; }
             for &l in &x.lieux { if self.lieux[l as usize].fief as usize != k { f.push(format!("{} est au fief {k}, et ne le sait pas", self.lieux[l as usize].nom)); } }
-            if x.seigneur != 0 && !self.registre.vit(x.seigneur) { f.push(format!("un mort tient le fief {k}")); }
-            if x.seigneur != 0 && self.ame_de(k).is_none() { f.push(format!("le maître du fief {k} n'est pas chez lui")); }
+            if x.seigneur != 0 && !self.registre.vit(x.seigneur) { f.push(format!("un mort tient le fief {k} : {:?} {:?}", self.registre.proche(x.seigneur), self.figures.get(&x.seigneur))); }
+            if x.seigneur != 0 && self.ame_de(k).is_none() {
+                let ou = (0..self.lieux.len()).find(|&l| self.lieux[l].ames.iter().any(|a| a.id == x.seigneur));
+                f.push(format!("le maître du fief {k}, {}, n'est pas chez lui {} mais {:?}, {:?}, dernier événement {:?}", x.seigneur, x.siege, ou, ou.map(|l| self.lieux[l].ames.iter().find(|a| a.id == x.seigneur).unwrap()), self.evts[x.evt as usize]));
+            }
             if x.suzerain != PERSONNE && !self.fiefs[x.suzerain as Fid].vit() { f.push(format!("le fief {k} a juré à une terre qui n'existe plus")); }
             let mut t = k; let mut pas = 0;
             while self.fiefs[t].suzerain != PERSONNE && pas < 40 { t = self.fiefs[t].suzerain as Fid; pas += 1; }

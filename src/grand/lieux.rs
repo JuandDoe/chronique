@@ -75,6 +75,8 @@ pub struct Lieu {
     pub murs: i32,
     /// Le dernier malheur venu du dehors.
     pub plaie: Eid,
+    /// Une armée est devant.
+    pub siege: bool,
 }
 
 /// Ce que tout le monde partage pendant une année.
@@ -102,6 +104,8 @@ pub struct Bilan {
     /// Ceux qui cherchent à se marier ailleurs, et ceux qui n'ont plus de place.
     pub noces: Vec<Ame>,
     pub partants: Vec<Ame>,
+    /// Des captifs qu'on ne garde plus.
+    pub libres: Vec<Ame>,
     /// Assez de monde et plus assez de terre : on fonderait bien un village.
     pub essaim: bool,
 }
@@ -169,7 +173,12 @@ impl Lieu {
             }
             if !a.femme() || a.conjoint == 0 || !(18..47).contains(&age) { continue; }
             if des.n(1_000_000) >= ventre(age) * feconde { continue; }
-            let pere = self.trouver(a.conjoint).map(|j| self.ames[j]).unwrap_or_default();
+            let pere = match self.trouver(a.conjoint) {
+                Some(j) => self.ames[j],
+                // Il est à la guerre. Neuf mois, on sait compter ; dix-huit mois aussi.
+                None if des.pct(4) => match (0..9).map(|_| self.ames[des.n(n as u32) as usize]).find(|q| !q.femme() && (18..56).contains(&q.age(d)) && q.id != a.pere && (a.mere == 0 || q.mere != a.mere)) { Some(q) => q, None => continue },
+                None => continue,
+            };
             let petit = naitre(&a, &pere, d, style, &c.modes[self.peuple as usize], &mut c.berceau.pour(a.id as u64));
             if des.n(100_000) < risque(0, dur) { b.berceaux.push(petit); } else { b.nes.push(petit); }
             self.ames[i].enfants = a.enfants.saturating_add(1);
@@ -181,10 +190,26 @@ impl Lieu {
         for (m, _) in &mut b.morts { if let Some(j) = self.trouver(m.id) { *m = self.ames[j]; } }
         if !partis.is_empty() { let mut k = 0; let mut i = 0; self.ames.retain(|_| { let sort = partis.get(k) == Some(&i); i += 1; if sort { k += 1; } !sort }); }
         self.apprendre(c);
+        self.affranchir(c, &mut b);
         self.marier(c, &mut b);
         self.manquer_de_place(c, &mut b);
         if self.ames.len() as u32 > self.faste.0 { self.faste = (self.ames.len() as u32, d); }
         b
+    }
+
+    /// Au bout de quelques années, on ne regarde plus les captifs. Les uns restent ; les autres rentrent, à pied.
+    fn affranchir(&mut self, c: &An, b: &mut Bilan) {
+        if !self.ames.iter().any(|a| a.metier == Metier::Captif) { return; }
+        let mut partis = vec![];
+        for k in 0..self.ames.len() {
+            let a = self.ames[k];
+            if a.metier != Metier::Captif || !c.depart.pour(a.id as u64 ^ 3 << 40).pct(9) { continue; }
+            self.ames[k].metier = Metier::Paysan;
+            if a.conjoint != 0 && self.trouver(a.conjoint).is_some() || a.age(c.date) < 15 { continue; }
+            partis.push(a.id);
+            b.libres.push(self.ames[k]);
+        }
+        if !partis.is_empty() { self.ames.retain(|a| partis.binary_search(&a.id).is_err()); }
     }
 
     /// À quatorze ans on prend un métier : souvent celui du père, quand il y a du travail. Là où la terre manque de place, on lâche la charrue.
@@ -287,5 +312,5 @@ pub fn naitre(mere: &Ame, pere: &Ame, d: Date, style: u8, modes: &[(u16, u16)], 
 }
 
 impl Default for Lieu {
-    fn default() -> Lieu { Lieu { nom: String::new(), pourquoi: Pourquoi::Terrain, case: 0, cases: vec![], terre: 0, fonde: 0, mere: NULLE_PART, mort: None, ames: vec![], grain: 0, assiette: 100, ravage: 0, peuple: 0, accent: [0.0; 3], voisins: vec![], plein: 0, evt: 0, famine: None, faste: (0, 0), brouille: true, fief: NULLE_PART, taux: 0, impot: 0, vente: 0, recu: 0, or: 0, biens: 0, port: false, murs: 0, plaie: RIEN } }
+    fn default() -> Lieu { Lieu { nom: String::new(), pourquoi: Pourquoi::Terrain, case: 0, cases: vec![], terre: 0, fonde: 0, mere: NULLE_PART, mort: None, ames: vec![], grain: 0, assiette: 100, ravage: 0, peuple: 0, accent: [0.0; 3], voisins: vec![], plein: 0, evt: 0, famine: None, faste: (0, 0), brouille: true, fief: NULLE_PART, taux: 0, impot: 0, vente: 0, recu: 0, or: 0, biens: 0, port: false, murs: 0, plaie: RIEN, siege: false } }
 }
