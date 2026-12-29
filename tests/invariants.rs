@@ -146,7 +146,7 @@ fn essai(nom: &str) -> PathBuf {
 #[test]
 fn vivre_par_a_coups_donne_le_meme_monde() {
     let d = essai("vivant");
-    let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
+    let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).unwrap();
     std::fs::write(d.join(".obsidian/graph.json"), "mes réglages").unwrap();
     std::fs::write(d.join("Mes notes.md"), "à moi").unwrap();
     let mut k = 0;
@@ -160,7 +160,7 @@ fn vivre_par_a_coups_donne_le_meme_monde() {
                 #[cfg(feature = "sqlite")]
                 v.base().unwrap();
                 drop(v);
-                v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
+                v = Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).unwrap();
             }
             let mut vu = disque(&d);
             assert_eq!(vu.remove("Mes notes.md").as_deref(), Some("à moi"));
@@ -195,7 +195,7 @@ fn les_noms_de_pages_ne_bougent_pas() {
 fn une_coupure_en_plein_pas_se_repare() {
     for part in [0, 1, 2] {
         let d = essai(&format!("coupure{part}"));
-        let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
+        let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).unwrap();
         v.avancer(1200).unwrap();
         drop(v);
         // On refait à la main ce que laisse une coupure : l'état vise plus loin, une partie des pages est écrite.
@@ -214,7 +214,7 @@ fn une_coupure_en_plein_pas_se_repare() {
             }
         }
         if part == 2 { if let Some(c) = avant.keys().find(|c| !apres.contains_key(*c)) { std::fs::remove_file(d.join(c)).unwrap(); } }
-        let v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
+        let v = Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).unwrap();
         assert_eq!(v.w.joues, 1320);
         assert!(disque(&d) == apres, "la coupure a laissé des traces (cas {part})");
         drop(v);
@@ -227,11 +227,11 @@ fn un_dossier_etranger_n_est_pas_touche() {
     let d = essai("etranger");
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join("journal.md"), "à moi").unwrap();
-    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).is_err());
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).is_err());
     assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
     std::fs::remove_file(d.join("journal.md")).unwrap();
-    let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), None).unwrap();
-    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).is_err(), "deux programmes sur le même dossier");
+    let mut v = Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).unwrap();
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).is_err(), "deux programmes sur le même dossier");
     // Une note du lecteur qui porte le nom d'une page à venir est gardée.
     std::fs::write(d.join("Accueil.md"), "à moi").unwrap();
     v.avancer(1).unwrap();
@@ -243,11 +243,11 @@ fn un_dossier_etranger_n_est_pas_touche() {
     let t = std::fs::read_to_string(&etat).unwrap();
     let (ici, serie) = (env!("CARGO_PKG_VERSION"), env!("CARGO_PKG_VERSION").rsplit_once('.').unwrap().0);
     std::fs::write(&etat, t.replace(&format!("version={ici}\n"), "version=0.1.0\n")).unwrap();
-    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).err().unwrap().contains("autre version"));
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).err().unwrap().contains("autre version"));
     std::fs::write(&etat, t.replace(&format!("version={ici}\n"), &format!("version={serie}.999\n"))).unwrap();
-    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).is_ok(), "un simple correctif ne doit pas perdre le monde");
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).is_ok(), "un simple correctif ne doit pas perdre le monde");
     std::fs::write(&etat, t.replace("empreinte=", "empreinte=1")).unwrap();
-    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), None).is_err(), "d'autres règles");
+    assert!(Vivant::ouvrir(&d, 10 + ailleurs(), Some(500)).is_err(), "d'autres règles");
     std::fs::remove_dir_all(&d).unwrap();
 }
 
@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8050264356020391037), (10, 500, 10787495419189887822), (7, 2000, 8623807927921593794)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8050264356020391037), (10, 500, 10787495419189887822), (7, 2000, 9003427869079692076)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }

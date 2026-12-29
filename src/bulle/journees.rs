@@ -68,6 +68,20 @@ impl Bulle {
         }
     }
 
+    /// Par beau temps, on boit devant la taverne, on répare devant l'atelier, on finit la soupe sur le pas de la porte. Il reste toujours quelqu'un à l'intérieur.
+    pub(super) fn sortir_sa_chaise(&self, p: Pid, jour: u64, m: i64, cible: Cible, fait: Fait) -> (Cible, Fait) {
+        let Cible::Batiment(b) = cible else { return (cible, fait) };
+        let porte = self.plan.batiments[b].porte;
+        // Les amis restent ensemble, dedans ou dehors.
+        if !self.fait_bon() || (self.meneur(p) as u64 * 13 + jour * 5).is_multiple_of(3) { return (cible, fait); }
+        match (self.plan.batiments[b].usage, fait) {
+            (Usage::Taverne, Fait::Boit) => (Cible::Autour(porte, 3), fait),
+            (Usage::Forge | Usage::Atelier, Fait::Travaille) => (Cible::Autour(porte, 2), fait),
+            (Usage::Logis, Fait::Mange) if (1080..1230).contains(&m) => (Cible::Seuil(b), Fait::Flane),
+            _ => (cible, fait),
+        }
+    }
+
     /// Le temps qu'on a pour soi se passe près de quelqu'un.
     pub(super) fn plutot_avec(&self, p: Pid, (cible, fait): (Cible, Fait)) -> (Cible, Fait) {
         match self.compagnie(p) { Some(q) if cible == Cible::Place && fait == Fait::Flane && p > q => (Cible::Avec(q), fait), _ => (cible, fait) }

@@ -133,14 +133,14 @@ fn l_hiver_mord() {
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let (mut n, mut ciels, mut or) = ([0u32; 5], std::collections::BTreeSet::new(), false);
-        // Un sur deux part couvert ; l'autre doit trouver son manteau.
-        if couvert && g % 2 == 0 { let moi = b.moi; b.w.personnes[moi].manteau = true; }
         for t in 0..JOUR * 18 {
             let moi = b.moi;
             ciels.insert(b.ciel().nom());
             if !b.w.vivant(moi) { b.ordonner(Ordre::Renaitre); or = false; }
             else if t % 100 == 0 && !captif(&mut b) && !b.a_terre(moi) && !b.corps_de(moi).unwrap_or_else(|| panic!("graine {g} tic {} {:?}", b.tic, b.journal.iter().rev().take(6).collect::<Vec<_>>())).en_combat() {
                 b.w.personnes[moi].traits.armes = 90;
+                // Un sur deux part couvert, à chaque vie ; l'autre doit trouver son manteau.
+                if !or && couvert && g % 2 == 0 { b.w.personnes[moi].manteau = true; }
                 if !or { or = true; if b.w.lieux[b.lieu].or() > 20 { let l = b.lieu; b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), 14); } }
                 let manteau = b.w.personnes[moi].manteau;
                 if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
@@ -158,12 +158,15 @@ fn l_hiver_mord() {
         let w = &b.w;
         assert_eq!(w.or_total(), w.or_initial + w.or_frappe, "graine {g} : l'or");
         for e in &w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }
-        (couvert, n, ciels)
+        (couvert, g % 2 == 0, n, ciels)
     });
+    // Le froid des mêmes mondes, sans rien puis couvert dès le départ.
+    let transis = |couvert: bool| fils.iter().filter(|x| x.0 == couvert && x.1).map(|x| x.2[0]).sum::<u32>();
+    let (nu, vetu) = (transis(false), transis(true));
     let (mut s, mut ciels) = ([[0u32; 5]; 2], std::collections::BTreeSet::new());
-    for (c, n, k) in fils { for i in 0..5 { s[c as usize][i] += n[i]; } ciels.extend(k); }
-    eprintln!("transi, écroulé, mort de froid, manteaux : sans {:?}, avec {:?} ; ciels : {ciels:?}", s[0], s[1]);
-    assert!(s[0][0] > 5 && s[0][1] > 0 && s[0][2] > 0 && s[1][3] > 0 && s[1][0] < s[0][0] && ciels.len() == 5);
+    for (c, _, n, k) in fils { for i in 0..5 { s[c as usize][i] += n[i]; } ciels.extend(k); }
+    eprintln!("{nu} contre {vetu} ; transi, écroulé, mort de froid, manteaux : sans {:?}, avec {:?} ; ciels : {ciels:?}", s[0], s[1]);
+    assert!(s[0][0] > 5 && s[0][1] > 0 && s[0][2] > 0 && s[1][3] > 0 && vetu < nu && ciels.len() == 5);
 }
 
 /// Une ruine se trouve à l'écart, se lit, se pille une fois, et ce qu'on y prend garde son nom.

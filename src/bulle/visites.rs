@@ -229,7 +229,8 @@ impl Bulle {
 
     /// À qui prendre ? Au joueur une fois sur deux, sinon au plus riche de ceux qui sont dehors.
     fn proie(&mut self, deja: &[Pid]) -> Option<Pid> {
-        if !deja.contains(&self.moi) && self.w.personnes[self.moi].or() > 0 && self.alea.pct(50) { return Some(self.moi); }
+        // On n'est qu'un passant : il y a d'autres bourses dehors.
+        if !deja.contains(&self.moi) && self.w.personnes[self.moi].or() > 0 && self.alea.pct(28) { return Some(self.moi); }
         let w = &self.w;
         self.corps.iter().filter(|c| c.dedans.is_none() && c.sante.sonne == 0 && w.adulte(c.qui) && self.habite_ici(c.qui) && !self.guide(c.qui) && !deja.contains(&c.qui) && w.personnes[c.qui].or() > 0)
             .map(|c| c.qui).max_by_key(|&p| (w.personnes[p].or(), p))
