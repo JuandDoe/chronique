@@ -6,7 +6,7 @@ const TOUCHES: &str = "POUR COMMENCER
 
 Clic droit : aller, parler, entrer, ouvrir un coffre. Un bout de route mène ailleurs ; le reste du bord aussi, mais sans route.
 Clic gauche : regarder quelqu'un.   F1 : ce que tu peux faire, là, avec lui ou sans lui. Chaque ligne dit sa touche.
-1 à 9, ou un clic : répondre, quand on te propose un choix.   P : payer ce qu'on exige de toi.
+1 à 9, ou un clic : répondre, quand on te propose un choix.   P : payer ce qu'on exige de toi, ou te rendre.
 
 F : attaquer, ou marcher sur la bête la plus proche ; morte, on la dépèce.   X : s'arrêter.
 En plein combat, un clic droit tout près change de place sans rompre.

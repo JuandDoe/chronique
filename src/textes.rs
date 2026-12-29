@@ -859,6 +859,12 @@ pub fn tournures(cle: &str) -> &'static [&'static str] {
             "Les anciens s'en mêlent. <b> devra <n> pièces d'or à <a> pour <m>, et l'on n'en parlera plus. En public, du moins.",
             "<a> et <b> marchandent toute une journée le prix d'une chose qui n'en a pas : <m>. Ils s'arrêtent à <n> pièces d'or.",
         ],
+        "sang_du" => &[
+            "<a> réclame réparation pour <m>. <b> retourne ses poches devant tout le monde : il y manque <du> pièces. On les écrit.",
+            "Pour <m>, <b> doit maintenant <du> pièces à <a>. C'est moins cher qu'un bras, dit quelqu'un.",
+            "<b> n'a pas de quoi payer <m>. <A> crache par terre, compte sur ses doigts, et accorde un an pour <du> pièces.",
+            "On a tiré <b> de son lit pour <m>. On en est resté à une promesse : <du> pièces à <a>, avant l'an prochain.",
+        ],
         "insulte" => &[
             "<a> ne frappe pas. <Il> attend que la salle se taise, et rappelle à <b> <m>.",
             "<a> refuse de s'asseoir à la même table que <b>. Tout le monde en connaît la raison : <m>.",

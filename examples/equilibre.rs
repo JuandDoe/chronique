@@ -29,14 +29,14 @@ struct Bornes { morts: (usize, usize), a_terre: (usize, usize), premier_jour: us
 fn bornes(v: Vie) -> Bornes {
     match v {
         Vie::Paysan => Bornes { morts: (0, 10), a_terre: (0, 15), premier_jour: 5, affames: 5, paliers: None },
-        Vie::Curieux => Bornes { morts: (20, 55), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
+        Vie::Curieux => Bornes { morts: (8, 35), a_terre: (60, 100), premier_jour: 25, affames: 10, paliers: None },
         // Dans un village où il y a du monde dehors, celui qui frappe trouve à qui parler.
         Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 95), premier_jour: 15, affames: 15, paliers: None },
         Vie::Marcheur => Bornes { morts: (1, 30), a_terre: (25, 85), premier_jour: 30, affames: 10, paliers: None },
         Vie::Voleur => Bornes { morts: (20, 65), a_terre: (75, 100), premier_jour: 92, affames: 10, paliers: None },
         Vie::Meneur => Bornes { morts: (0, 20), a_terre: (50, 95), premier_jour: 20, affames: 20, paliers: None },
         // Il a de quoi tout s'offrir, et s'offre tout : lui dit si un choix est mauvais, ou seulement trop cher pour les autres.
-        Vie::Riche => Bornes { morts: (15, 55), a_terre: (75, 100), premier_jour: 25, affames: 10, paliers: None },
+        Vie::Riche => Bornes { morts: (5, 35), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
         // Qui travaille, mange et dort doit pouvoir s'acheter un couteau vers le cinquième jour, et viser une épée avant le vingtième.
         // Une partie sur deux tombe dans une époque, et toutes ne sont pas douces : la faim et la neige le couchent plus souvent.
         Vie::Chasseur => Bornes { morts: (0, 30), a_terre: (25, 90), premier_jour: 20, affames: 10, paliers: None },
@@ -533,6 +533,9 @@ fn main() {
     for (quoi, n, bas) in [("bâtisseurs qui ont encore leur hameau", part(Vie::Batisseur, &|b| b.hameau.is_some()), 60), ("capitaines qui ont livré bataille", part(Vie::Capitaine, &|b| b.batailles > 0), 30), ("seigneurs qui tiennent un village", part(Vie::Seigneur, &|b| b.fief), 15)] {
         if n < bas { ecarts.push(format!("{quoi} : {n} %, attendu au moins {bas} %")); }
     }
+    // Essayer de tout doit coûter quelque chose, pas les quatre membres.
+    let mutiles = part(Vie::Curieux, &|b| !b.entier);
+    if mutiles > 65 { ecarts.push(format!("curieux à qui il manque un membre : {mutiles} %, attendu au plus 65 %")); }
     let mut offres = BTreeMap::<&str, (u32, u32)>::new();
     for (_, b) in &bilans { for (k, n) in &b.vues { offres.entry(k).or_default().0 += n; } for (k, n) in &b.prises { offres.entry(k).or_default().1 += n; } }
     let mut abordables = BTreeMap::<&str, u32>::new();

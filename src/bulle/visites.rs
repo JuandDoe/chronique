@@ -12,7 +12,9 @@ enum Etat { Vient, Attend(u64), SeBat }
 pub(super) struct Groupe { gens: Vec<Pid>, affaire: Affaire, cible: Pid, evt: Eid, somme: i64, etat: Etat, fin: u64, aide: bool }
 
 /// Ce qu'on exige du joueur, tant qu'il peut encore répondre.
-pub struct Exigence { pub qui: Pid, pub mots: String, pub somme: i64, pub secondes: u64 }
+pub struct Exigence { pub qui: Pid, pub mots: String, pub somme: i64, pub secondes: u64,
+    /// Ce que céder veut dire, selon ce qu'on a en poche.
+    pub cede: String }
 
 impl Bulle {
     pub fn exigence(&self) -> Option<Exigence> {
@@ -36,7 +38,14 @@ impl Bulle {
             Affaire::Justice => "« Tu as du sang sur les mains. L'amende, ou les coups. »".into(),
             _ => match w.pire_contre(g.gens[0], self.moi) { Some(s) => format!("« Tu te souviens ? {}. Moi, je n'ai jamais oublié. »", majuscule(&Plume::new(w).texte(&s.motif, false))), None => "« Toi et moi, on a un compte à régler. »".into() },
         };
-        Some(Exigence { qui: g.gens[0], mots, somme: g.somme, secondes: t.saturating_sub(self.tic) / TICS_PAR_SECONDE })
+        let court = w.personnes[self.moi].or() < g.somme;
+        let cede = match (g.affaire, g.somme) {
+            (Affaire::Justice | Affaire::Prime, _) if court => "tendre les poignets".into(),
+            (Affaire::Venger, _) if court => "donner ce que tu as, et devoir le reste".into(),
+            (_, 0) => "céder".into(),
+            (_, n) => format!("donner {}", pieces(n)),
+        };
+        Some(Exigence { qui: g.gens[0], mots, cede, somme: g.somme, secondes: t.saturating_sub(self.tic) / TICS_PAR_SECONDE })
     }
     pub(super) fn en_visite(&self, p: Pid) -> bool { self.sollicite(p) || self.groupe.as_ref().is_some_and(|g| g.gens.contains(&p)) }
     /// Vient-il avec de mauvaises intentions ?
@@ -393,7 +402,20 @@ impl Bulle {
     pub(super) fn payer(&mut self) {
         let Some(g) = self.groupe.clone().filter(|g| g.cible == self.moi && matches!(g.etat, Etat::Attend(_))) else { return };
         let (a, moi) = (g.gens[0], self.moi);
-        if self.w.personnes[moi].or() < g.somme { return self.noter(format!("Il te faudrait {} pièces d'or.", g.somme)); }
+        if self.w.personnes[moi].or() < g.somme {
+            match g.affaire {
+                Affaire::Justice | Affaire::Prime => return self.tendre_les_poignets(g),
+                Affaire::Venger => {
+                    let (n, motif) = (self.w.personnes[moi].or(), self.w.pire_contre(a, moi).map_or("une vieille affaire".into(), |s| s.motif));
+                    self.querelles.retain(|q| q.evt != g.evt);
+                    self.w.devoir_le_sang(a, moi, n, g.somme - n, motif, &[g.evt]);
+                    self.noter(format!("Tu retournes tes poches. {} compte, et retient le reste : {}, dans l'année.", self.w.nom(a), pieces(g.somme - n)));
+                    self.groupe = self.clore(g);
+                    return;
+                }
+                _ => return self.noter(format!("Il te faudrait {} pièces d'or.", g.somme)),
+            }
+        }
         if g.affaire == Affaire::Reclamer {
             self.querelles.retain(|q| q.evt != g.evt);
             if let Some(r) = self.w.relique_de(moi, Chose::Lame) { self.rendre(a, r); }
@@ -434,6 +456,16 @@ impl Bulle {
         self.groupe = self.clore(g);
     }
 
+    /// Pas de quoi payer, et pas envie de saigner : on suit. Le cachot est le même, avec ses deux bras.
+    fn tendre_les_poignets(&mut self, g: Groupe) {
+        let a = g.gens[0];
+        self.querelles.retain(|q| q.evt != g.evt);
+        self.noter("Tu poses ce que tu as dans les mains, et tu tends les poignets.".into());
+        if g.affaire == Affaire::Prime { self.w.livrer(a, self.moi, self.lieu, Some(g.evt)); }
+        self.groupe = None;
+        self.se_rendre(a, g.gens, g.affaire, g.evt);
+    }
+
     // ---------- Le temps ----------
 
     /// Une année de petits travaux. Elle s'arrête si quelqu'un vient nous trouver.
@@ -472,5 +504,62 @@ impl Bulle {
         let duree = match mois { 12 => "Une année passe".into(), 1 => "Un mois passe".into(), n => format!("{n} mois passent") };
         self.noter(match or { 0 => format!("{duree}. Personne ici n'avait de quoi te payer."), n => format!("{duree}. Tu loues tes bras et mets {n} pièce{} de côté.", if n > 1 { "s" } else { "" }) });
         if !self.w.visites.is_empty() { self.noter("On raconte que quelqu'un te cherche.".into()); }
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+    use crate::modele::Moignon;
+
+    /// Un village calme, trois pièces en poche, et quelqu'un devant nous qui en veut trente.
+    fn face_a(affaire: Affaire) -> (Bulle, Pid) {
+        let mut w = crate::sim::creer(Config { graine: 6, annees: 60, population: 500 });
+        w.avancer(24);
+        let l = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap();
+        let mut b = Bulle::new(w, l);
+        while b.heure().0 != 10 { b.tic(); }
+        let moi = b.moi;
+        let a = b.corps.iter().map(|c| c.qui).find(|&p| p != moi && b.w.adulte(p) && b.w.personnes[p].maison.is_none()).unwrap();
+        let n = b.w.personnes[moi].or();
+        b.w.payer(Bourse::Personne(moi), Bourse::Lieu(l), (n - 3).max(0));
+        b.w.payer(Bourse::Lieu(l), Bourse::Personne(moi), 3 - n);
+        let evt = b.w.evts.len() - 1;
+        b.w.retenir(a, moi, -70, evt, "un frère à terre".into());
+        b.groupe = Some(Groupe { gens: vec![a], affaire, cible: moi, evt, somme: 30, etat: Etat::Attend(b.tic + REPONSE), fin: b.tic + REPONSE, aide: false });
+        (b, a)
+    }
+
+    #[test]
+    fn qui_n_a_rien_peut_se_rendre() {
+        let (mut b, _) = face_a(Affaire::Justice);
+        assert_eq!(b.exigence().unwrap().cede, "tendre les poignets");
+        b.ordonner(Ordre::Payer);
+        assert!(b.captif.is_some() && b.groupe.is_none() && b.w.vivant(b.moi));
+        assert!(b.w.personnes[b.moi].membres.iter().all(|&m| m == Moignon::Entier));
+        assert!(b.w.lois(0).is_empty(), "{:?}", b.w.lois(0));
+    }
+
+    #[test]
+    fn qui_n_a_rien_peut_devoir() {
+        let (mut b, a) = face_a(Affaire::Venger);
+        let (moi, avant) = (b.moi, b.w.opinion(a, b.moi));
+        let or = b.w.personnes[moi].or();
+        b.ordonner(Ordre::Payer);
+        let d = b.w.dettes_de(moi).first().map(|d| (d.a.qui, d.du));
+        assert_eq!(d, Some((a, 30 - or)));
+        assert!(b.w.personnes[moi].or() == 0 && b.w.opinion(a, moi) > avant && b.captif.is_none() && b.exigence().is_none());
+        assert!(b.w.lois(0).is_empty(), "{:?}", b.w.lois(0));
+    }
+
+    /// Perdre un bras met à terre : on n'en perd pas deux dans la même bagarre.
+    #[test]
+    fn un_membre_perdu_arrete_le_combat() {
+        let (mut b, a) = face_a(Affaire::Venger);
+        let (i, j) = (b.indice(a).unwrap(), b.indice(b.moi).unwrap());
+        b.blesser(i, j, combat::Membre::BrasG, 200, true, false);
+        assert!(!b.a_terre(b.moi));
+        b.blesser(i, j, combat::Membre::BrasG, 30, true, false);
+        assert!(b.a_terre(b.moi) && b.corps[j].sante.perdu(combat::Membre::BrasG));
     }
 }

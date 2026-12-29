@@ -132,6 +132,17 @@ impl Monde {
         self.projets.retain(|k| !(k.qui == a && k.cible == Some(b)));
     }
 
+    /// b n'a pas de quoi payer : `n` pièces tout de suite, et le reste devient une dette comme une autre.
+    pub(crate) fn devoir_le_sang(&mut self, a: Pid, b: Pid, n: i64, du: i64, motif: String, causes: &[Eid]) {
+        let l = self.personnes[b].lieu;
+        let n = self.payer(Bourse::Personne(b), Bourse::Personne(a), n);
+        let t = self.dire("sang_du", Scene { a: Some(a), b: Some(b), l: Some(l), mots: &[("m", motif), ("du", du.to_string())] });
+        let evt = self.evt(Genre::Dette, l, 16 + self.rang(a).max(self.rang(b)) * 4, format!("{} doit le prix du sang à {}", tp(b), tp(a)), t, &[(Role::Acteur, b), (Role::Acteur, a)], causes);
+        for s in self.personnes[a].souvenirs.iter_mut().filter(|s| s.cible == b && s.poids < 0) { s.poids /= if n > 0 { 4 } else { 3 }; }
+        self.projets.retain(|k| !(k.qui == a && k.cible == Some(b)));
+        self.dettes.push(Dette { de: Compte::de(b), a: Compte::de(a), du, quand: self.date + 12, gage: Gage::Parole, relances: 0, labeur: false, evt });
+    }
+
     /// a a défendu b contre ceux de l'événement e.
     pub(crate) fn defendre(&mut self, a: Pid, b: Pid, e: Eid) {
         self.completer_rixe(e, "defendre", a, b);
