@@ -54,7 +54,7 @@ const LIEUX_FIN: [&[&str]; STYLES] = [
 
 const SURNOMS: [&str; 32] = ["Le Roux", "Le Grand", "Le Borgne", "Le Noir", "Le Sourd", "Le Fort", "Le Maigre", "Le Vieux", "Le Tort", "Le Bègue", "Le Blond", "Le Long", "Le Doux", "Le Gaucher", "Le Muet", "Le Hardi", "Courtecuisse", "Boileau", "Malherbe", "Tournemine", "Passavant", "Mangepain", "Poildevache", "Heurtevent", "Trousselot", "Bonnefoy", "Painsec", "Coupechêne", "Brisepot", "Vaudecœur", "Tirelire", "Pendloup"];
 const RACINES: [&[&str]; STYLES] = [
-    &["Bois", "Champ", "Clos", "Fon", "Gar", "Haut", "Lam", "Mar", "Mont", "Pel", "Ren", "Rou", "Val", "Vill", "Ber", "Cha", "Del", "Far", "Gau", "Hur", "Jou", "Lor", "Mau", "Nor", "Per", "Pré", "Rab", "Sau", "Tau", "Ver"],
+    &["Bois", "Champ", "Clos", "Fon", "Gar", "Haut", "Lam", "Mar", "Mont", "Pel", "Ren", "Rouss", "Val", "Vill", "Ber", "Chaill", "Del", "Far", "Gaud", "Hur", "Jouv", "Lor", "Maur", "Nor", "Per", "Prév", "Rab", "Sauv", "Taur", "Ver"],
     &["Orm"],
     &["Argyr", "Mélis", "Kantakouz", "Phok", "Doukh", "Skler", "Komn", "Laskar", "Palé", "Vran", "Bryenn", "Gavr", "Kourk", "Dalass", "Mousel", "Tornik", "Xiph", "Kéroul", "Bourtz", "Rhang"],
     &["Kerm", "Le G", "Tré", "Goas", "Kerg", "Penn", "Quér", "Rosm", "Lan", "Coat", "Le B", "Kerv", "Trég", "Mor", "Ploe", "Guiv", "Kerd", "Loz", "Mér", "Nev"],

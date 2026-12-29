@@ -483,6 +483,13 @@ impl Terre {
             self.fiefs[f].prestige = (self.fiefs[f].prestige + 15).min(100);
             if let Some(x) = self.figures.get_mut(&p) { x.titre = t; }
         }
+        // Personne ne reste roi sous un comte : la terre garde le titre de celle qui la tient. Une ville libre fait des ducs, pas des rois.
+        for f in 0..self.fiefs.len() {
+            let s = self.fiefs[f].suzerain;
+            if !self.fiefs[f].vit() || s == PERSONNE { continue; }
+            let haut = if self.fiefs[s as Fid].commune { Titre::Duc } else { self.fiefs[s as Fid].titre };
+            if self.fiefs[f].titre > haut { self.fiefs[f].titre = haut; }
+        }
     }
 
     // ---------- Hériter ----------

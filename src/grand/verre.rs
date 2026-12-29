@@ -93,6 +93,8 @@ impl Terre {
         let sort = self.evts.iter().enumerate().rev().take_while(|(_, x)| x.date > debut).filter(|(_, x)| x.genre == Genre::DernierSort || x.genre == Genre::Sortilege && x.n[0] >= 240).max_by_key(|(e, x)| (x.genre == Genre::DernierSort, x.n[0], *e)).map(|(e, x)| (e as Eid, x.lieu as usize, x.qui[0], x.genre));
         let Some((cause, l, qui, genre)) = sort else { return };
         if genre == Genre::Sortilege && !d.pct(9) { return; }
+        // Un sort laisse sa trace un an : effacé un mois, il reviendrait le suivant.
+        if self.interdits.iter().any(|i| i.genre == Genre::Verre && i.lieu as usize == l && (0..24).contains(&(self.date - i.date))) { return; }
         let case = self.lieux[l].case;
         let e = self.arrive(Evt::new(Genre::Verre).a(l).qui(qui).car(cause));
         let sans_fin = d.pct(7);

@@ -151,6 +151,7 @@ impl Terre {
             Quoi::Volcan(v) => {
                 let q = &self.carte.relief.volcans[v as usize];
                 let case = (q.y as usize / PAS).min(self.carte.h - 1) * self.carte.l + (q.x as usize / PAS).min(self.carte.l - 1);
+                if self.interdit(Genre::Eruption, l, 0) { return; }
                 let e = self.arrive(Evt::new(Genre::Eruption).a(l).n(0, m.force).car(m.signe));
                 let rayon = 8 + m.force * 2 / 5;
                 let mut morts = 0;
@@ -169,6 +170,7 @@ impl Terre {
             }
             Quoi::Faille(f) => {
                 let pts = self.carte.relief.failles[f as usize].points.clone();
+                if self.interdit(Genre::Tremblement, l, 0) { return; }
                 let e = self.arrive(Evt::new(Genre::Tremblement).a(l).n(0, m.force).car(m.signe));
                 let (mut morts, mut touches) = (0, 0);
                 let portee = 20 + m.force * 9 / 10;
@@ -199,6 +201,7 @@ impl Terre {
             Quoi::Digue => {
                 let digue = self.lieux[l].digue;
                 let macon = if digue == RIEN { 0 } else { self.evts[digue as usize].qui[0] };
+                if self.interdit(Genre::DigueRompue, l, macon) { return; }
                 let e = self.arrive(Evt::new(Genre::DigueRompue).a(l).qui(macon).n(0, 0).car(m.signe).car(Some(digue).filter(|&x| x != RIEN)));
                 let part = d.entre(90, 480);
                 let mut morts = self.emporter(l, moins(part), Fin::Eau, e, &mut d);
@@ -234,6 +237,7 @@ impl Terre {
     /// La mer s'en va d'abord. On envoie les enfants ramasser les poissons.
     fn vague(&mut self, case: usize, force: i32, cause: Eid, d: &mut Des) {
         let Some(l) = self.autour_de(case, 340).into_iter().filter(|&(_, l)| self.lieux[l].port && self.carte.cases[self.lieux[l].case as usize].z < 40).map(|x| x.1).max_by_key(|&l| (self.lieux[l].ames.len(), Reverse(l))) else { return };
+        if self.interdit(Genre::Vague, l, 0) { return; }
         let e = self.arrive(Evt::new(Genre::Vague).a(l).n(0, 0).car(cause));
         let (mut morts, mut ports) = (0, 0);
         for (km, k) in self.autour_de(case, 340) {
@@ -265,6 +269,7 @@ impl Terre {
         // Il fallait quelqu'un. On a pris celui dont le four était chaud.
         let v: Vec<Ame> = self.lieux[l].ames.iter().filter(|a| a.metier == Metier::Artisan && a.age(date) > 18 && a.rang < 2).step_by(7).copied().collect();
         let boulanger = if v.is_empty() { None } else { Some(*d.choix(&v)) };
+        if self.interdit(Genre::Incendie, l, boulanger.map_or(0, |b| b.id)) { return; }
         let e = self.arrive(Evt::new(Genre::Incendie).a(l).qui(boulanger.map_or(0, |b| b.id)).n(0, part).car(cause));
         let morts = self.emporter(l, part * d.entre(3, 13) / 10, Fin::Feu, e, d);
         self.peser_le_malheur(e, morts, part);

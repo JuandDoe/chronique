@@ -81,9 +81,10 @@ impl Terre {
             if sang < 86 { self.attiser(a, b, 2, RIEN); continue; }
             let affaire = d.n(AFFAIRES.len() as u32) as i32;
             *self.affaires.entry((a.min(b) as u16, a.max(b) as u16)).or_default() += 1;
-            if self.interdit(Genre::Querelle, k, p.id) { continue; }
             let avant = self.tension(a, b).evt;
             let (tue, tueur, ici, la) = if d.pct(50) { (p, q, k, j) } else { (q, p, j, k) };
+            // « Et si » : on efface ce que l'événement dit, donc celui qui meurt et là où il meurt.
+            if self.interdit(Genre::Querelle, ici, tue.id) { continue; }
             let e = self.arrive(Evt::new(Genre::Querelle).a(ici).vers(la).qui(tue.id).qui(tueur.id).n(affaire, 1).trone(a).trone(b).car(Some(avant).filter(|&c| charge > 60 && c != RIEN && date - self.evts[c as usize].date < 36)));
             self.retirer_les_morts(ici, &[tue.id], Fin::Meurtre, Some(e));
             self.attiser(a, b, 24, e);

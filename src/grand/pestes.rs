@@ -40,6 +40,7 @@ impl Terre {
         let cause = if navire == 0 { Some(self.lieux[l].plaie).filter(|&e| e != super::evts::RIEN) } else { None };
         let date = self.date;
         let temoin = self.lieux[l].ames.iter().filter(|a| a.age(date) > 15).nth(d.n(400) as usize).map_or(0, |a| a.id);
+        if self.interdit(Genre::Peste, l, temoin) { return; }
         let e = self.arrive(Evt::new(Genre::Peste).a(l).qui(temoin).n(0, navire).car(cause));
         self.malheurs.derniere_peste = date;
         self.malheurs.epidemies.push(Epidemie { evt: e, mortelle: d.entre(330, 690) as u32, foyers: BTreeMap::from([(l as u16, (0, d.entre(4, 7) as u8))]), vus: BTreeSet::from([l as u16]), morts: 0 });
@@ -152,6 +153,7 @@ impl Terre {
             if !dur || !d.sur(1, 450) { continue; }
             let date = self.date;
             let Some(q) = self.lieux[l].ames.iter().filter(|a| a.femme() && (17..50).contains(&a.age(date)) && a.rang < 2).nth(d.n((n / 5) as u32) as usize).map(|a| a.id) else { continue };
+            if self.interdit(Genre::Danse, l, q) { continue; }
             let danseurs = d.entre(30, 420).min(n as i32 / 9);
             // Le médecin a dit que cela passerait en dansant. On a payé des musiciens.
             let musique = d.pct(66);

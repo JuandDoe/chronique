@@ -52,8 +52,8 @@ pub fn ordinal(n: i32) -> String {
     if (0..=20).contains(&n) { N[n as usize].into() } else { format!("{}e", milliers(n as i64)) }
 }
 fn pluriel(n: i32) -> &'static str { if n > 1 { "s" } else { "" } }
-fn minuscule(s: &str) -> String { let mut c = s.chars(); match c.next() { Some('⟦') | None => s.into(), Some(x) => x.to_lowercase().collect::<String>() + c.as_str() } }
-fn majuscule(s: &str) -> String { let mut c = s.chars(); match c.next() { Some('⟦') => { let Some(i) = s.find('|') else { return s.into() }; format!("{}{}", &s[..=i], majuscule(&s[i + 1..])) } Some(x) => x.to_uppercase().collect::<String>() + c.as_str(), None => String::new() } }
+pub fn minuscule(s: &str) -> String { let mut c = s.chars(); match c.next() { Some('⟦') | None => s.into(), Some(x) => x.to_lowercase().collect::<String>() + c.as_str() } }
+pub fn majuscule(s: &str) -> String { let mut c = s.chars(); match c.next() { Some('⟦') => { let Some(i) = s.find('|') else { return s.into() }; format!("{}{}", &s[..=i], majuscule(&s[i + 1..])) } Some(x) => x.to_uppercase().collect::<String>() + c.as_str(), None => String::new() } }
 
 impl Terre {
     // ---------- Nommer ----------
@@ -169,7 +169,7 @@ impl Terre {
             Genre::Deportation => format!("On emmène {} habitants {dl}, attachés deux par deux, jusqu'{}. Leurs petits-enfants en auront l'accent.", m(a), self.a_l(x.autre)),
             Genre::Deuil => format!("{l} : {} partis, {} revenu{}.{}", m(a), m(b), pluriel(b), if self.memoire.pierres.iter().any(|p| p.deuil == e) { " On fait graver les noms." } else { "" }),
             Genre::Lettre => format!("La lettre arrive {al} avec {} mois de retard. {} mettait encore deux assiettes. {} était mort depuis tout ce temps.", lettres(a), self.jp(p), self.jp(q)),
-            Genre::Revenant => format!("{} pousse la porte, {al}, {} ans après. {} s'est remariée. Il reste un moment dans la cour.", self.jp(p), lettres(a), self.jp(q)),
+            Genre::Revenant => format!("{} pousse la porte, {al}, {} après. {} s'est remariée. Il reste un moment dans la cour.", self.jp(p), match a { 0 => "quelques mois".into(), 1 => "un an".into(), n => format!("{} ans", lettres(n)) }, self.jp(q)),
             Genre::Paix => { let (f, g) = (jf(x.trones[0]), jf(x.trones[1])); let morts = if b > 0 { format!(" {} morts.", m(b)) } else { String::new() }; match a { -1 => format!("{} et {g} signent {al}. Personne n'a rien gagné.{morts}", majuscule(&f)), _ => format!("{} dicte, {g} signe, {al}.{morts}", majuscule(&f)) } }
             Genre::Execution => format!("On coupe la tête {} {al}. {} n'a pas voulu regarder, ou bien a dit qu'il ne regardait pas.", de(&self.jp(p)), self.jp(q)),
             Genre::Rancon if a == 0 || b == 0 => format!("On laisse rentrer {}. Il n'y avait rien à en tirer.", self.jp(p)),
@@ -273,7 +273,7 @@ impl Terre {
             Genre::FausseLettre => format!("Une lettre passe de main en main, {al}. Elle est signée {}, et dit des choses qu'on ne pardonne pas. {} jure ne l'avoir jamais écrite. Personne ne le croit, et c'est dommage.", self.jp(p), majuscule(il(p))),
             Genre::Disparu => format!("{} sort chercher du bois, {al}, et ne revient pas.{} On lui donnait {} ans. On trouvait que cela ne se voyait pas.", self.jp(p), if q != 0 { format!(" {} laisse la porte ouverte jusqu'à l'hiver.", self.jp(q)) } else { String::new() }, m(b)),
             Genre::FinDuMonde => format!("Il n'y a plus personne. {} personnes ont vécu ici. La dernière a fermé la porte.", m(a)),
-            Genre::Prince => format!("{} devait rendre la clé {dl} au printemps. {} la garde. On l'appelle prince, d'abord pour rire.", self.jp(p), majuscule(il(p))),
+            Genre::Prince => format!("{} devait rendre la clé {dl} au printemps. {} la garde. On l'appelle {}, d'abord pour rire.", self.jp(p), majuscule(il(p)), if fem(p) { "princesse" } else { "prince" }),
             Genre::Rempart => format!("{l} a maintenant un mur assez haut pour qu'on dorme derrière. {} l'a voulu.", self.jp(p)),
         };
         majuscule(&s)
@@ -289,7 +289,7 @@ impl Terre {
     fn dire_la_bataille(&self, e: Eid, x: &Evt) -> String {
         let (l, dl) = (self.jl(x.lieu), self.de_l(x.lieu));
         let m = |n: u32| milliers(n as i64);
-        let Some(b) = self.batailles.iter().find(|b| b.evt == e) else { return format!("On se bat {}. {} morts.", self.a_l(x.lieu), m(x.n[0] as u32)) };
+        let Some(b) = self.batailles.binary_search_by_key(&e, |b| b.evt).ok().map(|k| &self.batailles[k]) else { return format!("On se bat {}. {} morts.", self.a_l(x.lieu), m(x.n[0] as u32)) };
         let (g, p) = (&b.camps[b.gagnant as usize], &b.camps[1 - b.gagnant as usize]);
         let mut s = format!("Bataille ⟦e{e}|{}⟧. {} hommes {} contre {} {}. ", clair(&dl), m(g.hommes), self.de_f(g.tete, x.date), m(p.hommes), self.de_f(p.tete, x.date));
         use super::melee::Moment as M;

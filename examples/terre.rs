@@ -6,8 +6,9 @@ fn main() {
     let ans: i32 = a[3].parse().unwrap();
     let limite: f32 = a.get(4).map_or(60.0, |x| x.parse().unwrap());
     let d = std::time::Instant::now();
-    let chemin = std::path::PathBuf::from(format!("vies-{g}.bin"));
-    let mut w = Terre::creer(g, t, Some(&chemin)).unwrap();
+    let c = chronique::grand::garder::Carnet(std::path::PathBuf::from(format!("monde-{g}-{}", t.nom())));
+    std::fs::create_dir_all(c.cache()).unwrap();
+    let mut w = Terre::creer(g, t, Some(&c.vies())).unwrap();
     eprintln!("dressée en {:.1?} ; {} nourrit {}", d.elapsed(), w.lieux[0].nom, w.carte.nourrit());
     let d = std::time::Instant::now();
     for k in 0..ans {
@@ -64,7 +65,6 @@ fn main() {
     eprintln!("morts : {}", Fin::TOUTES.iter().filter(|f| w.registre.fins[**f as usize] > 0).map(|f| format!("{f:?} {}", w.registre.fins[*f as usize])).collect::<Vec<_>>().join(", "));
     for p in &w.peuples { eprintln!("  {} (style {}), né en {}, {} lieux", p.nom, p.style, chronique::grand::ames::an(p.ne), w.lieux.iter().filter(|l| l.vivant() && w.peuples[l.peuple as usize].nom == p.nom).count()); }
     let nes = w.registre.suivant() as u64;
-    let c = chronique::grand::garder::Carnet(std::path::PathBuf::from(format!("monde-{g}")));
     let d = std::time::Instant::now();
     let n = w.garder(&c).unwrap();
     let a = &w.annales;

@@ -1,0 +1,201 @@
+//! La vie de n'importe qui. Personne ne l'a écrite : elle se lit dans le registre, dans ceux qui l'entouraient, et dans ce qui est passé par son village.
+//!
+//! Repères : `fiche_de_quelqu_un()` fait la page ; `fil_de_vie()` met bout à bout la famille, le village et la guerre, avec l'âge qu'on avait ; `caractere_de()` dit ce que tout le monde savait de lui ; `cousins()` cherche ce que deux personnes ont de commun.
+
+use super::ames::*;
+use super::dits::*;
+use super::evts::{Eid, Genre, NULLE_PART};
+use super::fiches::{accorder, ans, combien, enumerer, Bloc, Fiche};
+use super::fiefs::{Titre, PERSONNE};
+use super::loupe::Loupe;
+use super::melee::Arme;
+use super::registre::{Fin, Vie};
+use std::collections::BTreeSet;
+
+/// Ce qu'on dit de quelqu'un, quand un trait dépasse. Fort puis faible, homme puis femme.
+const TRAITS: [(Trait, [&str; 4]); 8] = [
+    (Trait::Courage, ["courageux", "courageuse", "peureux", "peureuse"]), (Trait::Ambition, ["ambitieux", "ambitieuse", "content de peu", "contente de peu"]),
+    (Trait::Compassion, ["bon avec les bêtes et les gens", "bonne avec les bêtes et les gens", "dur", "dure"]), (Trait::Ruse, ["rusé", "rusée", "facile à tromper", "facile à tromper"]),
+    (Trait::Foi, ["pieux", "pieuse", "mécréant", "mécréante"]), (Trait::Parole, ["de parole", "de parole", "menteur", "menteuse"]),
+    (Trait::Guerre, ["fort comme deux", "forte comme deux", "maladroit de ses mains", "maladroite de ses mains"]), (Trait::Folie, ["sujet à des absences", "sujette à des absences", "posé", "posée"]),
+];
+
+pub fn arme(a: Arme) -> &'static str { match a { Arme::Fourche => "une fourche", Arme::Lance => "une lance", Arme::Pique => "une pique", Arme::Epee => "une épée", Arme::Arc => "un arc", Arme::Arbalete => "une arbalète", Arme::Cheval => "un cheval", Arme::Poudre => "un tube de fer et de la poudre" } }
+
+impl Loupe {
+    /// Ce que tout le monde savait de lui.
+    pub fn caractere_de(&self, p: Aid, femme: bool) -> String {
+        let mut v: Vec<(i32, &str)> = TRAITS.iter().filter_map(|(q, m)| { let x = caractere(p, *q); if x >= 73 { Some((100 - x, m[femme as usize])) } else if x <= 27 { Some((x, m[2 + femme as usize])) } else { None } }).collect();
+        v.sort_unstable();
+        enumerer(&v.iter().take(3).map(|x| x.1.to_string()).collect::<Vec<_>>())
+    }
+    /// « berger de Brumevent, 712 – 756 ».
+    pub fn portrait(&self, p: Aid) -> String {
+        let Some(v) = self.vie(p) else { return String::new() };
+        let l = if v.vit() || v.lieu_mort as usize >= self.lieux.len() { v.lieu_ne } else { v.lieu_mort };
+        format!("{} {}, {}", if v.age(self.date) < 14 { "enfant" } else { v.metier.nom(v.femme()) }, clair(&self.t.de_l(l)), self.annees_de(&v))
+    }
+    fn annees_de(&self, v: &Vie) -> String { let ne = an(v.ne as i32); let ne = if ne < 1 { "avant le débarquement".into() } else { ne.to_string() }; if v.vit() { format!("né{} en {ne}", if v.femme() { "e" } else { "" }) } else { format!("{ne} – {}", an(v.mort as i32)) } }
+
+    pub fn fiche_de_quelqu_un(&self, p: Aid) -> Option<Fiche> {
+        let t = &self.t;
+        let v = self.vie(p)?;
+        let femme = v.femme();
+        let (e, il) = (if femme { "e" } else { "" }, if femme { "elle" } else { "il" });
+        let fin = if v.vit() { t.date } else { v.mort as Date };
+        let age = v.age(t.date);
+        let q = t.figures.get(&p);
+        let noble = q.filter(|q| q.fief != PERSONNE && q.titre >= Titre::Comte);
+        let quoi = match noble { Some(q) => format!("{} {}", q.titre.dire(femme), clair(&t.de_l(t.fiefs[q.fief as usize].siege))), None if age < 14 && !v.vit() => format!("mort{e} enfant"), None => v.metier.nom(femme).to_string() };
+        let mut f = Fiche::new(t.nom(p), format!("{}, {}", quoi, self.annees_de(&v)));
+        let ou = if (v.lieu_mort as usize) < t.lieux.len() && (!v.vit() || self.chez(p).is_some()) { v.lieu_mort } else { v.lieu_ne };
+        (f.lieu, f.date) = (Some(ou), Some(fin));
+
+        // La première phrase.
+        let premier = v.mere == 0 && v.pere == 0;
+        let d_ou = if premier && (v.ne as Date) < DEBARQUEMENT { format!("{} est descendu{e} du bateau en l'an 1, à {}. Avant, on ne sait pas.", majuscule(il), ans((DEBARQUEMENT - v.ne as Date) / 12)) } else if premier { format!("On ne sait pas d'où {il} vient. On l'a vu{e} pour la première fois {} en {}.", t.a_l(v.lieu_ne), an(v.ne as i32)) } else { String::new() };
+        f.dire(d_ou);
+        if let Some(m) = noble { f.dire(format!("{} a tenu {}.{}", majuscule(il), t.jf_en(m.fief, fin), if m.maison != PERSONNE { format!(" {} est de la {}.", majuscule(il), self.jm(m.maison)) } else { String::new() })); }
+        let c = self.caractere_de(p, femme);
+        if age >= 12 && !c.is_empty() { f.dire(format!("On {} {} {c}.", if femme { "la" } else { "le" }, if v.vit() { "dit" } else { "disait" })); }
+        // Un sur cent mille sait mener des hommes, et peut mourir berger.
+        if genie(p) > 988 && age >= 16 { f.fort(if self.traces(p).any(|e| matches!(t.evts[e as usize].genre, Genre::Genie | Genre::Bataille)) { "Il en naît un comme cela par siècle : il regarde une plaine, et sait déjà.".to_string() } else { format!("{} aurait pu mener une armée mieux que personne en ce siècle. Personne ne l'a su, et {il} non plus.", majuscule(il)) }); }
+
+        // Les siens.
+        let mut famille = BTreeSet::from([p]);
+        if v.mere != 0 { famille.insert(v.mere); }
+        let mut enfants = self.enfants(&famille);
+        let miens = enfants.remove(&p).unwrap_or_default();
+        let fratrie = enfants.remove(&v.mere).unwrap_or_default();
+        let bref = |q: Aid| { let Some(v) = self.vie(q) else { return String::new() }; format!("{} ({}{})", t.jp(q), an(v.ne as i32), if v.vit() { String::new() } else if v.fin == Fin::Berceau { ", au berceau".into() } else { format!(" – {}, {}", an(v.mort as i32), accorder(v.fin.dire(v.femme()), v.femme())) }) };
+        let parent = |q: Aid| if q == 0 { String::new() } else { let v = self.vie(q); format!("{}{}", t.jp(q), v.map_or(String::new(), |v| format!(", {}", v.metier.nom(v.femme())))) };
+        f.faits(vec![
+            ("Père", parent(v.pere)), ("Mère", parent(v.mere)),
+            (if v.a_ete_veuf() && v.conjoint == 0 { "Veuf" } else if femme { "Mari" } else { "Femme" }, if v.conjoint != 0 { parent(v.conjoint) } else { String::new() }),
+            ("Né à", t.jl(v.lieu_ne)), (if v.vit() { "Vit à" } else { "Mort à" }, if ou != v.lieu_ne { t.jl(ou) } else { String::new() }),
+        ].into_iter().map(|(k, x)| (match k { "Né à" if femme => "Née à", "Mort à" if femme => "Morte à", "Veuf" if femme => "Veuve", k => k }, x)).collect());
+        f.fil("Sa vie", self.fil_de_vie(p, &v, &fratrie, &miens));
+        // Après.
+        let mut apres: Vec<(Date, String, i32)> = self.traces(p).filter(|&e| !v.vit() && t.evts[e as usize].date > v.mort as Date).map(|e| self.ligne(e)).collect();
+        if let Some(s) = t.memoire.pierres.iter().find(|s| s.noms.iter().any(|n| n.0 == p)) { let d = &t.evts[s.deuil as usize]; apres.push((d.date, format!("On grave son nom {}, avec {} autres.", t.a_l(s.lieu), lettres(s.noms.len() as i32 - 1)), 20)); }
+        f.fil("Après", apres);
+        if !v.vit() && v.evt > 0 && t.morts_de(v.evt - 1) > 60 { f.dire(format!("{} personnes sont mortes avec {} : {}.", milliers(t.morts_de(v.evt - 1) - 1), if femme { "elle" } else { "lui" }, t.appeler(v.evt - 1))); }
+        if !v.vit() && v.fin == Fin::Guerre && self.bataille(v.evt - 1).is_some_and(|b| b.camps.iter().all(|c| !c.liste.is_empty())) { f.blocs.push(Bloc::Geste("bataille", v.evt - 1, "Revoir ce jour-là".into())); }
+        f.liste(if miens.len() == 1 { "Son enfant" } else { "Ses enfants" }, miens.iter().map(|&q| bref(q)).collect());
+        if fratrie.len() > 1 { f.liste("Du même ventre", fratrie.iter().filter(|&&q| q != p).map(|&q| bref(q)).collect()); }
+        // De mère en mère, jusqu'au bateau.
+        let l = self.lignee(p);
+        if l.len() > 2 {
+            f.partie("De mère en mère");
+            f.dire(format!("{} femmes entre {} et le bateau. La première s'appelait {}.", majuscule(&lettres(l.len() as i32)), if femme { "elle" } else { "lui" }, t.jp(*l.last().unwrap())));
+            f.dire(l.iter().map(|&q| { let v = t.registre.vie(q).unwrap_or_default(); format!("⟦p{q}|{}⟧", super::noms::prenom(v.prenom)) }).collect::<Vec<_>>().join(", "));
+        }
+        // Et le maître du pays ? Le même sang, si l'on remonte assez.
+        let maitre = self.maitre_en(ou as usize, fin);
+        if maitre != NULLE_PART { if let Some(s) = t.etat_en(maitre, fin).map(|e| e.seigneur).filter(|&s| s != 0 && s != p) { f.blocs.push(Bloc::Geste("cousins", s, format!("Ce que {} et {} ont en commun", t.nom(p), t.nom(s)))); } }
+        if noble.is_some() || self.traces(p).next().is_some() { f.blocs.push(Bloc::Geste("premiers", p, "De qui descend-on, mille ans après ?".into())); }
+        Some(f)
+    }
+
+    /// Tout, dans l'ordre, avec l'âge qu'on avait.
+    fn fil_de_vie(&self, p: Aid, v: &Vie, fratrie: &[Aid], miens: &[Aid]) -> Vec<(Date, String, i32)> {
+        let t = &self.t;
+        let femme = v.femme();
+        let il = if femme { "elle" } else { "il" };
+        let (ne, fin) = (v.ne as Date, if v.vit() { t.date } else { v.mort as Date });
+        let a = |d: Date| match (d - ne) / 12 { 0 => "La première année".to_string(), n => format!("À {}", ans(n)) };
+        let mut r: Vec<(Date, String, i32)> = vec![];
+        // « (la peste de 737) », mais pas « (l'année 716) » : la date est déjà en marge.
+        let par = |x: &Vie| if x.evt == 0 { String::new() } else { let s = t.appeler(x.evt - 1); if clair(&s).starts_with("l'année") { String::new() } else { format!(" ({s})") } };
+        // Naître.
+        if v.mere != 0 {
+            let rang = fratrie.iter().position(|&q| q == p).map_or(1, |k| k + 1) as i32;
+            let petits = fratrie.iter().take(rang as usize - 1).filter(|&&q| self.vie(q).is_some_and(|x| x.fin == Fin::Berceau || !x.vit() && x.age(0) < 5)).count() as i32;
+            let pere = t.registre.vie(v.pere);
+            let sans = pere.filter(|x| !x.vit() && (x.mort as Date) < ne);
+            r.push((ne, format!("Naît {}, {} enfant {}{}.{}", t.a_l(v.lieu_ne), ordinal(rang), de(&t.jp(v.mere)), if petits > 0 { format!(", dont {} {} déjà mort{}", lettres(petits), if petits > 1 { "sont" } else { "est" }, if petits > 1 { "s" } else { "" }) } else { String::new() }, sans.map_or(String::new(), |x| format!(" Son père était mort depuis {} mois{}.", lettres(ne - x.mort as Date), par(&x)))), 60));
+        }
+        // Perdre.
+        for (q, qui) in [(v.pere, "son père"), (v.mere, "sa mère")] { if let Some(x) = t.registre.vie(q).filter(|x| q != 0 && !x.vit() && (ne..=fin).contains(&(x.mort as Date))) {
+            let jour = x.mort as Date == fin && !v.vit();
+            r.push((x.mort as Date, format!("{}, {il} perd {qui}, {}{}.", if jour { "Le même mois".to_string() } else { a(x.mort as Date) }, accorder(x.fin.dire(x.femme()), x.femme()), par(&x)), 40));
+        } }
+        let mut n = 0;
+        for &q in fratrie { if q == p { continue; } if let Some(x) = self.vie(q).filter(|x| !x.vit() && x.age(0) >= 5 && x.fin.violente() && (ne + 36..=fin).contains(&(x.mort as Date))) { n += 1; if n < 4 { r.push((x.mort as Date, format!("{}, {} {}, {}{}.", a(x.mort as Date), if x.femme() { "sa sœur" } else { "son frère" }, t.jp(q), accorder(x.fin.dire(x.femme()), x.femme()), par(&x)), 26)); } } }
+        // Se marier : personne ne note le jour ; le premier enfant le dit.
+        let conjoint = if v.conjoint != 0 { v.conjoint } else { miens.first().and_then(|&q| t.registre.vie(q)).map_or(0, |x| if femme { x.pere } else { x.mere }) };
+        if let Some(c) = self.vie(conjoint) {
+            if let Some(&q) = miens.first() { if let Some(x) = t.registre.vie(q) { r.push((x.ne as Date, format!("{}, son premier enfant : {}. {} s'appelle {}.", a(x.ne as Date), super::noms::prenom(x.prenom), if femme { "Le père" } else { "La mère" }, t.jp(conjoint)), 24)); } }
+            if !c.vit() && (ne..fin).contains(&(c.mort as Date)) { r.push((c.mort as Date, format!("{}, {il} est {} : {}, {}{}.", a(c.mort as Date), if femme { "veuve" } else { "veuf" }, t.jp(conjoint), accorder(c.fin.dire(c.femme()), c.femme()), par(&c)), 44)); }
+        }
+        // Enterrer ses enfants. On n'écrit pas ceux du berceau un par un.
+        let morts: Vec<(Aid, Vie)> = miens.iter().filter_map(|&q| self.vie(q).map(|x| (q, x))).filter(|(_, x)| !x.vit() && (x.mort as Date) <= fin).collect();
+        let petits = morts.iter().filter(|x| x.1.age(0) < 5).count();
+        for (q, x) in morts.iter().filter(|x| x.1.age(0) >= 5).take(6) { r.push((x.mort as Date, format!("{}, {il} enterre {}, {}, {}{}.", a(x.mort as Date), t.jp(*q), ans(x.age(0)), accorder(x.fin.dire(x.femme()), x.femme()), par(x)), 36)); }
+        if petits > 0 { let d = morts.iter().filter(|x| x.1.age(0) < 5).map(|x| x.1.mort as Date).max().unwrap_or(fin); r.push((d, format!("{} de ses enfants {} pas passé cinq ans.", majuscule(&lettres(petits as i32)), if petits > 1 { "n'ont" } else { "n'a" }), 25)); }
+        // Ce qui est passé par là.
+        let mut ici: Vec<(i32, Eid)> = vec![];
+        let depart = if v.lieu_mort != v.lieu_ne { (ne + 20 * 12).min(fin) } else { fin };
+        for (l, de, a_) in [(v.lieu_ne, ne, depart), (v.lieu_mort, depart, fin)] {
+            if l as usize >= t.lieux.len() || de >= a_ { continue; }
+            for &e in self.ici(l as usize) { let x = &t.evts[e as usize]; if (de..=a_).contains(&x.date) && x.lieu == l && !x.qui.contains(&p) { let m = t.morts_de(e); let g = t.gens_en(l as usize, x.date).max(1) as i64; let note = x.poids as i32 + (m * 200 / g).min(120) as i32; if note >= 40 && x.genre != Genre::Querelle { ici.push((-note, e)); } } }
+        }
+        ici.sort_unstable();
+        ici.dedup();
+        for &(n, e) in ici.iter().take(9) { let x = &t.evts[e as usize]; if v.evt == e + 1 { continue; } r.push((x.date, format!("{}. {}", a(x.date), t.dire(e)), (-n).min(60) - 20)); }
+        // Ce qu'il a fait, ou ce qu'on lui a fait.
+        for e in self.traces(p) { let x = &t.evts[e as usize]; if x.date <= fin && x.genre != Genre::Bataille && v.evt != e + 1 { r.push((x.date, if x.date - ne > 11 { format!("{}. {}", a(x.date), t.dire(e)) } else { t.dire(e) }, 50)); } }
+        // Dans la ligne.
+        let mut n = 0;
+        for b in &t.batailles {
+            let d = t.evts[b.evt as usize].date;
+            if d < ne + 14 * 12 || d > fin || v.evt == b.evt + 1 { continue; }
+            for (k, c) in b.camps.iter().enumerate() {
+                if c.chef == p { r.push((d, format!("{}, {il} mène {} hommes à {}, et {}.", a(d), milliers(c.hommes as i64), t.appeler(b.evt), if k == b.gagnant as usize { "gagne" } else { "perd" }), 54)); }
+                else if let Ok(i) = c.liste.binary_search_by_key(&p, |h| h.id) { n += 1; if n < 9 { r.push((d, format!("{}, {il} est dans la ligne à {}, avec {}. {}", a(d), t.appeler(b.evt), arme(c.liste[i].arme), if k == b.gagnant as usize { format!("{} rentre.", majuscule(il)) } else { format!("{} a couru assez vite.", majuscule(il)) }), 46)); } }
+            }
+        }
+        // Mourir.
+        if !v.vit() {
+            let la = if (v.lieu_mort as usize) < t.lieux.len() { t.a_l(v.lieu_mort) } else { String::new() };
+            let mut s = format!("{}, {}{} {la}.", a(fin), accorder(v.fin.dire(femme), femme), par(v));
+            if fin == ne || v.fin == Fin::Berceau { s = format!("N'a pas passé le berceau. {} s'appelait {}.", majuscule(il), super::noms::prenom(v.prenom)); }
+            r.push((fin, s, 70));
+        } else { r.push((fin, format!("{} vit encore, à {}.", majuscule(il), ans(v.age(t.date))), 40)); }
+        r.sort_by_key(|x| (x.0, x.2 == 70));
+        r
+    }
+
+    /// Le roi et le mendiant : la plus proche de nous dont les deux descendent.
+    pub fn cousins(&self, a: Aid, b: Aid) -> Option<Fiche> {
+        let t = &self.t;
+        if self.vie(a).is_none() || self.vie(b).is_none() { return None; }
+        let mut f = Fiche::new(format!("{} et {}", t.nom(a), t.nom(b)), "");
+        match self.commun(a, b) {
+            Some(c) => {
+                let v = self.vie(c.qui)?;
+                let g = |n: u32, q: Aid| if n == 0 { format!("{} lui-même", t.jp(q)) } else { format!("{} est à {} de là", t.jp(q), combien(n as i64, "génération", "générations")) };
+                f.fort(format!("Tous les deux descendent {}, {}.", de(&t.jp(c.qui)), self.portrait(c.qui)));
+                f.dire(format!("{}, et {}.", majuscule(&g(c.de_a, a)), g(c.de_b, b)));
+                f.dire(match (self.enfants_de(c.qui).len() as i32, v.fin) { (n, fin) => format!("{} a eu {} enfants. {}", if v.femme() { "Elle" } else { "Il" }, lettres(n), if v.vit() { String::new() } else { format!("{}, à {}.", majuscule(&accorder(fin.dire(v.femme()), v.femme())), ans(v.age(0))) }) });
+            }
+            None => f.fort("Rien. On a remonté jusqu'au bateau, et pas un nom ne se répète. Ils n'ont de commun que la mer.".to_string()),
+        }
+        Some(f)
+    }
+    /// De qui l'on descend, et par combien de chemins.
+    pub fn d_ou_l_on_vient(&self, p: Aid) -> Option<Fiche> {
+        let t = &self.t;
+        self.vie(p)?;
+        let v = self.premiers(p);
+        let mut f = Fiche::new(format!("D'où vient {}", t.nom(p)), "");
+        let total: f64 = v.iter().map(|x| x.1).sum();
+        let tous = (1..t.annees.first().copied().unwrap_or(1)).count();
+        f.fort(format!("{} sur les {} qui sont descendus du bateau.", majuscule(&milliers(v.len() as i64)), milliers(tous as i64)));
+        f.dire(format!("Et {} chemins pour y remonter : les mêmes gens reviennent sans cesse, parce qu'il n'y en avait pas d'autres.", milliers(total as i64)));
+        f.liste("Ceux qui reviennent le plus", v.iter().take(12).map(|&(q, n)| format!("{}, {} fois", t.jp(q), milliers(n as i64))).collect());
+        Some(f)
+    }
+}
+
+impl Vie { fn a_ete_veuf(&self) -> bool { self.etat & VEUF != 0 } }

@@ -1,0 +1,180 @@
+//! Ce que la page reçoit pour dessiner mille ans : les lieux, les pays, les armées, les malheurs, en colonnes de nombres. Les phrases, elle les demandera une à une.
+//!
+//! Repères : `Paquet` range des colonnes derrière une table en JSON ; `Terre::vue()` les remplit. `voisinages()` dit quels villages se partagent chaque case, `teintes()` donne à chaque pays une couleur que ses voisins n'ont pas.
+
+use super::ames::DEBARQUEMENT;
+use super::des::grille;
+use super::evts::{Genre, NULLE_PART};
+use super::fiefs::Fid;
+use super::{Terre, PAS};
+use std::collections::BTreeMap;
+
+/// Une chaîne, comme JSON la veut.
+pub fn js(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
+    for c in s.chars() { match c { '"' => o.push_str("\\\""), '\\' => o.push_str("\\\\"), '\n' => o.push_str("\\n"), '<' => o.push_str("\\u003c"), c if (c as u32) < 32 => o.push(' '), c => o.push(c) } }
+    o.push('"');
+    o
+}
+pub fn liste<T>(v: impl IntoIterator<Item = T>, f: impl Fn(T) -> String) -> String { format!("[{}]", v.into_iter().map(f).collect::<Vec<_>>().join(",")) }
+
+/// Des colonnes, et une table qui dit où chacune commence. La page les lit sans rien convertir.
+#[derive(Default)]
+pub struct Paquet { tete: Vec<String>, v: Vec<u8> }
+impl Paquet {
+    pub fn dire(&mut self, cle: &str, json: String) { self.tete.push(format!("{}:{json}", js(cle))); }
+    fn poser(&mut self, nom: &str, genre: &str, n: usize, v: impl Iterator<Item = u8>) {
+        while !self.v.len().is_multiple_of(4) { self.v.push(0); }
+        self.tete.push(format!("{}:{{\"t\":\"{genre}\",\"o\":{},\"n\":{n}}}", js(nom), self.v.len()));
+        self.v.extend(v);
+    }
+    pub fn octets(&mut self, nom: &str, v: Vec<u8>) { self.poser(nom, "u8", v.len(), v.into_iter()); }
+    pub fn courts(&mut self, nom: &str, v: Vec<u16>) { self.poser(nom, "u16", v.len(), v.iter().flat_map(|x| x.to_le_bytes())); }
+    pub fn longs(&mut self, nom: &str, v: Vec<u32>) { self.poser(nom, "u32", v.len(), v.iter().flat_map(|x| x.to_le_bytes())); }
+    /// La longueur de la table, la table, puis les colonnes.
+    pub fn finir(self) -> Vec<u8> {
+        let mut t = format!("{{{}}}", self.tete.join(","));
+        while !t.len().is_multiple_of(4) { t.push(' '); }
+        let mut o = (t.len() as u32).to_le_bytes().to_vec();
+        o.extend(t.as_bytes());
+        o.extend(self.v);
+        o
+    }
+}
+
+/// Combien de villages peuvent se disputer une case, au fil des siècles.
+const CANDIDATS: usize = 8;
+/// Combien de couleurs la page connaît.
+pub const TEINTES: usize = 16;
+
+impl Terre {
+    /// Pour chaque case, les villages les plus proches, vivants ou morts : la page prend le premier qui vit.
+    fn voisinages(&self) -> Vec<u16> {
+        let c = &self.carte;
+        let mut ici: Vec<Vec<u16>> = vec![vec![]; c.cases.len()];
+        for (k, l) in self.lieux.iter().enumerate() { ici[l.case as usize].push(k as u16); }
+        let v: Vec<[u16; CANDIDATS]> = grille(c.l, c.h, |x, y| {
+            let i = y * c.l + x;
+            let mut r = [NULLE_PART; CANDIDATS];
+            if !c.cases[i].terre() { return r; }
+            let mut v: Vec<(i32, u16)> = self.alentour(i, 6).flat_map(|j| ici[j].iter().map(move |&k| (j, k))).map(|(j, k)| { let (a, b) = c.ou(j); let (dx, dy) = (a - x as i32, b - y as i32); (dx * dx + dy * dy, k) }).collect();
+            v.sort_unstable();
+            for (a, b) in r.iter_mut().zip(v) { *a = b.1; }
+            r
+        });
+        v.into_iter().flatten().collect()
+    }
+
+    /// Une couleur par pays, différente de celles de ses voisins de tous les siècles : ceux qui comptent le plus choisissent d'abord.
+    pub fn teintes(&self) -> Vec<u8> {
+        let mut bords: BTreeMap<(u16, u16), u32> = BTreeMap::new();
+        let mut poids = vec![0u64; self.fiefs.len()];
+        // Les voisins d'un lieu mort ne sont plus notés : on les retrouve sur la carte.
+        let pres: Vec<Vec<usize>> = { let mut ici: BTreeMap<usize, Vec<usize>> = BTreeMap::new(); for (k, l) in self.lieux.iter().enumerate() { ici.entry(l.case as usize).or_default().push(k); } (0..self.lieux.len()).map(|k| self.alentour(self.lieux[k].case as usize, 5).flat_map(|i| ici.get(&i).into_iter().flatten().copied()).filter(|&j| j < k).take(8).collect()).collect() };
+        for c in &self.annales.cliches {
+            let t = self.terres_en(c.date);
+            for (l, &a) in t.iter().enumerate() {
+                if a == NULLE_PART { continue; }
+                poids[a as usize] += c.gens.get(l).copied().unwrap_or(0) as u64 + 1;
+                for &j in &pres[l] { let b = t[j]; if b != NULLE_PART && b != a { *bords.entry((a.min(b), a.max(b))).or_default() += 1; } }
+            }
+        }
+        let mut voisins: Vec<Vec<(u16, u32)>> = vec![vec![]; self.fiefs.len()];
+        for (&(a, b), &n) in &bords { voisins[a as usize].push((b, n)); voisins[b as usize].push((a, n)); }
+        let mut ordre: Vec<usize> = (0..self.fiefs.len()).collect();
+        ordre.sort_by_key(|&f| (std::cmp::Reverse(poids[f]), f));
+        let mut teinte = vec![u8::MAX; self.fiefs.len()];
+        for f in ordre {
+            let mut gene = [0u64; TEINTES];
+            for &(g, n) in &voisins[f] { if teinte[g as usize] != u8::MAX { gene[teinte[g as usize] as usize] += n as u64 * 1000; } }
+            // À gêne égale, chacun commence ailleurs : sinon tout le monde serait rouge.
+            let d = super::des::brasser(self.graine ^ f as u64) as usize % TEINTES;
+            teinte[f] = (0..TEINTES).map(|k| (k + d) % TEINTES).min_by_key(|&k| gene[k]).unwrap() as u8;
+        }
+        teinte
+    }
+
+    /// Tout ce que la page doit savoir pour dessiner.
+    pub fn vue(&self) -> Vec<u8> {
+        let mut p = Paquet::default();
+        let (c, a) = (&self.carte, &self.annales);
+        p.dire("graine", self.graine.to_string());
+        p.dire("taille", js(self.taille.nom()));
+        p.dire("l", c.relief.l.to_string());
+        p.dire("h", c.relief.h.to_string());
+        p.dire("pas", PAS.to_string());
+        p.dire("debut", DEBARQUEMENT.to_string());
+        p.dire("fin", self.date.to_string());
+        p.dire("nes", (self.registre.suivant() - 1).to_string());
+        p.dire("noms_lieux", liste(&self.lieux, |l| js(&l.nom)));
+        p.dire("noms_pays", liste(&a.noms, |n| js(n)));
+        p.dire("genres", liste(Genre::TOUS, |g| js(&format!("{g:?}"))));
+        p.dire("peuples", liste(&self.peuples, |q| format!("[{},{},{}]", js(&q.nom), q.ne, q.berceau)));
+        // Les lieux.
+        let ou: Vec<(i32, i32)> = (0..self.lieux.len()).map(|l| self.point(l)).collect();
+        p.courts("lx", ou.iter().map(|p| p.0 as u16).collect());
+        p.courts("ly", ou.iter().map(|p| p.1 as u16).collect());
+        p.courts("fonde", self.lieux.iter().map(|l| l.fonde as u16).collect());
+        p.courts("mort", self.lieux.iter().map(|l| l.mort.map_or(u16::MAX, |m| m as u16)).collect());
+        p.octets("genre_lieu", self.lieux.iter().map(|l| l.port as u8 | (c.cases[l.case as usize].cote as u8) << 1).collect());
+        p.courts("peuple", self.lieux.iter().map(|l| l.peuple).collect());
+        // Les terres et les pays.
+        p.courts("t_date", a.terres.iter().map(|t| t.0 as u16).collect());
+        p.courts("t_lieu", a.terres.iter().map(|t| t.1).collect());
+        p.courts("t_tete", a.terres.iter().map(|t| t.2).collect());
+        p.courts("p_date", a.pays.iter().map(|t| t.date as u16).collect());
+        p.courts("p_fief", a.pays.iter().map(|t| t.fief).collect());
+        p.longs("p_nom", a.pays.iter().map(|t| t.nom).collect());
+        p.octets("p_titre", a.pays.iter().map(|t| t.titre as u8).collect());
+        p.courts("p_tete", a.pays.iter().map(|t| t.tete).collect());
+        p.longs("p_seigneur", a.pays.iter().map(|t| t.seigneur).collect());
+        p.courts("siege", self.fiefs.iter().map(|f| f.siege).collect());
+        p.octets("teinte", self.teintes());
+        // Les gens, tous les dix ans. Une ville de plus de soixante mille habitants se note soixante mille : sur la carte, c'est la même tache.
+        p.courts("c_date", a.cliches.iter().map(|k| k.date as u16).collect());
+        let n = self.lieux.len();
+        p.courts("c_gens", a.cliches.iter().flat_map(|k| (0..n).map(|l| k.gens.get(l).copied().unwrap_or(0).min(60_000) as u16)).collect());
+        // Ce qui passe.
+        p.longs("m_evt", a.marches.iter().map(|m| m.evt).collect());
+        p.longs("m_quand", a.marches.iter().map(|m| m.quand).collect());
+        p.courts("m_ou", a.marches.iter().map(|m| m.ou).collect());
+        p.longs("m_hommes", a.marches.iter().map(|m| m.hommes).collect());
+        p.longs("x_evt", a.touches.iter().map(|m| m.evt).collect());
+        p.courts("x_date", a.touches.iter().map(|m| m.date as u16).collect());
+        p.courts("x_lieu", a.touches.iter().map(|m| m.lieu).collect());
+        p.longs("x_morts", a.touches.iter().map(|m| m.morts).collect());
+        p.courts("v_date", a.verre.iter().map(|v| v.0 as u16).collect());
+        p.longs("v_case", a.verre.iter().map(|v| v.1).collect());
+        p.courts("q_date", a.poudre.iter().map(|v| v.0 as u16).collect());
+        p.courts("q_a", a.poudre.iter().map(|v| v.1).collect());
+        p.courts("q_b", a.poudre.iter().map(|v| v.2).collect());
+        p.courts("q_charge", a.poudre.iter().map(|v| v.3 as u16).collect());
+        // Ce qui arrive : tout ce qui se verrait de loin.
+        let gros: Vec<u32> = (0..self.evts.len() as u32).filter(|&e| { let x = &self.evts[e as usize]; x.poids >= 20 || self.morts_de(e) >= 40 || matches!(x.genre, Genre::Levee | Genre::Guerre) && x.n[0] >= 300 }).collect();
+        let e = |f: &dyn Fn(&super::evts::Evt) -> u16| gros.iter().map(|&e| f(&self.evts[e as usize])).collect::<Vec<u16>>();
+        p.longs("e_id", gros.clone());
+        p.courts("e_date", e(&|x| x.date as u16));
+        p.octets("e_genre", gros.iter().map(|&e| self.evts[e as usize].genre as u8).collect());
+        p.octets("e_poids", gros.iter().map(|&e| self.evts[e as usize].poids).collect());
+        p.courts("e_lieu", e(&|x| x.lieu));
+        p.courts("e_autre", e(&|x| x.autre));
+        p.courts("e_a", e(&|x| x.trones[0]));
+        p.courts("e_b", e(&|x| x.trones[1]));
+        p.longs("e_morts", gros.iter().map(|&e| self.morts_de(e).max(0) as u32).collect());
+        p.longs("e_n", gros.iter().map(|&e| self.evts[e as usize].n[0].max(0) as u32).collect());
+        // Les morts de chaque année, pour la frise.
+        let mut par_an = vec![0u32; (self.an().max(1) + 1) as usize];
+        for e in 0..self.evts.len() as u32 { let k = super::ames::an(self.evts[e as usize].date).max(0) as usize; if let Some(x) = par_an.get_mut(k) { *x += self.morts_de(e).max(0) as u32; } }
+        p.longs("morts_an", par_an);
+        // La terre, vue de loin : où finit la mer, et qui se partage chaque case.
+        let z = &c.relief.z;
+        p.octets("terre", (0..z.len().div_ceil(8)).map(|k| (0..8).fold(0u8, |o, b| o | ((z.get(k * 8 + b).copied().unwrap_or(-1.0) > 0.0) as u8) << b)).collect());
+        p.dire("candidats", CANDIDATS.to_string());
+        p.courts("cand", self.voisinages());
+        p.finir()
+    }
+
+    /// Le numéro du fief dont `f` relevait à cette date.
+    pub fn tete_en(&self, f: u16, d: i32) -> Fid { self.etat_en(f, d).map_or(f as Fid, |e| e.tete as Fid) }
+}

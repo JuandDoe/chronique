@@ -235,6 +235,7 @@ impl Terre {
             let Some(h) = self.armees[k].hommes.iter().filter(|h| genie(h.ame.id) > 975).max_by_key(|h| (genie(h.ame.id), h.ame.id)).map(|h| h.ame) else { continue };
             if h.id == self.armees[k].chef || !d.pct(34) { continue; }
             let (l, t) = (self.armees[k].ou as usize, self.armees[k].tete as Fid);
+            if self.interdit(Genre::Genie, l, h.id) { continue; }
             let x = self.arrive(Evt::new(Genre::Genie).a(l).qui(h.id).qui(self.armees[k].chef).trone(t).n(genie(h.id), h.metier as i32).car(e).pese(30 + (genie(h.id) - 975)));
             self.nommer_un_heros(h.id, x);
             let j = self.armees[k].hommes.binary_search_by_key(&h.id, |h| h.ame.id).unwrap();

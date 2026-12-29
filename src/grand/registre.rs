@@ -127,16 +127,16 @@ impl Registre {
         let k = p as usize / SEAU;
         self.seau(k)?.get(p as usize % SEAU).copied()
     }
-    /// Toutes les vies d'un seau, dans l'ordre.
+    /// Toutes les vies d'un seau, dans l'ordre. Le fichier ne reste pris que le temps d'y lire : on ouvre ensuite chacun le sien.
     pub fn seau(&self, k: usize) -> Option<Arc<Vec<Vie>>> {
         if let Some(b) = self.ouverts.front() { let k0 = b.base as usize / SEAU; if k >= k0 { return self.ouverts.get(k - k0).map(|s| Arc::new(s.vies.clone())); } }
-        let mut relus = self.relus.lock().ok()?;
-        if let Some(i) = relus.iter().position(|r| r.0 == k) { let r = relus.remove(i); relus.push(r.clone()); return Some(r.1); }
+        { let mut relus = self.relus.lock().ok()?; if let Some(i) = relus.iter().position(|r| r.0 == k) { let r = relus.remove(i); relus.push(r.clone()); return Some(r.1); } }
         let r = *self.ranges.get(k)?;
         let mut v = vec![0; r.long as usize];
         { let mut f = self.fichier.as_ref()?.lock().ok()?; f.seek(SeekFrom::Start(r.debut)).ok()?; f.read_exact(&mut v).ok()?; }
         let v = Arc::new(detasser(&ouvrir(&v)?)?);
-        if relus.len() > 40 { relus.remove(0); }
+        let mut relus = self.relus.lock().ok()?;
+        if relus.len() > 60 { relus.remove(0); }
         relus.push((k, v.clone()));
         Some(v)
     }

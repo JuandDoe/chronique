@@ -206,6 +206,7 @@ impl Terre {
         let evt = *g.raids.last().unwrap();
         let Some(l) = self.plus_proche(case, 160) else { return };
         let Some(q) = self.lieux[l].ames.iter().filter(|a| (14..50).contains(&a.age(date)) && a.rang < 2 && !a.a(ATTEND)).max_by_key(|a| (a.trait_(Trait::Ruse) + a.trait_(Trait::Courage), a.id)).copied() else { return };
+        if self.interdit(Genre::Coupe, l, q.id) { return; }
         let or = self.payer(Bourse::Tresor, Bourse::Lieu(l as u16), d.entre(20, 90) as i64);
         let e = self.arrive(Evt::new(Genre::Coupe).a(l).qui(q.id).n(or as i32, 0).car(evt));
         self.connaitre(l, q.id, e);
@@ -286,6 +287,7 @@ impl Terre {
             if v.is_empty() { continue; }
             let l = *d.choix(&v);
             let rend = 360.min(date - roi.ne as i32 - 26 * 12);
+            if self.interdit(Genre::AnneesVolees, l, roi.id) { continue; }
             let e = self.arrive(Evt::new(Genre::AnneesVolees).a(l).qui(roi.id).qui(mage).trone(f).n(self.lieux[l].ames.len() as i32, rend / 12).car(self.fiefs[f].evt));
             self.folie.annees = Some(date);
             // Au registre, ils gardent leur vraie naissance : on y lira des enfants morts de vieillesse.
@@ -398,6 +400,7 @@ impl Terre {
         if self.fiefs[t].seigneur == 0 { return; }
         let autre = self.bords.iter().filter_map(|&(_, _, a, b)| if a == t { Some(b) } else if b == t { Some(a) } else { None }).filter(|&v| self.fiefs[v].souverain() && self.fiefs[v].seigneur != 0 && !self.en_guerre(t, v)).max_by_key(|&v| (self.tension(t, v).charge, self.fiefs[v].gens, v));
         let Some(v) = autre else { return };
+        if self.interdit(Genre::FausseLettre, l, self.fiefs[v].seigneur) { return; }
         let e = self.arrive(Evt::new(Genre::FausseLettre).a(l).vers(self.fiefs[v].siege as usize).qui(self.fiefs[v].seigneur).qui(self.fiefs[t].seigneur).trone(t).trone(v).pese(12 + self.fiefs[t].titre.max(self.fiefs[v].titre) as i32 * 4));
         self.attiser(t, v, 150, e);
         self.signer(e);

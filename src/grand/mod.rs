@@ -8,6 +8,7 @@ pub mod bandes;
 pub mod bataille;
 pub mod bourses;
 pub mod carte;
+pub mod cites;
 pub mod climat;
 pub mod des;
 pub mod dits;
@@ -15,12 +16,14 @@ pub mod eaux;
 pub mod etincelles;
 pub mod evts;
 pub mod fiefs;
+pub mod fiches;
 pub mod foi;
 pub mod folie;
 pub mod garder;
 pub mod guerre;
 pub mod image;
 pub mod lieux;
+pub mod loupe;
 pub mod malheurs;
 pub mod memoire;
 pub mod melee;
@@ -28,13 +31,17 @@ pub mod noms;
 pub mod pestes;
 pub mod peuples;
 pub mod registre;
+pub mod releve;
 pub mod relief;
 pub mod routes;
 pub mod saisons;
 pub mod savoirs;
 pub mod siege;
+pub mod tables;
 pub mod verre;
+pub mod vies;
 pub mod villes;
+pub mod vue;
 
 use ames::*;
 use bandes::{Horde, Troupe};
@@ -166,6 +173,14 @@ impl Terre {
     pub fn population(&self) -> usize { self.lieux.iter().map(|l| l.ames.len()).sum::<usize>() + self.armees.iter().map(|a| a.hommes.len() + a.suite.len()).sum::<usize>() + self.troupes.iter().map(|t| t.hommes.len()).sum::<usize>() + self.prison.len() + self.folie.creux.iter().map(|c| c.hommes.len()).sum::<usize>() }
     /// Est-ce cela qu'on a effacé ?
     pub fn interdit(&self, genre: Genre, lieu: usize, qui: Aid) -> bool { self.interdits.contains(&Interdit { genre, date: self.date, lieu: lieu as u16, qui }) }
+
+    /// Peut-on refaire le monde sans cela ? Une affaire de borne, un navire, une digue : ce qui aurait pu ne pas être. Chacun de ces genres demande `interdit()` avant d'arriver.
+    pub fn peut_s_effacer(&self, e: Eid) -> bool {
+        use Genre::*;
+        matches!(self.evts[e as usize].genre, Querelle | Guerre | Pretendant | Peste | Danse | Horde | Gueux | Culte | Schisme | Croisade | Coupe | AnneesVolees | FausseLettre | Genie | Eruption | Tremblement | DigueRompue | Vague | Incendie | Verre)
+    }
+    /// Ce qu'il faut interdire pour que cet événement n'arrive pas.
+    pub fn sans(&self, e: Eid) -> Interdit { let x = &self.evts[e as usize]; Interdit { genre: x.genre, date: x.date, lieu: x.lieu, qui: x.qui[0] } }
 
     /// Inscrit un événement. Une cause précède toujours son effet.
     pub fn arrive(&mut self, mut e: Evt) -> Eid {
@@ -579,3 +594,23 @@ impl Terre {
 
 
 const _: () = assert!(RIEN == u32::MAX);
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    #[test]
+    fn effacer_un_jour_ne_change_rien_avant_lui() {
+        let monde = |sans: Vec<Interdit>, ans: i32| { let mut t = Terre::creer(1, Taille::Royaume, None).unwrap(); t.interdits = sans; for _ in 0..ans { t.passer_un_an(); } t };
+        let t = monde(vec![], 560);
+        let qui = |x: &Evt| (x.genre, x.date, x.lieu, x.qui);
+        for genre in [Genre::Querelle, Genre::Guerre, Genre::Tremblement] {
+            let v: Vec<Eid> = (0..t.evts.len() as Eid).filter(|&e| t.evts[e as usize].genre == genre).collect();
+            let e = v[v.len() / 2];
+            assert!(t.peut_s_effacer(e));
+            let w = monde(vec![t.sans(e)], ames::an(t.evts[e as usize].date) + 12);
+            assert_eq!(t.evts.iter().zip(&w.evts).position(|(a, b)| qui(a) != qui(b)), Some(e as usize), "{genre:?} : le premier écart est ce qu'on a effacé");
+            assert_eq!(w.lois(), Vec::<String>::new());
+        }
+    }
+}

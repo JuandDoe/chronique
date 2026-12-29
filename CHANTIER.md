@@ -16,7 +16,14 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
 - [x] **7. Les civilisations** : foi (`foi.rs`), savoirs (`savoirs.rs`), chantiers, villes libres, émeutes et banques (`villes.rs`)
 - [x] **7 bis. Après la guerre** : armes qui changent, trois versions, le lendemain, la pierre, les os, la mémoire, les surnoms (`memoire.rs`)
 - [x] **8. La folie** : `folie.rs` (hantise, creux, dragon, années volées, roi de verre, procès du mort, charrette de poisson, celui qui ne meurt pas, oubli) et `verre.rs` (mages, leur ville, dernier sort, Verre, mur)
-- [ ] **9. Suivre** : atlas, pages, affiche, étincelle, et si
+- [ ] **9. Suivre** (en cours)
+  - [x] garder un monde sur le disque, le rouvrir et le continuer (`garder.rs`, `annales.rs`)
+  - [x] la loupe et les fiches : la page de n'importe qui, d'un lieu, d'un pays, d'une guerre, d'une bataille, d'un peuple, d'un culte, et quatorze pages à part (`loupe.rs`, `fiches.rs`, `vies.rs`, `cites.rs`, `releve.rs`, `tables.rs`)
+  - [x] ce que la page reçoit pour dessiner mille ans (`vue.rs`), et de quoi lui répondre (`serveur::montrer`)
+  - [x] vingt genres d'événements s'effacent pour voir le monde sans eux (`Terre::sans`, `interdits`)
+  - [ ] la page : carte, frise, fiches, recherche (`explorer.rs`, `web/`)
+  - [ ] le film, la bataille rejouée, la rue, la carte qu'on croit, « Et si »
+  - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
@@ -53,13 +60,13 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Folie** : [x] 55 la bataille qui recommence · [x] 56 le creux · [x] 57 le mage et les années des autres · [x] 58 le dragon · [x] 59 le Verre avance · [x] 60 la peste de l'oubli · [x] 61 la ville des mages · [x] 62 un dieu naît · [x] 63 la fin du monde pour mars · [x] 64 le roi de verre · [x] 65 le procès du mort · [x] 66 l'empereur au poisson · [x] 67 celui qui ne meurt pas · [x] 68 un monde peut finir
 
-**Civilisations** : [ ] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
+**Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [ ] 82 celle qui a tout vu · [ ] 83 bataille rejouée · [ ] 84 carte vivante · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [ ] 87 records · [ ] 88 concours des mondes · [ ] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [ ] 83 bataille rejouée · [ ] 84 carte vivante · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
-**Venues en route** : [ ] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué · [x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur · [x] C les noms de lieux disent vrai : Champ-Rouge est là où l'on s'est battu, Montdor là où l'on a creusé · [ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde · [x] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
+**Venues en route** : [x] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué · [x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur · [x] C les noms de lieux disent vrai : Champ-Rouge est là où l'on s'est battu, Montdor là où l'on a creusé · [ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde · [x] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
 
 ## L'année, dans l'ordre
 
@@ -88,6 +95,8 @@ path = "…/examples/terre.rs"
 
 Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérifie les lois tous les cinq ans et s'arrête à la première faute ; `DITS=1` raconte les pires journées et une phrase de chaque genre ; `SONDE=1` montre l'or, les savoirs et les six plus grandes villes.
 
+`cargo test --lib grand` (dans l'atelier, avec le même `[profile.test]` que le projet : les nombres qui débordent s'y voient). `terre` garde son monde dans `monde-GRAINE-TAILLE/` ; un exemple `vue` y lit une fiche (`vue DOSSIER p123 l4 x0`, `p?7` : quelqu'un au hasard, mais toujours le même).
+
 ## Mesures
 
 | Monde | Années | Vies | Au bout | Temps |
@@ -96,6 +105,9 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 | royaume 1 | 900 | 8,3 M | 485 000 gens, 4 pestes (618 000 morts), 7 peuples | 21 s |
 | royaume 6 | 1 200 | 6,7 M | 31 767 gens : le Verre a passé le mur | 16 s |
 | continent 1 | 1 200 | 41,5 M | 1,9 M de gens, 8 133 lieux, 15 peuples | 102 s |
+| continent 1, gardé | 1 000 | 24,4 M | 2,23 M de gens, registre 196 Mo, état 146 Mo | 47 s, gardé en 1,9 s, rouvert en 5,7 s |
+
+Deux inconnus du continent sont cousins à treize ou vingt-trois générations (0,8 s pour le trouver) ; trente-six femmes, de mère en fille, jusqu'au bateau.
 
 ## Pièges rencontrés
 
@@ -113,4 +125,9 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 - **Une terre morte recevait encore de l'or**, et quelqu'un tenait deux terres à la fois. Corrigé à la racine : `payer()` ne verse rien à un fief disparu, `investir()` fait lâcher l'ancienne terre.
 - **Un siège meurt en septembre, et l'on n'en choisit un autre qu'en décembre** : entre les deux, passer par `habitable()` avant d'y loger quelqu'un.
 - **Le don s'emballe** : cinq porteurs de plus au débarquement, et il y a neuf cents mages mille ans après. Mesurer sur quatre graines avant de toucher à la fréquence.
+- **L'armée n'entrait jamais dans le creux** : la règle demandait une armée en route au dernier jour du mois, et presque aucune ne l'est. Avant de toucher à une probabilité, compter combien de cas y ont droit.
+- **Un interdit se demande juste avant l'événement**, avec le lieu et la personne que l'événement portera : demandé avant le tirage de la victime, il n'effaçait rien.
+- **Un parent a toujours un plus petit numéro que son enfant** : pour remonter les ancêtres, on descend les numéros, et chaque seau du registre ne s'ouvre qu'une fois.
+- **Un champ neuf dans `Terre`** doit entrer dans `tasser()` et `detasser()` (`garder.rs`), et `FORME` augmente : sinon un monde rouvert n'est plus le même. Un essai le voit.
+- **Un nom de pays change avec sa fortune** : dire « le royaume d'Orval » d'un comté de l'époque est faux. Toujours `jf_en(pays, date)`.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

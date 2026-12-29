@@ -107,6 +107,7 @@ impl Terre {
         if !d.pct((voix - 30).clamp(5, 90)) { return; }
         let v = self.registre.proche(p).copied().unwrap_or_default();
         let nom = match d.n(4) { 0 => format!("la Voie {}", noms::de(noms::prenom(v.prenom))), 1 => format!("ceux {}", noms::de(noms::prenom(v.prenom))), 2 => format!("la Parole {}", noms::de(noms::prenom(v.prenom))), _ => format!("les Enfants {}", noms::de(noms::prenom(v.prenom))) };
+        if self.interdit(Genre::Culte, l, p) { return; }
         self.fonder_un_culte(nom, l, p, u8::MAX, 78, cause);
     }
     fn fonder_un_culte(&mut self, nom: String, l: usize, p: Aid, parent: u8, elan: i32, cause: Eid) -> u8 {
@@ -174,6 +175,7 @@ impl Terre {
             let l = self.fiefs[h].siege as usize;
             let date = self.date;
             let Some(q) = self.lieux[l].ames.iter().filter(|a| matches!(a.metier, Metier::Pretre | Metier::Scribe) && a.age(date) > 28).max_by_key(|a| (a.trait_(Trait::Parole), a.id)).map(|a| a.id) else { continue };
+            if self.interdit(Genre::Schisme, l, q) { continue; }
             let mot = d.n(MOTS.len() as u32) as i32;
             let siens: Vec<usize> = self.arbre(h).into_iter().flat_map(|f| self.fiefs[f].lieux.clone()).map(|l| l as usize).filter(|&k| self.lieux[k].vivant() && self.lieux[k].culte as usize == c).collect();
             let e = self.arrive(Evt::new(Genre::Schisme).a(l).vers(x.saint as usize).qui(q).trone(h).n(siens.len() as i32, mot).car(self.foi.cultes[c].evt).pese(56));
@@ -205,6 +207,7 @@ impl Terre {
             let date = self.date;
             let ou = self.fiefs[roi].siege as usize;
             let Some(q) = self.lieux[ou].ames.iter().filter(|a| a.age(date) > 25 && a.rang < 2).max_by_key(|a| ((a.metier == Metier::Pretre) as i32 * 30 + a.trait_(Trait::Foi) + a.trait_(Trait::Parole), a.id)).map(|a| a.id) else { continue };
+            if self.interdit(Genre::Croisade, ou, q) { continue; }
             // Des hommes, des femmes, et des garçons qui ont dit qu'ils avaient dix-sept ans.
             let cle = self.cle("croix");
             let (mut hommes, mut partis) = (vec![], BTreeMap::new());

@@ -80,6 +80,7 @@ impl Terre {
         let mut reste = (self.gens / 4).min(230_000);
         lieux.retain(|&l| { let n = self.lieux[l].ames.len(); let va = n <= reste; reste = reste.saturating_sub(n); va });
         let gens: usize = lieux.iter().map(|&l| self.lieux[l].ames.len()).sum();
+        if self.interdit(Genre::Horde, ici, chef) { return; }
         let e = self.arrive(Evt::new(Genre::Horde).a(ici).qui(chef).n(gens as i32, lieux.len() as i32).car(sec).car(ciel).car(self.lieux[ici].famine).pese(70 + (gens as u32 / 20_000).max(1).ilog2() as i32 * 6));
         self.derniere_horde = date;
         // Il les a tous réunis, l'un après l'autre.
@@ -449,6 +450,7 @@ impl Terre {
             if siens.len() < 7 { continue; }
             let gens: usize = siens.iter().map(|&l| self.lieux[l].ames.len()).sum::<usize>() + self.lieux[ici].ames.len();
             self.fiefs[t].gueux = date;
+            if self.interdit(Genre::Gueux, ici, lui.id) { continue; }
             let cause = self.lieux[ici].famine.filter(|&e| date - self.evts[e as usize].date < 40).or(Some(self.fiefs[t].evt).filter(|_| riche)).or(self.secheresse(ici));
             let e = self.arrive(Evt::new(Genre::Gueux).a(ici).qui(lui.id).qui(self.fiefs[t].seigneur).trone(t).n(siens.len() as i32 + 1, gens as i32).car(cause).car(self.fiefs[t].evt).pese(30 + self.fiefs[t].titre as i32 * 8 + (gens as u32 / 4000).max(1).ilog2() as i32 * 4));
             let vieux = self.lieux[ici].fief as Fid;
