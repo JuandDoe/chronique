@@ -213,6 +213,7 @@ impl Bulle {
         self.reconnaitre();
         self.etre_reconnu();
         self.retrouver_le_lieu();
+        self.apprendre_les_nouvelles();
     }
 
     /// Dresse le village où l'on est, avec tous ses habitants à leur affaire. Ceux qu'on dirige sont posés à part.

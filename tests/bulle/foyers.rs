@@ -394,8 +394,8 @@ fn on_devient_seigneur() {
                 else if t % 600 == 0 { b.ordonner(Ordre::Batir); }
                 else if t % 600 == 300 && b.mon_fief() == Some(l) { let v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui) && !b.bande.contains(&c.qui)).map(|c| c.qui).collect();
                     if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 600) as usize % v.len()])); } }
-                // Ailleurs, rien ne calme le village, et l'on tient assez longtemps pour l'entendre.
-                if b.mon_fief() == Some(l) && g % 4 == 2 { b.w.lieux[l].colere = 150; if let Some(c) = b.corps.iter_mut().find(|c| c.qui == moi) { c.sante = sain.clone(); } }
+                // Ailleurs, on prend le village sans tomber, rien ne le calme, et l'on tient assez longtemps pour l'entendre.
+                if g % 4 == 2 { if b.mon_fief() == Some(l) { b.w.lieux[l].colere = 150; } for q in b.bande.clone().into_iter().chain([moi]) { if let Some(c) = b.corps.iter_mut().find(|c| c.qui == q) { c.sante = sain.clone(); } } }
                 if b.mon_fief() == Some(l) && !accuse {
                     accuse = true;
                     // Une fois sur deux, la maison renonce tout de suite : il ne reste que le village à craindre.

@@ -729,6 +729,11 @@ impl<'a> Plume<'a> {
             let _ = writeln!(o, "Au bord du fleuve, entre {} et {}.{}{}\n", bord(k.checked_sub(1), "les montagnes"), bord(Some(k + 1), "la mer"),
                 w.passeur_de(l).map_or(String::new(), |p| format!(" Passeur : {}.", self.p(p))), w.peage_de(l).map_or(String::new(), |k| format!(" Une chaîne barre l'eau depuis l'an {}.", an(w.evts[k.evt].date))));
         }
+        let su: Vec<String> = w.nouvelles_ici(l).into_iter().take(6).map(|(n, r)| {
+            let (mois, dit) = (r.date - w.evts[n.evt].date, self.texte(&w.telle_qu_on_la_dit(n.evt, r.dite), false));
+            format!("- {}, {} mois après : {}{}", date_txt(r.date), mois, self.lien_evt(n.evt), if r.dite == Dite::Vraie { String::new() } else { format!(". Ici, on dit : « {dit} »") })
+        }).collect();
+        if !su.is_empty() { let _ = writeln!(o, "Ce qu'on a appris d'ailleurs :\n\n{}\n", su.join("\n")); }
         let _ = writeln!(o, "Voisins : {}\n", q.voisins.iter().map(|&v| format!("[[{}]]", w.lieux[v].nom)).collect::<Vec<_>>().join(", "));
         if let (Some(h), Some(t)) = (&q.hameau, &q.tenure) {
             let batis: Vec<String> = crate::modele::Edifice::TOUS.iter().map(|&e| (h.compte(e), e)).filter(|x| x.0 > 0).map(|(n, e)| if n == 1 { e.nom().to_string() } else { format!("{n} {}s", e.nom().split_once(' ').unwrap().1) }).collect();

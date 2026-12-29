@@ -94,7 +94,7 @@ impl Monde {
             if self.alea.pct(rue + if chez_lui { 14 } else { 0 }) { self.tomber_malade(p, l); }
         }
         for v in self.lieux[l].voisins.clone() {
-            if self.deja_passee(v, f.source) || self.peste_ici(v).is_some() || self.par_lieu[v].is_empty() || !self.alea.pct(if f.barre.is_some() { 2 } else { 8 } * if f.grande { 5 } else { 1 }) { continue; }
+            if self.deja_passee(v, f.source) || self.peste_ici(v).is_some() || self.par_lieu[v].is_empty() || !self.alea.pct(if f.barre.is_some() { 2 } else { 8 } * if f.grande { 5 } else { 1 } * if self.averti(v, f.source) { 3 } else { 4 } / 4) { continue; }
             let t = self.dire("peste_gagne", Scene { l: Some(v), ..Default::default() });
             let e = self.evt(Genre::Peste, v, 46, format!("La peste gagne {}", tl(v)), t, &[], &[f.evt]);
             self.atteindre(v, f.source, e, f.grande);

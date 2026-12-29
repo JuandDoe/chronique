@@ -1,6 +1,7 @@
 //! Ce que les habitants se disent entre eux, et qu'on surprend en passant. Rien n'est inventé : tout ce qui se dit est arrivé.
 
 use super::*;
+use crate::sim::nouvelles::public;
 
 /// Jusqu'où porte une voix ordinaire, et à combien se tiennent deux personnes qui se parlent.
 const OUIE: i32 = 900;
@@ -37,10 +38,6 @@ fn propos(sorte: Sorte, mots: Vec<(usize, String)>) -> Propos { Propos { sorte, 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Sorte { Rancune, Mort, Bruit, Nous, Nouvelle, Manque, Guerre, Brouille, Eloge, Ami, Enfant, Amour }
 
-/// Ce que tout le monde peut savoir. Un complot ou un don caché n'arrive pas là.
-fn public(g: Genre) -> bool {
-    !matches!(g, Genre::Complot | Genre::Chantage | Genre::Eveil | Genre::Magie | Genre::Rumeur | Genre::Amour | Genre::Masque | Genre::Guilde | Genre::Projet | Genre::Enquete | Genre::Renom | Genre::Naissance)
-}
 
 impl Bulle {
     /// Une fois par seconde : la suite de ce qui se dit, ou le début d'autre chose.
@@ -192,12 +189,13 @@ impl Bulle {
         let su = |e: Eid| { let e = &w.evts[e]; public(e.genre) && !e.acteurs.iter().any(|a| a.1 == p || a.1 == q) };
         let recent = |f: &dyn Fn(&Evenement) -> bool| (0..w.evts.len()).rev().take_while(|&e| w.date - w.evts[e].date < 24).find(|&e| su(e) && f(&w.evts[e]));
         let ici = recent(&|e| e.lieu == self.lieu && w.date - e.date < 4 && e.poids >= 14);
-        let loin = recent(&|e| e.lieu != self.lieu && w.date - e.date >= 2 && e.poids >= 45);
-        for (e, la) in ici.map(|e| (e, true)).into_iter().chain(loin.map(|e| (e, false))) {
+        let loin = w.nouvelles_ici(self.lieu).into_iter().find(|(n, r)| w.date - r.date < 10 && su(n.evt)).map(|(n, r)| (n.evt, r.dite));
+        let dite = loin.map_or(Dite::Vraie, |x| x.1);
+        for (e, la) in ici.map(|e| (e, true)).into_iter().chain(loin.map(|x| (x.0, false))) {
             let ev = &w.evts[e];
             let lie = ev.acteurs.iter().map(|a| w.opinion(q, a.1)).max_by_key(|n| n.abs()).unwrap_or(0);
             let tete = if la { format!("{}. {}", pl.titre(e), ton(&["Tu y crois, toi ?", "C'est tout frais.", "On ne parle que de ça."], p + e)) }
-                else { format!("{} : {}.", pl.texte(&format!("Un marchand le disait, {}", crate::sim::al(ev.lieu)), false), pl.titre(e)) };
+                else { pl.texte(&format!("Un marchand le disait, {} : {}.", crate::sim::al(self.lieu), w.telle_qu_on_la_dit(e, dite)), false) };
             let cause = ev.causes.iter().copied().find(|&c| public(w.evts[c].genre));
             let mut mots = vec![dit(0, tete)];
             match (lie, cause) {
