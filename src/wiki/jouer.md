@@ -8,9 +8,9 @@ cargo run --release
 
 Des villages vus de dessus, où tu es un inconnu parmi de vrais habitants. La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
 
-L'écran de départ propose de reprendre, de commencer dans un monde au choix (son numéro, son âge, la vie qu'on y prend), et de régler l'image, le plein écran et la sauvegarde. `cargo run --release -- --graine 10` y va tout droit.
+L'écran de départ propose de reprendre, de commencer dans un monde au choix (son numéro, son âge, la vie qu'on y prend, et son visage), et de régler l'image, le plein écran et la sauvegarde. `cargo run --release -- --graine 10` y va tout droit.
 
-Le jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent avec l'heure, torches, brume et reflets. Sans vraie carte graphique, ou si cette image n'a pas pu s'afficher, il passe seul au rendu simple, vu d'aplomb. `F10` change de l'un à l'autre en pleine partie.
+Le jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent avec l'heure, torches, brume et reflets. Derrière un toit ou sous les arbres, ce qui te cache s'ouvre devant toi. Sans vraie carte graphique, ou si cette image n'a pas pu s'afficher, il passe seul au rendu simple, vu d'aplomb. `F10` change de l'un à l'autre en pleine partie.
 
 ## Les touches
 
@@ -18,7 +18,7 @@ Le jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent
 |---|---|
 | clic droit | aller, ou parler à quelqu'un |
 | clic gauche | regarder quelqu'un |
-| `ZQSD` ou flèches, molette | déplacer la vue, zoomer ; `C` revient sur toi |
+| `ZQSD` ou flèches, molette | déplacer la vue, zoomer par crans ; `C` revient sur toi |
 | `F` | attaquer la personne visée, ou l'achever si elle est à terre |
 | `K` | détrousser la personne visée |
 | `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour |

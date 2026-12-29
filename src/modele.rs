@@ -425,7 +425,7 @@ pub enum Espece { Loup, Ours, Cerf,
 pub struct Friche { pub entre: (Lid, Lid), pub evt: Eid, pub mage: Pid, pub force: i32, pub eclats: i32, pub depuis: Date }
 
 /// Ce qui tue de loin.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 pub enum Jet { Rien, Arc, Arbalete }
 
 /// Ce qui reste d'une histoire finie : le fort d'une maison qui a perdu sa terre, la tombe d'un mage, le tertre d'un tué à la guerre.
