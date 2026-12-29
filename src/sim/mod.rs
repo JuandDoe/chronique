@@ -8,6 +8,7 @@ mod dettes;
 pub mod destins;
 mod duels;
 mod age;
+mod buts;
 mod chansons;
 mod chasse;
 mod cartes;
@@ -185,6 +186,7 @@ impl Monde {
         self.vie_des_liens();
         self.vie_des_projets();
         self.vie_des_serments();
+        self.vie_des_buts();
         if self.date.rem_euclid(12) == 3 { self.essaimer(); }
         if self.date.rem_euclid(12) == 2 { self.repeupler(); }
         self.vie_du_pays();

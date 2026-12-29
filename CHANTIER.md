@@ -28,7 +28,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 1 | les métiers répondent à un besoin | **fait** |
 | 2 | les noms de famille naissent aussi | **fait** |
 | 3 | les catastrophes laissent des traces | **fait** |
-| 5 | les buts font agir | à faire |
+| 5 | les buts font agir | **fait** |
 | 6 | le caractère change | à faire |
 | 7 | l'amitié et l'amour pour tous, nés de ce qu'on a vécu | à faire |
 | 8 | noces, veillées, naissances, disputes en plein jour | à faire |
@@ -94,3 +94,7 @@ Ce que `sante` ne mesure pas encore :
 - **Ce que ça a coûté.** Village médian 14,4 → 12 : il y a eu des morts, et personne pour les remplacer d'un coup (point 11). Après une grande peste, les nobles pèsent plus lourd et des noms s'éteignent : bornes élargies à 38 % et à 40 noms.
 - **Robots.** Sur 300 parties par vie, avant et après, rien ne sort du bruit. Le Marchand mourait déjà dans 5 % des parties, pile sur sa borne : elle descend à 1, comme celle du Marcheur.
 - **Trouvé en chemin.** Un mort était soigneur (il gisait à côté de nous), arbitre d'une brouille, dans une troupe de visiteurs et dans un équipage de la mer.
+- **Point 5.** Le but s'affichait sur la page et presque rien ne le lisait. `src/sim/buts.rs` en tire onze gestes, chez les voisins ; ils ont toujours un effet, et ne s'écrivent que s'ils sortent de l'ordinaire. On jure trois fois plus souvent, et le serment dit d'où il vient. Avant, après : adultes qui ont tenté quelque chose pour leur but en cinq ans 0 → 44 % ; serment en cours, à 9 % ; couples, du tiède à l'uni 5,7 → 19. Seize mesures sur 28 au but.
+- **Piège.** Un premier essai écrivait tout : 6 000 « relève un voisin » par monde. Les événements isolés tombaient à 13 % et les causes croisées montaient à 71 %, par simple dilution. Avant de croire une mesure qui s'améliore, compter combien d'événements on a ajoutés.
+- **Ce que ça a coûté.** Récits jamais lus, en l'an 50 : 14 → 11 % (point 14).
+- **Essais au bord.** Avec `GRAINES`, `on_passe_la_seconde_porte` (la charrette) et `le_don_se_paie` (l'accusation de sorcellerie) tombent parfois : trois à cinq cas par série, donc zéro de temps en temps. Comparés avant et après sur cinq séries : ce n'est pas une régression.

@@ -22,14 +22,20 @@ Ces malheurs citent la pénurie à leur tour. On peut donc lire une défaite, et
 ```
 use chronique::{modele::*, sim};
 
-let monde = || { let mut w = sim::creer(Config { graine: 1, annees: 40, population: 300 }); w.avancer(120); w };
-let (mut libre, mut coupe) = (monde(), monde());
-// Un village qui ne tire pas de fer, et le même, dont plus personne ne passe les routes.
-let l = (0..libre.lieux.len()).find(|&l| libre.lieux[l].terrain == Terrain::Cote).unwrap();
-let e = coupe.evts.len() - 1;
-coupe.lieux[l].neige = Some((coupe.date + 24, e));
-libre.avancer(12);
-coupe.avancer(12);
-assert!(coupe.avance(l, Denree::Fer) < libre.avance(l, Denree::Fer));
-assert!(coupe.cours(l, Denree::Fer) > libre.cours(l, Denree::Fer));
+let monde = |graine| { let mut w = sim::creer(Config { graine, annees: 40, population: 300 }); w.avancer(120); w };
+let (mut reserves, mut prix) = ([0, 0], [0, 0]);
+// Un village seul peut avoir de la chance : on en compare six.
+for graine in 1..=6 {
+    let (mut libre, mut coupe) = (monde(graine), monde(graine));
+    // Un village qui ne tire pas de fer, et le même, dont plus personne ne passe les routes.
+    let l = (0..libre.lieux.len()).find(|&l| libre.lieux[l].terrain == Terrain::Cote).unwrap();
+    let e = coupe.evts.len() - 1;
+    coupe.lieux[l].neige = Some((coupe.date + 24, e));
+    for (k, w) in [&mut libre, &mut coupe].into_iter().enumerate() {
+        w.avancer(12);
+        reserves[k] += w.avance(l, Denree::Fer);
+        prix[k] += w.cours(l, Denree::Fer);
+    }
+}
+assert!(reserves[1] < reserves[0] && prix[1] > prix[0]);
 ```
