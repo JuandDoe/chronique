@@ -95,7 +95,7 @@ fn on_fonde_un_foyer_et_il_continue() {
 /// Le don se voit, se paie, soigne, effraie, et finit par emporter la raison.
 #[test]
 fn le_don_se_paie() {
-    let fils = ensemble(1..=10, |g| {
+    let fils = ensemble(1..=18, |g| {
         let jouer = || {
             let w = monde(g, 40);
             let l = peuple(&w);
@@ -106,6 +106,8 @@ fn le_don_se_paie() {
             // Le joueur et quelques autres le portent.
             let elus: Vec<Pid> = std::iter::once(b.moi).chain(b.w.par_lieu[l].iter().copied().filter(|&p| b.w.adulte(p)).step_by(9)).collect();
             for p in elus { b.w.personnes[p].genes = 2; b.w.personnes[p].don = Don::Cache; }
+            // Une fois sur deux, un village de dévots : c'est là qu'on dénonce.
+            if g % 2 == 0 { for p in b.w.par_lieu[l].clone() { b.w.personnes[p].traits.piete = 95; } }
             let (debut, mut n) = (b.w.evts.len(), [0u32; 6]);
             for t in 0..JOUR * 12 {
                 if t % 100 == 0 {

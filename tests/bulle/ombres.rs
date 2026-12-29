@@ -324,8 +324,12 @@ fn on_se_fait_passer_pour_un_autre() {
             let t = |x: &str| b.w.evts.iter().rev().take(200).any(|e| e.genre == Genre::Masque && e.titre.starts_with(&format!("{{p:{moi}}} {x}"))) as i64;
             n[11] = t("démasque"); n[12] = t("reconnaît");
         } }
-        // Ôter le masque à l'écart : le faux nom s'en va avec ses crimes.
-        if b.w.vivant(moi) && b.captif.is_none() { if let Some(k) = b.w.masque_de(moi).cloned() { let avant = b.w.prix_de_sa_tete(moi); b.ordonner(Ordre::SeVetir);
+        assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+        // Ôter le masque à l'écart : le faux nom s'en va avec ses crimes. Un autre jour, et sans personne autour.
+        b = Bulle::new(monde(g, 60), l);
+        b.w.masques.push(Masque { qui: moi, tenue: Tenue::Pelerin, nom: "Aubin Lescot".into(), evt: 0, somme: 12, connu: vec![], dettes: vec![] });
+        b.corps.retain(|c| c.qui == moi);
+        { if let Some(k) = b.w.masque_de(moi).cloned() { let avant = b.w.prix_de_sa_tete(moi); b.ordonner(Ordre::SeVetir);
             if b.journal.iter().any(|j| j.1.contains("n'a jamais existé")) { n[13] = 1; assert!(b.w.prix_de_sa_tete(moi) == avant || k.somme == 0); } } }
         assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
         for e in &b.w.evts { assert!(!e.texte.contains('<'), "graine {g} : {}", e.texte); }

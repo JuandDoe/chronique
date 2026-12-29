@@ -178,6 +178,18 @@ Une guerre qui tourne mal finit devant une porte : des pieux autour du manoir, d
 - **Au manoir**, « monter sur les murs » : tenir avec eux, vider un ballot de grain dans leur cuisine, sortir de nuit brûler le bélier. Ou tirer soi-même le verrou, contre de l'or, et passer pour un parjure le reste de sa vie.
 - **L'assaut** se joue : tant que le mur tient, ce sont des pierres et des flèches ; ensuite, il y a un trou, et tout le monde y court. Deux assauts repoussés, et l'on plie les tentes.
 
+## Ce qui rassemble un village
+
+Un jour vaut un mois : ce que la chronique vient d'écrire se joue le jour même, et tu peux y être.
+
+- **Le matin**, la cloche : on enterre quelqu'un, devant la chapelle. Le soir, les siens veillent.
+- **À midi**, on se presse à la porte d'un nouveau-né.
+- **L'après-midi**, deux voisins qui s'en veulent se le disent sur la place, et l'on fait cercle.
+- **Dès deux heures**, des noces, jusqu'à la nuit. Dehors s'il fait beau, à la taverne sinon.
+- **Un soir sur trois**, le plus vieux du village raconte ce qu'il a vu de plus grave. C'est arrivé, et il y était.
+
+Rien à faire de particulier : reste là un moment, l'arme au fourreau. Ceux dont c'est le jour s'en souviendront.
+
 ## Les foires
 
 Une fois l'an, à l'automne, un village tient sa foire. Elle dure une journée. On la crie le mois d'avant, et tout le monde vient : ceux qui t'aiment, et ceux qui t'ont juré quelque chose, même de très loin.

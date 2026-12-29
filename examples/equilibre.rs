@@ -270,6 +270,11 @@ fn vouloir(b: &Bulle, vie: Vie, d: &mut De, deja: &BTreeMap<String, u32>) -> Opt
     if matches!(vie, Vie::Chasseur | Vie::Marchand | Vie::Cambrioleur) { return metier(b, vie, d); }
     if longue(vie) { return grande_vie(b, vie, d); }
     let (h, or) = (b.heure().0, b.w.personnes[moi].or());
+    // Le sage et le paysan vont où vont les autres : une noce, un enterrement, une veillée.
+    if let Some(a) = b.assemblee().filter(|_| matches!(vie, Vie::Sage | Vie::Paysan) && b.route.is_none() && b.comptoir.is_none() && b.faim(moi) == 0) {
+        let (x, y) = (a.ou.0 * CASE + CASE / 2, a.ou.1 * CASE + CASE / 2);
+        return ((c.x - x).abs().max((c.y - y).abs()) > 4 * CASE && c.chemin_vide()).then_some(Ordre::Aller(x, y));
+    }
     if let Some(k) = b.comptoir.as_ref().filter(|k| !k.choix.is_empty()) {
         let trouver = |mots: &[&str]| mots.iter().find_map(|m| k.choix.iter().position(|x| x.prix <= or && x.genre() == *m)).map(Ordre::Choisir);
         let vital = trouver(if b.faim(moi) > 0 { &["Manger", "Aumone"] } else { &[] }).or_else(|| if c.sante.mal_en_point() { trouver(&["Soigner"]) } else { None }).or_else(|| if h >= 20 { trouver(&["Dormir"]) } else { None });
