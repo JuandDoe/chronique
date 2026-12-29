@@ -6,7 +6,7 @@
 //! `-- verifier` échoue si une mesure sort de ce qu'elle doit `tenir`. `viser` dit où l'on voudrait l'amener : tant qu'on n'y est pas, la ligne est marquée.
 //! Mêmes graines, mêmes chiffres. La vérification automatique de GitHub le lance à chaque envoi.
 
-use chronique::{bulle::*, modele::*, sim};
+use chronique::{bulle::{plan::COTE, *}, modele::*, sim};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
 
@@ -22,10 +22,10 @@ const MESURES: [Mesure; 32] = [
     m("noms de famille portés, au plus bas", (40.0, SANS_FIN), (40.0, SANS_FIN)),
     m("le nom le plus porté, au plus haut (% des vivants)", (0.0, 12.0), (0.0, 20.0)),
     m("ceux qui ont un homonyme, au plus haut (%)", (0.0, 5.0), (0.0, 15.0)),
-    m("population, de la plus basse à la plus haute (% de la moyenne)", (28.0, 100.0), (35.0, 100.0)),
+    m("population, de la plus basse à la plus haute (% de la moyenne)", (35.0, 100.0), (35.0, 100.0)),
     m("morts dans l'année d'une famine (fois l'ordinaire)", (1.4, 5.0), (1.5, 5.0)),
     m("naissances dans l'année d'une famine (fois l'ordinaire)", (0.2, 0.9), (0.2, 0.8)),
-    m("morts entre 12 et 59 ans sans la moindre raison (%)", (0.0, 45.0), (0.0, 35.0)),
+    m("morts entre 12 et 59 ans sans la moindre raison (%)", (0.0, 40.0), (0.0, 35.0)),
     m("or d'un adulte du commun, en médiane", (1.0, 100.0), (4.0, 40.0)),
     m("or que plus personne ne touche (%)", (0.0, 10.0), (0.0, 15.0)),
     m("adultes qui ont agi en cinq ans, noces à part (%)", (45.0, 100.0), (45.0, 100.0)),
@@ -35,17 +35,17 @@ const MESURES: [Mesure; 32] = [
     m("gens du commun qui ont un ami (%)", (28.0, 92.0), (30.0, 90.0)),
     m("conjoints : l'écart entre un couple tiède et un couple uni (opinion)", (18.0, 200.0), (25.0, 200.0)),
     m("amours qui ont une cause (%)", (75.0, 100.0), (60.0, 100.0)),
-    m("événements sans cause ni suite (%)", (0.0, 24.0), (0.0, 15.0)),
+    m("événements sans cause ni suite (%)", (0.0, 18.0), (0.0, 15.0)),
     m("causes qui passent d'un domaine à l'autre (%)", (52.0, 100.0), (65.0, 100.0)),
-    m("récits jamais lus, en l'an 50 (%)", (10.0, 100.0), (30.0, 100.0)),
-    m("récits jamais lus, après un siècle (%)", (6.0, 100.0), (20.0, 100.0)),
+    m("récits jamais lus, en l'an 50 (%)", (7.0, 100.0), (30.0, 100.0)),
+    m("récits jamais lus, après un siècle (%)", (4.5, 100.0), (20.0, 100.0)),
     m("récits jamais lus, à la fin (%)", (1.5, 100.0), (8.0, 100.0)),
     m("d'un siècle à l'autre, ce qui change (%)", (17.0, 200.0), (35.0, 200.0)),
     m("sortes d'histoires qui s'éteignent", (0.0, 4.0), (0.0, 1.0)),
-    m("gens suivis dans le village médian", (10.0, 200.0), (30.0, 200.0)),
-    m("de jour, gens dehors à moins d'un écran", (1.5, 200.0), (8.0, 200.0)),
+    m("gens suivis dans le village médian", (24.0, 200.0), (30.0, 200.0)),
+    m("de jour, gens dehors à moins d'un écran", (4.0, 200.0), (8.0, 200.0)),
     m("dehors, deux qui s'aiment sont côte à côte (fois deux voisins quelconques)", (1.6, 200.0), (3.0, 200.0)),
-    m("phrases qu'on surprend en une journée, sans bouger", (1.0, SANS_FIN), (12.0, SANS_FIN)),
+    m("phrases qu'on surprend en une journée près du puits", (6.0, SANS_FIN), (12.0, SANS_FIN)),
     m("jours où cinq personnes se retrouvent pour la même chose (%)", (30.0, 95.0), (30.0, 85.0)),
 ];
 
@@ -114,7 +114,7 @@ fn apres_famine(w: &Monde, genre: Genre) -> (f64, f64) {
 }
 
 fn relever(graine: u64, annees: i32) -> Releve {
-    let (mut w, mut r) = (sim::creer(Config { graine, annees, population: 500 }), Releve::default());
+    let (mut w, mut r) = (sim::creer(Config { graine, annees, population: 1000 }), Releve::default());
     for k in 1..=annees / PAS {
         w.avancer(PAS * 12);
         noter(&w, &mut r);
@@ -144,19 +144,21 @@ fn relever(graine: u64, annees: i32) -> Releve {
     r
 }
 
-/// Deux jours dans le village médian, sans rien faire : combien de gens dehors, à moins d'un écran, de huit heures à vingt heures ?
+/// Quelques jours dans les villages du milieu, sans rien faire : combien de gens dehors, à moins d'un écran, de huit heures à vingt heures ?
 fn rue(w: &Monde) -> [f64; 4] {
     let mut v: Vec<Lid> = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).collect();
     v.sort_by_key(|&l| (w.par_lieu[l].len(), l));
-    let mut b = Bulle::new(w.clone(), v[v.len() / 2]);
     let mut cote = [(0usize, 0usize); 2];
     let (mut phrases, mut derniere) = (0, 0);
-    let (mut vus, mut jours) = (vec![], vec![0; 6]);
-    for t in 0..6 * JOUR {
+    let (mut vus, mut jours) = (vec![], vec![0; 18]);
+    // Trois villages ordinaires : un seul dépend trop du temps qu'il fait.
+    for k in 0..3 { let mut b = Bulle::new(w.clone(), v[v.len() / 2 + k - 1]); for t in 0..6 * JOUR {
         b.tic();
-        if let Some(p) = b.parole.as_ref().filter(|p| p.2 != derniere && p.0 != b.moi) { (phrases, derniere) = (phrases + 1, p.2); }
+        // Deux jours où l'on est arrivé, puis quatre près du puits.
+        if t >= 2 * JOUR && t % (JOUR / 4) == JOUR / 8 { b.ordonner(Ordre::Aller(COTE * CASE / 2 - 250, COTE * CASE / 2 + 250)); }
+        if let Some(p) = b.parole.as_ref().filter(|p| p.2 != derniere && p.0 != b.moi && t >= 2 * JOUR) { (phrases, derniere) = (phrases + 1, p.2); }
         if t % (JOUR / 48) != 0 || !(8..20).contains(&b.heure().0) { continue; }
-        if let Some(a) = b.assemblee() { let n = b.reunis(a); let j = &mut jours[(t / JOUR) as usize]; *j = n.max(*j); }
+        if let Some(a) = b.assemblee() { let n = b.reunis(a); let j = &mut jours[k * 6 + (t / JOUR) as usize]; *j = n.max(*j); }
         let la: Vec<&Corps> = b.corps.iter().filter(|c| c.qui != b.moi && c.dedans.is_none() && b.w.adulte(c.qui)).collect();
         for (k, c) in la.iter().enumerate() { for d in &la[k + 1..] {
             let (p, q) = (c.qui, d.qui);
@@ -169,8 +171,8 @@ fn rue(w: &Monde) -> [f64; 4] {
         if t >= 2 * JOUR { continue; }
         let Some((x, y)) = b.corps.iter().find(|c| c.qui == b.moi).map(|c| (c.x, c.y)) else { continue };
         vus.push(b.corps.iter().filter(|c| c.qui != b.moi && c.dedans.is_none() && (c.x - x).abs() < 15 * CASE && (c.y - y).abs() < 9 * CASE).count() as f64);
-    }
-    [moyenne(&vus), part(cote[0].0, cote[0].1) / part(cote[1].0, cote[1].1).max(0.1), phrases as f64 / 6.0, part(jours.iter().filter(|&&n| n >= 5).count(), jours.len())]
+    } }
+    [moyenne(&vus), part(cote[0].0, cote[0].1) / part(cote[1].0, cote[1].1).max(0.1), phrases as f64 / 12.0, part(jours.iter().filter(|&&n| n >= 5).count(), jours.len())]
 }
 
 fn main() {

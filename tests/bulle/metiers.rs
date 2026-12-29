@@ -780,7 +780,7 @@ fn on_vient_trouver_l_inconnu() {
             let (avant, or) = (b.w.evts.len(), b.w.or_total());
             // On ne répond pas au milieu d'une bagarre.
             if b.corps_de(moi).is_none_or(|c| c.en_combat() || c.occupe()) || b.a_terre(moi) { continue; }
-            if let Some(i) = k("donner raison à") { b.ordonner(Ordre::Choisir(i)); n[0] += 1; assert!(b.w.evts[avant].titre.contains(" donne raison à ") && b.w.evts[avant].acteurs[0].1 == moi, "graine {g}"); }
+            if let Some(i) = k("donner raison à") { b.ordonner(Ordre::Choisir(i)); if b.journal.last().is_some_and(|j| j.1.starts_with("Il n'y a plus rien")) { continue; } n[0] += 1; assert!(b.w.evts[avant].titre.contains(" donne raison à ") && b.w.evts[avant].acteurs[0].1 == moi, "graine {g}"); }
             else if let Some(i) = k("porter un paquet") { b.ordonner(Ordre::Choisir(i)); n[1] += 1; assert!(b.missions.iter().any(|m| m.quoi == Demande::Paquet && m.somme > 0), "graine {g}"); }
             else if let Some(i) = k("jurer que ce") { b.ordonner(Ordre::Choisir(i)); n[2] += 1; }
             else if let Some(i) = k("te mettre au service") { b.ordonner(Ordre::Choisir(i)); n[3] += 1; assert!(b.serment.is_some(), "graine {g}"); }

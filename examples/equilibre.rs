@@ -9,7 +9,7 @@
 use chronique::{bulle::{combat::{Arme, Membre}, partie::Depart, plan::*, *}, modele::*};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Vie { Paysan, Curieux, Bagarreur, Marcheur, Voleur, Meneur, Sage, Chasseur, Marchand, Cambrioleur, Batisseur, Capitaine, Seigneur, Riche }
@@ -29,16 +29,16 @@ fn bornes(v: Vie) -> Bornes {
         Vie::Paysan => Bornes { morts: (0, 10), a_terre: (0, 15), premier_jour: 5, affames: 5, paliers: None },
         Vie::Curieux => Bornes { morts: (20, 55), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
         // Dans un village où il y a du monde dehors, celui qui frappe trouve à qui parler.
-        Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 85), premier_jour: 15, affames: 15, paliers: None },
+        Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 95), premier_jour: 15, affames: 15, paliers: None },
         Vie::Marcheur => Bornes { morts: (1, 30), a_terre: (25, 85), premier_jour: 30, affames: 10, paliers: None },
-        Vie::Voleur => Bornes { morts: (20, 65), a_terre: (75, 100), premier_jour: 85, affames: 10, paliers: None },
+        Vie::Voleur => Bornes { morts: (20, 65), a_terre: (75, 100), premier_jour: 92, affames: 10, paliers: None },
         Vie::Meneur => Bornes { morts: (0, 20), a_terre: (50, 95), premier_jour: 20, affames: 20, paliers: None },
         // Il a de quoi tout s'offrir, et s'offre tout : lui dit si un choix est mauvais, ou seulement trop cher pour les autres.
         Vie::Riche => Bornes { morts: (15, 55), a_terre: (75, 100), premier_jour: 25, affames: 10, paliers: None },
         // Qui travaille, mange et dort doit pouvoir s'acheter un couteau vers le cinquième jour, et viser une épée avant le vingtième.
         Vie::Chasseur => Bornes { morts: (0, 30), a_terre: (25, 80), premier_jour: 20, affames: 10, paliers: None },
         Vie::Marchand => Bornes { morts: (1, 50), a_terre: (20, 80), premier_jour: 15, affames: 10, paliers: None },
-        Vie::Cambrioleur => Bornes { morts: (15, 60), a_terre: (75, 100), premier_jour: 50, affames: 10, paliers: None },
+        Vie::Cambrioleur => Bornes { morts: (15, 60), a_terre: (75, 100), premier_jour: 60, affames: 10, paliers: None },
         // Une vie longue n'a que quarante-huit parties : trois malchanceux de plus ou de moins y font six pour cent.
         Vie::Batisseur => Bornes { morts: (0, 25), a_terre: (0, 50), premier_jour: 12, affames: 5, paliers: None },
         Vie::Capitaine => Bornes { morts: (1, 60), a_terre: (60, 100), premier_jour: 30, affames: 10, paliers: None },
@@ -351,9 +351,16 @@ fn donner(w: &mut Monde, p: Pid, mut n: i64) {
     assert!(n == 0, "tout le royaume n'y suffit pas");
 }
 
-fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
+/// Une graine sert à toutes les façons de vivre : on ne crée son monde qu'une fois, et l'on oublie ceux dont personne n'a plus besoin.
+fn depart(graine: u64) -> Monde {
+    static MONDES: Mutex<BTreeMap<u64, Arc<OnceLock<Monde>>>> = Mutex::new(BTreeMap::new());
+    let m = { let mut v = MONDES.lock().unwrap(); while v.len() > 12 { v.pop_first(); } v.entry(graine).or_default().clone() };
     // Au même mois que le joueur.
-    let mut w = Depart::monde(graine, 20 + graine as i32 % 5 * 15);
+    m.get_or_init(|| Depart::monde(graine, 20 + graine as i32 % 5 * 15)).clone()
+}
+
+fn jouer(vie: Vie, graine: u64, jours: u64) -> Bilan {
+    let mut w = depart(graine);
     let villages: Vec<Lid> = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).collect();
     let mut ici = villages[graine as usize % villages.len()];
     // Les guerres sont rares : le capitaine commence devant la porte d'une maison qui se bat, sinon il n'en verrait pas une.

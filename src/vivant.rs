@@ -99,7 +99,7 @@ impl Vivant {
             Err(e) => return Err(io(e)),
         };
         let neuf = etat.is_none();
-        let e = etat.unwrap_or_else(|| Etat { version: VERSION.into(), graine, population: population.unwrap_or(500), mois: 0, vise: 0, empreinte: 0 });
+        let e = etat.unwrap_or_else(|| Etat { version: VERSION.into(), graine, population: population.unwrap_or(1000), mois: 0, vise: 0, empreinte: 0 });
         let autres_regles = format!("Ce monde a été créé par une autre version du programme ({}, ici {VERSION}) : son histoire ne serait plus la même. Rien n'a été touché. Lance un nouveau monde avec un autre --sortie.", e.version);
         if !meme_histoire(&e.version) { return Err(autres_regles); }
         if e.graine != graine { return Err(format!("« {nom} » contient le monde {}, pas le monde {graine}.", e.graine)); }

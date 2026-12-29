@@ -13,7 +13,7 @@ impl Bulle {
     pub fn sans_moi(&self) -> Ailleurs {
         let w = &self.w;
         let depuis = self.vies.first().map_or(w.date, |v| v.debut);
-        let mut autre = partie::Depart::monde(w.cfg.graine, (depuis - AN_DEBUT * 12) / 12);
+        let mut autre = partie::Depart::monde_de(w.cfg.graine, (depuis - AN_DEBUT * 12) / 12, w.cfg.population);
         let avant = autre.personnes.len();
         autre.avancer(w.date - autre.date);
         let nous: Vec<Pid> = self.vies.iter().map(|v| v.qui).collect();

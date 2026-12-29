@@ -34,7 +34,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 8 | noces, veillées, naissances, disputes en plein jour | **fait** |
 | 9 | la journée suit les liens, le deuil et la saison | **fait** |
 | 10 | les habitants se parlent | **fait** |
-| 11 | des villages deux fois plus peuplés, et des lieux qui rassemblent | à faire |
+| 11 | des villages deux fois plus peuplés, et des lieux qui rassemblent | **fait** |
 | 12 | des villages qui ne se ressemblent pas | à faire |
 | 13 | des nouvelles qui voyagent | à faire |
 | 14 | des textes qui ne se répètent pas, et ne mentent pas | à faire |
@@ -42,7 +42,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 16 | des époques | à faire |
 | 17 | la curiosité n'est plus punie | à faire |
 | 18 | regarder le monde sans personnage | à faire |
-| – | petits défauts : question qui reste à l'écran, « à les Tourbières » | à faire |
+| – | petits défauts : question qui reste à l'écran, « à les Tourbières » | **fait** |
 
 ## Ce qu'on a mesuré au départ (v0.25.1)
 
@@ -78,7 +78,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 Ce que `sante` ne mesure pas encore :
 
 - **Buts.** 78 à 81 % des adultes affichent un but que rien ne lit (devoir, richesse, pouvoir). 2 à 6 % ont un serment en cours.
-- **Villages.** 20 bâtiments partout, sur le même plan. Avec 1000 personnes suivies : 41 à 45 au village médian, pour un tic toujours sous 0,02 ms.
+- **Villages.** 20 bâtiments partout, sur le même plan. 
 - **Robots.** En 20 jours, le Curieux meurt dans 45 % des parties et perd un membre dans 77 % ; 1 à 4 % des adultes du monde sont dans ce cas.
 
 ## Journal
@@ -105,3 +105,5 @@ Ce que `sante` ne mesure pas encore :
 - **Essais.** Quatre essais de la bulle attendaient encore le hasard (prime, masque, sorcellerie, commerce) : ils posent leur scène, ou regardent plus de mondes.
 - **Point 9.** Une journée ne dépendait que du métier. `src/bulle/journees.rs` relit chaque matin qui l'on aime, qui l'on pleure et le mois où l'on est. Mesure ajoutée : ceux qui s'aiment sont côte à côte dehors 1,3 → 2,8 fois plus que deux voisins quelconques. L'essai du deuil a trouvé que `parente()` ne rend que les vivants : on ne peut pas y chercher ses morts. Les robots ont trouvé un mort qui enlevait le joueur : le ravisseur perdait tout son sang en chemin.
 - **Point 10.** On ne se parlait jamais devant le joueur. `src/bulle/causeries.rs` tire chaque échange d'un fait du monde (deuil, bruit, rancune, nouvelle, manque) et fait s'approcher deux personnes quand personne n'est face à face. Mesure ajoutée : phrases surprises en une journée sans bouger, 0,9 → 1,8 au village médian, une vingtaine dans un gros village : le point 11 doit la relever. Une question laissée sans réponse restait à l'écran les trois quarts du temps et faisait taire tout le monde ; elle s'en va.
+- **Point 11.** Le jeu suit mille personnes au lieu de cinq cents, dans les mêmes 24 villages, et `corvee()` et `sortir_sa_chaise()` donnent un endroit à chaque heure : le puits, la place, la terrasse, le pas des portes. Avant, après, sur trois villages ordinaires : gens suivis 12 → 30, gens dehors à moins d'un écran 2,4 → 6,8 (visé : 8), phrases près du puits environ 10 par jour. Il a fallu suivre : l'or de départ (`aisance()`), les chances d'acheter une terre, et la part des brigands qui visent le joueur. Les essais de la bulle restent à cinq cents personnes (au-delà, leurs mondes dépassent 10 Go) ; `equilibre` et `sante` jouent à l'échelle réelle.
+- **Bornes changées.** Élargies : bagarreur à terre 85 → 95 %, voleur et cambrioleur à terre le premier jour 85 → 92 et 50 → 60 % (deux fois plus de témoins), récits jamais lus 10 → 7 et 6 → 4,5 % (deux fois plus d'événements, à reprendre au point 14). Resserrées : population, morts sans raison, événements isolés, gens suivis, gens dehors.

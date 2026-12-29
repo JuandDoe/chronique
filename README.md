@@ -2,7 +2,7 @@
 
 Un monde médiéval avec magie qui vit tout seul. Il se lit comme une chronique dans Obsidian, se regarde sur une carte animée, et se vit de l'intérieur dans un jeu vu de dessus.
 
-Personne n'écrit les histoires. Environ 500 personnes croient, aiment, mentent et se vengent pendant 200 ans, et chaque événement garde ce qui l'a provoqué. Même graine, même monde.
+Personne n'écrit les histoires. Environ mille personnes croient, aiment, mentent et se vengent pendant 200 ans, et chaque événement garde ce qui l'a provoqué. Même graine, même monde.
 
 ## Lancer
 
@@ -25,7 +25,7 @@ La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier com
 |---|---|
 | `--graine N` | même graine, même monde |
 | `--annees N` | durée de l'histoire (200) |
-| `--population N` | personnes suivies en même temps (500) |
+| `--population N` | personnes suivies en même temps (1000) |
 | `--sortie CHEMIN` | où écrire ; le programme refuse d'écraser un dossier existant |
 | `--recits N` | affiche N récits dans le terminal |
 | `--sans-fichiers` | simule sans rien écrire |

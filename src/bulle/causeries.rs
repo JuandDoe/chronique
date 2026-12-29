@@ -88,7 +88,8 @@ impl Bulle {
     }
 
     fn engager_une_causerie(&mut self, i: usize) {
-        if self.tic < self.silence || self.parole.as_ref().is_some_and(|p| self.tic - p.2 < 7 * TICS_PAR_SECONDE) { return; }
+        // La nuit, on rentre : deux bavards y passeraient jusqu'au matin.
+        if !(6..22).contains(&self.heure().0) || self.tic < self.silence || self.parole.as_ref().is_some_and(|p| self.tic - p.2 < 7 * TICS_PAR_SECONDE) { return; }
         let ici = self.ou(i);
         let mut la: Vec<(i32, usize)> = (0..self.corps.len()).filter(|&k| k != i && self.corps[k].dedans == self.corps[i].dedans && self.w.adulte(self.corps[k].qui)).map(|k| (self.ecart(k, ici), k)).filter(|x| x.0 <= OUIE).collect();
         la.sort_unstable();
@@ -115,12 +116,14 @@ impl Bulle {
         // Personne n'est face à face : quelqu'un qui n'a rien de mieux à faire traverse, et va parler à un autre.
         self.silence = self.tic + 3 * TICS_PAR_SECONDE;
         if self.corps[i].dedans.is_some() { return; }
-        let oisif = |k: usize| self.tranquille(k) && !self.corps[k].occupe() && matches!(self.corps[k].fait, Fait::Flane | Fait::Attend) && self.habite_ici(self.corps[k].qui) && !self.guide(self.corps[k].qui) && self.attendu(self.corps[k].qui, (self.tic % JOUR * 1440 / JOUR) as i64).is_none();
+        let oisif = |k: usize| self.tranquille(k) && !self.corps[k].occupe() && (matches!(self.corps[k].fait, Fait::Flane | Fait::Attend | Fait::Boit | Fait::Puise) || matches!(self.corps[k].cible, Some(Cible::Place | Cible::Seuil(_))))
+            && self.corps[k].fait != Fait::Garde && self.habite_ici(self.corps[k].qui) && !self.guide(self.corps[k].qui) && self.attendu(self.corps[k].qui, (self.tic % JOUR * 1440 / JOUR) as i64).is_none();
         let v: Vec<usize> = la.iter().map(|x| x.1).filter(|&k| oisif(k)).collect();
-        let deux = v.iter().enumerate().flat_map(|(n, &a)| v[n + 1..].iter().map(move |&b| (a, b)))
-            .filter(|&(a, b)| self.w.opinion(self.corps[a].qui, self.corps[b].qui) > -25 && !self.de_quoi_parler([self.corps[a].qui, self.corps[b].qui]).is_empty())
-            .min_by_key(|&(a, b)| (self.ecart(a, self.ou(b)), a, b));
-        if let Some((a, b)) = deux {
+        let mut deux: Vec<(i32, usize, usize)> = v.iter().enumerate().flat_map(|(n, &a)| v[n + 1..].iter().map(move |&b| (a, b))).map(|(a, b)| (self.ecart(a, self.ou(b)), a, b)).collect();
+        deux.sort_unstable();
+        // Chercher quoi se dire relit deux ans d'histoire : on ne le fait que pour les plus proches.
+        let deux = deux.into_iter().filter(|&(_, a, b)| self.w.opinion(self.corps[a].qui, self.corps[b].qui) > -25).take(3).find(|&(_, a, b)| !self.de_quoi_parler([self.corps[a].qui, self.corps[b].qui]).is_empty());
+        if let Some((_, a, b)) = deux {
             let q = self.corps[b].qui;
             for k in [a, b] { self.corps[k].pause = self.tic + 15 * TICS_PAR_SECONDE; }
             self.corps[b].chemin.clear();
@@ -225,14 +228,16 @@ impl Bulle {
             v.push(propos(Sorte::Brouille, vec![dit(0, match (p + s.evt) % 3 {
                 0 => format!("{}, je ne lui parle plus. Entre nous, il y a {}.", w.nom(s.cible), motif(s)), 1 => format!("Si {} s'assied, je me lève. Tu sais pourquoi : {}.", w.nom(s.cible), motif(s)),
                 _ => format!("Il y a des nuits où je repense {}. {} dort, à cette heure-là.", a(s), w.nom(s.cible)) }),
-                dit(1, if n >= 25 { "Tu devrais lui parler quand même." } else if n <= -20 { ton(&["Moi non plus.", "On est deux.", "Il y en a d'autres que toi, tu sais."], q + s.evt) } else { ton(&["Laisse. Ça te mange.", "Et tu en ferais quoi, de tes excuses ?", "Je ne veux pas m'en mêler."], q + s.evt) }.into())]));
+                dit(1, if n >= 25 { "Tu devrais lui parler quand même." } else if n <= -20 { ton(&["Moi non plus.", "On est deux.", "Il y en a d'autres que toi, tu sais."], q + s.evt) }
+                    else { ton(&["Laisse. Ça te mange.", "Et tu en ferais quoi, de tes excuses ?", "Je ne veux pas m'en mêler."], q + s.evt) }.into())]));
         }
         if let Some(s) = x.souvenirs.iter().filter(absent).filter(|s| w.poids_actuel(s) >= 22).max_by_key(|s| (w.poids_actuel(s), s.evt)) {
             let n = w.opinion(q, s.cible);
             v.push(propos(Sorte::Eloge, vec![dit(0, match (p + s.evt) % 4 {
                 0 => format!("{}, on peut compter dessus. Je repense {}.", w.nom(s.cible), a(s)), 1 => format!("Il y a eu {}. Sans {}, je ne sais pas.", motif(s), w.nom(s.cible)),
                 2 => format!("Ne dis pas de mal {} devant moi. Il y a eu {}.", de(&w.nom(s.cible)), motif(s)), _ => format!("Je dois quelque chose à {} : {}.", w.nom(s.cible), motif(s)) }),
-                dit(1, if n <= -20 { "Alors on ne connaît pas la même personne." } else if n >= 25 { ton(&["On n'en a pas tant, des comme ça.", "Je pense pareil.", "Dis-le-lui, un jour."], q + s.evt) } else { ton(&["Si tu le dis.", "Je ne savais pas.", "On ne voit pas toujours ce que font les gens."], q + s.evt) }.into())]));
+                dit(1, if n <= -20 { "Alors on ne connaît pas la même personne." } else if n >= 25 { ton(&["On n'en a pas tant, des comme ça.", "Je pense pareil.", "Dis-le-lui, un jour."], q + s.evt) }
+                    else { ton(&["Si tu le dis.", "Je ne savais pas.", "On ne voit pas toujours ce que font les gens."], q + s.evt) }.into())]));
         }
         if let Some(k) = x.liens.iter().find(|k| k.ami && w.vivant(k.avec) && k.avec != q && w.personnes[k.avec].lieu != self.lieu) {
             v.push(propos(Sorte::Ami, vec![dit(0, format!("Des nouvelles {} ?", de(&prenom(k.avec)))), dit(1, pl.texte(&format!("Toujours {}, à ce qu'on dit.", crate::sim::al(w.personnes[k.avec].lieu)), false))]));

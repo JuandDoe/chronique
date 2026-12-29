@@ -52,6 +52,9 @@ impl Monde {
         (cols as usize, (n as usize).div_ceil(cols as usize))
     }
 
+    /// Combien d'or tourne dans un village, sur cent : cent quand on y suit vingt personnes, deux cents quand on en suit quarante.
+    pub(crate) fn aisance(&self) -> i64 { let (c, r) = self.grille(); (self.cfg.population * 24 / (c * r)) as i64 / 5 }
+
     fn lieux_initiaux(&mut self) {
         let (cols, rangs) = self.grille();
         let n = cols * rangs;
@@ -87,7 +90,8 @@ impl Monde {
             self.par_lieu.push(vec![]);
             self.lieux.push(Lieu::neuf(nom.to_string(), terrain, (x, y), f, peuple, peuple / 2));
             self.lieux[i].colere = 10;
-            self.doter(Bourse::Lieu(i), peuple / 4);
+            // Deux fois plus de gens à payer, deux fois plus d'or dans les coffres.
+            self.doter(Bourse::Lieu(i), peuple * self.aisance() / 400);
         }
         for (i, lieu) in self.lieux.iter_mut().enumerate().take(n) {
             let (cx, cy) = (i % cols, i / cols);

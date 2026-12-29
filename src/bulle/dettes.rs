@@ -149,7 +149,7 @@ impl Bulle {
         let mut v = vec![];
         if self.w.personnes[self.moi].or() >= n { v.push((format!("lui prêter {}, contre {} dans un an", pieces(n), Monde::interet(n, Gage::Parole)), 0, Offre::Preter(q, n))); }
         self.noter(format!("{} t'attend, son bonnet à la main.", self.w.nom(q)));
-        if v.is_empty() { self.parole = Some((q, "« On m'avait dit que tu avais de quoi. Tant pis. »".into(), self.tic)); } else { self.proposer(self.w.nom(q), mots.into(), v); }
+        if v.is_empty() { self.parole = Some((q, "« On m'avait dit que tu avais de quoi. Tant pis. »".into(), self.tic)); } else { v.push(("le laisser repartir les mains vides".into(), 0, Offre::Ignorer(q))); self.proposer(self.w.nom(q), mots.into(), v); }
     }
 
     /// La dette pour laquelle on est venu nous trouver.

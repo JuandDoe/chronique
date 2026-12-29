@@ -21,7 +21,7 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
 
   --graine N        même graine, même monde (défaut : 1)
   --annees N        durée de l'histoire (défaut : 200)
-  --population N    personnes suivies en même temps (défaut : 500)
+  --population N    personnes suivies en même temps (défaut : 1000)
   --sortie CHEMIN   où écrire (défaut : monde-<graine>, monde-<graine>-vivant
                     ou observatoire-<graine>.html)
   --sans-fichiers   simule sans rien écrire, pour mesurer la vitesse
@@ -253,7 +253,7 @@ fn raconter(partie: &Path, sortie: Option<PathBuf>) {
 }
 
 fn main() {
-    let mut cfg = Config { graine: 1, annees: 200, population: 500 };
+    let mut cfg = Config { graine: 1, annees: 200, population: 1000 };
     let (mut sortie, mut ecrire, mut recits) = (None, true, 0usize);
     let mut population = None;
     let mut donnees = vec![];

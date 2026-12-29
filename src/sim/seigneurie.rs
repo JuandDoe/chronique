@@ -25,9 +25,9 @@ impl Monde {
         if villages.len() < 3 || tenus * 2 >= villages.len() { return None; }
         villages.into_iter().filter(|&l| self.lieux[l].tenure.is_none() && self.maisons[m].siege != l).min_by_key(|&l| (self.lieux[l].or(), l))
     }
-    pub(crate) fn prix_d_une_terre(&self, l: Lid) -> i64 { (80 + self.lieux[l].or() / 2).min(250) }
+    pub(crate) fn prix_d_une_terre(&self, l: Lid) -> i64 { (80 + self.lieux[l].or() * 50 / self.aisance().max(1)).min(250) }
     /// Une maison ne vend que si l'or manque.
-    pub(crate) fn vendrait(&self, m: Mid) -> bool { self.maisons[m].or() < 200 }
+    pub(crate) fn vendrait(&self, m: Mid) -> bool { self.maisons[m].or() < 2 * self.aisance() }
 
     // ---------- Gagner, perdre ----------
 
@@ -300,6 +300,9 @@ impl Monde {
 
     /// Chaque année, une maison récompense, ou vend ce qu'elle ne peut plus payer.
     pub(super) fn donner_des_terres(&mut self) {
+        // Deux fois plus de monde, et toujours autant de villages : on attend son tour plus longtemps.
+        let aisance = self.aisance().max(1) as i32;
+        let envie = |n: i32| (n * 100 / aisance).max(1);
         for m in 0..self.maisons.len() {
             let Some(l) = self.terre_a_ceder(m) else { continue };
             let d = self.decideur(m).unwrap();
@@ -308,12 +311,12 @@ impl Monde {
                 && self.maisonnee(p).iter().all(|&x| self.disponible(x) || !self.adulte(x) && !self.joue(x))).collect();
             let fidele = libres.iter().copied().filter(|&p| (self.personnes[p].metier == Metier::Chevalier || self.personnes[p].serment.is_some_and(|s| s.0 == m)) && self.opinion(d, p) >= 15).max_by_key(|&p| (self.opinion(d, p), p));
             if let Some(p) = fidele {
-                if self.alea.pct(12) { let causes = self.pire_ou_meilleur(d, p); self.infeoder(p, l, Titre::Recu, causes); continue; }
+                if self.alea.pct(envie(12)) { let causes = self.pire_ou_meilleur(d, p); self.infeoder(p, l, Titre::Recu, causes); continue; }
             }
             let prix = self.prix_d_une_terre(l);
             if !self.vendrait(m) { continue; }
             let riche = libres.into_iter().filter(|&p| self.personnes[p].or() >= prix && self.personnes[p].traits.ambition > 40).max_by_key(|&p| (self.personnes[p].or(), p));
-            if let Some(p) = riche { if self.alea.pct(35) { self.payer(Bourse::Personne(p), Bourse::Maison(m), prix); self.infeoder(p, l, Titre::Achete, vec![]); } }
+            if let Some(p) = riche { if self.alea.pct(envie(35)) { self.payer(Bourse::Personne(p), Bourse::Maison(m), prix); self.infeoder(p, l, Titre::Achete, vec![]); } }
         }
     }
     /// Ce qui fait que d estime p.

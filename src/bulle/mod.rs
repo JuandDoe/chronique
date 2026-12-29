@@ -843,9 +843,9 @@ impl Bulle {
         if (420..1080).contains(&m) && self.w.passeurs.contains(&p) { if let Some(b) = self.plan.premier(Usage::Port) { return (Cible::Batiment(b), Fait::Travaille); } }
         if let Some(x) = self.porter_le_deuil(p, jour, m).or_else(|| self.travail_de_saison(p, jour, m)) { return x; }
         if let Some(x) = self.corvee(p, jour, m) { return self.plutot_avec(p, x); }
-        self.plutot_avec(p, match m {
+        let (cible, fait) = match m {
             ..420 => (Cible::Place, Fait::Flane),
-            720..810 => if soir < 50 { (Cible::Place, Fait::Flane) } else { (logis, Fait::Mange) },
+            720..810 => if soir < if self.fait_bon() { 80 } else { 50 } { (Cible::Place, Fait::Flane) } else { (logis, Fait::Mange) },
             ..1080 => match q.metier {
                 // Un jour aux champs, un jour au chantier.
                 Metier::Paysan | Metier::Artisan | Metier::Marchand if !self.plan.chantiers.is_empty() && (self.plan.champs.is_empty() || (p as u64 + jour).is_multiple_of(2)) => (Cible::Chantier(p % self.plan.chantiers.len()), Fait::Travaille),
@@ -859,7 +859,8 @@ impl Bulle {
                 _ => (chez(Usage::Manoir), Fait::Attend),
             },
             _ => match soir { 0..45 => (chez(Usage::Taverne), Fait::Boit), 45..65 => (Cible::Place, Fait::Flane), _ => (logis, Fait::Mange) },
-        })
+        };
+        self.plutot_avec(p, self.sortir_sa_chaise(p, jour, m, cible, fait))
     }
 
     /// Ni pluie, ni neige, ni gel : on sort sa chaise.
@@ -877,7 +878,9 @@ impl Bulle {
         let h = (p as u64 * 41 + jour * 23 + m as u64 / 60 * 37) % 100;
         let dehors = if self.fait_bon() { 34 } else { 24 };
         let vieux = if self.w.age(p) >= 60 { 25 } else { 0 };
-        if h < 14 { Some((Cible::Puits, Fait::Puise)) } else if h < dehors + vieux { Some((Cible::Seuil(self.logis(p)), Fait::Travaille)) } else if h < 40 + vieux && self.fait_bon() { Some((Cible::Place, Fait::Flane)) } else { None }
+        // On va au puits à la même heure que les autres : c'est là qu'on apprend tout.
+        let eau = if matches!(m / 60, 7 | 8 | 17) { 34 } else { 8 };
+        if h < eau { Some((Cible::Puits, Fait::Puise)) } else if h < dehors + vieux && eau < 20 { Some((Cible::Seuil(self.logis(p)), Fait::Travaille)) } else if h < 46 + vieux && self.fait_bon() { Some((Cible::Place, Fait::Flane)) } else { None }
     }
 
     fn occuper(&mut self, i: usize) {
@@ -1171,7 +1174,7 @@ impl Bulle {
             v.push(match (c.fait, c.dedans.is_some()) {
                 (Fait::Dort, true) => "Dort", (Fait::Dort, _) => "Rentre dormir", (Fait::Travaille, false) if c.chemin.is_empty() && matches!(c.cible, Some(Cible::Seuil(_))) => ["Fend du bois", "File de la laine", "Répare un outil", "Écosse des fèves"][q % 4],
                 (Fait::Travaille, false) if c.cible == Some(Cible::Place) && self.jour_de_marche() => "Fait le marché", (Fait::Travaille, _) => "Travaille", (Fait::Puise, _) => "Tire de l'eau", (Fait::Mange, true) => "Mange", (Fait::Mange, _) => "Rentre manger",
-                (Fait::Boit, true) => "Boit à la taverne", (Fait::Boit, _) => "Va à la taverne", (Fait::Prie, true) => "Prie", (Fait::Prie, _) => "Va prier", (Fait::Flane, _) => "Flâne",
+                (Fait::Boit, true) => "Boit à la taverne", (Fait::Boit, _) if c.chemin.is_empty() => "Boit devant la taverne", (Fait::Boit, _) => "Va à la taverne", (Fait::Prie, true) => "Prie", (Fait::Prie, _) => "Va prier", (Fait::Flane, _) => "Flâne",
                 (Fait::Joue, _) => "Joue", (Fait::Garde, _) => "Monte la garde", (Fait::Part, _) => if self.route.is_some() { "Voyage" } else { "Quitte le village" }, (Fait::Attend, _) => "Attend",
                 (Fait::Seaux, _) => "Passe des seaux",
                 (Fait::Suit, _) => "Te suit", (Fait::Vient, _) => "Cherche quelqu'un", (Fait::SeBat, _) => "Se bat", (Fait::Fuit, true) => "Se cache", (Fait::Fuit, _) => "S'enfuit", (Fait::SeRemet, true) => "Se remet de ses blessures", (Fait::SeRemet, _) => "Rentre se soigner",
