@@ -1,6 +1,6 @@
 //! La souris, le clavier et la vue : des gestes, traduits en ordres.
 
-use super::*;
+use super::{pixel::mesure::Crans, *};
 
 /// Qui est sous le curseur.
 #[derive(Resource, Default)]
@@ -12,13 +12,6 @@ pub struct Survol(pub Option<Pid>);
 #[derive(Resource)]
 pub struct Relief { pub biais: f32, pub toit: fn(&Bulle, Vec2) -> Option<Vec2>, pub ailleurs: Vec2, pub cale: Vec2, pub crans: Option<Crans> }
 impl Default for Relief { fn default() -> Self { Relief { biais: 0.0, toit: |_, _| None, ailleurs: Vec2::ZERO, cale: Vec2::ZERO, crans: None } } }
-/// L'échelle où un pixel de l'image en fait un de la fenêtre ; puis combien il en fait au plus loin, au plus près, et ce qu'on y ajoute à chaque cran. Toujours un compte rond : entre deux, des pixels seraient plus larges que d'autres.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Crans { pub un: f32, pub loin: f32, pub pres: f32, pub pas: f32 }
-impl Crans {
-    /// L'échelle permise la plus proche de celle-ci, puis à tant de crans de là.
-    pub fn caler(&self, echelle: f32, crans: f32) -> f32 { self.un / ((self.un / echelle).round() + crans * self.pas).clamp(self.loin, self.pres) }
-}
 impl Relief {
     /// La distance du curseur à quelqu'un debout, des pieds à la tête.
     pub fn ecart(&self, pieds: Vec2, haut: f32, v: Vec2) -> f32 { let h = (v.y - pieds.y).clamp(0.0, haut * self.biais * METRE); v.distance(pieds + Vec2::Y * h) }

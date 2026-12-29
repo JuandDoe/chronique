@@ -2,7 +2,7 @@
 //! Ce ne sont que des images posées sur la grille des gros pixels : l'accueil reste léger, même là où le rendu pixel ne le serait pas.
 
 pub use super::{corps::Mise, gens::mise};
-use super::{corps::{self, Pose}, glaise::sort, gros, interface::{cadre, image, lettre, portee, tirer, u, CASES, CREME, CURSEUR, FILET, OMBRE, OR, PALE, PIXEL}, palette::PALETTE, police, rideau::{Rideau, NUIT}, volee};
+use super::{corps::{self, Pose}, glaise::sort, gros, interface::{cadre, image, lettre, portee, tirer, u, CASES, CREME, CURSEUR, FILET, OMBRE, OR, PALE, PIXEL}, mesure::cadence, palette::PALETTE, police, rideau::{Rideau, NUIT}, vernis::Vernis, volee};
 use crate::accueil::{Ligne, Rang, Tenture};
 use bevy::{asset::RenderAssetUsages, image::{CompressedImageFormats, ImageSampler, ImageType}, prelude::*, render::render_resource::{Extent3d, TextureDimension, TextureFormat}, sprite::Anchor, ui::UiScale, window::{CursorIcon, CustomCursor, CustomCursorImage, PrimaryWindow}};
 
@@ -44,9 +44,7 @@ pub struct Colonne;
 
 /// Ce qu'on dessine une fois pour toutes.
 #[derive(Resource)]
-pub struct Planches { police: Handle<Font>, grande: Handle<Font>, case: Handle<Image>, filet: Handle<Image>, fumee: (Handle<Image>, Handle<TextureAtlasLayout>), brumes: [Handle<Image>; 3], oiseau: [Handle<Image>; 3],
-    /// Combien de pixels de la fenêtre fait un gros pixel, en ce moment.
-    pub grain: f32 }
+pub struct Planches { police: Handle<Font>, grande: Handle<Font>, case: Handle<Image>, filet: Handle<Image>, fumee: (Handle<Image>, Handle<TextureAtlasLayout>), brumes: [Handle<Image>; 3], oiseau: [Handle<Image>; 3] }
 
 fn peindre((l, h): (u32, u32), point: impl Fn(u32, u32) -> [u8; 4]) -> Image {
     let octets = (0..l * h).flat_map(|k| point(k % l, k / l)).collect();
@@ -135,13 +133,13 @@ pub fn dresser(mut c: Commands, premiere: Res<crate::accueil::Accueil>, mut poli
     let grain = gros(fenetre.1);
     let curseur = images.add(tirer(CURSEUR, grain as usize));
     c.entity(fenetre.0).insert(CursorIcon::Custom(CustomCursor::Image(CustomCursorImage { handle: curseur, ..default() })));
-    c.spawn((Tenture, Camera2d, Camera { clear_color: ClearColorConfig::Custom(NUIT), ..default() }));
+    c.spawn((Tenture, Vernis, Camera2d, Camera { clear_color: ClearColorConfig::Custom(NUIT), ..default() }));
     c.spawn((Tenture, Paysage { n: premiere.vue() % VUES.len(), depuis: None, vu: Rect::default(), eaux: vec![], pres: vec![] }, Transform::default(), Visibility::Inherited));
     c.spawn((Tenture, Penombre, Sprite::from_color(NUIT, Vec2::ONE), Transform::from_xyz(0.0, 0.0, 10.0)));
     let marge: Vec<&str> = RINCEAU.iter().copied().cycle().take(VOILE.1 as usize).collect();
     let [police, grande] = [false, true].map(|g| polices.add(Font::from_bytes(police::ttf(g))));
     let p = Planches { police, grande, case: images.add(tirer(CASES[2], 1)), filet: images.add(tirer(FILET, 1)), fumee: (images.add(panaches()), plans.add(TextureAtlasLayout::from_grid(PAN.into(), TOURS.0, TOURS.1, None, None))),
-        brumes: [1, 2, 3].map(|n| images.add(nappe(n))), oiseau: volee::VOLS[1].map(|o| images.add(tirer(&o.iter().map(|l| l.replace('n', "K").replace('g', "a")).collect::<Vec<_>>(), 1))), grain };
+        brumes: [1, 2, 3].map(|n| images.add(nappe(n))), oiseau: volee::VOLS[1].map(|o| images.add(tirer(&o.iter().map(|l| l.replace('n', "K").replace('g', "a")).collect::<Vec<_>>(), 1))) };
     let pose = |(i, n): (ImageNode, Node), x: i32, y: i32| (i, Node { position_type: PositionType::Absolute, left: u(x), top: u(y), ..n });
     let (v, t, r) = (images.add(voile()), images.add(tirer(TITRE, 1)), images.add(tirer(&marge, 1)));
     c.spawn((Tenture, Node { position_type: PositionType::Absolute, width: u(VOILE.0 as i32), height: percent(100), overflow: Overflow::clip(), ..default() })).with_children(|c| {
@@ -150,7 +148,7 @@ pub fn dresser(mut c: Commands, premiere: Res<crate::accueil::Accueil>, mut poli
         c.spawn(pose(image(&t, TITRE[0].len() as i32, TITRE.len() as i32), 26, 26));
         c.spawn((Colonne, Node { position_type: PositionType::Absolute, left: u(78), top: u(90), bottom: u(12), width: u(250), flex_direction: FlexDirection::Column, ..default() }));
     });
-    c.spawn((Tenture, cadre(&images.add(tirer(OMBRE, 1)), [2; 4], grain), Node { position_type: PositionType::Absolute, right: u(12), bottom: u(10), padding: UiRect::axes(u(5), u(1)), ..default() }, children![(Legende, Text::default(), lettre(&p.police, 1.0), TextColor(CREME), portee())]));
+    c.spawn((Tenture, cadre(&images.add(tirer(OMBRE, 1)), [2; 4]), Node { position_type: PositionType::Absolute, right: u(12), bottom: u(10), padding: UiRect::axes(u(5), u(1)), ..default() }, children![(Legende, Text::default(), lettre(&p.police, 1.0), TextColor(CREME), portee())]));
     c.insert_resource(p);
 }
 
@@ -184,7 +182,7 @@ fn tendre(c: &mut Commands, ou: Entity, la: &mut Paysage, images: &mut Assets<Im
 }
 
 /// Le paysage couvre la fenêtre par agrandissements entiers, et glisse au pixel près. Une vue chasse l'autre, le temps d'une nuit.
-pub fn defiler(mut c: Commands, temps: Res<Time>, mut p: ResMut<Planches>, mut images: ResMut<Assets<Image>>, mut echelle: ResMut<UiScale>, fenetre: Single<&Window, With<PrimaryWindow>>, paysage: Single<(Entity, &mut Paysage, &mut Transform), Without<Penombre>>,
+pub fn defiler(mut c: Commands, temps: Res<Time>, p: Res<Planches>, mut images: ResMut<Assets<Image>>, mut echelle: ResMut<UiScale>, fenetre: Single<&Window, With<PrimaryWindow>>, paysage: Single<(Entity, &mut Paysage, &mut Transform), Without<Penombre>>,
     mut penombre: Single<&mut Sprite, With<Penombre>>, rideau: Res<Rideau>, mut legende: Single<&mut Text, With<Legende>>) {
     let (t, (ou, mut la, mut tr)) = (temps.elapsed_secs(), paysage.into_inner());
     let age = la.depuis.map(|d| t - d);
@@ -198,11 +196,11 @@ pub fn defiler(mut c: Commands, temps: Res<Time>, mut p: ResMut<Planches>, mut i
     if rideau.ouvert() == 0.0 { la.depuis = Some(t); }
     let age = t - la.depuis.unwrap_or(t);
     let (f, dpi) = (fenetre.physical_size().as_vec2(), fenetre.scale_factor());
-    p.grain = gros(&fenetre);
-    let juste = p.grain / (PIXEL * dpi);
+    let grain = gros(&fenetre);
+    let juste = grain / (PIXEL * dpi);
     if echelle.0 != juste { echelle.0 = juste; }
     let vue = Vec2::new(VUE.0 as f32, VUE.1 as f32);
-    let k = (f / vue).max_element().ceil().max(p.grain);
+    let k = (f / vue).max_element().ceil().max(grain);
     let [de, vers] = VUES[la.n].3;
     let coin = ((vue * k - f) * de.lerp(vers, age / DUREE)).round();
     *tr = Transform::from_translation(((Vec2::new(-f.x, f.y) / 2.0 + Vec2::new(-coin.x, coin.y)) / dpi).extend(-1.0)).with_scale(Vec2::splat(k / dpi).extend(1.0));
@@ -213,7 +211,7 @@ pub fn defiler(mut c: Commands, temps: Res<Time>, mut p: ResMut<Planches>, mut i
 
 /// Tout ce qui vit devant la vue, image par image, au pas d'un dessin animé.
 pub fn animer(temps: Res<Time>, p: Res<Planches>, paysage: Single<&Paysage>, mut vifs: Query<(&Vif, &mut Transform, &mut Visibility, &mut Sprite)>) {
-    let t = (temps.elapsed_secs() * 12.0).floor() / 12.0;
+    let t = cadence(temps.elapsed_secs(), 12.0);
     let (la, age) = (*paysage, t - paysage.depuis.unwrap_or(t));
     let air = VUES[la.n].0;
     let hasard = |n: usize, k: i32| sort(n as i32, k, 72);
@@ -296,11 +294,11 @@ pub fn ecrire(c: &mut Commands, colonne: Entity, p: &Planches, page: Page) {
             let (marge, main) = if page.grand && !l.petit { (4, lettre(&p.grande, 2.0)) } else { (2, lettre(&p.police, 1.0)) };
             let mut e = c.spawn((Node { padding: UiRect { left: u(7), right: u(8), top: u(marge), bottom: u(marge) }, align_self: AlignSelf::Start, max_width: percent(100), flex_shrink: 0.0, ..default() }, children![(Text::new(mots), main, TextColor(encre), portee())]));
             if l.geste.is_some() { e.insert(Rang(i)); }
-            if tenue { e.insert(cadre(&p.case, [3; 4], p.grain)); }
+            if tenue { e.insert(cadre(&p.case, [3; 4])); }
         }
         c.spawn(Node { flex_grow: 1.0, ..default() });
         if let Some((mots, qui)) = page.fiche {
-            c.spawn((cadre(&p.filet, [5; 4], p.grain), Node { width: percent(100), min_height: u(58), padding: UiRect::axes(u(8), u(4)), margin: UiRect::bottom(u(5)), column_gap: u(7), align_items: AlignItems::Center, flex_shrink: 0.0, ..default() })).with_children(|c| {
+            c.spawn((cadre(&p.filet, [5; 4]), Node { width: percent(100), min_height: u(58), padding: UiRect::axes(u(8), u(4)), margin: UiRect::bottom(u(5)), column_gap: u(7), align_items: AlignItems::Center, flex_shrink: 0.0, ..default() })).with_children(|c| {
                 if let Some(k) = qui { c.spawn((Figure(k, None), image(&Handle::default(), FIGURE.0 as i32, FIGURE.1 as i32))); }
                 c.spawn((Text::new(mots), lettre(&p.police, 1.0), TextColor(CREME), portee(), Node { flex_shrink: 1.0, ..default() }));
             });
@@ -327,138 +325,138 @@ pub fn respirer(temps: Res<Time>, mut images: ResMut<Assets<Image>>, mut figures
 /// Le titre : une lettrine de manuscrit, son rubis serti, puis la suite à la plume large.
 pub const TITRE: &[&str] = &[
     ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..................................................................................................................................................",
-    "KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.................................................................................................................................................",
-    "KGgggggggggggggggggggggggggggggggggggggggggggggggggggggggghK.................................................................................................................................................",
-    "KGgKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKghK...KKKK..........................................................................................................................................",
-    "KGgKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEKKghK..KKSGKK.........................................................................................................................................",
-    "KGgKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEKKKKghK.KKSjjGKK........................................................................................................................................",
-    "KGgKEEEeeeeeEEEEEEEEEEEEKKKKKKKKKKKKEEEEEEEEEEEEEEEKKKSSKghKKKSjjjjGKK.......................................................................................................................................",
-    "KGgKEEeeEEEeeEEEEEEEEKKKKSSSSSSSSSGKKKKEEEEEEEEEEKKKSSggKghKKSjjjjjhKK...................................................................KKK.................................................................",
-    "KGgKEeeEEeEEeeEEEEEKKKSSSggggggggggSSGKKKEEEEKKKKKSSggggKghKSjjjjjjhKK..................................................................KKGKK................................................................",
-    "KGgKEeEEeeeEEeEEEKKKSSggggggggggggggggSGKKKKKKSSSSggggggKghKGjjjjjjhKK.................................................................KKSjGKK...............................................................",
-    "KGgKEeEEeEEEeeEEKKSSggggggggggggggggggggSSSSSSggggggggggKghKKGjjjjjhKK................................................................KKSjjjGKK..............................................................",
-    "KGgKEeEEeeEeeEEKKSggggggggggggggggghggggggggggggggggggggKghKKKGjjjjhKK................................................................KSjjjjjGKK.............................................................",
-    "KGgKEeeEEeeeEEKKSgggghGGgggggggghhhKGhggggggggggggggggggKghKKKGjjjjhKK................................................................KGjjjjjhKK.............................................................",
-    "KGgKEEeEEEEEEKKSgggghGGggggggghhKKKKKKGhhgggggggggggggggKghKKKGjjjjhKK................................................................KKGjjjhKKK.............................................................",
-    "KGgKEEEeEEEEKKSgggghGGgggggghhKKKqqqqKKKKGhhggggggggggggKghK.KGjjjjhKK................................................................KKKGjhKKKK.............................................................",
-    "KGgKEEEEEEEKKSgggghGGgggggghKKKqqqqqqqqqKKKKGhhgggggggggKghK.KGjjjjhKK................................................................KKKKGKKKKK.............................................................",
-    "KGgKEEEEEEEKSgggghGGgggggghKKqrrrrqqqqqqqqqKKKKGhhggggggKghK.KGjjjjhKK.................................................................KKKKKKKK..............................................................",
-    "KGgKEEEEEEKKGggghGGgggggghKKrrrqqrrrqqqqqqqqqqKKKKGgggggKghK.KGjjjjhKK..KKKK.......KKKK.....KKK.........KKKKK.....KKKK.....KKKK.........KKKKKK............KKKK......KKKK.......KKKK..............KKKK........",
-    "KGgKEEEEEKKSgggghGgggggghKKrrqqqqqqrrqqqqqqqqqqqqKKGggggKghK.KGjjjjhKK.KKSGKK.....KKSGKK...KKGKK.......KKSSGKK...KKSGKK...KKSGKK......KKKGKKK............KKSGKK....KKSGKK.....KKSGKK............KKSGKK.......",
-    "KGgKEEEEEKSgggghGGggggghKKqrqqrrrrqqrqqqqqqqqqqqqqKGggghKghK.KGjjjjhKKKKSjjGKK...KKSjjGKKKKKSjGKK.....KKSjjjGKK.KKSjjGKK.KKSjjGKK....KKSSjGKK..........KKKSjjGKK..KKSjjGKK...KKSjjGKK..........KKSjjGKK......",
-    "KGgKEEEEEKGgggghGggggghKKqqrqqrqqrqqrqqqqqqqqqqqqqKKGhhKKghK.KGjjjjhKKKSjjjjGKK.KKSjjjjGKKSSjjjGKK...KKSjjjjjGKKKSjjjjGKKKSjjjjGKK..KKSjjjjGKK........KKSSjjjjGKKKKSjjjhKK..KKSjjjhKK.........KKSjjjjGKK.....",
-    "KGgKEEEEKKGggghGGggggghKqqrqqrrqrrqqrqqqqqqqqqqqqqqKKKKKKghK.KGjjjjhKKSjjjjjjGKKKSjjjjjhKSjjjjjhKK..KKSjjjjjjjGKSjjjjjhKKSjjjjjjGKKKKSjjjjjhKK.......KKSjjjjjjjGKKSjjjjhKKKKKSjjjjhKK........KKSjjjjjjGKK....",
-    "KGgKEEEEKSgggghGggggghKKqqrrqrrqrrqqrqqqqqqqqqqqqqqqqqqqKghK.KGjjjjhKSjjjjjjjjGKSjjjjjjjSjjjjjhKKK.KKGjjjjjjjjjSjjjjjjhKSjjjjjjjjGKKSjjjjjjhKK......KKGjjjjjjjjjSSjjjjjhKKKSSjjjjjhKK......KKKSjjjjjjjjGKK...",
-    "KGgKEEEEKGgggghGggggghKqqqqrqqrqqqqrrqqqqqqqqqqqqqqqqqqqKghK.KGjjjjjGjjjjjjjjjhKGjjjjjjjhjjjjhKKKKKKGKGjjjjjjjjjjjjjjjjGjjjjjjjjjhKKGjjjjjjhKK.....KKGKGjjjjjjjjjjjjjjjhKKKGjjjjjjhKK.....KKSShjjjjjjjjhKK...",
-    "KGgKEEEKKGggghGGgggghKKqqqqrqqrrrrrrqqqqqqqqqqqqqqqqqqqqKghK.KGjjjjhKGjjjjjjjjhKKGjjjjjhKGjjhKKKKKKShKKGjjjjjjjjhjjjjjhKGjjjjjjjjhKKKGjjjjjhKK....KKShKKGjjjjjjjjhjjjjjhKKKKGjjjjjhKK....KKSjhKGjjjjjjjhKK...",
-    "KGgKEEEKSggggggggggghKqqqqqrrqqqqqqqqqqqqqqqqqKKqqqqqqqqKghK.KGgggghKKGggggggghKKKGgggghKKGhKKKKKKSghKKKGgggggghKGgggghKKGggggggghKKKKGgggghKK...KKSghKKKGgggggghKGgggghKKKKKGgggghKK...KKSgghKKGggggghKKK...",
-    "KGgKEEEKGggggKKKgggghKqqqqqqrrqqqqqqqqqqqqqqqKSgKqqqqqqqKghK.KGgggghKKKGgggggghKKKGgggghKKKKKKKKKSgghKKKKGggggghKGgggghKKKGgggggghKKKKGgggghKK..KKSgghKKKKGggggghKGgggghKKKKKGgggghKK..KKSggghKKKGggghKKKK...",
-    "KGgKEEEKGgggKhhhKggghKqqqqqqqrrrrrqqqqqqqqqqqKghKqqqqqqqKghK.KGgggghKKKKGggggghKKKGgggghKKKKKKKKSggghKKKKKGgggghKGgggghKKKKGggggghKKKKGgggghKK.KKSggghKKKKKGgggghKGgggghKK.KKGgggghKK..KSgggghKKKKGghKKKKK...",
-    "KGgKEEEKGggKhrRrgKgghKqqqqqqqqqqqqqqqqqqqqqqqqKKqqqqKKqqKghK.KGgggghKKKKKGgggghKKKGgggghKKKKKKKSgggghKKKKKGgggghKGgggghKKKKKGgggghKK.KGgggghKK.KSgggghKKKKKGgggghKGgggghKK..KGgggghKK.KKGgggghKKKKGggSGKK....",
-    "KGgKEEEKGggKhRrrgKgghKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqKSgKqKghK.KGgggghKKKKKGgggghKKKGgggghKK....KGgggghKK.KKGgggghKGgggghKKKKKGgggghKK.KGgggghKK.KGgggghKK.KKGgggghKGgggghKK..KGgggghKK.KSggggghKKKKGgghhKK....",
-    "KGgKEEEKGggKhrrqgKgghKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqKghKqKghK.KGgggghKK.KKGgggghKKKGgggghKK....KGgggghKK..KGgggghKGgggghKK.KKGgggghKK.KGgggghKK.KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGggggghKKKSgghKKKK....",
-    "KGgKEEEKGgggKgggKggghKqqqqqqqqqqqqqqqqqqqqqqqqKKqqqqKKqqKghK.KGgggghKK..KGgggghKKKGgggghKK....KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGgggghKK.KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGggggghKKSghhKKKKK....",
-    "KGgKEEEKGggggKKKgggghKqqqqqqqqqqqqqqqqqqqqqqqKSgKqqqqqqqKghK.KGgggghKK..KGgggghKKKGgggghKK....KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGgggghKK.KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGggggggSSghKKKKKKK....",
-    "KGgKEEEKGggggggggggghKqqqqqqqrrrrrqqqqqqqqqqqKghKqqqqqqqKghK.KGgggghKK..KGgggghKKKGgggghKK....KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGgggghKK.KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGggggggghhKKKKKK......",
-    "KGgKEEEKGggggggggggghKqqqqqqrrqqqqqqqqqqqqqqqqKKqqqqqqqqKghK.KGgggghKK..KGgggghKKKGgggghKK....KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGgggghKK.KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGgggggghKKKKKKK.......",
-    "KGgKEEEKKGggghhGgggghKKqqqqrrqqqqqqqqqqqqqqqqqqqqqqqqqqqKghK.KGgggghKK..KGgggghKKKGgggghKK....KGgggghKK..KGggghhKGgggghKK..KGgggghKK.KGgggghKK.KGgggghKK..KGgggghKGgggghKK..KGgggghKK.KGggggghKKKKKK.........",
-    "KGgKEEEEKGgggghGgggggGKqqqqrqqrrrrrrqqqqqqqqqqqqqqqqqqqqKghK.KGgggghKK..KGgggghKKKGgggghKK....KGgggggGKK.KGgghKKKGgggghKK..KGgggghKK.KGgggghKK.KGgggggGKK.KGgggghKGgggggGKK.KGgggghKK.KGggggggGKKKK..........",
-    "KGgKEEEEKGgggghGggggghKKqqqrqqrqqqqrrqqqqqqqqqqqqqqqqqqqKghK.KGgggghKKK.KGgggghKKKGgggghKK....KGggggggGKKKGghKKKKGgggghKKK.KGgggghKKKKGgggggGKKKGggggggGKKKGgggghKGggggggGKKKGgggggGKKKGgggggggGKK...........",
-    "KGgKEEEEKGgggghhGgggggGKqqrrqrrqrrqqrqqqqqqqqqqqqqqKKKKqKghK.KGgggggSGKKKGgggghKKKGgggggGKK...KGgggggggGKKGhKKKKKGgggggSGKKKGgggggSGKKGggggggGKKGgggggggGKKGgggghKGgggggggGKKGggggggGKKGggggggggGKK..........",
-    "KGgKEEEEKKGgggghGggggghKKqrqqrrqrrqqrqqqqqqqqqqqqqqKSGKKKghK.KGgggggggGKKGggghKKKKGggggggGKK..KGggggggggGKGKKKKKKGgggggggGKKGgggggggGKGgggggggGKGggggggggGKGgggghKGggggggggGKGgggggggGKGgggggggggGKK.........",
-    "KGgKEEEEEKGgggghhGgggggGKKqrqqrqqrqqrqqqqqqqqqqqqqKKGgSGKghK.KGgggggghKKKGggghKKKKGgggggghKK..KGgggggggggGKKKKK.KGgggggghKKKGgggggghKKGgggggghKKGgggggggggGggggghKGgggggggghKGggggggghKKGgggggggghKK.........",
-    "KGgKEEEEEKKGgggghGggggggGKKrqqrrrrqqrqqqqqqqqqqqqKKSggggKghK.KGggggghKKKKGggghKKKKGggggghKKK..KKGggggggghKKKKK..KGggggghKKKKGggggghKKKGggggghKKKKGggggggghKGgggghKKGgggggghKKGgggggghKKKGggggggghKKK.........",
-    "KGgKEEEEEEKGgggghhGggggggGKKrqqqqqqrrqqqqqqqqqKKKKSgggggKghK.KGgggghKKKKKGgghKKK.KGgggghKKKK..KKKGggggghKKKKK...KGgggghKKKKKGgggghKKKKGgggghKKKKKKGggggghKKGgggghKKKGgggghKKKKGggghhKKKKKGggggghKKKK.........",
-    "KGgKEEEEEEKKGgggghhGggggggGKKrrqqrrrqqqqqqqKKKKSSSggggggKghK.KKGgghKKKKKKGgghKKK.KKGgghKKKKK..KKKKGgghhKKKKK....KKGgghKKKKKKKGgghKKKKKKGgghKKKKKKKKGggghKKKGgggghKKKKGgghKKKKKGhghKKKKKKKKGggghKKKKK.........",
-    "KGgKEEEEEEEKKGgggghhGggggggGKKKrrrqqqqqqKKKKSSSgggggggggKghK.KKKGhKKKKKKKGghKKKK.KKKGhKKKKK....KKKKGhKKKKKK.....KKKGhKKKKK.KKKGhKKKKKKKKGhKKKKK.KKKKGhhKKKKGgggghKKKKKGhKKKKKKKKGKKKKKKKKKKGhhKKKKK..........",
-    "KGgKEEEeEEEEKKGgggghhGggggggSGKKKqqqqKKKKSSSggggggggggggKghK.KKKKKKKKK.KSgghKKK..KKKKKKKKK......KKKKKKKKKK......KKKKKKKKK..KKKKKKKKK.KKKKKKKKK...KKKKKKKKKKGgggghKKKKKKKKKKK.KKKKKKKKK..KKKKKKKKKK...........",
-    "KGgKEEeEEEEEEKKGgggghhGgggggggSGKKKKKKSSSgggggggggggggggKghK..KKKKKKK.KKGghKKKK...KKKKKKK........KKKKKKKK........KKKKKKK....KKKKKKK...KKKKKKK.....KKKKKKKKKGgggghKK.KKKKKKK..KKKKKKK.....KKKKKKKK............",
-    "KGgKEeeEEeeeEEKKGgggghhGggggggggSSGKSSggggggggggggggggggKghK...KKKKK..KSghKKKK.....KKKKK..........KKKKK...........KKKKK......KKKKK.....KKKKK.......KKKKKK.KGgggghKK..KKKKK.....KKKK.......KKKKKK.............",
-    "KGgKEeEEeeEeeEEKKGgggggggggggggggggSggggggggggggggggggggKghK.........KKGhKKKKK............................................................................KGgggghKK..........................................",
-    "KGgKEeEEeEEEeeEEKKGhgggggggggggggggggggghhhhhhggggggggggKghK.........KShKKKKK.............................................................................KGggghKKK..........................................",
-    "KGgKEeEEeeeEEeEEEKKKGhgggggggggggggggghhKKKKKKGhhhggggggKghK.........KGKKKKK..............................................................................KGggghKKK..........................................",
-    "KGgKEeeEEeEEeeEEEEEKKKGhhgggggggggghhhKKKEEEEKKKKKGgggggKghK.........KKKKKK...............................................................................KGghhKKKK..........................................",
-    "KGgKEEeeEEEeeEEEEEEEEKKKKGhhhhhhhhhKKKKEEEEEEEEEEKKGhgggKghK.........KKKKK................................................................................KGhKKKKK...........................................",
-    "KGgKEEEeeeeeEEEEEEEEEEEEKKKKKKKKKKKKEEEEEEEEEEEEEEKKKGhgKghK.........KKKK.................................................................................KGKKKKKK...........................................",
-    "KGgKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEKKKGKghK..............................................................................................KKKKKKK............................................",
-    "KGgKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEKKKghK..............................................................................................KKKKK..............................................",
-    "KGgKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKghK..............................................................................................KKKK...............................................",
-    "KGgggggggggggggggggggggggggggggggggggggggggggggggggggggggghK.................................................................................................................................................",
-    "KGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhK.................................................................................................................................................",
+    "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK.................................................................................................................................................",
+    "KSyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyhK.................................................................................................................................................",
+    "KSyKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKyhK...KKKK..........................................................................................................................................",
+    "KSyKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEKKyhK..KKSSKK.........................................................................................................................................",
+    "KSyKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEKKKKyhK.KKSjjSKK........................................................................................................................................",
+    "KSyKEEEeeeeeEEEEEEEEEEEEKKKKKKKKKKKKEEEEEEEEEEEEEEEKKKSSKyhKKKSjjjjSKK.......................................................................................................................................",
+    "KSyKEEeeEEEeeEEEEEEEEKKKKSSSSSSSSSSKKKKEEEEEEEEEEKKKSSyyKyhKKSjjjjjhKK...................................................................KKK.................................................................",
+    "KSyKEeeEEeEEeeEEEEEKKKSSSyyyyyyyyyySSSKKKEEEEKKKKKSSyyyyKyhKSjjjjjjhKK..................................................................KKSKK................................................................",
+    "KSyKEeEEeeeEEeEEEKKKSSyyyyyyyyyyyyyyyySSKKKKKKSSSSyyyyyyKyhKSjjjjjjhKK.................................................................KKSjSKK...............................................................",
+    "KSyKEeEEeEEEeeEEKKSSyyyyyyyyyyyyyyyyyyyySSSSSSyyyyyyyyyyKyhKKSjjjjjhKK................................................................KKSjjjSKK..............................................................",
+    "KSyKEeEEeeEeeEEKKSyyyyyyyyyyyyyyyyyhyyyyyyyyyyyyyyyyyyyyKyhKKKSjjjjhKK................................................................KSjjjjjSKK.............................................................",
+    "KSyKEeeEEeeeEEKKSyyyyhSSyyyyyyyyhhhKShyyyyyyyyyyyyyyyyyyKyhKKKSjjjjhKK................................................................KSjjjjjhKK.............................................................",
+    "KSyKEEeEEEEEEKKSyyyyhSSyyyyyyyhhKKKKKKShhyyyyyyyyyyyyyyyKyhKKKSjjjjhKK................................................................KKSjjjhKKK.............................................................",
+    "KSyKEEEeEEEEKKSyyyyhSSyyyyyyhhKKKqqqqKKKKShhyyyyyyyyyyyyKyhK.KSjjjjhKK................................................................KKKSjhKKKK.............................................................",
+    "KSyKEEEEEEEKKSyyyyhSSyyyyyyhKKKqqqqqqqqqKKKKShhyyyyyyyyyKyhK.KSjjjjhKK................................................................KKKKSKKKKK.............................................................",
+    "KSyKEEEEEEEKSyyyyhSSyyyyyyhKKqrrrrqqqqqqqqqKKKKShhyyyyyyKyhK.KSjjjjhKK.................................................................KKKKKKKK..............................................................",
+    "KSyKEEEEEEKKSyyyhSSyyyyyyhKKrrrqqrrrqqqqqqqqqqKKKKSyyyyyKyhK.KSjjjjhKK..KKKK.......KKKK.....KKK.........KKKKK.....KKKK.....KKKK.........KKKKKK............KKKK......KKKK.......KKKK..............KKKK........",
+    "KSyKEEEEEKKSyyyyhSyyyyyyhKKrrqqqqqqrrqqqqqqqqqqqqKKSyyyyKyhK.KSjjjjhKK.KKSSKK.....KKSSKK...KKSKK.......KKSSSKK...KKSSKK...KKSSKK......KKKSKKK............KKSSKK....KKSSKK.....KKSSKK............KKSSKK.......",
+    "KSyKEEEEEKSyyyyhSSyyyyyhKKqrqqrrrrqqrqqqqqqqqqqqqqKSyyyhKyhK.KSjjjjhKKKKSjjSKK...KKSjjSKKKKKSjSKK.....KKSjjjSKK.KKSjjSKK.KKSjjSKK....KKSSjSKK..........KKKSjjSKK..KKSjjSKK...KKSjjSKK..........KKSjjSKK......",
+    "KSyKEEEEEKSyyyyhSyyyyyhKKqqrqqrqqrqqrqqqqqqqqqqqqqKKShhKKyhK.KSjjjjhKKKSjjjjSKK.KKSjjjjSKKSSjjjSKK...KKSjjjjjSKKKSjjjjSKKKSjjjjSKK..KKSjjjjSKK........KKSSjjjjSKKKKSjjjhKK..KKSjjjhKK.........KKSjjjjSKK.....",
+    "KSyKEEEEKKSyyyhSSyyyyyhKqqrqqrrqrrqqrqqqqqqqqqqqqqqKKKKKKyhK.KSjjjjhKKSjjjjjjSKKKSjjjjjhKSjjjjjhKK..KKSjjjjjjjSKSjjjjjhKKSjjjjjjSKKKKSjjjjjhKK.......KKSjjjjjjjSKKSjjjjhKKKKKSjjjjhKK........KKSjjjjjjSKK....",
+    "KSyKEEEEKSyyyyhSyyyyyhKKqqrrqrrqrrqqrqqqqqqqqqqqqqqqqqqqKyhK.KSjjjjhKSjjjjjjjjSKSjjjjjjjSjjjjjhKKK.KKSjjjjjjjjjSjjjjjjhKSjjjjjjjjSKKSjjjjjjhKK......KKSjjjjjjjjjSSjjjjjhKKKSSjjjjjhKK......KKKSjjjjjjjjSKK...",
+    "KSyKEEEEKSyyyyhSyyyyyhKqqqqrqqrqqqqrrqqqqqqqqqqqqqqqqqqqKyhK.KSjjjjjSjjjjjjjjjhKSjjjjjjjhjjjjhKKKKKKSKSjjjjjjjjjjjjjjjjSjjjjjjjjjhKKSjjjjjjhKK.....KKSKSjjjjjjjjjjjjjjjhKKKSjjjjjjhKK.....KKSShjjjjjjjjhKK...",
+    "KSyKEEEKKSyyyhSSyyyyhKKqqqqrqqrrrrrrqqqqqqqqqqqqqqqqqqqqKyhK.KSjjjjhKSjjjjjjjjhKKSjjjjjhKSjjhKKKKKKShKKSjjjjjjjjhjjjjjhKSjjjjjjjjhKKKSjjjjjhKK....KKShKKSjjjjjjjjhjjjjjhKKKKSjjjjjhKK....KKSjhKSjjjjjjjhKK...",
+    "KSyKEEEKSyyyyyyyyyyyhKqqqqqrrqqqqqqqqqqqqqqqqqKKqqqqqqqqKyhK.KSyyyyhKKSyyyyyyyhKKKSyyyyhKKShKKKKKKSyhKKKSyyyyyyhKSyyyyhKKSyyyyyyyhKKKKSyyyyhKK...KKSyhKKKSyyyyyyhKSyyyyhKKKKKSyyyyhKK...KKSyyhKKSyyyyyhKKK...",
+    "KSyKEEEKSyyyyKKKyyyyhKqqqqqqrrqqqqqqqqqqqqqqqKSyKqqqqqqqKyhK.KSyyyyhKKKSyyyyyyhKKKSyyyyhKKKKKKKKKSyyhKKKKSyyyyyhKSyyyyhKKKSyyyyyyhKKKKSyyyyhKK..KKSyyhKKKKSyyyyyhKSyyyyhKKKKKSyyyyhKK..KKSyyyhKKKSyyyhKKKK...",
+    "KSyKEEEKSyyyKhhhKyyyhKqqqqqqqrrrrrqqqqqqqqqqqKyhKqqqqqqqKyhK.KSyyyyhKKKKSyyyyyhKKKSyyyyhKKKKKKKKSyyyhKKKKKSyyyyhKSyyyyhKKKKSyyyyyhKKKKSyyyyhKK.KKSyyyhKKKKKSyyyyhKSyyyyhKK.KKSyyyyhKK..KSyyyyhKKKKSyhKKKKK...",
+    "KSyKEEEKSyyKhrRryKyyhKqqqqqqqqqqqqqqqqqqqqqqqqKKqqqqKKqqKyhK.KSyyyyhKKKKKSyyyyhKKKSyyyyhKKKKKKKSyyyyhKKKKKSyyyyhKSyyyyhKKKKKSyyyyhKK.KSyyyyhKK.KSyyyyhKKKKKSyyyyhKSyyyyhKK..KSyyyyhKK.KKSyyyyhKKKKSyySSKK....",
+    "KSyKEEEKSyyKhRrryKyyhKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqKSyKqKyhK.KSyyyyhKKKKKSyyyyhKKKSyyyyhKK....KSyyyyhKK.KKSyyyyhKSyyyyhKKKKKSyyyyhKK.KSyyyyhKK.KSyyyyhKK.KKSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyyhKKKKSyyhhKK....",
+    "KSyKEEEKSyyKhrrqyKyyhKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqKyhKqKyhK.KSyyyyhKK.KKSyyyyhKKKSyyyyhKK....KSyyyyhKK..KSyyyyhKSyyyyhKK.KKSyyyyhKK.KSyyyyhKK.KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyyhKKKSyyhKKKK....",
+    "KSyKEEEKSyyyKyyyKyyyhKqqqqqqqqqqqqqqqqqqqqqqqqKKqqqqKKqqKyhK.KSyyyyhKK..KSyyyyhKKKSyyyyhKK....KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyhKK.KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyyhKKSyhhKKKKK....",
+    "KSyKEEEKSyyyyKKKyyyyhKqqqqqqqqqqqqqqqqqqqqqqqKSyKqqqqqqqKyhK.KSyyyyhKK..KSyyyyhKKKSyyyyhKK....KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyhKK.KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyyySSyhKKKKKKK....",
+    "KSyKEEEKSyyyyyyyyyyyhKqqqqqqqrrrrrqqqqqqqqqqqKyhKqqqqqqqKyhK.KSyyyyhKK..KSyyyyhKKKSyyyyhKK....KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyhKK.KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyyyyhhKKKKKK......",
+    "KSyKEEEKSyyyyyyyyyyyhKqqqqqqrrqqqqqqqqqqqqqqqqKKqqqqqqqqKyhK.KSyyyyhKK..KSyyyyhKKKSyyyyhKK....KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyhKK.KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyyyhKKKKKKK.......",
+    "KSyKEEEKKSyyyhhSyyyyhKKqqqqrrqqqqqqqqqqqqqqqqqqqqqqqqqqqKyhK.KSyyyyhKK..KSyyyyhKKKSyyyyhKK....KSyyyyhKK..KSyyyhhKSyyyyhKK..KSyyyyhKK.KSyyyyhKK.KSyyyyhKK..KSyyyyhKSyyyyhKK..KSyyyyhKK.KSyyyyyhKKKKKK.........",
+    "KSyKEEEEKSyyyyhSyyyyySKqqqqrqqrrrrrrqqqqqqqqqqqqqqqqqqqqKyhK.KSyyyyhKK..KSyyyyhKKKSyyyyhKK....KSyyyyySKK.KSyyhKKKSyyyyhKK..KSyyyyhKK.KSyyyyhKK.KSyyyyySKK.KSyyyyhKSyyyyySKK.KSyyyyhKK.KSyyyyyySKKKK..........",
+    "KSyKEEEEKSyyyyhSyyyyyhKKqqqrqqrqqqqrrqqqqqqqqqqqqqqqqqqqKyhK.KSyyyyhKKK.KSyyyyhKKKSyyyyhKK....KSyyyyyySKKKSyhKKKKSyyyyhKKK.KSyyyyhKKKKSyyyyySKKKSyyyyyySKKKSyyyyhKSyyyyyySKKKSyyyyySKKKSyyyyyyySKK...........",
+    "KSyKEEEEKSyyyyhhSyyyyySKqqrrqrrqrrqqrqqqqqqqqqqqqqqKKKKqKyhK.KSyyyyySSKKKSyyyyhKKKSyyyyySKK...KSyyyyyyySKKShKKKKKSyyyyySSKKKSyyyyySSKKSyyyyyySKKSyyyyyyySKKSyyyyhKSyyyyyyySKKSyyyyyySKKSyyyyyyyySKK..........",
+    "KSyKEEEEKKSyyyyhSyyyyyhKKqrqqrrqrrqqrqqqqqqqqqqqqqqKSSKKKyhK.KSyyyyyyySKKSyyyhKKKKSyyyyyySKK..KSyyyyyyyySKSKKKKKKSyyyyyyySKKSyyyyyyySKSyyyyyyySKSyyyyyyyySKSyyyyhKSyyyyyyyySKSyyyyyyySKSyyyyyyyyySKK.........",
+    "KSyKEEEEEKSyyyyhhSyyyyySKKqrqqrqqrqqrqqqqqqqqqqqqqKKSySSKyhK.KSyyyyyyhKKKSyyyhKKKKSyyyyyyhKK..KSyyyyyyyyySKKKKK.KSyyyyyyhKKKSyyyyyyhKKSyyyyyyhKKSyyyyyyyyySyyyyyhKSyyyyyyyyhKSyyyyyyyhKKSyyyyyyyyhKK.........",
+    "KSyKEEEEEKKSyyyyhSyyyyyySKKrqqrrrrqqrqqqqqqqqqqqqKKSyyyyKyhK.KSyyyyyhKKKKSyyyhKKKKSyyyyyhKKK..KKSyyyyyyyhKKKKK..KSyyyyyhKKKKSyyyyyhKKKSyyyyyhKKKKSyyyyyyyhKSyyyyhKKSyyyyyyhKKSyyyyyyhKKKSyyyyyyyhKKK.........",
+    "KSyKEEEEEEKSyyyyhhSyyyyyySKKrqqqqqqrrqqqqqqqqqKKKKSyyyyyKyhK.KSyyyyhKKKKKSyyhKKK.KSyyyyhKKKK..KKKSyyyyyhKKKKK...KSyyyyhKKKKKSyyyyhKKKKSyyyyhKKKKKKSyyyyyhKKSyyyyhKKKSyyyyhKKKKSyyyhhKKKKKSyyyyyhKKKK.........",
+    "KSyKEEEEEEKKSyyyyhhSyyyyyySKKrrqqrrrqqqqqqqKKKKSSSyyyyyyKyhK.KKSyyhKKKKKKSyyhKKK.KKSyyhKKKKK..KKKKSyyhhKKKKK....KKSyyhKKKKKKKSyyhKKKKKKSyyhKKKKKKKKSyyyhKKKSyyyyhKKKKSyyhKKKKKShyhKKKKKKKKSyyyhKKKKK.........",
+    "KSyKEEEEEEEKKSyyyyhhSyyyyyySKKKrrrqqqqqqKKKKSSSyyyyyyyyyKyhK.KKKShKKKKKKKSyhKKKK.KKKShKKKKK....KKKKShKKKKKK.....KKKShKKKKK.KKKShKKKKKKKKShKKKKK.KKKKShhKKKKSyyyyhKKKKKShKKKKKKKKSKKKKKKKKKKShhKKKKK..........",
+    "KSyKEEEeEEEEKKSyyyyhhSyyyyyySSKKKqqqqKKKKSSSyyyyyyyyyyyyKyhK.KKKKKKKKK.KSyyhKKK..KKKKKKKKK......KKKKKKKKKK......KKKKKKKKK..KKKKKKKKK.KKKKKKKKK...KKKKKKKKKKSyyyyhKKKKKKKKKKK.KKKKKKKKK..KKKKKKKKKK...........",
+    "KSyKEEeEEEEEEKKSyyyyhhSyyyyyyySSKKKKKKSSSyyyyyyyyyyyyyyyKyhK..KKKKKKK.KKSyhKKKK...KKKKKKK........KKKKKKKK........KKKKKKK....KKKKKKK...KKKKKKK.....KKKKKKKKKSyyyyhKK.KKKKKKK..KKKKKKK.....KKKKKKKK............",
+    "KSyKEeeEEeeeEEKKSyyyyhhSyyyyyyyySSSKSSyyyyyyyyyyyyyyyyyyKyhK...KKKKK..KSyhKKKK.....KKKKK..........KKKKK...........KKKKK......KKKKK.....KKKKK.......KKKKKK.KSyyyyhKK..KKKKK.....KKKK.......KKKKKK.............",
+    "KSyKEeEEeeEeeEEKKSyyyyyyyyyyyyyyyyySyyyyyyyyyyyyyyyyyyyyKyhK.........KKShKKKKK............................................................................KSyyyyhKK..........................................",
+    "KSyKEeEEeEEEeeEEKKShyyyyyyyyyyyyyyyyyyyyhhhhhhyyyyyyyyyyKyhK.........KShKKKKK.............................................................................KSyyyhKKK..........................................",
+    "KSyKEeEEeeeEEeEEEKKKShyyyyyyyyyyyyyyyyhhKKKKKKShhhyyyyyyKyhK.........KSKKKKK..............................................................................KSyyyhKKK..........................................",
+    "KSyKEeeEEeEEeeEEEEEKKKShhyyyyyyyyyyhhhKKKEEEEKKKKKSyyyyyKyhK.........KKKKKK...............................................................................KSyhhKKKK..........................................",
+    "KSyKEEeeEEEeeEEEEEEEEKKKKShhhhhhhhhKKKKEEEEEEEEEEKKShyyyKyhK.........KKKKK................................................................................KShKKKKK...........................................",
+    "KSyKEEEeeeeeEEEEEEEEEEEEKKKKKKKKKKKKEEEEEEEEEEEEEEKKKShyKyhK.........KKKK.................................................................................KSKKKKKK...........................................",
+    "KSyKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEKKKSKyhK..............................................................................................KKKKKKK............................................",
+    "KSyKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEKKKyhK..............................................................................................KKKKK..............................................",
+    "KSyKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKyhK..............................................................................................KKKK...............................................",
+    "KSyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyhK.................................................................................................................................................",
+    "KShhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhK.................................................................................................................................................",
     ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..................................................................................................................................................",
 ];
 /// Le rinceau de la marge, qui se répète de haut en bas.
 pub const RINCEAU: &[&str] = &[
-    "..........KKgKK..........",
-    "...........KggK..........",
-    "...........KKgK..........",
+    "..........KKyKK..........",
+    "...........KyyK..........",
+    "...........KKyK..........",
     ".KKK........KhKK....KKK..",
-    "KKSKK.......KKGK....KEKKK",
-    "KSgSK........KgKK...KExEK",
-    "KKSKK........KggK...KKExK",
-    ".KKK.........KKgK....KKKK",
-    "..............KgKK.......",
-    ".......KKKKKKKKggK.......",
-    ".......KGggggKKKgK.......",
-    ".......KKKKKgggKgK.......",
-    "...........KKKgggKK......",
-    "......KKKKKKKKKgggK......",
-    ".....KKGgqggKKKgggK......",
-    "....KKGhqrqggKKKggK......",
-    "....KGqKqrqKqK.KggK......",
-    "....KgqrqrqrqK.KggK......",
-    "....KgqrrSrrqK.KggK......",
-    "....KgKqrrrqKK.KggK......",
-    "....KgKKqrqKK.KKggK......",
-    "....KgKKKqKK.KKGggK......",
-    "....KggKKKK.KKGhKgK......",
-    "....KKggKKKKKGhKGhK......",
-    ".....KKgggggghKKgKK......",
-    "......KKKKKKKKKKgK.......",
-    "..............KKgK.......",
-    "..............KGhK.......",
-    "..............KgKK.......",
-    ".............KKgK........",
-    ".KKK.........KGhK........",
-    "KKSKK........KgKK....KKK.",
-    "KSgSK.......KKhK...KKKEK.",
-    "KKSKK.......KGKK...KExEK.",
-    ".KKK.......KKgK....KxEKK.",
-    "...KKK.....KGhK....KKKK..",
-    ".KKKqK....KKgKK..........",
-    ".KqrqK....KGhK...........",
-    ".KrqKK....KgKK...........",
+    "KKSKK.......KKSK....KEKKK",
+    "KSySK........KyKK...KExEK",
+    "KKSKK........KyyK...KKExK",
+    ".KKK.........KKyK....KKKK",
+    "..............KyKK.......",
+    ".......KKKKKKKKyyK.......",
+    ".......KSyyyyKKKyK.......",
+    ".......KKKKKyyyKyK.......",
+    "...........KKKyyyKK......",
+    "......KKKKKKKKKyyyK......",
+    ".....KKSyqyyKKKyyyK......",
+    "....KKShqrqyyKKKyyK......",
+    "....KSqKqrqKqK.KyyK......",
+    "....KyqrqrqrqK.KyyK......",
+    "....KyqrrSrrqK.KyyK......",
+    "....KyKqrrrqKK.KyyK......",
+    "....KyKKqrqKK.KKyyK......",
+    "....KyKKKqKK.KKSyyK......",
+    "....KyyKKKK.KKShKyK......",
+    "....KKyyKKKKKShKShK......",
+    ".....KKyyyyyyhKKyKK......",
+    "......KKKKKKKKKKyK.......",
+    "..............KKyK.......",
+    "..............KShK.......",
+    "..............KyKK.......",
+    ".............KKyK........",
+    ".KKK.........KShK........",
+    "KKSKK........KyKK....KKK.",
+    "KSySK.......KKhK...KKKEK.",
+    "KKSKK.......KSKK...KExEK.",
+    ".KKK.......KKyK....KxEKK.",
+    "...KKK.....KShK....KKKK..",
+    ".KKKqK....KKyKK..........",
+    ".KqrqK....KShK...........",
+    ".KrqKK....KyKK...........",
     ".KKKK....KKhK........KKK.",
-    ".........KGKK.......KKSKK",
-    "........KKgK........KSgSK",
-    "........KGhK........KKSKK",
-    "........KgKK.........KKK.",
-    ".......KKgK..............",
-    ".......KGhKKKKKKKK.......",
-    ".......KgKKKGggghK.......",
-    ".......KgKGghKKKKK.......",
-    "......KKgghKKK...........",
-    "......KGggKKKKKKKKK......",
-    "......KgghKKKGgEggKK.....",
-    "......KggKKKGhExEggKK....",
-    "......KggK.KgExxxEggK....",
-    "......KggK.KExxSxxEgK....",
-    "......KggK.KExExExEgK....",
-    "......KggK.KEKExEKEgK....",
-    "......KggKKKKKExEKKgK....",
-    "......KgggKK.KKEKKKgK....",
-    "......KgKggKK.KKKKGhK....",
-    "......KggKggKKKKKGhKK....",
-    "......KKgKKgggggghKK.....",
-    ".......KgKKKKKKKKKK......",
-    ".......KgKK..............",
-    ".......KggK..............",
-    ".......KKgK..............",
-    "........KgKK.............",
-    ".KKK....KggK.........KKK.",
-    ".KqKKK..KKgK........KKSKK",
-    ".KqrqK...KhKK.......KSgSK",
-    ".KKqrK...KKGK.......KKSKK",
-    "..KKKK....KgKK.......KKK.",
-    "..........KggK...........",
+    ".........KSKK.......KKSKK",
+    "........KKyK........KSySK",
+    "........KShK........KKSKK",
+    "........KyKK.........KKK.",
+    ".......KKyK..............",
+    ".......KShKKKKKKKK.......",
+    ".......KyKKKSyyyhK.......",
+    ".......KyKSyhKKKKK.......",
+    "......KKyyhKKK...........",
+    "......KSyyKKKKKKKKK......",
+    "......KyyhKKKSyEyyKK.....",
+    "......KyyKKKShExEyyKK....",
+    "......KyyK.KyExxxEyyK....",
+    "......KyyK.KExxSxxEyK....",
+    "......KyyK.KExExExEyK....",
+    "......KyyK.KEKExEKEyK....",
+    "......KyyKKKKKExEKKyK....",
+    "......KyyyKK.KKEKKKyK....",
+    "......KyKyyKK.KKKKShK....",
+    "......KyyKyyKKKKKShKK....",
+    "......KKyKKyyyyyyhKK.....",
+    ".......KyKKKKKKKKKK......",
+    ".......KyKK..............",
+    ".......KyyK..............",
+    ".......KKyK..............",
+    "........KyKK.............",
+    ".KKK....KyyK.........KKK.",
+    ".KqKKK..KKyK........KKSKK",
+    ".KqrqK...KhKK.......KSySK",
+    ".KKqrK...KKSK.......KKSKK",
+    "..KKKK....KyKK.......KKK.",
+    "..........KyyK...........",
 ];

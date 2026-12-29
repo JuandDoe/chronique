@@ -2,7 +2,7 @@
 //!
 //! Chacun n'est qu'une image, celle de la pose qu'il tient, peinte par `corps.rs` ou `betail.rs` la première fois qu'on le voit ainsi. Elle tombe toujours juste sur la grille des gros pixels.
 
-use super::{betail::{self, Bete, Sorte}, corps::{self, Geste, Mise, Outil, Pose, Tenue, TEINTURES}, glaise::{meler, rvb, sort, Glaise, Teinte, PX}, toile::Toile, *};
+use super::{betail::{self, Bete, Sorte}, corps::{self, Geste, Mise, Outil, Pose, Tenue, TEINTURES}, glaise::{meler, rvb, sort, Glaise, Teinte}, mesure::cote, toile::Toile, *};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 pub const PEAUX: [Teinte; 4] = [rvb(0xecbd96), rvb(0xd9a074), rvb(0xb07a52), rvb(0x82553a)];
@@ -109,12 +109,10 @@ pub fn debout(t: &Transform) -> (Vec3, f32) {
     let v = t.rotation * Vec3::Y;
     (Vec3::new(t.translation.x, 0.0, -t.translation.y) / METRE, v.x.atan2(-v.y))
 }
-/// Un des seize côtés d'où l'on voit quelqu'un.
-fn cote(tour: f32) -> u8 { (tour / TAU * 16.0).round().rem_euclid(16.0) as u8 }
 /// Pose une image juste sur la grille : ses pixels sont alors ceux du tableau, un pour un.
 pub fn caler(v: Vec3) -> Vec3 {
-    let haut = ((v.y * HAUT - v.z * SOL) / PX).round() * PX;
-    Vec3::new(((v.x / PX - 0.5).round() + 0.5) * PX, v.y, (v.y * HAUT - haut) / SOL)
+    let demi = PX / 2.0;
+    Vec3::new(pres(v.x - demi, PX) + demi, v.y, (v.y * HAUT - pres(v.y * HAUT - v.z * SOL, PX)) / SOL)
 }
 /// Où en est un coup, d'après l'angle que lui donne le rendu simple : il part de derrière l'épaule, et finit bras tendu.
 fn coup(angle: f32) -> Geste { if (angle + 0.5).abs() < 1e-3 { Geste::Tient } else { Geste::Frappe((((angle + 1.3) / 2.4).max(0.0).sqrt() * 7.0).round() as u8) } }

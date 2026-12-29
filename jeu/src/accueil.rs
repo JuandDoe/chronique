@@ -85,7 +85,7 @@ pub struct Accueil {
     graine: u64, duree: usize,
     apercu: Option<Apercu>, regarde: Option<Mutex<Receiver<Apercu>>>, voulu: (u64, i32),
     ouvre: Option<Mutex<Receiver<Result<(Bulle, Coffre), String>>>>, prete: Option<(Bulle, Coffre)>,
-    ecrit: Option<(Vec<Ligne>, usize, f32)>,
+    ecrit: Option<(Vec<Ligne>, usize)>,
 }
 
 fn au_hasard() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64 / 1000 % 9999 + 1) }
@@ -225,7 +225,7 @@ pub fn tenir(mut c: Commands, mut a: ResMut<Accueil>, planches: Res<Planches>, c
     if a.salle == Salle::Neuve { chiffrer(a, &t); }
     if (t.just_pressed(KeyCode::Escape) || bouton(B::East)) && !matches!(a.salle, Salle::Titre | Salle::Attente) { (a.salle, a.ici) = (Salle::Titre, 0); }
 
-    let vue = (a.lignes(), a.ici, planches.grain);
+    let vue = (a.lignes(), a.ici);
     if a.ecrit.as_ref() != Some(&vue) {
         let tenu = vue.0.iter().filter_map(|l| l.geste).nth(a.ici);
         let tete = match a.salle { Salle::Titre | Salle::Attente => "Un monde qui vit sans toi. Tu peux y entrer.", Salle::Parties => "LES PARTIES", Salle::Neuve => "UNE NOUVELLE PARTIE", Salle::Reglages => "RÉGLAGES" };
@@ -347,6 +347,8 @@ mod tests {
         drop(c);
         let a = Accueil::new(&o, false);
         assert!(a.choix.len() == 2 && matches!(a.lignes()[0].geste, Some(Geste::Ouvrir(0))));
-        std::fs::remove_dir_all(o.parties.unwrap()).unwrap();
+        // Le programme se copie encore dans ce dossier, sur un autre fil : on l'efface quand il a fini.
+        let d = o.parties.unwrap();
+        while std::fs::remove_dir_all(&d).is_err() && d.exists() { std::thread::sleep(std::time::Duration::from_millis(20)); }
     }
 }

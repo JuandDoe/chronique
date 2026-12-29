@@ -1,5 +1,6 @@
 //! La pâte à modeler : des triangles de couleur, posés l'un après l'autre, qui finissent en un seul maillage.
 
+pub use super::mesure::{sort, PX, PY, PZ};
 use bevy::{asset::RenderAssetUsages, math::Affine3A, mesh::PrimitiveTopology, prelude::*};
 
 /// Rouge, vert, bleu, puis ce que la matière en fait : moins de 1, ça ploie au vent ; plus de 1, ça éclaire.
@@ -9,19 +10,6 @@ pub const fn rvb(h: u32) -> Teinte { [((h >> 16) & 255) as f32 / 255.0, ((h >> 8
 pub fn eclairer(c: Teinte, k: f32) -> Teinte { [c[0] * k, c[1] * k, c[2] * k, c[3]] }
 pub fn meler(a: Teinte, b: Teinte, t: f32) -> Teinte { [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0)) }
 pub fn avec(c: Teinte, a: f32) -> Teinte { [c[0], c[1], c[2], a] }
-/// Un nombre entre 0 et 1, toujours le même pour les mêmes trois. L'image n'emprunte rien au hasard du monde.
-pub fn sort(x: i32, y: i32, n: i32) -> f32 {
-    let mut k = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77) ^ (n as u32).wrapping_mul(0xC2B2_AE3D);
-    k = (k ^ (k >> 15)).wrapping_mul(0x2C1B_3C6D);
-    k = (k ^ (k >> 12)).wrapping_mul(0x297A_2D39);
-    ((k ^ (k >> 15)) & 0xFFFF) as f32 / 65536.0
-}
-
-/// Un gros pixel sur un mur qui nous fait face, en mètres : la vue de biais écrase la hauteur.
-pub const PX: f32 = 1.0 / super::CASE_EN_PIXELS;
-pub const PY: f32 = PX / super::HAUT;
-/// Et le même, posé par terre : la vue de biais écrase aussi la profondeur.
-pub const PZ: f32 = PX / super::SOL;
 
 /// La peau d'une matière, que `matiere.wesl` peint au pixel près. À partir du chaume, on compte depuis le bas de `pente`.
 /// `Peinte` : c'est déjà un dessin, il n'y a rien à ombrer. `Flamme` : elle danse. `Roc` : la pente en dit le dos, où la mousse prend. `Panache` : une fumée qui monte.
