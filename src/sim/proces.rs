@@ -268,7 +268,9 @@ impl Monde {
         }
         let (cle, titre) = if verdict == Verdict::Mort { ("condamne_mort", format!("{} condamné{} à mort", tp(p), self.e(p))) } else { ("condamne_exil", format!("{} chassé{} {}", tp(p), self.e(p), dl(l))) };
         let t = self.dire(cle, Scene { a: Some(j), b: Some(p), l: Some(l), mots: &[("motif", a.pourquoi.into())] });
-        self.evt(Genre::Proces, l, 30, titre, t, &[(Role::Acteur, j), (Role::Evoque, p), (Role::Evoque, a.plaignant)], &causes)
+        // Le juge a pu tomber pendant qu'on se battait pour savoir qui avait raison.
+        let vif = if self.vivant(j) { Role::Acteur } else { Role::Evoque };
+        self.evt(Genre::Proces, l, 30, titre, t, &[(vif, j), (Role::Evoque, p), (Role::Evoque, a.plaignant)], &causes)
     }
     pub(crate) fn executer(&mut self, p: Pid, j: Pid, sentence: Eid) {
         let l = self.personnes[p].lieu;

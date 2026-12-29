@@ -717,6 +717,7 @@ impl<'a> Plume<'a> {
         let _ = writeln!(o, "Terre des {}. {} habitants, {} mesures de blé en réserve.{}{}\n", self.texte(&format!("{{m:{}}}", q.proprietaire), true), q.peuple, q.grenier,
             if q.mine { match w.forcats(l).len() { 0 => " On y creuse l'or.".into(), 1 => " On y creuse l'or, un forçat au fond.".into(), n => format!(" On y creuse l'or, {n} forçats au fond.") } } else { String::new() }, if q.colere > 50 { " La colère gronde." } else { "" });
         if q.hameau.is_none() {
+            let _ = writeln!(o, "{}\n", self.texte(&crate::bulle::plan::Allure::de(w, l).mots(l), true));
             let etat = |d: Denree| match w.penurie(l, d) { Some(e) => format!("{} : plus rien, {}", d.nom(), self.lien_evt(e)), None => format!("{} : {} mois", d.nom(), w.avance(l, d) / 10) };
             let _ = writeln!(o, "Dans les remises. {}.{}{}\n", majuscule(&Denree::MATIERES.map(etat).join(" ; ")), if q.matiere.outils < 60 { " Les outils sont usés, et la moisson s'en ressent." } else { "" },
                 q.matiere.arret.map_or(String::new(), |a| format!(" On n'y tire plus {} : {}.", match Denree::de(q.terrain) { Denree::Fourrures => "de fourrures".into(), d => format!("de {}", d.nom()) }, self.lien_evt(a.1))));

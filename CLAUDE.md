@@ -122,7 +122,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/bulle/route.rs` | changer d'endroit : prendre la route, y faire des rencontres, arriver |
 | `src/bulle/pieces.rs` | l'intérieur des bâtiments : murs, meubles, coffres, lits, cage |
 | `src/bulle/interieur.rs` | qui est dedans et ce qu'on en voit, les portes fermées, les coffres, les dormeurs, l'évasion |
-| `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin |
+| `src/bulle/plan.rs` | le plan d'un village ou d'une route, et la recherche de chemin. `Allure` dit comment les maisons se rangent, sans rien tirer dans l'histoire |
 | `jeu/` | le jeu, un programme à part : `main.rs` (Bevy, le décor), `silhouettes.rs` (les gens), `panneaux.rs` (les textes), `commandes.rs` (souris, clavier, vue), `manette.rs` (la manette : elle appuie sur les touches du clavier, sans règle à elle), `gestes.rs` (la liste `F1` de ce qu'on peut faire, commune au clavier et à la manette : un nouvel ordre y prend sa ligne), `peinture.rs` (le sol), `carte.rs` (la carte du royaume), `sauvegarde.rs` (menu et sauvegarde auto), `accueil.rs` (l'écran de départ, les réglages, le repli sur le rendu simple). Ce qui se prépare au début va dans `Lever`, pas dans `Startup` : la partie n'est pas encore là |
 | `jeu/src/basse_cour.rs`, `jeu/src/pixel/cour.rs` | ce qui entoure les maisons, dans les deux rendus : potagers, bois, linge, bancs, poules et cochons, étals du marché. Du décor : rien n'y barre le passage, un test le vérifie |
 | `jeu/CHARTE_GRAPHIQUE.md` | le style du rendu pixel : palette, proportions, lumière, interdits, marche à suivre |

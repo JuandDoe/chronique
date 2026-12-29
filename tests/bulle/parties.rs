@@ -136,7 +136,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
     if ailleurs() != 0 { return; }
-    const TEMOIN: (u32, u64) = (38, 9353316168308389721);
+    const TEMOIN: (u32, u64) = (39, 14366421868700210917);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);
@@ -342,4 +342,31 @@ fn on_retrouve_ce_qu_on_a_seme() {
     b.w.evts.push(Evenement { date, genre: Genre::Affront, lieu: l, titre: format!("{{p:{qui}}} parie contre nous"), texte: String::new(), acteurs: vec![(Role::Acteur, qui)], maisons: Default::default(), causes: vec![acte], poids: 30 });
     assert!(marcher(&mut b, Some(l)), "pas revenu");
     assert!(b.journal.iter().any(|j| j.1.contains("parie contre nous. C'est la suite de ceci : ")), "{:?}", b.journal);
+}
+
+/// Chaque allure existe, et se reconnaît sur le plan.
+#[test]
+fn les_villages_ne_se_ressemblent_pas() {
+    let mut vus = [0; 4];
+    for g in 1..=4 {
+        let w = monde(g, 0);
+        for l in 0..w.lieux.len() {
+            let (p, a) = (Plan::new(&w, l), Allure::de(&w, l));
+            // Au bord du fleuve, on bâtit où l'on peut.
+            if p.quai.is_some() { continue; }
+            let toits: Vec<Case> = p.batiments.iter().filter(|b| b.usage == Usage::Logis).map(|b| (b.zone.x + b.zone.l / 2, b.zone.y + b.zone.h / 2)).collect();
+            let part = |bon: &dyn Fn(Case) -> bool| 100 * toits.iter().filter(|&&c| bon(c)).count() / toits.len();
+            let couche = p.sorties[0].1.1 == CENTRE.1;
+            let juste = match a {
+                Allure::Ramasse => part(&|c| carre(c, CENTRE) <= 30 * 30),
+                Allure::EnRue => part(&|c| if couche { (c.1 - CENTRE.1).abs() <= 11 } else { (c.0 - CENTRE.0).abs() <= 11 }),
+                Allure::EnCercle => part(&|c| (18 * 18..=33 * 33).contains(&carre(c, CENTRE))),
+                Allure::Eparpille => part(&|c| carre(c, CENTRE) > 19 * 19),
+            };
+            eprintln!("graine {g}, {} : {a:?}, {} toits, {} champs, {juste} %", w.lieux[l].nom, toits.len(), p.champs.len());
+            assert!(juste >= 65, "graine {g}, {} : {a:?} à {juste} %", w.lieux[l].nom);
+            vus[a as usize] += 1;
+        }
+    }
+    assert!(vus.iter().all(|&n| n >= 5), "{vus:?}");
 }
