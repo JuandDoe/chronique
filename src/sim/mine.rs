@@ -23,6 +23,7 @@ impl Monde {
 
     pub(super) fn vie_des_mines(&mut self) {
         for l in self.galeries.iter().map(|g| g.lieu).collect::<Vec<_>>() {
+            self.des("vie_des_mines", l as u64);
             let gens = self.forcats(l);
             let n = gens.len() as i32;
             let mois = self.date;

@@ -33,13 +33,14 @@ impl Monde {
         self.cartes = v;
         if self.cartes.iter().filter(|c| c.main.is_none()).count() < 2 && self.alea.sur10k(70) { self.dresser_une_carte(); }
         for i in 0..self.cartes.len() {
+            self.des_de("vie_des_cartes", self.cartes[i].auteur);
             let c = &self.cartes[i];
             if c.main.is_some() || self.joue(c.auteur) || !self.disponible(c.auteur) || self.evts[c.evt].date + 6 > self.date || !self.alea.pct(12) { continue; }
             let (p, l) = (c.auteur, self.personnes[c.auteur].lieu);
             let riches: Vec<Mid> = (0..self.maisons.len()).filter(|&m| self.active(m) && self.maisons[m].or() >= 80 && self.decideur(m).is_some_and(|d| d != p && !self.joue(d)) && self.cartes.iter().all(|c| c.main != Some(m))).collect();
             // Celle dont on est le sujet, sinon n'importe laquelle.
             let m = self.lieux[l].proprietaire;
-            let Some(m) = (if riches.contains(&m) { Some(m) } else { self.tirer(&riches) }) else { continue };
+            let Some(m) = (if riches.contains(&m) { Some(m) } else { self.elire(&riches) }) else { continue };
             self.vendre_la_carte(i, m, PRIX);
         }
     }

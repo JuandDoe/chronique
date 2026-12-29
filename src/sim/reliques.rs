@@ -144,6 +144,7 @@ impl Monde {
 
     fn commander_des_lames(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("commander_des_lames", l as u64);
             let f = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].metier == Metier::Artisan && self.savoir(p, Savoir::Forge) >= MAITRE).max_by_key(|&p| (self.savoir(p, Savoir::Forge), p));
             let Some(f) = f.filter(|_| self.alea.pct(7) && self.lieux[l].matiere.reserves[Denree::Fer as usize] >= 2 * matiere::BALLOT) else { continue };
             let bourse = |w: &Monde, p: Pid| match w.personnes[p].maison { Some(m) => Bourse::Maison(m), None => Bourse::Personne(p) };
@@ -168,6 +169,7 @@ impl Monde {
     /// Avant l'hiver, chacun regarde ce que porte l'autre.
     fn disputer_les_lames(&mut self) {
         for r in 0..self.reliques.len() {
+            self.des("disputer_les_lames", r as u64);
             if self.reliques[r].chose != Chose::Lame { continue; }
             if let Some(m) = self.reliques[r].main.filter(|&m| !self.vivant(m) && !self.joue(m)) { if self.alea.pct(3) { self.retrouver_la_lame(r, m); } continue; }
             let Some(q) = self.reliques[r].main.filter(|&q| self.vivant(q) && !self.suite.contains(&q) && !self.a_l_ecart(q)) else { continue };

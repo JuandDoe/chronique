@@ -39,6 +39,7 @@ impl Monde {
 
     fn commettre_des_crimes(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("commettre_des_crimes", l as u64);
             if self.lieux[l].hameau.is_some() || !self.alea.sur10k(if self.a_faim(l) { 170 } else { self.au_temps(Air::Or, 110, 70) }) { continue; }
             let v: Vec<Pid> = self.par_lieu[l]
                 .iter()
@@ -98,6 +99,7 @@ impl Monde {
 
     fn se_battre(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("se_battre", l as u64);
             if !self.alea.sur10k(self.au_temps(Air::Fer, 95, 65)) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.age(p) < 60 && self.personnes[p].maison.is_none()).collect();
             let fiers: Vec<Pid> = v.iter().copied().filter(|&p| self.personnes[p].traits.courage > 52 && self.personnes[p].traits.compassion < 65).collect();
@@ -158,6 +160,7 @@ impl Monde {
     /// Du bois pour une jambe, du fer pour un bras, s'il y a un artisan et de quoi le payer.
     fn se_faire_appareiller(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("se_faire_appareiller", p);
             let Some(k) = self.personnes[p].membres.iter().position(|&m| m == Moignon::Perdu) else { continue };
             if !self.disponible(p) || !self.alea.pct(6) { continue; }
             let l = self.personnes[p].lieu;
@@ -186,6 +189,7 @@ impl Monde {
     /// Une année de plus à l'établi, au chevet ou derrière la charrue.
     fn exercer_son_metier(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("exercer_son_metier", p);
             let s = match self.personnes[p].metier { Metier::Artisan => Savoir::Forge, Metier::Pretre => Savoir::Soins, Metier::Paysan => Savoir::Champs, _ => continue };
             if !self.disponible(p) { continue; }
             let avant = self.su(p, s);
@@ -243,6 +247,7 @@ impl Monde {
     /// Qui a de quoi achète un champ, puis un autre.
     fn acheter_des_champs(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("acheter_des_champs", p);
             let q = &self.personnes[p];
             if q.maison.is_some() || q.or() < CHAMP + 10 || q.terres >= 4 || q.metier == Metier::Chevalier || !self.disponible(p) || !self.alea.pct(if self.a_jure(p, Envie::Champs) { 80 } else { 35 }) { continue; }
             let (l, premier) = (q.lieu, q.terres == 0);
@@ -266,6 +271,7 @@ impl Monde {
     /// Quand un village gronde, il y a toujours quelqu'un pour monter sur un tonneau, et parfois quelqu'un pour l'en faire descendre.
     fn parler_a_la_foule(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("parler_a_la_foule", l as u64);
             if self.lieux[l].colere < 45 || !self.alea.pct(3) { continue; }
             let attiser = self.alea.pct(55);
             let v: Vec<Pid> = self.par_lieu[l]
@@ -289,6 +295,7 @@ impl Monde {
     /// Un jeune homme ou une jeune femme sans titre, et une bannière. Des années plus tard, parfois, une épée sur l'épaule.
     fn preter_serment(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("preter_serment", p);
             if !self.disponible(p) || self.personnes[p].maison.is_some() || self.personnes[p].metier == Metier::Chevalier { continue; }
             let (t, l) = (self.personnes[p].traits, self.personnes[p].lieu);
             if let Some((m, e)) = self.personnes[p].serment {

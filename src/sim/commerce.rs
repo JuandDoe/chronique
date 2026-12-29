@@ -71,6 +71,7 @@ impl Monde {
         self.cours.retain(|_, n| { *n = *n * 2 / 3; *n != 0 });
         if !(2..=10).contains(&self.date.rem_euclid(12)) { return; }
         for p in self.vivants.clone() {
+            self.des_de("vie_des_marches", p);
             if self.personnes[p].metier != Metier::Marchand || self.personnes[p].maison.is_some() || self.personnes[p].or() < 5 || self.age(p) > 65 || !self.disponible(p) || !self.alea.pct(16) { continue; }
             self.faire_la_route(p);
         }
@@ -140,6 +141,7 @@ impl Monde {
     /// Une fois l'an : là où plus personne ne vend rien, quelqu'un finit par charger une hotte.
     pub(super) fn devenir_colporteur(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("devenir_colporteur", l as u64);
             if self.lieux[l].hameau.is_some() || self.par_lieu[l].iter().any(|&p| self.personnes[p].metier == Metier::Marchand && self.adulte(p)) || !self.alea.pct(12) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && self.age(p) < 40 && q.maison.is_none() && matches!(q.metier, Metier::Paysan | Metier::Artisan) && q.traits.ruse > 48 && q.or() >= 5 && q.serment.is_none() }).collect();
             let Some(p) = self.tirer(&v) else { continue };

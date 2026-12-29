@@ -30,6 +30,7 @@ impl Monde {
     /// Une fois l'an : les villages clairsemés attirent des jeunes que rien n'attache ailleurs.
     pub(super) fn repeupler(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("repeupler", l as u64);
             let ici = self.par_lieu[l].len();
             if self.lieux[l].hameau.is_some() || ici >= CLAIRSEME || !self.alea.pct(75) { continue; }
             let libre = |w: &Monde, p: Pid| w.peut_partir(p) && (18..=32).contains(&w.age(p)) && w.personnes[p].conjoint.is_none() && w.personnes[p].terres == 0 && w.promis(p).is_none() && w.tete_de(p).is_none();

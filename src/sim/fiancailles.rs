@@ -50,6 +50,7 @@ impl Monde {
     /// Une fois l'an, les chefs cherchent un parti pour leurs héritiers.
     pub(super) fn projets_de_fiancailles(&mut self) {
         for m in 0..self.maisons.len() {
+            self.des("projets_de_fiancailles", m as u64);
             if !self.active(m) || self.maisons[m].or() < 20 { continue; }
             let Some(d) = self.decideur(m).filter(|&d| self.adulte(d)) else { continue };
             if !self.alea.pct(8) { continue; }

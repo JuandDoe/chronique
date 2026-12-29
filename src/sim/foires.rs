@@ -31,7 +31,7 @@ impl Monde {
         if self.epoque().is_some_and(|x| matches!(x.air, Air::Fer | Air::Froid)) && self.alea.pct(40) { return; }
         let v: Vec<Lid> = (0..self.lieux.len()).filter(|&l| self.lieux[l].hameau.is_none() && self.lieux[l].voisins.len() >= 2 && self.par_lieu[l].len() > 10 && self.siege_devant(l).is_none() && self.crue_ici(l).is_none() && !self.par_lieu[l].iter().any(|&p| self.malade(p))).collect();
         if v.is_empty() { return; }
-        let l = *self.alea.choix(&v);
+        let l = *self.alea.elire(&v);
         let t = self.dire("foire_criee", Scene { l: Some(l), ..Default::default() });
         let evt = self.evt(Genre::Foire, l, 9, format!("On crie la foire {}", dl(l)), t, &[], &[]);
         self.foire = Some(Foire { lieu: l, quand: self.date + 1, evt, lutte: false, course: false });

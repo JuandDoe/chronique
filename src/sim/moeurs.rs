@@ -18,6 +18,7 @@ impl Monde {
     /// Chaque village a déjà ses habitudes quand l'histoire commence.
     pub(super) fn premieres_moeurs(&mut self) {
         for l in 0..self.lieux.len() { for u in Usance::TOUTES {
+            self.des("premieres_moeurs", l as u64);
             let n = self.alea.i32(-60, 60);
             let tenu = if n.abs() >= TENU { n.signum() } else { 0 };
             self.lieux[l].moeurs[u as usize] = Pli { pente: n, tenu, ..Default::default() };
@@ -30,7 +31,7 @@ impl Monde {
             for (u, n) in self.lecon(e) { self.pencher(self.evts[e].lieu, u, n, e); }
         }
         if self.date.rem_euclid(12) == 5 { self.deteindre(); }
-        for l in 0..self.lieux.len() { if self.alea.sur10k(12) { self.imposer_les_siennes(l); } }
+        for l in 0..self.lieux.len() { self.des("vie_des_moeurs", l as u64); if self.alea.sur10k(12) { self.imposer_les_siennes(l); } }
     }
 
     /// Ce qu'un événement apprend à un village.

@@ -78,7 +78,7 @@ impl Monde {
             if let Some(x) = x { let q = self.parti_royal(x); self.lancer(p, Dessein::HautSiege(x), q, "projet_haut", vec![]); return; }
         }
         if self.maisons[m].or() >= 120 && t.compassion + t.piete > 95 && self.alea.pct(12) {
-            let l = *self.alea.choix(&self.terres(m));
+            let l = *self.alea.elire(&self.terres(m));
             let i = self.alea.entre(0, OUVRAGES.len() as i64 - 1) as usize;
             // Un pont, il faut de l'eau dessous.
             let i = if i == PONT && self.port(l).is_none() { HALLE } else { i };

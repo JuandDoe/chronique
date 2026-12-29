@@ -41,6 +41,7 @@ impl Monde {
     /// Avant l'hiver : un manteau, pour qui peut.
     fn se_couvrir(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("se_couvrir", p);
             let q = &self.personnes[p];
             if q.manteau { if self.alea.pct(3) { self.personnes[p].manteau = false; } continue; }
             if q.maison.is_some() || matches!(q.metier, Metier::Chevalier) { self.personnes[p].manteau = true; continue; }
@@ -55,6 +56,7 @@ impl Monde {
     fn passer_l_hiver(&mut self) {
         let dur = self.meteo < 88;
         for l in 0..self.lieux.len() {
+            self.des("passer_l_hiver", l as u64);
             let montagne = self.lieux[l].terrain == Terrain::Montagne;
             if !self.isole(l) && self.lieux[l].terrain != Terrain::Cote && self.alea.sur10k(match (montagne, dur) { (true, true) => 700, (true, false) => 220, (false, true) => 160, _ => 15 } * self.au_temps(Air::Froid, 3, 2) / 2) { self.fermer_les_cols(l); }
             if self.isole(l) && self.alea.pct(20) { self.forcer_la_neige(l); }

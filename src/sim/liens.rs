@@ -114,6 +114,7 @@ impl Monde {
 
     pub(super) fn vie_des_liens(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("vie_des_liens_2", p);
             if !self.adulte(p) || self.joue(p) { continue; }
             if self.personnes[p].maison.is_none() {
                 // On cherche surtout quand on n'a personne.
@@ -123,11 +124,12 @@ impl Monde {
             }
             if self.alea.sur10k(30) {
                 let l = self.personnes[p].lieu;
-                let q = *self.alea.choix(&self.par_lieu[l]);
+                let q = self.tirer(&self.par_lieu[l].clone()).unwrap();
                 if self.personnes[q].maison.is_some() || self.personnes[q].metier == Metier::Chevalier { self.rencontrer(p, q); }
             }
         }
         for p in self.vivants.clone() {
+            self.des_de("vie_des_liens", p);
             for k in self.personnes[p].liens.clone() {
                 let q = k.avec;
                 if !self.vivant(q) { self.pleurer(p, &k); }

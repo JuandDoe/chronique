@@ -81,12 +81,13 @@ impl Monde {
     /// Une année sans grain, ceux qui n'ont ni champ ni or s'en vont chez les voisins. Quelqu'un leur ouvre, ou non.
     pub(super) fn fuir_la_faim(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("fuir_la_faim", l as u64);
             let Some(cause) = self.famine_ici(l) else { continue };
             if self.lieux[l].hameau.is_some() || !self.alea.pct(22) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.adulte(p) && self.personnes[p].terres == 0 && self.personnes[p].or() < 2 * PAUVRE && self.peut_partir(p) && !self.malade(p)
                 && self.personnes[p].conjoint.is_none_or(|c| self.personnes[c].lieu != l || self.peut_partir(c))).collect();
             let ou: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.famine_ici(v).is_none() && self.peste_ici(v).is_none()).collect();
-            let (Some(p), Some(vers)) = (self.tirer(&v), self.tirer(&ou)) else { continue };
+            let (Some(p), Some(vers)) = (self.tirer(&v), self.elire(&ou)) else { continue };
             let hote = self.par_lieu[vers].iter().copied().filter(|&q| self.disponible(q) && !self.joue(q) && self.personnes[q].traits.compassion > 60 && self.opinion(q, p) > -20).max_by_key(|&q| (self.opinion(q, p) + self.personnes[q].traits.compassion, q));
             let t = self.dire(if hote.is_some() { "faim_accueil" } else { "faim_exode" }, Scene { a: Some(p), b: hote, l: Some(vers), mots: &[("de", dl(l))] });
             let mut acteurs = vec![(Role::Acteur, p)];

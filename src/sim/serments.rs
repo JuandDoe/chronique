@@ -121,6 +121,7 @@ impl Monde {
 
     pub(super) fn vie_des_serments(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("vie_des_serments", p);
             if (p as i32 + self.date) % 12 != 3 || !self.disponible(p) || self.age(p) >= 55 || self.jure_de(p).is_some() || self.projet_de(p).is_some() { continue; }
             let t = self.personnes[p].traits;
             if t.ambition + t.courage < 105 || !self.alea.pct(7) { continue; }

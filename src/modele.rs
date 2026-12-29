@@ -626,6 +626,8 @@ impl Savoir {
 /// Quelqu'un, vivant ou mort. On n'efface personne : la chronique en a encore besoin.
 #[derive(Clone)]
 pub struct Personne {
+    /// Ce qui fait ses dés à lui, tiré à sa naissance. Son numéro ne convient pas : il dépend de tous ceux qui sont nés avant.
+    pub sceau: u64,
     pub prenom: String,
     pub famille: Fid,
     pub sexe: Sexe,
@@ -692,8 +694,9 @@ pub struct Personne {
 }
 
 impl Personne {
-    pub(crate) fn nouvelle(prenom: String, famille: Fid, sexe: Sexe, naissance: Date, lieu: Lid, traits: Traits) -> Personne {
+    pub(crate) fn nouvelle(prenom: String, famille: Fid, sexe: Sexe, naissance: Date, lieu: Lid, traits: Traits, sceau: u64) -> Personne {
         Personne {
+            sceau,
             prenom, famille, sexe, naissance, mort: None, cause_mort: String::new(), evt_mort: None,
             evt_naissance: None, pere: None, pere_reel: None, mere: None, conjoint: None,
             unions: vec![], enfants: vec![], lieu, metier: Metier::Paysan, maison: None, traits, savoirs: [0; 5], membres: [Moignon::Entier; 4], balafres: [false; 2], terres: 0, cache: 0, mule: false, manteau: false, geste: None, epreuves: vec![], jet: Jet::Rien, serment: None, venu: None,
@@ -1078,6 +1081,8 @@ pub struct Guerre {
     pub enjeu: Enjeu,
     pub debut: Date,
     pub evt: Eid,
+    /// Ce que valaient les deux camps le jour où l'on a marché.
+    pub forces: (i32, i32),
     pub score: i32,
     pub batailles: Vec<Eid>,
     /// On ne trahit qu'une fois par guerre.

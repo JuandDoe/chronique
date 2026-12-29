@@ -79,6 +79,7 @@ impl Monde {
         }
         if self.maisons.iter().filter(|m| m.eteinte.is_none()).count() >= self.nb_maisons + 2 { return; }
         for l in 0..self.lieux.len() {
+            self.des("vie_des_maisons", l as u64);
             let Some(p) = self.lieux[l].fief().map(|t| t.maitre) else { continue };
             let t = self.personnes[p].traits;
             let libre = self.ten(l).insoumis.is_some();

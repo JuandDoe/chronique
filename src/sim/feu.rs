@@ -24,6 +24,7 @@ impl Monde {
 
     pub(super) fn vie_du_feu(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("vie_du_feu", l as u64);
             let n = if self.hiver() || matches!(self.date.rem_euclid(12), 6 | 7) && self.meteo < 90 { 16 } else { 5 };
             if self.lieux[l].hameau.is_none() && self.alea.sur10k(self.au_temps(Air::Froid, 70, 30)) { self.guetter_une_nuit_de_vent(l); }
             if !self.alea.sur10k(n) { continue; }
@@ -171,7 +172,7 @@ impl Monde {
     fn braver_les_flammes(&mut self, chez: &[Pid], bras: &[Pid], l: Lid, e: Eid, par: Option<(Pid, bool)>) {
         let v: Vec<Pid> = chez.iter().copied().filter(|&q| self.adulte(q) && self.disponible(q)).collect();
         if v.is_empty() || !self.alea.pct(16) { return; }
-        let p = *self.alea.choix(&v);
+        let p = self.tirer(&v).unwrap();
         let brave = v.iter().chain(bras).copied().filter(|&q| q != p && self.vivant(q)).max_by_key(|&q| (self.personnes[q].traits.courage + self.opinion(q, p) / 2 + 20 * self.proche(q, p), q)).filter(|&q| self.personnes[q].traits.courage + self.opinion(q, p) / 2 + 20 * self.proche(q, p) > 72);
         match brave {
             Some(q) if self.alea.pct(88) => { self.sauver_du_feu(q, p, l, e); }
@@ -219,6 +220,7 @@ impl Monde {
     /// On s'y met à dix, ou l'on finit par s'en aller.
     fn relever_les_toits(&mut self) {
         for k in (0..self.brulis.len()).rev() {
+            self.des("relever_les_toits", self.brulis[k].lieu as u64);
             let b = self.brulis[k].clone();
             let l = b.lieu;
             let gens: Vec<Pid> = b.gens.iter().copied().filter(|&p| self.vivant(p) && self.personnes[p].lieu == l).collect();
@@ -237,7 +239,7 @@ impl Monde {
             let retenu = self.personnes[p].terres > 0 || self.lieux[l].maitre() == Some(p) || self.est_garde(p) || self.personnes[p].serment.is_some() || self.compagnie_de(p).is_some();
             if amis.is_empty() && !retenu && self.brulis[k].reste > -6 {
                 let v: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.peste_ici(v).is_none() && !self.isole(v)).collect();
-                if self.alea.pct(25) { if let Some(v) = self.tirer(&v) {
+                if self.alea.pct(25) { if let Some(v) = self.elire(&v) {
                     let t = self.dire("feu_depart", Scene { a: Some(p), l: Some(l), mots: &[("vers", tl(v))], ..Default::default() });
                     let e = self.evt(Genre::Feu, l, 12, format!("{} quitte ses cendres", tp(p)), t, &[(Role::Acteur, p)], &[b.evt]);
                     let conjoint = self.personnes[p].conjoint.filter(|&c| self.personnes[c].lieu == l && !self.suite.contains(&c) && !self.a_l_ecart(c));

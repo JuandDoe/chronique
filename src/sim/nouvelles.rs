@@ -51,6 +51,7 @@ impl Monde {
         self.evts_annonces = self.evts.len();
         self.nouvelles.retain(|n| date - self.evts[n.evt].date < OUBLI);
         for k in 0..self.nouvelles.len() {
+            self.des_sur("vie_des_nouvelles", self.nouvelles[k].evt);
             let e = self.nouvelles[k].evt;
             if date - self.evts[e].date >= FRAICHE || self.evts[e].date == date { continue; }
             // Ceux qui savaient déjà au début du mois parlent ; les autres écoutent.

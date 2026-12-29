@@ -112,6 +112,7 @@ impl Monde {
 
     pub(super) fn retours_d_otages(&mut self) {
         for x in self.nobles() {
+            self.des_de("retours_d_otages", x);
             let Some((m, e0)) = self.personnes[x].otage else { continue };
             if !self.adulte(x) && self.active(m) { continue; }
             self.personnes[x].otage = None;

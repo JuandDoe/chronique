@@ -5,6 +5,7 @@ use super::*;
 impl Monde {
     pub(super) fn mortalite(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("mortalite", p);
             // Le joueur ne meurt pas de maladie dans son dos ; la vieillesse, elle, ne prévient personne.
             if self.joue(p) && self.age(p) + self.personnes[p].usure < 60 { continue; }
             let a = self.age(p) + self.personnes[p].usure;
@@ -56,7 +57,7 @@ impl Monde {
         }
     }
 
-    pub(crate) fn mourir(&mut self, p: Pid, cause: String, e: Eid) {
+    pub fn mourir(&mut self, p: Pid, cause: String, e: Eid) {
         if !self.vivant(p) { return; }
         self.personnes[p].mort = Some(self.date);
         self.personnes[p].cause_mort = cause;
@@ -124,6 +125,7 @@ impl Monde {
         let cible = self.monde_attendu();
         let neiges: Vec<Option<Eid>> = (0..self.lieux.len()).map(|l| self.neuf_mois_apres(l)).collect();
         for p in self.vivants.clone() {
+            self.des_de("naissances", p);
             if !self.femme(p) || !(18..=43).contains(&self.age(p)) || !self.vivant(p) { continue; }
             let mari = self.personnes[p].conjoint.filter(|&h| !self.femme(h));
             let amant = self.personnes[p].amour.filter(|&a| self.vivant(a) && !self.femme(a)
@@ -200,6 +202,7 @@ impl Monde {
 
     pub(super) fn mariages(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("mariages", p);
             if !self.vivant(p) || self.joue(p) || self.a_l_ecart(p) || self.personnes[p].conjoint.is_some() || self.promis(p).is_some() { continue; }
             let age = self.age(p);
             if !(18..=if self.femme(p) { 38 } else { 50 }).contains(&age) { continue; }
@@ -356,6 +359,7 @@ impl Monde {
 
     pub(super) fn amours(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("amours", p);
             if !self.adulte(p) || self.age(p) > 55 || !self.vivant(p) || self.joue(p) || self.a_l_ecart(p) { continue; }
             if let Some(a) = self.personnes[p].amour {
                 if !self.vivant(a) {
@@ -434,6 +438,7 @@ impl Monde {
     }
 
     fn succession(&mut self, m: Mid, mort: Eid) {
+        self.des("successions", m as u64);
         let h = self.heritiers(m);
         let Some(&aine) = h.first() else { return };
         let l = self.maisons[m].siege;
@@ -453,6 +458,7 @@ impl Monde {
             let (mut pour, mut contre) = (0, 0);
             let mut camp_aine = vec![];
             for p in self.membres(m) {
+                self.des_de("succession", p);
                 if !self.adulte(p) || p == r || p == aine { continue; }
                 let mut v = self.opinion(p, r) - self.opinion(p, aine) + self.alea.i32(-20, 20);
                 if self.croit_batard(p, aine).is_some() { v += 50; }
@@ -575,8 +581,6 @@ impl Monde {
         });
         let devises = ["Partis de rien", "Le nom se gagne", "Hier la boue", "Ce que nos mains ont pris", "Nul ne nous l'a donné"];
         let dv = *self.alea.choix(&devises);
-        // Un tirage qui ne sert plus. L'ôter décalerait tout le hasard qui suit, donc l'histoire.
-        self.alea.brut();
         let m = self.ajouter_maison(self.personnes[p].famille, l, dv);
         let or = self.maisons[ancienne].or();
         self.payer(Bourse::Maison(ancienne), Bourse::Maison(m), or);

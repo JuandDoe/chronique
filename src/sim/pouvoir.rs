@@ -24,6 +24,7 @@ impl Monde {
     pub(super) fn recoltes(&mut self) {
         let n = self.lieux.len();
         for l in 0..n {
+            self.des("recoltes_2", l as u64);
             let meteo = self.meteo + self.alea.i32(-8, 8);
             let hameau = self.moisson_du_hameau(l);
             let x = &mut self.lieux[l];
@@ -31,6 +32,7 @@ impl Monde {
             if x.fertilite < x.fertilite_base { x.fertilite += 3; }
         }
         for l in 0..n {
+            self.des("recoltes", l as u64);
             // Un hameau désert n'a personne à nourrir.
             if self.lieux[l].hameau.is_some() && self.par_lieu[l].is_empty() { continue; }
             self.vendre_le_surplus(l);
@@ -82,6 +84,7 @@ impl Monde {
 
     pub(super) fn impots(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("impots", l as u64);
             if self.lieux[l].mine {
                 // Chaque forçat en remonte un peu plus.
                 let n = 14 + self.forcats(l).len().min(6) as i64;
@@ -215,6 +218,7 @@ impl Monde {
 
     pub(super) fn conseils(&mut self) {
         for m in 0..self.maisons.len() {
+            self.des("conseils", m as u64);
             if !self.active(m) || self.en_guerre(m) || self.maisons[m].lasse_jusqua > self.date { continue; }
             let Some(d) = self.decideur(m) else { continue };
             if !self.adulte(d) || self.joue(d) { continue; }
@@ -334,7 +338,8 @@ impl Monde {
             }
         }
         for &x in att.iter().chain(&def) { self.lier_maison(e, x); }
-        self.guerres.push(Guerre { nom, attaque: att, defense: def, enjeu, debut: self.date, evt: e, score: 0, batailles: vec![], traitres: vec![], finie: false });
+        let forces = (att.iter().map(|&x| self.force(x)).sum(), def.iter().map(|&x| self.force(x)).sum());
+        self.guerres.push(Guerre { nom, forces, attaque: att, defense: def, enjeu, debut: self.date, evt: e, score: 0, batailles: vec![], traitres: vec![], finie: false });
     }
 
     fn projet_de_pacte(&mut self, m: Mid, d: Pid) {
@@ -360,6 +365,7 @@ impl Monde {
 
     pub(super) fn campagnes(&mut self) {
         for g in 0..self.guerres.len() {
+            self.des_sur("campagnes", self.guerres[g].evt);
             if self.guerres[g].finie { continue; }
             let (a, d) = (self.guerres[g].attaque[0], self.guerres[g].defense[0]);
             if self.decideur(a).is_none() || self.decideur(d).is_none() { continue; }
@@ -401,7 +407,7 @@ impl Monde {
         let mut lieux: Vec<Lid> = self.terres(hote).into_iter().filter(|&l| self.lieux[l].voisins.iter().any(|&v| autre.contains(&self.lieux[v].proprietaire))).collect();
         if lieux.is_empty() { lieux = self.terres(hote); }
         if lieux.is_empty() { self.guerres[g].finie = true; return; }
-        let l = *self.alea.choix(&lieux);
+        let l = *self.alea.elire(&lieux);
         let (da, dd) = (self.decideur(att[0]).unwrap(), self.decideur(def[0]).unwrap());
 
         let traitre = self.trahir_la_veille(g, [&att, &def], [da, dd]);
@@ -544,11 +550,12 @@ impl Monde {
     fn compter_les_morts(&mut self, [cg, cp]: [&Vec<Pid>; 2], [chef_g, chef_p]: [Pid; 2], ecart: i32, l: Lid, e: Eid) {
         for (camp, ennemis, chef, chef_e, pct) in [(cp, cg, chef_p, chef_g, if ecart > 170 { 15 } else { 10 }), (cg, cp, chef_g, chef_p, 5)] {
             for &v in camp.iter() {
+                self.des_de("compter_les_morts", v);
                 if !self.vivant(v) || !self.alea.pct(70) { continue; }
                 if self.alea.pct(pct) {
                     if self.sauver_par_son_cheval(v, l, e) { continue; }
                     let ev: Vec<Pid> = ennemis.iter().copied().filter(|&x| self.vivant(x)).collect();
-                    let k = if ev.is_empty() { chef_e } else { *self.alea.choix(&ev) };
+                    let k = if ev.is_empty() { chef_e } else { self.tirer(&ev).unwrap() };
                     if self.sauver_par_sa_cotte(v, k, l, e) { continue; }
                     self.tomber_a_la_bataille(v, k, chef_e, l, e);
                 } else if let Some(casse) = self.la_sangle_lache(v, l, e) {

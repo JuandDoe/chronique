@@ -146,13 +146,14 @@ impl Monde {
             })
             .collect();
         for p in v {
+            self.des_de("fuir_la_peste", p);
             if !self.vivant(p) || self.personnes[p].lieu != l { continue; }
             // La maladie est déjà dans la maison : c'est là qu'on part, ou qu'on reste pour de bon.
             let chez_lui = self.personnes[p].conjoint.is_some_and(|c| self.personnes[c].lieu == l && self.malade(c));
             if !self.alea.pct(if chez_lui { 30 } else if f.barre.is_some() { 2 } else { 6 }) { continue; }
             let ou: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.peste_ici(v).is_none() && self.lieux[v].hameau.is_none()).collect();
             if ou.is_empty() { return; }
-            let vers = *self.alea.choix(&ou);
+            let vers = *self.alea.elire(&ou);
             let conjoint = self.personnes[p].conjoint.filter(|&c| self.personnes[c].lieu == l);
             if conjoint.is_some_and(|c| self.a_part(c)) { continue; }
             let laisse = conjoint.filter(|&c| self.malade(c));
@@ -181,6 +182,7 @@ impl Monde {
     /// Ceux qui entrent dans les maisons marquées : les leurs d'abord, puis ceux qui n'ont peur de rien.
     fn veiller_les_malades(&mut self) {
         for k in 0..self.malades.len() {
+            self.des_de("veiller_les_malades", self.malades[k].qui);
             let m = self.malades[k];
             let (p, l) = (m.qui, self.personnes[m.qui].lieu);
             if self.a_part(p) { continue; }
@@ -202,6 +204,7 @@ impl Monde {
 
     fn suivre_les_fievres(&mut self) {
         for m in self.malades.clone() {
+            self.des_de("suivre_les_fievres", m.qui);
             let p = m.qui;
             if !self.vivant(p) { self.malades.retain(|x| x.qui != p); continue; }
             if self.a_part(p) { continue; }

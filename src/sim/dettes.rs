@@ -122,7 +122,7 @@ impl Monde {
 
     pub(super) fn vie_des_dettes(&mut self) {
         self.tenir_les_comptes();
-        for l in 0..self.lieux.len() { if self.lieux[l].hameau.is_none() && self.alea.sur10k(if self.a_faim(l) { 1500 } else { self.au_temps(Air::Froid, 800, 400) }) { self.demander_un_pret(l); } }
+        for l in 0..self.lieux.len() { self.des("vie_des_dettes", l as u64); if self.lieux[l].hameau.is_none() && self.alea.sur10k(if self.a_faim(l) { 1500 } else { self.au_temps(Air::Froid, 800, 400) }) { self.demander_un_pret(l); } }
         if self.date.rem_euclid(3) == 1 { for m in 0..self.maisons.len() { self.renflouer(m); } }
         for e in self.dettes.iter().map(|d| d.evt).collect::<Vec<_>>() { self.suivre_une_dette(e); }
     }

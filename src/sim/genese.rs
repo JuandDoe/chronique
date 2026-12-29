@@ -232,7 +232,8 @@ impl Monde {
             prenom = self.prenom(sexe);
         }
         let traits = self.traits_neufs();
-        self.personnes.push(Personne::nouvelle(prenom, famille, sexe, naissance, lieu, traits));
+        let sceau = self.alea.brut();
+        self.personnes.push(Personne::nouvelle(prenom, famille, sexe, naissance, lieu, traits, sceau));
         let p = self.personnes.len() - 1;
         self.familles[famille].gens.push(p);
         self.vivants.push(p);

@@ -54,6 +54,7 @@ impl Monde {
         if let Some(x) = self.epoque().cloned() { if self.date >= x.jusque { self.tourner_la_page(x); } return; }
         if self.epoques.last().map_or(AN_DEBUT * 12 + 20 * 12, |x| x.jusque) > self.date { return; }
         for air in Air::TOUS {
+            self.des("vie_des_epoques", air as u64);
             // On ne revit pas deux fois de suite la même chose.
             if self.epoques.last().is_some_and(|x| x.air == air) { continue; }
             let Some((cause, chance)) = self.ce_qui_vient(air) else { continue };

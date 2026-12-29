@@ -203,7 +203,7 @@ impl Monde {
         let bruit = self.rumeurs.iter().enumerate().rev().find(|(_, r)| matches!(r.sujet, Sujet::Mage { qui } if qui == p)).map(|(c, r)| (c, r.evt));
         let su = bruit.filter(|&(c, _)| self.par_lieu[l].iter().any(|&q| q != p && self.proche(p, q) < 2 && self.personnes[q].croyances.contains_key(&c)));
         let ailleurs: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.peste_ici(v).is_none()).collect();
-        if let (Some((_, cause)), Some(v), true) = (su, self.tirer(&ailleurs), self.peut_partir(p) && self.personnes[p].conjoint.is_none()) {
+        if let (Some((_, cause)), Some(v), true) = (su, self.elire(&ailleurs), self.peut_partir(p) && self.personnes[p].conjoint.is_none()) {
             let e = self.faire(Genre::Fondation, "but_fuir_les_mots", p, None, v, 12, format!("{} change de village pour qu'on l'oublie", tp(p)), &[cause]);
             self.arriver(p, v, e);
             return true;

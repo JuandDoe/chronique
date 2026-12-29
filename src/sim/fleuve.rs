@@ -62,12 +62,13 @@ impl Monde {
         self.crues.retain(|c| c.jusque > self.date);
         if HAUTES_EAUX.contains(&self.date.rem_euclid(12)) { self.monter(); }
         for k in 0..self.fleuve.len() {
+            self.des("vie_du_fleuve_2", k as u64);
             let l = self.fleuve[k];
             if self.passeur_de(l).is_none() { self.acheter_une_barque(l); }
             self.compter_les_chaines(l);
             if self.alea.sur10k(if self.lieux[l].visage.pont.is_some() { 4 } else { 8 }) { self.tomber_a_l_eau(l, None); }
         }
-        for p in self.passeurs.clone() { if self.disponible(p) && self.alea.pct(35) { self.descendre_le_fleuve(p); } }
+        for p in self.passeurs.clone() { self.des_de("vie_du_fleuve", p); if self.disponible(p) && self.alea.pct(35) { self.descendre_le_fleuve(p); } }
     }
 
     // ---------- Les barques ----------
@@ -91,7 +92,7 @@ impl Monde {
         let l = self.personnes[p].lieu;
         let Some(k) = self.port(l) else { return };
         let bouts: Vec<Lid> = [k.checked_sub(1), Some(k + 1)].into_iter().flatten().filter_map(|k| self.fleuve.get(k).copied()).collect();
-        let Some(v) = self.tirer(&bouts) else { return };
+        let Some(v) = self.elire(&bouts) else { return };
         if self.isole(l) || self.isole(v) { return; }
         if let Some(evt) = self.bande_sur(l, v).map(|b| b.evt) { if self.alea.pct(50) { return self.aborder_une_barque(evt, p, l, v); } }
         if (self.crue_ici(l).or(self.crue_ici(v)).is_some() || self.date.rem_euclid(12) == 0) && self.alea.pct(5) { return self.tomber_a_l_eau(l, Some(p)); }

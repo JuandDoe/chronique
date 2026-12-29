@@ -304,6 +304,7 @@ impl Monde {
         let aisance = self.aisance().max(1) as i32;
         let envie = |n: i32| (n * 100 / aisance).max(1);
         for m in 0..self.maisons.len() {
+            self.des("donner_des_terres", m as u64);
             let Some(l) = self.terre_a_ceder(m) else { continue };
             let d = self.decideur(m).unwrap();
             if self.joue(d) { continue; }
@@ -326,6 +327,7 @@ impl Monde {
 
     pub(super) fn vie_des_fiefs(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("vie_des_fiefs", l as u64);
             if self.lieux[l].fief().is_none() { continue; }
             if !self.vivant(self.ten(l).maitre) { self.heriter_du_fief(l); if self.lieux[l].tenure.is_none() { continue; } }
             self.tenir_tete(l);

@@ -146,7 +146,7 @@ impl Monde {
             for p in c.camps[n].clone() {
                 if !self.vivant(p) || !self.alea.pct(pct) { continue; }
                 let en_face: Vec<Pid> = c.camps[1 - n].iter().copied().filter(|&q| self.vivant(q)).collect();
-                if !en_face.is_empty() { let k = *self.alea.choix(&en_face); self.mourir_au_combat(p, k, &c); }
+                if !en_face.is_empty() { let k = self.tirer(&en_face).unwrap(); self.mourir_au_combat(p, k, &c); }
             }
         }
         self.finir_l_assaut(&c, v);

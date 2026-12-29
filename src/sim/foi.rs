@@ -56,6 +56,7 @@ impl Monde {
 
     fn veiller_sur_l_asile(&mut self) {
         for t in self.tetes.clone() {
+            self.des_de("veiller_sur_l_asile_2", t.qui);
             let p = t.qui;
             if t.somme < AFFICHE || !self.disponible(p) || self.asile_de(p).is_some() || self.masque_de(p).is_some() || self.personnes[p].maison.is_some() { continue; }
             let l = self.personnes[p].lieu;
@@ -63,6 +64,7 @@ impl Monde {
             if self.alea.pct(18) { self.donner_asile(p, q); }
         }
         for a in self.asiles.clone() {
+            self.des_de("veiller_sur_l_asile", a.qui);
             let p = a.qui;
             let tete = self.tete_de(p).copied();
             let ici = |w: &Monde, x: Pid| w.vivant(x) && w.personnes[x].lieu == a.lieu && !w.a_l_ecart(x);
@@ -104,6 +106,7 @@ impl Monde {
         if self.saints.len() >= 9 || self.saints.last().is_some_and(|s| self.date - self.evts[s.evt].date < self.au_temps(Air::Foi, 40, 110)) { return; }
         let morts: Vec<(Pid, Eid)> = (0..self.evts.len()).rev().take_while(|&e| self.evts[e].date == self.date).flat_map(|e| self.evts[e].acteurs.iter().map(move |a| (a.1, e))).filter(|&(p, e)| self.personnes[p].evt_mort == Some(e)).collect();
         for (p, e) in morts {
+            self.des_de("reconnaitre_un_saint", p);
             let q = &self.personnes[p];
             let l = self.evts[e].lieu;
             if self.joue(p) || !self.adulte(p) || self.lieux[l].hameau.is_some() || self.saint_de(l).is_some() { continue; }
@@ -121,6 +124,7 @@ impl Monde {
     fn prendre_le_baton(&mut self) {
         if self.saints.is_empty() { return; }
         for l in 0..self.lieux.len() {
+            self.des("prendre_le_baton", l as u64);
             if self.lieux[l].hameau.is_some() || !self.alea.sur10k(self.au_temps(Air::Foi, 330, 90)) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| {
                 let q = &self.personnes[p];
@@ -150,6 +154,7 @@ impl Monde {
 
     fn revenir_de_pelerinage(&mut self) {
         for k in self.pelerins.clone() {
+            self.des_de("revenir_de_pelerinage", k.qui);
             let p = k.qui;
             // Il est mort là-bas, il s'y est marié, on l'a pris : la chronique le dit déjà.
             if !self.vivant(p) || self.personnes[p].lieu != k.vers || !self.disponible(p) { self.pelerins.retain(|x| x.qui != p); continue; }
@@ -207,10 +212,12 @@ impl Monde {
     fn precher(&mut self) {
         self.naitre_un_preche();
         for k in 0..self.heresies.len() {
+            self.des_sur("precher_2", self.heresies[k].evt);
             let mut gens = std::mem::take(&mut self.heresies[k].gens);
             gens.retain(|&p| self.vivant(p));
             self.heresies[k].gens = gens;
             for p in self.heresies[k].gens.clone() {
+                self.des_de("precher", p);
                 if !self.disponible(p) || !self.alea.pct(self.au_temps(Air::Foi, 11, 6)) { continue; }
                 let l = self.personnes[p].lieu;
                 let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.heresie_de(q).is_none() && self.ecouterait(q, p, k)).collect();
@@ -319,6 +326,7 @@ impl Monde {
     fn chasser_les_mages(&mut self) {
         let bruits: Vec<(Pid, Cid)> = self.idx_rumeurs.iter().filter_map(|(s, &c)| if let Sujet::Mage { qui } = *s { Some((qui, c)) } else { None }).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
         for (p, c) in bruits {
+            self.des_de("chasser_les_mages", p);
             if !self.vivant(p) || !(self.disponible(p) || self.joue(p) && !self.a_l_ecart(p)) || !self.adulte(p) || self.personnes[p].maison.is_some() || self.asile_de(p).is_some() { continue; }
             let l = self.personnes[p].lieu;
             let foule: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].croyances.contains_key(&c) && self.opinion(q, p) < 15
@@ -352,7 +360,7 @@ impl Monde {
         }
         let v = self.lieux[l].voisins.clone();
         if n < 78 && !v.is_empty() {
-            let vers = *self.alea.choix(&v);
+            let vers = *self.alea.elire(&v);
             let s = self.dire("torches_fuite", Scene { a: Some(p), l: Some(vers), ..Default::default() });
             self.evts[e].texte.push_str(&format!(" {s}"));
             self.demenager(p, vers);

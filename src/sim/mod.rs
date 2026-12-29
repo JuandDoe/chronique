@@ -81,6 +81,7 @@ pub use genese::creer;
 #[cfg(kani)]
 pub(crate) use genese::vide;
 
+use crate::alea::{brasser, Alea};
 use crate::modele::*;
 pub(crate) use guilde::{DELATION, GRILLE, RECEL};
 pub(crate) use hors_la_loi::AFFICHE;
@@ -176,6 +177,19 @@ impl Monde {
         format!("{} ", self.dire(cle, Scene { l: Some(l), ..Default::default() }))
     }
 
+    // Le hasard attaché aux gens : ce que tire quelqu'un ce mois-ci ne dépend que de lui, du mois et de la règle.
+    pub(crate) fn des(&mut self, regle: &'static str, cle: u64) {
+        let r = regle.bytes().fold(0xCBF2_9CE4_8422_2325u64, |h, c| (h ^ c as u64).wrapping_mul(0x0100_0000_01B3));
+        self.alea = Alea::new(brasser(brasser(brasser(self.cfg.graine ^ r) ^ self.date as u64) ^ cle));
+    }
+    pub(crate) fn des_de(&mut self, regle: &'static str, p: Pid) { self.des(regle, self.personnes[p].sceau); }
+    /// Une affaire se reconnaît à l'événement qui l'a ouverte : où, quand, qui. Son numéro, lui, dépend de tout le pays.
+    pub(crate) fn des_sur(&mut self, regle: &'static str, e: Eid) {
+        let x = &self.evts[e];
+        let cle = x.acteurs.first().map_or(0, |a| self.personnes[a.1].sceau) ^ brasser((x.lieu as u64) << 32 | x.date as u64);
+        self.des(regle, cle);
+    }
+
     pub fn simuler(&mut self) {
         self.avancer(self.cfg.annees * 12 - self.joues);
     }
@@ -190,91 +204,93 @@ impl Monde {
     }
 
     fn mois(&mut self) {
-        self.vie_des_epoques();
-        self.mortalite();
-        self.vie_de_la_peste();
-        self.fuir_la_faim();
+        // Chaque règle a ses propres dés : en ajouter une ne change rien à ce que tirent les autres.
+        macro_rules! regle { ($f:ident) => { self.des(stringify!($f), 0); self.$f(); } }
+        regle!(vie_des_epoques);
+        regle!(mortalite);
+        regle!(vie_de_la_peste);
+        regle!(fuir_la_faim);
         self.regler_successions();
-        self.naissances();
-        self.vie_des_metiers();
-        self.eveils();
-        self.suivre_promesses();
-        self.mariages();
-        self.amours();
-        self.vie_des_liens();
-        self.vie_des_projets();
-        self.vie_des_serments();
-        self.vie_des_buts();
-        if self.date.rem_euclid(12) == 3 { self.essaimer(); }
-        if self.date.rem_euclid(12) == 2 { self.repeupler(); }
-        self.vie_du_pays();
-        self.vie_des_hameaux();
-        self.vie_des_fiefs();
+        regle!(naissances);
+        regle!(vie_des_metiers);
+        regle!(eveils);
+        regle!(suivre_promesses);
+        regle!(mariages);
+        regle!(amours);
+        regle!(vie_des_liens);
+        regle!(vie_des_projets);
+        regle!(vie_des_serments);
+        regle!(vie_des_buts);
+        if self.date.rem_euclid(12) == 3 { regle!(essaimer); }
+        if self.date.rem_euclid(12) == 2 { regle!(repeupler); }
+        regle!(vie_du_pays);
+        regle!(vie_des_hameaux);
+        regle!(vie_des_fiefs);
         self.regler_successions();
-        self.vie_de_la_matiere();
-        self.vie_des_marches();
-        self.vie_des_petites_gens();
-        self.vie_des_voisins();
-        self.vie_des_bandes();
-        self.vie_des_compagnies();
-        self.vie_de_l_hiver();
-        self.vie_des_betes();
-        self.vie_des_chasseurs();
-        self.vie_des_ruines();
-        self.vie_des_reliques();
-        self.vie_de_la_forge();
-        self.vie_des_animaux();
-        self.vie_des_geoles();
-        self.vie_des_masques();
-        self.vie_du_feu();
-        self.vie_des_dettes();
-        self.vie_de_la_foi();
-        self.vie_des_chansons();
-        self.vie_des_vieux();
-        self.vie_du_fleuve();
-        self.vie_des_ennemis();
-        self.vie_des_mines();
-        self.vie_des_jeux();
-        self.vie_des_cartes();
-        self.vie_sauvage();
-        self.vie_de_la_mer();
-        self.vie_de_la_guilde();
-        self.vie_des_sieges();
-        self.vie_des_foires();
-        self.vie_des_enfants();
-        self.vie_des_friches();
-        self.vie_des_maisons();
-        self.traquer();
-        self.trouver_un_tresor();
+        regle!(vie_de_la_matiere);
+        regle!(vie_des_marches);
+        regle!(vie_des_petites_gens);
+        regle!(vie_des_voisins);
+        regle!(vie_des_bandes);
+        regle!(vie_des_compagnies);
+        regle!(vie_de_l_hiver);
+        regle!(vie_des_betes);
+        regle!(vie_des_chasseurs);
+        regle!(vie_des_ruines);
+        regle!(vie_des_reliques);
+        regle!(vie_de_la_forge);
+        regle!(vie_des_animaux);
+        regle!(vie_des_geoles);
+        regle!(vie_des_masques);
+        regle!(vie_du_feu);
+        regle!(vie_des_dettes);
+        regle!(vie_de_la_foi);
+        regle!(vie_des_chansons);
+        regle!(vie_des_vieux);
+        regle!(vie_du_fleuve);
+        regle!(vie_des_ennemis);
+        regle!(vie_des_mines);
+        regle!(vie_des_jeux);
+        regle!(vie_des_cartes);
+        regle!(vie_sauvage);
+        regle!(vie_de_la_mer);
+        regle!(vie_de_la_guilde);
+        regle!(vie_des_sieges);
+        regle!(vie_des_foires);
+        regle!(vie_des_enfants);
+        regle!(vie_des_friches);
+        regle!(vie_des_maisons);
+        regle!(traquer);
+        regle!(trouver_un_tresor);
         self.regler_successions();
-        self.vie_du_tribunal();
-        self.vie_du_tournoi();
-        self.vie_des_secrets();
-        self.vie_des_enquetes();
-        self.vie_des_moeurs();
-        self.vie_des_nouvelles();
-        self.vie_des_retombees();
-        self.intrigues();
+        regle!(vie_du_tribunal);
+        regle!(vie_du_tournoi);
+        regle!(vie_des_secrets);
+        regle!(vie_des_enquetes);
+        regle!(vie_des_moeurs);
+        regle!(vie_des_nouvelles);
+        regle!(vie_des_retombees);
+        regle!(intrigues);
         self.regler_successions();
-        self.colporter();
-        self.vie_des_mercenaires();
+        regle!(colporter);
+        regle!(vie_des_mercenaires);
         self.regler_successions();
-        self.campagnes();
+        regle!(campagnes);
         self.regler_successions();
         match self.date.rem_euclid(12) {
-            0 => self.meteo_annuelle(),
-            1 => self.donner_des_terres(),
-            2 => self.conseils(),
-            3 => self.projets_de_fiancailles(),
-            5 => { self.grande_cour(); self.vie_du_trone(); }
-            8 => self.recoltes(),
-            9 => self.impots(),
-            11 => self.bilan(),
+            0 => { regle!(meteo_annuelle); },
+            1 => { regle!(donner_des_terres); },
+            2 => { regle!(conseils); },
+            3 => { regle!(projets_de_fiancailles); },
+            5 => { regle!(grande_cour); regle!(vie_du_trone); }
+            8 => { regle!(recoltes); },
+            9 => { regle!(impots); },
+            11 => { regle!(bilan); },
             _ => {}
         }
         self.regler_successions();
-        self.retours_d_otages();
-        self.extinctions();
+        regle!(retours_d_otages);
+        regle!(extinctions);
         // Un malade meurt parfois d'autre chose, et l'on ne cherche pas un mort.
         let mut malades = std::mem::take(&mut self.malades);
         malades.retain(|m| self.vivant(m.qui));
@@ -286,7 +302,7 @@ impl Monde {
         tetes.retain(|t| self.vivant(t.qui));
         self.tetes = tetes;
         self.nettoyer_les_voiles();
-        self.vie_des_caracteres();
+        regle!(vie_des_caracteres);
         self.preciser();
     }
 

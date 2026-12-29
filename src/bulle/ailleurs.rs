@@ -41,7 +41,7 @@ impl Bulle {
         if !x.unions.is_empty() { t += "\nDes gens qui y ont dormi à côté de quelqu'un d'autre :\n"; t += &couper(x.unions.iter().map(|&(p, a, b)| format!("{} : là-bas {}, ici {}", w.nom(p), w.nom(b), w.nom(a))).collect()); }
         if x.perdus.is_empty() && x.sauves.is_empty() && x.terres.is_empty() { t += "\nPour l'instant, on ne verrait pas la différence.\n"; }
         t += &format!("\n{} événements ici depuis ton arrivée, dont {} qui descendent de tes actes. {} morts ici, {} là-bas.\n", x.suites.1, x.suites.0, x.morts.0, x.morts.1);
-        t += "Le reste n'est la faute de personne : un pas de plus dans une rue, et tous les dés du monde tombent autrement.\n";
+        t += "Les autres n'ont pas senti ton passage : ce que tu n'as pas touché s'est passé là-bas comme ici.\n";
         // Ceux d'ici qui y sont encore, et dont la mort remonte à nous.
         let ombres = x.perdus.iter().filter(|k| w.personnes[k.0].lieu == self.lieu).map(|k| k.0).take(12).collect();
         Ailleurs { recit: t, ombres }
