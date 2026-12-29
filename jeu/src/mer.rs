@@ -65,7 +65,7 @@ impl Route {
     /// Le milieu de l'eau à tant de cases en aval : de combien il s'écarte du bout du quai.
     fn milieu(&self, plan: &Plan, long: i32) -> Option<f32> {
         let (n, s) = (-18..=18).map(|t| t as f32 * 0.5).filter(|&t| matches!(self.sol(plan, long, t), Sol::Eau | Sol::Ponton | Sol::Pont)).fold((0.0, 0.0), |(n, s), t| (n + 1.0, s + t));
-        (n > 0.0).then(|| s / n)
+        (n > 0.0).then_some(s / n)
     }
     /// Où passe sa quille : au milieu de l'eau, puis contre les planches, dans le sens où va le fleuve.
     fn ecart(&self, plan: &Plan, long: f32) -> f32 {
