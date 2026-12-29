@@ -9,6 +9,8 @@ const DUREE: u64 = 150 * TICS_PAR_SECONDE;
 /// Trois touches, dans la lice, et l'on salue.
 const TOUCHES: u8 = 3;
 const MISE: i64 = 8;
+/// En dessous de cette opinion, on accepte que l'autre n'en revienne pas.
+const RANCUNE: i32 = -20;
 
 /// Un duel en cours. `lui` est l'adversaire du joueur, `par` celui qui a lancé le gant.
 #[derive(Clone, Debug)]
@@ -35,7 +37,8 @@ impl Bulle {
     fn regler_les_termes(&mut self, q: Pid) {
         let mut v: Choses = vec![("au premier sang".into(), 0, Offre::Croiser(q, false, 0))];
         if self.w.personnes[self.moi].or() >= 10 && self.w.personnes[q].or() >= 10 { v.push(("au premier sang, dix pièces au vainqueur".into(), 0, Offre::Croiser(q, false, 10))); }
-        v.push(("à mort".into(), 0, Offre::Croiser(q, true, 0)));
+        // On ne tue pas un inconnu pour passer le temps : il faut un compte à régler, d'un côté ou de l'autre.
+        if self.w.opinion(q, self.moi).min(self.w.opinion(self.moi, q)) <= RANCUNE { v.push(("à mort".into(), 0, Offre::Croiser(q, true, 0))); }
         self.proposer(self.w.nom(q), "Les gens s'écartent, et font cercle.".into(), v);
     }
 

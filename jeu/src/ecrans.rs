@@ -126,8 +126,7 @@ fn composer(p: &Partie, coffre: &Coffre, manette: &Manette, lettres: &gestes::Le
     }
     if !b.w.vivant(b.moi) { return None; }
     if let Some(x) = b.exigence() {
-        let cede = match x.somme { 0 => "céder".into(), n => format!("donner {} d'or", or(n)) };
-        return Some(Vue { titre: b.w.nom(x.qui), mots: x.mots.clone(), lignes: vec![vec![fait(format!("P : {cede}"), 0.0, Geste::Faire(Ordre::Payer)), fait("F : te battre", 0.0, Geste::Faire(Ordre::Attaquer(x.qui))), dit(format!("{} s", x.secondes), 50.0)]], ..default() });
+        return Some(Vue { titre: b.w.nom(x.qui), mots: x.mots.clone(), lignes: vec![vec![fait(format!("P : {}", x.cede), 0.0, Geste::Faire(Ordre::Payer)), fait("F : te battre", 0.0, Geste::Faire(Ordre::Attaquer(x.qui))), dit(format!("{} s", x.secondes), 50.0)]], ..default() });
     }
     if b.a_terre(b.moi) { return None; }
     le_comptoir(b)

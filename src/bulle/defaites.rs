@@ -73,6 +73,7 @@ impl Bulle {
         for q in self.les_miens() { if let Some(k) = self.indice(q) { let s = &mut self.corps[k].sante; (s.sonne, s.saigne) = (0, 0); s.guerir(10); } }
     }
 
+    pub(super) fn se_rendre(&mut self, par: Pid, bande: Vec<Pid>, affaire: Affaire, evt: Eid) { self.etre_jete_au_cachot(Defaite { par, bande, affaire: Some(affaire), evt, commence: false }); }
     fn etre_jete_au_cachot(&mut self, d: Defaite) { self.etre_jete_au_cachot_de(self.w.lieux[self.lieu].proprietaire, Some(d)); }
 
     pub(super) fn etre_jete_au_cachot_de(&mut self, m: Mid, d: Option<Defaite>) {

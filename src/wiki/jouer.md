@@ -23,7 +23,7 @@ Le jeu se montre en volume et en gros pixels : vue de biais, ombres qui tournent
 | `K` | détrousser la personne visée |
 | `R` | proposer à quelqu'un de te suivre ; `Tab` dirige chacun des tiens tour à tour |
 | `H` | crier un ordre aux tiens, ou à la ligne que tu mènes ; si tu en diriges un, à lui seul |
-| `P` | payer ce qu'on exige de toi |
+| `P` | payer ce qu'on exige de toi, ou te rendre si tu n'as pas la somme |
 | clic droit sur un bâtiment | y entrer, et voir ce qui s'y propose ; un clic ou les chiffres choisissent. Dedans, sur un coffre : l'ouvrir |
 | `V` | louer tes bras au champ le plus proche |
 | `T` | laisser passer une année ; elle s'arrête si quelqu'un vient te trouver |
@@ -107,7 +107,7 @@ Le reste est dans ta main :
 
 ## Dans les règles
 
-Parle à quelqu'un qui a une arme et défie-le devant tous : au premier sang, pour dix pièces, ou à mort. Il peut refuser, et on en rira. Dans le cercle, personne ne s'en mêle, et tuer n'est pas un meurtre. Celui que tu tiens à tes pieds, tu peux le laisser vivre. Si c'est toi qu'on défie, ramasse le gant ou porte ta honte.
+Parle à quelqu'un qui a une arme et défie-le devant tous : au premier sang, pour dix pièces, ou à mort si l'un de vous en veut assez à l'autre. Il peut refuser, et on en rira. Dans le cercle, personne ne s'en mêle, et tuer n'est pas un meurtre. Celui que tu tiens à tes pieds, tu peux le laisser vivre. Si c'est toi qu'on défie, ramasse le gant ou porte ta honte.
 
 Si l'on te dit brave, attends-toi à en voir venir : des jeunes qui n'ont rien contre toi, et qui veulent ton nom.
 
@@ -132,6 +132,8 @@ Ce que tu fais compte : un mage qui soigne ou qui brûle, un duel de trop, une c
 ## Perdre
 
 Celui qui te met à terre décide de la suite. Le seigneur te jette au cachot, des brigands t'emmènent, ou quelqu'un de bon te porte chez lui. Paie, purge ta peine, évade-toi, ou défie leur chef.
+
+Tu n'as pas de quoi payer ? `P` quand même. Aux gardes et aux chasseurs de primes, tu tends les poignets : le cachot, mais avec tes deux bras. À qui vient se venger, tu donnes ce que tu as, et tu dois le reste dans l'année. Si tu te bats, le premier membre qu'on te tranche te met à terre.
 
 La mort aussi rate son coup. Laissé pour mort, tu rouvres parfois les yeux chez quelqu'un qui t'a veillé un mois : sans ta bourse, avec une dette envers lui, un bras ou une jambe en moins, ou un compagnon qui n'a pas voulu voir ça deux fois. Tombé sur une route, on te porte au village le plus proche. Mais la chance s'use : chaque membre perdu, chaque balafre en enlève. Du bois ou du fer en rendent la moitié.
 

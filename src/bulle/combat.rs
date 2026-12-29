@@ -430,7 +430,11 @@ impl Bulle {
                 self.noter(t);
             }
         }
+        // Qui vient de perdre un bras ne reste pas debout à attendre qu'on lui prenne l'autre.
+        let fini = coupe && !bois && !inerte && !self.sonne(j);
+        if fini { self.tomber(j, Some(a)); }
         if self.duellistes(a, b) { return self.compter_les_touches(a, b, n); }
+        if fini { return; }
         self.reagir(j, a);
     }
 

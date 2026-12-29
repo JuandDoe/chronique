@@ -251,6 +251,12 @@ impl Monde {
             if let Some(i) = i { self.personnes[p].souvenirs[i].poids /= 3; }
             return true;
         }
+        // Qui n'a rien peut toujours devoir.
+        if n < 4 && r == 0 && t.avidite + t.compassion > 85 && self.opinion(c, p) > -70 && self.dettes_de(c).is_empty() && self.alea.pct(70) {
+            let du = self.alea.entre(8, 20);
+            self.devoir_le_sang(p, c, n, du, s.motif.clone(), &causes);
+            return true;
+        }
         let txt = self.dire("insulte", Scene { a: Some(p), b: Some(c), mots: &[("m", s.motif.clone())], ..Default::default() });
         let e = self.evt(Genre::Affront, l, 14 + r * 6, format!("{} humilie {}", tp(p), tp(c)), txt, &[(Role::Acteur, p), (Role::Acteur, c)], &causes);
         self.retenir(c, p, -36 - self.personnes[c].traits.ambition / 8, e, "une humiliation publique".into());

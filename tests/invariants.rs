@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8481135817335995168), (10, 500, 3396665551964450103), (7, 2000, 12407794931961282701)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9441148568634362523), (10, 500, 11077386295137406925), (7, 2000, 486196157380014565)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1159,6 +1159,21 @@ fn un_domaine_en_touche_un_autre() {
     }
     eprintln!("fièvres de foire, moissons de boue, soldats sans solde, naissances d'hiver, défis à un nom, querelles tranchées, terres quittées, serments de chanson, bêtes dérangées : {s:?}");
     assert!(s.iter().all(|&n| n > 0) && s[1] > 20 && s[2] > 10 && s[3] > 60, "{s:?}");
+}
+
+/// Qui n'a pas de quoi payer le prix du sang peut le devoir. Le joueur aussi : voir `bulle/visites.rs`.
+#[test]
+fn le_prix_du_sang_se_doit() {
+    let mut n = [0; 2];
+    for w in (1..=20).map(vu) {
+        for (i, e) in w.evts.iter().enumerate().filter(|(_, e)| e.titre.contains(" doit le prix du sang à ")) {
+            assert!(!e.causes.is_empty() && !e.texte.contains('<'), "{}", e.texte);
+            n[0] += 1;
+            n[1] += w.evts[i..].iter().any(|x| x.causes.contains(&i)) as usize;
+        }
+    }
+    eprintln!("sang dû, et ce qui en est sorti : {n:?}");
+    assert!(n[0] > 25 && n[1] * 2 > n[0], "{n:?}");
 }
 
 /// Un joueur dont on chante la bravoure finit par trouver un gant à ses pieds. Personne ne se bat à sa place.

@@ -40,7 +40,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 14 | des textes qui ne se répètent pas, et ne mentent pas | **fait** |
 | 15 | des effets d'un domaine à l'autre | **fait** |
 | 16 | des époques | **fait** |
-| 17 | la curiosité n'est plus punie | à faire |
+| 17 | la curiosité n'est plus punie | **fait** |
 | 18 | regarder le monde sans personnage | à faire |
 | – | petits défauts : question qui reste à l'écran, « à les Tourbières » | **fait** |
 
@@ -117,3 +117,5 @@ Ce que `sante` ne mesure pas encore :
 - **Point 16.** Rien ne distinguait le troisième siècle du huitième. `src/sim/epoques.rs` fait naître des époques de 45 à 105 ans (froid, guerres, prêches, voiles, belles années) de ce qui vient d'arriver, et leur donne un nom. `au_temps()` change une vingtaine de chances tant qu'elles durent. Dedans et dehors, par siècle, sur quarante mondes de deux cents ans : villages coupés par la neige 263 et 138, guerres 19 et 11, pèlerins et prêches 416 et 117, raids de la mer 40 et 13, foires 200 et 77.
 - **But non atteint.** Ce qui change d'un siècle à l'autre : 22 → 26 %, pour 35 visés. Neuf chances de plus réglées sur l'époque n'y ont rien changé : la mesure compte aussi les naissances, les noces et les vieux jours, qui varient de 3 à 7 % quoi qu'il arrive. Borne resserrée à 22.
 - **Bornes changées.** Élargie : chasseur de primes à terre 80 → 90 % (on arrive parfois dans une mauvaise époque). Au premier réglage, le froid doublait les famines (78 par monde, 55 au plus) et les rancunes faisaient trop de duels : l'un et l'autre ont été ramenés sous leur borne, inchangée.
+- **Point 17.** Le Curieux, un robot qui essaie tout, mourait dans la moitié des parties. Presque toujours de la même façon : quelqu'un réclame vingt pièces à qui en a deux, et le bat jusqu'à lui prendre trois ou quatre membres. Trois règles : `P` sans la somme, c'est se rendre (le cachot) ou devoir le reste (une dette comme les autres) ; un membre tranché met à terre ; on ne se bat à mort que s'il y a un compte à régler. Les habitants aussi doivent maintenant le prix du sang. Avant, après : morts 52 → 19 %, un membre en moins 77 → 55 %. Bornes du Curieux et du Riche abaissées, et une borne de plus sur les membres.
+- **Ce qui reste.** Voler sous le nez des gens ou aller chercher quelqu'un qui nous hait coûte encore un bras. C'est voulu : cela se voit venir.
