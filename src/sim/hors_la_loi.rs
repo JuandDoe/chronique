@@ -230,7 +230,7 @@ impl Monde {
     }
 
     /// p disparaît au bord d'une route, et enterre ce qu'il a.
-    fn gagner_les_bois(&mut self, p: Pid) {
+    pub(super) fn gagner_les_bois(&mut self, p: Pid) {
         let l = self.personnes[p].lieu;
         let voisins: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.etape(l, v) == v).collect();
         if self.lieux[l].hameau.is_some() || voisins.is_empty() { return; }

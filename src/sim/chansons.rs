@@ -126,6 +126,7 @@ impl Monde {
         let Some(p) = vise else { return };
         let (n, motif) = match (c.ton, p == c.sur) { (Ton::Gloire, true) => (14, "une chanson sur son compte"), (Ton::Honte, true) => (-16, "une chanson sur son compte"), (Ton::Honte, false) => (-6, "le nom d'une chanson"), _ => (8, "le nom d'une chanson") };
         for q in self.par_lieu[l].clone() { if q != p && self.adulte(q) && self.alea.pct(25) { self.retenir(q, p, n, c.evt, motif.into()); } }
+        if c.ton == Ton::Gloire { self.se_monter_la_tete(l, c.evt); }
         if p != c.sur || !matches!(c.connue.len(), 2 | 4 | 7) { return; }
         match c.ton { Ton::Gloire => self.reputer(p, Renom::Brave, 30, c.evt), Ton::Honte => self.reputer(p, if self.evts[c.fait].genre == Genre::Meurtre { Renom::Cruel } else { Renom::Parjure }, 26, c.evt), Ton::Larmes => {} }
         if c.ton == Ton::Honte { self.casser_une_vielle(k, p); }

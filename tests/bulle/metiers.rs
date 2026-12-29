@@ -128,7 +128,8 @@ fn une_prime_se_partage_et_se_perd() {
                 let Some(c) = b.plan.sorties.iter().find(|s| s.0 == p.vers).map(|s| s.1).filter(|_| cours(&b)) else { return [1, 1, 0, 0, 0] };
                 b.ordonner(Ordre::Aller(c.0 * CASE, c.1 * CASE));
                 for _ in 0..JOUR / 2 { b.tic(); if b.route.is_some() || !cours(&b) { break; } }
-                if b.route.is_none() || b.hors.is_some() { return [1, 1, 0, 0, 0]; }
+                // Qui a quelqu'un aux trousses ne trouve pas la route vide.
+                if b.route.is_none() || b.hors.is_some() || b.journal.iter().rev().take(4).any(|j| j.1 == "On te poursuit.") { return [1, 1, 0, 0, 0]; }
                 seuls(&b, "route vide");
                 [1, 1, 0, 1, 0]
             }
@@ -553,6 +554,8 @@ fn on_vieillit_et_on_transmet() {
         for t in 0..JOUR * 60 { if !b.w.vivant(moi) { break; } if t % 60 == 0 && b.menace().is_some() { b.ordonner(Ordre::Payer); } b.tic(); }
         if b.w.vivant(moi) || b.heritier() != Some(jeune) { return n; }
         b.ordonner(Ordre::Renaitre);
+        // Les pillards qui l'ont tué ont pu emmener l'élève avec eux.
+        if b.moi != jeune && b.w.a_l_ecart(jeune) { return n; }
         assert_eq!(b.moi, jeune, "graine {g}");
         n[5] = 1;
         n[6] = b.journal.iter().any(|x| x.1.contains("ton maître")) as i32;

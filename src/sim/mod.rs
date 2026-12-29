@@ -55,6 +55,7 @@ pub(crate) mod projets;
 pub(crate) mod reliques;
 mod proces;
 mod renom;
+mod retombees;
 pub(crate) mod rescapes;
 pub(crate) mod serments;
 mod ruines;
@@ -248,6 +249,7 @@ impl Monde {
         self.vie_des_enquetes();
         self.vie_des_moeurs();
         self.vie_des_nouvelles();
+        self.vie_des_retombees();
         self.intrigues();
         self.regler_successions();
         self.colporter();

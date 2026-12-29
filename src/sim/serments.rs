@@ -149,7 +149,7 @@ impl Monde {
     }
 
     /// Ce que p peut vouloir, là où il en est de sa vie.
-    fn de_quoi_rever(&mut self, p: Pid) -> Option<Envie> {
+    pub(super) fn de_quoi_rever(&mut self, p: Pid) -> Option<Envie> {
         let q = &self.personnes[p];
         let (t, roture) = (q.traits, q.maison.is_none());
         let mut v = vec![];

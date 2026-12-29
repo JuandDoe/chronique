@@ -422,7 +422,7 @@ mod essais {
     #[test]
     fn on_pousse_a_l_eau() {
         let (mut eau, mut noyes, mut sauves) = (0, 0, 0);
-        for g in 1..=8 {
+        for g in 1..=24 {
             let w = monde(g);
             let l = w.fleuve[0];
             let (mut b, i, j) = face_a_face(w, l);
@@ -444,7 +444,7 @@ mod essais {
             }
         }
         println!("à l'eau {eau}, noyés {noyes}, sauvés {sauves}");
-        assert!(eau >= 4 && noyes > 0 && sauves > 0, "à l'eau {eau}, noyés {noyes}, sauvés {sauves}");
+        assert!(eau >= 12 && noyes > 0 && sauves > 0, "à l'eau {eau}, noyés {noyes}, sauvés {sauves}");
     }
 
     #[test]

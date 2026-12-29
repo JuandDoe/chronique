@@ -93,7 +93,11 @@ fn les_betes_rodent_et_se_chassent() {
                     if c.en_combat() || c.occupe() {}
                     else if c.sante.saigne > 0 { b.ordonner(Ordre::Panser(moi)); }
                     else if let Some(q) = b.menace() { b.ordonner(Ordre::Attaquer(q)); }
-                    else if let Some(x) = b.bete_proche() { b.w.personnes[moi].traits.armes = 80; b.ordonner(Ordre::Traquer(x)); }
+                    else if let Some(x) = b.bete_proche() {
+                        // Un monde sur quatre envoie quelqu'un qui ne sait pas tenir une arme : il n'en revient pas toujours.
+                        b.w.personnes[moi].traits.armes = if g % 4 == 0 { 5 } else { 80 };
+                        b.ordonner(Ordre::Traquer(x));
+                    }
                     else {
                         let s = match b.route { Some((_, v)) => b.plan.sorties.iter().find(|s| s.0 == v).unwrap().1, None => b.plan.sorties[(t / JOUR) as usize % b.plan.sorties.len()].1 };
                         // Une nuit d'hiver sur deux, on reste au village.

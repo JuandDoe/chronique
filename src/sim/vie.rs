@@ -62,8 +62,9 @@ impl Monde {
         self.personnes[p].cause_mort = cause;
         self.personnes[p].evt_mort = Some(e);
         oter(&mut self.vivants, p);
-        // Ni les geôles, ni l'autel, ni les bois ne gardent un mort.
+        // Ni les geôles, ni l'autel, ni les bois ne gardent un mort, et il ne cherche plus personne.
         self.captifs.retain(|k| k.qui != p);
+        self.ennemis.retain(|k| k.qui != p);
         self.asiles.retain(|a| a.qui != p);
         self.quitter_les_bois(p);
         let (l, m) = (self.personnes[p].lieu, self.personnes[p].maison);
@@ -120,6 +121,7 @@ impl Monde {
     pub(super) fn naissances(&mut self) {
         let vivants = self.vivants.len() as i32;
         let cible = self.monde_attendu();
+        let neiges: Vec<Option<Eid>> = (0..self.lieux.len()).map(|l| self.neuf_mois_apres(l)).collect();
         for p in self.vivants.clone() {
             if !self.femme(p) || !(18..=43).contains(&self.age(p)) || !self.vivant(p) { continue; }
             let mari = self.personnes[p].conjoint.filter(|&h| !self.femme(h));
@@ -134,6 +136,8 @@ impl Monde {
                 // Plus le pays est plein, plus les berceaux sont rares.
                 None => { let r = cible * 100 / vivants.max(1); chance * r / 100 * r / 100 * r / 100 }
             };
+            let neige = neiges[self.personnes[p].lieu].filter(|_| mari.is_some());
+            if neige.is_some() { chance *= 3; }
             let n = self.personnes[p].enfants.len() as i32;
             if n > 4 { chance /= 3; }
             // Le ventre vide, on perd l'enfant ; la peste au village, on dort chacun de son côté.
@@ -156,11 +160,12 @@ impl Monde {
             let (fam, nomme) = if maison.is_none() { self.nom_du_foyer(p, mari, fam) } else { (fam, String::new()) };
             let e = self.enfant(p, mari, Some(reel), maison, fam);
             let poids = if maison.is_some() { if mari.is_some_and(|h| self.rang(h) >= 3) || self.rang(p) >= 3 { 14 } else { 10 } } else { 3 };
-            let causes: Vec<Eid> = if Some(reel) != mari { self.dernier_evt(p, Genre::Amour).into_iter().collect() }
+            let mut causes: Vec<Eid> = if Some(reel) != mari { self.dernier_evt(p, Genre::Amour).into_iter().collect() }
                 else { self.dernier_evt(p, Genre::Mariage).into_iter().collect() };
             let cle = match mari { Some(h) if h == reel => "naissance", Some(_) => "naissance_cachee", None => "naissance_seule" };
             let mots = [("un", if self.femme(e) { "une fille" } else { "un fils" }.to_string()), ("x", tp(e)), ("p", tp(reel)), ("dp", dp(reel))];
             let texte = self.dire(cle, Scene { a: Some(p), b: mari, l: Some(l), mots: &mots });
+            causes.extend(neige.filter(|_| Some(reel) == mari));
             let texte = texte + &nomme;
             let mut ac = vec![(Role::Acteur, p), (Role::Evoque, e)];
             if let Some(h) = mari { ac.push((Role::Evoque, h)); }

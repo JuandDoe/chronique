@@ -66,6 +66,7 @@ impl Monde {
             (Genre::Naissance, Some(m)) => {
                 let Some(c) = autre else { return v };
                 let freres: Vec<Pid> = self.personnes[m].enfants.iter().copied().filter(|&f| f != c).collect();
+                if x.causes.iter().any(|&k| self.evts[k].genre == Genre::Hiver) { return vec![("p_neuf_mois", Some(m), Some(c), l, vec![])]; }
                 if freres.is_empty() { v.push(("p_premier", Some(m), Some(c), l, vec![])); }
                 if freres.len() >= 2 { v.push(("p_rang", Some(m), Some(c), l, vec![("n", n(freres.len()))])); }
                 if freres.iter().any(|&f| self.personnes[f].mort.is_some_and(|d| d - self.personnes[f].naissance < 120)) { v.push(("p_berceau", Some(m), Some(c), l, vec![])); }
@@ -154,6 +155,6 @@ impl Monde {
 }
 
 /// Toutes les sortes de précisions, dans l'ordre où l'on note qu'on les a dites.
-const SORTES: [&str; 40] = ["p_premier", "p_rang", "p_berceau", "p_mere_agee", "p_mere_jeune", "p_aieul", "p_posthume", "p_veuvage", "p_orphelin", "p_orphelins", "p_suivent", "p_sans_personne", "p_ne_ailleurs", "p_doyen", "p_ami_fosse",
+const SORTES: [&str; 41] = ["p_premier", "p_rang", "p_berceau", "p_mere_agee", "p_mere_jeune", "p_aieul", "p_posthume", "p_veuvage", "p_orphelin", "p_orphelins", "p_suivent", "p_sans_personne", "p_ne_ailleurs", "p_doyen", "p_ami_fosse",
     "p_vient_de", "p_deja_marie", "p_parents_absents", "p_ecart", "p_meme_age", "p_jeune", "p_vieux", "p_deuil", "p_bouches", "p_sans_or", "p_d_ailleurs", "p_meme_sang", "p_rancune", "p_gratitude", "p_passe",
-    "p_neige", "p_peste", "p_famine", "p_siege", "p_crue", "p_guerre", "p_penurie", "p_encore", "p_depuis", "p_jamais"];
+    "p_neige", "p_peste", "p_famine", "p_siege", "p_crue", "p_guerre", "p_penurie", "p_encore", "p_depuis", "p_jamais", "p_neuf_mois"];
