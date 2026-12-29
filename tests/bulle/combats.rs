@@ -119,6 +119,12 @@ fn le_passe_revient_en_personne() {
         let l = peuple(&w);
         let mut b = Bulle::new(w, l);
         let (debut, mut tueur, mut vus) = (b.w.evts.len(), None, [0; 5]);
+        // Un monde sur trois commence avec des gens d'ailleurs qui nous doivent la vie.
+        if g % 3 == 0 {
+            let (moi, date) = (b.moi, b.w.date);
+            let v: Vec<Pid> = b.w.vivants.iter().copied().filter(|&p| b.w.personnes[p].lieu != l && b.w.adulte(p) && b.w.age(p) < 50).take(12).collect();
+            for p in v { b.w.personnes[p].souvenirs.push(Souvenir { cible: moi, poids: 60, evt: debut - 1, date, herite_de: None, motif: "une vie sauvée".into() }); }
+        }
         for t in 0..JOUR * 14 {
             let moi = b.moi;
             if t % 60 == 0 && !captif(&mut b) {
@@ -626,15 +632,17 @@ fn l_ennemi_jure_revient() {
                 let mut b = Bulle::new(w, l);
                 let moi = b.moi;
                 b.w.personnes[moi].traits.armes = 95;
-                // De quoi rester debout quand le village s'en mêle.
+                // De quoi rester debout, devant un village qui n'ose pas s'en mêler : la nuit venue, les vaincus sont là pour ruminer.
                 b.corps.iter_mut().find(|c| c.qui == moi).unwrap().harnois = Harnois::plein(Armure::Mailles);
+                for q in b.w.par_lieu[l].clone() { b.w.personnes[q].traits.courage = 20; }
                 let mut vus = vec![];
                 for t in 0..JOUR * 12 {
                     if t % 40 == 0 && !captif(&mut b) && !b.a_terre(moi) && b.w.vivant(moi) {
                         let c = b.corps_de(moi).unwrap().clone();
                         if b.exigence().is_some() { b.ordonner(Ordre::Payer); } else if b.comptoir.is_some() { b.ordonner(Ordre::Arreter); }
                         else if !c.en_combat() && !c.sante.mal_en_point() {
-                            let q = b.corps.iter().filter(|k| k.dedans.is_none() && b.w.adulte(k.qui) && b.w.personnes[k.qui].traits.courage > 45 && b.w.personnes[k.qui].metier != Metier::Chevalier && !vus.contains(&k.qui)).min_by_key(|k| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui)).map(|k| k.qui).filter(|&q| q != moi && !b.a_terre(q));
+                            let loin = |k: &&Corps| ((k.x - c.x).pow(2) + (k.y - c.y).pow(2), k.qui);
+                            let q = b.corps.iter().filter(|k| k.qui != moi && k.dedans.is_none() && b.w.adulte(k.qui) && b.w.personnes[k.qui].metier != Metier::Chevalier && !vus.contains(&k.qui)).min_by_key(loin).map(|k| k.qui).filter(|&q| !b.a_terre(q));
                             if let Some(q) = q { b.w.personnes[q].traits.courage = 90; b.ordonner(Ordre::Attaquer(q)); }
                         }
                         for q in b.corps.iter().map(|c| c.qui).filter(|&q| b.a_terre(q)).collect::<Vec<_>>() { if !vus.contains(&q) { vus.push(q); } }

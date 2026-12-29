@@ -95,7 +95,7 @@ pub fn dessiner(
     mut noms: Query<(&mut Transform, &mut Visibility, &mut TextColor), (With<Nom>, Without<Silhouette>, Without<Piece>)>,
     mut pieces: Query<(&Piece, &mut Transform, &mut Visibility), Without<Silhouette>>,
     mut anneau: Single<(&mut Transform, &mut Visibility), (With<Anneau>, Without<Silhouette>, Without<Nom>, Without<Piece>)>,
-    vue: Single<&Projection, With<Camera2d>>, survol: Res<Survol>, poids: Res<poids::Poids>,
+    vue: Single<&Projection, With<Vue>>, survol: Res<Survol>, poids: Res<poids::Poids>,
 ) {
     let fraction = poids.fraction(&temps);
     let zoom = if let Projection::Orthographic(o) = *vue { o.scale } else { 1.0 };

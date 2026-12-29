@@ -136,7 +136,7 @@ fn sous_la_main(p: &Partie, gens: &Query<&Silhouette>, fauves: &Query<&betes::Fa
 fn vif(g: &Gamepad) -> bool { g.get_pressed().next().is_some() || g.get_just_released().next().is_some() || g.left_stick().length() > REPOS || g.right_stick().length() > REPOS }
 
 pub fn lire(mut m: ResMut<Manette>, mut p: ResMut<Partie>, mut t: ResMut<ButtonInput<KeyCode>>, coffre: Res<Coffre>, survol: Res<Survol>, pads: Query<&Gamepad>, clics: Res<ButtonInput<MouseButton>>, bouge: Res<AccumulatedMouseMotion>, temps: Res<Time<Real>>,
-    cartes: Query<(), With<carte::Carte>>, gens: Query<&Silhouette>, fauves: Query<&betes::Fauve>, cam: Single<(&Transform, &Projection), With<Camera2d>>, fenetre: Single<&Window, With<PrimaryWindow>>) {
+    cartes: Query<(), With<carte::Carte>>, gens: Query<&Silhouette>, fauves: Query<&betes::Fauve>, cam: Single<(&Transform, &Projection), With<Vue>>, fenetre: Single<&Window, With<PrimaryWindow>>) {
     let m = &mut *m;
     for k in m.enfoncees.drain(..) { t.release(k); }
     (m.agir, m.pousse, m.devant, m.montre, m.anneau) = (false, Vec2::ZERO, None, None, None);
@@ -250,12 +250,12 @@ pub fn preparer(mut c: Commands) {
     c.spawn((Viseur, Visibility::Hidden, Node { position_type: PositionType::Absolute, width: px(26), height: px(26), border: UiRect::all(px(2)), border_radius: BorderRadius::MAX, ..default() }, BorderColor::all(Color::srgba(0.95, 0.80, 0.42, 0.9))));
 }
 
-/// L'anneau se dessine par-dessus l'image : il est le même dans les deux rendus.
-pub fn montrer(m: Res<Manette>, coffre: Res<Coffre>, p: Res<Partie>, cam: Single<(&Camera, &GlobalTransform), With<Camera2d>>, viseur: Single<(&mut Node, &mut Visibility), With<Viseur>>) {
+/// L'anneau se dessine par-dessus l'image, au même endroit dans les deux rendus.
+pub fn montrer(m: Res<Manette>, coffre: Res<Coffre>, p: Res<Partie>, echelle: Res<UiScale>, cam: Single<(&Camera, &GlobalTransform), With<Vue>>, viseur: Single<(&mut Node, &mut Visibility), With<Viseur>>) {
     let (mut n, mut v) = viseur.into_inner();
     let ou = m.anneau.filter(|_| m.active && coffre.menu.is_none() && p.page.is_none()).and_then(|a| cam.0.world_to_viewport(cam.1, a.extend(0.0)).ok());
     v.set_if_neq(if ou.is_some() { Visibility::Inherited } else { Visibility::Hidden });
-    if let Some(a) = ou { (n.left, n.top) = (px(a.x - 13.0), px(a.y - 13.0)); }
+    if let Some(a) = ou { (n.left, n.top) = (px(a.x / echelle.0 - 13.0), px(a.y / echelle.0 - 13.0)); }
 }
 
 #[cfg(test)]
