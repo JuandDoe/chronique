@@ -1,9 +1,10 @@
 //! Le registre : chaque vie s'y inscrit à la naissance et s'y ferme à la mort. Personne n'en sort. Ce qui est assez vieux part sur le disque, bien serré.
 //!
-//! Repères : `naitre()`, `mourir()`, `vie()` ; un `Seau` tient 65 536 vies de suite, et se range quand le dernier de ses gens est mort. `tasser()` écrit colonne par colonne, par différences : deux enfants d'un même village se ressemblent. Les numéros suivent l'année puis le lieu, ce qui permet de retrouver les enfants de quelqu'un.
+//! Repères : `naitre()`, `mourir()`, `vie()` ; un `Seau` tient 65 536 vies de suite, et se range quand le dernier de ses gens est mort. `tasser()` écrit colonne par colonne, par différences : deux enfants d'un même village se ressemblent. Le fichier ne fait que grandir ; ce qu'il faut pour le relire (où est chaque seau, et ceux qui sont encore ouverts) s'écrit avec le monde, dans `garder.rs`. Les numéros suivent l'année puis le lieu, ce qui permet de retrouver les enfants de quelqu'un.
 
 use super::ames::{Aid, Ame, Date, Metier, FEMME};
 use super::des::ensemble;
+use super::garder::{petit, Garde};
 use super::image::{ouvrir, serrer};
 use std::collections::VecDeque;
 use std::fs::File;
@@ -156,41 +157,42 @@ impl Registre {
         for p in v { f.write_all(&p)?; self.ranges.push(Range { debut: self.fin, long: p.len() as u32 }); self.fin += p.len() as u64; }
         Ok(())
     }
-    /// Tout écrire : les vivants aussi, tels qu'ils sont. Puis la table, à la fin.
-    pub fn fermer(&mut self) -> std::io::Result<u64> {
-        let garde = self.ouverts.len();
-        if garde > 0 { self.ranger_les(garde)?; }
-        if let Some(f) = self.fichier.as_mut().map(|f| f.get_mut().unwrap()) {
-            f.seek(SeekFrom::Start(self.fin))?;
-            let mut t = vec![];
-            for r in &self.ranges { t.extend(r.debut.to_le_bytes()); t.extend(r.long.to_le_bytes()); }
-            t.extend((self.ranges.len() as u64).to_le_bytes());
-            f.write_all(&t)?;
-            f.flush()?;
-        }
-        Ok(self.fin)
+    /// Tout ce qui est rangé est bien sur le disque. À faire avant d'écrire le monde.
+    pub fn poser(&mut self) -> std::io::Result<()> { if let Some(f) = self.fichier.as_mut() { f.get_mut().unwrap().sync_all()?; } Ok(()) }
+    /// Combien d'octets on a écrits.
+    pub fn ecrits(&self) -> u64 { self.fin }
+
+    /// De quoi le retrouver : où est chaque seau, et les seaux encore ouverts, entiers.
+    pub fn ecrire(&self, o: &mut Vec<u8>) {
+        (self.morts, self.fin, self.oublies).ecrire(o);
+        self.fins.ecrire(o);
+        self.ranges.iter().map(|r| (r.debut, r.long)).collect::<Vec<_>>().ecrire(o);
+        self.ouverts.len().ecrire(o);
+        for s in &self.ouverts { (s.base, s.vivants).ecrire(o); let v = tasser(&s.vies); v.len().ecrire(o); o.extend(v); }
     }
-    /// Relire un registre fermé.
-    pub fn relire(chemin: &Path) -> std::io::Result<Registre> {
-        let mut f = File::open(chemin)?;
-        let long = f.metadata()?.len();
-        let mal = || std::io::Error::new(std::io::ErrorKind::InvalidData, "ce registre n'est pas complet");
-        if long < 8 { return Err(mal()); }
-        let mut b = [0u8; 8];
-        f.seek(SeekFrom::Start(long - 8))?; f.read_exact(&mut b)?;
-        let n = u64::from_le_bytes(b);
-        let debut = long.checked_sub(8 + n.checked_mul(12).ok_or_else(mal)?).ok_or_else(mal)?;
-        let mut t = vec![0; n as usize * 12];
-        f.seek(SeekFrom::Start(debut))?; f.read_exact(&mut t)?;
-        let ranges = t.chunks_exact(12).map(|c| Range { debut: u64::from_le_bytes(c[..8].try_into().unwrap()), long: u32::from_le_bytes(c[8..].try_into().unwrap()) }).collect();
-        Ok(Registre { ouverts: VecDeque::new(), ranges, fichier: Some(Mutex::new(f)), relus: Mutex::default(), chemin: Some(chemin.to_path_buf()), fin: debut, morts: 0, fins: [0; 32], oublies: 0 })
+    pub fn lire(r: &mut &[u8], chemin: Option<&Path>) -> Option<Registre> {
+        let (morts, fin, oublies) = Garde::lire(r)?;
+        let fins = Garde::lire(r)?;
+        let ranges = Vec::<(u64, u32)>::lire(r)?.into_iter().map(|(debut, long)| Range { debut, long }).collect();
+        let mut ouverts = VecDeque::new();
+        for _ in 0..usize::lire(r)? {
+            let ((base, vivants), n) = (Garde::lire(r)?, usize::lire(r)?);
+            if n > r.len() { return None; }
+            let (v, reste) = r.split_at(n);
+            *r = reste;
+            ouverts.push_back(Seau { base, vivants, vies: detasser(v)? });
+        }
+        if ouverts.is_empty() { return None; }
+        // Un monde qu'on ne fait que lire peut être sur un disque où l'on n'écrit pas.
+        let ouvrir = |p: &Path| std::fs::OpenOptions::new().read(true).write(true).open(p).or_else(|_| File::open(p)).ok();
+        let fichier = match chemin { Some(p) => Some(Mutex::new(ouvrir(p)?)), None => None };
+        Some(Registre { ouverts, ranges, fichier, relus: Mutex::default(), chemin: chemin.map(Path::to_path_buf), fin, morts, fins, oublies })
     }
     pub fn chemin(&self) -> Option<&Path> { self.chemin.as_deref() }
     /// Ce que le registre prend en mémoire en ce moment, en octets.
     pub fn poids(&self) -> usize { self.ouverts.len() * SEAU * 32 }
 }
 
-fn petit(o: &mut Vec<u8>, mut x: u64) { while x >= 128 { o.push(x as u8 | 128); x >>= 7; } o.push(x as u8); }
 fn signe(x: i64) -> u64 { ((x << 1) ^ (x >> 63)) as u64 }
 
 /// Colonne par colonne, chacun par différence avec le précédent : ce qui se répète ne coûte presque rien.
@@ -266,8 +268,10 @@ mod essais {
         r.ranger().unwrap();
         assert!(r.ouverts.len() < 4, "les seaux pleins de morts partent sur le disque");
         for k in [1u32, 77, 65_535, 65_536, 1_000_000, SEAU as u32 * 24 + 5, SEAU as u32 * 25 + 17] { assert_eq!(r.vie(k), Some(attendu[k as usize]), "vie {k}"); }
-        r.fermer().unwrap();
-        let mut r = Registre::relire(&chemin).unwrap();
+        r.poser().unwrap();
+        let mut o = vec![];
+        r.ecrire(&mut o);
+        let r = Registre::lire(&mut &o[..], Some(&chemin)).unwrap();
         let tout: Vec<Vie> = (0..r.seaux()).flat_map(|k| r.seau(k).unwrap().to_vec()).collect();
         assert_eq!(tout, attendu);
         std::fs::remove_dir_all(dossier).unwrap();

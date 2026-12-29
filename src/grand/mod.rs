@@ -3,6 +3,7 @@
 //! Repères : `Terre::creer()` puis `passer_un_an()`. `Taille` dit la grandeur du monde ; `relief.rs`, `climat.rs`, `eaux.rs` et `carte.rs` font la terre ; `ames.rs`, `lieux.rs` et `registre.rs` les gens ; `des.rs` donne à chacun ses dés. Un événement s'inscrit par `arrive()`, une mort par `mourir()`, un village par `fonder()`.
 
 pub mod ames;
+pub mod annales;
 pub mod bandes;
 pub mod bataille;
 pub mod bourses;
@@ -16,6 +17,7 @@ pub mod evts;
 pub mod fiefs;
 pub mod foi;
 pub mod folie;
+pub mod garder;
 pub mod guerre;
 pub mod image;
 pub mod lieux;
@@ -137,6 +139,7 @@ pub struct Terre {
     pub annees: Vec<Aid>,
     /// « Et si cela n'était pas arrivé ? »
     pub interdits: Vec<Interdit>,
+    pub annales: annales::Annales,
 }
 
 /// Là où quelqu'un se trouve.
@@ -153,7 +156,7 @@ impl Terre {
     pub fn creer(graine: u64, taille: Taille, registre: Option<&Path>) -> std::io::Result<Terre> {
         let carte = Carte::dresser(graine, taille);
         let tenu = vec![0; carte.cases.len()];
-        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(), savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], memoire: memoire::Memoire::default(), folie: folie::Folie::default(), annees: vec![], interdits: vec![] };
+        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(), savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], memoire: memoire::Memoire::default(), folie: folie::Folie::default(), annees: vec![], interdits: vec![], annales: annales::Annales::default() };
         t.debarquer();
         Ok(t)
     }
@@ -369,6 +372,7 @@ impl Terre {
             self.croyances(mois);
             self.folies(mois);
             if mois == 8 { self.vivre(); }
+            self.noter_le_mois();
         }
         self.date = debut + 11;
         let annee = self.an();
@@ -389,6 +393,8 @@ impl Terre {
         self.apprendre_des_autres();
         if annee % 10 == 0 { self.parler(); }
         if annee % 30 == 0 { self.se_separer(); }
+        self.noter_le_mois();
+        self.noter_l_annee();
         let _ = self.registre.ranger();
         self.date = debut + 12;
     }

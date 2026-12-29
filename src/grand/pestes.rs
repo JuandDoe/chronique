@@ -66,6 +66,7 @@ impl Terre {
             self.lieux[k].plaie = p.evt;
             p.morts += morts.len() as u32;
             let part = morts.len() * 100 / self.lieux[k].ames.len().max(1);
+            self.toucher(p.evt, k, morts.len());
             self.retirer_les_morts(k, &morts, Fin::Peste, Some(p.evt));
             if part > 12 { self.oublier(k, part as i32, p.evt); }
             // Elle prend la charrette du marché, et le premier bateau.

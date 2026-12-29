@@ -99,6 +99,8 @@ pub struct Armee {
     pub suite: Vec<(u16, Ame)>,
     /// Une horde ne rentre pas l'hiver : elle n'a plus de chez elle.
     pub errante: bool,
+    /// Le dernier endroit où on l'a notée.
+    pub vue: u16,
     /// La compagnie que l'on a louée.
     pub troupe: u16,
     /// Tous ceux qui sont partis, et d'où : de quoi graver une pierre.
@@ -107,7 +109,7 @@ pub struct Armee {
 
 impl Armee {
     pub fn partir(guerre: Gid, camp: usize, tete: Fid, hommes: Vec<Homme>, partis: BTreeMap<u16, u32>, ou: u16, evt: Eid) -> Armee {
-        Armee { guerre: guerre as u16, camp: camp as u8, tete: tete as u16, chef: 0, genie: 0, partie: hommes.len() as u32, liste: hommes.iter().map(|h| (h.lieu, h.ame.id)).collect(), hommes, partis, ou, route: vec![], reste: 0, vivres: 0, moral: 0, mal: 0, fievreux: 0, ordre: Ordre::Attendre, evt, pilles: BTreeSet::new(), prises: BTreeSet::new(), ravage: RIEN, siege: None, fievre: RIEN, suite: vec![], errante: false, troupe: NULLE_PART }
+        Armee { guerre: guerre as u16, camp: camp as u8, tete: tete as u16, chef: 0, genie: 0, partie: hommes.len() as u32, liste: hommes.iter().map(|h| (h.lieu, h.ame.id)).collect(), hommes, partis, ou, route: vec![], reste: 0, vivres: 0, moral: 0, mal: 0, fievreux: 0, ordre: Ordre::Attendre, evt, pilles: BTreeSet::new(), prises: BTreeSet::new(), ravage: RIEN, siege: None, fievre: RIEN, suite: vec![], errante: false, vue: NULLE_PART, troupe: NULLE_PART }
     }
 }
 
@@ -341,6 +343,7 @@ impl Terre {
         }
         for pas in 0..6 {
             for a in 0..self.armees.len() { self.marcher(a, mois, pas); }
+            self.noter_les_marches(pas);
             self.se_rencontrer(mois, pas);
             for a in 0..self.armees.len() { if self.armees[a].siege.is_some() { self.assieger(a, pas); } }
             self.compter_les_armees(false);

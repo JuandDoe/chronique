@@ -4,7 +4,7 @@
 
 use super::ames::*;
 use super::evts::{Eid, Evt, Genre, RIEN};
-use super::fiefs::{Fid, Titre, PERSONNE};
+use super::fiefs::{Titre, PERSONNE};
 use super::registre::Vie;
 use super::{etincelles::AFFAIRES, noms, Terre};
 use std::collections::BTreeSet;
@@ -89,8 +89,14 @@ impl Terre {
         let reste = if s.ends_with(nom.as_str()) { nom.as_str() } else { nom.strip_prefix("Le ").or(nom.strip_prefix("Les ")).unwrap_or(nom) };
         format!("{}⟦l{l}|{reste}⟧", &s[..s.len() - reste.len()])
     }
-    pub fn jf(&self, f: u16) -> String { if f as usize >= self.fiefs.len() { return "personne".into(); } format!("⟦f{f}|{}⟧", self.nom_du_pays(f as Fid)) }
-    fn de_f(&self, f: u16) -> String { let s = self.jf(f); let n = self.nom_du_pays((f as usize).min(self.fiefs.len().max(1) - 1)); if let Some(r) = n.strip_prefix("le ") { format!("du ⟦f{f}|{r}⟧") } else { format!("de {s}") } }
+    pub fn jf(&self, f: u16) -> String { self.jf_en(f, self.date) }
+    /// Le pays, sous le nom qu'il portait alors.
+    pub fn jf_en(&self, f: u16, d: Date) -> String { if f as usize >= self.fiefs.len() { return "personne".into(); } format!("⟦f{f}|{}⟧", self.nom_alors(f, d)) }
+    fn de_f(&self, f: u16, d: Date) -> String {
+        if f as usize >= self.fiefs.len() { return "de personne".into(); }
+        let n = self.nom_alors(f, d);
+        if let Some(r) = n.strip_prefix("le ") { format!("du ⟦f{f}|{r}⟧") } else { format!("de ⟦f{f}|{n}⟧") }
+    }
     pub fn gens(&self, p: u16) -> &str { self.peuples.get(p as usize).map_or("gens", |p| &p.nom) }
 
     // ---------- Dire ----------
@@ -100,6 +106,7 @@ impl Terre {
         let Some(x) = self.evts.get(e as usize) else { return String::new() };
         let k = |n: u32| (super::des::brasser(e as u64 ^ self.graine) % n as u64) as usize;
         let (p, q) = (x.qui[0], x.qui[1]);
+        let jf = |f: u16| self.jf_en(f, x.date);
         let (a, b) = (x.n[0], x.n[1]);
         let (al, dl, l) = (self.a_l(x.lieu), self.de_l(x.lieu), self.jl(x.lieu));
         let m = |n: i32| milliers(n as i64);
@@ -115,7 +122,7 @@ impl Terre {
             },
             Genre::Abandon => [format!("Il ne reste personne {al}. {} ferme sa porte en dernier, par habitude. Il y avait eu là jusqu'à {} personnes.", self.jp(p), m(a)), format!("{} s'en va {} avec ceux qui restaient. {l} avait {} ans.", self.jp(p), self.a_l(x.autre), an(x.date) - b)][k(2)].clone(),
             Genre::Peuple => format!("On s'aperçoit {al} qu'on ne comprend plus les voisins. Ceux d'ici se disent {}. Ils sont {}.", self.gens(a as u16), m(b)),
-            Genre::Famine => format!("Les greniers sont vides {}. {}", if x.trones[0] != PERSONNE { format!("dans {}", self.jf(x.trones[0])) } else { format!("autour {dl}") }, match a { 0 => "On se serre.".into(), 1..=9 => format!("{} personnes en meurent.", majuscule(&lettres(a))), _ => format!("{} personnes meurent de faim, les petits et les vieux d'abord.", m(a)) }),
+            Genre::Famine => format!("Les greniers sont vides {}. {}", if x.trones[0] != PERSONNE { format!("dans {}", jf(x.trones[0])) } else { format!("autour {dl}") }, match a { 0 => "On se serre.".into(), 1..=9 => format!("{} personnes en meurent.", majuscule(&lettres(a))), _ => format!("{} personnes meurent de faim, les petits et les vieux d'abord.", m(a)) }),
             Genre::Chef => [format!("{al}, on se dispute l'eau et les bornes. {} parle plus fort que les autres, et on l'écoute.", self.jp(p)), format!("Il faut quelqu'un pour trancher. {l} choisit {}, qui ne rendra pas la place.", self.jp(p))][k(2)].clone(),
             Genre::Soumission => if b > 0 { format!("{l} a sorti les fourches contre {}. {} morts, et {l} paie l'impôt.", self.jp(p), majuscule(&lettres(a))) } else { format!("{l} plie devant {} sans se battre.", self.jp(p)) },
             Genre::Hommage => format!("{} s'agenouille devant {} et jure. {} gens changent de maître.", self.jp(p), self.titre_et_nom(q), m(a)),
@@ -123,28 +130,28 @@ impl Terre {
             Genre::Titre => format!("{} se fait appeler {}. {} personnes vivent sur ses terres. On ne rit pas.", self.jp(p), self.titre_dit(p, x), m(b)),
             Genre::Couronne => format!("On pose une couronne sur la tête {} {al}. {} personnes ont désormais {}.", de(&self.jp(p)), m(b), if fem(p) { "une reine" } else { "un roi" }),
             Genre::Empire => format!("{} se fait {} {al}. Plusieurs peuples, {} personnes, et une seule main.", self.jp(p), if fem(p) { "impératrice" } else { "empereur" }, m(b)),
-            Genre::Heritage => { let t = x.trones[0]; let quoi = if (t as usize) < self.fiefs.len() { self.jf(t) } else { l.clone() }; if b < 16 { format!("{} a {} ans. {} lui revient.", self.jp(p), lettres(b), majuscule(&quoi)) } else { format!("{} succède à {}, et {quoi} est à {}.", self.jp(p), self.jp(q), if fem(p) { "elle" } else { "lui" }) } }
+            Genre::Heritage => { let t = x.trones[0]; let quoi = if (t as usize) < self.fiefs.len() { jf(t) } else { l.clone() }; if b < 16 { format!("{} a {} ans. {} lui revient.", self.jp(p), lettres(b), majuscule(&quoi)) } else { format!("{} succède à {}, et {quoi} est à {}.", self.jp(p), self.jp(q), if fem(p) { "elle" } else { "lui" }) } }
             Genre::Regence => format!("Un enfant de {} ans règne {al}. D'autres décident à sa place, et ne sont pas d'accord.", lettres(b)),
             Genre::Partage => format!("Chacun sa part, dit l'usage. {} prend {l} et s'en va.", self.jp(p)),
             Genre::Extinction => format!("{} meurt sans personne derrière {}. La maison {} finit là{}.", self.jp(p), if fem(p) { "elle" } else { "lui" }, self.maisons.get(a as usize).map_or(String::new(), |m| noms::de(&m.nom)), if b > 60 { format!(", après {} ans", m(b)) } else { String::new() }),
             Genre::Usurpation => format!("La place est vide {al}. {} s'assied dessus, et personne ne dit rien.", self.jp(p)),
-            Genre::Eclatement => format!("{} n'a plus de tête. {} seigneurs reprennent leur parole le même hiver.", majuscule(&self.jf(x.trones[0])), majuscule(&lettres(a))),
+            Genre::Eclatement => format!("{} n'a plus de tête. {} seigneurs reprennent leur parole le même hiver.", majuscule(&jf(x.trones[0])), majuscule(&lettres(a))),
             Genre::Noces => format!("{} épouse {} {al}. Deux maisons mangent à la même table.", self.titre_et_nom(p), self.titre_et_nom(q)),
-            Genre::Union if !fem(p) => format!("{} meurt sans personne au logis. {} est marié au loin : {} passe à la maison de sa femme.", self.jp(q), self.jp(p), self.jf(x.trones[0])),
-            Genre::Union => format!("{} meurt sans fils au logis. {} est mariée au loin : {} passe à la maison de son mari.", self.jp(q), self.jp(p), self.jf(x.trones[0])),
+            Genre::Union if !fem(p) => format!("{} meurt sans personne au logis. {} est marié au loin : {} passe à la maison de sa femme.", self.jp(q), self.jp(p), jf(x.trones[0])),
+            Genre::Union => format!("{} meurt sans fils au logis. {} est mariée au loin : {} passe à la maison de son mari.", self.jp(q), self.jp(p), jf(x.trones[0])),
             Genre::Querelle => { let quoi = AFFAIRES.get(a as usize).copied().unwrap_or("un rien"); [format!("{} : {} et {} en viennent aux mains, au bord des champs. {} ne se relève pas.", majuscule(quoi), self.jp(p), self.jp(q), self.jp(p)), format!("{al}, {} meurt pour {quoi}. C'est {} {} qui a frappé.", self.jp(p), self.jp(q), self.de_l(x.autre))][k(2)].clone() }
             Genre::Represailles => format!("Ceux {} passent la limite la nuit et brûlent des granges {al}. {} morts. C'était pour {}.", self.de_l(x.autre), majuscule(&lettres(a)), AFFAIRES.get(b as usize).copied().unwrap_or("un rien")),
-            Genre::Guerre => { let (f, g) = (self.jf(x.trones[0]), self.jf(x.trones[1])); let dit = match a { 0 => format!("{} veut une terre que tient {g}, et le fait dire.", majuscule(&f)), 1 => format!("{} exige qu{} plie le genou. {} refuse.", self.titre_et_nom(p), que(&self.titre_et_nom(q)), majuscule(il(q))), 2 => format!("Deux prétendants, un seul siège : {f} et {g} prennent les armes."), 3 => format!("Trop de morts entre {f} et {g}. Cette fois, on y va tous."), 4 => format!("L'hiver a été maigre. {} part prendre son pain chez les autres : {g}.", majuscule(&f)),
+            Genre::Guerre => { let (f, g) = (jf(x.trones[0]), jf(x.trones[1])); let dit = match a { 0 => format!("{} veut une terre que tient {g}, et le fait dire.", majuscule(&f)), 1 => format!("{} exige qu{} plie le genou. {} refuse.", self.titre_et_nom(p), que(&self.titre_et_nom(q)), majuscule(il(q))), 2 => format!("Deux prétendants, un seul siège : {f} et {g} prennent les armes."), 3 => format!("Trop de morts entre {f} et {g}. Cette fois, on y va tous."), 4 => format!("L'hiver a été maigre. {} part prendre son pain chez les autres : {g}.", majuscule(&f)),
                 5 => format!("{} part délivrer une ville où presque personne n'est jamais allé. {} se trouve devant.", majuscule(&f), majuscule(&g)),
                 6 => format!("On voit d'abord la poussière. Puis on comprend qu'elle vient vers {g}."),
                 7 => format!("{} fait dire aux gueux de rentrer chez eux. Ils répondent qu'ils y sont.", majuscule(&self.titre_et_nom(p))),
                 _ => format!("{} part en guerre contre {g}.", majuscule(&f)) };
                 // Un tort plus vieux que tous ceux qui partent.
                 match x.pourquoi().find(|&c| x.date - self.evts[c as usize].date > 70 * 12) { Some(c) => format!("{dit} On n'a pas oublié {}, il y a {} ans.", self.appeler(c), (x.date - self.evts[c as usize].date) / 12), None => dit } }
-            Genre::Ralliement => format!("{} tient parole et rejoint {}.", self.titre_et_nom(p), self.jf(x.trones[1])),
-            Genre::Levee => format!("On sonne les cloches dans {} village{}. {} hommes partent avec {}.", lettres(b), pluriel(b), m(a), self.jf(x.trones[0])),
+            Genre::Ralliement => format!("{} tient parole et rejoint {}.", self.titre_et_nom(p), jf(x.trones[1])),
+            Genre::Levee => format!("On sonne les cloches dans {} village{}. {} hommes partent avec {}.", lettres(b), pluriel(b), m(a), jf(x.trones[0])),
             Genre::Croisement => format!("Près {dl}, deux armées passent à une vallée l'une de l'autre et ne se voient pas : {} hommes d'un côté, {} de l'autre. Chacune marche sur la ville de l'autre.", m(a), m(b)),
-            Genre::Ravage => format!("Les hommes {} traversent le pays autour {dl}. {} village{} brûlé{}, {} morts qui n'avaient rien demandé.", self.de_f(x.trones[0]), majuscule(&lettres(b)), pluriel(b), pluriel(b), m(a)),
+            Genre::Ravage => format!("Les hommes {} traversent le pays autour {dl}. {} village{} brûlé{}, {} morts qui n'avaient rien demandé.", self.de_f(x.trones[0], x.date), majuscule(&lettres(b)), pluriel(b), pluriel(b), m(a)),
             Genre::Fievre => format!("La fièvre est dans le camp, près {dl}. Personne ne pense à l'eau. {} hommes en meurent sans avoir vu l'ennemi.", m(a)),
             Genre::Tempete => format!("Le vent tourne au large {dl}. Sur {} bateaux, on ne compte plus. {} noyés.", m(b), m(a)),
             Genre::Bataille => self.dire_la_bataille(e, x),
@@ -163,7 +170,7 @@ impl Terre {
             Genre::Deuil => format!("{l} : {} partis, {} revenu{}.{}", m(a), m(b), pluriel(b), if self.memoire.pierres.iter().any(|p| p.deuil == e) { " On fait graver les noms." } else { "" }),
             Genre::Lettre => format!("La lettre arrive {al} avec {} mois de retard. {} mettait encore deux assiettes. {} était mort depuis tout ce temps.", lettres(a), self.jp(p), self.jp(q)),
             Genre::Revenant => format!("{} pousse la porte, {al}, {} ans après. {} s'est remariée. Il reste un moment dans la cour.", self.jp(p), lettres(a), self.jp(q)),
-            Genre::Paix => { let (f, g) = (self.jf(x.trones[0]), self.jf(x.trones[1])); let morts = if b > 0 { format!(" {} morts.", m(b)) } else { String::new() }; match a { -1 => format!("{} et {g} signent {al}. Personne n'a rien gagné.{morts}", majuscule(&f)), _ => format!("{} dicte, {g} signe, {al}.{morts}", majuscule(&f)) } }
+            Genre::Paix => { let (f, g) = (jf(x.trones[0]), jf(x.trones[1])); let morts = if b > 0 { format!(" {} morts.", m(b)) } else { String::new() }; match a { -1 => format!("{} et {g} signent {al}. Personne n'a rien gagné.{morts}", majuscule(&f)), _ => format!("{} dicte, {g} signe, {al}.{morts}", majuscule(&f)) } }
             Genre::Execution => format!("On coupe la tête {} {al}. {} n'a pas voulu regarder, ou bien a dit qu'il ne regardait pas.", de(&self.jp(p)), self.jp(q)),
             Genre::Rancon if a == 0 || b == 0 => format!("On laisse rentrer {}. Il n'y avait rien à en tirer.", self.jp(p)),
             Genre::Rancon => format!("{} rentre après {} mois. Il en a coûté {} pièces.", self.jp(p), lettres(b), m(a)),
@@ -194,7 +201,7 @@ impl Terre {
             Genre::Effondrement => format!("Une rue {dl} s'enfonce avec {} personnes. La mine brûle dessous depuis {} ans. La neige n'y tient plus.", lettres(a), m(b)),
             Genre::Eclipse => format!("À midi, il fait nuit {al}. Les poules rentrent. Cela dure le temps de penser à tout ce qu'on a fait."),
             Genre::Prophete => format!("La veille, {}, {}, avait dit « demain il fera noir ». C'était pour rire. Maintenant, il y a cent personnes devant sa porte.", self.jp(p), Metier::TOUS[(a as usize).min(15)].nom(fem(p))),
-            Genre::Ile => format!("Une île sort de la mer, au large {dl}. Elle fume. {a} pas de large, et {} la réclame. {} aussi.", self.jf(x.trones[0]), majuscule(&self.jf(x.trones[1]))),
+            Genre::Ile => format!("Une île sort de la mer, au large {dl}. Elle fume. {a} pas de large, et {} la réclame. {} aussi.", jf(x.trones[0]), majuscule(&jf(x.trones[1]))),
             Genre::IleCoule => if a == 1 { "L'île redescend sous l'eau. Ceux qui se battaient pour elle ne l'apprennent pas tout de suite.".to_string() } else { format!("L'île redescend sous l'eau, {} mois après. On signe le lendemain le traité qui la partage.", lettres(b)) },
             Genre::Filon => format!("{} ramasse un caillou jaune, pas loin {}, et le montre à trop de monde.{}", self.jp(p), self.de_l(x.autre), if b > 30 { format!(" Au printemps, ils sont {} à creuser, {al}.", m(b)) } else { String::new() }),
             Genre::FilonEpuise => format!("La mine d'or {dl} ne donne plus rien, après {} ans. {} personnes vivent encore autour.", m(a), m(b)),
@@ -244,7 +251,7 @@ impl Terre {
             Genre::Arme => match a { 5 => format!("{} ne s'est jamais battu{}. À deux cents pas, avec une arbalète, {} tue {}, qui s'y préparait depuis l'enfance. {} meurent comme cela, ce jour-là.", self.jp(p), e_(p), il(p), self.jp(q), m(b)), 2 => format!("Les chevaux refusent. {} et les siens n'ont que des bâtons de six pas, et ne bougent pas. {} meurt dessus, avec {} autres.", self.jp(p), self.jp(q), m(b)), _ => format!("Un bruit, de la fumée, et {} tombe de cheval. Personne ne l'a touché{}. {} regarde ce qu'{} a dans les mains.", self.jp(q), e_(q), self.jp(p), il(p)) },
             Genre::Hantise => format!("Un an après, jour pour jour, ils se battent encore {al}. On les voit, on les entend, et les charrettes leur passent au travers. {} femmes viennent chaque année en regarder un.", majuscule(&m(a))),
             Genre::DerniereVeuve => format!("{} est morte{}. Elle venait depuis {} ans regarder {} tomber. Cette année, {al}, le champ est vide.", self.jp(p), if b > 60 { format!(", à {} ans", m(b)) } else { String::new() }, m(a), self.jp(q)),
-            Genre::Creux => format!("{} hommes {} passent entre deux collines, près {dl}. {} est devant. Le brouillard se lève. De l'autre côté, il n'y a personne.", m(a), self.de_f(x.trones[0]), self.jp(p)),
+            Genre::Creux => format!("{} hommes {} passent entre deux collines, près {dl}. {} est devant. Le brouillard se lève. De l'autre côté, il n'y a personne.", m(a), self.de_f(x.trones[0], x.date), self.jp(p)),
             Genre::Ressortis => format!("Ils ressortent du brouillard, près {dl}, à {}, en bon ordre, et demandent si la guerre est finie. Ils sont entrés il y a {} ans. {}", m(a), m(b), if p == q { format!("{} demande pourquoi quelqu'un est assis sur sa chaise.", majuscule(&self.titre_et_nom(p))) } else { format!("{} demande où est {}.", self.jp(p), if q != 0 { self.titre_et_nom(q) } else { "le roi".into() }) }),
             Genre::PetiteFille => format!("{} a {} ans. {}, l'enfant de son enfant, en a {}. C'est {} qui lui fait à manger.", self.jp(p), lettres(a), self.jp(q), lettres(b), if fem(q) { "elle" } else { "lui" }),
             Genre::AnneesVolees => format!("Au matin, les enfants {dl} ont les cheveux gris. Ils jouent encore à la balle, un moment. {} personnes ont pris quarante ans dans la nuit. {} monte l'escalier en courant. {} ne regarde personne.", m(a), majuscule(&self.titre_et_nom(p)), self.jp(q)),
@@ -284,7 +291,7 @@ impl Terre {
         let m = |n: u32| milliers(n as i64);
         let Some(b) = self.batailles.iter().find(|b| b.evt == e) else { return format!("On se bat {}. {} morts.", self.a_l(x.lieu), m(x.n[0] as u32)) };
         let (g, p) = (&b.camps[b.gagnant as usize], &b.camps[1 - b.gagnant as usize]);
-        let mut s = format!("Bataille ⟦e{e}|{}⟧. {} hommes {} contre {} {}. ", clair(&dl), m(g.hommes), self.de_f(g.tete), m(p.hommes), self.de_f(p.tete));
+        let mut s = format!("Bataille ⟦e{e}|{}⟧. {} hommes {} contre {} {}. ", clair(&dl), m(g.hommes), self.de_f(g.tete, x.date), m(p.hommes), self.de_f(p.tete, x.date));
         use super::melee::Moment as M;
         // Le moment où tout s'est joué.
         let dit = b.forts.iter().find_map(|f| match f.quoi {

@@ -165,6 +165,7 @@ impl Terre {
     fn vitrifier(&mut self, v: &mut Verre, i: u32, d: &mut Des) {
         if !v.cases.insert(i) { return; }
         v.bord.push(i);
+        self.annales.verre.push((self.date, i));
         let k = self.tenu[i as usize];
         if k > 0 {
             let k = k as usize - 1;

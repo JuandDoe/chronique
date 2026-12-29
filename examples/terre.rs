@@ -64,7 +64,12 @@ fn main() {
     eprintln!("morts : {}", Fin::TOUTES.iter().filter(|f| w.registre.fins[**f as usize] > 0).map(|f| format!("{f:?} {}", w.registre.fins[*f as usize])).collect::<Vec<_>>().join(", "));
     for p in &w.peuples { eprintln!("  {} (style {}), né en {}, {} lieux", p.nom, p.style, chronique::grand::ames::an(p.ne), w.lieux.iter().filter(|l| l.vivant() && w.peuples[l.peuple as usize].nom == p.nom).count()); }
     let nes = w.registre.suivant() as u64;
-    let o = w.registre.fermer().unwrap();
+    let c = chronique::grand::garder::Carnet(std::path::PathBuf::from(format!("monde-{g}")));
+    let d = std::time::Instant::now();
+    let n = w.garder(&c).unwrap();
+    let a = &w.annales;
+    eprintln!("gardé en {:.1?}, {} Mo ; annales : {} terres, {} pays, {} marches, {} touches, {} noms", d.elapsed(), n / 1_000_000, a.terres.len(), a.pays.len(), a.marches.len(), a.touches.len(), a.noms.len());
+    let o = w.registre.ecrits();
     eprintln!("registre : {} vies, {} Mo, {:.1} octets par vie ; {} fondations", nes, o / 1_000_000, o as f64 / nes as f64, w.evts.iter().filter(|e| e.genre == Genre::Fondation).count());
     // La carte des gens.
     let (l, h) = (w.carte.relief.l, w.carte.relief.h);
