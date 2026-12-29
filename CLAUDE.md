@@ -40,7 +40,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | `src/sim/metiers.rs` | qui fait quoi (`voulus()`, `metier_pour()`), qui prend la suite, les cadets sans terre, les noms de famille qui naissent (`nom_du_foyer()`) |
 | `src/sim/fiancailles.rs` | promesses de mariage, dots, ruptures |
 | `src/sim/renom.rs` | la réputation : actes publics et surnoms |
-| `src/sim/liens.rs` | amitiés et rivalités |
+| `src/sim/liens.rs` | amitiés et rivalités ; `vecu()` dit ce que deux personnes ont en commun (`Vecu` : service, épreuve, enfance, noces), et sert aussi aux amours et aux mariages. Entre gens du commun, un lien ne s'écrit que s'il sort de l'ordinaire |
 | `src/sim/projets.rs` | les projets de plusieurs années et leurs étapes |
 | `src/sim/buts.rs` | ce que le but de chacun (`But`) lui fait faire dans l'année : racheter un champ, relever un voisin, prendre un orphelin, plaider au manoir ; la date du dernier est dans `Personne.geste`, et seul ce qui sort de l'ordinaire s'écrit |
 | `src/sim/caractere.rs` | ce que la vie change à un caractère (`Trempe`, `Personne.epreuves`, `change()`) : chaque mois, `epreuve()` relit les événements et déplace un trait, avec sa cause ; `inne()` dit ce qu'on était en naissant, et c'est cela dont on hérite. Jamais le joueur |

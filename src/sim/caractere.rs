@@ -75,9 +75,18 @@ impl Monde {
         }
         for e in depuis..self.evts.len() {
             let morts: Vec<Pid> = self.evts[e].acteurs.iter().map(|a| a.1).filter(|&v| self.personnes[v].evt_mort == Some(e)).collect();
+            for &v in &morts { self.pleurer_a_deux(v, e); }
             for v in morts { for q in self.parente(v) { if self.vivant(q) && self.proche(q, v) == 3 { let (t, n) = self.deuil(q, v); touches.push((q, t, n, e)); } } }
         }
         for (p, t, n, e) in touches { self.tremper(p, t, n, e); }
+    }
+
+    /// Un enfant mort rapproche ses parents, ou met une table entre eux.
+    pub(super) fn pleurer_a_deux(&mut self, v: Pid, e: Eid) {
+        let (Some(a), Some(b)) = (self.personnes[v].mere, self.personnes[v].pere) else { return };
+        if self.personnes[a].conjoint != Some(b) { return; }
+        let (n, m) = if self.affinite(a, b) >= 76 { (18, "un enfant porté en terre à deux") } else { (-18, "un deuil où chacun s'est tu de son côté") };
+        for (x, y) in [(a, b), (b, a)] { self.retenir(x, y, n, e, m.into()); }
     }
 
     /// Un deuil endurcit les uns, courbe les autres, et en fâche quelques-uns avec le ciel. Cela dépend de ce qu'on était.

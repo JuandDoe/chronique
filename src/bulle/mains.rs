@@ -362,7 +362,8 @@ mod essais {
     fn face_a_face(w: Monde, l: Lid) -> (Bulle, usize, usize) {
         let mut b = Bulle::new(w, l);
         let moi = b.moi;
-        let q = b.corps.iter().map(|c| c.qui).find(|&q| q != moi && b.w.adulte(q) && !b.guide(q) && !b.en_visite(q) && b.w.personnes[q].lieu == l && b.w.captif(q).is_none()).unwrap();
+        // Sans chien : le sien le défendrait.
+        let q = b.corps.iter().map(|c| c.qui).find(|&q| q != moi && b.w.adulte(q) && b.w.bete_de(q, Betail::Chien).is_none() && !b.guide(q) && !b.en_visite(q) && b.w.personnes[q].lieu == l && b.w.captif(q).is_none()).unwrap();
         b.corps.retain(|c| c.qui == moi || c.qui == q);
         for p in [moi, q] {
             b.w.personnes[p].traits.armes = 50;
