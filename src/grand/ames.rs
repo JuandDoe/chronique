@@ -6,10 +6,12 @@ use super::des::{brasser, nom};
 
 /// Le numéro d'une âme, dans l'ordre des naissances. Zéro : personne.
 pub type Aid = u32;
-/// Des mois, depuis que les premiers ont débarqué.
+/// Des mois. Les premiers débarquent en l'an 1, et ils avaient déjà un âge : on compte d'un peu plus tôt.
 pub type Date = i32;
+pub const DEBARQUEMENT: Date = 1200;
 
-pub fn an(d: Date) -> i32 { d.div_euclid(12) + 1 }
+/// L'année d'une date : l'an 1 est celui du débarquement.
+pub fn an(d: Date) -> i32 { (d - DEBARQUEMENT).div_euclid(12) + 1 }
 const MOIS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 pub fn en_toutes_lettres(d: Date) -> String { format!("{} {}", MOIS[d.rem_euclid(12) as usize], an(d)) }
 

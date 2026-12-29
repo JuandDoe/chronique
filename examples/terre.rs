@@ -22,7 +22,7 @@ fn main() {
     }
     let f = w.lois();
     eprintln!("lois : {}", if f.is_empty() { "tout tient".into() } else { f.join("\n  ") });
-    for p in &w.peuples { eprintln!("  {} (style {}), né en {}, {} lieux", p.nom, p.style, chronique::grand::annee(p.ne), w.lieux.iter().filter(|l| l.vivant() && w.peuples[l.peuple as usize].nom == p.nom).count()); }
+    for p in &w.peuples { eprintln!("  {} (style {}), né en {}, {} lieux", p.nom, p.style, chronique::grand::ames::an(p.ne), w.lieux.iter().filter(|l| l.vivant() && w.peuples[l.peuple as usize].nom == p.nom).count()); }
     let nes = w.registre.suivant() as u64;
     let o = w.registre.fermer().unwrap();
     eprintln!("registre : {} vies, {} Mo, {:.1} octets par vie ; {} fondations", nes, o / 1_000_000, o as f64 / nes as f64, w.evts.iter().filter(|e| e.genre == Genre::Fondation).count());

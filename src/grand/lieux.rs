@@ -5,7 +5,7 @@
 use super::ames::*;
 use super::climat::Ciel;
 use super::des::{Cle, Des};
-use super::evts::Eid;
+use super::evts::{Eid, NULLE_PART, RIEN};
 use super::noms;
 use super::registre::Fin;
 use super::saisons::Saison;
@@ -59,6 +59,22 @@ pub struct Lieu {
     pub faste: (u32, Date),
     /// Des gens sont arrivés : il faudra remettre la liste en ordre.
     pub brouille: bool,
+    /// À qui l'on doit la dîme. `NULLE_PART` : à personne.
+    pub fief: u16,
+    /// Ce que le seigneur prend de la moisson, sur cent, et ce qu'il a pris cette année.
+    pub taux: i32,
+    pub impot: i64,
+    /// Ce qui part au marché, et ce qui en arrive : une ville ne mange que cela.
+    pub vente: i64,
+    pub recu: i64,
+    pub or: i64,
+    /// Fer, drap, sel, charrues : ce que le marché apporte, sur cent.
+    pub biens: i32,
+    pub port: bool,
+    /// Un rempart, de zéro à cent.
+    pub murs: i32,
+    /// Le dernier malheur venu du dehors.
+    pub plaie: Eid,
 }
 
 /// Ce que tout le monde partage pendant une année.
@@ -120,7 +136,12 @@ impl Lieu {
         // La moisson, le grenier, puis l'assiette.
         let i = self.case as usize;
         let annee = c.saison.recolte((i % c.ciel.l) as f32, (i / c.ciel.l) as f32, c.ciel.chaud[i], c.ciel.pluie[i]);
-        let recolte = self.moisson(bras, c.outils[self.peuple as usize], annee);
+        let brut = self.moisson(bras, c.outils[self.peuple as usize] * (100 + self.biens / 7) / 100, annee);
+        // Le seigneur d'abord, puis le marché : du sel et du fer, il en faut toujours.
+        self.impot = if self.fief == NULLE_PART { 0 } else { brut * self.taux as i64 / 100 };
+        let reste = brut - self.impot + std::mem::take(&mut self.recu);
+        self.vente = (brut / 22 + (reste - bouches).max(0) * 48 / 100).min(reste / 2);
+        let recolte = reste - self.vente;
         if recolte >= bouches {
             let reste = recolte - bouches;
             self.assiette = (100 + reste * 60 / bouches).min(135) as i32;
@@ -159,10 +180,32 @@ impl Lieu {
         // La mort relit la dernière page : les enfants comptés cette année aussi.
         for (m, _) in &mut b.morts { if let Some(j) = self.trouver(m.id) { *m = self.ames[j]; } }
         if !partis.is_empty() { let mut k = 0; let mut i = 0; self.ames.retain(|_| { let sort = partis.get(k) == Some(&i); i += 1; if sort { k += 1; } !sort }); }
+        self.apprendre(c);
         self.marier(c, &mut b);
         self.manquer_de_place(c, &mut b);
         if self.ames.len() as u32 > self.faste.0 { self.faste = (self.ames.len() as u32, d); }
         b
+    }
+
+    /// À quatorze ans on prend un métier : souvent celui du père, quand il y a du travail. Là où la terre manque de place, on lâche la charrue.
+    fn apprendre(&mut self, c: &An) {
+        let d = c.date;
+        let champs = self.ames.iter().filter(|a| a.metier.nourricier() && (14..60).contains(&a.age(d))).count() as i32;
+        let trop = champs * 100 / (self.terre * 7 / 10).max(1);
+        let chaud = c.ciel.chaud[self.case as usize];
+        let ville = self.ames.len() > 900;
+        for a in &mut self.ames {
+            let age = a.age(d);
+            if age != 14 && !(trop > 115 && a.metier == Metier::Paysan && (15..45).contains(&age)) { continue; }
+            if a.rang > 1 { a.metier = Metier::Noble; continue; }
+            let mut des = c.depart.pour(a.id as u64 ^ 1 << 40);
+            if age == 14 { if a.metier != Metier::Paysan && des.pct(if ville { 74 } else { 34 }) { continue; } } else if !des.sur((trop - 100).min(100) as u32, 700) { continue; }
+            a.metier = if trop < 115 && des.pct(if ville { 40 } else { 87 }) {
+                if self.port && des.pct(26) { Metier::Pecheur } else if chaud < 5.0 && des.pct(45) || des.pct(9) { Metier::Berger } else { Metier::Paysan }
+            } else {
+                match des.n(100) { 0..=39 => Metier::Artisan, 40..=51 => Metier::Forgeron, 52..=63 => Metier::Macon, 64..=76 => Metier::Marchand, 77..=86 => if self.port { Metier::Marin } else { Metier::Artisan }, 87..=91 => Metier::Pretre, 92..=94 => Metier::Scribe, _ => Metier::Mendiant }
+            };
+        }
     }
 
     /// Chacune cherche parmi ceux d'ici : à peu près de son âge, et pas son frère.
@@ -171,7 +214,8 @@ impl Lieu {
         let part = glisser(&[(60, 30), (80, 90), (100, 190), (120, 330)], self.assiette);
         let (mut hommes, mut femmes): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
         for (i, a) in self.ames.iter().enumerate() {
-            if a.conjoint != 0 || a.a(ATTEND) { continue; }
+            // Dans les grandes maisons, on ne se marie pas comme cela.
+            if a.conjoint != 0 || a.rang > 1 || a.a(ATTEND) { continue; }
             let age = a.age(d);
             if a.femme() { if (18..44).contains(&age) { femmes.push(i); } } else if (18..60).contains(&age) { hommes.push(i); }
         }
@@ -239,5 +283,9 @@ pub fn naitre(mere: &Ame, pere: &Ame, d: Date, style: u8, modes: &[(u16, u16)], 
     let prenom = prenom.unwrap_or_else(|| if des.pct(9) { if femme { mere.prenom } else if pere.id != 0 { pere.prenom } else { noms::donner(style, false, des) } } else { noms::donner(style, femme, des) });
     let du_pere = if pere.id != 0 { pere } else { mere };
     let famille = if noms::du_pere(style) { noms::fils_de(du_pere.prenom) } else if des.n(1000) < 6 { noms::surnommer(style, des) } else { du_pere.famille };
-    Ame { mere: mere.id, pere: pere.id, ne: (d - des.n(12) as i32).max(1) as u16, prenom, famille, metier: if pere.id != 0 { pere.metier } else { mere.metier }, etat: if femme { FEMME } else { 0 }, sang, foi: mere.foi, rang: mere.rang.max(pere.rang), ..Ame::default() }
+    Ame { mere: mere.id, pere: pere.id, ne: (d - des.n(12) as i32).max(1) as u16, prenom, famille, metier: if pere.id != 0 { pere.metier } else { mere.metier }, etat: if femme { FEMME } else { 0 }, sang, foi: mere.foi, rang: mere.rang.max(pere.rang).saturating_sub(1), ..Ame::default() }
+}
+
+impl Default for Lieu {
+    fn default() -> Lieu { Lieu { nom: String::new(), pourquoi: Pourquoi::Terrain, case: 0, cases: vec![], terre: 0, fonde: 0, mere: NULLE_PART, mort: None, ames: vec![], grain: 0, assiette: 100, ravage: 0, peuple: 0, accent: [0.0; 3], voisins: vec![], plein: 0, evt: 0, famine: None, faste: (0, 0), brouille: true, fief: NULLE_PART, taux: 0, impot: 0, vente: 0, recu: 0, or: 0, biens: 0, port: false, murs: 0, plaie: RIEN } }
 }

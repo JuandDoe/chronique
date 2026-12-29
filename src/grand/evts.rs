@@ -30,8 +30,32 @@ genres! {
     Abandon 30,
     /// Des gens cessent de se dire du même pays.
     Peuple 55,
-    Disette 14,
+    /// Dans tout un pays, les greniers sont vides. `n` : combien en meurent, et ce qui restait dans l'assiette.
     Famine 45,
+    /// Quelqu'un parle plus fort que les autres, et le village l'écoute.
+    Chef 6,
+    /// Un village plie devant un seigneur. `n` : les morts, et 1 s'il a fallu se battre.
+    Soumission 3,
+    /// Un seigneur jure à un autre.
+    Hommage 14,
+    /// Il ne jure plus.
+    Rupture 26,
+    Titre 18,
+    /// On l'appelle roi.
+    Couronne 62,
+    Empire 88,
+    /// Quelqu'un succède à quelqu'un. `n` : la terre, et l'âge de l'héritier.
+    Heritage 8,
+    Regence 22,
+    Partage 14,
+    /// Plus personne de cette maison. `n` : la maison, et les années qu'elle a duré.
+    Extinction 26,
+    Usurpation 24,
+    /// Plus de tête : chaque vassal reprend sa parole. `n` : combien ils étaient, et les gens du royaume.
+    Eclatement 50,
+    Noces 10,
+    /// Deux terres n'ont plus qu'un maître, parce que quelqu'un s'est marié.
+    Union 34,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -58,6 +82,7 @@ impl Evt {
     pub fn a(mut self, lieu: usize) -> Evt { self.lieu = lieu as u16; self }
     pub fn vers(mut self, lieu: usize) -> Evt { self.autre = lieu as u16; self }
     pub fn qui(mut self, p: Aid) -> Evt { self.qui[(self.qui[0] != 0) as usize] = p; self }
+    pub fn trone(mut self, f: usize) -> Evt { self.trones[(self.trones[0] != NULLE_PART) as usize] = f as u16; self }
     pub fn n(mut self, a: i32, b: i32) -> Evt { self.n = [a, b]; self }
     pub fn pese(mut self, p: i32) -> Evt { self.poids = p.clamp(0, 255) as u8; self }
     /// Une cause de plus. Au-delà de trois, on garde les premières dites.

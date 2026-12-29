@@ -5,6 +5,7 @@
 use super::ames::Date;
 use super::des::{brasser, bruit, ensemble, nom, Cle};
 use super::evts::{Eid, Evt, Genre};
+use super::fiefs::Coutume;
 use super::{noms, Terre};
 
 /// Au-delà, on ne se comprend plus.
@@ -22,6 +23,9 @@ pub struct Peuple {
     pub accent: [f32; 3],
     /// Les prénoms que tout le monde donne en ce moment : lequel, sa part sur mille, jusqu'à quand, et à cause de quoi.
     pub modes: Vec<(u16, u16, Date, Eid)>,
+    /// À qui revient la terre, et si les filles y ont droit comme les fils.
+    pub coutume: Coutume,
+    pub egaux: bool,
 }
 
 /// Le nom des gens d'un lieu : ceux d'Orval sont les Orvalois.
@@ -82,7 +86,10 @@ impl Terre {
             while self.peuples.iter().any(|q| q.nom == nom_du_peuple) { nom_du_peuple = gentile(&noms::lieu(style, &mut d), d.brut()); }
             let k = self.peuples.len();
             let e = self.arrive(Evt::new(Genre::Peuple).a(gros).n(k as i32, n as i32).car(self.lieux[gros].evt).car(self.peuples[p].evt));
-            self.peuples.push(Peuple { nom: nom_du_peuple, style, parent: Some(p as u16), ne: self.date, berceau: gros as u16, evt: e, accent: la, modes: vec![] });
+            // On garde souvent l'usage des pères. Pas toujours.
+            let coutume = if d.pct(55) { self.peuples[p].coutume } else { Coutume::au_hasard(&mut d) };
+            let egaux = if d.pct(70) { self.peuples[p].egaux } else { d.pct(35) };
+            self.peuples.push(Peuple { nom: nom_du_peuple, style, parent: Some(p as u16), ne: self.date, berceau: gros as u16, evt: e, accent: la, modes: vec![], coutume, egaux });
             self.outils.push(self.outils[p]);
             for l in eux { self.lieux[l].peuple = k as u16; }
         }
