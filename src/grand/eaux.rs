@@ -46,8 +46,13 @@ impl Eaux {
         // Un fleuve creuse son lit et aplanit ses rives.
         for &i in &p.ordre { let i = i as usize; if debit[i] > RUISSEAU { let a = p.aval[i] as usize; let bas = if terre[a] { r.z[a] } else { 0.0 }; r.z[i] = (r.z[i] * 0.45 + bas * 0.55).max(bas + 0.02).max(0.5); } }
         let (lac, lacs) = lacs(graine, t, r, &debit, &p.aval, &terre);
-        let fleuves = nommer(l, h, &debit, &p.aval, &terre);
+        let fleuves = nommer(l, h, &debit, &p.aval, &terre, NOMME);
         Eaux { debit, aval: p.aval, lac, lacs, fleuves }
+    }
+    /// Chaque cours d'eau qui se dessine, un point de plus en aval : de la mer, ou du fleuve qu'il rejoint, jusqu'à sa source.
+    pub fn traits(&self, r: &Relief, seuil: f32) -> Vec<Vec<u32>> {
+        let terre: Vec<bool> = r.z.iter().map(|&z| z > 0.0).collect();
+        nommer(r.l, r.h, &self.debit, &self.aval, &terre, seuil).into_iter().map(|f| std::iter::once(self.aval[f.points[0] as usize]).chain(f.points).collect()).filter(|v: &Vec<u32>| v.len() > 3).collect()
     }
 }
 
@@ -84,8 +89,8 @@ fn lacs(graine: u64, t: Taille, r: &Relief, debit: &[f32], aval: &[u32], terre: 
 }
 
 /// Chaque embouchure donne son nom au plus gros des bras, jusqu'à la source ; les autres sont des affluents.
-fn nommer(l: usize, h: usize, debit: &[f32], aval: &[u32], terre: &[bool]) -> Vec<Fleuve> {
-    let mut bouches: Vec<(usize, Option<usize>)> = (0..l * h).filter(|&i| terre[i] && debit[i] >= NOMME && !terre[aval[i] as usize]).map(|i| (i, None)).collect();
+fn nommer(l: usize, h: usize, debit: &[f32], aval: &[u32], terre: &[bool], seuil: f32) -> Vec<Fleuve> {
+    let mut bouches: Vec<(usize, Option<usize>)> = (0..l * h).filter(|&i| terre[i] && debit[i] >= seuil && !terre[aval[i] as usize]).map(|i| (i, None)).collect();
     bouches.sort_by(|a, b| debit[b.0].total_cmp(&debit[a.0]).then(a.0.cmp(&b.0)));
     let (mut o, mut k): (Vec<Fleuve>, usize) = (vec![], 0);
     while k < bouches.len() {
@@ -96,7 +101,7 @@ fn nommer(l: usize, h: usize, debit: &[f32], aval: &[u32], terre: &[bool]) -> Ve
             let mut bras: Vec<usize> = autour(l, h, i).map(|x| x.0).filter(|&j| terre[j] && aval[j] as usize == i && debit[j] > RUISSEAU * 0.5).collect();
             bras.sort_by(|a, b| debit[*b].total_cmp(&debit[*a]).then(a.cmp(b)));
             let Some(&premier) = bras.first() else { break };
-            bouches.extend(bras[1..].iter().filter(|&&j| debit[j] >= NOMME).map(|&j| (j, Some(k - 1))));
+            bouches.extend(bras[1..].iter().filter(|&&j| debit[j] >= seuil).map(|&j| (j, Some(k - 1))));
             points.push(premier as u32);
             i = premier;
         }

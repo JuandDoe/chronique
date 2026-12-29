@@ -21,7 +21,7 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] la loupe et les fiches : la page de n'importe qui, d'un lieu, d'un pays, d'une guerre, d'une bataille, d'un peuple, d'un culte, et quatorze pages à part (`loupe.rs`, `fiches.rs`, `vies.rs`, `cites.rs`, `releve.rs`, `tables.rs`)
   - [x] ce que la page reçoit pour dessiner mille ans (`vue.rs`), et de quoi lui répondre (`serveur::montrer`)
   - [x] vingt genres d'événements s'effacent pour voir le monde sans eux (`Terre::sans`, `interdits`)
-  - [ ] la page : carte, frise, fiches, recherche (`explorer.rs`, `web/`)
+  - [x] la page : carte jusqu'au mètre (relief, saisons, pays, champs, routes, armées, Verre), frise, fiches, recherche dans le registre entier (`explorer.rs`, `fond.rs`, `rendre.rs`, `chercher.rs`, `web/`)
   - [ ] le film, la bataille rejouée, la rue, la carte qu'on croit, « Et si »
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
@@ -105,9 +105,16 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 | royaume 1 | 900 | 8,3 M | 485 000 gens, 4 pestes (618 000 morts), 7 peuples | 21 s |
 | royaume 6 | 1 200 | 6,7 M | 31 767 gens : le Verre a passé le mur | 16 s |
 | continent 1 | 1 200 | 41,5 M | 1,9 M de gens, 8 133 lieux, 15 peuples | 102 s |
-| continent 1, gardé | 1 000 | 24,4 M | 2,23 M de gens, registre 196 Mo, état 146 Mo | 47 s, gardé en 1,9 s, rouvert en 5,7 s |
+| continent 1, gardé | 1 000 | 18,7 M | 2,08 M de gens, 8 126 lieux, état 165 Mo | 38 s, gardé en 2,2 s, rouvert en 6 s |
+| royaume 1, gardé | 1 000 | 11,1 M | 661 000 gens, 2 062 lieux, état 54 Mo | 22 s, gardé en 0,7 s, rouvert en 1,3 s |
 
 Deux inconnus du continent sont cousins à treize ou vingt-trois générations (0,8 s pour le trouver) ; trente-six femmes, de mère en fille, jusqu'au bateau.
+
+## La page
+
+`Explorateur` (`explorer.rs`) sert `web/` et répond : `/monde` et `/fond` (colonnes serrées), `/fiche/p12`, `/cherche?q=`, `/registre?q=`, `/cousins/A/B`, `/premiers/P`, `/nouvelle/E`. Les fichiers de `web/` sont inclus à la compilation ; un fichier de plus s'ajoute à `SCRIPTS`. Le serveur ne donne qu'un point par kilomètre : la carte graphique invente le reste, toujours pareil. L'adresse retient l'année, l'endroit et la page (`#d=846.6&x=262&y=186&e=12&j=p12`). Prête quand `document.body.dataset.pret === "1"`.
+
+Pour retoucher sans recompiler : un petit relais (Node) qui lit `web/` sur le disque et passe le reste au serveur Rust. Pour voir : Chromium sans fenêtre, piloté par son port de débogage.
 
 ## Pièges rencontrés
 
@@ -130,4 +137,7 @@ Deux inconnus du continent sont cousins à treize ou vingt-trois générations (
 - **Un parent a toujours un plus petit numéro que son enfant** : pour remonter les ancêtres, on descend les numéros, et chaque seau du registre ne s'ouvre qu'une fois.
 - **Un champ neuf dans `Terre`** doit entrer dans `tasser()` et `detasser()` (`garder.rs`), et `FORME` augmente : sinon un monde rouvert n'est plus le même. Un essai le voit.
 - **Un nom de pays change avec sa fortune** : dire « le royaume d'Orval » d'un comté de l'époque est faux. Toujours `jf_en(pays, date)`.
+- **Un point tordu par le bruit cherchait ses voisins dans la case d'à côté** : la frontière était coupée au carré. On prend la case du point tordu, et une case vote par son milieu et ses quatre coins.
+- **L'érosion suit la grille**, et les montagnes avaient des vallées en arête de poisson. La grille est tordue, puis redressée au dernier tour (`tordre()` dans `relief.rs`).
+- **Un accent grave dans un commentaire de shader** ferme la chaîne JavaScript qui le contient.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

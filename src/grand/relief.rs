@@ -65,6 +65,12 @@ pub fn ecouler(l: usize, h: usize, z: &[f32], terre: &[bool], tour: u64) -> Pent
     Pente { ordre, aval, eau }
 }
 
+/// De combien la grille est tordue en ce point, en kilomètres. Jamais assez pour se replier.
+fn tordre(g: u64, x: f32, y: f32) -> (f32, f32) {
+    let d = |k: u64| 13.0 * bruit(g ^ k, x / 61.0, y / 61.0) + 3.4 * bruit(g ^ (k + 1), x / 17.0, y / 17.0);
+    (d(0x71), d(0x73))
+}
+
 /// Entre deux grilles : la valeur au point (x, y) de la petite, comptés en fractions de case.
 fn entre(l: usize, h: usize, v: &[f32], x: f32, y: f32) -> f32 {
     let (x, y) = (x.clamp(0.0, l as f32 - 1.001), y.clamp(0.0, h as f32 - 1.001));
@@ -156,9 +162,12 @@ impl Relief {
         // Ce que la poussée des plaques fait monter ici, en mètres par tour, et si cela serre.
         let pousse = |x: f32, y: f32| {
             let c = contact(&plaques, g, x, y);
-            let grain = 0.72 + 0.55 * etages(g ^ 0x21, x / 90.0, y / 90.0, 3);
-            let pli = (1.0 - (c.loin / large)).max(0.0);
-            let mont = c.serre.max(0.0) * pli * pli * 95.0 * grain;
+            // Une chaîne n'est pas un mur : des massifs et des cols, des plis qui se suivent, et un versant plus raide que l'autre.
+            let massif = (0.62 + 1.25 * etages(g ^ 0x21, x / 46.0, y / 46.0, 4)).clamp(0.10, 1.7);
+            let onde = c.loin / 21.0 + 1.6 * etages(g ^ 0x23, x / 70.0, y / 70.0, 3);
+            let onde = ((onde - onde.floor()) * 2.0 - 1.0).abs();
+            let pli = (1.0 - c.loin / (large * if c.a < c.b { 0.8 } else { 1.25 })).max(0.0);
+            let mont = c.serre.max(0.0) * pli * pli * 112.0 * massif * (0.45 + 0.95 * onde * onde * (3.0 - 2.0 * onde));
             // De grandes plaines, et des pays de collines.
             let bosse = (0.10 + 1.5 * etages(g ^ 0x22, x / 230.0, y / 230.0, 4)).max(0.0);
             1.1 + mont + 11.0 * bosse * bosse
@@ -167,11 +176,18 @@ impl Relief {
         let (mut pl, mut ph) = (0, 0);
         for (pas, tours) in [(16usize, 110usize), (8, 70), (4, 34), (2, 14), (1, 5)] {
             let (a, b) = (l / pas, h / pas);
-            let terre: Vec<bool> = grille(a, b, |x, y| forme(g, t, (x * pas) as f32, (y * pas) as f32) > niveau);
-            let monte: Vec<f32> = grille(a, b, |x, y| pousse((x * pas) as f32, (y * pas) as f32));
+            // L'eau suit la grille, et cela se voit. On use donc une grille tordue, et l'on ne la redresse qu'au dernier tour.
+            let ou = |x: usize, y: usize| { let (x, y) = ((x * pas) as f32, (y * pas) as f32); if pas == 1 { (x, y) } else { let (u, v) = tordre(g, x, y); (x + u, y + v) } };
+            let terre: Vec<bool> = grille(a, b, |x, y| { let (x, y) = ou(x, y); forme(g, t, x, y) > niveau });
+            let monte: Vec<f32> = grille(a, b, |x, y| { let (x, y) = ou(x, y); pousse(x, y) });
             let mut n: Vec<f32> = if z.is_empty() { grille(a, b, |x, y| 30.0 + 20.0 * bruit(g ^ 0x31, x as f32 / 3.0, y as f32 / 3.0)) } else {
                 let k = pas as f32;
-                grille(a, b, |x, y| { let v = entre(pl, ph, &z, x as f32 / 2.0, y as f32 / 2.0); (v + (4.0 + v * 0.05) * bruit(g ^ (0x40 + pas as u64), x as f32 * k / 2.3 / k, y as f32 * k / 2.3 / k)).max(0.5) })
+                grille(a, b, |x, y| {
+                    let (mut u, mut w) = (x as f32, y as f32);
+                    if pas == 1 { let (p, q) = tordre(g, u, w); let (p, q) = tordre(g, u - p, w - q); u -= p; w -= q; }
+                    let v = entre(pl, ph, &z, u / 2.0, w / 2.0);
+                    (v + (4.0 + v * 0.05) * bruit(g ^ (0x40 + pas as u64), x as f32 * k / 2.3 / k, y as f32 * k / 2.3 / k)).max(0.5)
+                })
             };
             for i in 0..a * b { if !terre[i] { n[i] = 0.0; } }
             user(a, b, pas as f32, &mut n, &terre, &monte, tours);

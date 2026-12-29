@@ -31,6 +31,7 @@ impl Paquet {
     }
     pub fn octets(&mut self, nom: &str, v: Vec<u8>) { self.poser(nom, "u8", v.len(), v.into_iter()); }
     pub fn courts(&mut self, nom: &str, v: Vec<u16>) { self.poser(nom, "u16", v.len(), v.iter().flat_map(|x| x.to_le_bytes())); }
+    pub fn signes(&mut self, nom: &str, v: Vec<i16>) { self.poser(nom, "i16", v.len(), v.iter().flat_map(|x| x.to_le_bytes())); }
     pub fn longs(&mut self, nom: &str, v: Vec<u32>) { self.poser(nom, "u32", v.len(), v.iter().flat_map(|x| x.to_le_bytes())); }
     /// La longueur de la table, la table, puis les colonnes.
     pub fn finir(self) -> Vec<u8> {
@@ -48,8 +49,11 @@ const CANDIDATS: usize = 8;
 /// Combien de couleurs la page connaît.
 pub const TEINTES: usize = 16;
 
+/// De combien de kilomètres une ville déborde sur ses voisins : la page compte pareil (`partage()` dans `terre.js`).
+fn portee(gens: u32) -> f32 { ((gens as f32).sqrt() * 0.028).min(4.2) }
+
 impl Terre {
-    /// Pour chaque case, les villages les plus proches, vivants ou morts : la page prend le premier qui vit.
+    /// Pour chaque case, les villages qui l'ont tenue un jour. À chaque compte, les trois plus proches votent : un village mort depuis longtemps ne prend la place de personne.
     fn voisinages(&self) -> Vec<u16> {
         let c = &self.carte;
         let mut ici: Vec<Vec<u16>> = vec![vec![]; c.cases.len()];
@@ -57,9 +61,27 @@ impl Terre {
         let v: Vec<[u16; CANDIDATS]> = grille(c.l, c.h, |x, y| {
             let i = y * c.l + x;
             let mut r = [NULLE_PART; CANDIDATS];
-            if !c.cases[i].terre() { return r; }
-            let mut v: Vec<(i32, u16)> = self.alentour(i, 6).flat_map(|j| ici[j].iter().map(move |&k| (j, k))).map(|(j, k)| { let (a, b) = c.ou(j); let (dx, dy) = (a - x as i32, b - y as i32); (dx * dx + dy * dy, k) }).collect();
-            v.sort_unstable();
+            // Une case de mer peut porter un bout de plage.
+            if !c.cases[i].terre() && !self.alentour(i, 1).any(|j| c.cases[j].terre()) { return r; }
+            // Une case a un milieu et quatre coins : chacun peut être plus près d'un autre village.
+            let pres: Vec<([f32; 5], u16)> = self.alentour(i, 6).flat_map(|j| ici[j].iter().map(move |&k| (j, k))).map(|(j, k)| {
+                let (a, b) = c.ou(j);
+                let (dx, dy) = ((a - x as i32) as f32, (b - y as i32) as f32);
+                ([(0.0, 0.0), (0.5, 0.5), (-0.5, 0.5), (0.5, -0.5), (-0.5, -0.5)].map(|(u, v)| ((dx + u) * (dx + u) + (dy + v) * (dy + v)).sqrt() * PAS as f32), k)
+            }).collect();
+            let mut voix = vec![0u32; pres.len()];
+            for t in &self.annales.cliches {
+                let mut tete = [[(f32::MAX, usize::MAX); 3]; 5];
+                for (j, (d, l)) in pres.iter().enumerate() {
+                    let g = t.gens.get(*l as usize).copied().unwrap_or(0);
+                    if g == 0 { continue; }
+                    let p = portee(g);
+                    for (d, tete) in d.iter().zip(&mut tete) { let mut lui = (d - p, j); for x in tete.iter_mut() { if lui.0 < x.0 { std::mem::swap(x, &mut lui); } } }
+                }
+                for tete in tete { for ((_, j), n) in tete.into_iter().zip([6, 2, 1]) { if j != usize::MAX { voix[j] += n; } } }
+            }
+            let mut v: Vec<(u32, u16)> = voix.into_iter().zip(&pres).filter(|x| x.0 > 0).map(|(n, x)| (n, x.1)).collect();
+            v.sort_unstable_by_key(|&(n, k)| (std::cmp::Reverse(n), k));
             for (a, b) in r.iter_mut().zip(v) { *a = b.1; }
             r
         });
