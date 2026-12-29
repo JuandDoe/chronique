@@ -8,6 +8,7 @@ use super::evts::Eid;
 use super::fiches::Fiche;
 use super::image::serrer;
 use super::loupe::Loupe;
+use super::traces::Traces;
 use super::vue::{js, liste};
 use crate::serveur::{montrer, Adresse, Envoi};
 use std::sync::{Arc, OnceLock};
@@ -15,13 +16,17 @@ use std::sync::{Arc, OnceLock};
 const PAGE: &str = include_str!("web/page.html");
 const STYLE: &str = include_str!("web/style.css");
 /// Les morceaux de la page, dans l'ordre où ils se lisent.
-const SCRIPTS: [&str; 6] = [include_str!("web/monde.js"), include_str!("web/terre.js"), include_str!("web/carte.js"), include_str!("web/frise.js"), include_str!("web/fiches.js"), include_str!("web/page.js")];
+const SCRIPTS: [&str; 8] = [
+    include_str!("web/monde.js"), include_str!("web/terre.js"), include_str!("web/rue.js"), include_str!("web/carte.js"),
+    include_str!("web/frise.js"), include_str!("web/fiches.js"), include_str!("web/gens.js"), include_str!("web/page.js"),
+];
 
 pub struct Explorateur {
     pub w: Loupe,
     vue: OnceLock<Vec<u8>>,
     fond: OnceLock<Vec<u8>>,
     index: OnceLock<Index>,
+    traces: OnceLock<Traces>,
 }
 
 /// Ouvre un port sur cette machine et rend son numéro.
@@ -37,9 +42,10 @@ fn donnees(v: &[u8]) -> Option<Envoi> { Some(("application/octet-stream", v.to_v
 fn json(s: String) -> Option<Envoi> { Some(("application/json; charset=utf-8", s.into_bytes())) }
 
 impl Explorateur {
-    pub fn new(w: Loupe) -> Explorateur { Explorateur { w, vue: OnceLock::new(), fond: OnceLock::new(), index: OnceLock::new() } }
+    pub fn new(w: Loupe) -> Explorateur { Explorateur { w, vue: OnceLock::new(), fond: OnceLock::new(), index: OnceLock::new(), traces: OnceLock::new() } }
     fn vue(&self) -> &[u8] { self.vue.get_or_init(|| serrer(&self.w.vue())) }
-    fn fond(&self) -> &[u8] { self.fond.get_or_init(|| serrer(&self.w.fond())) }
+    fn fond(&self) -> &[u8] { self.fond.get_or_init(|| serrer(&self.w.fond(self.traces()))) }
+    fn traces(&self) -> &Traces { self.traces.get_or_init(|| Traces::faire(&self.w)) }
     fn index(&self) -> &Index { self.index.get_or_init(|| Index::faire(&self.w)) }
 
     /// La page entière, d'un seul morceau.
@@ -60,6 +66,8 @@ impl Explorateur {
             "premiers" => fiche(self.w.d_ou_l_on_vient(n(0)?)),
             "cherche" => json(self.index().chercher(a.option("q")?)),
             "registre" => json(self.registre(a.option("q")?)),
+            "plan" => { let l = n(0)? as usize; self.w.lieux.get(l)?; donnees(&serrer(&self.w.plan_en_colonnes(self.traces(), l))) }
+            "foyers" => { let l = n(0)? as usize; self.w.lieux.get(l)?; json(self.w.foyers_en_json(l, n(1)? as Date)) }
             "nouvelle" => json(self.nouvelle(n(0)?)?),
             _ => None,
         }

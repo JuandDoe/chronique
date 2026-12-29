@@ -22,7 +22,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] ce que la page reçoit pour dessiner mille ans (`vue.rs`), et de quoi lui répondre (`serveur::montrer`)
   - [x] vingt genres d'événements s'effacent pour voir le monde sans eux (`Terre::sans`, `interdits`)
   - [x] la page : carte jusqu'au mètre (relief, saisons, pays, champs, routes, armées, Verre), frise, fiches, recherche dans le registre entier (`explorer.rs`, `fond.rs`, `rendre.rs`, `chercher.rs`, `web/`)
-  - [ ] le film, la bataille rejouée, la rue, la carte qu'on croit, « Et si »
+  - [x] la rue : le plan de chaque ville, une famille derrière chaque porte, et des gens qui marchent (`traces.rs`, `rue.rs`, `foyers.rs`, `web/rue.js`, `web/gens.js`)
+  - [ ] la nouvelle qui marche, « Et si », la bataille rejouée, l'armée en colonne, la carte qu'on croit, le film
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -62,7 +63,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [ ] 83 bataille rejouée · [ ] 84 carte vivante · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [ ] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -116,6 +117,12 @@ Deux inconnus du continent sont cousins à treize ou vingt-trois générations (
 
 Pour retoucher sans recompiler : un petit relais (Node) qui lit `web/` sur le disque et passe le reste au serveur Rust. Pour voir : Chromium sans fenêtre, piloté par son port de débogage.
 
+## La rue
+
+Un seul plan par lieu vaut à toutes les dates : la maison `k` est debout quand il y a plus de `k` foyers (`ceil(gens / 4,6)`, la même formule des deux côtés). Au-delà, il n'en reste que les murs : une ville qui a perdu la moitié de ses gens a la moitié de ses maisons en ruine, à leur place. Les grandes rues sont les routes du monde ; `Chantier` ouvre des ruelles de part et d'autre et pose les maisons sans jamais en mettre une dans l'autre (un essai le vérifie). Un plan prend de 2 à 7 ms.
+
+Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans le registre : là où naît ton dernier enfant, c'est chez toi. Sur douze villes, vingt ans après, plus de neuf habitants sur dix sont à leur place. `foyers()` les range par famille et leur donne une porte. Une croix rouge : la peste ; une croix blanche : une mort violente, dans l'année. Chaque point qui marche dans la rue est quelqu'un : on clique, et l'on a sa page.
+
 ## Pièges rencontrés
 
 - **Une reine suivait son mari.** Marier ou déplacer quelqu'un emmène son conjoint : si ce conjoint règne, sa terre n'a plus personne. `deplacer()` ne prend jamais celle qui règne.
@@ -140,4 +147,6 @@ Pour retoucher sans recompiler : un petit relais (Node) qui lit `web/` sur le di
 - **Un point tordu par le bruit cherchait ses voisins dans la case d'à côté** : la frontière était coupée au carré. On prend la case du point tordu, et une case vote par son milieu et ses quatre coins.
 - **L'érosion suit la grille**, et les montagnes avaient des vallées en arête de poisson. La grille est tordue, puis redressée au dernier tour (`tordre()` dans `relief.rs`).
 - **Un accent grave dans un commentaire de shader** ferme la chaîne JavaScript qui le contient.
+- **Les rangées de maisons fermaient les ruelles** : la ville ne poussait que d'un côté. On garde des `bouches` libres dans chaque rangée.
+- **Le même dé servait deux fois** (le moment de la journée et la place dans la foule) : le marché dessinait un anneau. Un tirage, un usage.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

@@ -29,13 +29,9 @@ vec3 grain(vec2 f, int o, int g) {
   return vec3(va + w.x * (vb - va) + w.y * (vc - va) + w.x * w.y * k, (a + w.x * (b - a) + w.y * (c - a) + w.x * w.y * (a - b - c + d) + dw * (w.yx * k + vec2(vb, vc) - va)) * exp2(float(o))) * 1.45;
 }
 `;
-const FOND_V = `#version 300 es
-void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
-const FOND_F = COMMUN + `
-uniform sampler2D uZ, uSol, uLac, uLieux, uPays; uniform usampler2D uCand, uVerre;
-uniform vec2 uTaille; uniform float uDate, uHiver, uPays_, uVieux; uniform int uLod; uniform float uChoisi;
-out vec4 sortie;
-` + SOL + `
+// La hauteur du sol et les rives : le fond s'en sert pour chaque point, et une maison pour savoir si elle a les pieds dans l'eau.
+const TERRAIN = `
+uniform sampler2D uZ, uLac; uniform int uLod;
 // L'altitude mesurée, et sa pente en mètres par kilomètre : une surface lisse entre les points.
 vec3 mesure(vec2 f) {
   float s = float(1 << uLod); ivec2 i; vec2 u;
@@ -63,6 +59,14 @@ float rive(vec2 p) {
   k = vec4(k.xy + .0, k.zw) / vec4(t, t);
   return (texture(uLac, k.xy).r * g.x + texture(uLac, k.zy).r * h.x) * g.y + (texture(uLac, k.xw).r * g.x + texture(uLac, k.zw).r * h.x) * h.y;
 }
+`;
+const FOND_V = `#version 300 es
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+const FOND_F = COMMUN + `
+uniform sampler2D uSol, uLieux, uPays; uniform usampler2D uCand, uVerre;
+uniform vec2 uTaille; uniform float uDate, uHiver, uPays_, uVieux; uniform float uChoisi;
+out vec4 sortie;
+` + SOL + TERRAIN + `
 vec3 aquarelle(float t) { int k = int(t); return texelFetch(uPays, ivec2(k & 1023, k >> 10), 0).rgb; }
 // À qui est ce point : la tête du pays, à combien de kilomètres est le village, combien ils y sont, et à combien est la frontière. Et de combien de kilomètres on est entré dans les champs de quelqu'un.
 vec4 partage(vec2 f, out float laboure) {
@@ -133,7 +137,7 @@ void main() {
     col = mix(col, vec3(.50, .46, .41), clamp(roche, 0., .92)); foret *= 1. - clamp(roche * 1.3, 0., 1.);
     // Les champs : ce qu'on a défriché autour de chaque village, d'autant plus loin qu'ils sont nombreux.
     float laboure; vec4 q = partage(f, laboure);
-    float champ = 0.;
+    float champ = 0., haie = 9.;
     if (q.x >= 0. && uPx < 1.2) {
       champ = smoothstep(-.5, .6, laboure + grain(f, 0, 58).x * .7) * (1. - clamp(roche * 2., 0., 1.));
       vec3 ble = vec3(.70, .63, .35);
@@ -146,18 +150,22 @@ void main() {
         ble = k < .34 ? vec3(.74, .65, .34) : k < .58 ? vec3(.55, .60, .30) : k < .8 ? vec3(.52, .43, .30) : vec3(.46, .56, .30);
         ble *= .93 + .14 * alea(qui, 57);
         float sillon = dot(f, sens) * 260.; if (uPx < .0016) ble *= 1. - .10 * smoothstep(.0016, .0006, uPx) * (.5 + .5 * sin(sillon * 6.28));
-        float haie = (sqrt(d2) - sqrt(d1)) * .25; ble = mix(vec3(.27, .34, .18), ble, smoothstep(.004, .012 + uPx, haie));
+        // Un lopin se partage en lanières : la part de chacun, d'un bout à l'autre du champ.
+        if (uPx < .02) { float w = dot(f, vec2(-sens.y, sens.x)) * 58., n = floor(w), x = fract(w); float h = alea(ivec2(int(n) + qui.x * 57, qui.y), 59); vec3 autre = h < .3 ? vec3(.74, .65, .34) : h < .55 ? vec3(.55, .60, .30) : h < .72 ? vec3(.52, .43, .30) : ble; ble = mix(ble, mix(ble, autre, .62) * (.94 + .12 * fract(h * 7.)), smoothstep(.02, .008, uPx)); ble *= 1. - .16 * smoothstep(.06 + uPx * 58., .0, min(x, 1. - x)) * smoothstep(.008, .003, uPx); }
+        haie = (sqrt(d2) - sqrt(d1)) * .25; ble = mix(vec3(.27, .34, .18), ble, smoothstep(.0025, .006 + uPx, haie));
       }
       col = mix(col, ble, champ * mix(.30, .92, smoothstep(.8, .07, uPx))); foret *= 1. - champ;
     }
+    // Un arbre de loin en loin dans les prés, et davantage dans les haies.
+    float seuls = uPx < .012 ? (champ > .5 ? smoothstep(.012, .004, haie) * .55 : .05) * smoothstep(-2., 4., chaud) * smoothstep(180., 420., mm) : 0.;
     // Les arbres, d'abord une laine, puis chacun le sien.
-    if (foret > .02) {
+    if (foret > .02 || seuls > .01) {
       float laine = 0.; float a = .5;
       for (int o = 0; o < 7; o++) { float fin = exp2(float(o)) * uPx; if (fin > .6) break; if (o > 1 || uPx > .2) laine += grain(f, o, 61).x * a * smoothstep(.6, .25, fin); }
       col *= 1. + foret * clamp(laine, -1., 1.) * .26;
       if (uPx < .012) {
         ivec2 i; vec2 u; maille(f, 6, i, u); float t = 0., om = 0.;
-        for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) { ivec2 j = i + ivec2(a, b); float r = .30 + .32 * alea(j, 62); vec2 v = vec2(float(a), float(b)) + .1 + .8 * vec2(alea(j, 63), alea(j, 64)) - u; if (alea(j, 65) < foret * .92) { float d = length(v) / r; t = max(t, smoothstep(1., .75, d) * (1. + dot(v, vec2(.7, .7)) / r * .35) * (.8 + .4 * alea(j, 66))); om = max(om, smoothstep(1.15, .6, length(v - vec2(.16, .16)) / r)); } }
+        for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) { ivec2 j = i + ivec2(a, b); float r = .30 + .32 * alea(j, 62); vec2 v = vec2(float(a), float(b)) + .1 + .8 * vec2(alea(j, 63), alea(j, 64)) - u; if (alea(j, 65) < max(foret * .92, seuls)) { float d = length(v) / r; t = max(t, smoothstep(1., .75, d) * (1. + dot(v, vec2(.7, .7)) / r * .35) * (.8 + .4 * alea(j, 66))); om = max(om, smoothstep(1.15, .6, length(v - vec2(.16, .16)) / r)); } }
         float pres = smoothstep(.012, .005, uPx);
         col = mix(col, col * (1. - .45 * om), pres); col = mix(col, vec3(.24, .35, .17) * t, pres * min(t, 1.) * .95);
       }
@@ -261,7 +269,7 @@ class Peintre {
     const g = this.g = toile.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
     if (!g) throw new Error("Ce navigateur n'a pas WebGL 2.");
     this.toile = toile;
-    this.p = { fond: this.programme(FOND_V, FOND_F), eau: this.programme(EAU_V, EAU_F), route: this.programme(ROUTE_V, EAU_F), point: this.programme(POINT_V, POINT_F), tache: this.programme(TACHE_V, TACHE_F) };
+    this.p = { fond: this.programme(FOND_V, FOND_F), eau: this.programme(EAU_V, EAU_F), route: this.programme(ROUTE_V, EAU_F), point: this.programme(POINT_V, POINT_F), tache: this.programme(TACHE_V, TACHE_F), rue: this.programme(RUE_V, RUE_F), maison: this.programme(MAISON_V, MAISON_F) };
     this.vide = g.createVertexArray();
     g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
     this.terre(); this.fleuves(); this.routes(); this.villages();
@@ -316,7 +324,7 @@ class Peintre {
     for (let f = 0; f < M.teinte.length; f++) c.set(k[M.teinte[f] % 16], f * 4);
     this.tPays = this.texture(1024, rp, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, c);
   }
-  /// Des lignes brisées, au kilomètre, deviennent des rubans : on tremble un peu, on adoucit les coins, et chaque point porte sa largeur et ses bouts.
+  /// Des lignes brisées deviennent des rubans : on adoucit les coins comme `adoucir()` dans `traces.rs`, et chaque point porte sa largeur ou ses bouts.
   rubans(lignes, tours) {
     const P = [], N = [], D = [];
     for (let v of lignes) {
@@ -333,18 +341,14 @@ class Peintre {
   }
   /// Un cours d'eau s'élargit en descendant.
   fleuves() {
-    const lignes = [], d = des(7); let k = 0;
-    for (const n of F.f_n) { const v = []; for (let i = 0; i < n; i++, k++) { const t = i === 0 || i === n - 1 ? 0 : .55; v.push([F.f_x[k] + .5 + (d() - .5) * t, F.f_y[k] + .5 + (d() - .5) * t, F.f_debit[k + (i === 0 ? 1 : 0)]]); } lignes.push(v); }
+    const lignes = []; let k = 0;
+    for (const n of F.f_n) { const v = []; for (let i = 0; i < n; i++, k++) v.push([F.f_x[k] / 16, F.f_y[k] / 16, F.f_debit[k]]); lignes.push(v); }
     [this.eau, this.nEau] = this.rubans(lignes, 2);
   }
   /// Les routes, telles que `frayer()` les a trouvées. `Chemins` les garde : les armées y marchent.
   routes() {
-    const d = des(11); let k = 0; Chemins.lignes = [];
-    for (let r = 0; r < F.r_n.length; r++) {
-      const n = F.r_n[r], v = [], a = F.r_a[r], b = F.r_b[r];
-      for (let i = 0; i < n; i++, k++) { const t = i === 0 || i === n - 1 ? 0 : .7; v.push([F.r_x[k] + (t ? .5 : 0) + (d() - .5) * t, F.r_y[k] + (t ? .5 : 0) + (d() - .5) * t, a, b]); }
-      Chemins.lignes.push(v);
-    }
+    let k = 0; Chemins.lignes = [];
+    for (let r = 0; r < F.r_n.length; r++) { const v = []; for (let i = 0; i < F.r_n[r]; i++, k++) v.push([F.r_x[k] / 16, F.r_y[k] / 16, F.r_a[r], F.r_b[r]]); Chemins.lignes.push(v); }
     [this.route, this.nRoute] = this.rubans(Chemins.lignes, 1);
   }
   villages() {
@@ -384,6 +388,7 @@ class Peintre {
     g.bindVertexArray(this.eau); g.drawArrays(g.TRIANGLE_STRIP, 0, this.nEau);
     if (px < .5) { u = prendre(this.p.route); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.tLieux); g.uniform1i(u.uLieux, 0); g.uniform3f(u.uTeinte, ...(r.vieux > .5 ? [.36, .25, .16] : [.86, .76, .58])); g.bindVertexArray(this.route); g.drawArrays(g.TRIANGLE_STRIP, 0, this.nRoute); }
     this.tacher(r.taches, prendre);
+    Villes.peindre(this, vue, r, px);
     if (r.points > 0) { u = prendre(this.p.point); g.uniform1f(u.uRatio, vue.ratio); g.uniform1f(u.uFondu, r.points); g.bindVertexArray(this.points); g.drawArrays(g.POINTS, 0, M.lx.length); }
     g.bindVertexArray(null);
   }

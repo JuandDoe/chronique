@@ -54,7 +54,7 @@ async function demander(chemin) { const r = await fetch(chemin); return r.ok ? r
 function montrerFiche(f, j, bouger) {
   if (Pages.ici && Pages.ici.j !== j) Pages.pile.push(Pages.ici);
   Pages.ici = { f, j }; $("#retour").hidden = !Pages.pile.length;
-  rendre(f, j); panneau.hidden = false; document.body.classList.add("lit");
+  rendre(f, j); panneau.hidden = false; document.body.classList.add("lit"); Frise.l = 0;
   choisi = j[0] === "f" ? +j.slice(1) : -1; sale = true;
   if (bouger && f.lieu !== null && f.lieu < M.lx.length) {
     if (f.date !== null) { Temps.arreter(); Temps.aller(f.date); }
@@ -69,7 +69,7 @@ async function lire(j, bouger = false) {
   article.classList.remove("vient");
   if (f) montrerFiche(f, j, bouger);
 }
-function fermer() { panneau.hidden = true; document.body.classList.remove("lit"); Pages.pile = []; Pages.ici = null; choisi = -1; sale = true; retenir(); }
+function fermer() { panneau.hidden = true; document.body.classList.remove("lit"); Frise.l = 0; Pages.pile = []; Pages.ici = null; choisi = -1; sale = true; retenir(); }
 
 Gestes.cousins = async (n, j) => { const f = await demander(`/cousins/${j.slice(1)}/${n}`); if (f) montrerFiche(f, `cousins-${j.slice(1)}-${n}`); };
 Gestes.premiers = async n => { const f = await demander("/premiers/" + n); if (f) montrerFiche(f, "premiers-" + n); };

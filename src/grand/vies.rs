@@ -74,6 +74,7 @@ impl Loupe {
             (if v.a_ete_veuf() && v.conjoint == 0 { "Veuf" } else if femme { "Mari" } else { "Femme" }, if v.conjoint != 0 { parent(v.conjoint) } else { String::new() }),
             ("Né à", t.jl(v.lieu_ne)), (if v.vit() { "Vit à" } else { "Mort à" }, if ou != v.lieu_ne { t.jl(ou) } else { String::new() }),
         ].into_iter().map(|(k, x)| (match k { "Né à" if femme => "Née à", "Mort à" if femme => "Morte à", "Veuf" if femme => "Veuve", k => k }, x)).collect());
+        if age > 0 { f.blocs.push(Bloc::Geste("maison", p, "Aller chez ".to_string() + if femme { "elle" } else { "lui" })); }
         f.fil("Sa vie", self.fil_de_vie(p, &v, &fratrie, &miens));
         // Après.
         let mut apres: Vec<(Date, String, i32)> = self.traces(p).filter(|&e| !v.vit() && t.evts[e as usize].date > v.mort as Date).map(|e| self.ligne(e)).collect();

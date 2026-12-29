@@ -11,7 +11,7 @@ const Temps = {
   regler(k) { const i = borner(VITESSES.indexOf(this.vitesse) + k, 0, VITESSES.length - 1); this.vitesse = VITESSES[i]; this.dire(); },
   dire() { const v = this.vitesse; $("#vitesse").textContent = v < 1 ? "un mois en deux secondes" : v < 12 ? `${v} mois par seconde` : v === 12 ? "un an par seconde" : `${v / 12} ans par seconde`; duree = Math.max(3, v * 1.1); },
 };
-let hiver = .2, sieges = new Set(), avantImage = 0, memoire = 0;
+let loinDuSol = false, hiver = .2, sieges = new Set(), avantImage = 0, memoire = 0;
 
 /// L'adresse garde l'année, l'endroit et la page : on peut recharger, ou l'envoyer à soi-même.
 function retenir() { clearTimeout(memoire); memoire = setTimeout(() => { const o = [`d=${an(Temps.date)}.${Math.floor(Temps.date % 12)}`, `x=${V.x.toFixed(1)}`, `y=${V.y.toFixed(1)}`, `e=${V.e.toPrecision(4)}`]; if (Pages.ici && /^[a-z]\d+$/.test(Pages.ici.j)) o.push("j=" + Pages.ici.j); history.replaceState(null, "", "#" + o.join("&")); }, 250); }
@@ -22,10 +22,16 @@ function mettreAJour(net) {
     sieges = new Set(); for (let i = apres(M.e_date, d - 4), h = apres(M.e_date, d); i < h; i++) { const g = M.genres[M.e_genre[i]]; if (g === "Siege" || g === "Assaut") sieges.add(M.e_lieu[i]); }
     peintre.mettre(E, sieges);
     const s = $("#date strong"), t = String(an(d)); if (s.textContent !== t) s.textContent = t;
-    $("#date span").textContent = (Temps.vitesse <= 12 || !Temps.joue ? MOIS[Math.floor(d % 12)] + ", " : "") + milliers(E.population(d)) + " vivants";
+    direOu(d);
     $("#frise").setAttribute("aria-valuenow", an(d));
   }
   placerLesPays(net); releverLesEclats(d, Temps.joue ? duree : 12);
+}
+/// Sous l'année : combien vivent dans le monde, ou dans la ville au-dessus de laquelle on est.
+function direOu(d) {
+  const mois = Temps.vitesse <= 12 || !Temps.joue ? MOIS[Math.floor(d % 12)] + ", " : ""; let s = milliers(E.population(d)) + " vivants";
+  if (V.e > 420) { const v = sous(V.l / 2, V.h / 2); if (v && v.loin < 2.2) s = `${M.noms_lieux[v.lieu]}, ${milliers(E.gens[v.lieu])} personnes`; }
+  const o = $("#date span"); if (o.textContent !== mois + s) o.textContent = mois + s;
 }
 function image(t) {
   requestAnimationFrame(image);
@@ -41,7 +47,7 @@ function image(t) {
   if ([...etiquettes.values()].some(e => e.voir < .98)) sale = true;
 }
 function dessinerTout(net) {
-  mettreAJour(net);
+  mettreAJour(net); if (V.e > 380) direOu(Temps.date); else if (loinDuSol !== true) direOu(Temps.date); loinDuSol = V.e <= 380;
   peintre.peindre(V, { date: Temps.date, hiver, pays: Calques.pays ? borner(1.15 - (V.e - 16) / 60, .0, 1) : 0, choisi, taches: taches(Temps.date), points: borner(1 - (V.e - 34) / 30, 0, 1) });
   dessiner(Temps.date);
   Frise.dessiner(Temps.date);
@@ -66,7 +72,7 @@ async function commencer() {
     [M, F] = await Promise.all([prendre("/monde"), prendre("/fond")]);
     E = new Epoque(); rangerLesMarches(); rangerLesVoisins(); tailler(); peintre = new Peintre(terre);
     Frise.preparer(); preparerLesFiches(); preparerLesCommandes(); ecouter(); Temps.dire();
-    toutVoir(0); Temps.date = M.fin - 1;
+    toutVoir(0); Temps.date = Math.max(M.debut, M.fin - 6);
     const o = Object.fromEntries(location.hash.slice(1).split("&").map(x => x.split("=")));
     if (o.d) { const [a, m] = o.d.split("."); Temps.aller(DEBUT + (+a - 1) * 12 + (+m || 0)); }
     if (o.x) voler(+o.x, +o.y, +o.e);

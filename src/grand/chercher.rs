@@ -31,7 +31,10 @@ impl Index {
         // Un pays se trouve sous tous les noms qu'il a portés.
         for (f, etats) in t.annales.par_terre.iter().enumerate() {
             let mut dits: Vec<u32> = vec![];
-            for &i in etats { let e = &t.annales.pays[i as usize]; if e.tete as usize != f || dits.contains(&e.nom) { continue; } dits.push(e.nom); poser('f', f as u32, t.annales.noms[e.nom as usize].clone(), format!("en {}", an(e.date)), 400 + e.gens / 2); }
+            for &i in etats { let e = &t.annales.pays[i as usize]; if e.tete as usize != f || dits.contains(&e.nom) { continue; } dits.push(e.nom);
+                // Trois pays ont pu porter ce nom : les années disent duquel il s'agit.
+                let fin = etats.iter().map(|&j| &t.annales.pays[j as usize]).filter(|x| x.nom == e.nom && x.tete as usize == f).map(|x| an(x.date)).max().unwrap_or(0);
+                poser('f', f as u32, t.annales.noms[e.nom as usize].clone(), if fin > an(e.date) { format!("{} – {fin}", an(e.date)) } else { format!("en {}", an(e.date)) }, 400 + e.gens / 2); }
         }
         for q in t.figures.values() { let n = w.traces(q.id).count() as u32; if n == 0 && q.fief == PERSONNE { continue; } poser('p', q.id, t.nom(q.id), if q.fief != PERSONNE { format!("{}, {}", q.titre.dire(q.femme), t.nom_alors(q.fief, q.mort.unwrap_or(t.date))) } else { format!("en {}", an(q.mort.unwrap_or(q.ne + 360))) }, 200 * q.titre as u32 + n * 40); }
         for (g, x) in t.guerres.iter().enumerate() { let morts = x.morts[0] + x.morts[1] + x.civils; if morts > 200 { poser('g', g as u32, w.nom_de_guerre(x), format!("en {}", an(x.debut)), morts); } }
