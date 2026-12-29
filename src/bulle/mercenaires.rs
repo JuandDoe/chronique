@@ -1,4 +1,6 @@
 //! Louer sa bande à une maison en guerre : l'écharpe, la solde, le butin, et ceux qui viennent dire que l'autre camp paie mieux.
+//!
+//! Repères : Les compagnies à la solde d'une maison en guerre (`Contrat`, `employeur()`), nous compris : butin, surenchères, villages mis à sac. Aussi : `src/sim/mercenaires.rs`.
 
 use super::*;
 

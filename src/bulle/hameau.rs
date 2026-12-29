@@ -1,4 +1,6 @@
 //! Fonder un hameau au bord d'une route, bâtir là où l'on se tient, y faire venir du monde.
+//!
+//! Repères : Fonder et bâtir un hameau, avec ou sans joueur ; ses habitants, ses récoltes, ses ennuis. Il coupe une route en deux (`etape()`) sans figurer parmi les `voisins` des villages. Aussi : `src/sim/hameau.rs`.
 
 use super::*;
 use crate::sim::{hameau::{CAISSE, FONDER, MEFIANCE}, pays::Travaux};

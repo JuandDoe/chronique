@@ -1,5 +1,7 @@
 //! Chercher qui a tué quelqu'un : l'herbe où il était, ce que disent les voisins, ce qu'ils ne disent pas. Rien ne nous dira si nous avons raison.
 //! Ce que savent les témoins, et les enquêtes des habitants, sont dans `sim/enquetes.rs`.
+//!
+//! Repères : Qui a tué (`Enquete`, `Indice`, `Dit`) : témoins qui voient, confondent, couvrent ou mentent ; la trace sur place, le carnet (`I`). Le jeu ne dit jamais si le nom était le bon. Aussi : `src/sim/enquetes.rs`, `jeu/src/enquete.rs`.
 
 use super::*;
 

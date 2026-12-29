@@ -2,6 +2,9 @@
 //!
 //! Rien n'est inventé pour l'occuper : une demande, une brouille, un vol, une guerre que la chronique connaît déjà.
 //! Seulement, au lieu d'attendre qu'il pose la question, quelqu'un vient à lui. Une fois par jour, pas plus.
+//!
+//! Repères : Ce qu'un village fait d'un inconnu : quelqu'un vient à lui une fois par jour (`Solliciteur`, `qui_a_a_dire()`) avec un paquet, une brouille, un soupçon, un enrôlement ; la journée de travail qui nourrit et
+//! loge (`Journee`) ; où l'on arrive (`lieu_d_arrivee()`). Aussi : `src/sim/voisinage.rs`.
 
 use super::*;
 

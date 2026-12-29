@@ -4,8 +4,11 @@
 //! Un métier qui disparaît, un nom qui prend toute la place, des phrases qu'on a déjà lues : cela ne se voit pas en un siècle, et aucun essai ne le dirait.
 //!
 //! `-- verifier` échoue si une mesure sort de ce qu'elle doit `tenir`. `viser` dit où l'on voudrait l'amener : tant qu'on n'y est pas, la ligne est marquée.
-//! Mêmes graines, mêmes chiffres. La vérification automatique de GitHub le lance à chaque envoi.
+//! Mêmes graines, mêmes chiffres. `-- neuves` prend celles de cette version, qu'on n'a jamais vues : un écart y avertit, sans rien refuser.
+//! `./verifier` lance les deux.
 
+#[path = "commun/graines.rs"]
+mod graines;
 use chronique::{bulle::{plan::*, *}, modele::*, sim, textes::dementi};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
@@ -211,18 +214,19 @@ fn rue(w: &Monde) -> [f64; 4] {
 fn main() {
     let a: Vec<usize> = std::env::args().skip(1).filter_map(|x| x.parse().ok()).collect();
     let (n, annees) = (a.first().copied().unwrap_or(8), a.get(1).copied().unwrap_or(1000).max(200) as i32);
+    let premiere = graines::premiere(10);
     let (suivant, vus) = (AtomicUsize::new(0), Mutex::new(vec![]));
     let fils = std::thread::available_parallelism().map_or(4, |n| n.get()).min(n);
     std::thread::scope(|s| for _ in 0..fils { s.spawn(|| loop {
         let k = suivant.fetch_add(1, Ordering::Relaxed);
         if k >= n { break; }
-        let r = relever(10 + k as u64, annees);
+        let r = relever(premiere + k as u64, annees);
         vus.lock().unwrap().push((k, r));
     }); });
     let mut vus = vus.into_inner().unwrap();
     vus.sort_by_key(|x| x.0);
     let r: Vec<Releve> = vus.into_iter().map(|x| x.1).collect();
-    println!("{n} mondes de {annees} ans, à partir de la graine 10\n\n== Les métiers, en % des adultes, de siècle en siècle (moyenne des mondes)");
+    println!("{n} mondes de {annees} ans, à partir de la graine {premiere}\n\n== Les métiers, en % des adultes, de siècle en siècle (moyenne des mondes)");
     let pas = (100 / PAS) as usize;
     for (k, (_, nom)) in METIERS.iter().enumerate() {
         println!("  {nom:<11}{}", (pas - 1..r[0].metiers.len()).step_by(pas).map(|t| format!("{:>5.0}", moyenne(&r.iter().map(|x| x.metiers[t][k]).collect::<Vec<_>>()))).collect::<String>());

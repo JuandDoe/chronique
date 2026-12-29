@@ -1,4 +1,6 @@
 //! La foire vue de près : des étals sur la place, des gens de partout, une fosse de sciure, une piste, des doigts agiles. Ce qui s'y passe sans le joueur est dans `sim/foires.rs`.
+//!
+//! Repères : La foire de l'année (`Foire`, `foire_ici()`) : lutte, course, bourses coupées, cadeaux, ennemis qui se croisent ; les gens venus d'ailleurs pour la journée (`Cohue`). Aussi : `src/sim/foires.rs`, `jeu/src/foire.rs`.
 
 use super::*;
 use crate::sim::PRIX;

@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 12847834017376640617), (10, 500, 12782138303765434262), (7, 2000, 1485598806177646861)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 17266688135944280741), (10, 500, 12782138303765434262), (7, 2000, 5157950158888649930)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }

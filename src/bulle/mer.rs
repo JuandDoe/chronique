@@ -1,4 +1,6 @@
 //! Des voiles devant le quai : se battre, payer, se cacher, ou monter à bord. L'équipage et ses captifs vivent dans `sim/mer.rs`.
+//!
+//! Repères : Les gens de la mer (`Voile`, `Prise`, `Motif::Voiles`) : raids, tributs, captifs, rameurs. Au large, ils sont rangés à l'embouchure, et `en_mer()` les cache. Aussi : `src/sim/mer.rs`, `jeu/src/mer.rs`.
 
 use super::*;
 

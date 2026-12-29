@@ -1,4 +1,6 @@
 //! Se battre à deux, devant témoins : le gant, le premier sang ou la mort, et la lice du Haut-Siège. Ce que la chronique en retient est dans `sim/duels.rs`.
+//!
+//! Repères : Le gant, le premier sang, la mort dans les règles ; les tournois (`Tournoi`), la triche, les paris. Aussi : `src/sim/duels.rs`.
 
 use super::*;
 

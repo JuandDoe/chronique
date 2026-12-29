@@ -1,4 +1,6 @@
 //! Un pays qui change : les bois reculent, les ronces reviennent, un hameau devient un bourg, un village s'entoure de pierre. Rien n'est décidé d'avance : chaque trait nouveau a une raison, et ce qui a été gagné peut se perdre.
+//!
+//! Repères : Ce qui change pour de bon (`Visage`, `Travaux`) : champs défrichés, ronces, bourgs, murs (`emmure()`), ponts, bois restants (`bois()`). `Plan::agrandir()` ajoute à la fin, dans l'ordre des années : rien de ce qui était là ne bouge.
 
 use super::*;
 

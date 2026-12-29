@@ -1,6 +1,8 @@
 //! La main : ce qui décide d'un coup, en plus du hasard. Le souffle qui manque, l'endroit qu'on vise, le côté d'où l'on
 //! vient, la garde levée à temps, le coup qu'on appuie, l'homme qu'on pousse à l'eau et celui qu'on porte hors de là.
 //! Les habitants se battent avec les mêmes règles ; le joueur n'a en plus que ses yeux.
+//!
+//! Repères : Ce qui décide d'un coup en plus du hasard (`Main`) : souffle, côté, parade, coup appuyé, membre visé (`ou_frapper()`, commun avec la chronique), bousculer, porter.
 
 use super::combat::{Membre, Tache, ELAN};
 use super::*;

@@ -1,4 +1,6 @@
 //! Ce qui change une journée : avec qui l'on aime être, qui l'on vient de perdre, et le mois où l'on est.
+//!
+//! Repères : Ce qui change la journée de chacun (`Humeur`, relue chaque matin) : avec qui l'on aime être (`compagnie()`), le deuil, le travail du mois. `emploi()` les consulte avant la corvée.
 
 use super::*;
 

@@ -128,7 +128,7 @@ fn options() -> Result<Options, String> {
 }
 
 #[derive(Resource)]
-struct Partie { b: Bulle, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>,
+struct Partie { b: Vitre, vitesse: usize, pause: bool, choisi: Option<Pid>, suivre: bool, page: Option<Page>,
     /// Le monde sans nous, et le mois où on l'a regardé.
     ailleurs: Option<(i32, chronique::bulle::Ailleurs)>,
     /// La touche choisie dans la liste des gestes : elle s'enfonce à l'image suivante.

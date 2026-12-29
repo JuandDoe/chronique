@@ -1,5 +1,7 @@
 //! Ce qui arrive dans un domaine finit par peser sur un autre : la fièvre rentre de la foire, la boue de la crue nourrit les champs, la paix laisse des soldats sans solde, un surnom attire ceux qui veulent s'en faire un.
 //! Chaque retombée change quelque chose et cite ce qui l'a causée.
+//!
+//! Repères : `vie_des_retombees()` : foire et peste, crue et moisson, paix et brigands, surnom et duels.
 
 use super::*;
 

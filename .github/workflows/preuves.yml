@@ -3,7 +3,7 @@ name: preuves
 # Kani ne prouve que ce qui est dans `modele` : inutile de l'installer pour le reste.
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths: ['src/modele.rs', 'src/modele/**', 'src/sim/genese.rs', '.github/workflows/preuves.yml']
 
 permissions:

@@ -1,4 +1,6 @@
 //! La pluie, la neige et le froid vus de près. Le temps vient de la chronique ; ici, il entre sous les vêtements.
+//!
+//! Repères : Pluie, neige, brouillard, froid : le même ciel partout, calculé sans tirage (`Monde::ciel()`). Aussi : `src/sim/hiver.rs`, `jeu/src/ciel.rs`.
 
 use super::*;
 use crate::sim::rescapes::Peril;

@@ -1,4 +1,6 @@
 //! Nos enfants : ce qu'on leur montre, ce qu'on leur promet, la route qu'on fait pour les ramener. Celui qui nous suivra sera celui qu'on aura élevé. Les autres familles sont dans `sim/enfants.rs`.
+//!
+//! Repères : Élever les siens (`Jour`, `montrer()`), les fugues (`Fugue`), à qui l'on a tout promis (`testaments`, `prefere()`), les héritages disputés ; l'héritier qui refuse la clé (`renier()`). Aussi : `src/sim/enfants.rs`.
 
 use super::*;
 use crate::sim::{Jour, BOUDE, HERITAGE};

@@ -1,4 +1,6 @@
 //! Ce qu'on doit et ce qu'on nous doit : emprunter, prêter, réclamer, et ceux qui viennent frapper à la porte.
+//!
+//! Repères : Prêts, gages, recouvreurs, héritages (`Dette`, entre deux `Compte` : quelqu'un, ou une maison et celui qui la mène). Ce que doit le joueur se règle toujours dans une scène. Aussi : `src/sim/dettes.rs`.
 
 use super::*;
 

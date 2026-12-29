@@ -289,7 +289,7 @@ pub fn recevoir(w: &mut World) {
     let fenetre = w.query_filtered::<Entity, With<PrimaryWindow>>().single(w);
     if let Ok(f) = fenetre { w.entity_mut(f).remove::<CursorIcon>(); }
     w.insert_resource(coffre);
-    w.insert_resource(Partie { b, vitesse: 0, pause: false, choisi: None, suivre: true, page: None, ailleurs: None, geste: None });
+    w.insert_resource(Partie { b: chronique::bulle::Vitre::new(b), vitesse: 0, pause: false, choisi: None, suivre: true, page: None, ailleurs: None, geste: None });
     w.run_schedule(Lever);
 }
 

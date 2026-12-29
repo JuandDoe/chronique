@@ -2,6 +2,8 @@
 //!
 //! Tout y est en nombres entiers et se joue par tics. Une journée vécue ici vaut un mois dans la chronique,
 //! qui avance chaque nuit à trois heures. Mêmes ordres aux mêmes tics, même monde.
+//!
+//! Repères : Un lieu vu de près, en temps réel : journées (`emploi()`, `corvee()`, `jour_de_marche()`), déplacements, paroles.
 
 pub mod affaires;
 mod ailleurs;
@@ -225,6 +227,15 @@ pub struct Corps {
     combat: Combat,
     main: mains::Main,
 }
+
+/// Une bulle derrière une vitre : on voit tout, on ne touche à rien. L'image ne tient que cela, et n'a que deux gestes : donner un ordre, laisser passer un instant.
+pub struct Vitre(Bulle);
+impl Vitre {
+    pub fn new(b: Bulle) -> Vitre { Vitre(b) }
+    pub fn ordonner(&mut self, o: Ordre) { self.0.ordonner(o) }
+    pub fn tic(&mut self) { self.0.tic() }
+}
+impl std::ops::Deref for Vitre { type Target = Bulle; fn deref(&self) -> &Bulle { &self.0 } }
 
 /// Un lieu, ceux qui s'y trouvent, et le monde entier derrière.
 pub struct Bulle {
@@ -714,7 +725,7 @@ impl Bulle {
     // ---------- Le lien avec la chronique ----------
 
     /// La chronique ne décide pas à la place de ceux qui nous suivent : elle doit savoir qui.
-    fn dire_qui_nous_suit(&mut self) { self.w.suite = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).chain(self.maisonnee.restes.iter().copied()).collect(); }
+    fn dire_qui_nous_suit(&mut self) { self.w.suite = self.bande.iter().copied().chain(self.escorte.map(|x| x.qui)).chain(self.maisonnee.restes.iter().copied()).filter(|&q| self.w.vivant(q)).collect(); }
 
     /// Un mois passe dans le monde entier, puis on regarde ce qui a changé ici.
     fn mois(&mut self) {

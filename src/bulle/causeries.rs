@@ -1,4 +1,6 @@
 //! Ce que les habitants se disent entre eux, et qu'on surprend en passant. Rien n'est inventé : tout ce qui se dit est arrivé.
+//!
+//! Repères : Ce que les habitants se disent près du joueur (`Causerie`, `de_quoi_parler()`) : tout vient d'un fait du monde, `public()` dit lesquels ne trahissent personne ; un bruit s'y apprend par `apprendre()`, comme ailleurs.
 
 use super::*;
 use crate::sim::nouvelles::public;

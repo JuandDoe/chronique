@@ -1,4 +1,6 @@
 //! Un siège, d'un côté ou de l'autre des pieux : les échelles, le bélier, la galerie, la petite porte des cuisines. Ce qu'il devient quand personne ne joue est dans `sim/murs.rs`.
+//!
+//! Repères : Les sièges de manoir pendant une guerre (`Siege`, `Voie`) : échelles, bélier, galerie, poterne, faim ; les pieux sont dans `plan.rs` (`Enceinte`). `siege.rs` reste l'assaut d'un seigneur contre un hameau. Aussi : `src/sim/murs.rs`, `jeu/src/murs.rs`.
 
 use super::*;
 use crate::sim::{Champ, Motif, GALERIE};

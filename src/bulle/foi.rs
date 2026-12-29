@@ -1,4 +1,6 @@
 //! La foi vue de près : l'autel où l'on ne vous touche pas, les tombes devant lesquelles on s'agenouille, et ce qu'on se dit à voix basse.
+//!
+//! Repères : L'asile (`Asile`), les tombes et leurs pèlerins (`Saint`, `Pelerin`), les prêches (`Heresie`, `Credo`), les torches contre les mages. Qui a l'asile n'est pas arrêté : `arreter()` le refuse, seul `violer_l_asile()` passe outre. Aussi : `src/sim/foi.rs`.
 
 use super::*;
 

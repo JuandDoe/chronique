@@ -1,4 +1,7 @@
 //! Quitter la route : les bois, les marais et les cols, pan après pan. On y perd le nord, on y dort sous une toile, on y trouve ce que personne n'a trouvé.
+//!
+//! Repères : Hors des routes : le pays découpé en carrés (`Pan`, `nature()`, `merveille()`, calculés sans tirage), les endroits qu'on y trouve (`Trouvaille`), ceux qui s'y perdent (`Perdu`). Dans la bulle, `Bulle.hors`
+//! dit où l'on est ; `route` reste remplie avec les deux villages les plus proches, et `en_chemin()` dit si l'on est vraiment sur une route. Aussi : `src/sim/sauvage.rs`, `jeu/src/lointain.rs`.
 
 use super::*;
 use crate::sim::sauvage::pan;

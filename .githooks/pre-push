@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Rien n'entre dans « main » sans être passé par ./verifier. Les autres branches s'envoient librement.
+while read -r _ sha ref _; do
+    [ "$ref" = refs/heads/main ] || continue
+    case $sha in *[!0]*) ;; *) echo "On n'efface pas « main »." >&2; exit 1 ;; esac
+    if [ ! -e "$(git rev-parse --git-common-dir)/verifie/$(git rev-parse "$sha^{tree}")" ]; then
+        echo "« main » refusé : ce contenu n'a pas été vérifié. Lancer ./verifier, puis renvoyer." >&2; exit 1
+    fi
+done

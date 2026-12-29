@@ -3,6 +3,8 @@
 //! Repères : `<a>` et `<b>` noms complets, `<A>` et `<B>` prénoms, `<da>` "de Jehanne X", `<dA>` "de Jehanne",
 //! `<il>` `<Il>` `<e>` accords de a, `<ilb>` `<Ilb>` `<eb>` accords de b, `<l>` `<al>` `<dl>` le lieu.
 //! Une ligne qui contient un repère absent de l'appel est simplement écartée.
+//!
+//! Les tournures (`dementi()` écarte celles que la date ou le lieu dément), les noms. Aussi : `src/noms.rs`.
 
 pub fn tournures(cle: &str) -> &'static [&'static str] {
     match cle {

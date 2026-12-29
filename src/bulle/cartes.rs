@@ -1,4 +1,6 @@
 //! La carte qu'on se fait soi-même : blanche au départ, juste là où l'on est passé, et ailleurs aussi fausse que ceux qui en parlent.
+//!
+//! Repères : Ce que chacun sait du pays (`Repere`, `de_memoire()`), les cartes qu'on dessine, vend et fausse (`Carte`, `suivre_la_carte()`). `Bulle.carte` est la nôtre : l'image ne montre qu'elle. Aussi : `src/sim/cartes.rs`, `jeu/src/carte.rs`.
 
 use super::*;
 

@@ -1,4 +1,6 @@
 //! La table de la taverne : des dés, un bras à coucher, et l'envie de se refaire. Ce que les autres y perdent est dans `sim/jeux.rs`.
+//!
+//! Repères : Les dés et les bras de fer : tricheurs, mordus (`Mordu`), ce qu'on mise quand on n'a plus d'or. Aussi : `src/sim/jeux.rs`.
 
 use super::*;
 

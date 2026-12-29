@@ -1,6 +1,8 @@
 //! Ce que les gens pensent de nous, et pourquoi. Rien ne change ici : on montre ce que la chronique sait déjà.
 //!
 //! On ne lit pas dans les cœurs. L'air qu'on nous fait se voit ; la raison, on ne la connaît que si l'on y était tous les deux, ou si l'on s'est parlé.
+//!
+//! Repères : Ce que les gens pensent de nous et pourquoi (`regard()`, `raison()`), ce qu'on retrouve en revenant (`retrouver_le_lieu()`). On ne montre une raison que si le personnage peut la savoir.
 
 use super::*;
 

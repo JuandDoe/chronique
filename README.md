@@ -58,6 +58,6 @@ Les parties du jeu ont mieux : chaque version laisse une copie d'elle-même à c
 
 ## Modifier le programme
 
-`cargo test --release` vérifie les lois du monde : aucun mort n'agit, l'or ne vient que des mines, une même graine redonne le même monde. L'architecture et les règles à respecter sont dans [CLAUDE.md](CLAUDE.md).
+`cargo test` vérifie les lois du monde : aucun mort n'agit, l'or ne vient que des mines, une même graine redonne le même monde. `./verifier` y ajoute tout le reste, robots compris, et Git refuse d'envoyer `main` sans lui. Les règles à respecter sont dans [CLAUDE.md](CLAUDE.md).
 
 `cargo build --release --no-default-features` compile sans SQLite, donc sans aucune dépendance externe.

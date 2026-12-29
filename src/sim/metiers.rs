@@ -1,4 +1,6 @@
 //! Ce qu'on fait de sa vie, et comment on vous appelle : un métier se prend parce qu'il manque, un nom se donne parce que trop de gens portent le même.
+//!
+//! Repères : Qui fait quoi (`voulus()`, `metier_pour()`), qui prend la suite, les cadets sans terre, les noms de famille qui naissent (`nom_du_foyer()`).
 
 use super::*;
 use crate::noms;

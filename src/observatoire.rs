@@ -1,6 +1,8 @@
 //! L'observatoire : une page web autonome où la carte vit et où le temps défile, dans les deux sens.
 //!
 //! On regarde le monde chaque mois, de l'extérieur, et on ne note que ce qui change. Les règles n'en savent rien.
+//!
+//! `observatoire.rs` note ce qui change chaque mois, `observatoire.html` l'affiche, en direct ou dans un fichier.
 
 use crate::export::{couleurs, Plume};
 use crate::modele::*;

@@ -1,5 +1,7 @@
 //! Crier un ordre : aux siens, qui tiennent un passage, passent derrière ou se replient ; à toute une ligne, quand c'est la nôtre.
 //! Celui d'en face en crie aussi. Rien ne dit lequel était le bon.
+//!
+//! Repères : Les ordres : aux siens (`Consigne`), à une ligne (`Tactique`, `Rangs`) ; ce que choisit un meneur (`Plans`) et la défaite dont il se souvient (`Monde.revers`). À l'étroit (`a_l_etroit()`), on ne vient qu'un par un. Aussi : `src/sim/tactique.rs`, `jeu/src/fanions.rs`.
 
 use super::mains::Cote;
 use super::*;

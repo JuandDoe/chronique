@@ -124,8 +124,19 @@ impl Bulle {
         self.noter("Tu te réveilles les mains liées, près d'un feu. Ils rient. Ils parlent de ce que tu vaux.".into());
     }
 
+    /// Celui qui nous tenait est mort : un autre prend ses clés, celui qui décide pour la maison, ou l'un de ceux qui nous gardent.
+    fn changer_de_geolier(&mut self) {
+        let Some(k) = self.captif.filter(|k| !self.w.vivant(k.par)) else { return };
+        let suivant = match k.geole {
+            Geole::Brigands => self.corps.iter().find(|c| c.fait == Fait::Garde && self.w.vivant(c.qui)).map(|c| c.qui),
+            _ => self.w.decideur(self.w.lieux[self.lieu].proprietaire).filter(|&d| self.w.vivant(d)),
+        };
+        if let (Some(d), Some(k)) = (suivant, &mut self.captif) { k.par = d; }
+    }
+
     /// Tant qu'on est captif : les gardes restent, on est nourri, et les choix sont sous nos yeux.
     pub(super) fn garder_captif(&mut self) {
+        self.changer_de_geolier();
         let Some(k) = self.captif else { return };
         if self.monter_a_l_echafaud() { return; }
         if k.en_fuite { return self.courir_dehors(); }

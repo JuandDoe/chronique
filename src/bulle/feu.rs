@@ -1,4 +1,6 @@
 //! Un toit qui brûle, vu de près : le chaume, le vent, les seaux qui passent de main en main, et ceux qui sont restés dedans.
+//!
+//! Repères : Les incendies (`Brasier`, `Brulis`, `Etincelle`) : torches, seaux, sauvetages, toits à relever. Si le joueur est là, la chronique n'allume qu'une étincelle, et la bulle joue le feu. Aussi : `src/sim/feu.rs`, `jeu/src/feu.rs`.
 
 use super::*;
 

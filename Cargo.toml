@@ -1,6 +1,6 @@
 [package]
 name = "chronique"
-version = "0.38.0"
+version = "0.39.0"
 edition = "2021"
 rust-version = "1.89"
 description = "Un monde médiéval simulé, raconté en markdown"
@@ -10,6 +10,11 @@ description = "Un monde médiéval simulé, raconté en markdown"
 name = "chronique"
 path = "src/main.rs"
 test = false
+
+# Celui-ci juge les autres : ses propres essais se jouent avec le reste.
+[[example]]
+name = "garde"
+test = true
 
 [dependencies]
 rusqlite = { version = "0.32", features = ["bundled"], optional = true }
@@ -34,5 +39,8 @@ opt-level = 3
 # Après une retouche, on ne recompile que ce qui en dépend : deux fois moins d'attente, et le programme tourne aussi vite.
 incremental = true
 
+# `cargo test`, sans `--release` : aussi rapide, et un nombre qui déborde y arrête l'essai au lieu de repartir de zéro en silence.
 [profile.test]
-opt-level = 2
+debug = false
+opt-level = 3
+incremental = true

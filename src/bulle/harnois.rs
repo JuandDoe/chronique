@@ -1,4 +1,7 @@
 //! Ce qu'on a sur le dos, pièce par pièce, et ce qu'il en reste. Un coup abîme ce qu'il touche, une lame s'émousse, et tout se répare avec du fer, du cuir et du temps. Ce que la chronique en fait est dans `sim/forge.rs`.
+//!
+//! Repères : Ce qu'on porte : dans la bulle, quatre pièces (`Harnois`, `Morceau`) et le fil de l'arme, qui s'usent (`encaisser()`, `emousser()`) et se réparent ; dans la chronique, une `Cotte` par combattant et les
+//! commandes en cours (`Facon`). Minerai et charbon du joueur : `Commerce`. Aussi : `src/sim/forge.rs`.
 
 use super::*;
 use crate::sim::forge::REFONTE;

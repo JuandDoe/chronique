@@ -1,4 +1,6 @@
 //! Tenir un village : ce qu'on y décide, qui l'on y juge, et comment on l'a pris. Les règles sont dans `sim/seigneurie.rs`.
+//!
+//! Repères : Tenir un village (`Tenure`, `Lieu::fief()`) : le recevoir, l'acheter, le prendre ; impôt, litiges, émeutes. Un hameau a aussi sa `Tenure` ; `Motif` dit pourquoi l'on se bat. Aussi : `src/sim/seigneurie.rs`.
 
 use super::*;
 use crate::sim::{seigneurie::{Titre, JUSTE, LEGERE, LOURDE}, pays::Travaux, Motif};

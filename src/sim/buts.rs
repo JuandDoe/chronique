@@ -1,4 +1,6 @@
 //! Ce qu'on veut fait bouger : une fois l'an, chacun tente quelque chose pour son but, chez ses voisins plutôt que dans l'histoire. Les serments (`serments.rs`) et les projets (`projets.rs`) sont pour ceux qui voient plus loin.
+//!
+//! Repères : Ce que le but de chacun (`But`) lui fait faire dans l'année : racheter un champ, relever un voisin, prendre un orphelin, plaider au manoir ; la date du dernier est dans `Personne.geste`, et seul ce qui sort de l'ordinaire s'écrit.
 
 use super::*;
 

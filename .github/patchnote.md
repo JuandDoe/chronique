@@ -10,6 +10,11 @@ Une ou deux phrases : ce que cette version change.
 
 - Ce qui n'allait pas, et ce qui se passe maintenant.
 
+## Garde-fous
+
+<!-- Ce que rend `cargo run --release --no-default-features --example garde -- notes`. -->
+- Lequel a bougé, et pourquoi.
+
 ## Compatibilité
 
 Les mondes et les parties de la version précédente se reprennent-ils ?

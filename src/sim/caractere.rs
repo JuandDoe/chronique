@@ -1,6 +1,8 @@
 //! On ne reste pas celui qu'on est né. Ce qu'on fait, ce qu'on perd et ce qu'on reçoit déplace un trait de caractère, et l'on sait dire lequel, et depuis quand.
 //!
 //! Le joueur est celui qu'il décide d'être : la chronique ne touche pas à son caractère.
+//!
+//! Repères : Ce que la vie change à un caractère (`Trempe`, `Personne.epreuves`, `change()`) : chaque mois, `epreuve()` relit les événements et déplace un trait, avec sa cause ; `inne()` dit ce qu'on était en naissant, et c'est cela dont on hérite. Jamais le joueur.
 
 use super::*;
 
