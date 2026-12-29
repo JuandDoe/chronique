@@ -136,7 +136,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
     if ailleurs() != 0 { return; }
-    const TEMOIN: (u32, u64) = (32, 18196985683273146800);
+    const TEMOIN: (u32, u64) = (33, 15988259411832443776);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);

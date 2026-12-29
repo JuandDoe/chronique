@@ -46,6 +46,7 @@ impl Monde {
             if p.mere.is_some_and(|m| !parent(m, Sexe::F) || self.personnes[m].mort.is_some_and(|d| d < p.naissance)) { non.push(format!("{} : une mère impossible", self.nom(i))); }
             if [p.pere, p.pere_reel].into_iter().flatten().any(|d| !parent(d, Sexe::H)) { non.push(format!("{} : un père impossible", self.nom(i))); }
             if p.conjoint.is_some_and(|c| p.mort.is_some() || !self.vivant(c) || self.personnes[c].conjoint != Some(i)) { non.push(format!("{} : un mariage à sens unique, ou avec un mort", self.nom(i))); }
+            if p.epreuves.iter().any(|x| x.1 == 0 || self.evts[x.2].date < p.naissance) { non.push(format!("{} : changé par rien, ou par ce qui précède sa naissance", self.nom(i))); }
             if p.don != Don::Aucun && p.genes != 2 { non.push(format!("{} : un mage sans les deux allèles", self.nom(i))); }
             if p.croyances.iter().any(|(&c, k)| k.date < self.rumeurs[c].date || k.source == Some(i)) { non.push(format!("{} croit une rumeur avant qu'elle ne coure, ou la tient de soi", self.nom(i))); }
         }

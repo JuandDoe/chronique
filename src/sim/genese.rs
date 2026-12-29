@@ -13,7 +13,7 @@ pub(crate) fn vide(cfg: Config) -> Monde {
         cfg, alea, date: AN_DEBUT * 12, joues: 0, personnes: vec![], vivants: vec![], par_lieu: vec![], par_maison: vec![],
         idx_rumeurs: Default::default(), suspects: Default::default(), contestes: Default::default(), familles: vec![],
         maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], mysteres: vec![], enquetes: vec![], cartes: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], compagnies: vec![],
-        fleaux: vec![], malades: vec![], remis: Default::default(), meutes: vec![], ruines: vec![], trouvailles: vec![], perdus: vec![],
+        fleaux: vec![], malades: vec![], remis: Default::default(), a_eprouver: 0, meutes: vec![], ruines: vec![], trouvailles: vec![], perdus: vec![],
         reliques: vec![], cottes: Default::default(), revers: Default::default(), facons: vec![], animaux: vec![], masques: vec![], brulis: vec![], etincelles: vec![], dettes: vec![], asiles: vec![], saints: vec![], pelerins: vec![],
         heresies: vec![], contrats: vec![], penuries: vec![], barrage: None, evts_juges: 0, menestrels: vec![], chansons: vec![], ecoles: vec![], fleuve: vec![], passeurs: vec![], peages: vec![], crues: vec![], ennemis: vec![], galeries: vec![], mordus: vec![], voiles: vec![], guildes: vec![], sieges: vec![], foire: None,
         fugues: vec![], friches: vec![], appels: vec![], manoirs: vec![], eclats: vec![], testaments: vec![], a_enterrer: vec![],
@@ -253,7 +253,8 @@ impl Monde {
         let l = self.personnes[mere].lieu;
         let p = self.nouvelle(famille, s, self.date, l);
         let pere = reel.unwrap_or(mere);
-        let (a, b, n) = (self.personnes[mere].traits, self.personnes[pere].traits, self.personnes[p].traits);
+        // On hérite de ce que ses parents étaient en naissant, pas de ce que la vie en a fait.
+        let (a, b, n) = (self.inne(mere), self.inne(pere), self.personnes[p].traits);
         let mel = |x: i32, y: i32, z: i32| (x + y + 2 * z) / 4;
         self.personnes[p].traits = Traits {
             ambition: mel(a.ambition, b.ambition, n.ambition), honneur: mel(a.honneur, b.honneur, n.honneur),

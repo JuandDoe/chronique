@@ -9,6 +9,7 @@ pub mod destins;
 mod duels;
 mod age;
 mod buts;
+mod caractere;
 mod chansons;
 mod chasse;
 mod cartes;
@@ -266,6 +267,7 @@ impl Monde {
         tetes.retain(|t| self.vivant(t.qui));
         self.tetes = tetes;
         self.nettoyer_les_voiles();
+        self.vie_des_caracteres();
     }
 
     pub(crate) fn evt(
