@@ -5,11 +5,11 @@ use super::*;
 /// En dessous, un village a des toits vides, et cela se sait chez les voisins.
 const CLAIRSEME: usize = 16;
 /// Au-delà, les enfants d'un hameau n'y ont plus de place : ils descendent au village.
-const HAMEAU_PLEIN: usize = 13;
+const HAMEAU_PLEIN: usize = 11;
 
 impl Monde {
     /// Rien ne retient p ici : ni une charge, ni une bande, ni le joueur.
-    fn peut_partir(&self, p: Pid) -> bool { self.disponible(p) && self.personnes[p].maison.is_none() && self.hameau_de(p).is_none() && !self.est_garde(p) }
+    pub(super) fn peut_partir(&self, p: Pid) -> bool { self.disponible(p) && self.personnes[p].maison.is_none() && self.hameau_de(p).is_none() && !self.est_garde(p) }
 
     /// Personne à marier chez soi : on regarde au village d'à côté. Rend celui qui garde sa maison, puis celui qui part.
     pub(super) fn chercher_a_cote(&mut self, p: Pid) -> Option<(Pid, Pid)> {
@@ -31,7 +31,7 @@ impl Monde {
     pub(super) fn repeupler(&mut self) {
         for l in 0..self.lieux.len() {
             let ici = self.par_lieu[l].len();
-            if self.lieux[l].hameau.is_some() || ici >= CLAIRSEME || !self.alea.pct(50) { continue; }
+            if self.lieux[l].hameau.is_some() || ici >= CLAIRSEME || !self.alea.pct(75) { continue; }
             let libre = |w: &Monde, p: Pid| w.peut_partir(p) && (18..=32).contains(&w.age(p)) && w.personnes[p].conjoint.is_none() && w.personnes[p].terres == 0 && w.promis(p).is_none() && w.tete_de(p).is_none();
             let hameaux: Vec<Lid> = (0..self.lieux.len()).filter(|&k| self.par_lieu[k].len() >= HAMEAU_PLEIN && self.lieux[k].hameau.as_ref().is_some_and(|h| h.entre.0 == l || h.entre.1 == l)).collect();
             let v: Vec<Pid> = self.lieux[l].voisins.iter().filter(|&&v| self.par_lieu[v].len() >= 2 * ici + 6).chain(&hameaux).flat_map(|&v| &self.par_lieu[v]).copied().filter(|&p| libre(self, p)).collect();

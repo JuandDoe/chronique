@@ -32,6 +32,7 @@ mod haut_siege;
 mod hors_la_loi;
 mod liens;
 mod magie;
+mod malheurs;
 pub(crate) mod maisons;
 pub(crate) mod matiere;
 mod mercenaires;
@@ -173,6 +174,7 @@ impl Monde {
     fn mois(&mut self) {
         self.mortalite();
         self.vie_de_la_peste();
+        self.fuir_la_faim();
         self.regler_successions();
         self.naissances();
         self.vie_des_metiers();

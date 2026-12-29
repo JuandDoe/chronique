@@ -74,7 +74,7 @@ impl Monde {
     fn avoir_froid(&mut self, l: Lid) {
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none() && !self.personnes[p].manteau && (self.age(p) > 50 || self.personnes[p].or() < 6)).collect();
         let Some(p) = self.tirer(&v) else { return };
-        let causes: Vec<Eid> = self.lieux[l].neige.filter(|n| n.0 > self.date).map(|n| n.1).into_iter().chain(self.sans_rien_sur_le_dos(l)).collect();
+        let causes: Vec<Eid> = self.lieux[l].neige.filter(|n| n.0 > self.date).map(|n| n.1).into_iter().chain(self.sans_rien_sur_le_dos(l)).chain(self.evt_meteo).collect();
         let bon = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.personnes[q].traits.compassion > 62 && self.opinion(q, p) > -20).max_by_key(|&q| (self.opinion(q, p), q));
         if let Some(q) = bon.filter(|_| self.alea.pct(50)) {
             let t = self.dire("feu_partage", Scene { a: Some(q), b: Some(p), l: Some(l), ..Default::default() });

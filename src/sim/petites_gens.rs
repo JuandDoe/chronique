@@ -229,13 +229,13 @@ impl Monde {
     }
 
     /// Quelqu'un qui connaît les plantes, au bon moment. Rend vrai si p s'en tire.
-    pub(super) fn soigner_par_les_herbes(&mut self, p: Pid) -> bool {
+    pub(super) fn soigner_par_les_herbes(&mut self, p: Pid, causes: &[Eid]) -> bool {
         let l = self.personnes[p].lieu;
         let Some(q) = self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.savoir(q, Savoir::Soins) >= 50 && self.opinion(q, p) > -30).max_by_key(|&q| (self.savoir(q, Savoir::Soins), q)) else { return false };
         if !self.alea.pct(self.savoir(q, Savoir::Soins) / 6) { return false; }
         self.pratiquer(q, Savoir::Soins, 220);
         let t = self.dire("herbes", Scene { a: Some(q), b: Some(p), l: Some(l), ..Default::default() });
-        let e = self.evt(Genre::Reconciliation, l, 8 + self.rang(p) * 5, format!("{} remet {} sur pied", tp(q), tp(p)), t, &[(Role::Acteur, q), (Role::Evoque, p)], &[]);
+        let e = self.evt(Genre::Reconciliation, l, 8 + self.rang(p) * 5, format!("{} remet {} sur pied", tp(q), tp(p)), t, &[(Role::Acteur, q), (Role::Evoque, p)], causes);
         self.retenir(p, q, 40, e, "une fièvre qui n'a pas gagné".into());
         true
     }

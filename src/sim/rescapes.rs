@@ -18,8 +18,8 @@ impl Monde {
     }
 
     /// Qui passera ses nuits au chevet de p ? Le prêtre d'abord, puis le meilleur cœur du village.
-    pub(crate) fn qui_veillerait(&self, p: Pid, l: Lid) -> Option<Pid> {
-        self.par_lieu[l].iter().copied().filter(|&q| q != p && self.disponible(q) && self.captif(q).is_none() && self.malades.iter().all(|m| m.qui != q) && self.personnes[q].maison.is_none() && self.opinion(q, p) > -25)
+    pub(crate) fn qui_veillerait(&self, p: Pid, l: Lid, a_terre: &[Pid]) -> Option<Pid> {
+        self.par_lieu[l].iter().copied().filter(|&q| q != p && !a_terre.contains(&q) && self.disponible(q) && self.captif(q).is_none() && self.malades.iter().all(|m| m.qui != q) && self.personnes[q].maison.is_none() && self.opinion(q, p) > -25)
             .max_by_key(|&q| (self.personnes[q].metier == Metier::Pretre, self.personnes[q].traits.compassion, std::cmp::Reverse(q)))
     }
 
@@ -45,7 +45,7 @@ impl Monde {
     /// Un habitant que la mort allait prendre : une fois sur deux au mieux, elle repart avec moins que lui.
     pub(super) fn en_rechapper(&mut self, p: Pid, l: Lid, peril: Peril, causes: &[Eid]) -> bool {
         if !self.alea.pct(self.chance_d_en_rechapper(p) * 6 / 10) { return false; }
-        let Some(q) = self.qui_veillerait(p, l) else { return false };
+        let Some(q) = self.qui_veillerait(p, l, &[]) else { return false };
         let entiers: Vec<usize> = (0..4).filter(|&k| self.personnes[p].membres[k] == Moignon::Entier).collect();
         let k = if entiers.len() > 2 && self.alea.pct(60) { Some(*self.alea.choix(&entiers)) } else { None };
         self.revenir_de_loin(p, q, l, peril, k, causes);

@@ -137,7 +137,8 @@ impl Monde {
 
     /// Ils sautent sur le quai. `siens` : le joueur et sa bande, s'ils sont là.
     pub(crate) fn debarquer(&mut self, chef: Pid, l: Lid, siens: &[Pid]) -> Champ {
-        let v = self.equipage_de(chef).unwrap().clone();
+        let mut v = self.equipage_de(chef).unwrap().clone();
+        v.gens.retain(|&p| self.vivant(p));
         let mut defense: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && !siens.contains(&p) && self.age(p) < 56 && (self.personnes[p].metier == Metier::Chevalier || self.est_garde(p) || self.personnes[p].traits.courage > 48)).collect();
         defense.sort_by_key(|&p| (std::cmp::Reverse(self.vigueur(p)), p));
         defense.truncate(6);

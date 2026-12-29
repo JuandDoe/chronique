@@ -370,7 +370,9 @@ pub struct Bande { pub gens: Vec<Pid>, pub entre: (Lid, Lid), pub evt: Eid, pub 
 
 /// La peste dans un village. `source` est la première, celle dont toutes les autres viennent.
 #[derive(Clone, Copy, Debug)]
-pub struct Fleau { pub lieu: Lid, pub source: Eid, pub evt: Eid, pub jusque: Date, pub barre: Option<Eid> }
+pub struct Fleau { pub lieu: Lid, pub source: Eid, pub evt: Eid, pub jusque: Date, pub barre: Option<Eid>,
+    /// Une fois par siècle ou deux, celle dont on parlera encore dans cent ans.
+    pub grande: bool }
 
 /// Quelqu'un que la peste tient. À zéro il meurt, à cent il se lève.
 #[derive(Clone, Copy, Debug)]

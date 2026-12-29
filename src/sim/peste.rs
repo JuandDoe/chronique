@@ -4,6 +4,8 @@ use super::*;
 
 /// Ce qu'il reste de forces à qui vient de tomber malade.
 pub(crate) const FORCES: i32 = 50;
+/// Une peste sur tant, en pour cent, ravage tout le pays.
+const GRANDE: i32 = 18;
 
 impl Monde {
     pub fn malade(&self, p: Pid) -> bool { self.malades.iter().any(|m| m.qui == p) }
@@ -17,15 +19,22 @@ impl Monde {
     pub(super) fn peste(&mut self) {
         let l = self.alea.entre(0, self.lieux.len() as i64 - 1) as usize;
         if self.par_lieu[l].is_empty() || self.peste_ici(l).is_some() { return; }
-        let t = self.dire("peste", Scene { l: Some(l), ..Default::default() });
-        let e = self.evt(Genre::Peste, l, 68, format!("La peste {}", dl(l)), t, &[], &[]);
-        self.atteindre(l, e, e);
+        let grande = self.alea.pct(GRANDE);
+        let t = self.dire(if grande { "grande_peste" } else { "peste" }, Scene { l: Some(l), ..Default::default() });
+        let e = self.evt(Genre::Peste, l, if grande { 92 } else { 68 }, format!("La {}peste {}", if grande { "grande " } else { "" }, dl(l)), t, &[], &[]);
+        self.atteindre(l, e, e, grande);
+    }
+
+    /// Cette peste-là a déjà visité l : ceux qui restent ne la craignent plus.
+    fn deja_passee(&self, l: Lid, source: Eid) -> bool {
+        let depuis = self.evts[source].date;
+        self.evts[source].lieu == l || self.lieux[l].evts.iter().rev().take_while(|&&e| self.evts[e].date >= depuis).any(|&e| self.evts[e].titre.starts_with("La peste gagne"))
     }
 
     /// Un village de plus. Les deux premiers lits sont déjà pris.
-    fn atteindre(&mut self, l: Lid, source: Eid, evt: Eid) {
+    pub(super) fn atteindre(&mut self, l: Lid, source: Eid, evt: Eid, grande: bool) {
         let jusque = self.date + self.alea.i32(4, 6);
-        self.fleaux.push(Fleau { lieu: l, source, evt, jusque, barre: None });
+        self.fleaux.push(Fleau { lieu: l, source, evt, jusque, barre: None, grande });
         self.lieux[l].malheur = Some(evt);
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.peut_l_attraper(p, source)).collect();
         for _ in 0..2 { if let Some(p) = self.tirer(&v) { self.tomber_malade(p, l); } }
@@ -42,11 +51,12 @@ impl Monde {
     /// p l'a dans le sang en arrivant. Personne ne le sait encore.
     pub(crate) fn apporter_la_peste(&mut self, p: Pid, l: Lid, su: bool) -> bool {
         let Some(m) = self.malades.iter().find(|m| m.qui == p).copied() else { return false };
-        if self.fleaux.iter().any(|f| f.lieu == l && (f.source == m.source || self.date < f.jusque)) || self.par_lieu[l].len() < 5 { return false; }
+        if self.deja_passee(l, m.source) || self.peste_ici(l).is_some() || self.par_lieu[l].len() < 5 { return false; }
         let t = self.dire(if su { "peste_apportee" } else { "peste_gagne" }, Scene { a: Some(p), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Peste, l, 46, format!("La peste gagne {}", tl(l)), t, &if su { vec![(Role::Evoque, p)] } else { vec![] }, &[m.evt]);
         if su { for q in self.par_lieu[l].clone() { if q != p && self.adulte(q) && self.alea.pct(20) && self.proche(q, p) < 2 { self.retenir(q, p, -38, e, "la peste, arrivée dans ses bagages".into()); } } }
-        self.atteindre(l, m.source, e);
+        let grande = self.fleaux.iter().any(|f| f.source == m.source && f.grande);
+        self.atteindre(l, m.source, e, grande);
         true
     }
 
@@ -68,6 +78,7 @@ impl Monde {
             if self.par_lieu[f.lieu].is_empty() { continue; }
             let t = self.dire("peste_finie", Scene { l: Some(f.lieu), ..Default::default() });
             self.evt(Genre::Peste, f.lieu, 20, format!("La peste quitte {}", tl(f.lieu)), t, &[], &[f.evt]);
+            if f.grande && !self.fleaux.iter().any(|x| x.source == f.source) { self.refaire_la_liste(f.source, f.lieu); }
         }
         if self.fleaux.is_empty() && self.malades.is_empty() { self.remis.clear(); }
     }
@@ -75,18 +86,18 @@ impl Monde {
     /// D'un lit à l'autre dans une maison, d'une porte à l'autre dans la rue, puis par la route.
     fn gagner_du_terrain(&mut self, f: Fleau) {
         let l = f.lieu;
-        self.lieux[l].peuple -= self.lieux[l].peuple * self.alea.entre(1, 5) / 100;
-        let rue = if f.barre.is_some() { 3 } else { 5 };
+        self.lieux[l].peuple -= self.lieux[l].peuple * if f.grande { self.alea.entre(4, 9) } else { self.alea.entre(1, 5) } / 100;
+        let rue = if f.barre.is_some() { 3 } else { 5 } * if f.grande { 3 } else { 1 };
         for p in self.par_lieu[l].clone() {
             if !self.peut_l_attraper(p, f.source) { continue; }
             let chez_lui = self.malades.iter().any(|m| m.qui != p && self.personnes[m.qui].lieu == l && (self.personnes[p].conjoint == Some(m.qui) || self.proche(p, m.qui) == 3));
             if self.alea.pct(rue + if chez_lui { 14 } else { 0 }) { self.tomber_malade(p, l); }
         }
         for v in self.lieux[l].voisins.clone() {
-            if self.fleaux.iter().any(|x| x.lieu == v && (x.source == f.source || self.date < x.jusque)) || self.par_lieu[v].is_empty() || !self.alea.pct(if f.barre.is_some() { 2 } else { 8 }) { continue; }
+            if self.deja_passee(v, f.source) || self.peste_ici(v).is_some() || self.par_lieu[v].is_empty() || !self.alea.pct(if f.barre.is_some() { 2 } else { 8 } * if f.grande { 5 } else { 1 }) { continue; }
             let t = self.dire("peste_gagne", Scene { l: Some(v), ..Default::default() });
             let e = self.evt(Genre::Peste, v, 46, format!("La peste gagne {}", tl(v)), t, &[], &[f.evt]);
-            self.atteindre(v, f.source, e);
+            self.atteindre(v, f.source, e, f.grande);
         }
     }
 
@@ -194,11 +205,12 @@ impl Monde {
             let p = m.qui;
             if !self.vivant(p) { self.malades.retain(|x| x.qui != p); continue; }
             if self.a_part(p) { continue; }
-            let n = m.forces + self.alea.i32(-95, 70);
+            let grande = self.fleaux.iter().any(|f| f.source == m.source && f.grande);
+            let n = m.forces + self.alea.i32(-95, 70) - if grande { 20 } else { 0 };
             if n >= 100 { self.sortir_du_lit(p); continue; }
             if n > 0 { if let Some(x) = self.malades.iter_mut().find(|x| x.qui == p) { x.forces = n; } continue; }
             // Au dernier moment, il reste le don, ou des herbes.
-            if self.tenter_guerison(p) || self.adulte(p) && self.soigner_par_les_herbes(p) { self.remis.insert(p, m.source); self.malades.retain(|x| x.qui != p); continue; }
+            if self.tenter_guerison(p) || self.adulte(p) && self.soigner_par_les_herbes(p, &[m.evt]) { self.remis.insert(p, m.source); self.malades.retain(|x| x.qui != p); continue; }
             self.mourir_de_la_peste(p);
         }
     }

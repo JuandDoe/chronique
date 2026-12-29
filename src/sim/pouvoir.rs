@@ -10,7 +10,7 @@ struct Traitre { maison: Mid, trahie: Mid, qui: Pid, chef: Pid, ennemi: Pid, cam
 impl Monde {
     pub(super) fn meteo_annuelle(&mut self) {
         // Les mauvaises années vont souvent par deux.
-        let elan = if self.meteo < 80 { -10 } else { 0 };
+        let elan = if self.meteo < 82 { -12 } else { 0 };
         self.meteo = 100 + elan + (self.alea.i32(-30, 24) + self.alea.i32(-30, 24)) / 2;
         self.evt_meteo = None;
         if self.meteo < 82 {
@@ -75,7 +75,7 @@ impl Monde {
                 }
             } else {
                 let plafond = self.plafond(l);
-                if self.lieux[l].peuple < plafond { self.lieux[l].peuple += self.lieux[l].peuple / 50 + 1; }
+                if self.lieux[l].peuple < plafond { self.lieux[l].peuple += self.lieux[l].peuple / 90 + 1; }
             }
         }
     }
