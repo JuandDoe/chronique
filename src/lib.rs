@@ -5,6 +5,7 @@ pub mod alea;
 pub mod base;
 pub mod bulle;
 pub mod export;
+pub mod grand;
 pub mod modele;
 pub mod noms;
 pub mod observatoire;
