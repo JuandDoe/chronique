@@ -14,8 +14,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 
 ## Règles à ne pas casser
 
-1. **Même graine, même monde.** Tout hasard passe par `alea` (l'histoire) ou `verbe` (les tournures). L'ordre d'une `HashMap` ne doit jamais influencer un résultat.
-2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`. Les champs sont privés : on lit par `or()` et `cache()`. Après avoir touché à `payer()`, relancer sa preuve ([src/wiki/or.md](src/wiki/or.md)).
+1. **Même graine, même monde.** Tout hasard passe par `alea` (l'histoire) ou `verbe` (les tournures). Pas de `HashMap` dans le moteur : son ordre change à chaque lancement, et clippy la refuse.
+2. **L'or ne circule que par `payer()`.** Seules les mines en créent, comptées dans `or_frappe`. L'or enterré est `Bourse::Cache`. Les champs sont privés : on lit par `or()` et `cache()`. Kani prouve `payer()` et les index, et GitHub refait la preuve dès que `src/modele*` change.
 3. **Un mort n'agit pas**, et une cause précède toujours son effet. Chaque événement cite ses causes : c'est le cœur du projet.
 4. **Index justes** : déplacer par `placer()`, changer de maison par `affilier()`.
 5. **Mariages, amours et liaisons à partir de 18 ans.** Dans la bulle, personne ne frappe un enfant.
@@ -31,7 +31,8 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 | Fichier | Rôle |
 |---|---|
 | `src/modele.rs` | les données, `opinion()`, `payer()`, les index |
-| `src/modele/preuves.rs` | la preuve de `payer()`, vérifiée par Kani |
+| `src/modele/lois.rs` | les lois du monde (`lois()`), vérifiées chaque mois par les essais et après chaque partie de robot |
+| `src/modele/preuves.rs` | les preuves de `payer()` et des index, vérifiées par Kani |
 | `src/sim/mod.rs` | la boucle : `avancer()`, `mois()`, `evt()`, `dire()` |
 | `src/sim/genese.rs` | la création du monde |
 | `src/sim/vie.rs` | naissances, mariages, amours, successions |
@@ -138,6 +139,7 @@ Parle français avec l'utilisateur. Donne des commandes complètes à copier (Li
 - Une branche par sujet. Commits au format Conventional Commits, en français : `feat: ajoute les amitiés`.
 - **Chaque fusion dans `main` donne une version** : un tag annoté `vX.Y.Z`, celui de `Cargo.toml`, et une release GitHub aux notes écrites sur le modèle [.github/patchnote.md](.github/patchnote.md). La fusion n'est finie qu'une fois la release en ligne, avec ses deux archives. Le dernier chiffre augmente à chaque fusion ; le deuxième, si les mondes ou les parties d'avant ne se reprennent plus.
 - Avant chaque commit : `cargo test --release`, et `cargo build` dans `jeu/` si la bulle ou le jeu a changé.
+- **Une règle qui se vérifie s'écrit pour la machine**, pas ici : d'abord le compilateur (champ privé), sinon `Monde::lois()`, sinon une mesure de `sante`. Kani seulement pour une petite fonction pure dont tout dépend. Voir [src/wiki/lois.md](src/wiki/lois.md).
 - **Un essai pose sa scène, il ne l'attend pas** : donner l'or, l'arme, le caractère qu'il faut, plutôt que d'ajouter des graines jusqu'à ce que cela arrive. Avant une version, lancer deux ou trois autres séries de mondes avec `GRAINES` : ce qui tombe est un essai fragile, ou un vrai bug.
 - **Toute nouveauté du jeu passe par les robots** : leur apprendre à s'en servir dans `vouloir()`, lancer `cargo run --release --no-default-features --example equilibre -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Une borne ne s'élargit que si c'est voulu. GitHub refait ce contrôle à chaque envoi.
 - **Toute règle du monde passe par mille ans** : `cargo run --release --no-default-features --example sante -- verifier` (moins d'une minute) avant et après, et dire dans les notes de version ce qui a bougé. Quand une mesure progresse, resserrer ce qu'elle doit `tenir`. GitHub refait aussi ce contrôle.

@@ -7,7 +7,7 @@
 //! Mêmes graines, mêmes chiffres. La vérification automatique de GitHub le lance à chaque envoi.
 
 use chronique::{bulle::*, modele::*, sim};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
 
 /// Ce qu'une mesure doit rester, et ce qu'on voudrait qu'elle soit. Resserrer `tenir` à chaque progrès ; l'élargir se décide, et se dit dans les notes de version.
@@ -73,7 +73,7 @@ fn noter(w: &Monde, r: &mut Releve) {
     let adultes: Vec<Pid> = w.vivants.iter().copied().filter(|&p| w.adulte(p)).collect();
     let commun: Vec<Pid> = adultes.iter().copied().filter(|&p| w.personnes[p].maison.is_none()).collect();
     r.metiers.push(METIERS.map(|(m, _)| part(adultes.iter().filter(|&&p| w.personnes[p].metier == m).count(), adultes.len())));
-    let (mut noms, mut entiers) = (BTreeMap::<Fid, usize>::new(), HashMap::<String, usize>::new());
+    let (mut noms, mut entiers) = (BTreeMap::<Fid, usize>::new(), BTreeMap::<String, usize>::new());
     for &p in &w.vivants { *noms.entry(w.personnes[p].famille).or_default() += 1; *entiers.entry(w.nom(p)).or_default() += 1; }
     r.noms.push(noms.len() as f64);
     r.premier.push(part(noms.values().copied().max().unwrap_or(0), w.vivants.len()));
@@ -119,7 +119,7 @@ fn relever(graine: u64, annees: i32) -> Releve {
     for e in &w.evts { for &c in &e.causes { suite[c] = true; liens += 1; if w.evts[c].genre != e.genre { croises += 1; } } }
     r.isoles = part(w.evts.iter().enumerate().filter(|(i, e)| e.causes.is_empty() && !suite[*i]).count(), w.evts.len());
     r.croises = part(croises, liens);
-    let (mut lus, mut par) = (HashSet::new(), vec![(0, 0); (annees / PAS) as usize + 1]);
+    let (mut lus, mut par) = (BTreeSet::new(), vec![(0, 0); (annees / PAS) as usize + 1]);
     for e in &w.evts { let x = &mut par[(an(e.date) - AN_DEBUT) as usize / PAS as usize]; x.1 += 1; if lus.insert(squelette(&e.texte)) { x.0 += 1; } }
     r.neufs = par.iter().take((annees / PAS) as usize).map(|&(n, sur)| part(n, sur)).collect();
     // Un genre qui compte autant à chaque siècle n'a pas d'histoire.

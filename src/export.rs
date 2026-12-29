@@ -2,7 +2,7 @@
 
 use crate::modele::*;
 use crate::terminal::{largeur_visible, Famille, Terminal};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
@@ -103,7 +103,7 @@ impl<'a> Plume<'a> {
     fn index(&self) -> &Index { self.index.get_or_init(|| self.indexer()) }
     fn indexer(&self) -> Index {
         let w = self.w;
-        let mut vus = HashSet::new();
+        let mut vus = BTreeSet::new();
         let mut unique = |base: String| {
             let mut n = base.clone();
             let mut i = 2;

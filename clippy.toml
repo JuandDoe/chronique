@@ -1,0 +1,5 @@
+# L'ordre d'une HashMap change à chaque lancement : dans le moteur, il finirait par changer l'histoire.
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "son ordre change à chaque lancement : prendre une BTreeMap" },
+    { path = "std::collections::HashSet", reason = "son ordre change à chaque lancement : prendre un BTreeSet" },
+]

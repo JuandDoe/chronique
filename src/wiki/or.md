@@ -22,9 +22,9 @@ C'est ce qui rend l'or intéressant : une bourse volée manque à quelqu'un, un 
 
 ## La preuve
 
-Les essais regardent des mondes ; [Kani](https://model-checking.github.io/kani/) regarde toutes les valeurs à la fois. `src/modele/preuves.rs` démontre que `payer()` prend à une bourse exactement ce qu'il donne à l'autre, sans toucher au reste, pour tout montant et des bourses jusqu'à mille milliards de pièces. La preuve ne sert qu'à qui retouche `payer()`, et le jeu n'en dépend pas :
+Les essais regardent des mondes ; [Kani](https://model-checking.github.io/kani/) regarde toutes les valeurs à la fois. `src/modele/preuves.rs` démontre que `payer()` prend à une bourse exactement ce qu'il donne à l'autre, sans toucher au reste, pour tout montant et des bourses jusqu'à mille milliards de pièces. GitHub la refait dès que `src/modele.rs` change, et le jeu n'en dépend pas. Ce que Kani sait prouver, et ce qu'il ne sait pas : [les lois](crate::wiki::lois). Pour la refaire chez soi :
 
 ```text
 cargo install --locked kani-verifier && cargo kani setup
-cargo kani --no-default-features -Z stubbing
+cargo kani --no-default-features
 ```

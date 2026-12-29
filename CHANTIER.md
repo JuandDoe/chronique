@@ -24,6 +24,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | Point | Sujet | État |
 |---|---|---|
 | 4 | un contrôle de santé du monde | **fait**, v0.25.2 |
+| – | les lois du monde, gardées par la machine (`lois()`, clippy, Kani) | **fait** |
 | 1 | les métiers répondent à un besoin | à faire |
 | 2 | les noms de famille naissent aussi | à faire |
 | 3 | les catastrophes laissent des traces | à faire |
@@ -85,3 +86,4 @@ Ce que `sante` ne mesure pas encore :
 
 - **28 décembre 2026.** Ouverture du chantier. Copie de travail à part, à partir de `main` (v0.25.1).
 - **Point 4.** `examples/sante.rs`, 26 mesures, branché sur la vérification automatique. L'histoire ne change pas.
+- **29 décembre 2026.** Les lois sortent des consignes : `Monde::lois()`, vérifiées chaque mois et après chaque partie de robot ; `HashMap` refusée par clippy ; Kani prouve `payer()` et les index, et GitHub la relance. Kani ne peut rien dire d'un monde entier : c'est écrit dans [src/wiki/lois.md](src/wiki/lois.md). **Le lancer dans une enceinte** (`systemd-run --user --scope -p MemoryMax=6G`) : une preuve mal posée mange toute la mémoire et fait tomber la session.

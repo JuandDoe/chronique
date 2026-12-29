@@ -32,6 +32,8 @@ pub mod wiki {
     pub mod or {}
     #[doc = include_str!("wiki/hasard.md")]
     pub mod hasard {}
+    #[doc = include_str!("wiki/lois.md")]
+    pub mod lois {}
     #[doc = include_str!("wiki/passage.md")]
     pub mod passage {}
 }

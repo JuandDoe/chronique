@@ -1,5 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
 #![allow(clippy::possible_missing_else)] // Le style compact enchaîne les gardes sur une même ligne.
+#![allow(clippy::disallowed_types)] // L'ordre n'y compte pas : on n'y fait que comparer.
 
 #[path = "../commun/mod.rs"]
 mod commun;

@@ -21,7 +21,7 @@ Séparer l'histoire des tournures permet de retoucher un texte sans changer le d
 
 ## Ce qui casse tout
 
-- **Parcourir une `HashMap`** pour décider quelque chose : son ordre change à chaque lancement. On trie, ou on prend une `BTreeMap`.
+- **Parcourir une `HashMap`** pour décider quelque chose : son ordre change à chaque lancement. On prend une `BTreeMap` ; `cargo clippy` refuse l'autre.
 - **Ajouter, enlever ou déplacer un tirage**, même inutile : tous les suivants changent.
 - **L'heure, les nombres à virgule de l'écran, les fils d'exécution** : rien de tout cela n'entre dans le moteur. La bulle compte en nombres entiers.
 
