@@ -209,7 +209,11 @@ impl Monde {
                     let aime = self.personnes[p].amour.filter(|a| cand.contains(a));
                     let q = aime.or_else(|| cand.into_iter().max_by_key(|&q| (self.opinion(p, q), q)));
                     let paire = match q { Some(q) => Some((p, q)), None => self.chercher_a_cote(p) };
-                    if let Some((p, q)) = paire { self.celebrer(p, q, None, vec![]); }
+                    if let Some((p, q)) = paire {
+                        let aveu = self.dernier_evt(p, Genre::Amour).filter(|&e| self.personnes[p].amour == Some(q) && self.evts[e].acteurs.iter().any(|a| a.1 == q));
+                        let causes = aveu.or_else(|| self.vecu(p, q).or_else(|| self.vecu(q, p)).map(|v| v.1)).into_iter().collect();
+                        self.celebrer(p, q, None, causes);
+                    }
                 }
             }
         }
@@ -351,21 +355,28 @@ impl Monde {
                 } else if self.alea.sur10k(60) { self.personnes[p].amour = None; }
                 continue;
             }
-            if !self.alea.sur10k(if self.personnes[p].maison.is_some() { 60 } else { 12 }) { continue; }
+            if !self.alea.sur10k(if self.personnes[p].maison.is_some() { 60 } else if self.personnes[p].conjoint.is_some() { 7 } else { 200 }) { continue; }
             let l = self.personnes[p].lieu;
             let meme = self.alea.pct(5);
             let cand: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&q| q != p && !self.joue(q) && !self.a_l_ecart(q) && self.personnes[q].lieu == l
                 && self.adulte(q) && (self.age(q) - self.age(p)).abs() < 14 && self.proche(p, q) == 0
                 && (self.personnes[q].sexe == self.personnes[p].sexe) == meme).collect();
-            if cand.is_empty() { continue; }
-            let q = *self.alea.choix(&cand);
+            // On aime rarement au hasard : c'est quelqu'un qu'on a vu faire, ou souffrir, ou danser.
+            let noces = self.evts.iter().rev().take_while(|e| self.date - e.date <= 6).position(|e| e.genre == Genre::Mariage && e.lieu == l).map(|i| (0, self.evts.len() - 1 - i, Vecu::Noces));
+            let mut mieux: Option<(i32, Pid, Option<(i32, Eid, Vecu)>)> = None;
+            for q in cand {
+                let v = self.vecu(p, q).or_else(|| self.vecu(q, p)).or(noces);
+                let n = self.opinion(p, q) + v.map_or(0, |v| v.0) + self.alea.i32(0, 60) - if self.personnes[q].conjoint.is_some() { 45 } else { 0 };
+                if n > if v.is_some() { 20 } else { 60 } && mieux.as_ref().is_none_or(|m| n > m.0) { mieux = Some((n, q, v)); }
+            }
+            let Some((_, q, vecu)) = mieux else { continue };
             self.personnes[p].amour = Some(q);
             let partage = self.personnes[q].amour.is_none() && self.alea.pct(50);
             if partage { self.personnes[q].amour = Some(p); }
             let (cp, cq) = (self.personnes[p].conjoint, self.personnes[q].conjoint);
             let noble = self.personnes[p].maison.is_some() || self.personnes[q].maison.is_some();
             let interdit = cp.is_some() || cq.is_some() || (self.personnes[p].maison != self.personnes[q].maison && noble);
-            if !noble && !interdit { continue; }
+            if !noble && !interdit && !self.alea.pct(50) { continue; }
             let mut t = self.dire(if partage { "amour_partage" } else { "amour_seul" }, Scene { a: Some(p), b: Some(q), ..Default::default() });
             let obstacle = match (cp.is_some(), cq.is_some()) {
                 (true, true) => "deux_maries",
@@ -373,9 +384,10 @@ impl Monde {
                 _ if interdit => "interdit",
                 _ => "",
             };
+            if let Some(v) = vecu { t = format!("{t} {}", self.dire_le_vecu(p, q, v)); }
             if !obstacle.is_empty() { t = format!("{t} {}", self.dire(obstacle, Scene::default())); }
             self.evt(Genre::Amour, l, if noble && partage { 26 } else if noble { 12 } else { 6 },
-                format!("L'amour {} pour {}", dp(p), tp(q)), t, &[(Role::Acteur, p), (Role::Evoque, q)], &[]);
+                format!("L'amour {} pour {}", dp(p), tp(q)), t, &[(Role::Acteur, p), (Role::Evoque, q)], &vecu.map(|v| v.1).into_iter().collect::<Vec<_>>());
         }
     }
 

@@ -189,6 +189,8 @@ impl Monde {
         let e = match cause { Some(e) if !self.alea.pct(30) => e, _ => { let causes: Vec<Eid> = cause.into_iter().collect(); self.faire(Genre::Amour, "but_amour", p, Some(a), l, 7, format!("{} tourne autour {}", tp(p), dp(a)), &causes) } };
         self.retenir(a, p, if self.personnes[a].amour == Some(p) { 16 } else { 7 }, e, "des attentions".into());
         self.retenir(p, a, 6, e, "un sourire, au bon moment".into());
+        // À force, il arrive qu'on regarde aussi.
+        if self.personnes[a].amour.is_none() && self.personnes[a].conjoint.is_none_or(|c| c == p) && self.opinion(a, p) > 25 && self.alea.pct(35) { self.personnes[a].amour = Some(p); }
         if let Some(c) = self.personnes[p].conjoint.filter(|&c| c != a && self.personnes[c].lieu == l) { self.retenir(c, p, -15, e, "un regard qui s'attarde ailleurs".into()); }
         true
     }

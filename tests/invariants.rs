@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15037565001831498065), (10, 500, 16403037767317460732), (7, 2000, 6247305060934559224)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 15617310292811111320), (10, 500, 3729524802782951158), (7, 2000, 9019512764820292997)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -270,7 +270,7 @@ fn le_monde_reste_equilibre() {
     for (genre, min, max) in [
         (Genre::Meurtre, 15, 45), (Genre::Guerre, 18, 50), (Genre::Trahison, 5, 28),
         (Genre::Duel, 15, 55), (Genre::Magie, 7, 30), (Genre::Famine, 12, 55),
-        (Genre::Projet, 900, 3400), (Genre::Amitie, 130, 520), (Genre::Rivalite, 60, 250),
+        (Genre::Projet, 900, 3400), (Genre::Amitie, 500, 1700), (Genre::Rivalite, 60, 250),
     ] {
         let n = mondes.iter().flat_map(|w| &w.evts).filter(|e| e.genre == genre).count() as f64 / 12.0;
         println!("{genre:?} : {n:.1}");
@@ -1221,7 +1221,7 @@ fn les_meneurs_apprennent() {
 /// Du minerai à la lame : on commande, on attend le fer, une armure sauve, une autre lâche, une lame se brise et se reforge.
 #[test]
 fn le_fer_compte() {
-    let v: Vec<[usize; 10]> = ensemble(1..=12u64, |g| {
+    let v: Vec<[usize; 10]> = ensemble(1..=36u64, |g| {
         let w = vu(g);
         let n = |t: &str| w.evts.iter().filter(|e| matches!(e.genre, Genre::Forge | Genre::Relique) && e.titre.contains(t)).count();
         for e in w.evts.iter().filter(|e| e.genre == Genre::Forge) {

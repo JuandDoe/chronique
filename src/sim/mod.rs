@@ -33,6 +33,7 @@ mod intrigue;
 mod haut_siege;
 mod hors_la_loi;
 mod liens;
+use liens::Vecu;
 mod magie;
 mod malheurs;
 pub(crate) mod maisons;

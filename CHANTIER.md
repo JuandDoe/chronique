@@ -30,7 +30,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 3 | les catastrophes laissent des traces | **fait** |
 | 5 | les buts font agir | **fait** |
 | 6 | le caractère change | **fait** |
-| 7 | l'amitié et l'amour pour tous, nés de ce qu'on a vécu | à faire |
+| 7 | l'amitié et l'amour pour tous, nés de ce qu'on a vécu | **fait** |
 | 8 | noces, veillées, naissances, disputes en plein jour | à faire |
 | 9 | la journée suit les liens, le deuil et la saison | à faire |
 | 10 | les habitants se parlent | à faire |
@@ -101,3 +101,4 @@ Ce que `sante` ne mesure pas encore :
 - **Point 6.** Les traits étaient fixés à la naissance. `src/sim/caractere.rs` relit les événements du mois et déplace un trait, avec sa cause. Passé quarante ans, 64 % des gens ont un trait qui a bougé de dix points ou plus, dans les deux sens : la moyenne de chaque trait reste à deux points au plus de celle de la naissance. Avant, après : serments 9 → 10 % ; ce qui change d'un siècle à l'autre 25 %, inchangé.
 - **Piège.** Le premier réglage usait l'ambition de tout le monde, sept points en moyenne, parce que chaque deuil la baissait. Après un réglage de ce genre, regarder la moyenne, pas seulement la part de ceux qui ont changé.
 - **Trouvé en chemin.** Le garde debout dans l'ouverture restait pris dans la grille quand on refermait la cage ; une enquêtrice posait une question à une seule réponse. Les deux dataient d'avant. L'essai `on_doit_et_on_nous_doit` posait mal sa scène (une seule maison payait tout, et l'on mourait avant la moitié) : au moins huit cas par ligne, contre zéro à quatre. Une maison qui paie sa dette d'un serment ne se voit que trois fois en trente-six mondes : à reprendre au point 15.
+- **Point 7.** L'amitié était réservée aux nobles et l'amour se tirait au sort. `vecu()`, dans `src/sim/liens.rs`, cherche ce que deux personnes ont en commun, et c'est de là que naissent l'une et l'autre. Avant, après : gens du commun qui ont un ami 1,4 → 39 % ; amours qui ont une cause 0 → 95 % ; écart entre couples 21 → 26 ; événements isolés 17 → 15 % ; causes croisées 60 → 63 %. Bornes resserrées en conséquence.
