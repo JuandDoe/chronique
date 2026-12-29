@@ -227,6 +227,61 @@ genres! {
     Pret 9,
     /// `n` : ce qu'il devait, et les familles.
     Banqueroute 34,
+    /// Une pierre dans une porcherie. `n` : les noms, et le rang de celui que quelqu'un porte encore.
+    PierreTrouvee 26,
+    /// `n` : combien de crânes, et depuis combien d'années.
+    Os 34,
+    /// Un pot. `n` : les pièces, et si cela lui a coûté la vie.
+    Pot 12,
+    /// Une arme nouvelle a tué quelqu'un qui savait se battre. `n` : laquelle, et combien ce jour-là.
+    Arme 40,
+    /// Un maire garde la clé.
+    Prince 26,
+    /// Des morts se battent encore. `n` : celles qui viennent les voir, et combien ils sont.
+    Hantise 40,
+    /// `n` : les années, et son âge.
+    DerniereVeuve 34,
+    /// Une armée entre dans le brouillard. `n` : combien.
+    Creux 40,
+    /// Elle en ressort. `n` : combien, et les années.
+    Ressortis 50,
+    /// Un homme et l'enfant de son enfant. `n` : leurs âges.
+    PetiteFille 30,
+    /// Un village entier vieillit de quarante ans. `n` : combien de gens, et ce qu'un seul y a gagné.
+    AnneesVolees 44,
+    Dragon 36,
+    /// `n` : les morts, et l'or emporté.
+    Raid 1,
+    /// Quelqu'un a pris une coupe. `n` : ce qu'elle valait.
+    Coupe 26,
+    /// `n` : l'or, et les morts.
+    DragonTue 60,
+    Verre 60,
+    /// `n` : les morts, et ceux qui vivaient là.
+    PrisDansLeVerre 8,
+    /// `n` : les kilomètres, et les pays.
+    Mur 46,
+    /// `n` : les villages pris, et les années qu'il a fallu.
+    MurPasse 60,
+    /// `n` : les années, et les villages.
+    VerreArrete 50,
+    /// `n` : les villages touchés, et les gens.
+    Oubli 56,
+    /// `n` : les mages, et les gens de la ville.
+    VilleDesMages 40,
+    /// `n` : les morts, dont ceux de la ville.
+    DernierSort 60,
+    RoiDeVerre 26,
+    /// `n` : depuis combien d'années il était mort, et de quoi on l'accuse.
+    ProcesDuMort 36,
+    /// Un roi mort qu'on promène. `n` : les mois, et les kilomètres.
+    Poisson 30,
+    /// Personne ne l'a signée.
+    FausseLettre 14,
+    /// `n` : les années passées là, et l'âge qu'on lui donnait.
+    Disparu 4,
+    /// `n` : tous ceux qui ont vécu.
+    FinDuMonde 100,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

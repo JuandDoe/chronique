@@ -96,10 +96,13 @@ impl Terre {
         s.breche += 1 + (macons / 40).min(4) + (feu / 60).min(9) + self.armees[a].genie / 420 + (n / 9000).min(3) as i32;
         let murs = self.lieux[l].murs;
         // Quelqu'un, dedans, a faim, ou de l'or plein la main.
-        if s.pas > 4 && d.n(1000) < 3 + s.jeune as u32 * 7 {
+        let main = s.pas > 4 && self.main_ici(l) && d.pct(9);
+        if main || s.pas > 4 && d.n(1000) < 3 + s.jeune as u32 * 7 {
             let date = self.date;
             if let Some(q) = (0..60).map(|_| self.lieux[l].ames[d.n(self.lieux[l].ames.len() as u32) as usize]).filter(|q| q.age(date) > 15 && q.trait_(Trait::Parole) < 34).min_by_key(|q| (q.trait_(Trait::Parole), q.id)) {
                 let e = self.arrive(Evt::new(Genre::Trahison).a(l).qui(q.id).trone(t).n(s.pas * 5, 0).car(s.evt).pese(20 + (gens as u32 / 400).max(1).ilog2() as i32 * 6));
+                // On a pendu celui-là. Ce n'était pas lui.
+                if main { self.signer(e); }
                 self.armees[a].siege = Some(s);
                 self.tomber(a, l, e, true, &mut d);
                 return;
@@ -242,6 +245,7 @@ impl Terre {
         self.fuir_le_pays(l, 22, d);
         // Ceux qu'on emmène.
         if dur > 30 && gens > 300 { self.deporter(a, l, 6 + dur / 8, e, d); }
+        self.dernier_sort(a, l, e, d);
     }
 
     /// On emmène un quartier entier. Leurs enfants parleront une autre langue, et ne sauront pas tout de suite pourquoi.

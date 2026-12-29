@@ -90,6 +90,8 @@ pub struct Lieu {
     /// Ce qu'on y sait faire, un bit par savoir ; et si des livres le gardent.
     pub sait: u32,
     pub livres: bool,
+    /// Comment on l'appelait, avant l'année où l'on a tout oublié.
+    pub avant: Option<String>,
 }
 
 /// Ce que tout le monde partage pendant une année.
@@ -180,7 +182,7 @@ impl Lieu {
             let a = self.ames[i];
             let age = a.age(d);
             let mut des = c.vie.pour(a.id as u64);
-            if des.n(100_000) < risque(age, dur) {
+            if des.n(100_000) < risque(age, dur) && a.sang != super::folie::AUTRE_CHOSE {
                 let fin = if self.assiette < 82 && des.pct(100 - self.assiette) { Fin::Faim } else if age < 2 { Fin::Berceau } else if age > 63 && des.pct(70) { Fin::Vieillesse } else if (8..60).contains(&age) && des.pct(22) { Fin::Accident } else { Fin::Maladie };
                 b.morts.push((a, fin));
                 partis.push(i);
@@ -248,6 +250,8 @@ impl Lieu {
             if age != 14 && !(trop > 115 && a.metier == Metier::Paysan && (15..45).contains(&age)) { continue; }
             if a.rang > 1 { a.metier = Metier::Noble; continue; }
             let mut des = c.depart.pour(a.id as u64 ^ 1 << 40);
+            // Deux parents qui le portaient, et quelque chose se casse dans la pièce sans qu'on l'ait touché.
+            if age == 14 && a.sang == 2 && des.pct(60) { a.etat |= MAGE; a.metier = Metier::Mage; continue; }
             if age == 14 { if a.metier != Metier::Paysan && des.pct(if ville { 74 } else { 34 }) { continue; } } else if !des.sur((trop - 100).min(100) as u32, 700) { continue; }
             a.metier = if trop < 115 && des.pct(if ville { 40 } else { 87 }) {
                 if self.port && des.pct(26) { Metier::Pecheur } else if chaud < 5.0 && des.pct(45) || des.pct(9) { Metier::Berger } else { Metier::Paysan }
@@ -263,8 +267,8 @@ impl Lieu {
         let part = glisser(&[(60, 30), (80, 90), (100, 190), (120, 330)], self.assiette);
         let (mut hommes, mut femmes): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
         for (i, a) in self.ames.iter().enumerate() {
-            // Dans les grandes maisons, on ne se marie pas comme cela.
-            if a.conjoint != 0 || a.rang > 1 || a.a(ATTEND) { continue; }
+            // Dans les grandes maisons, on ne se marie pas comme cela. Et l'on épouse rarement quelqu'un qui fait trembler la vaisselle.
+            if a.conjoint != 0 || a.rang > 1 || a.a(ATTEND) || a.a(MAGE) && a.id % 4 != 0 { continue; }
             let age = a.age(d);
             if a.femme() { if (18..44).contains(&age) { femmes.push(i); } } else if (18..60).contains(&age) { hommes.push(i); }
         }
@@ -336,5 +340,5 @@ pub fn naitre(mere: &Ame, pere: &Ame, d: Date, style: u8, modes: &[(u16, u16)], 
 }
 
 impl Default for Lieu {
-    fn default() -> Lieu { Lieu { nom: String::new(), pourquoi: Pourquoi::Terrain, case: 0, cases: vec![], terre: 0, fonde: 0, mere: NULLE_PART, mort: None, ames: vec![], grain: 0, assiette: 100, ravage: 0, peuple: 0, accent: [0.0; 3], voisins: vec![], plein: 0, evt: 0, famine: None, faste: (0, 0), brouille: true, fief: NULLE_PART, taux: 0, impot: 0, vente: 0, recu: 0, or: 0, biens: 0, port: false, murs: 0, plaie: RIEN, siege: false, soif: 0, pierre: false, digue: RIEN, boeufs: 0, culte: 0, sait: 0, livres: false } }
+    fn default() -> Lieu { Lieu { nom: String::new(), pourquoi: Pourquoi::Terrain, case: 0, cases: vec![], terre: 0, fonde: 0, mere: NULLE_PART, mort: None, ames: vec![], grain: 0, assiette: 100, ravage: 0, peuple: 0, accent: [0.0; 3], voisins: vec![], plein: 0, evt: 0, famine: None, faste: (0, 0), brouille: true, fief: NULLE_PART, taux: 0, impot: 0, vente: 0, recu: 0, or: 0, biens: 0, port: false, murs: 0, plaie: RIEN, siege: false, soif: 0, pierre: false, digue: RIEN, boeufs: 0, culte: 0, sait: 0, livres: false, avant: None } }
 }

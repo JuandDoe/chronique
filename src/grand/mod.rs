@@ -15,10 +15,12 @@ pub mod etincelles;
 pub mod evts;
 pub mod fiefs;
 pub mod foi;
+pub mod folie;
 pub mod guerre;
 pub mod image;
 pub mod lieux;
 pub mod malheurs;
+pub mod memoire;
 pub mod melee;
 pub mod noms;
 pub mod pestes;
@@ -29,6 +31,7 @@ pub mod routes;
 pub mod saisons;
 pub mod savoirs;
 pub mod siege;
+pub mod verre;
 pub mod villes;
 
 use ames::*;
@@ -128,13 +131,18 @@ pub struct Terre {
     pub savoirs: Savoirs,
     pub chantiers: Vec<Chantier>,
     pub banques: Vec<Banque>,
+    pub memoire: memoire::Memoire,
+    pub folie: folie::Folie,
+    /// Le premier numéro donné chaque année : qui est né quand.
+    pub annees: Vec<Aid>,
     /// « Et si cela n'était pas arrivé ? »
     pub interdits: Vec<Interdit>,
 }
 
 /// Là où quelqu'un se trouve.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Ou { Lieu(usize), Armee(usize), Troupe(usize), Prison(u16) }
+pub enum Ou { Lieu(usize), Armee(usize), Troupe(usize), Prison(u16), /// Nulle part, avec une armée entière.
+    Creux(usize) }
 
 /// Ce qu'on efface pour voir ce que le monde devient sans.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -145,14 +153,14 @@ impl Terre {
     pub fn creer(graine: u64, taille: Taille, registre: Option<&Path>) -> std::io::Result<Terre> {
         let carte = Carte::dresser(graine, taille);
         let tenu = vec![0; carte.cases.len()];
-        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(), savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], interdits: vec![] };
+        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(), savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], memoire: memoire::Memoire::default(), folie: folie::Folie::default(), annees: vec![], interdits: vec![] };
         t.debarquer();
         Ok(t)
     }
 
     pub fn cle(&self, regle: &str) -> Cle { Cle::new(self.graine, regle, self.date as i64) }
     pub fn an(&self) -> i32 { an(self.date) }
-    pub fn population(&self) -> usize { self.lieux.iter().map(|l| l.ames.len()).sum::<usize>() + self.armees.iter().map(|a| a.hommes.len() + a.suite.len()).sum::<usize>() + self.troupes.iter().map(|t| t.hommes.len()).sum::<usize>() + self.prison.len() }
+    pub fn population(&self) -> usize { self.lieux.iter().map(|l| l.ames.len()).sum::<usize>() + self.armees.iter().map(|a| a.hommes.len() + a.suite.len()).sum::<usize>() + self.troupes.iter().map(|t| t.hommes.len()).sum::<usize>() + self.prison.len() + self.folie.creux.iter().map(|c| c.hommes.len()).sum::<usize>() }
     /// Est-ce cela qu'on a effacé ?
     pub fn interdit(&self, genre: Genre, lieu: usize, qui: Aid) -> bool { self.interdits.contains(&Interdit { genre, date: self.date, lieu: lieu as u16, qui }) }
 
@@ -174,7 +182,7 @@ impl Terre {
         if f < self.fiefs.len() && self.fiefs[f].seigneur == a.id {
             self.fiefs[f].seigneur = 0;
             let e = evt.unwrap_or(self.fiefs[f].evt);
-            self.vacances.push((f, *a, e));
+            if !self.cacher(f, a, lieu, fin, evt) { self.vacances.push((f, *a, e)); }
         }
     }
     /// Les terres sans maître en retrouvent un, bon ou mauvais.
@@ -193,8 +201,8 @@ impl Terre {
             let mut d = cle.pour(k);
             let age = |d: &mut Des| d.entre(19, 38) * 12 + d.entre(0, 11);
             let famille = noms::surnommer(0, &mut d);
-            // Le don est venu avec eux : trois familles le portent, sans le savoir.
-            let sang = |d: &mut Des| d.sur(3, 380) as u8;
+            // Le don est venu avec eux : cinq ou six personnes le portent, sans le savoir.
+            let sang = |d: &mut Des| d.sur(1, 58) as u8;
             let mut lui = Ame { ne: (self.date - age(&mut d)) as u16, prenom: noms::donner(0, false, &mut d), famille, sang: sang(&mut d), ..Ame::default() };
             let mut elle = Ame { ne: (self.date - age(&mut d) + 24) as u16, prenom: noms::donner(0, true, &mut d), famille: noms::surnommer(0, &mut d), etat: FEMME, sang: sang(&mut d), ..Ame::default() };
             self.registre.naitre(&mut lui, 0);
@@ -348,6 +356,7 @@ impl Terre {
     /// L'hiver on s'est disputé, au printemps on décide, l'été on se bat, en septembre on moissonne, et l'on compte.
     pub fn passer_un_an(&mut self) {
         let debut = self.date;
+        self.annees.push(self.registre.suivant());
         self.ouvrir_l_annee();
         for mois in 0..11 {
             self.date = debut + mois;
@@ -358,12 +367,15 @@ impl Terre {
             self.pourvoir();
             self.bandes(mois);
             self.croyances(mois);
+            self.folies(mois);
             if mois == 8 { self.vivre(); }
         }
         self.date = debut + 11;
         let annee = self.an();
         self.croupir();
         self.lettres();
+        self.mages();
+        self.verre();
         self.annee_des_fiefs();
         self.pourvoir();
         self.noces_des_grands();
@@ -372,6 +384,8 @@ impl Terre {
         self.vendre();
         self.user_l_or();
         self.villes();
+        self.se_rappeler();
+        self.folies_de_l_annee();
         self.apprendre_des_autres();
         if annee % 10 == 0 { self.parler(); }
         if annee % 30 == 0 { self.se_separer(); }
@@ -524,6 +538,7 @@ impl Terre {
         for l in std::iter::once(chez).chain(0..self.lieux.len()) { if let Some(a) = self.lieux.get(l).and_then(|l| l.ames.iter().find(|a| a.id == p)) { return Some((Ou::Lieu(l), *a)); } }
         for (k, a) in self.armees.iter().enumerate() { if let Some(h) = a.hommes.iter().map(|h| &h.ame).chain(a.suite.iter().map(|x| &x.1)).find(|a| a.id == p) { return Some((Ou::Armee(k), *h)); } }
         for (k, t) in self.troupes.iter().enumerate() { if let Some(h) = t.hommes.iter().find(|h| h.ame.id == p) { return Some((Ou::Troupe(k), h.ame)); } }
+        for (k, c) in self.folie.creux.iter().enumerate() { if let Some(h) = c.hommes.iter().find(|h| h.ame.id == p) { return Some((Ou::Creux(k), h.ame)); } }
         self.prison.iter().find(|c| c.ame.id == p).map(|c| (Ou::Prison(c.chez), c.ame))
     }
 
@@ -546,7 +561,7 @@ impl Terre {
             for &i in &l.cases { if self.tenu[i as usize] as usize != k + 1 { f.push(format!("une terre {} est à deux villages", noms::de(&l.nom))); } }
             if f.len() > 12 { return f; }
         }
-        for h in self.armees.iter().flat_map(|a| a.hommes.iter().map(|h| h.ame).chain(a.suite.iter().map(|x| x.1))).chain(self.troupes.iter().flat_map(|t| t.hommes.iter().map(|h| h.ame))).chain(self.prison.iter().map(|c| c.ame)) { vus += 1; if !self.registre.vit(h.id) { f.push(format!("{} est mort, et marche encore", h.id)); } }
+        for h in self.armees.iter().flat_map(|a| a.hommes.iter().map(|h| h.ame).chain(a.suite.iter().map(|x| x.1))).chain(self.troupes.iter().flat_map(|t| t.hommes.iter().map(|h| h.ame))).chain(self.prison.iter().map(|c| c.ame)).chain(self.folie.creux.iter().flat_map(|c| c.hommes.iter().map(|h| h.ame))) { vus += 1; if !self.registre.vit(h.id) { f.push(format!("{} est mort, et marche encore", h.id)); } }
         let nes = self.registre.suivant() as u64 - 1;
         if vus + self.registre.morts != nes { f.push(format!("{nes} naissances, {} morts, et {vus} vivants : il manque quelqu'un", self.registre.morts)); }
         if self.or_en_tout() != self.or_frappe { f.push(format!("{} pièces frappées, et {} quelque part", self.or_frappe, self.or_en_tout())); }

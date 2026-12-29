@@ -93,7 +93,7 @@ impl Terre {
         }
         self.compter_les_savoirs();
     }
-    fn trouver_une_idee(&mut self, l: usize, quoi: usize, d: &mut Des) {
+    pub(super) fn trouver_une_idee(&mut self, l: usize, quoi: usize, d: &mut Des) {
         let date = self.date;
         self.lieux[l].sait |= 1 << quoi;
         // Ailleurs, on le sait depuis longtemps.

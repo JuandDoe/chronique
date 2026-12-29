@@ -402,8 +402,9 @@ impl Terre {
         // Ils se marient, ils ouvrent des auberges. Dans vingt ans, ils raconteront.
         let mut hommes: Vec<Ame> = std::mem::take(&mut self.troupes[t].hommes).into_iter().map(|h| h.ame).collect();
         self.renouer(&mut hommes);
-        for a in hommes { self.lieux[siege].accueillir(a); }
-        self.lieux[siege].ranger();
+        let ou = self.habitable(siege);
+        for a in hommes { self.lieux[ou].accueillir(a); }
+        self.lieux[ou].ranger();
         let or = self.troupes[t].or;
         self.payer(Bourse::Troupe(t as u16), Bourse::Fief(f as u16), or);
         let Some(k) = self.lieux[siege].trouver(chef) else { return };

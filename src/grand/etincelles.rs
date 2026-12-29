@@ -55,7 +55,11 @@ impl Terre {
         for t in self.tensions.values_mut() { t.charge -= 1 + t.charge / 14; }
         let d = self.date;
         self.tensions.retain(|_, t| t.charge > 0 || t.treve > d);
-        for v in [&mut self.haines, &mut self.griefs] { for h in v.values_mut() { h.0 -= 1 + h.0 / 45; } v.retain(|_, h| h.0 > 0); }
+        for h in self.griefs.values_mut() { h.0 -= 1 + h.0 / 45; }
+        // Un peuple oublie moins vite qu'une maison : ce qui a tué des milliers de gens, on l'apprend aux enfants pendant quatre siècles.
+        for h in self.haines.values_mut() { let x = &self.evts[h.1 as usize]; let reste = if self.date - x.date < 400 * 12 { (x.poids as i32 - 40).clamp(0, 42) } else { 0 }; h.0 -= if h.0 > reste { 1 + h.0 / 45 } else { 0 }; }
+        self.griefs.retain(|_, h| h.0 > 0);
+        self.haines.retain(|_, h| h.0 > 0);
         self.bords = self.frontieres();
         self.affaires.clear();
     }
@@ -99,7 +103,7 @@ impl Terre {
 
     /// Ce que deux peuples se sont fait, et n'ont pas oublié.
     pub fn haine(&self, a: u16, b: u16) -> i32 { if a == b { 0 } else { self.haines.get(&(a.min(b), a.max(b))).map_or(0, |h| h.0) } }
-    pub fn hair(&mut self, a: u16, b: u16, combien: i32, evt: Eid) { if a != b { let h = self.haines.entry((a.min(b), a.max(b))).or_insert((0, evt)); h.0 = (h.0 + combien).min(200); h.1 = evt; } }
+    pub fn hair(&mut self, a: u16, b: u16, combien: i32, evt: Eid) { if a != b { let poids = self.evts[evt as usize].poids; let h = self.haines.entry((a.min(b), a.max(b))).or_insert((0, evt)); h.0 = (h.0 + combien).min(200); if self.evts[h.1 as usize].poids <= poids || self.date - self.evts[h.1 as usize].date > 400 * 12 { h.1 = evt; } } }
     pub fn grief(&self, m: u16, n: u16) -> i32 { if m == n { 0 } else { self.griefs.get(&(m.min(n), m.max(n))).map_or(0, |h| h.0) } }
     pub fn en_vouloir(&mut self, m: u16, n: u16, combien: i32, evt: Eid) { if m != n && m != PERSONNE && n != PERSONNE { let h = self.griefs.entry((m.min(n), m.max(n))).or_insert((0, evt)); h.0 = (h.0 + combien).min(200); h.1 = evt; } }
 

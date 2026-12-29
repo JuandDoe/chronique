@@ -50,6 +50,11 @@ fn main() {
         let mut v: Vec<u32> = (0..w.evts.len() as u32).collect();
         v.sort_by_key(|&e| std::cmp::Reverse((w.morts_de(e), e)));
         for &e in v.iter().take(5) { eprintln!("\n--- {} morts, {}", w.morts_de(e), w.quand(e)); for x in w.etincelle(e) { eprintln!("  {} : {}", w.quand(x), clair(&w.dire(x))); } }
+        // La pire bataille, et le jour d'après.
+        if let Some(b) = w.batailles.iter().filter(|b| !b.camps[0].liste.is_empty()).max_by_key(|b| b.morts()) { eprintln!("\nLendemain : {}", clair(&w.dire(b.evt))); for x in w.dire_le_lendemain(b) { eprintln!("Lendemain : {}", clair(&x)); } }
+        let mut n = std::collections::BTreeMap::new();
+        for f in w.figures.values() { if let Some(s) = f.surnom { *n.entry(s.dire(false)).or_insert(0) += 1; } }
+        eprintln!("surnoms : {n:?}");
         // Vingt événements au hasard, un par genre.
         let mut vus = std::collections::BTreeSet::new();
         eprintln!();

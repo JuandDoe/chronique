@@ -126,9 +126,9 @@ impl Terre {
 
     pub(super) fn plus_proche(&self, case: usize, km: i32) -> Option<usize> { (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant()).map(|l| (self.carte.distance(case, self.lieux[l].case as usize), l)).filter(|x| x.0 <= km).min().map(|x| x.1) }
     /// Les lieux à moins de tant de kilomètres d'un endroit.
-    fn autour_de(&self, case: usize, km: i32) -> Vec<(i32, usize)> { (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant()).map(|l| (self.carte.distance(case, self.lieux[l].case as usize), l)).filter(|x| x.0 <= km).collect() }
+    pub(super) fn autour_de(&self, case: usize, km: i32) -> Vec<(i32, usize)> { (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant()).map(|l| (self.carte.distance(case, self.lieux[l].case as usize), l)).filter(|x| x.0 <= km).collect() }
     /// Une part des gens d'un lieu, sur mille.
-    fn emporter(&mut self, l: usize, part: i32, fin: Fin, e: Eid, d: &mut Des) -> i32 {
+    pub(super) fn emporter(&mut self, l: usize, part: i32, fin: Fin, e: Eid, d: &mut Des) -> i32 {
         let n = self.lieux[l].ames.len() * part.clamp(0, 1000) as usize / 1000;
         if n == 0 { return 0; }
         self.lieux[l].plaie = e;
@@ -519,9 +519,11 @@ impl Terre {
         if self.malheurs.cours.len() < 14 { return; }
         let avant = self.malheurs.cours.remove(0);
         if avant < 40 || c < avant * 19 / 10 { return; }
-        let Some(f) = self.malheurs.filons.values().filter(|f| f.fin > self.date).max_by_key(|f| (f.par_an, f.evt)).copied() else { return };
+        // Un trésor ouvert d'un coup fait pareil qu'une montagne qui en donne.
+        let dragon = self.folie.dragon.as_ref().and_then(|g| g.mort).filter(|&e| self.date - self.evts[e as usize].date < 20 * 12);
+        let Some(evt) = dragon.or(self.malheurs.filons.values().filter(|f| f.fin > self.date).max_by_key(|f| (f.par_an, f.evt)).map(|f| f.evt)) else { return };
         let l = self.souverains().max_by_key(|&f| (self.fiefs[f].gens, f)).map_or(0, |f| self.fiefs[f].siege as usize);
-        self.arrive(Evt::new(Genre::CriseOr).a(l).n((c * 10 / avant.max(1)) as i32, 0).car(f.evt));
+        self.arrive(Evt::new(Genre::CriseOr).a(l).n((c * 10 / avant.max(1)) as i32, 0).car(evt));
         // Un soldat payé trois pièces achète un pain. Les serments aussi ont un prix.
         for x in &mut self.fiefs { if x.vit() { x.loyal = (x.loyal - 14).max(0); x.prestige -= 6; } }
         self.malheurs.cours.clear();

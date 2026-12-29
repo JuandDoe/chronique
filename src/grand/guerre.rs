@@ -101,11 +101,13 @@ pub struct Armee {
     pub errante: bool,
     /// La compagnie que l'on a louée.
     pub troupe: u16,
+    /// Tous ceux qui sont partis, et d'où : de quoi graver une pierre.
+    pub liste: Vec<(u16, Aid)>,
 }
 
 impl Armee {
     pub fn partir(guerre: Gid, camp: usize, tete: Fid, hommes: Vec<Homme>, partis: BTreeMap<u16, u32>, ou: u16, evt: Eid) -> Armee {
-        Armee { guerre: guerre as u16, camp: camp as u8, tete: tete as u16, chef: 0, genie: 0, partie: hommes.len() as u32, hommes, partis, ou, route: vec![], reste: 0, vivres: 0, moral: 0, mal: 0, fievreux: 0, ordre: Ordre::Attendre, evt, pilles: BTreeSet::new(), prises: BTreeSet::new(), ravage: RIEN, siege: None, fievre: RIEN, suite: vec![], errante: false, troupe: NULLE_PART }
+        Armee { guerre: guerre as u16, camp: camp as u8, tete: tete as u16, chef: 0, genie: 0, partie: hommes.len() as u32, liste: hommes.iter().map(|h| (h.lieu, h.ame.id)).collect(), hommes, partis, ou, route: vec![], reste: 0, vivres: 0, moral: 0, mal: 0, fievreux: 0, ordre: Ordre::Attendre, evt, pilles: BTreeSet::new(), prises: BTreeSet::new(), ravage: RIEN, siege: None, fievre: RIEN, suite: vec![], errante: false, troupe: NULLE_PART }
     }
 }
 
@@ -128,7 +130,7 @@ impl Terre {
         if self.interdit(Genre::Guerre, ici, self.fiefs[a].seigneur) { return None; }
         let haut = self.fiefs[a].titre.max(self.fiefs[b].titre) as i32;
         let bas = self.fiefs[a].titre.min(self.fiefs[b].titre) as i32;
-        let e = self.arrive(Evt::new(Genre::Guerre).a(ici).vers(la).qui(self.fiefs[a].seigneur).qui(self.fiefs[b].seigneur).n(but.code(), (self.fiefs[a].gens + self.fiefs[b].gens) as i32).trone(a).trone(b).car(cause).car(self.fiefs[a].evt).pese(6 + bas * 13 + haut * 4));
+        let e = self.arrive(Evt::new(Genre::Guerre).a(ici).vers(la).qui(self.fiefs[a].seigneur).qui(self.fiefs[b].seigneur).n(but.code(), (self.fiefs[a].gens + self.fiefs[b].gens) as i32).trone(a).trone(b).car(cause).car(self.vieux_tort(a, b)).car(self.fiefs[a].evt).pese(6 + bas * 13 + haut * 4));
         let g = self.guerres.len();
         self.guerres.push(Guerre { camps: [vec![a as u16], vec![b as u16]], ennemi: b as u16, but, evt: e, derniere: e, debut: self.date, fin: None, morts: [0; 2], civils: 0, batailles: 0, score: 0 });
         self.actives.push(g);
@@ -256,6 +258,8 @@ impl Terre {
         }
     }
     /// Où l'on va quand son village n'existe plus.
+    /// Ce lieu, s'il y reste quelqu'un ; sinon le plus proche. Un siège meurt en septembre, et l'on n'en choisit un autre qu'en décembre.
+    pub fn habitable(&self, l: usize) -> usize { if self.lieux[l].vivant() { l } else { self.autre_lieu(l) } }
     pub fn autre_lieu(&self, l: usize) -> usize {
         let case = self.lieux[l].case as usize;
         (0..self.lieux.len()).filter(|&j| self.lieux[j].vivant()).min_by_key(|&j| (self.carte.distance(case, self.lieux[j].case as usize), j)).unwrap_or(l)
@@ -272,6 +276,8 @@ impl Terre {
         let mut revenus: BTreeMap<u16, u32> = BTreeMap::new();
         for h in &a.hommes { *revenus.entry(h.lieu).or_default() += 1; }
         self.rentrer(a.hommes);
+        let mut liste = std::mem::take(&mut a.liste);
+        liste.sort_unstable();
         let cause = [a.fievre, self.guerres[a.guerre as usize].derniere].into_iter().find(|&e| e != RIEN).unwrap_or(a.evt);
         for (l, partis) in a.partis {
             let l = l as usize;
@@ -290,7 +296,10 @@ impl Terre {
                 y.conjoint = 0; y.etat = y.etat & !ATTEND | VEUF; y.marque = cause;
             }
             self.attentes.extend(attendent);
-            if perdus >= 20 && perdus * 100 >= partis * 45 { let e = self.arrive(Evt::new(Genre::Deuil).a(l).n(partis as i32, la as i32).trone(a.tete as Fid).car(cause).pese(9 + (perdus / 10).max(1).ilog2() as i32 * 5)); self.lieux[l].plaie = e; }
+            if perdus >= 20 && perdus * 100 >= partis * 45 { let e = self.arrive(Evt::new(Genre::Deuil).a(l).n(partis as i32, la as i32).trone(a.tete as Fid).car(cause).pese(9 + (perdus / 10).max(1).ilog2() as i32 * 5));
+                self.lieux[l].plaie = e;
+                if des.pct(15) { let i = liste.partition_point(|x| (x.0 as usize) < l); self.graver(l, e, liste[i..].iter().take_while(|x| x.0 as usize == l).map(|x| x.1)); }
+            }
         }
         self.ranger_les_lieux();
     }
@@ -640,7 +649,7 @@ impl Terre {
     pub(super) fn clore(&mut self, g: Gid, _qui: Option<usize>) { self.guerres[g].fin = Some(self.date); self.actives.retain(|&x| x != g); self.refaire_les_camps(); }
 
     /// On signe. Ce qu'on y met fait la guerre suivante, ou l'empêche.
-    fn faire_la_paix(&mut self, g: Gid, vainqueur: Option<usize>) {
+    pub(super) fn faire_la_paix(&mut self, g: Gid, vainqueur: Option<usize>) {
         let w = &self.guerres[g];
         let (but, a, b, derniere, debut) = (w.but, w.camps[0][0] as Fid, w.camps[1][0] as Fid, w.derniere, w.debut);
         let morts = w.morts[0] + w.morts[1] + w.civils;

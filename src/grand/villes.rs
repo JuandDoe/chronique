@@ -38,6 +38,7 @@ impl Terre {
         self.emeutes();
         self.batir();
         self.chartes();
+        self.garder_la_cle();
         self.prets();
     }
 
@@ -149,7 +150,7 @@ impl Terre {
             let mut d = cle.pour(l as u64);
             // Il lui faut de l'or tout de suite, et elle en a.
             let or = self.lieux[l].or * 6 / 10;
-            if or < n as i64 / 14 || or < self.fiefs[f].or || self.fiefs[t].las < 16 || !d.pct(4) { continue; }
+            if or < n as i64 / 14 || or < self.fiefs[f].or || self.fiefs[t].las < 16 || !d.pct(2) { continue; }
             let date = self.date;
             let Some(maire) = self.lieux[l].ames.iter().filter(|a| a.metier == Metier::Marchand && (30..66).contains(&a.age(date)) && a.rang < 2 && !a.a(ATTEND)).max_by_key(|a| (a.trait_(Trait::Parole) + a.trait_(Trait::Ruse), a.id)).copied() else { continue };
             let lui = self.fiefs[f].seigneur;
@@ -170,7 +171,21 @@ impl Terre {
             self.devenir_commune(g);
         }
     }
-    fn devenir_commune(&mut self, g: Fid) { let l = self.fiefs[g].siege as usize; self.fiefs[g].commune = true; self.fiefs[g].impot = 6; self.lieux[l].murs = (self.lieux[l].murs + 12).min(96); }
+    /// Une ville libre trop grande, un maire trop aimé : il oublie de s'en aller.
+    fn garder_la_cle(&mut self) {
+        let (cle, date) = (self.cle("prince"), self.date);
+        for f in 0..self.fiefs.len() {
+            let x = &self.fiefs[f];
+            if !x.vit() || !x.commune || x.seigneur == 0 || x.villages < 6 || date - x.depuis < 6 * 12 { continue; }
+            let (p, l) = (x.seigneur, x.siege as usize);
+            let envie = caractere(p, Trait::Ambition) - 62 + (x.villages as i32 / 12).min(12);
+            if envie < 1 || !cle.pour(f as u64).sur(envie as u32, 420) { continue; }
+            let e = self.arrive(Evt::new(Genre::Prince).a(l).qui(p).trone(f).n(self.fiefs[f].gens as i32, 0).car(self.fiefs[f].evt).pese(20 + (self.fiefs[f].gens / 6000).max(1).ilog2() as i32 * 7));
+            self.fiefs[f].commune = false;
+            self.fiefs[f].evt = e;
+        }
+    }
+    pub(super) fn devenir_commune(&mut self, g: Fid) { let l = self.fiefs[g].siege as usize; self.fiefs[g].commune = true; self.fiefs[g].impot = 6; self.lieux[l].murs = (self.lieux[l].murs + 12).min(96); }
     /// On vote avec des fèves. Il y a toujours quelques fèves de trop.
     pub(super) fn elire(&mut self, f: Fid, mort: Aid, evt: Eid) -> bool {
         let (l, date) = (self.fiefs[f].siege as usize, self.date);
@@ -216,7 +231,7 @@ impl Terre {
             self.banques[k].prets.retain(|p| p.1 > 5 || p.2 > 3);
             if let Some(i) = ruine.filter(|&i| i < self.banques[k].prets.len()) {
                 let (f, reste, _, evt) = self.banques[k].prets[i];
-                let gros = reste * 3 > self.lieux[l].or;
+                let gros = reste > 1500 && reste * 3 > self.lieux[l].or;
                 self.banques[k].prets.swap_remove(i);
                 if !gros { continue; }
                 // Un matin, il y a une queue devant une porte. À midi, elle fait le tour de la ville.

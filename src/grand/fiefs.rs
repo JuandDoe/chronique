@@ -69,6 +69,8 @@ pub struct Fief {
     /// Une ville sans seigneur : on y élit un maire.
     pub commune: bool,
     /// Ce que celui qui règne a fait : guerres gagnées, villes saccagées, grands ouvrages.
+    /// Celui d'avant.
+    pub avant: Aid,
     pub victoires: u16,
     pub sacs: u16,
     pub batis: u16,
@@ -155,6 +157,8 @@ impl Terre {
     /// Met quelqu'un à la tête d'une terre.
     pub fn investir(&mut self, f: Fid, a: Ame, evt: Eid) {
         let (siege, d) = (self.fiefs[f].siege as usize, self.date);
+        // On ne tient qu'une terre : l'ancienne attend quelqu'un d'autre.
+        if let Some(g) = self.regne(a.id).filter(|&g| g != f) { self.fiefs[g].seigneur = 0; self.vacances.push((g, Ame::default(), evt)); }
         self.fiefs[f].seigneur = a.id;
         self.fiefs[f].depuis = d;
         self.fiefs[f].commune = false;
@@ -176,7 +180,7 @@ impl Terre {
 
     pub fn fonder_un_fief(&mut self, siege: usize, a: Ame, maison: u16, suzerain: Option<Fid>, evt: Eid) -> Fid {
         let f = self.fiefs.len();
-        self.fiefs.push(Fief { siege: siege as u16, lieux: vec![siege as u16], seigneur: 0, maison, suzerain: PERSONNE, tete: f as u16, grain: 0, or: 0, loyal: 70, prestige: 0, impot: 10, fonde: self.date, mort: None, evt, depuis: self.date, titre: Titre::Chef, gens: self.lieux[siege].ames.len() as u32, propres: self.lieux[siege].ames.len() as u32, villages: 1, las: 0, regence: 0, leve: i32::MIN, gueux: i32::MIN / 2, jacquerie: false, commune: false, victoires: 0, sacs: 0, batis: 0 });
+        self.fiefs.push(Fief { siege: siege as u16, lieux: vec![siege as u16], seigneur: 0, maison, suzerain: PERSONNE, tete: f as u16, grain: 0, or: 0, loyal: 70, prestige: 0, impot: 10, fonde: self.date, mort: None, evt, depuis: self.date, titre: Titre::Chef, gens: self.lieux[siege].ames.len() as u32, propres: self.lieux[siege].ames.len() as u32, villages: 1, las: 0, regence: 0, leve: i32::MIN, gueux: i32::MIN / 2, jacquerie: false, commune: false, avant: 0, victoires: 0, sacs: 0, batis: 0 });
         self.branches.push(vec![]);
         self.lieux[siege].fief = f as u16;
         if let Some(s) = suzerain { self.jurer(f, s); }
@@ -283,6 +287,7 @@ impl Terre {
     pub fn regne(&self, p: Aid) -> Option<Fid> { let f = self.figures.get(&p)?.fief as Fid; (f < self.fiefs.len() && self.fiefs[f].seigneur == p).then_some(f) }
     /// Quelqu'un part vivre ailleurs, avec les siens ou seul : les enfants d'une maison restent dans la maison.
     pub fn deplacer(&mut self, de: usize, vers: usize, p: Aid, avec: bool) {
+        let vers = self.habitable(vers);
         if de == vers { return; }
         let d = self.date;
         let Some(k) = self.lieux[de].trouver(p) else { return };
@@ -485,6 +490,8 @@ impl Terre {
     /// Le maître d'une terre est mort. Qui vient après dépend de l'usage, de ce qu'il a laissé, et de qui le veut.
     pub(super) fn heriter(&mut self, f: Fid, mort: Ame, evt: Eid) {
         if !self.fiefs[f].vit() || self.fiefs[f].seigneur != 0 { return; }
+        if let Some(fin) = self.registre.proche(mort.id).filter(|v| !v.vit()).map(|v| v.fin) { self.surnommer(f, &mort, fin); }
+        self.fiefs[f].avant = mort.id;
         if self.fiefs[f].commune && self.elire(f, mort.id, evt) { return; }
         let (siege, d) = (self.fiefs[f].siege as usize, self.date);
         let coutume = self.peuples[self.peuple_de(f)].coutume;
@@ -529,7 +536,7 @@ impl Terre {
         let e = self.fiefs[f].evt;
         if tete && self.branches[f].len() >= 2 && self.cle("éclater").pour(f as u64).pct(34 + self.fiefs[f].titre as i32 * 7) { self.eclater(f, e); }
         // Le plus fort de ceux qui restent là se sert.
-        let Some(a) = self.lieux[siege].ames.iter().filter(|a| (20..58).contains(&a.age(d)) && a.metier != Metier::Captif).max_by_key(|a| ((a.metier == Metier::Soldat) as i32 * 30 + a.rang as i32 * 25 + a.trait_(Trait::Ambition) + a.trait_(Trait::Courage), a.id)).copied() else { self.dissoudre(f); return };
+        let Some(a) = self.lieux[siege].ames.iter().filter(|a| (20..58).contains(&a.age(d)) && a.metier != Metier::Captif && self.regne(a.id).is_none()).max_by_key(|a| ((a.metier == Metier::Soldat) as i32 * 30 + a.rang as i32 * 25 + a.trait_(Trait::Ambition) + a.trait_(Trait::Courage), a.id)).copied() else { self.dissoudre(f); return };
         let e = self.arrive(Evt::new(Genre::Usurpation).a(siege).qui(a.id).qui(mort.id).n(f as i32, 0).trone(f).car(e).pese(12 + self.fiefs[f].titre as i32 * 10));
         self.fiefs[f].maison = self.fonder_une_maison(&a, siege, e);
         self.fiefs[f].evt = e;

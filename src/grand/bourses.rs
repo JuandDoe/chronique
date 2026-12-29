@@ -23,6 +23,8 @@ impl Terre {
     }
     /// Fait passer de l'or d'une bourse à l'autre. On ne donne jamais ce qu'on n'a pas : rend ce qui est vraiment passé.
     pub fn payer(&mut self, de: Bourse, a: Bourse, combien: i64) -> i64 {
+        // Une terre qui n'existe plus n'a plus de coffre : ce qu'on lui devait reste où il est.
+        if let Bourse::Fief(f) = a { if !self.fiefs[f as usize].vit() { return 0; } }
         let n = combien.clamp(0, (*self.bourse(de)).max(0));
         *self.bourse(de) -= n;
         *self.bourse(a) += n;
