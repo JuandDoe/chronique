@@ -1,17 +1,17 @@
 name: tests
 
-# Les branches, pas les tags : un tag désigne une fusion que « main » vient déjà d'essayer.
+# « main » seulement : chaque branche passe d'abord par ./verifier, et Git refuse l'envoi sinon. Ici, on revérifie sur une machine neuve, avec le dernier Rust.
 on:
   push:
-    branches: ['**']
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Un envoi plus récent sur la même branche rend l'essai d'avant inutile.
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: false
 
 env:
   CARGO_INCREMENTAL: 0 # Tout se compile une seule fois : rien à garder pour la suivante.
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo test --release --locked
+      - run: cargo test --locked
       # Un lien cassé dans le wiki fait échouer la vérification.
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items
 
@@ -34,9 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo build --release --locked --no-default-features
-      - run: cargo test --release --locked --no-default-features --lib --test invariants
-      - run: cargo test --release --locked --no-default-features --doc
+      - run: cargo build --locked --no-default-features
+      - run: cargo test --locked --no-default-features --lib --test invariants
+      - run: cargo test --locked --no-default-features --doc
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items --no-default-features
 
   # Des robots jouent des centaines de parties : trop sûr, trop mortel, ou un ordre que personne n'essaie, et c'est refusé.
@@ -74,7 +74,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libxkbcommon-dev
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - run: echo "COMPILATEUR=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_ENV"
-      # Bevy ne change qu'avec Cargo.lock : on le garde tout compilé. Ce que garde « main » sert à toutes les branches.
+      # Bevy ne change qu'avec Cargo.lock : on le garde tout compilé.
       - uses: actions/cache@v6
         with:
           path: |

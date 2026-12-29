@@ -1,4 +1,6 @@
 //! Les lois de la bulle : un lieu vu de près reste fidèle à la chronique, et se rejoue à l'identique.
+//!
+//! Un fichier par thème, un seul programme : ils partagent leurs mondes. `monde()` n'en joue un qu'une fois, et le recopie.
 #![allow(clippy::possible_missing_else)] // Le style compact enchaîne les gardes sur une même ligne.
 #![allow(clippy::disallowed_types)] // L'ordre n'y compte pas : on n'y fait que comparer.
 

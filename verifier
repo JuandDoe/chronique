@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Tout ce qui doit être vrai avant d'entrer dans « main ». Git refuse l'envoi tant que ceci n'est pas passé sur ce qu'on envoie.
+#   ./verifier          tout, sur le dernier commit
+# Chaque étape garde sa sortie dans target/verifier/ ; on n'affiche que ce qui échoue.
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 2
+git config core.hooksPath .githooks
+if [ -n "$(git status --porcelain)" ]; then echo "Il reste des changements hors commit : on vérifie ce qui sera envoyé, donc un commit."; exit 2; fi
+arbre=$(git rev-parse 'HEAD^{tree}')
+faits="$(git rev-parse --git-common-dir)/verifie"
+[ -e "$faits/$arbre" ] && { echo "Déjà vérifié."; exit 0; }
+git fetch -q origin main || echo "GitHub ne répond pas : on compare au dernier « main » connu."
+sorties="$PWD/target/verifier"; mkdir -p "$sorties"
+
+etape() { # etape NOM COMMANDE…
+    local nom=$1 t=$SECONDS; shift
+    printf '  %-34s' "$nom"
+    if "$@" > "$sorties/$nom.txt" 2>&1; then echo "oui, $((SECONDS - t)) s"
+    else echo "NON"; tail -n 40 "$sorties/$nom.txt"; echo "Tout est dans $sorties/$nom.txt"; exit 1; fi
+}
+avertir() { # comme etape, et montre les écarts sans rien refuser
+    etape "$@"
+    sed -n '/^== Écarts/,$p' "$sorties/$1.txt" | grep -v '^== Écarts' | grep -vx '  aucun' | sed 's/^/      à regarder :/'
+}
+# Bevy compilé pèse des gigaoctets : une deuxième copie de travail peut prendre celui de la première, avec JEU_TARGET=/chemin/jeu/target.
+dans_jeu() { (cd jeu && CARGO_TARGET_DIR="${JEU_TARGET:-target}" "$@"); }
+wiki() { RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items; }
+# Une preuve mal posée mange toute la mémoire : on lui en donne six gigaoctets, là où le système sait le faire.
+preuves() {
+    local p=(cargo kani --no-default-features -Z unstable-options --jobs 2 --output-format terse)
+    if systemd-run --user --scope -q true 2> /dev/null; then systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 "${p[@]}"; else "${p[@]}"; fi
+}
+mesure() { cargo run --release --locked --no-default-features --example "$@"; }
+
+etape garde-fous mesure garde
+sed 's/^/    /' "$sorties/garde-fous.txt" | grep 'dit et expliqué'
+# On repart du dernier commit déjà vérifié, s'il y en a un : si seuls des textes ont changé depuis, le reste tient toujours.
+depuis=origin/main
+for c in $(git rev-list origin/main..HEAD); do [ -e "$faits/$(git rev-parse "$c^{tree}")" ] && { depuis=$c; break; }; done
+if git diff --name-only "$depuis" HEAD | grep -qv '\.md$'; then
+    etape clippy cargo clippy --all-targets --locked -- -D warnings
+    etape clippy-sans-sqlite cargo clippy --all-targets --locked --no-default-features -- -D warnings
+    etape essais cargo test --locked
+    etape sante mesure sante -- verifier
+    avertir sante-mondes-neufs mesure sante -- neuves
+    etape equilibre mesure equilibre -- verifier
+    avertir equilibre-mondes-neufs mesure equilibre -- neuves 48
+    etape jeu-clippy dans_jeu cargo clippy --all-targets --locked -- -D warnings
+    etape jeu-essais dans_jeu cargo test --release --locked
+    etape jeu dans_jeu cargo build --release --locked
+    if ! git diff --quiet origin/main HEAD -- src/modele.rs src/modele src/sim/genese.rs; then
+        if command -v cargo-kani > /dev/null; then etape preuves preuves; else echo "  preuves : Kani n'est pas installé ici, GitHub les refera."; fi
+    fi
+else
+    etape essais-du-wiki cargo test --locked --doc
+fi
+etape wiki wiki
+mkdir -p "$faits" && touch "$faits/$arbre"
+echo "Tout est bon : on peut envoyer."

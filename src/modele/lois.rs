@@ -168,3 +168,24 @@ fn en_double(mut v: Vec<Pid>) -> Vec<Pid> {
     d.dedup();
     d
 }
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Une loi que rien n'enfreint ne dit pas si elle regarde : on lui montre un mort dans une liste.
+    #[test]
+    fn un_mort_dans_une_liste_se_voit() {
+        let mut w = crate::sim::creer(Config { graine: 10, annees: 5, population: 200 });
+        w.avancer(12);
+        assert_eq!(w.lois(0), Vec::<String>::new());
+        let p = w.vivants.iter().copied().find(|&p| w.adulte(p) && w.personnes[p].maison.is_none()).unwrap();
+        w.suite.push(p);
+        assert_eq!(w.lois(0), Vec::<String>::new());
+        let e = w.evts.len() - 1;
+        w.mourir(p, "une fièvre".into(), e);
+        assert!(!w.lois(0).iter().any(|f| f.contains("à la suite")), "le mois même, la nouvelle n'est pas encore connue");
+        w.date += 1;
+        assert!(w.lois(0).iter().any(|f| f.contains("est mort, et encore à la suite du joueur")));
+    }
+}

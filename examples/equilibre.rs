@@ -4,8 +4,10 @@
 //! On compte de quoi l'on tombe, de quoi l'on meurt, ce qu'on gagne, ce que personne ne choisit jamais.
 //!
 //! `-- verifier` échoue si une façon de vivre sort de ses `BORNES`, ou si aucun robot n'a donné un ordre qui existe. Mêmes graines, mêmes chiffres :
-//! rien ne bouge tant qu'aucune règle ne change. La vérification automatique de GitHub le lance à chaque envoi.
+//! rien ne bouge tant qu'aucune règle ne change. `-- neuves` prend les graines de cette version, qu'on n'a jamais vues : seule une loi du monde enfreinte y échoue. `./verifier` lance les deux.
 
+#[path = "commun/graines.rs"]
+mod graines;
 use chronique::{bulle::{combat::{Arme, Membre}, partie::Depart, plan::*, *}, modele::*};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -462,6 +464,7 @@ fn mediane(mut v: Vec<f64>) -> f64 { v.sort_by(f64::total_cmp); v.get(v.len() / 
 fn main() {
     let a: Vec<u64> = std::env::args().skip(1).filter_map(|x| x.parse().ok()).collect();
     let (n, jours) = (a.first().copied().unwrap_or(96), a.get(1).copied().unwrap_or(20));
+    let premiere = graines::premiere(100);
     let (suivant, bilans) = (AtomicUsize::new(0), Mutex::new(vec![]));
     let fils = std::thread::available_parallelism().map_or(4, |n| n.get() * 2 / 3).max(1);
     std::thread::scope(|s| for _ in 0..fils { s.spawn(|| loop {
@@ -472,10 +475,11 @@ fn main() {
         let (v, graine) = if k < tour { (k % VIES.len(), (k / VIES.len()) as u64) } else { (VIES.iter().position(|&v| v == Vie::Chasseur).unwrap(), n + (k - tour) as u64) };
         let vie = VIES[v];
         if longue(vie) && graine * 2 >= n { continue; }
-        let x = jouer(vie, 100 + graine, if longue(vie) { jours * 2 } else { jours });
+        let x = jouer(vie, premiere + graine, if longue(vie) { jours * 2 } else { jours });
         bilans.lock().unwrap().push((v, x));
     }); });
     let bilans = bilans.into_inner().unwrap();
+    let fautes = bilans.iter().any(|b| !b.1.fautes.is_empty());
     let mut ecarts: Vec<String> = bilans.iter().flat_map(|b| b.1.fautes.iter().map(|f| format!("{:?}, {f}", VIES[b.0]))).collect();
     println!("{n} parties de {jours} jours par façon de vivre\n");
     let jour = |t: u64| t as f64 / JOUR as f64;
@@ -545,5 +549,6 @@ fn main() {
     println!("== Vues plus de cent fois, prises jamais ou presque\n  {}", offres.iter().filter(|(_, (v, p))| *v > 100 && p * 200 < *v).map(|(k, _)| *k).collect::<Vec<_>>().join(", "));
     ecarts.extend(GESTES.iter().filter(|g| !gestes.contains_key(*g) && !JAMAIS.contains(g)).map(|g| format!("{g} : aucun robot ne donne cet ordre")));
     println!("== Écarts\n  {}", if ecarts.is_empty() { "aucun".into() } else { ecarts.join("\n  ") });
-    if !ecarts.is_empty() && std::env::args().any(|a| a == "verifier") { std::process::exit(1); }
+    // Une loi du monde enfreinte est un bug, quelles que soient les graines.
+    if fautes || !ecarts.is_empty() && std::env::args().any(|a| a == "verifier") { std::process::exit(1); }
 }
