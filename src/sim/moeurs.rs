@@ -55,6 +55,8 @@ impl Monde {
             Genre::Peste if dit("La peste") || dit("La grande peste") => vec![(Usance::Etranger, -14)],
             Genre::Matiere if dit(" rapporte ") => vec![(Usance::Etranger, 10)],
             Genre::Foire => vec![(Usance::Etranger, 2)],
+            // Celui qui s'installe est l'étranger d'hier.
+            Genre::Fondation if dit(" s'installe ") => vec![(Usance::Etranger, 2)],
             _ => vec![],
         }
     }

@@ -206,7 +206,6 @@ impl Bulle {
     /// Ce qui nous attend quand on arrive quelque part, à pied ou par l'eau.
     pub(super) fn debarquer(&mut self) {
         self.cohue = None;
-        self.assemblees.clear();
         self.entrer_dans_la_peste();
         if self.route.is_none() && self.w.siege_devant(self.lieu).is_some() { self.noter("Des tentes autour du manoir, et des pieux autour des fenêtres. Le village fait semblant de travailler.".into()); }
         self.conclure_l_escorte();
@@ -220,6 +219,8 @@ impl Bulle {
     pub(super) fn peupler(&mut self) {
         self.route = None;
         self.plan = Plan::new(&self.w, self.lieu);
+        // On ne cherche pas ici la taverne du village d'avant.
+        self.assemblees.clear();
         self.scene += 1;
         self.corps.clear();
         for p in self.w.par_lieu[self.lieu].clone() { if !self.guide(p) && !self.w.dans_les_bois(p) { self.entrer(p, false); } }

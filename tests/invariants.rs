@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 2433519364750096516), (10, 500, 14140286519794260500), (7, 2000, 17809674122197775673)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 12847834017376640617), (10, 500, 12782138303765434262), (7, 2000, 1485598806177646861)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1143,6 +1143,40 @@ fn les_recits_ne_se_repetent_pas_et_ne_mentent_pas() {
             assert!(plus * 20 < n && lus.len() * 6 > n, "graine {}, {g:?} : {plus} fois la même phrase, {} récits pour {n}", w.cfg.graine, lus.len());
         }
     }
+}
+
+/// Une foire apporte la peste, une crue la moisson, la paix des brigands : ce qui arrive ici pèse là-bas.
+#[test]
+fn un_domaine_en_touche_un_autre() {
+    let mut s = [0; 9];
+    for w in (1..=20).map(vu) {
+        for e in &w.evts {
+            let de = |g: Genre| e.causes.iter().any(|&c| w.evts[c].genre == g);
+            let vus = [e.genre == Genre::Peste && de(Genre::Foire), e.titre.contains("Une belle moisson sur la boue") && de(Genre::Fleuve), e.titre.contains("prend le maquis") && de(Genre::Paix), e.genre == Genre::Naissance && de(Genre::Hiver),
+                e.genre == Genre::Duel && de(Genre::Renom), e.titre.contains(" met d'accord ") && de(Genre::Renom), e.titre.contains(" quitte la terre morte") && de(Genre::Friche), e.titre.contains(" jure de ") && de(Genre::Chanson), e.genre == Genre::Betes && de(Genre::Pays)];
+            for (k, v) in vus.into_iter().enumerate() { s[k] += v as usize; }
+        }
+    }
+    eprintln!("fièvres de foire, moissons de boue, soldats sans solde, naissances d'hiver, défis à un nom, querelles tranchées, terres quittées, serments de chanson, bêtes dérangées : {s:?}");
+    assert!(s.iter().all(|&n| n > 0) && s[1] > 20 && s[2] > 10 && s[3] > 60, "{s:?}");
+}
+
+/// Un joueur dont on chante la bravoure finit par trouver un gant à ses pieds. Personne ne se bat à sa place.
+#[test]
+fn un_nom_attire_les_gants() {
+    let mut venus = 0;
+    for g in 1..=8 {
+        let mut w = vu(g).clone();
+        let Some(j) = w.vivants.iter().copied().find(|&p| w.age(p) < 30 && w.age(p) >= 20 && w.personnes[p].maison.is_none() && w.captif(p).is_none() && w.par_lieu[w.personnes[p].lieu].len() > 15) else { continue };
+        (w.joueur, w.personnes[j].renom) = (Some(j), Some(Renom::Brave));
+        for _ in 0..120 {
+            w.avancer(1);
+            if !w.vivant(j) || w.visites.iter().any(|v| v.affaire == Affaire::Defi) { break; }
+        }
+        venus += w.visites.iter().any(|v| v.affaire == Affaire::Defi) as i32;
+        assert!(!w.evts[vu(g).evts.len()..].iter().any(|e| e.genre == Genre::Duel && e.acteurs.iter().any(|a| a.1 == j)), "graine {g} : un duel sans lui");
+    }
+    assert!(venus >= 2, "{venus} défis sur 8 mondes");
 }
 
 /// Les villages n'ont pas les mêmes usages, ils en changent, et l'on sait pourquoi. Et cela se paie en vies et en or.

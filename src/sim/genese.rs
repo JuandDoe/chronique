@@ -15,7 +15,7 @@ pub(crate) fn vide(cfg: Config) -> Monde {
         maisons: vec![], lieux: vec![], evts: vec![], rumeurs: vec![], mysteres: vec![], enquetes: vec![], cartes: vec![], pactes: vec![], joueur: None, visites: vec![], suite: vec![], tetes: vec![], captifs: vec![], bandes: vec![], compagnies: vec![],
         fleaux: vec![], malades: vec![], remis: Default::default(), a_eprouver: 0, meutes: vec![], ruines: vec![], trouvailles: vec![], perdus: vec![],
         reliques: vec![], cottes: Default::default(), revers: Default::default(), facons: vec![], animaux: vec![], masques: vec![], brulis: vec![], etincelles: vec![], dettes: vec![], asiles: vec![], saints: vec![], pelerins: vec![],
-        heresies: vec![], contrats: vec![], penuries: vec![], barrage: None, evts_juges: 0, evts_annonces: 0, evts_precises: 0, nouvelles: vec![],
+        heresies: vec![], contrats: vec![], penuries: vec![], barrage: None, evts_juges: 0, evts_annonces: 0, evts_precises: 0, evts_retombes: 0, nouvelles: vec![],
         echos: vec![], menestrels: vec![], chansons: vec![], ecoles: vec![], fleuve: vec![], passeurs: vec![], peages: vec![], crues: vec![], ennemis: vec![], galeries: vec![], mordus: vec![], voiles: vec![], guildes: vec![], sieges: vec![], foire: None,
         fugues: vec![], friches: vec![], appels: vec![], manoirs: vec![], eclats: vec![], testaments: vec![], a_enterrer: vec![],
         meutes_vues: 0, cours: BTreeMap::new(), nourris: BTreeMap::new(), promesses: vec![], projets: vec![], jures: vec![],

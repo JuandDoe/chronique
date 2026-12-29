@@ -173,7 +173,9 @@ impl Monde {
             if !self.alea.pct(12) { return; }
             if let Some(s) = self.meilleur_savoir(p) { self.pratiquer(c, s, 1200); }
             let t = self.dire("enfance_tablier", Scene { a: Some(c), b: Some(p), l: Some(l), ..Default::default() });
-            let e = self.evt(Genre::Enfance, l, 10, format!("{} fait comme {}", tp(c), tp(p)), t, &[(Role::Acteur, c), (Role::Evoque, p)], &[]);
+            // Ce qu'on lui a montré petit, et qu'il n'a pas oublié.
+            let causes: Vec<Eid> = self.personnes[c].souvenirs.iter().filter(|s| s.cible == p && s.poids > 0 && s.herite_de.is_none()).max_by_key(|s| (s.poids, s.evt)).map(|s| s.evt).into_iter().collect();
+            let e = self.evt(Genre::Enfance, l, 10, format!("{} fait comme {}", tp(c), tp(p)), t, &[(Role::Acteur, c), (Role::Evoque, p)], &causes);
             self.retenir(p, c, 14, e, "un tablier repris".into());
         } else if o < BOUDE {
             let causes: Vec<Eid> = self.pire_contre(c, p).map(|s| s.evt).into_iter().collect();

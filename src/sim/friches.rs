@@ -68,7 +68,7 @@ impl Monde {
             }
         }
     }
-    fn riverains(&self, f: Friche) -> Vec<Pid> { [f.entre.0, f.entre.1].iter().flat_map(|&l| self.par_lieu[l].iter().copied()).filter(|&p| self.disponible(p)).collect() }
+    pub(super) fn riverains(&self, f: Friche) -> Vec<Pid> { [f.entre.0, f.entre.1].iter().flat_map(|&l| self.par_lieu[l].iter().copied()).filter(|&p| self.disponible(p)).collect() }
 
     /// Une nuit, quelque chose de blanc est au bout du champ.
     fn sortir_du_verre(&mut self, f: Friche) {

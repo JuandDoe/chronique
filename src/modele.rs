@@ -1190,6 +1190,8 @@ pub struct Monde {
     pub evts_annonces: usize,
     /// Le premier récit auquel on n'a pas encore cherché une précision vraie à ajouter.
     pub evts_precises: usize,
+    /// Le premier événement dont on n'a pas encore cherché ce qu'il entraîne ailleurs (`sim/retombees.rs`).
+    pub evts_retombes: usize,
     pub nouvelles: Vec<Nouvelle>,
     pub echos: Vec<Eid>,
     /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.

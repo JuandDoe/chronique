@@ -48,7 +48,7 @@ impl Monde {
     }
 
     /// Quelqu'un rentre tard, ou cherche une brebis.
-    fn attaquer_un_berger(&mut self, id: usize) {
+    pub(super) fn attaquer_un_berger(&mut self, id: usize) {
         let Some(m) = self.meute(id).cloned() else { return };
         let l = m.lieu;
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].maison.is_none()).collect();

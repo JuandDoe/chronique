@@ -109,6 +109,8 @@ Le reste est dans ta main :
 
 Parle à quelqu'un qui a une arme et défie-le devant tous : au premier sang, pour dix pièces, ou à mort. Il peut refuser, et on en rira. Dans le cercle, personne ne s'en mêle, et tuer n'est pas un meurtre. Celui que tu tiens à tes pieds, tu peux le laisser vivre. Si c'est toi qu'on défie, ramasse le gant ou porte ta honte.
 
+Si l'on te dit brave, attends-toi à en voir venir : des jeunes qui n'ont rien contre toi, et qui veulent ton nom.
+
 Le Haut-Siège annonce ses tournois trois mois à l'avance, et toutes les tavernes en parlent. Le mois venu, inscris-toi au manoir : trois adversaires, trois touches chacun. On parie à la taverne, on paie l'écuyer d'en face si l'on n'a pas peur d'être chassé, et l'on tend la main au vaincu, ou pas. Un héritier couché dans la boue ne l'oubliera jamais.
 
 ## Pourquoi

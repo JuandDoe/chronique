@@ -38,7 +38,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 12 | des villages qui ne se ressemblent pas | **fait** |
 | 13 | des nouvelles qui voyagent | **fait** |
 | 14 | des textes qui ne se répètent pas, et ne mentent pas | **fait** |
-| 15 | des effets d'un domaine à l'autre | à faire |
+| 15 | des effets d'un domaine à l'autre | **fait** |
 | 16 | des époques | à faire |
 | 17 | la curiosité n'est plus punie | à faire |
 | 18 | regarder le monde sans personnage | à faire |
@@ -112,3 +112,5 @@ Ce que `sante` ne mesure pas encore :
 - **Bornes changées.** Élargies : bagarreur à terre 85 → 95 %, voleur et cambrioleur à terre le premier jour 85 → 92 et 50 → 60 % (deux fois plus de témoins), récits jamais lus 10 → 7 et 6 → 4,5 % (deux fois plus d'événements, à reprendre au point 14). Resserrées : population, morts sans raison, événements isolés, gens suivis, gens dehors.
 - **Point 14.** « donne à … une fille » revenait 2 428 fois en deux siècles. Trois remèdes : environ 350 tournures de plus pour les situations les plus fréquentes ; `dementi()`, qui écarte une tournure que la date ou le lieu contredit ; `src/sim/precisions.rs`, qui ajoute à la plupart des récits un fait vrai tiré du monde. Récits jamais lus, en l'an 50, après un siècle, à la fin : 9 / 6 / 2 → 52 / 42 / 18 %. La phrase de naissance la plus fréquente : 76 fois. Mesure ajoutée : récits démentis par la saison ou le lieu, 0 %.
 - **Ce que la mesure ne dit pas.** Un récit compte comme neuf dès qu'une de ses phrases change. À l'oreille, on reconnaît toujours les morceaux.
+- **Point 15.** Une carte de qui entraîne quoi a montré les impasses : un surnom ne provoquait rien, une foire ne transmettait rien, une crue ne nourrissait rien. `src/sim/retombees.rs` ajoute onze effets d'un domaine à l'autre, qui changent tous quelque chose et citent leur cause. Causes croisées 64,8 → 65,2 %, au but. Une maison qui paie sa dette d'un serment, notée au point 6 : elle n'arrivait presque jamais ; six fois maintenant, en trois mondes de trois cents ans et mille personnes.
+- **Piège.** Une part se dilue : onze effets nouveaux ne la font monter que de 0,4 point sur 160 000 liens. Pour savoir s'ils arrivent, l'essai `un_domaine_en_touche_un_autre` les compte un par un.

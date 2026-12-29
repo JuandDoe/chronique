@@ -255,6 +255,20 @@ mod essais {
         }
         unreachable!()
     }
+    /// Arriver ailleurs un soir de pluie avec quelqu'un qu'on attendait à la taverne d'en face.
+    #[test]
+    fn on_ne_cherche_pas_ici_la_taverne_d_avant() {
+        let (mut b, v) = matin();
+        while b.heure().0 != 19 { b.tic(); }
+        let ailleurs = (0..b.w.lieux.len()).find(|&l| l != b.lieu && b.w.lieux[l].hameau.is_none()).unwrap();
+        b.assemblees = vec![Assemblee { quoi: Rite::Veillee, evt: 0, coeur: vec![v[0]], venus: vec![], ou: CENTRE, toit: Some(999), debut: 0, fin: 24 * 60, annoncee: false, vu: 0 }];
+        b.w.placer(v[0], ailleurs);
+        b.lieu = ailleurs;
+        b.peupler();
+        for _ in 0..JOUR / 24 { b.tic(); }
+        assert!(b.corps_de(v[0]).is_some() && b.assemblees.is_empty());
+    }
+
     fn autour(b: &Bulle, k: usize) -> usize {
         let a = &b.assemblees[k];
         b.reunis(a)
