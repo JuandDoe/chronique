@@ -1,4 +1,6 @@
 //! Les lieux perdus vus de près : un vieux fort, un tombeau, un tertre, à l'écart de la route. Et ceux qui y dorment.
+//!
+//! Repères : Forts, tertres et tombeaux à l'écart des routes (`ruine_sur()`), hameaux déserts ; les reliques : qui les porte et qui les a portées. Aussi : `src/sim/ruines.rs`.
 
 use super::*;
 use crate::sim::reliques::{Reponse, COMMANDE, MAITRE, OCCASION};

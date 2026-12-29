@@ -1,4 +1,6 @@
 //! Les objets qui ont une histoire : qui les a forgés, portés, volés, et ceux qui viennent les réclamer.
+//!
+//! Repères : Les lames qui ont un nom et les anneaux : forger, prendre, réclamer, vendre. La bulle en parle dans `src/bulle/ruines.rs`.
 
 use super::*;
 

@@ -1,4 +1,6 @@
 //! Les règles du monde, mois après mois.
+//!
+//! Repères : La boucle : `avancer()`, `mois()`, `evt()`, `dire()`.
 
 pub(crate) mod animaux;
 mod bataille;

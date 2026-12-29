@@ -1,4 +1,6 @@
 //! Les chevaux et les chiens vus de près. Ce sont ceux de la chronique : celui qui meurt ici manque là-bas.
+//!
+//! Repères : Chevaux et chiens (`Animal`, `Bestiau`) : acheter, monter, charger, voler, veiller, suivre une piste. Aussi : `src/sim/animaux.rs`, `jeu/src/animaux.rs`.
 
 use super::*;
 

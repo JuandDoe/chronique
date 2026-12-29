@@ -1,4 +1,6 @@
 //! Le joueur vieillit comme les autres : ce qu'il en sent, à qui il transmet, et de qui il apprend encore. Les règles du corps sont dans `sim/age.rs`.
+//!
+//! Repères : Vieillir : `declin()`, `tremblement()`, les cicatrices (`marquer()`), maîtres et élèves (`Ecole`, `Matiere`). `savoir()` compte la main qui tremble, `su()` non. Aussi : `src/sim/age.rs`.
 
 use super::*;
 

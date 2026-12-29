@@ -1,4 +1,6 @@
 //! La peste vue de près : des croix sur les portes, des lits pleins, une route barrée, et une fièvre qu'on peut attraper.
+//!
+//! Repères : La peste, malade par malade (`Malade`, `Fleau`) : contagion, veilles, fuites, routes barrées, la fièvre du joueur. Aussi : `src/sim/peste.rs`.
 
 use super::*;
 

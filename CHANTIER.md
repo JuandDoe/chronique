@@ -1,6 +1,6 @@
 # Chantier : un monde qui vit
 
-Le 28 décembre 2026, un examen sans concession de la v0.25.1 a donné dix-huit points à reprendre. Ce fichier dit où en est le travail et comment le continuer, depuis n'importe quelle machine. Il disparaît quand tout est fini.
+Le 28 décembre 2026, un examen sans concession de la v0.25.1 a donné dix-huit points à reprendre. Ce fichier dit où en est le travail et comment le continuer, depuis n'importe quelle machine. Il disparaît quand tout est fini ; les pièges et les décisions, eux, vont au fur et à mesure dans [src/wiki/decisions.md](src/wiki/decisions.md).
 
 ## Reprendre
 
@@ -23,7 +23,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 
 | Point | Sujet | État |
 |---|---|---|
-| 4 | un contrôle de santé du monde | **fait**, v0.25.2 |
+| 4 | un contrôle de santé du monde | **fait**, v0.26.0 |
 | – | les lois du monde, gardées par la machine (`lois()`, clippy, Kani) | **fait** |
 | 1 | les métiers répondent à un besoin | **fait** |
 | 2 | les noms de famille naissent aussi | **fait** |

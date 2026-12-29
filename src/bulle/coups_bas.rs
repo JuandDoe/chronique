@@ -1,4 +1,6 @@
 //! Tuer sans se battre, et mentir pour perdre quelqu'un. Ce que la chronique en retient est dans `sim/coups_bas.rs`.
+//!
+//! Repères : Poison, corps maquillés, innocents accusés, mensonges (`Mystere`, `Rumeur.eventee`) ; la vérité qui ressort. Aussi : `src/sim/coups_bas.rs`.
 
 use super::*;
 

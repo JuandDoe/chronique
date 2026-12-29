@@ -1,4 +1,6 @@
 //! La seconde porte, derrière les chandelles : vendre ce qu'on cherche, prendre une besogne, en commander une, être d'un coup à plusieurs, ou aller tout dire à l'intendant. Ce que fait la guilde sans le joueur est dans `sim/guilde.rs`.
+//!
+//! Repères : La guilde (`Guilde`, `Casse`, `Projete`, `Commande`, `Besogne`) : recel, contrats, coups à plusieurs, traîtres ; la charrette de l'impôt (`Motif::Convoi`). Aussi : `src/sim/guilde.rs`, `jeu/src/guilde.rs`.
 
 use super::*;
 use crate::sim::{DELATION, GRILLE, RECEL};

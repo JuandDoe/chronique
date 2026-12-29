@@ -1,6 +1,8 @@
 //! Ce qui rassemble un village en plein jour : des noces, un enterrement, un berceau, une dispute, une veillée. Un jour vaut un mois : ce que la chronique vient d'écrire se joue le jour même, avec ceux que cela regarde.
 //!
 //! La chronique décide de tout ; ici, on y va, et l'on se souvient de qui est venu.
+//!
+//! Repères : Ce qui rassemble le village dans la journée (`Assemblee`, `Rite`) : noces, adieux, berceau, dispute, veillée. `convoquer()` les tire au matin de ce que le mois vient d'écrire, `attendu()` y envoie chacun, `y_etre()` retient que le joueur est venu.
 
 use super::*;
 

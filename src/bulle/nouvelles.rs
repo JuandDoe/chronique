@@ -1,4 +1,6 @@
 //! Ce qu'on raconte des autres villages, vu de près : ce qu'on apprend en arrivant, et ce qu'on y apporte. Comment cela voyage sans nous est dans `sim/nouvelles.rs`.
+//!
+//! Repères : Ce qu'un village sait des autres (`Nouvelle`, `Recue`), ce qui s'y déforme (`Dite`), ce que cela fait faire (`Monde.echos`). Hors de chez soi, on ne montre au joueur que ce qui est arrivé jusqu'à lui. Aussi : `src/sim/nouvelles.rs`.
 
 use super::*;
 

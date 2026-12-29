@@ -1,4 +1,6 @@
 //! Être jugé, ou se mêler du procès d'un autre : les témoins qu'on achète, ce qu'on dit au juge, et la corde. Les règles sont dans `sim/proces.rs`.
+//!
+//! Repères : Les audiences (`Audience`) : témoins, faux témoins, plaidoiries, sentences ; l'exil et l'échafaud du joueur. Aussi : `src/sim/proces.rs`.
 
 use super::*;
 

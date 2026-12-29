@@ -1,5 +1,7 @@
 //! Les usages d'un village : qui hérite, si l'on se bat, ce qu'on fait des mages, des étrangers et du sang versé.
 //! Rien n'est écrit d'avance : chaque chose qui arrive fait pencher un peu, et un jour on ne fait plus comme avant.
+//!
+//! Repères : Les usages d'un village (`Usance`, `Pli`, `coutume()`) : héritage, duel, mages, étrangers, sang ; ce qui les fait pencher (`lecon()`), ce qu'ils changent.
 
 use super::*;
 

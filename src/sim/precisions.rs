@@ -1,4 +1,6 @@
 //! Ce qui rend un récit différent du précédent : une chose vraie de plus. Un deuil récent, une vieille rancune, la neige, la troisième fois en dix ans. Rien n'est inventé, et rien ici ne change l'histoire : on ne tire qu'avec `verbe`.
+//!
+//! Repères : La phrase vraie de plus à la fin d'un récit (`preciser()`, `faits()`) : une nouvelle sorte se range dans `SORTES` et dans `textes.rs`.
 
 use super::*;
 

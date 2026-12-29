@@ -1,4 +1,6 @@
 //! L'ennemi juré vu de près : il revient armé, avec du monde, et prend quelque chose en partant. On peut l'attendre, le tuer, le soigner, plier, ou lui tendre la main. Le reste est dans `sim/ennemis.rs`.
+//!
+//! Repères : L'ennemi juré (`Ennemi`) : il s'entraîne, revient (`Affaire::Retour`), renonce ou s'estime (`s_estimer()`). Les chutes du jour attendent la nuit dans `Bulle.chutes`. Aussi : `src/sim/ennemis.rs`.
 
 use super::*;
 

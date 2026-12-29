@@ -1,4 +1,6 @@
 //! Laissé pour mort : on rouvre les yeux chez quelqu'un, avec ce qui reste de soi. La chance s'use : chaque morceau perdu en enlève un peu.
+//!
+//! Repères : Laissé pour mort (`en_rechapper()`) : la chance (`chance_d_en_rechapper()`), et ce qu'elle coûte (`revenir_de_loin()`) : un membre, une dette, un compagnon. Aussi : `src/sim/rescapes.rs`.
 
 use super::*;
 use crate::sim::rescapes::Peril;

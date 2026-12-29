@@ -1,5 +1,7 @@
 //! Le poids des coups : le corps qui part avec le bras, celui qui recule, celui qui tombe, et le bref arrêt quand cela frappe fort.
 //! Rien que de l'image : la bulle ne sait pas qu'on la regarde. Les deux rendus s'en servent, le pixel à travers les silhouettes du simple.
+//!
+//! Repères : Le poids des coups à l'écran : élan, recul, chute, arrêt bref ; lu par les deux rendus (`Coup.par` dit d'où vient le coup).
 
 use super::*;
 

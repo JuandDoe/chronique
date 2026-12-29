@@ -1,4 +1,6 @@
 //! Le but qu'on se donne : rien ne l'impose, rien ne le montre du doigt. On le dit tout haut, et l'on vit avec.
+//!
+//! Repères : Le but qu'on se donne et qu'on jure (`Envie`, `Jure`, `avancee()`), tenu, abandonné ou repris après une mort. Celui du joueur ne se règle que dans la bulle. Aussi : `src/sim/serments.rs`.
 
 use super::*;
 use crate::sim::serments::envie;

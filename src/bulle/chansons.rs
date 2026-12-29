@@ -1,4 +1,6 @@
 //! Les chansons, à la taverne : les écouter, en payer une, y entendre son propre nom.
+//!
+//! Repères : Les ménestrels et leurs chansons (`Chanson`, `Ton`, `Ecart`) : un fait vrai, déformé, qui court les villages ; la page Chansons. Aussi : `src/sim/chansons.rs`.
 
 use super::*;
 

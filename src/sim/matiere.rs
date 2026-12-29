@@ -2,6 +2,8 @@
 //!
 //! Rien ici n'est tiré au sort, sauf ce qui arrête un filon. Ce qui manque quelque part manque pour une raison :
 //! une route coupée, un puits noyé, une guerre entre les deux. La pénurie cite cette raison, et ses suites citent la pénurie.
+//!
+//! Repères : Les réserves de chaque lieu (`Remise`, `besoin()`, `avance()`), les routes coupées (`route_coupee()`), les pénuries et leurs suites ; barrer une route. Tout ce qui se fabrique passe par `puiser()`. Aussi : `src/bulle/matiere.rs`.
 
 use super::*;
 

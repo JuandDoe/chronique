@@ -1,4 +1,6 @@
 //! Au fond : piocher, étayer, garder une pépite, comploter à voix basse, et remonter tous ensemble. On y descend aussi de son plein gré, pour la paye ou pour quelqu'un. Les règles de la galerie sont dans `sim/mine.rs`.
+//!
+//! Repères : La mine et le bagne (`Galerie`, `Captif.mine`, `Geole::Mine`) : éboulements, pépites, soulèvements ; y descendre libre. Le bâtiment est `Usage::Mine`. Aussi : `src/sim/mine.rs`.
 
 use super::*;
 

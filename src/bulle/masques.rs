@@ -1,4 +1,6 @@
 //! Se faire passer pour un autre : l'habit, le faux nom, et les yeux qui s'attardent.
+//!
+//! Repères : Faux noms et couleurs d'emprunt (`Masque`, `dupe()`) : ce qu'on fait sous un masque reste au masque, tant que personne ne nous reconnaît. Aussi : `src/sim/masques.rs`.
 
 use super::*;
 use crate::sim::masques::{HABIT, LIVREE};

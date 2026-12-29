@@ -1,4 +1,6 @@
 //! Reprendre une vie déjà commencée : on se réveille dans son lit, ou au bout de sa chaîne, avec tout ce qu'on ne savait pas qu'on devait. Qui l'on peut devenir est dans `sim/destins.rs`.
+//!
+//! Repères : Reprendre la vie d'un habitant (`Destin`, `Sort`, `vie_libre()`), au départ (`Depart.qui`) ou à la mort (`Ordre::Incarner`) ; la page Destins. Aussi : `src/sim/destins.rs`.
 
 use super::*;
 use crate::sim::destins::Sort;

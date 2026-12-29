@@ -1,4 +1,6 @@
 //! Amitiés et rivalités : des liens choisis, hors du sang et du mariage. Ils aident, ils piquent, et parfois se retournent.
+//!
+//! Repères : Amitiés et rivalités ; `vecu()` dit ce que deux personnes ont en commun (`Vecu` : service, épreuve, enfance, noces), et sert aussi aux amours et aux mariages. Entre gens du commun, un lien ne s'écrit que s'il sort de l'ordinaire.
 
 use super::*;
 

@@ -1,4 +1,6 @@
 //! Ce que les malheurs laissent derrière eux : la faim et le chagrin qui tuent des mois plus tard, les berceaux vides, ceux qui partent, et un pays qui met des années à se remplir.
+//!
+//! Repères : Ce que les malheurs laissent : ce qui pèse sur quelqu'un et peut l'emporter (`Peine`, `peine_de()`), la famine en cours (`famine_ici()`), l'exode, et `monde_attendu()` : la chronique suit moins de gens quand le pays se vide.
 
 use super::*;
 

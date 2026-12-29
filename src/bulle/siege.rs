@@ -1,4 +1,6 @@
 //! Tenir tête au seigneur : les gardes, le refus, l'assaut. Les coups eux-mêmes sont ceux d'une bataille.
+//!
+//! Repères : Refuser l'impôt, les gardes, l'assaut : une bataille sans guerre (`Champ.guerre` vide). Aussi : `src/sim/siege.rs`.
 
 use super::*;
 use crate::sim::{Champ, Motif};

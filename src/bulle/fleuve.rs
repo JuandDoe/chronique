@@ -1,4 +1,6 @@
 //! Prendre une barque, passer sous une chaîne, tomber sur des pirates, tirer quelqu'un de l'eau. Le fleuve lui-même est dans `sim/fleuve.rs`.
+//!
+//! Repères : Le fleuve (`Monde.fleuve`, d'amont en aval) : passeurs, chaînes (`Peage`), crues (`Crue`), pirates, noyés. Son tracé a son propre hasard ; l'eau du plan est dans `plan.rs` (`Sol::Eau`, `quai`). Aussi : `src/sim/fleuve.rs`.
 
 use super::*;
 use crate::sim::fleuve::{BARQUE, PASSAGE};

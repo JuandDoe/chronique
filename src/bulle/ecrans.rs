@@ -1,4 +1,6 @@
 //! Ce que montrent les écrans du jeu — le sac, l'étal, la bande — et ce qu'on peut y faire. L'image les dessine, et ne décide de rien.
+//!
+//! Repères : Ce que montrent le sac, les tiens et l'étal (`Article`, `Rayon`), et ce qu'on y fait (`Mettre`, `Jeter`, `Confier`, `Troquer`) ; l'image les dit en lignes de cases (`Vue`), comme toutes les listes d'un comptoir. Aussi : `jeu/src/ecrans.rs`.
 
 use super::*;
 

@@ -1,4 +1,7 @@
 //! Notre maison, si l'on a eu l'audace d'en fonder une : le coffre, les vassaux, les pactes, les guerres qu'on déclare, et le fauteuil où il ne fait pas bon s'asseoir. Les autres maisons font de même dans `sim/maisons.rs`.
+//!
+//! Repères : Fonder sa maison (`peut_fonder()`, `Blason`), les pactes, les appels d'alliés (`Appel`), les guerres que déclare le joueur, l'héritier d'une maison. Un manoir bâti après coup est dans `Monde.manoirs` : le
+//! plan du village n'en bouge pas. Aussi : `src/sim/maisons.rs`, `jeu/src/bannieres.rs`.
 
 use super::*;
 use crate::sim::{maisons::{FONDER, MARCHER}, seigneurie::{Titre, JUSTE, LEGERE, LOURDE}};

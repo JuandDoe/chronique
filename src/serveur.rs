@@ -1,6 +1,8 @@
 //! Un serveur web minuscule, pour montrer la carte en direct dans le navigateur de cette machine.
 //!
 //! Il ne connaît pas le monde : chaque demande part vers la boucle de jeu, qui seule y touche et répond.
+//!
+//! Repères : Le serveur local de la carte en direct ; `Jeu`, dans `main.rs`, lui répond.
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};

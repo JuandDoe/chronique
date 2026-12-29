@@ -1,4 +1,6 @@
 //! Le monde où tu n'es jamais venu : la même graine, les mêmes années, sans toi. Ce qu'il en sort est dans `sim/suites.rs`.
+//!
+//! Repères : Le monde sans le joueur : la même graine revécue (`sans_moi()`), comparée (`Ecarts`), et ce qui descend de ses actes (`suites_de()`). Aussi : `src/sim/suites.rs`, `jeu/src/ombres.rs`.
 
 use super::*;
 

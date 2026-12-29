@@ -1,4 +1,6 @@
 //! La tâche de chacun des nôtres. On la confie une fois ; elle se fait tous les jours, sous nos yeux ou à la maison.
+//!
+//! Repères : La tâche de chacun (`Emploi`) : nos compagnons, ceux qui tiennent la maison, les vivres ; les compagnies d'habitants sur les routes. Aussi : `src/sim/compagnies.rs`.
 
 use super::*;
 

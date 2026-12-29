@@ -1,4 +1,6 @@
 //! Traverser une terre morte : le verre sous les semelles, ce qui marche à côté de nous, ce qui brille par terre, et ce qu'on oublie. Ce qu'elle fait aux villages est dans `sim/friches.rs`.
+//!
+//! Repères : Les terres mortes (`Friche`, `friche_sur()`, `Sol::Verre`), leurs bêtes (`Espece::Bleme`), les éclats (`eclats_de()`) que `payer_le_prix()` consomme, la raison qui s'use, ce qu'on oublie. Aussi : `src/sim/friches.rs`, `jeu/src/verre.rs`.
 
 use super::*;
 use crate::sim::friches::{ECLAT, REFERMER};
