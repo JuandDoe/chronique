@@ -1,5 +1,7 @@
 //! Un siècle ne ressemble pas au suivant. De loin en loin, des années de froid, de guerre, de prêches, de voiles ou de belles foires s'installent pour cinquante ou cent ans, et finissent par porter un nom.
 //! Une époque naît de ce qui vient d'arriver, pèse sur les hasards du pays tant qu'elle dure, puis s'use.
+//!
+//! Repères : `vie_des_epoques()` les fait naître et finir, `au_temps()` change une chance tant qu'elles durent, `jadis()` est ce qu'en disent les vieux.
 
 use super::*;
 

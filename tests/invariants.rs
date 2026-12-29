@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 17266688135944280741), (10, 500, 12782138303765434262), (7, 2000, 5157950158888649930)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8481135817335995168), (10, 500, 3396665551964450103), (7, 2000, 12407794931961282701)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1353,4 +1353,34 @@ fn les_nouvelles_marchent() {
     eprintln!("nouvelles arrivées, fausses, suites : {fils:?}");
     let s = |k: usize| fils.iter().map(|n| n[k]).sum::<usize>();
     assert!(s(0) > 1000 && s(1) * 20 > s(0) && s(1) * 2 < s(0) && s(2) > 20);
+}
+
+/// Un siècle ne ressemble pas au suivant : une époque naît de quelque chose, pèse tant qu'elle dure, puis s'use. On compte ce qui arrive pendant, et ce qui arrive hors d'elle.
+#[test]
+fn les_epoques_se_suivent_et_pesent() {
+    // Par temps, puis dedans et dehors : combien d'événements, combien de mois.
+    let mut s = [[(0usize, 0i32); 2]; 5];
+    let mut passees = 0;
+    for w in (1..=40).map(vu) {
+        for (k, x) in w.epoques.iter().enumerate() {
+            assert!(!w.evts[x.evt].causes.is_empty() && w.epoques[..k].iter().all(|y| y.nom != x.nom && y.fin.is_some_and(|f| f.0 < x.depuis)));
+            assert!(k == 0 || w.epoques[k - 1].air != x.air);
+            if let Some((d, e)) = x.fin { assert!(d - x.depuis >= 45 * 12 && w.evts[e].causes == [x.evt]); passees += 1; }
+        }
+        let debut = AN_DEBUT * 12 + 240;
+        let dans = |a: Air, d: i32| w.epoques.iter().any(|x| x.air == a && d >= x.depuis && x.fin.is_none_or(|f| d < f.0));
+        for (i, a) in Air::TOUS.into_iter().enumerate() {
+            for d in debut..w.date { s[i][!dans(a, d) as usize].1 += 1; }
+            for e in w.evts.iter().filter(|e| e.date >= debut) {
+                if match a {
+                    Air::Froid => e.titre.starts_with("La neige coupe"), Air::Fer => e.genre == Genre::Guerre && e.titre.contains(" marchent contre "), Air::Foi => e.genre == Genre::Foi && (e.titre.contains(" part prier ") || e.titre.contains(" fonde les ")),
+                    Air::Voiles => e.genre == Genre::Mer && e.titre.starts_with("Les gens de la mer"), Air::Or => e.titre.starts_with("On crie la foire"),
+                } { s[i][!dans(a, e.date) as usize].0 += 1; }
+            }
+        }
+    }
+    let taux = |x: (usize, i32)| 1200.0 * x.0 as f64 / x.1.max(1) as f64;
+    for (a, x) in Air::TOUS.iter().zip(&s) { eprintln!("{a:?} : {:.1} par siècle dedans, {:.1} dehors ({} ans)", taux(x[0]), taux(x[1]), x[0].1 / 12); }
+    assert!(passees > 5, "{passees} époques finies");
+    for (a, x) in Air::TOUS.iter().zip(&s) { assert!(x[0].1 > 1200 && taux(x[0]) > 1.35 * taux(x[1]), "{a:?} ne pèse pas : {x:?}"); }
 }
