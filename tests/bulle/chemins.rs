@@ -866,3 +866,35 @@ fn le_village_vit_dehors() {
     assert!(n[0] > 12 * n[1], "gens dehors, en {} relevés : {}", n[1], n[0]);
     assert_eq!(vus.len(), 4, "marché, puits, bois, jeux : {vus:?}");
 }
+
+/// On arrive avant la nouvelle, et on la dit. Ou bien c'est elle qui arrive la première.
+#[test]
+fn on_porte_les_nouvelles() {
+    let fils = ensemble(1..=8, |g| {
+        let w = monde(g, 50);
+        let l = peuple(&w);
+        let Some(e) = (0..w.evts.len()).rev().take_while(|&e| w.date - w.evts[e].date < 20).find(|&e| w.evts[e].lieu != l && sim::nouvelles_publiques(w.evts[e].genre) && w.evts[e].poids >= 14) else { return [0; 3] };
+        let jouer = |mots: Option<&str>| {
+            let mut b = Bulle::new(w.clone(), l);
+            let (moi, date) = (b.moi, b.w.date);
+            b.w.nouvelles = vec![Nouvelle { evt: e, recues: Default::default(), aidee: false }];
+            let Some(mots) = mots else {
+                b.w.nouvelles[0].recues.insert(l, Recue { date, de: b.w.evts[e].lieu, dite: Dite::Vraie, par: None, fausse: false });
+                for _ in 0..JOUR { b.tic(); }
+                return b.journal.iter().any(|j| j.1.starts_with("On raconte, ")) as i32;
+            };
+            b.w.evts[e].acteurs.push((Role::Evoque, moi));
+            b.w.personnes[moi].traits.armes = 95;
+            if !commander(&mut b, Usage::Taverne, mots) { return 0; }
+            let r = b.w.nouvelles[0].recues[&l];
+            assert_eq!((r.par, r.dite), if mots.contains("du tien") { (Some(moi), Dite::Enflee) } else { (None, Dite::Vraie) }, "graine {g}");
+            assert_eq!(b.faim(moi), 0, "graine {g} : on nourrit qui raconte");
+            assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
+            1
+        };
+        [jouer(None), jouer(Some("raconter la nouvelle")), jouer(Some("en y mettant du tien"))]
+    });
+    let s: [i32; 3] = std::array::from_fn(|k| fils.iter().map(|n| n[k]).sum());
+    eprintln!("apprises, dites, brodées : {s:?}");
+    assert!(s.iter().all(|&n| n >= 5));
+}

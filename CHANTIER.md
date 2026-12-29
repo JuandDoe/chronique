@@ -36,7 +36,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | 10 | les habitants se parlent | **fait** |
 | 11 | des villages deux fois plus peuplés, et des lieux qui rassemblent | **fait** |
 | 12 | des villages qui ne se ressemblent pas | **fait** |
-| 13 | des nouvelles qui voyagent | à faire |
+| 13 | des nouvelles qui voyagent | **fait** |
 | 14 | des textes qui ne se répètent pas, et ne mentent pas | à faire |
 | 15 | des effets d'un domaine à l'autre | à faire |
 | 16 | des époques | à faire |
@@ -107,4 +107,6 @@ Ce que `sante` ne mesure pas encore :
 - **Point 10.** On ne se parlait jamais devant le joueur. `src/bulle/causeries.rs` tire chaque échange d'un fait du monde (deuil, bruit, rancune, nouvelle, manque) et fait s'approcher deux personnes quand personne n'est face à face. Mesure ajoutée : phrases surprises en une journée sans bouger, 0,9 → 1,8 au village médian, une vingtaine dans un gros village : le point 11 doit la relever. Une question laissée sans réponse restait à l'écran les trois quarts du temps et faisait taire tout le monde ; elle s'en va.
 - **Point 11.** Le jeu suit mille personnes au lieu de cinq cents, dans les mêmes 24 villages, et `corvee()` et `sortir_sa_chaise()` donnent un endroit à chaque heure : le puits, la place, la terrasse, le pas des portes. Avant, après, sur trois villages ordinaires : gens suivis 12 → 30, gens dehors à moins d'un écran 2,4 → 6,8 (visé : 8), phrases près du puits environ 10 par jour. Il a fallu suivre : l'or de départ (`aisance()`), les chances d'acheter une terre, et la part des brigands qui visent le joueur. Les essais de la bulle restent à cinq cents personnes (au-delà, leurs mondes dépassent 10 Go) ; `equilibre` et `sante` jouent à l'échelle réelle.
 - **Point 12.** Tous les villages avaient quatorze maisons jetées au hasard autour de la même place, et quatre champs. `Allure`, dans `src/bulle/plan.rs`, en fait quatre sortes (serré, en rue, en rond, éparpillé) selon le terrain, qui règle aussi les toits (9 à 21) et les champs (2 à 5). L'histoire n'en sait rien : ses empreintes n'ont pas bougé. Mesure ajoutée : ce qui distingue deux villages, vus d'en haut, 29 → 44 %.
+- **Point 13.** Un événement grave se savait partout le jour même. `src/sim/nouvelles.rs` le fait marcher de village en village (5,5 mois pour la moitié du pays), trois arrivées sur dix sont fausses, et ceux qui l'apprennent agissent : 65 fois par siècle, contre jamais avant. Trois mesures ajoutées.
+- **Piège.** Au premier réglage, chaque révolte fâchait tout le pays, qui se révoltait : 3 000 en quatre siècles au lieu de 126. Ce qui se propage de village en village doit avoir un frein ; compter le genre d'événement qui se nourrit de lui-même.
 - **Bornes changées.** Élargies : bagarreur à terre 85 → 95 %, voleur et cambrioleur à terre le premier jour 85 → 92 et 50 → 60 % (deux fois plus de témoins), récits jamais lus 10 → 7 et 6 → 4,5 % (deux fois plus d'événements, à reprendre au point 14). Resserrées : population, morts sans raison, événements isolés, gens suivis, gens dehors.

@@ -93,6 +93,27 @@ pub struct Croyance {
     pub date: Date,
 }
 
+/// Un événement que les villages se répètent, et où il en est.
+#[derive(Clone, Debug)]
+pub struct Nouvelle {
+    pub evt: Eid,
+    pub recues: BTreeMap<Lid, Recue>,
+    /// Quelqu'un, quelque part, a déjà envoyé de l'aide.
+    pub aidee: bool,
+}
+/// Quand un village l'a apprise, d'où elle venait, ce qu'on lui a dit, et qui a brodé.
+#[derive(Clone, Copy, Debug)]
+pub struct Recue {
+    pub date: Date, pub de: Lid, pub dite: Dite, pub par: Option<Pid>,
+    /// Elle est arrivée fausse, même si l'on sait mieux depuis.
+    pub fausse: bool,
+}
+/// Ce qui reste du vrai à l'arrivée.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Dite { Vraie, Enflee,
+    /// On nomme quelqu'un d'autre : un frère, un fils.
+    Autre(Pid) }
+
 /// Ce dont on parle à voix basse.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Sujet {
@@ -1165,6 +1186,10 @@ pub struct Monde {
     pub barrage: Option<Barrage>,
     /// Les événements dont les villages ont déjà tiré leur leçon.
     pub evts_juges: usize,
+    /// Le premier événement que personne n'a encore été raconter ailleurs, ce qui court en ce moment, et ce que cela a fait faire.
+    pub evts_annonces: usize,
+    pub nouvelles: Vec<Nouvelle>,
+    pub echos: Vec<Eid>,
     /// Ceux qui vont chanter de village en village, et tout ce qu'on a chanté.
     pub menestrels: Vec<Pid>,
     pub chansons: Vec<Chanson>,

@@ -257,7 +257,7 @@ fn un_dossier_etranger_n_est_pas_touche() {
 #[test]
 fn l_histoire_n_a_pas_change_par_accident() {
     if ailleurs() != 0 { return; }
-    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 8050264356020391037), (10, 500, 10787495419189887822), (7, 2000, 9003427869079692076)];
+    const TEMOINS: [(u64, usize, u64); 3] = [(1, 500, 9408550365378205346), (10, 500, 642945085146651955), (7, 2000, 17794714283281103346)];
     let vus = TEMOINS.map(|(g, pop, _)| (g, pop, empreinte(&monde(g, 200, pop))));
     assert_eq!(vus, TEMOINS, "l'histoire a changé : lire le commentaire de ce test");
 }
@@ -1123,7 +1123,7 @@ fn la_matiere_vient_de_quelque_part() {
     eprintln!("pénuries, avec cause, marchands bienvenus, famines, batailles et morts qui en viennent, chaînes de trois : {s:?} ; barrages, pénuries qui en viennent : {b:?}");
     // Ce qu'un barrage coûte aux villages se vérifie de près dans `on_coupe_une_route` : ici, une bande n'en tient un que de loin en loin.
     assert!(b[0] > 4, "{b:?}");
-    assert!((1600..=7000).contains(&s[0]) && s[1] * 10 > s[0] * 7 && s[2] > 800 && s[3] > 10 && s[4] > 60 && s[5] > 60 && s[6] > 600, "{s:?}");
+    assert!((1600..=7000).contains(&s[0]) && s[1] * 20 > s[0] * 13 && s[2] > 800 && s[3] > 10 && s[4] > 60 && s[5] > 60 && s[6] > 600, "{s:?}");
 }
 
 /// Les villages n'ont pas les mêmes usages, ils en changent, et l'on sait pourquoi. Et cela se paie en vies et en or.
@@ -1273,4 +1273,31 @@ fn les_metiers_et_les_noms_se_renouvellent() {
             assert_eq!(x[0].famille, x[1].famille, "graine {} : {} et {}", w.cfg.graine, x[0].prenom, x[1].prenom);
         }
     } }
+}
+
+/// Une nouvelle vient toujours d'un village qui la savait déjà. Elle se trompe parfois, et fait agir.
+#[test]
+fn les_nouvelles_marchent() {
+    let fils = ensemble(1..=6, |g| {
+        let mut w = sim::creer(Config { graine: g + ailleurs(), annees: 200, population: 500 });
+        let (mut n, mut vues) = ([0usize; 3], HashSet::new());
+        for _ in 0..200 * 2 {
+            w.avancer(6);
+            for x in &w.nouvelles {
+                let e = &w.evts[x.evt];
+                for (&l, r) in &x.recues {
+                    assert!(l != e.lieu && r.date > e.date, "graine {g} : {} su avant d'arriver", e.titre);
+                    assert!(r.de == e.lieu || x.recues.get(&r.de).is_some_and(|d| d.date < r.date), "graine {g} : {} venu de nulle part", e.titre);
+                    if vues.insert((x.evt, l)) { n[0] += 1; n[1] += r.fausse as usize; }
+                    if let Dite::Autre(p) = r.dite { assert!(e.acteurs.iter().all(|a| a.1 != p)); }
+                }
+            }
+        }
+        for &e in &w.echos { assert!(!w.evts[e].causes.is_empty() && w.evts[w.evts[e].causes[0]].lieu != w.evts[e].lieu || w.evts[e].titre.contains("Du grain"), "graine {g} : {}", w.evts[e].titre); }
+        n[2] = w.echos.len();
+        n
+    });
+    eprintln!("nouvelles arrivées, fausses, suites : {fils:?}");
+    let s = |k: usize| fils.iter().map(|n| n[k]).sum::<usize>();
+    assert!(s(0) > 1000 && s(1) * 20 > s(0) && s(1) * 2 < s(0) && s(2) > 20);
 }

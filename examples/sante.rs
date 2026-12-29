@@ -14,7 +14,7 @@ use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
 struct Mesure { quoi: &'static str, tenir: (f64, f64), viser: (f64, f64) }
 const fn m(quoi: &'static str, tenir: (f64, f64), viser: (f64, f64)) -> Mesure { Mesure { quoi, tenir, viser } }
 const SANS_FIN: f64 = f64::INFINITY;
-const MESURES: [Mesure; 33] = [
+const MESURES: [Mesure; 36] = [
     m("paysans, au plus bas (% des adultes)", (28.0, 100.0), (30.0, 80.0)),
     m("prêtres, au plus haut (%)", (0.0, 20.0), (2.0, 15.0)),
     m("nobles, au plus haut (%)", (0.0, 38.0), (5.0, 30.0)),
@@ -48,6 +48,9 @@ const MESURES: [Mesure; 33] = [
     m("phrases qu'on surprend en une journée près du puits", (6.0, SANS_FIN), (12.0, SANS_FIN)),
     m("jours où cinq personnes se retrouvent pour la même chose (%)", (30.0, 95.0), (30.0, 85.0)),
     m("ce qui distingue deux villages, vus d'en haut (%)", (38.0, SANS_FIN), (35.0, SANS_FIN)),
+    m("mois avant que la moitié des villages sachent ce qui s'est passé", (3.0, 9.0), (3.0, 12.0)),
+    m("nouvelles qui arrivent déformées (%)", (15.0, 40.0), (10.0, 35.0)),
+    m("ce qu'une nouvelle venue d'ailleurs a fait faire (par siècle)", (25.0, 200.0), (20.0, SANS_FIN)),
 ];
 
 /// Combien d'années entre deux relevés.
@@ -58,7 +61,7 @@ const METIERS: [(Metier, &str); 6] = [(Metier::Paysan, "paysans"), (Metier::Arti
 #[derive(Default)]
 struct Releve {
     metiers: Vec<[f64; 6]>, noms: Vec<f64>, premier: Vec<f64>, homonymes: Vec<f64>, foule: Vec<f64>, bourse: Vec<f64>, endormi: Vec<f64>, actifs: Vec<f64>, gestes: Vec<f64>, jures: Vec<f64>, changes: Vec<f64>, amis: Vec<f64>, couples: Vec<f64>, village: Vec<f64>,
-    famine: [(f64, f64); 2], sans_raison: f64, amours: f64, isoles: f64, croises: f64, neufs: Vec<f64>, siecles: f64, eteints: Vec<String>, rue: [f64; 4], traits: f64,
+    famine: [(f64, f64); 2], sans_raison: f64, amours: f64, isoles: f64, croises: f64, neufs: Vec<f64>, siecles: f64, eteints: Vec<String>, rue: [f64; 4], traits: f64, delais: Vec<f64>, deformees: Vec<f64>, echos: f64,
 }
 
 fn part(n: usize, sur: usize) -> f64 { 100.0 * n as f64 / sur.max(1) as f64 }
@@ -100,6 +103,14 @@ fn noter(w: &Monde, r: &mut Releve) {
     r.amis.push(part(commun.iter().filter(|&&p| w.personnes[p].liens.iter().any(|k| k.ami && w.vivant(k.avec))).count(), commun.len()));
     let avis: Vec<f64> = commun.iter().filter_map(|&p| w.personnes[p].conjoint.map(|c| w.opinion(p, c) as f64)).collect();
     r.couples.push(rang(avis.clone(), 75) - rang(avis, 25));
+    // Ce qui court depuis deux ans : qui le sait, depuis quand, et ce qu'il en reste.
+    let villages = w.lieux.iter().filter(|x| x.hameau.is_none()).count();
+    for n in w.nouvelles.iter().filter(|n| w.date - w.evts[n.evt].date >= 24) {
+        let mut d: Vec<Date> = n.recues.iter().filter(|x| w.lieux[*x.0].hameau.is_none()).map(|x| x.1.date - w.evts[n.evt].date).collect();
+        d.sort_unstable();
+        r.delais.push(d.get(villages / 2 - 1).copied().unwrap_or(36) as f64);
+        r.deformees.push(part(n.recues.values().filter(|x| x.fausse).count(), n.recues.len()));
+    }
     r.village.push(rang((0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).map(|l| w.par_lieu[l].len() as f64).collect(), 50));
 }
 
@@ -121,6 +132,8 @@ fn relever(graine: u64, annees: i32) -> Releve {
         noter(&w, &mut r);
         if k * PAS == 50 { r.rue = rue(&w); r.traits = traits(&w); }
     }
+    let exemple = |e: &Evenement| e.genre == Genre::Revolte && e.causes.iter().any(|&c| w.evts[c].genre == Genre::Revolte && w.evts[c].lieu != e.lieu);
+    r.echos = 100.0 * (w.echos.len() + w.evts.iter().filter(|e| exemple(e)).count()) as f64 / annees as f64;
     r.famine = [apres_famine(&w, Genre::Mort), apres_famine(&w, Genre::Naissance)];
     let jeunes: Vec<&Evenement> = w.personnes.iter().filter_map(|q| Some((q.mort? - q.naissance, q.evt_mort?))).filter(|(a, _)| (144..720).contains(a)).map(|(_, e)| &w.evts[e]).collect();
     r.sans_raison = part(jeunes.iter().filter(|e| e.causes.is_empty()).count(), jeunes.len());
@@ -223,7 +236,7 @@ fn main() {
         bas(r.iter().flat_map(|x| x.noms.iter().copied())), haut(r.iter().flat_map(|x| x.premier.iter().copied())), haut(r.iter().flat_map(|x| x.homonymes.iter().copied())),
         de(&|x| 100.0 * (haut(x.foule.iter().copied()) - bas(x.foule.iter().copied())) / moyenne(&x.foule)), famine(0), famine(1), de(&|x| x.sans_raison),
         de(&|x| moyenne(&x.bourse)), de(&|x| moyenne(&x.endormi)), de(&|x| moyenne(&x.actifs)), de(&|x| moyenne(&x.gestes)), de(&|x| moyenne(&x.jures)), de(&|x| moyenne(&x.changes)), de(&|x| moyenne(&x.amis)), de(&|x| moyenne(&x.couples)), de(&|x| x.amours),
-        de(&|x| x.isoles), de(&|x| x.croises), neuf(50), neuf(100), neuf(annees), de(&|x| x.siecles), de(&|x| x.eteints.len() as f64), de(&|x| moyenne(&x.village)), de(&|x| x.rue[0]), de(&|x| x.rue[1]), de(&|x| x.rue[2]), de(&|x| x.rue[3]), de(&|x| x.traits),
+        de(&|x| x.isoles), de(&|x| x.croises), neuf(50), neuf(100), neuf(annees), de(&|x| x.siecles), de(&|x| x.eteints.len() as f64), de(&|x| moyenne(&x.village)), de(&|x| x.rue[0]), de(&|x| x.rue[1]), de(&|x| x.rue[2]), de(&|x| x.rue[3]), de(&|x| x.traits), de(&|x| moyenne(&x.delais)), de(&|x| moyenne(&x.deformees)), de(&|x| x.echos),
     ];
     let borne = |(a, b): (f64, f64)| if b == SANS_FIN { format!("{a} ou plus") } else { format!("{a} à {b}") };
     let (mut ecarts, mut loin) = (vec![], 0);

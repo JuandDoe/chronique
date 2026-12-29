@@ -126,7 +126,7 @@ impl Monde {
         let t = self.ten(l).clone();
         let (p, traits) = (t.maitre, self.personnes[t.maitre].traits);
         let Some(q) = self.meneur(l, p) else { return };
-        let mut causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 60).into_iter().chain([t.origine]).collect();
+        let mut causes: Vec<Eid> = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 60).into_iter().chain([t.origine]).chain(self.exemple(l)).collect();
         if self.joue(p) {
             if t.menace.is_some() { return; }
             self.lieux[l].colere = 60;

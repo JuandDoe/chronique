@@ -43,6 +43,7 @@ pub mod mercenaires;
 pub mod metiers;
 mod guilde;
 mod enfants;
+mod nouvelles;
 mod foires;
 mod friches;
 mod murs;
@@ -332,6 +333,8 @@ pub struct Bulle {
     /// Ceux à qui l'on a parlé, et les villages quittés : quand, et où en était la chronique.
     entendus: std::collections::BTreeSet<Pid>,
     laisses: BTreeMap<Lid, (Date, usize)>,
+    /// Ce qu'on nous a appris des autres villages.
+    sues: std::collections::BTreeSet<Eid>,
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
     pub ruines_vues: std::collections::BTreeSet<Eid>,
@@ -522,6 +525,7 @@ impl Bulle {
             journee: Default::default(),
             entendus: Default::default(),
             laisses: Default::default(),
+            sues: Default::default(),
             foyer: None,
             maisonnee: Maisonnee::default(),
             passage: None,
@@ -600,6 +604,7 @@ impl Bulle {
         (self.solliciteur, self.journee) = (None, Default::default());
         self.entendus.clear();
         self.laisses.clear();
+        self.sues.clear();
         (self.prime, self.sac, self.comptoir, self.labeur) = (None, vec![], None, None);
         (self.captif, self.defaite, self.reveil, self.escorte) = (None, None, false, None);
         (self.bande, self.tiennent, self.hure) = (vec![], vec![], false);
@@ -729,12 +734,14 @@ impl Bulle {
         self.enterrer();
         let miens = self.les_miens();
         self.carquois.retain(|q, _| miens.contains(q));
-        let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; v.poids >= 38 || (v.lieu == self.lieu || mienne.is_some_and(|m| v.maisons.contains(&m))) && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
+        let nouvelles: Vec<Eid> = (avant..self.w.evts.len()).filter(|&e| { let v = &self.w.evts[e]; (v.lieu == self.lieu || mienne.is_some_and(|m| v.maisons.contains(&m))) && v.poids >= 14 || v.acteurs.iter().any(|a| a.1 == self.moi) }).collect();
         if !nouvelles.is_empty() {
             let pl = Plume::new(&self.w);
             let lignes: Vec<String> = nouvelles.iter().map(|&e| format!("{} ({})", pl.titre(e), self.w.lieux[self.w.evts[e].lieu].nom)).collect();
             for t in lignes { self.noter(t); }
         }
+        self.sues.extend(nouvelles);
+        self.apprendre_les_nouvelles();
         self.suivre_sa_maison(trone);
         let w = &self.w;
         self.corps.retain(|c| w.vivant(c.qui));

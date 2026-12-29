@@ -143,6 +143,7 @@ impl Monde {
             .max_by_key(|&p| (self.personnes[p].traits.courage + self.personnes[p].traits.ambition, p));
         let Some(q) = meneur else { return };
         if let Some(s) = self.pire_contre(q, d) { causes.push(s.evt); }
+        causes.extend(self.exemple(l));
         self.lieux[l].colere = 20;
         let siege = self.maisons[m].siege == l;
         let voisin = self.lieux[l].voisins.iter().map(|&v| self.lieux[v].proprietaire).filter(|&x| x != m && self.active(x) && self.decideur(x).is_some()).min_by_key(|&x| (self.terres(x).len(), x));

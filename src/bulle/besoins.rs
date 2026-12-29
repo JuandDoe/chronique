@@ -25,7 +25,7 @@ pub(super) enum Rayonnage { Table(usize), Fond, Betes, Paris }
 
 /// Ce qu'on peut choisir à un comptoir.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Offre { Suite, Voir(Rayonnage), Manger, Vouloir(Envie), Relayer(Pid), Renoncer, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
+pub(super) enum Offre { Suite, Rapporter(Eid, bool), Voir(Rayonnage), Manger, Vouloir(Envie), Relayer(Pid), Renoncer, Carquois, Dormir, Aumone, Soigner, Acheter(Objet), Vendre, Forger, Prime(Lid), Toucher, Greffer(Membre), Racheter, Purger, Evader, Defier, Esperer, Trancher(Pid, Pid), Separer(Pid, Pid), Accompagner(Pid, Pid), Retenir(Pid, Pid), Escorter(Escorte),
     Departager(Pid, Pid), Ignorer(Pid), Jurer(Pid, Eid), Dedommager(Pid, Eid), Garder(Pid),
     Promettre(Demande, Pid, Pid), Ecouter(Cid, Pid), Chantage(Pid, Cid), Denoncer(Pid, Cid), Haranguer(bool), Servir(Mid), Quitter, Adouber, Combattre,
     Acquerir(usize), Defricher, Soiree(Pid), Epouser(Pid),
@@ -232,6 +232,7 @@ impl Bulle {
         if pain > 1 { mots = "Le pain est cher : les greniers sont bas.".into(); }
         v.push((if bouches > 1 { "manger, pour vous tous".into() } else { "manger".into() }, pain * bouches, Offre::Manger));
         v.push(if self.a_gagne_son_lit() { ("dormir dans la paille avec ceux d'ici, et te remettre".into(), if self.a_rendu_service() { 0 } else { 2 * (bouches - 1) }, Offre::Dormir) } else { ("dormir au chaud jusqu'au matin, et te remettre".into(), 2 * bouches, Offre::Dormir) });
+        v.extend(self.nouvelle_a_dire());
         v.extend(self.paquet_a_porter());
         if let Some(x) = self.marchand_inquiet() { v.push((Plume::new(&self.w).texte(&format!("escorter {} jusqu'{}, pour {}", self.w.nom(x.qui), crate::sim::al(x.vers), pieces(x.somme)), false), 0, Offre::Escorter(x))); }
         let t = self.parler_du_tournoi();
@@ -391,6 +392,7 @@ impl Bulle {
             Offre::Armures(_) | Offre::Reparer(_) | Offre::Rapiecer | Offre::Ressouder | Offre::Veine | Offre::Meule | Offre::Fondre => self.s_equiper(k.offre, k.prix),
             Offre::Barrer | Offre::Debarrer | Offre::Prelever => self.tenir_la_route(k.offre),
             Offre::Loger(q) => self.loger(q, k.prix),
+            Offre::Rapporter(e, enfle) => self.dire_la_nouvelle(e, enfle),
             Offre::Implorer(..) | Offre::Apprendre(_) => self.implorer(k.offre),
             Offre::Promettre(..) | Offre::Ecouter(..) | Offre::Chantage(..) | Offre::Denoncer(..) | Offre::Haranguer(_) | Offre::Servir(_) | Offre::Quitter | Offre::Adouber | Offre::Combattre => self.decider(k.offre),
             Offre::Racheter | Offre::Purger | Offre::Evader | Offre::Defier | Offre::Esperer => {}

@@ -62,6 +62,8 @@ mod affaires;
 mod rixe;
 mod siege;
 mod moeurs;
+pub(crate) mod nouvelles;
+pub use nouvelles::public as nouvelles_publiques;
 pub(crate) mod seigneurie;
 mod suites;
 mod tactique;
@@ -236,6 +238,7 @@ impl Monde {
         self.vie_des_secrets();
         self.vie_des_enquetes();
         self.vie_des_moeurs();
+        self.vie_des_nouvelles();
         self.intrigues();
         self.regler_successions();
         self.colporter();

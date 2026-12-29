@@ -119,6 +119,8 @@ Aucun village n'est bâti comme le voisin. Ici les maisons se serrent autour du 
 
 Quand tu reviens dans un village, le journal dit ce qui s'y est passé sans toi. D'abord ce qui vient de tes actes, avec l'acte : tu avais donné raison à l'un, et l'autre l'a frappé ; tu avais volé, et un innocent est accusé.
 
+Les grandes affaires mettent des mois à passer d'un village à l'autre, et moins l'hiver que l'été. En arrivant, on te raconte ce qu'on sait ici, parfois avec le mauvais prénom. Si tu sais ce que les autres ignorent encore, va à la taverne et dis-le : on te nourrit pour cela. Tu peux en rajouter, on te paiera même un peu ; le jour où la vraie histoire arrive, on se souvient de qui racontait l'autre.
+
 ## Les usages
 
 Tous les villages ne jugent pas pareil, et la taverne te le dira. Ici, refuser un gant te suit toute ta vie ; là, tuer en duel mène devant le juge. Ici, un mort se rachète en or ; là, la corde vient vite. L'étranger mange à table, ou paie plus cher tant qu'il n'a pas de toit. À ta mort, tes enfants partagent, ou l'aîné prend tout.
