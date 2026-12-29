@@ -70,7 +70,7 @@ fn personne_ne_choisit_a_la_place_du_joueur() {
 #[test]
 fn une_partie_se_sauve_et_se_reprend() {
     let d = dossier("parties");
-    let depart = Depart { graine: 5, annees: 20, lieu: 2, qui: None };
+    let depart = Depart { graine: 5, annees: 20, lieu: 2, qui: None, temoin: false };
     let (mut p, mut b) = Partie::commencer(&d, depart.clone()).unwrap();
     // Personne d'autre ne peut écrire en même temps.
     assert!(Partie::reprendre(&p.chemin, &mut |_| ()).is_err_and(|e| e.contains("déjà ouverte")));
@@ -136,7 +136,7 @@ fn une_partie_se_sauve_et_se_reprend() {
 #[test]
 fn les_parties_en_cours_se_rejouent_encore() {
     if ailleurs() != 0 { return; }
-    const TEMOIN: (u32, u64) = (45, 6341566113182024153);
+    const TEMOIN: (u32, u64) = (46, 6341566113182024153);
     let w = monde(7, 30);
     let l = peuple(&w);
     let mut b = Bulle::new(w, l);

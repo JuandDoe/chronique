@@ -20,11 +20,14 @@ impl Bulle {
     /// Laisse un mort derrière soi, et continue ailleurs. Faux si cette vie n'est pas à prendre.
     pub(super) fn changer_de_vie(&mut self, qui: Pid) -> bool {
         if !self.autres_vies().iter().any(|s| s.qui == qui) { return false; }
+        self.reprendre(qui);
+        true
+    }
+    pub(super) fn reprendre(&mut self, qui: Pid) {
         for c in std::mem::take(&mut self.corps) { self.se_souvenir(&c); }
         self.oublier_la_scene();
         self.lieu = self.w.captif(qui).map_or(self.w.personnes[qui].lieu, |k| k.lieu);
         self.s_eveiller(qui);
-        true
     }
 
     fn s_eveiller(&mut self, qui: Pid) {

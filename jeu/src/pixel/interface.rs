@@ -483,7 +483,7 @@ pub fn suivre(mut c: Commands, p: Res<Partie>, echelle: Res<UiScale>, fenetre: S
             let Some(r) = ecriteaux.iter().find(|r| !r.intersect(Rect::from_corners(o, o + t.size())).is_empty()) else { break };
             o.y = r.min.y - t.size().y - 2.0;
         }
-        Some((e, Rect::from_corners(o, o + t.size()), if [Some(p.b.mene), p.choisi, survol.0].contains(&Some(s.qui)) { 0 } else { 2 - lus.contains(&e) as u8 }))
+        Some((e, Rect::from_corners(o, o + t.size()), if [Some(p.b.au_centre()), p.choisi, survol.0].contains(&Some(s.qui)) { 0 } else { 2 - lus.contains(&e) as u8 }))
     }).collect();
     noms.sort_by(|a, b| a.2.cmp(&b.2).then(b.1.max.y.total_cmp(&a.1.max.y)));
     let mut pris: Vec<Rect> = vec![];
@@ -515,7 +515,7 @@ pub fn suivre(mut c: Commands, p: Res<Partie>, echelle: Res<UiScale>, fenetre: S
 
 /// Le petit corps se colore où l'on a mal, et le ciel du panneau suit celui du monde.
 pub fn montrer(p: Res<Partie>, g: Res<Gravures>, mut membres: Query<(&Membre, &mut ImageNode), Without<Girouette>>, mut ciel: Single<&mut ImageNode, With<Girouette>>) {
-    let sante = p.b.corps_de(p.b.mene).map(|c| &c.sante);
+    let sante = p.b.corps_de(p.b.au_centre()).map(|c| &c.sante);
     for (m, mut i) in &mut membres {
         let part = sante.map_or(0.0, |s| s.vie(MEMBRES[m.0]) as f32 / MEMBRES[m.0].plein() as f32);
         let k = TONS[TONS.iter().position(|t| part >= t.0).unwrap_or(TONS.len() - 1)].1;

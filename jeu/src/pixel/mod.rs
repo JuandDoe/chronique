@@ -383,7 +383,7 @@ fn eclairer(p: Res<Partie>, temps: Res<Time>, a: Res<Atelier>, mut matieres: Res
     // La nuit, il ne grise plus rien : même sous la pluie, elle est bleue.
     let voile = voile * (1.0 - 0.8 * noir);
     let (zenith, rebond) = (gris(zenith, voile) * (1.0 + 0.75 * part) * epais, gris(rebond, voile * 0.9) * (1.0 + 0.6 * part) * epais);
-    let suivi = gens.iter().find(|(s, _)| s.qui == p.b.mene).map(|(_, t)| Vec4::new(t.translation.x, 0.0, -t.translation.y, 0.0) / METRE);
+    let suivi = gens.iter().find(|(s, _)| s.qui == p.b.au_centre()).map(|(_, t)| Vec4::new(t.translation.x, 0.0, -t.translation.y, 0.0) / METRE);
     // La pièce où il se tient, s'il est sous un toit levé.
     let demi = COTE as f32 / 2.0;
     let piece = suivi.and_then(|v| p.b.plan.dans(((v.x + demi).floor() as i32, (v.z + demi).floor() as i32))).filter(|&n| p.b.pieces.contains(&n) && !ciel::a_ciel_ouvert(&p.b, n)).map(|n| p.b.plan.batiments[n].zone)
@@ -433,7 +433,7 @@ fn eclairer(p: Res<Partie>, temps: Res<Time>, a: Res<Atelier>, mut matieres: Res
         let doree = (1.0 - ((h - 6.8) / 1.6).abs()).max(1.0 - ((h - 18.8) / 1.7).abs()).max(0.0) * (1.0 - couvert);
         r.clartes = Vec3::new(1.04, 1.0, 0.95).extend(1.10 + 0.22 * doree + 0.10 * noir - 0.18 * couvert);
         r.rais = soleil.extend(0.050 * doree * dehors * au_sol);
-        r.etat = Vec4::new(if p.b.a_terre(p.b.moi) || !p.b.w.vivant(p.b.moi) { 1.0 } else { 0.0 }, dedans, pose, 1.0 - rideau.ouvert());
+        r.etat = Vec4::new(if !p.b.temoin && (p.b.a_terre(p.b.moi) || !p.b.w.vivant(p.b.moi)) { 1.0 } else { 0.0 }, dedans, pose, 1.0 - rideau.ouvert());
     }
 }
 
@@ -510,7 +510,7 @@ fn cercler(pose: Res<Pose>, anneau: Single<(&Transform, &Visibility), (With<Anne
 fn regarder(p: Res<Partie>, mut relief: ResMut<Relief>, ecrans: Res<ecrans::Ecran>, panneau: Query<(&ComputedNode, &UiGlobalTransform), With<ecrans::Cadre>>, vue: Single<(&Transform, &Projection), With<Vue>>, fenetre: Single<&Window, With<PrimaryWindow>>) {
     let Projection::Orthographic(o) = vue.1 else { return };
     let mut cale = Vec2::ZERO;
-    if let Some(b) = p.b.corps_de(p.b.mene).and_then(|k| k.dedans).filter(|n| p.b.pieces.contains(n)).map(|n| &p.b.plan.batiments[n]) {
+    if let Some(b) = p.b.corps_de(p.b.au_centre()).and_then(|k| k.dedans).filter(|n| p.b.pieces.contains(n)).map(|n| &p.b.plan.batiments[n]) {
         let z = b.zone;
         cale = ecran(z.x * CASE + z.l * CASE / 2, z.y * CASE + z.h * CASE / 2) - ecran(b.porte.0 * CASE, b.porte.1 * CASE) + Vec2::Y * batiments::dimensions(b).0 * 0.5 * HAUT / SOL * METRE;
     }

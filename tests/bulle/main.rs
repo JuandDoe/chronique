@@ -12,6 +12,7 @@ mod foyers;
 mod metiers;
 mod ombres;
 mod parties;
+mod temoin;
 
 use commun::{ailleurs, ensemble};
 use chronique::{bulle::{affaires::*, besoins::*, combat::*, defaites::*, partie::*, plan::*, *}, modele::*, sim, vivant::empreinte};

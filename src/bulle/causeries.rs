@@ -45,15 +45,15 @@ impl Bulle {
     /// Une fois par seconde : la suite de ce qui se dit, ou le début d'autre chose.
     pub(super) fn causer(&mut self) {
         if !self.tic.is_multiple_of(TICS_PAR_SECONDE) { return; }
-        let ecoute = self.route.is_none() && self.captif.is_none() && self.comptoir.is_none() && self.w.vivant(self.moi);
-        let Some(i) = self.indice(self.moi).filter(|_| ecoute) else { self.causerie = None; return };
+        let ecoute = self.route.is_none() && self.captif.is_none() && self.comptoir.is_none() && (self.temoin || self.w.vivant(self.moi));
+        let Some(i) = self.oreille().filter(|_| ecoute) else { self.causerie = None; return };
         let Some(mut c) = self.causerie.take() else { return self.engager_une_causerie(i) };
         // On s'éloigne, on se bat, on est appelé ailleurs : la phrase reste en l'air.
         let Some([a, b]) = self.face_a_face(c.qui) else { return };
         if self.ecart(a, self.ou(i)) > OUIE + 200 { return; }
         // Une réponse qu'on nous fait passe avant.
         if self.parole.as_ref().is_some_and(|p| self.tic - p.2 < REPLIQUE && !c.qui.contains(&p.0)) { return; }
-        if c.de_nous && [a, b].iter().any(|&k| self.ecart(k, self.ou(i)) < 330) {
+        if c.de_nous && !self.temoin && [a, b].iter().any(|&k| self.ecart(k, self.ou(i)) < 330) {
             self.parole = Some((c.qui[0], "« … » Ils se taisent en te voyant approcher.".into(), self.tic));
             return;
         }
@@ -70,7 +70,7 @@ impl Bulle {
         // Le dernier mot est dit : celui qui écoutait sait, et nous aussi.
         if let Some(r) = c.bruit {
             self.w.apprendre(c.qui[1], r, Some(c.qui[0]));
-            if !self.w.personnes[self.moi].croyances.contains_key(&r) {
+            if !self.temoin && !self.w.personnes[self.moi].croyances.contains_key(&r) {
                 self.w.apprendre(self.moi, r, Some(c.qui[0]));
                 let t = format!("Tu as entendu, sans le vouloir, ce que {} disait à {}.", self.w.nom(c.qui[0]), self.w.nom(c.qui[1]));
                 self.noter(t);
@@ -90,7 +90,7 @@ impl Bulle {
         // La nuit, on rentre : deux bavards y passeraient jusqu'au matin.
         if !(6..22).contains(&self.heure().0) || self.tic < self.silence || self.parole.as_ref().is_some_and(|p| self.tic - p.2 < 7 * TICS_PAR_SECONDE) { return; }
         let ici = self.ou(i);
-        let mut la: Vec<(i32, usize)> = (0..self.corps.len()).filter(|&k| k != i && self.corps[k].dedans == self.corps[i].dedans && self.w.adulte(self.corps[k].qui)).map(|k| (self.ecart(k, ici), k)).filter(|x| x.0 <= OUIE).collect();
+        let mut la: Vec<(i32, usize)> = (0..self.corps.len()).filter(|&k| (k != i || self.temoin) && self.corps[k].dedans == self.corps[i].dedans && self.w.adulte(self.corps[k].qui)).map(|k| (self.ecart(k, ici), k)).filter(|x| x.0 <= OUIE).collect();
         la.sort_unstable();
         for (n, &(_, a)) in la.iter().enumerate() { for &(_, b) in &la[n + 1..] {
             let (p, q) = (self.corps[a].qui, self.corps[b].qui);

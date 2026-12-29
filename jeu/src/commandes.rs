@@ -32,6 +32,8 @@ pub fn souris(ecran: Res<ecrans::Ecran>, relief: Res<Relief>, manette: Res<Manet
     if boutons.just_pressed(MouseButton::Left) { p.choisi = survol.0; }
     if boutons.just_pressed(MouseButton::Right) || manette.agir {
         let fauve = fauves.iter().filter(|k| vu(k.apres)).map(|k| (relief.ecart(k.apres, 1.0, v), k.id)).filter(|x| x.0 < 1.1 * METRE).min_by(|a, b| a.0.total_cmp(&b.0));
+        // Un témoin ne fait que suivre des yeux.
+        if p.b.temoin { if let Some(q) = survol.0.filter(|&q| p.b.w.vivant(q)) { p.b.ordonner(Ordre::Suivre(q)); (p.choisi, p.suivre) = (Some(q), true); } return; }
         if let Some((_, id)) = fauve.filter(|_| survol.0.is_none()) { p.b.ordonner(Ordre::Traquer(id)); return; }
         match survol.0.filter(|&q| q != p.b.mene) {
             Some(q) if p.b.mene == p.b.moi || !p.b.w.vivant(q) => { p.choisi = Some(q); let mort = !p.b.w.vivant(q); p.b.ordonner(if mort { Ordre::Fouiller(q) } else { Ordre::Parler(q) }); }
@@ -54,7 +56,7 @@ pub fn souris(ecran: Res<ecrans::Ecran>, relief: Res<Relief>, manette: Res<Manet
 }
 
 pub fn ouvrir_les_gestes(p: &mut Partie, survol: &Survol) {
-    if !p.b.w.vivant(p.b.moi) { p.page = Some(Page::Aide); return; }
+    if !p.b.temoin && !p.b.w.vivant(p.b.moi) { p.page = Some(Page::Aide); return; }
     p.choisi = survol.0.or(p.choisi);
     p.page = Some(Page::Gestes);
 }
@@ -81,18 +83,18 @@ pub fn clavier(mut p: ResMut<Partie>, manette: Res<Manette>, coffre: Res<Coffre>
             if t.just_pressed(KeyCode::F2) { p.page = if sac { None } else { Some(Page::Sac(p.b.moi)) }; return; }
             if t.just_pressed(KeyCode::F3) { p.page = sac.then_some(Page::Bande); return; }
         }
-        if [KeyCode::Escape, KeyCode::Space, KeyCode::KeyL, KeyCode::KeyI, KeyCode::F1].into_iter().any(|k| t.just_pressed(k)) { p.page = None; }
+        if [KeyCode::Escape, KeyCode::Space, KeyCode::KeyL, KeyCode::KeyI, KeyCode::KeyN, KeyCode::F1].into_iter().any(|k| t.just_pressed(k)) { p.page = None; }
         return;
     }
     if t.just_pressed(KeyCode::F1) { ouvrir_les_gestes(&mut p, &survol); return; }
     if p.b.w.vivant(p.b.moi) && t.just_pressed(KeyCode::F2) { p.page = Some(Page::Sac(p.b.mene)); return; }
     if p.b.w.vivant(p.b.moi) && t.just_pressed(KeyCode::F3) { p.page = Some(Page::Bande); return; }
-    if t.just_pressed(KeyCode::KeyL) { p.page = Some(Page::Vie(p.b.vies.len() - 1)); return; }
+    if t.just_pressed(KeyCode::KeyL) && !p.b.vies.is_empty() { p.page = Some(Page::Vie(p.b.vies.len() - 1)); return; }
     if t.just_pressed(KeyCode::Space) { p.pause = !p.pause; }
     // Devant un comptoir, les chiffres choisissent ; sinon, ils règlent la vitesse.
     const CHIFFRES: [KeyCode; 9] = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
     // Mort, ils choisissent la vie qu'on reprend.
-    if !p.b.w.vivant(p.b.moi) && let Some(i) = CHIFFRES.into_iter().position(|k| t.just_pressed(k)) {
+    if !p.b.temoin && !p.b.w.vivant(p.b.moi) && let Some(i) = CHIFFRES.into_iter().position(|k| t.just_pressed(k)) {
         if let Some(q) = p.b.autres_vies().get(i).map(|s| s.qui) { p.b.ordonner(Ordre::Incarner(q)); (p.choisi, p.suivre, p.vitesse, p.ailleurs) = (None, true, 0, None); }
         return;
     }
@@ -101,8 +103,9 @@ pub fn clavier(mut p: ResMut<Partie>, manette: Res<Manette>, coffre: Res<Coffre>
     } else { for (i, k) in CHIFFRES.into_iter().take(3).enumerate() { if t.just_pressed(k) { p.vitesse = i; p.pause = false; } } }
     if t.just_pressed(KeyCode::KeyC) { p.suivre = true; }
     if t.just_pressed(KeyCode::Escape) { p.choisi = None; }
+    if p.b.temoin { temoigner(&mut p, &survol, &t); return; }
     if t.just_pressed(KeyCode::KeyX) { p.b.ordonner(Ordre::Arreter); }
-    if !p.b.w.vivant(p.b.moi) { if t.just_pressed(KeyCode::KeyI) { p.page = Some(Page::Carnet); } else if t.just_pressed(KeyCode::KeyR) { p.b.ordonner(Ordre::Renaitre); (p.choisi, p.suivre, p.vitesse, p.ailleurs) = (None, true, 0, None); } return; }
+    if !p.b.w.vivant(p.b.moi) { if t.just_pressed(KeyCode::KeyI) { p.page = Some(Page::Carnet); } else if t.just_pressed(KeyCode::KeyN) { let l = p.b.lieu; p.b.ordonner(Ordre::Voir(l)); (p.choisi, p.vitesse) = (None, 0); } else if t.just_pressed(KeyCode::KeyR) { p.b.ordonner(Ordre::Renaitre); (p.choisi, p.suivre, p.vitesse, p.ailleurs) = (None, true, 0, None); } return; }
     // Sur la personne sous le curseur, sinon sur celle qu'on regarde. Panser sans personne, c'est se panser.
     let moi = p.b.mene;
     // Un geste choisi dans la liste vaut pour celui dont elle portait le nom, où que soit le curseur.
@@ -152,6 +155,15 @@ pub fn clavier(mut p: ResMut<Partie>, manette: Res<Manette>, coffre: Res<Coffre>
     }
 }
 
+/// Les touches de celui qui regarde sans être là.
+fn temoigner(p: &mut Partie, survol: &Survol, t: &ButtonInput<KeyCode>) {
+    if t.just_pressed(KeyCode::KeyN) { p.page = Some(Page::Monde); }
+    if t.just_pressed(KeyCode::KeyT) { p.b.ordonner(Ordre::Attendre); }
+    let vise = p.choisi.or(survol.0).or(p.b.suivi());
+    if t.just_pressed(KeyCode::KeyF) && let Some(q) = vise.filter(|&q| p.b.w.vivant(q)) { p.b.ordonner(Ordre::Suivre(q)); p.suivre = true; }
+    if t.just_pressed(KeyCode::KeyR) && let Some(q) = vise.filter(|&q| p.b.w.vie_libre(q)) { p.b.ordonner(Ordre::Incarner(q)); (p.choisi, p.suivre, p.vitesse, p.ailleurs) = (None, true, 0, None); }
+}
+
 pub fn camera(mut p: ResMut<Partie>, relief: Res<Relief>, mut manette: ResMut<Manette>, t: Res<ButtonInput<KeyCode>>, molette: Res<AccumulatedMouseScroll>, temps: Res<Time>, cam: Single<(&mut Transform, &mut Projection), With<Vue>>,
     gens: Query<&Silhouette>, fenetre: Single<&Window, With<PrimaryWindow>>, mut zoom: Local<(f32, Option<f32>)>) {
     let (mut c, mut vue) = cam.into_inner();
@@ -176,8 +188,8 @@ pub fn camera(mut p: ResMut<Partie>, relief: Res<Relief>, mut manette: ResMut<Ma
     let v = if p.page.is_some() { Vec2::ZERO } else { Vec2::new(axe(KeyCode::KeyD, KeyCode::ArrowRight, KeyCode::KeyA, KeyCode::ArrowLeft), axe(KeyCode::KeyW, KeyCode::ArrowUp, KeyCode::KeyS, KeyCode::ArrowDown)) + manette.pousse };
     if v != Vec2::ZERO { p.suivre = false; c.translation += (v.normalize() * 900.0 * o.scale * temps.delta_secs()).extend(0.0); }
     // Celui qui est à l'intérieur est caché : on regarde la porte.
-    let porte = p.b.corps_de(p.b.mene).and_then(|k| p.b.plan.batiments.get(k.dedans?)).map(|d| ecran(d.porte.0 * CASE, d.porte.1 * CASE));
-    let ou = porte.or(gens.iter().find(|s| s.qui == p.b.mene).map(|s| s.apres));
+    let porte = p.b.corps_de(p.b.au_centre()).and_then(|k| p.b.plan.batiments.get(k.dedans?)).map(|d| ecran(d.porte.0 * CASE, d.porte.1 * CASE));
+    let ou = porte.or(gens.iter().find(|s| s.qui == p.b.au_centre()).map(|s| s.apres));
     if p.suivre && let Some(v) = ou { let z = c.translation.z; c.translation.smooth_nudge(&(v + relief.cale).extend(z), 4.0, temps.delta_secs()); }
     // On ne regarde pas au-delà du plan, tant qu'il est plus grand que la fenêtre. Vue de biais, elle embrasse plus de sol en hauteur.
     let marge = ((COTE as f32 + 2.0 * relief.ailleurs) * METRE - Vec2::new(fenetre.width(), fenetre.height()) * o.scale * c.scale.truncate()).max(Vec2::ZERO) / 2.0;

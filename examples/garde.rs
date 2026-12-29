@@ -167,7 +167,7 @@ mod essais {
         assert_eq!(bornes(sante).len(), n);
         let e = include_str!("equilibre.rs");
         assert_eq!(bornes(e).len(), 4 * e.matches(" => Bornes {").count() + 3);
-        assert_eq!(jamais(e).len(), 4);
+        assert_eq!(jamais(e).len(), 6);
         assert_eq!(empreintes(include_str!("../tests/invariants.rs")).len() + empreintes(include_str!("../tests/bulle/parties.rs")).len(), 2);
         assert!(surveillees(include_str!("../src/modele/lois.rs")).contains("captifs"));
     }

@@ -118,14 +118,14 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
         let (graine, annees) = (o.graine.unwrap_or(1), o.annees.unwrap_or(50));
         let w = Depart::monde(graine, annees);
         let qui = vie_de(&w, o)?;
-        Ok(Depart { graine, annees, lieu: qui.map_or_else(|| lieu_de(&w, &o.lieu), |q| Ok(w.personnes[q].lieu))?, qui })
+        Ok(Depart { graine, annees, lieu: qui.map_or_else(|| lieu_de(&w, &o.lieu), |q| Ok(w.personnes[q].lieu))?, qui, temoin: o.temoin })
     };
     let patienter = |b: &mut Bulle| if let Some(h) = o.heure { while b.heure().0 != h { b.tic(); } };
     // Une image de démonstration ne laisse pas de partie derrière elle.
     if o.photo.is_some() && o.reprendre.is_none() {
         let mut w = Depart::monde(o.graine.unwrap_or(1), o.annees.unwrap_or(50));
         if let Some(m) = o.mois { w.avancer((m as i32 - 1 - Depart::MOIS).rem_euclid(12)); }
-        let mut b = match vie_de(&w, o)? { Some(q) => Bulle::dans_la_peau(w, q), None => { let l = lieu_de(&w, &o.lieu)?; Bulle::new(w, l) } };
+        let mut b = match vie_de(&w, o)? { None if o.temoin => { let l = lieu_de(&w, &o.lieu)?; Bulle::regarder(w, l).ok_or("Personne n'est encore mort dans ce monde : rien à regarder.")? } Some(q) => Bulle::dans_la_peau(w, q), None => { let l = lieu_de(&w, &o.lieu)?; Bulle::new(w, l) } };
         patienter(&mut b);
         return Ok((b, coffre(None)));
     }

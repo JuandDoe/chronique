@@ -4,8 +4,6 @@ Un monde médiéval avec magie qui vit tout seul, en Rust, et se raconte dans un
 
 Parle français avec l'utilisateur. Donne des commandes complètes à copier (Linux) et explique Git et GitHub simplement.
 
-**Chantier en cours** : [CHANTIER.md](CHANTIER.md) dit ce qui reste à faire, point par point, et comment le reprendre. Le lire d'abord.
-
 ## Décisions prises
 
 Pas de LLM dans le moteur : ne pas le reproposer. Les autres, avec leurs raisons et les pièges déjà rencontrés, sont dans [src/wiki/decisions.md](src/wiki/decisions.md) : les lire avant de proposer un changement de fond.

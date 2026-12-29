@@ -56,6 +56,7 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --lieu NOM   où tu arrives (défaut : le lieu le plus peuplé)
   --destin D   reprend une vie déjà commencée : forcat, ruine, veuf, mage, deserteur, orphelin, traque
   --qui NOM    reprend la vie de cette personne-là
+  --regarder   sans personnage : aller d'un village à l'autre, suivre qui l'on veut
   --reprendre F  reprend cette partie-là
   --exporter F   copie la partie dans ce fichier, puis quitte
   --importer F   ajoute cette partie aux tiennes, et la reprend
@@ -68,10 +69,10 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --cadre X,Y,Z  avec --photo, regarde la case X,Y du plan (de 0 à 120), Z fois plus près
   --nu         avec --photo, sans les panneaux
   --fond       avec --photo, une vue pour l'écran de départ : sans panneaux ni fumées, le haut des cheminées marqué
-  --page P     avec --photo, ouvre cette page : aide, sac, tiens, carte, vie, parties ; ou l'écran de départ : accueil, neuve, reglages";
+  --page P     avec --photo, ouvre cette page : aide, sac, tiens, carte, vie, monde (avec --regarder), parties ; ou l'écran de départ : accueil, neuve, reglages";
 
 #[derive(Default)]
-struct Options { destin: Option<String>, qui: Option<String>,
+struct Options { destin: Option<String>, qui: Option<String>, temoin: bool,
     graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
     mois: Option<u64>, pixel: Option<bool>, pose: Pose }
 impl Options {
@@ -103,6 +104,7 @@ fn options() -> Result<Options, String> {
             "--heure" => o.heure = Some(nombre(suite()?)? % 24),
             "--mois" => o.mois = Some(nombre(suite()?)?.clamp(1, 12)),
             "--lieu" => o.lieu = Some(suite()?),
+            "--regarder" => (o.temoin, o.nouvelle) = (true, true),
             "--destin" => (o.destin, o.nouvelle) = (Some(suite()?), true),
             "--qui" => (o.qui, o.nouvelle) = (Some(suite()?), true),
             "--rendu" => o.pixel = match suite()?.as_str() { "pixel" => Some(true), "simple" => Some(false), r => return Err(format!("Rendu inconnu : {r}. Il y a : simple, pixel.")) },
@@ -112,8 +114,8 @@ fn options() -> Result<Options, String> {
             "--fond" => (o.pose.nu, o.pose.fond) = (true, true),
             "--page" => match suite()?.as_str() {
                 "accueil" => o.pose.salle = Some(accueil::Salle::Titre), "neuve" => o.pose.salle = Some(accueil::Salle::Neuve), "reglages" => o.pose.salle = Some(accueil::Salle::Reglages),
-                p => o.pose.page = Some(match p { "aide" => KeyCode::F1, "sac" => KeyCode::F2, "tiens" => KeyCode::F3, "carte" => KeyCode::KeyM, "vie" => KeyCode::KeyL, "parties" => KeyCode::F9,
-                    x => return Err(format!("Page inconnue : {x}. Il y a : aide, sac, tiens, carte, vie, parties, et sur l'écran de départ : accueil, neuve, reglages.")) }),
+                p => o.pose.page = Some(match p { "aide" => KeyCode::F1, "sac" => KeyCode::F2, "tiens" => KeyCode::F3, "carte" => KeyCode::KeyM, "vie" => KeyCode::KeyL, "monde" => KeyCode::KeyN, "parties" => KeyCode::F9,
+                    x => return Err(format!("Page inconnue : {x}. Il y a : aide, sac, tiens, carte, vie, monde, parties, et sur l'écran de départ : accueil, neuve, reglages.")) }),
             },
             "--cadre" => {
                 let v = suite()?;
@@ -207,7 +209,9 @@ struct Foyer(usize);
 enum Marque { Croix(usize), Barriere }
 /// Ce qu'on lit au milieu de l'écran, le monde arrêté.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Page { Aide, Gestes, Vie(usize), Carnet, Ailleurs, Sac(Pid), Bande }
+enum Page { Aide, Gestes, Vie(usize), Carnet, Ailleurs, Sac(Pid), Bande,
+    /// Où aller voir, quand on regarde sans personnage : chez quelqu'un à qui il arrive quelque chose, ou dans un village.
+    Monde, Villages }
 
 #[derive(Component, PartialEq, Clone, Copy)]
 enum Ecrit { Temps, Fiche, Journal, Parole, Menu }
@@ -334,7 +338,7 @@ fn planter(
     bannieres::pendre(&mut c, b);
     dresser_les_toits(&mut c, b, &f, &mut images, neige);
     planter_les_poteaux(&mut c, b, &f);
-    if let Some(k) = b.corps_de(b.mene).filter(|_| ailleurs) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
+    if let Some(k) = b.corps_de(b.au_centre()).filter(|_| ailleurs) { let v = ecran(k.x, k.y); (cam.translation.x, cam.translation.y) = (v.x, v.y); }
     fenetre.title = format!("Chronique — {}", b.endroit());
 }
 
@@ -556,7 +560,7 @@ fn eclairer(p: Res<Partie>, mut nuit: Single<&mut Sprite, With<Nuit>>, mut lueur
     let or = (1.0 - (noir - 0.35).abs() / 0.35).clamp(0.0, 1.0);
     nuit.color = Color::srgba(0.03 + 0.45 * or, 0.05 + 0.18 * or, 0.16, noir * if ciel::sous_un_toit(&p.b) { 0.42 } else { 0.78 } + or * 0.04);
     // Sans connaissance, on ne voit presque plus rien.
-    if p.b.a_terre(p.b.moi) || !p.b.w.vivant(p.b.moi) { nuit.color = Color::srgba(0.07, 0.01, 0.02, 0.72); }
+    if !p.b.temoin && (p.b.a_terre(p.b.moi) || !p.b.w.vivant(p.b.moi)) { nuit.color = Color::srgba(0.07, 0.01, 0.02, 0.72); }
     for (l, mut v) in &mut lueurs { v.set_if_neq(if noir > 0.5 && !p.b.pieces.contains(&l.0) { Visibility::Inherited } else { Visibility::Hidden }); }
 }
 
