@@ -117,6 +117,7 @@ impl Terre {
         let gagne = issue.gagnant;
         let e = self.arrive(Evt::new(Genre::Bataille).a(l).qui(osts[gagne].chef).qui(osts[1 - gagne].chef).trone(self.armees[cotes[gagne][0]].tete as Fid).trone(self.armees[cotes[1 - gagne][0]].tete as Fid).n(morts as i32, (n[0] + n[1]) as i32)
             .car(self.armees[a].evt).car(self.armees[b].evt).car(self.guerres[g].evt).pese(6 + ((morts as u32 / 12).max(1).ilog2() as i32) * 7));
+        if morts > 300 { self.se_souvenir(l, e); }
         self.enterrer(&issue, &osts, &cotes, &places, &champ, l, e, d);
         // Le sort des camps.
         let bilan = |c: usize| Camp { tete: self.armees[cotes[c][0]].tete, chef: osts[c].chef, genie: osts[c].genie, moral: osts[c].moral, rancune: osts[c].rancune, hommes: n[c] as u32, tues: issue.compter(c, |s| matches!(s, Sort::Tue | Sort::Brule)) as u32, fuyards: issue.compter(c, |s| s == Sort::TueEnFuyant || s == Sort::Etouffe) as u32, noyes: issue.compter(c, |s| s == Sort::Noye) as u32, blesses: issue.compter(c, |s| s == Sort::Blesse) as u32, pris: issue.compter(c, |s| s == Sort::Pris) as u32, liste: vec![] };

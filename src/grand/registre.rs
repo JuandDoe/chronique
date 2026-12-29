@@ -268,7 +268,7 @@ mod essais {
         for k in [1u32, 77, 65_535, 65_536, 1_000_000, SEAU as u32 * 24 + 5, SEAU as u32 * 25 + 17] { assert_eq!(r.vie(k), Some(attendu[k as usize]), "vie {k}"); }
         r.fermer().unwrap();
         let mut r = Registre::relire(&chemin).unwrap();
-        let tout: Vec<Vie> = (0..r.seaux()).flat_map(|k| r.seau(k).unwrap()).collect();
+        let tout: Vec<Vie> = (0..r.seaux()).flat_map(|k| r.seau(k).unwrap().to_vec()).collect();
         assert_eq!(tout, attendu);
         std::fs::remove_dir_all(dossier).unwrap();
     }

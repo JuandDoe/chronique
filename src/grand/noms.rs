@@ -3,6 +3,7 @@
 //! Repères : `prenom()` et `famille()` déplient un nombre ; `Style` est la façon de nommer d'un peuple ; `lieu()` forge un nom de lieu d'après ce qu'on voit là. Les noms de lieux qui rappellent quelqu'un ou quelque chose viennent de `lieux.rs`.
 
 use super::des::Des;
+use super::evts::Genre;
 use crate::noms::{DEBUTS, DE_METIER, DE_TERRE, FAMILLES, FEMMES, FINS, HOMMES, LIEUX};
 
 /// Combien de façons de nommer. Un peuple en a une, et ses enfants l'emportent avec eux.
@@ -116,6 +117,22 @@ pub fn lieu(style: u8, d: &mut Des) -> String {
     if s == 0 && d.sur(1, 6) { return d.choix(LIEUX).to_string(); }
     let (a, b) = (*d.choix(LIEUX_DEBUT[s]), *d.choix(LIEUX_FIN[s]));
     colle(a, b)
+}
+
+/// Le nom qu'on donne à un endroit quand il s'y est passé quelque chose. Dans deux cents ans, on demandera pourquoi.
+pub fn souvenir(g: Genre, d: &mut Des) -> &'static str {
+    let v: &[&str] = match g {
+        Genre::Filon => &["Montdor", "L'Orière", "Val-d'Or", "Roche-d'Or", "Les Ors", "Puy-d'Or", "Fond-d'Or", "Combe-d'Or", "L'Orpailleuse", "Maudor", "Orcival", "Neuf-Écus"],
+        Genre::Eruption => &["Montbrûlé", "Les Cendres", "Pierre-Noire", "Cendreval", "Feu-Dormant", "La Fournaise", "Terre-Noire", "Grise-Mine", "Champ-de-Cendre", "Le Four", "Soufrière", "Rouge-Ciel"],
+        Genre::Vague | Genre::Crue | Genre::DigueRompue => &["L'Engloutie", "Haute-Marque", "Eau-Rendue", "Sable-Neuf", "Les Noyés", "Marque-d'Eau", "Sauve-Colline", "L'Eau-Passée", "Mont-Refuge", "Bois-Flotté", "Port-Perdu", "La Laisse"],
+        Genre::Tremblement => &["Terre-Fendue", "La Faille", "Mur-Penché", "Les Décombres", "Pierre-Tombée", "Châteaubas", "Tremble-Mont", "Sept-Pierres", "La Fendue", "Vieux-Murs", "Clocher-Penché", "Neuf-Toits"],
+        Genre::LacSouffle => &["Malenuit", "Le Dormant", "Lac-Muet", "Les Endormis", "Sans-Réveil", "Le Souffle", "Doucenuit", "Bonnenuit"],
+        Genre::Incendie => &["Bois-Brûlé", "Les Braises", "Rebâtie", "Cent-Maisons", "La Brûlée", "Pierre-Neuve", "Toits-Neufs", "Les Tisons"],
+        Genre::Peste => &["Croix-des-Fièvres", "Porte-Close", "La Quarantaine", "Les Survivants", "Champ-Clos", "Chaux-Vive", "Croix-Blanche", "La Fosse"],
+        Genre::Sac | Genre::Bouches | Genre::Siege => &["Les Pleureuses", "Croix-aux-Morts", "Trois-Jours", "Les Ossements", "La Désolée", "Sans-Pitié", "Porte-Ouverte", "Les Muettes"],
+        _ => &["Champ-Rouge", "La Mêlée", "Croix-Bataille", "Pré-des-Morts", "Les Épées", "Champ-Dolent", "Mille-Croix", "Malechamp", "Les Corbeaux", "Bataille-le-Vieux", "Terre-Rouge", "Le Repos", "Champ-des-Os", "La Déroute", "Butte-aux-Morts", "Pleurepierre"],
+    };
+    d.choix(v)
 }
 
 /// Deux bouts de nom, sans lettre qui bute.

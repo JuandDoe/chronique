@@ -94,11 +94,11 @@ impl Terre {
         self.voies.de = de;
     }
 
-    /// Qui vend où. Une grande ville attire de plus loin ; l'ennemi ne laisse rien passer.
+    /// Qui vend où. Une grande ville attire de plus loin, et l'or aussi ; l'ennemi ne laisse rien passer.
     pub(super) fn ranger_les_marches(&mut self) {
         let n = self.lieux.len();
         let mut poids = vec![0i32; n];
-        for (k, l) in self.lieux.iter().enumerate() { if l.vivant() { poids[k] = l.ames.len() as i32 + if l.port { 160 } else { 0 } + (self.carte.cases[l.case as usize].fleuve as i32 / 8).min(120); } }
+        for (k, l) in self.lieux.iter().enumerate() { if l.vivant() { poids[k] = l.ames.len() as i32 + if l.port { 160 } else { 0 } + (self.carte.cases[l.case as usize].fleuve as i32 / 8).min(120) + (l.or / 25).min(2500) as i32; } }
         for f in &self.fiefs { if f.vit() { poids[f.siege as usize] += 260 + 220 * f.titre as i32; } }
         let mut niveau = vec![0u8; n];
         for k in 0..n {

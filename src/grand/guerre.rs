@@ -367,7 +367,7 @@ impl Terre {
         while allant > 0 {
             let Some(&(vers, cout, eau)) = self.armees[a].route.last() else { break };
             if self.armees[a].reste <= 0 { self.armees[a].reste = cout as i32; }
-            if eau && self.tempete(a, mois, pas) { return; }
+            if eau && self.glace(a, vers) { if self.armees[a].hommes.len() < 10 { return; } } else if eau && self.tempete(a, mois, pas) { return; }
             let p = self.armees[a].reste.min(allant * if eau { 3 } else { 1 });
             self.armees[a].reste -= p;
             allant -= p.max(1);
@@ -486,6 +486,22 @@ impl Terre {
         if tues.iter().any(|x| x.id == chef) { self.remplacer_le_chef(a); }
     }
     pub(super) fn remplacer_le_chef(&mut self, a: usize) { let mut ar = self.armees.swap_remove(a); self.choisir_un_chef(&mut ar); self.armees.push(ar); let n = self.armees.len(); self.armees.swap(a, n - 1); }
+
+    /// L'hiver où la mer porte. On passe à pied, et l'on parle tout bas.
+    fn glace(&mut self, a: usize, vers: u16) -> bool {
+        let Some(gel) = self.malheurs.gel else { return false };
+        let ou = self.armees[a].ou as usize;
+        if self.carte.cases[self.lieux[ou].case as usize].chaud > 10 || self.carte.cases[self.lieux[vers as usize].case as usize].chaud > 10 { return false; }
+        if self.armees[a].hommes.len() < 400 || self.armees[a].reste * 2 > 100 { return true; }
+        let mut d = self.cle("glace").pour2(self.armees[a].evt as u64, vers as u64);
+        if !d.pct(34) { return true; }
+        let n = self.armees[a].hommes.len();
+        let e = self.evts.len() as Eid;
+        let casse = d.pct(38);
+        self.arrive(Evt::new(Genre::Glace).a(vers as usize).trone(self.armees[a].tete as Fid).n(n as i32, 0).car(gel).car(self.armees[a].evt));
+        if casse { let k = n * d.entre(8, 60) as usize / 100; self.tuer_des_soldats(a, k, Fin::Noye, e, &mut d); let k = n - self.armees[a].hommes.len(); self.evts[e as usize].n[1] = k as i32; self.evts[e as usize].poids = 60; }
+        true
+    }
 
     /// La mer. On ne la passe pas toujours.
     fn tempete(&mut self, a: usize, mois: i32, pas: i32) -> bool {

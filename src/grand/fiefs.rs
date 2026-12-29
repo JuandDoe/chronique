@@ -204,8 +204,10 @@ impl Terre {
         for l in std::mem::take(&mut self.fiefs[f].lieux) { let l = l as usize; self.lieux[l].fief = PERSONNE; if s != PERSONNE && self.lieux[l].vivant() { self.donner_un_lieu(l, s as Fid); } }
         for v in self.branches[f].clone() { let v = v as Fid; self.rompre(v); if s != PERSONNE { self.jurer(v, s as Fid); } }
         self.rompre(f);
-        if s != PERSONNE { self.fiefs[s as Fid].or += self.fiefs[f].or; self.fiefs[s as Fid].grain += self.fiefs[f].grain; } else { let siege = self.fiefs[f].siege as usize; self.lieux[siege].or += self.fiefs[f].or; }
-        (self.fiefs[f].or, self.fiefs[f].grain, self.fiefs[f].seigneur, self.fiefs[f].mort) = (0, 0, 0, Some(self.date));
+        let or = self.fiefs[f].or;
+        self.payer(Bourse::Fief(f as u16), if s != PERSONNE { Bourse::Fief(s) } else { Bourse::Lieu(self.fiefs[f].siege) }, or);
+        if s != PERSONNE { self.fiefs[s as Fid].grain += self.fiefs[f].grain; }
+        (self.fiefs[f].grain, self.fiefs[f].seigneur, self.fiefs[f].mort) = (0, 0, Some(self.date));
     }
 
     /// Ce que vaut une terre qui n'a personne au-dessus d'elle.
@@ -220,6 +222,7 @@ impl Terre {
 
     pub(super) fn annee_des_fiefs(&mut self) {
         self.recenser();
+        self.fixer_l_impot();
         self.lever_l_impot();
         self.fidelites();
         self.chefs_nouveaux();
@@ -276,8 +279,24 @@ impl Terre {
         // Celle qui règne ne suit pas son mari : elle a une terre à garder.
         let v: Vec<Ame> = self.lieux[de].ames.iter().filter(|a| part(a) && (a.id == p || self.regne(a.id).is_none())).copied().collect();
         self.lieux[de].ames.retain(|a| !v.iter().any(|b| b.id == a.id));
-        for a in v { self.lieux[vers].accueillir(a); }
+        // Chacun sa terre, et trois jours de cheval entre les deux : on dit que ce mariage n'a jamais eu lieu.
+        let reste = c != 0 && !v.iter().any(|a| a.id == c);
+        if reste { if let Some(k) = self.lieux[de].trouver(c) { let x = &mut self.lieux[de].ames[k]; x.conjoint = 0; x.etat = x.etat & !ATTEND | VEUF; } }
+        for mut a in v { if reste && a.id == p && !a.a(ATTEND) { a.conjoint = 0; a.etat |= VEUF; } self.lieux[vers].accueillir(a); }
         self.lieux[vers].ranger();
+    }
+
+    /// Ce que le maître demande. Il monte vite, l'année d'une guerre, et redescend quand on a oublié laquelle.
+    fn fixer_l_impot(&mut self) {
+        for f in 0..self.fiefs.len() {
+            let x = &self.fiefs[f];
+            if !x.vit() || x.seigneur == 0 { continue; }
+            let p = x.seigneur;
+            let guerre = self.fiefs[x.tete as Fid].las.min(40) / 6;
+            let vise = (8 + (caractere(p, Trait::Ambition) - caractere(p, Trait::Compassion)) / 9 + guerre).clamp(4, 24);
+            let i = &mut self.fiefs[f].impot;
+            *i += if *i < vise { 1 + (vise - *i) / 5 } else if *i > vise && p % 3 != 0 { -1 } else { 0 };
+        }
     }
 
     /// L'impôt monte : du champ au seigneur, du seigneur au suzerain. En route, les mulets en mangent. Ce qui reste nourrit la ville où il vit.
@@ -291,6 +310,7 @@ impl Terre {
             self.payer(Bourse::Lieu(k as u16), Bourse::Fief(f), or);
             let km = self.carte.distance(self.lieux[k].case as usize, self.lieux[self.fiefs[f as Fid].siege as usize].case as usize) as i64;
             self.fiefs[f as Fid].grain += n * (700 - km.min(500)) / 700;
+            self.lieux[k].taux = self.fiefs[f as Fid].impot;
         }
         let tetes: Vec<Fid> = self.souverains().collect();
         for t in tetes {
@@ -349,6 +369,8 @@ impl Terre {
             cible += ((gt / gv) as i32 * 2).min(20);
             if self.fiefs[t].regence > self.date { cible -= 16; }
             if self.parents(lui.id, haut.id) { cible += 10; }
+            // Un roi qui laisse ses gens mourir de faim n'est plus tout à fait un roi.
+            if self.lieux[self.fiefs[v].siege as usize].assiette < 76 { cible -= 13; }
             // Trop de monde à tenir : on ne peut pas être partout.
             cible -= (self.branches[s].len() as i32 - 7 - haut.trait_(Trait::Parole) / 14).max(0) * 4;
             cible += d.entre(-9, 9);
@@ -512,7 +534,7 @@ impl Terre {
             let v = &self.lieux[la].ames;
             let Some(elle) = v.iter().find(|a| a.rang >= 2 && (a.pere == mort.id || a.mere == mort.id)).copied() else { continue };
             // Un enfant qui n'attendait rien là où il est.
-            let petit = v.iter().filter(|a| (a.mere == elle.id || a.pere == elle.id) && self.fiefs[g].seigneur != a.id && a.age(d) >= 8).nth(1).copied();
+            let petit = v.iter().filter(|a| (a.mere == elle.id || a.pere == elle.id) && self.fiefs[g].seigneur != a.id && a.age(d) >= 8 && (a.conjoint == 0 || self.regne(a.conjoint).is_none())).nth(1).copied();
             if let Some(p) = petit.or_else(|| (elle.conjoint == 0 && self.fiefs[g].seigneur != elle.id).then_some(elle)) {
                 self.deplacer(la, siege, p.id, true);
                 let e = self.arrive(Evt::new(Genre::Heritage).a(siege).vers(la).qui(p.id).qui(mort.id).n(f as i32, p.age(d)).trone(f).trone(g).car(evt).pese(20 + self.fiefs[f].titre as i32 * 9));

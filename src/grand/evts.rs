@@ -112,6 +112,62 @@ genres! {
     Pretendant 32,
     /// Une enceinte autour d'une ville. `n` : ce qu'elle vaut.
     Rempart 10,
+    /// Quelqu'un a vu venir. `n` : quoi (`Quoi::code`), et 1 si on l'a écouté.
+    Signe 5,
+    /// `n` : les morts, et la force, sur cent.
+    Eruption 60,
+    Tremblement 40,
+    /// `n` : les noyés, et les ports touchés.
+    Vague 60,
+    /// `n` : les morts, et la part de la ville, sur cent.
+    Incendie 30,
+    /// Il fallait quelqu'un à pendre.
+    Coupable 14,
+    /// `n` : les dixièmes de degré en moins.
+    GrandHiver 44,
+    /// Une armée passe la mer à pied. `n` : combien, et combien la glace en a pris.
+    Glace 50,
+    /// `n` : les années, et les villages.
+    Secheresse 24,
+    /// Le lac a baissé, et l'on voit un clocher. `n` : depuis combien d'années.
+    VilleNoyee 36,
+    /// Un maçon bâtit une digue. `n` : ce qu'elle vaut, et combien dorment derrière.
+    Digue 9,
+    DigueRompue 40,
+    Crue 24,
+    /// Le fleuve passe ailleurs. `n` : ceux qui l'ont perdu, ceux qui l'ont gagné.
+    Fleuve 44,
+    /// Le lac a soufflé dans la nuit. Celui qui reste.
+    LacSouffle 50,
+    MineBrule 32,
+    /// Une rue s'enfonce. `n` : les morts, et depuis combien d'années cela brûle.
+    Effondrement 14,
+    Eclipse 22,
+    /// Il avait dit cela sans y penser. `n` : son métier.
+    Prophete 26,
+    /// Une île sort de la mer. `n` : sa largeur, en pas.
+    Ile 34,
+    /// Elle est repartie. `n` : 1 si l'on se battait pour elle, et combien de mois elle a duré.
+    IleCoule 38,
+    /// `n` : l'or par an.
+    Filon 14,
+    /// `n` : combien d'années il a duré, et les gens qui vivaient de lui.
+    FilonEpuise 18,
+    /// `n` : par combien, en dixièmes, tout a renchéri.
+    CriseOr 40,
+    /// `n` : les morts, et deux fois les lieux touchés, plus un si elle est venue par mer.
+    Peste 80,
+    /// Un lieu où elle n'est pas passée.
+    Epargnee 24,
+    Salaires 30,
+    /// Les bœufs. `n` : les villages, et les années.
+    Boeufs 28,
+    /// `n` : les villages.
+    Sauterelles 26,
+    /// Le procès des sauterelles. `n` : les jours qu'on leur a laissés.
+    Proces 20,
+    /// `n` : les morts, et deux fois les danseurs, plus un si l'on a payé des musiciens.
+    Danse 34,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

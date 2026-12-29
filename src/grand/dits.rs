@@ -124,6 +124,7 @@ impl Terre {
             Genre::Usurpation => format!("La place est vide {al}. {} s'assied dessus, et personne ne dit rien.", self.jp(p)),
             Genre::Eclatement => format!("{} n'a plus de tête. {} seigneurs reprennent leur parole le même hiver.", majuscule(&self.jf(x.trones[0])), majuscule(&lettres(a))),
             Genre::Noces => format!("{} épouse {} {al}. Deux maisons mangent à la même table.", self.titre_et_nom(p), self.titre_et_nom(q)),
+            Genre::Union if !fem(p) => format!("{} meurt sans personne au logis. {} est marié au loin : {} passe à la maison de sa femme.", self.jp(q), self.jp(p), self.jf(x.trones[0])),
             Genre::Union => format!("{} meurt sans fils au logis. {} est mariée au loin : {} passe à la maison de son mari.", self.jp(q), self.jp(p), self.jf(x.trones[0])),
             Genre::Querelle => { let quoi = AFFAIRES.get(a as usize).copied().unwrap_or("un rien"); [format!("{} : {} et {} en viennent aux mains, au bord des champs. {} ne se relève pas.", majuscule(quoi), self.jp(p), self.jp(q), self.jp(p)), format!("{al}, {} meurt pour {quoi}. C'est {} {} qui a frappé.", self.jp(p), self.jp(q), self.de_l(x.autre))][k(2)].clone() }
             Genre::Represailles => format!("Ceux {} passent la limite la nuit et brûlent des granges {al}. {} morts. C'était pour {}.", self.de_l(x.autre), majuscule(&lettres(a)), AFFAIRES.get(b as usize).copied().unwrap_or("un rien")),
@@ -145,7 +146,7 @@ impl Terre {
             Genre::Trahison => format!("Au {}e jour, {} ouvre une porte {al}. On ne sait pas si c'était la faim ou l'or.", m(a), self.jp(p)),
             Genre::Assaut => if b == 1 { format!("Les échelles, puis la brèche. {} hommes tombent devant {l}, et les autres passent.", m(a)) } else { format!("{} hommes tombent sous les murs {dl}. Le mur tient.", m(a)) },
             Genre::Chute => if b > 5 { format!("{l} tombe au bout de {} jours. {} entre à cheval.", m(b), self.jp(p)) } else { format!("{} entre {al} sans qu'on ferme la porte.", self.jp(p)) },
-            Genre::Sac => if a * 100 > b * 78 { format!("{l} avait {} habitants. {} n'en laisse pas : {} morts en trois jours.", m(b), self.jp(p), m(a)) } else { format!("Trois jours {al}. {} regarde ailleurs. {} morts, sur {} qui vivaient là.", self.jp(p), m(a), m(b)) },
+            Genre::Sac => if a * 100 > b * 78 { format!("{l} avait {} habitants. {} y passe trois jours. {}", m(b), self.jp(p), if b > a { format!("Il en reste {}.", m(b - a)) } else { "Il n'en reste pas un.".into() }) } else { format!("Trois jours {al}. {} regarde ailleurs. {} morts, sur {} qui vivaient là.", self.jp(p), m(a), m(b)) },
             Genre::Deportation => format!("On emmène {} habitants {dl}, attachés deux par deux, jusqu'{}. Leurs petits-enfants en auront l'accent.", m(a), self.a_l(x.autre)),
             Genre::Deuil => format!("{l} : {} partis, {} revenu{}.", m(a), m(b), pluriel(b)),
             Genre::Lettre => format!("La lettre arrive {al} avec {} mois de retard. {} mettait encore deux assiettes. {} était mort depuis tout ce temps.", lettres(a), self.jp(p), self.jp(q)),
@@ -155,6 +156,44 @@ impl Terre {
             Genre::Rancon if a == 0 || b == 0 => format!("On laisse rentrer {}. Il n'y avait rien à en tirer.", self.jp(p)),
             Genre::Rancon => format!("{} rentre après {} mois. Il en a coûté {} pièces.", self.jp(p), lettres(b), m(a)),
             Genre::Pretendant => format!("{} dit que la place {} lui revenait. {} seigneur{} {} de son avis.", self.jp(p), de(&self.jp(q)), majuscule(&lettres(a)), pluriel(a), if a > 1 { "sont" } else { "est" }),
+            Genre::Signe => { let q = self.jp(p); let fin = if b == 1 { " On l'écoute, pour une fois." } else { "" }; match a {
+                0 => format!("{q} descend de la montagne et dit que les sources sont chaudes. On lui offre à boire.{fin}"),
+                1 => format!("Les chiens {dl} hurlent trois nuits de suite. {q} dort dehors, et l'on rit.{fin}"),
+                2 => format!("{q} regarde la digue {dl} et demande qui l'a faite. On lui répond que c'était un homme bien.{fin}"),
+                3 => format!("Un matin, des oiseaux flottent sur le lac, près {dl}. {q} les ramasse et les fait cuire.{fin}"),
+                4 => format!("Une lampe est restée au fond de la mine, {al}. {q} en parle le soir. On ira voir demain.{fin}"),
+                _ => format!("Il n'a pas plu {al} depuis la fin mai. {q} trouve que les toits sentent le pain.{fin}"),
+            } }
+            Genre::Eruption => format!("La montagne s'ouvre, près {dl}. {} morts sous la cendre.{}", if a > 0 { m(a) } else { "Pas de".into() }, if b > 34 { " Le soleil est rouge, et le blé ne lèvera pas." } else { "" }),
+            Genre::Tremblement => format!("La terre bouge le temps de dire trois phrases. Autour {dl}, {} personnes n'ont pas fini la leur.", m(a)),
+            Genre::Vague => format!("La mer se retire {al} plus loin que jamais. On envoie les enfants ramasser les poissons. Puis elle revient. {} morts dans {} port{}.", m(a), lettres(b), pluriel(b)),
+            Genre::Incendie => format!("Le feu prend {al} et mange {b} maisons sur cent. {} morts.{}", if a > 0 { m(a) } else { "Pas de".into() }, if p != 0 { format!(" On cherche d'où c'est parti. Le four {} était chaud.", de(&self.jp(p))) } else { String::new() }),
+            Genre::Coupable => format!("On pend {} {al}, pour le feu. L'orage n'avait pas de cou.", self.jp(p)),
+            Genre::GrandHiver => "La mer gèle. Des loups traversent les ports. On brûle les portes, puis les lits.".to_string(),
+            Genre::Glace => if b > 0 { format!("{} hommes passent la mer à pied, sans parler. Près {dl}, la glace chante, puis s'ouvre. {} ne passent pas.", m(a), m(b)) } else { format!("{} hommes passent la mer à pied, sans parler, et arrivent {al} par où personne n'arrive jamais.", m(a)) },
+            Genre::Secheresse => format!("Il ne pleut plus autour {dl}. Cela dure {} ans. {b} villages regardent le ciel.", lettres(a)),
+            Genre::VilleNoyee => format!("Le lac a tellement baissé qu'on voit un clocher. C'est {l}, noyé{} depuis {} ans. On entre dans les maisons. Les assiettes sont sur les tables.", "", m(a)),
+            Genre::Digue => format!("{} finit la digue {dl}. {} personnes dorment derrière. On lui serre la main.", self.jp(p), m(b)),
+            Genre::DigueRompue => format!("La digue {dl} cède dans la nuit. {} morts.{}", m(a), if p != 0 { format!(" Dedans, il y avait du sable. {} l'avait bâtie, et s'était fait payer la pierre.", self.jp(p)) } else { String::new() }),
+            Genre::Crue => format!("Le fleuve entre {al} et s'assied dans les maisons. {} noyés.", m(a)),
+            Genre::Fleuve => format!("Au printemps, le fleuve passe ailleurs. {l} se réveille au bord d'un fossé. Les bateaux attendent dans les roseaux."),
+            Genre::LacSouffle => format!("Une nuit sans vent, le lac a respiré. Au matin, {al}, tout est à sa place : le pain sur la table, les chiens devant les portes. {} personnes ne se réveillent pas. {} revenait des hauteurs.", m(a), self.jp(p)),
+            Genre::MineBrule => format!("Le charbon a pris sous {l}. {} mineurs n'en remontent pas. On bouche l'entrée. Cela brûle toujours.", lettres(a)),
+            Genre::Effondrement => format!("Une rue {dl} s'enfonce avec {} personnes. La mine brûle dessous depuis {} ans. La neige n'y tient plus.", lettres(a), m(b)),
+            Genre::Eclipse => format!("À midi, il fait nuit {al}. Les poules rentrent. Cela dure le temps de penser à tout ce qu'on a fait."),
+            Genre::Prophete => format!("La veille, {}, {}, avait dit « demain il fera noir ». C'était pour rire. Maintenant, il y a cent personnes devant sa porte.", self.jp(p), Metier::TOUS[(a as usize).min(15)].nom(fem(p))),
+            Genre::Ile => format!("Une île sort de la mer, au large {dl}. Elle fume. {a} pas de large, et {} la réclame. {} aussi.", self.jf(x.trones[0]), majuscule(&self.jf(x.trones[1]))),
+            Genre::IleCoule => if a == 1 { "L'île redescend sous l'eau. Ceux qui se battaient pour elle ne l'apprennent pas tout de suite.".to_string() } else { format!("L'île redescend sous l'eau, {} mois après. On signe le lendemain le traité qui la partage.", lettres(b)) },
+            Genre::Filon => format!("{} ramasse un caillou jaune, pas loin {}, et le montre à trop de monde.{}", self.jp(p), self.de_l(x.autre), if b > 30 { format!(" Au printemps, ils sont {} à creuser, {al}.", m(b)) } else { String::new() }),
+            Genre::FilonEpuise => format!("La mine d'or {dl} ne donne plus rien, après {} ans. {} personnes vivent encore autour.", m(a), m(b)),
+            Genre::CriseOr => format!("Il y a de l'or partout, et tout coûte {},{} fois plus cher. Un soldat achète un pain avec sa semaine.", a / 10, a % 10),
+            Genre::Peste => { let ou = if b % 2 == 1 { format!("Un navire entre dans le port {dl} sans que personne réponde. {} monte à bord.", self.jp(p)) } else { format!("Dans {l} assiégée, {} se réveille avec une bosse sous le bras.", self.jp(p)) }; if a > 0 { format!("{ou} {} morts, dans {} lieux.", m(a), m(b / 2)) } else { ou } }
+            Genre::Epargnee => format!("La peste n'est jamais venue {al}. {} personnes n'ont rien vu, et personne ne sait pourquoi. On les regarde de travers.", m(a)),
+            Genre::Salaires => format!("On manque de bras. {}, {al}, demande le triple pour la moisson, et l'obtient. Les seigneurs font une loi contre cela.", self.jp(p)),
+            Genre::Boeufs => format!("Les bœufs se couchent {al} et ne se relèvent pas. {} villages labourent à la main, pendant {} ans.", m(a), lettres(b)),
+            Genre::Sauterelles => format!("Un nuage arrive {al}, et il fait du bruit. {} villages n'ont plus une feuille.", m(a)),
+            Genre::Proces => format!("On fait un procès aux sauterelles. {} lit la sentence dans un champ : elles ont {} jours pour quitter le pays. Elles partent le lendemain du dernier.", self.jp(p), lettres(a)),
+            Genre::Danse => format!("{} se met à danser sur la place {dl} et ne s'arrête pas. Au bout de deux semaines, ils sont {}.{} {} en meurent.", self.jp(p), m(b / 2), if b % 2 == 1 { " Le médecin dit que cela passera en dansant : on paie des musiciens." } else { "" }, m(a)),
             Genre::Rempart => format!("{l} a maintenant un mur assez haut pour qu'on dorme derrière. {} l'a voulu.", self.jp(p)),
         };
         majuscule(&s)
@@ -222,7 +261,7 @@ impl Terre {
     /// Combien de gens cet événement a tués, lui et pas ses suites.
     pub fn morts_de(&self, e: Eid) -> i64 {
         let x = &self.evts[e as usize];
-        (match x.genre { Genre::Famine | Genre::Ravage | Genre::Fievre | Genre::Tempete | Genre::Bataille | Genre::Sac | Genre::Assaut | Genre::Represailles | Genre::Soumission => x.n[0], Genre::Bouches => if x.n[1] == 0 { x.n[0] } else { 0 }, Genre::Querelle | Genre::Execution => 1, Genre::Siege => x.n[1], _ => 0 }) as i64
+        (match x.genre { Genre::Famine | Genre::Ravage | Genre::Fievre | Genre::Tempete | Genre::Bataille | Genre::Sac | Genre::Assaut | Genre::Represailles | Genre::Soumission | Genre::Eruption | Genre::Tremblement | Genre::Vague | Genre::Incendie | Genre::DigueRompue | Genre::Crue | Genre::LacSouffle | Genre::MineBrule | Genre::Effondrement | Genre::Peste | Genre::Danse => x.n[0], Genre::Glace => x.n[1], Genre::Bouches => if x.n[1] == 0 { x.n[0] } else { 0 }, Genre::Querelle | Genre::Execution | Genre::Coupable => 1, Genre::Siege => x.n[1], _ => 0 }) as i64
     }
     /// Tout ce que quelqu'un a laissé dans l'histoire.
     pub fn traces(&self, p: Aid) -> Vec<Eid> { (0..self.evts.len() as Eid).filter(|&e| self.evts[e as usize].qui.contains(&p)).collect() }

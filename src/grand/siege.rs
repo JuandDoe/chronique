@@ -224,6 +224,7 @@ impl Terre {
         let x = &mut self.evts[e as usize];
         x.n[0] = morts as i32;
         x.poids = (12 + (morts as u32 / 12).max(1).ilog2() * 7).min(100) as u8;
+        if morts > 300 { self.se_souvenir(l, e); }
         self.guerres[g].civils += morts as u32;
         self.guerres[g].derniere = e;
         let or = self.lieux[l].or * 78 / 100;

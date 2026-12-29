@@ -16,8 +16,10 @@ pub mod fiefs;
 pub mod guerre;
 pub mod image;
 pub mod lieux;
+pub mod malheurs;
 pub mod melee;
 pub mod noms;
+pub mod pestes;
 pub mod peuples;
 pub mod registre;
 pub mod relief;
@@ -34,6 +36,7 @@ use etincelles::Tension;
 use fiefs::{Coutume, Fief, Figure, Maison};
 use guerre::{Armee, Captif, Guerre};
 use lieux::{An, Lieu, Pourquoi};
+use malheurs::Malheurs;
 use peuples::Peuple;
 use registre::{Fin, Registre};
 use routes::Voies;
@@ -109,6 +112,8 @@ pub struct Terre {
     pub prison: Vec<Captif>,
     /// Les lettres perdues : quand elles arrivent, où, et à qui.
     pub attentes: Vec<(Date, u16, Aid)>,
+    /// Ce qui couve.
+    pub malheurs: Malheurs,
     /// « Et si cela n'était pas arrivé ? »
     pub interdits: Vec<Interdit>,
 }
@@ -125,7 +130,7 @@ impl Terre {
     pub fn creer(graine: u64, taille: Taille, registre: Option<&Path>) -> std::io::Result<Terre> {
         let carte = Carte::dresser(graine, taille);
         let tenu = vec![0; carte.cases.len()];
-        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], interdits: vec![] };
+        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), interdits: vec![] };
         t.debarquer();
         Ok(t)
     }
@@ -259,6 +264,7 @@ impl Terre {
             let n = match p {
                 Pourquoi::Neuf(m) if essai < 2 => { let n = &self.lieux[m as usize].nom; if n.starts_with("Neuve-") || n.starts_with("Nouvelle-") || n.starts_with("Les ") || n.contains("Saint") { continue } else { format!("{}-{}", if d.pct(50) { "Neuve" } else { "Nouvelle" }, n) } }
                 Pourquoi::Fondateur(q) if essai < 3 => { let q = noms::prenom(self.registre.proche(q).map_or(0, |v| v.prenom)); match d.n(4) { 0 => format!("Ville-{q}"), 1 => format!("Mont-{q}"), 2 => format!("Pont-{q}"), _ => format!("Clos-{q}") } }
+                Pourquoi::Souvenir(e) if essai < 9 => noms::souvenir(self.evts[e as usize].genre, d).to_string(),
                 Pourquoi::Saint(q) if essai < 2 => { let v = self.registre.proche(q).copied().unwrap_or_default(); format!("{}-{}", if v.femme() { "Sainte" } else { "Saint" }, noms::prenom(v.prenom)) }
                 _ => {
                     let c = &self.carte.cases[case];
@@ -331,6 +337,7 @@ impl Terre {
             self.date = debut + mois;
             if mois == 1 { self.conseils(); }
             self.etincelles(mois);
+            self.malheurs(mois);
             if mois > 1 { self.campagne(mois); }
             self.pourvoir();
             if mois == 8 { self.vivre(); }
@@ -339,7 +346,6 @@ impl Terre {
         let annee = self.an();
         self.croupir();
         self.lettres();
-        self.creuser();
         self.annee_des_fiefs();
         self.pourvoir();
         self.noces_des_grands();
@@ -418,7 +424,9 @@ impl Terre {
                 // Une guerre, une peste ou un fleuve sorti de son lit : ce qui est arrivé ici il y a peu.
                 let plaie = Some(l.plaie).filter(|&p| p != RIEN && d - self.evts[p as usize].date < 60);
                 let avant = l.famine.filter(|&p| d - self.evts[p as usize].date < 36);
-                let mut e = Evt::new(Genre::Famine).a(k).n(0, l.assiette).car(plaie).car(avant);
+                // Le ciel, la terre qui ne boit plus, ou ce que des hommes ont fait.
+                let ciel = self.malheurs.ciel.filter(|c| c.1 > d).map(|c| c.0);
+                let mut e = Evt::new(Genre::Famine).a(k).n(0, l.assiette).car(ciel).car(self.secheresse(k)).car(plaie).car(avant);
                 if tete < 1 << 20 { e = e.trone(tete); }
                 let e = self.arrive(e);
                 faims.insert(tete, e);
@@ -426,17 +434,6 @@ impl Terre {
             }
         };
         self.lieux[k].famine = Some(e);
-    }
-
-    /// Les mines d'or, quand quelqu'un vit assez près pour y descendre.
-    fn creuser(&mut self) {
-        let cle = self.cle("mine");
-        for k in 0..self.lieux.len() {
-            if !self.lieux[k].vivant() || !self.lieux[k].cases.iter().any(|&i| self.carte.cases[i as usize].mine == carte::Sous::Or) { continue; }
-            let n = self.lieux[k].ames.len().min(1500) as u32;
-            let or = cle.pour(k as u64).n(n / 2 + 1) as i64;
-            self.frapper(k, or);
-        }
     }
 
     /// Celles qui vont se marier à côté, et ceux qui n'ont plus rien à faire ici.
@@ -467,7 +464,8 @@ impl Terre {
             let gens = self.lieux[k].essaimer(self.date, n, &mut d);
             if gens.len() < 14 { for a in gens { self.lieux[k].accueillir(a); } continue; }
             let meneur = gens.iter().filter(|a| a.age(self.date) >= 18).max_by_key(|a| (a.trait_(Trait::Ambition), a.id)).unwrap().id;
-            let pourquoi = match d.n(10) { 0..=1 => Pourquoi::Neuf(k as u16), 2 => Pourquoi::Fondateur(meneur), _ => Pourquoi::Terrain };
+            // Il s'est passé quelque chose ici, autrefois. On le voit encore dans l'herbe.
+            let pourquoi = if let Some(e) = self.souvenir_ici(case).filter(|_| d.pct(70)) { Pourquoi::Souvenir(e) } else { match d.n(10) { 0..=1 => Pourquoi::Neuf(k as u16), 2 => Pourquoi::Fondateur(meneur), _ => Pourquoi::Terrain } };
             let e = self.arrive(Evt::new(Genre::Fondation).a(self.lieux.len()).vers(k).qui(meneur).n(gens.len() as i32, 0).car(self.lieux[k].evt));
             let (peuple, accent) = (self.lieux[k].peuple, self.lieux[k].accent);
             self.fonder(gens, case, k, peuple, accent, pourquoi, e);
@@ -483,7 +481,7 @@ impl Terre {
             let dernier = gens.last().map_or(0, |a| a.id);
             let Some(vers) = vers.or_else(|| (0..self.lieux.len()).find(|&j| j != k && self.lieux[j].vivant())) else { self.lieux[k].ames = gens; continue };
             for a in gens { self.lieux[vers].accueillir(a); }
-            self.arrive(Evt::new(Genre::Abandon).a(k).vers(vers).qui(dernier).n(self.lieux[k].faste.0 as i32, an(self.lieux[k].fonde)).car(self.lieux[k].famine).car(self.lieux[k].evt));
+            self.arrive(Evt::new(Genre::Abandon).a(k).vers(vers).qui(dernier).n(self.lieux[k].faste.0 as i32, an(self.lieux[k].fonde)).car(Some(self.lieux[k].plaie).filter(|&p| p != RIEN && self.date - self.evts[p as usize].date < 240)).car(self.lieux[k].famine).car(self.lieux[k].evt));
             self.fermer_le_lieu(k);
         }
     }

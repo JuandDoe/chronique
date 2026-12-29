@@ -12,7 +12,7 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
 - [x] **3. Les lieux** : villages, villes, vivres, routes
 - [x] **4. Les trônes** : seigneurs, royaumes, empires, successions
 - [ ] **5. La guerre** : étincelles, levées, batailles, sièges, sacs et paix sont faits ; restent la horde, la croisade, les mercenaires et les gueux
-- [ ] **6. Les catastrophes**
+- [x] **6. Les catastrophes** : la terre, le feu, l'eau, le froid, l'or et les maladies (`malheurs.rs`, `pestes.rs`)
 - [ ] **7. Les civilisations** : foi, savoirs, chantiers, banques
 - [ ] **8. La folie**
 - [ ] **9. Suivre** : atlas, pages, affiche, étincelle, et si
@@ -48,7 +48,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Après** : [ ] 28 trois versions · [x] 29 génération creuse · [ ] 30 le lendemain · [x] 31 la liste · [x] 32 prisonniers · [x] 33 villages morts · [ ] 34 la pierre aux noms · [ ] 35 les os parlent · [ ] 36 mémoire des peuples
 
-**Catastrophes** : [ ] 37 volcan · [ ] 38 tremblement de terre · [ ] 39 la vague · [ ] 40 grande sécheresse · [ ] 41 sauterelles · [ ] 42 peste par les routes · [ ] 43 mort des bœufs · [ ] 44 la danse · [ ] 45 le lac qui souffle · [ ] 46 le feu sous la ville · [ ] 47 la ville de bois · [ ] 48 grand hiver · [ ] 49 la digue · [ ] 50 le fleuve change de lit · [ ] 51 l'éclipse · [ ] 52 l'île · [ ] 53 crise de l'or · [ ] 54 dominos
+**Catastrophes** : [x] 37 volcan · [x] 38 tremblement de terre · [x] 39 la vague · [x] 40 grande sécheresse · [x] 41 sauterelles · [x] 42 peste par les routes · [x] 43 mort des bœufs · [x] 44 la danse · [x] 45 le lac qui souffle · [x] 46 le feu sous la ville · [x] 47 la ville de bois · [x] 48 grand hiver · [x] 49 la digue · [x] 50 le fleuve change de lit · [x] 51 l'éclipse · [x] 52 l'île · [x] 53 crise de l'or · [ ] 54 dominos
 
 **Folie** : [ ] 55 la bataille qui recommence · [ ] 56 le creux · [ ] 57 le mage et les années des autres · [ ] 58 le dragon · [ ] 59 le Verre avance · [ ] 60 la peste de l'oubli · [ ] 61 la ville des mages · [ ] 62 un dieu naît · [ ] 63 la fin du monde pour mars · [ ] 64 le roi de verre · [ ] 65 le procès du mort · [ ] 66 l'empereur au poisson · [ ] 67 celui qui ne meurt pas · [ ] 68 un monde peut finir
 
@@ -58,11 +58,11 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
-**Venues en route** : [ ] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué · [ ] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur · [ ] C les noms de lieux disent vrai : Saint-Aubin est là où un Aubin est mort · [ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde · [ ] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
+**Venues en route** : [ ] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué · [x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur · [x] C les noms de lieux disent vrai : Champ-Rouge est là où l'on s'est battu, Montdor là où l'on a creusé · [ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde · [x] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
 
 ## L'année, dans l'ordre
 
-`Terre::passer_un_an()` : en janvier on compte ce qui s'est effacé, puis chaque mois les affaires de la frontière (`etincelles.rs`), en février les conseils et les révoltes, de mars à novembre les campagnes (`guerre.rs`, `bataille.rs`, `melee.rs`, `siege.rs`), en septembre la moisson, les morts et les berceaux (`lieux.rs`, en parallèle), en décembre l'impôt, les serments, les titres, les noces des grands et les marchés (`fiefs.rs`, `routes.rs`). Une terre sans maître est pourvue à la fin de chaque mois.
+`Terre::passer_un_an()` : en janvier on compte ce qui s'est effacé, puis chaque mois les affaires de la frontière (`etincelles.rs`) et les malheurs (`malheurs.rs`, `pestes.rs`), en février les conseils et les révoltes, de mars à novembre les campagnes (`guerre.rs`, `bataille.rs`, `melee.rs`, `siege.rs`), en septembre la moisson, les morts et les berceaux (`lieux.rs`, en parallèle), en décembre l'impôt, les serments, les titres, les noces des grands et les marchés (`fiefs.rs`, `routes.rs`). Une terre sans maître est pourvue à la fin de chaque mois.
 
 Un pays est un arbre de fiefs : `suzerain` vers le haut, `branches` vers le bas, `tete` en cache. Les guerres opposent des têtes. Une armée contient les vraies âmes, retirées de leur village ; leurs femmes portent `ATTEND`. Une bataille garde la liste de ses hommes au-delà de 1 500 : `rejouer()` la refait à l'identique.
 
@@ -92,6 +92,7 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 | Monde | Années | Vies | Au bout | Temps |
 |---|---|---|---|---|
 | royaume 2 | 1 000 | 11,1 M | 755 000 gens, 52 États, 1 458 batailles | 27 s (machine chargée) |
+| royaume 1 | 900 | 8,3 M | 485 000 gens, 4 pestes (618 000 morts), 7 peuples | 21 s |
 | continent 1 | 1 127 | 45 M | 2,7 M de gens, 8 201 lieux | 218 s (machine chargée) |
 
 ## Pièges rencontrés
@@ -102,5 +103,7 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 - **Une ville était prise six fois par mois**, par la même armée. `prises` s'en souvient.
 - **`conjoint - mere` valait zéro**, comme « personne ». Dans le registre, les écarts sautent le zéro.
 - **Toute la frontière se battait en janvier.** Chaque bord a son mois, et deux pays n'ont que deux affaires par an.
+- **L'impôt valait zéro partout** : le champ existait, personne ne le remplissait. Les villes ne vivaient que du marché. Un champ neuf se lit au moins une fois dans une mesure avant qu'on y croie.
+- **Deux seigneurs mariés, chacun sa terre** : celui qui partait hériter laissait l'autre marié à personne. `deplacer()` défait alors le mariage.
 - **La liste d'un lieu doit être en ordre** avant `trouver()` : `ranger()` après chaque arrivée.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

@@ -149,7 +149,11 @@ impl Terre {
             let ratio = force(x) * 100 / force(y).max(1);
             let bord = self.arbre(b).into_iter().filter(|&f| f != b && self.fiefs[f].lieux.iter().any(|&l| self.lieux[l as usize].voisins.iter().any(|v| self.tete_de(v.0 as usize) == Some(a)))).max_by_key(|&f| (self.fiefs[f].propres, f));
             let but = if t.charge > 260 { But::Vengeance } else if ratio > 150 && self.fiefs[b].titre < Titre::Roi || ratio > 260 { But::Hommage } else if let Some(f) = bord { But::Terre(f as u16) } else if ratio > 105 { But::Hommage } else { But::Butin };
-            self.declarer(a, b, but, Some(t.evt).filter(|&e| e != RIEN));
+            // Ce qui pousse : une affaire, ou un hiver sans pain.
+            let l = &self.lieux[self.fiefs[a].siege as usize];
+            let faim = l.famine.filter(|&e| self.date - self.evts[e as usize].date < 30);
+            let affaire = Some(t.evt).filter(|&e| e != RIEN);
+            self.declarer(a, b, but, if t.charge > 60 || faim.is_none() { affaire } else { faim });
         }
     }
 
@@ -167,7 +171,7 @@ impl Terre {
             let ensemble = force + amis.iter().map(|&w| self.force(w)).sum::<i64>();
             let chances = (ensemble * 100 / (haut - ensemble).max(1)).min(200) as i32 + lui.trait_(Trait::Courage) / 2 + if self.guerres_de(t) > 0 { 30 } else { 0 };
             if chances < 62 || !d.pct(34) { continue; }
-            let e = self.arrive(Evt::new(Genre::Rupture).a(self.fiefs[v].siege as usize).qui(lui.id).n(amis.len() as i32, self.fiefs[v].gens as i32).trone(v).trone(t).car(self.fiefs[v].evt).car(self.fiefs[t].evt).pese(18 + self.fiefs[t].titre as i32 * 9));
+            let e = self.arrive(Evt::new(Genre::Rupture).a(self.fiefs[v].siege as usize).qui(lui.id).n(amis.len() as i32, self.fiefs[v].gens as i32).trone(v).trone(t).car(self.lieux[self.fiefs[v].siege as usize].famine.filter(|&e| self.date - self.evts[e as usize].date < 40)).car(self.fiefs[v].evt).car(self.fiefs[t].evt).pese(18 + self.fiefs[t].titre as i32 * 9));
             self.rompre(v);
             for &w in &amis { self.rompre(w); self.fiefs[w].evt = e; }
             self.fiefs[v].evt = e;

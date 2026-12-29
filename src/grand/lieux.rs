@@ -77,6 +77,14 @@ pub struct Lieu {
     pub plaie: Eid,
     /// Une armée est devant.
     pub siege: bool,
+    /// Combien de mauvaises récoltes de suite, à peu près.
+    pub soif: i16,
+    /// Rebâtie en pierre, après un incendie.
+    pub pierre: bool,
+    /// La digue, et celui qui l'a faite. `RIEN` : pas de digue.
+    pub digue: Eid,
+    /// Jusqu'à quand il n'y a plus de bœufs.
+    pub boeufs: Date,
 }
 
 /// Ce que tout le monde partage pendant une année.
@@ -140,6 +148,8 @@ impl Lieu {
         // La moisson, le grenier, puis l'assiette.
         let i = self.case as usize;
         let annee = c.saison.recolte((i % c.ciel.l) as f32, (i / c.ciel.l) as f32, c.ciel.chaud[i], c.ciel.pluie[i]);
+        self.soif = if annee < 80 { (self.soif + 1).min(8) } else { (self.soif - 2 - (annee > 104) as i16).max(0) };
+        if self.boeufs > d { self.ravage = self.ravage.max(34); }
         let brut = self.moisson(bras, c.outils[self.peuple as usize] * (100 + self.biens / 7) / 100, annee);
         // Le seigneur d'abord, puis le marché : du sel et du fer, il en faut toujours.
         self.impot = if self.fief == NULLE_PART { 0 } else { brut * self.taux as i64 / 100 };
@@ -312,5 +322,5 @@ pub fn naitre(mere: &Ame, pere: &Ame, d: Date, style: u8, modes: &[(u16, u16)], 
 }
 
 impl Default for Lieu {
-    fn default() -> Lieu { Lieu { nom: String::new(), pourquoi: Pourquoi::Terrain, case: 0, cases: vec![], terre: 0, fonde: 0, mere: NULLE_PART, mort: None, ames: vec![], grain: 0, assiette: 100, ravage: 0, peuple: 0, accent: [0.0; 3], voisins: vec![], plein: 0, evt: 0, famine: None, faste: (0, 0), brouille: true, fief: NULLE_PART, taux: 0, impot: 0, vente: 0, recu: 0, or: 0, biens: 0, port: false, murs: 0, plaie: RIEN, siege: false } }
+    fn default() -> Lieu { Lieu { nom: String::new(), pourquoi: Pourquoi::Terrain, case: 0, cases: vec![], terre: 0, fonde: 0, mere: NULLE_PART, mort: None, ames: vec![], grain: 0, assiette: 100, ravage: 0, peuple: 0, accent: [0.0; 3], voisins: vec![], plein: 0, evt: 0, famine: None, faste: (0, 0), brouille: true, fief: NULLE_PART, taux: 0, impot: 0, vente: 0, recu: 0, or: 0, biens: 0, port: false, murs: 0, plaie: RIEN, siege: false, soif: 0, pierre: false, digue: RIEN, boeufs: 0 } }
 }
