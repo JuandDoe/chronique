@@ -91,7 +91,8 @@ fn une_prime_se_merite() {
 /// Devant une prime, on suit pour une part. Elle se partage à la taverne, tombe si la route est vide, et ne s'attend pas toujours.
 #[test]
 fn une_prime_se_partage_et_se_perd() {
-    let fils = ensemble(1..=36, |g| {
+    // Trois façons d'en finir, à partir du même matin.
+    let fils = ensemble(1..=24, |g| (0..3).map(|cas| {
         let mut b = Bulle::new(monde(g, 40), peuple(&monde(g, 40)));
         let moi = b.moi;
         let cours = |b: &Bulle| b.w.vivant(moi) && b.captif.is_none() && !b.a_terre(moi) && b.route.is_none();
@@ -111,7 +112,7 @@ fn une_prime_se_partage_et_se_perd() {
         let Some(&q) = b.bande.first().filter(|_| cours(&b)) else { return [1, 0, 0, 0, 0] };
         assert_eq!(b.w.personnes[moi].or(), or, "graine {g} : une part, pas une avance");
         let seuls = |b: &Bulle, quoi: &str| assert!(b.prime.is_none() && !b.bande.contains(&q), "graine {g}, {quoi} : {:?} {:?}", b.prime, &b.journal[b.journal.len().saturating_sub(6)..]);
-        match g % 3 {
+        match cas {
             0 => {
                 b.prime.as_mut().unwrap().faite = Some(0);
                 while b.heure().0 != 9 { b.tic(); }
@@ -137,7 +138,7 @@ fn une_prime_se_partage_et_se_perd() {
                 [1, 1, 0, 0, 1]
             }
         }
-    });
+    }).fold([0; 5], |s, n| std::array::from_fn(|i| s[i] + n[i])));
     let mut s = [0; 5];
     for n in fils { for i in 0..5 { s[i] += n[i]; } }
     eprintln!("primes, associés, partages, routes vides, oublis : {s:?}");

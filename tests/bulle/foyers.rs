@@ -363,6 +363,7 @@ fn on_devient_seigneur() {
         if g % 4 == 1 { let (t, n) = (b.w.lieux.len() - 1, b.w.maisons[m].or() - 100); b.w.payer(Bourse::Maison(m), Bourse::Lieu(t), n); }
         if !cour { b.w.lieux[l].colere = 70; }
         let (mut n, mut mien, mut accuse, mut assauts) = ([0i64; 16], false, false, false);
+        let sain = b.corps_de(moi).unwrap().sante.clone();
         for t in 0..JOUR * if cour { 4 } else { 38 } {
             if !b.w.vivant(moi) { n[15] = 1; break; }
             if t % 50 == 0 && !captif(&mut b) && !b.a_terre(moi) {
@@ -393,6 +394,8 @@ fn on_devient_seigneur() {
                 else if t % 600 == 0 { b.ordonner(Ordre::Batir); }
                 else if t % 600 == 300 && b.mon_fief() == Some(l) { let v: Vec<Pid> = b.corps.iter().filter(|c| c.qui != moi && c.dedans.is_none() && b.w.adulte(c.qui) && !b.bande.contains(&c.qui)).map(|c| c.qui).collect();
                     if !v.is_empty() { b.ordonner(Ordre::Parler(v[(t / 600) as usize % v.len()])); } }
+                // Ailleurs, rien ne calme le village, et l'on tient assez longtemps pour l'entendre.
+                if b.mon_fief() == Some(l) && g % 4 == 2 { b.w.lieux[l].colere = 150; if let Some(c) = b.corps.iter_mut().find(|c| c.qui == moi) { c.sante = sain.clone(); } }
                 if b.mon_fief() == Some(l) && !accuse {
                     accuse = true;
                     // Une fois sur deux, la maison renonce tout de suite : il ne reste que le village à craindre.
@@ -401,6 +404,8 @@ fn on_devient_seigneur() {
                     if g % 8 >= 6 { for q in b.bande.clone().into_iter().chain([moi]) { b.w.personnes[q].traits.armes = 1; if let Some(c) = b.corps.iter_mut().find(|c| c.qui == q) { (c.arme, c.harnois) = (Arme::Poings, Harnois::plein(Armure::Rien)); } } }
                     b.w.lieux[l].colere = 150;
                     let (date, e) = (b.w.date, b.w.evts.len() - 1);
+                    // Parfois ils ont déjà grondé, et c'est pour le mois qui vient.
+                    if g % 8 == 3 { let t = b.w.lieux[l].tenure.as_mut().unwrap(); (t.menace, t.emeute) = (Some((date + 1, e)), true); }
                     // Six d'entre eux ont du cran, et de quoi nous en vouloir.
                     for q in b.w.par_lieu[l].clone().into_iter().filter(|q| *q != moi && !b.bande.contains(q) && (18..60).contains(&b.w.age(*q)) && b.w.personnes[*q].maison.is_none()).take(6).collect::<Vec<_>>() {
                         b.w.personnes[q].traits.courage = 80;

@@ -53,7 +53,7 @@ impl Monde {
         }
     }
 
-    pub(super) fn mourir(&mut self, p: Pid, cause: String, e: Eid) {
+    pub(crate) fn mourir(&mut self, p: Pid, cause: String, e: Eid) {
         if !self.vivant(p) { return; }
         self.personnes[p].mort = Some(self.date);
         self.personnes[p].cause_mort = cause;
