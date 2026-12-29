@@ -52,7 +52,7 @@ impl Monde {
             Genre::Enfance if dit(" partagent") => vec![(Usance::Heritage, 8)],
             Genre::Mercenaire if dit(" à sac") => vec![(Usance::Etranger, -28)],
             Genre::Mer if dit("Les gens de la mer") => vec![(Usance::Etranger, -22)],
-            Genre::Peste if dit("La peste") => vec![(Usance::Etranger, -14)],
+            Genre::Peste if dit("La peste") || dit("La grande peste") => vec![(Usance::Etranger, -14)],
             Genre::Matiere if dit(" rapporte ") => vec![(Usance::Etranger, 10)],
             Genre::Foire => vec![(Usance::Etranger, 2)],
             _ => vec![],

@@ -136,6 +136,8 @@ impl Bulle {
     pub(super) fn repondre_au_voisin(&mut self, o: Offre) {
         let (moi, l) = (self.moi, self.lieu);
         match o {
+            // Le temps de répondre, l'un des deux est mort.
+            Offre::Departager(a, b) if !self.w.vivant(a) || !self.w.vivant(b) => self.noter("Il n'y a plus rien à trancher.".into()),
             Offre::Departager(a, b) => {
                 self.w.departager(moi, a, b, l);
                 self.noter(format!("Tu donnes raison à {}. Ce soir, {} racontera autre chose.", self.w.nom(a), self.w.nom(b)));

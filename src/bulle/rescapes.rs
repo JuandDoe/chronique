@@ -17,7 +17,9 @@ impl Bulle {
         // Du bord de la route, on nous porte au village le plus proche.
         let sur_la_route = self.route.is_some();
         let l = if sur_la_route { self.plan.sorties.iter().min_by_key(|s| (self.ecart(i, (s.1.0 * CASE, s.1.1 * CASE)), s.0)).map_or(self.lieu, |s| s.0) } else { self.lieu };
-        let Some(q) = self.w.qui_veillerait(moi, l) else { return false };
+        // Celui qui saigne à côté de nous ne nous portera pas.
+        let a_terre: Vec<Pid> = (0..self.corps.len()).filter(|&k| self.sonne(k)).map(|k| self.corps[k].qui).collect();
+        let Some(q) = self.w.qui_veillerait(moi, l, &a_terre) else { return false };
         if !self.alea.pct(chance) { return false; }
 
         self.arreter_le_duel();

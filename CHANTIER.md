@@ -27,7 +27,7 @@ Puis dire à Claude : « Lis CHANTIER.md et continue le chantier. »
 | – | les lois du monde, gardées par la machine (`lois()`, clippy, Kani) | **fait** |
 | 1 | les métiers répondent à un besoin | **fait** |
 | 2 | les noms de famille naissent aussi | **fait** |
-| 3 | les catastrophes laissent des traces | à faire |
+| 3 | les catastrophes laissent des traces | **fait** |
 | 5 | les buts font agir | à faire |
 | 6 | le caractère change | à faire |
 | 7 | l'amitié et l'amour pour tous, nés de ce qu'on a vécu | à faire |
@@ -90,3 +90,7 @@ Ce que `sante` ne mesure pas encore :
 - **Points 1 et 2.** Un enfant héritait toujours du métier et du nom de son père : une loterie, qui finit forcément sur un seul gagnant. `src/sim/metiers.rs` y met un besoin. Avant, après, sur huit mondes de mille ans : paysans au plus bas 0 → 34 % ; prêtres au plus haut 87 → 15 % ; nobles au plus haut 42 → 22 % ; noms au plus bas 10 → 101 ; nom le plus porté 67 → 7 % ; homonymes 72 → 0,6 % ; or endormi 22 → 2 %. Onze mesures sur 26 au but, au lieu de trois.
 - **Ce que ça a coûté.** Village médian 17,8 → 14,4 : les hameaux refusaient les prêtres, ils se remplissent maintenant (à reprendre au point 11). Ce qui change d'un siècle à l'autre 33 → 22 % : la dérive comptait pour du changement (à reprendre au point 16) ; sa borne a été élargie, de 22 à 17.
 - **Trouvé en chemin.** On tranchait une querelle pour un mort ; un assiégeant plantait son camp de l'autre côté du fleuve, sans pont. Les deux dataient d'avant.
+- **Point 3.** Une catastrophe s'effaçait dans l'année : la foule se regarnissait d'un coup, et l'on mourait d'une « mauvaise fièvre » sans raison. `src/sim/malheurs.rs` dit ce qui pèse sur chacun (faim, rechute, couches, plaie, chagrin, puits gâté) et le cite ; la chronique suit moins de gens quand le pays se vide. Avant, après : population de la plus basse à la plus haute 15 → 45 % ; morts dans l'année d'une famine 1,3 → 2 fois l'ordinaire ; naissances 0,9 → 0,7 ; morts sans raison 70 → 34 %. Quatorze mesures sur 26 au but.
+- **Ce que ça a coûté.** Village médian 14,4 → 12 : il y a eu des morts, et personne pour les remplacer d'un coup (point 11). Après une grande peste, les nobles pèsent plus lourd et des noms s'éteignent : bornes élargies à 38 % et à 40 noms.
+- **Robots.** Sur 300 parties par vie, avant et après, rien ne sort du bruit. Le Marchand mourait déjà dans 5 % des parties, pile sur sa borne : elle descend à 1, comme celle du Marcheur.
+- **Trouvé en chemin.** Un mort était soigneur (il gisait à côté de nous), arbitre d'une brouille, dans une troupe de visiteurs et dans un équipage de la mer.

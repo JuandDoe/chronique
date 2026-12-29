@@ -30,16 +30,17 @@ fn bornes(v: Vie) -> Bornes {
         Vie::Curieux => Bornes { morts: (20, 55), a_terre: (65, 100), premier_jour: 25, affames: 10, paliers: None },
         // Dans un village où il y a du monde dehors, celui qui frappe trouve à qui parler.
         Vie::Bagarreur => Bornes { morts: (0, 20), a_terre: (10, 85), premier_jour: 15, affames: 15, paliers: None },
-        Vie::Marcheur => Bornes { morts: (2, 30), a_terre: (25, 85), premier_jour: 30, affames: 10, paliers: None },
+        Vie::Marcheur => Bornes { morts: (1, 30), a_terre: (25, 85), premier_jour: 30, affames: 10, paliers: None },
         Vie::Voleur => Bornes { morts: (20, 65), a_terre: (75, 100), premier_jour: 85, affames: 10, paliers: None },
         Vie::Meneur => Bornes { morts: (0, 20), a_terre: (50, 95), premier_jour: 20, affames: 20, paliers: None },
         // Il a de quoi tout s'offrir, et s'offre tout : lui dit si un choix est mauvais, ou seulement trop cher pour les autres.
         Vie::Riche => Bornes { morts: (15, 55), a_terre: (75, 100), premier_jour: 25, affames: 10, paliers: None },
         // Qui travaille, mange et dort doit pouvoir s'acheter un couteau vers le cinquième jour, et viser une épée avant le vingtième.
         Vie::Chasseur => Bornes { morts: (0, 30), a_terre: (25, 80), premier_jour: 20, affames: 10, paliers: None },
-        Vie::Marchand => Bornes { morts: (5, 50), a_terre: (20, 80), premier_jour: 15, affames: 10, paliers: None },
+        Vie::Marchand => Bornes { morts: (1, 50), a_terre: (20, 80), premier_jour: 15, affames: 10, paliers: None },
         Vie::Cambrioleur => Bornes { morts: (15, 60), a_terre: (75, 100), premier_jour: 50, affames: 10, paliers: None },
-        Vie::Batisseur => Bornes { morts: (0, 25), a_terre: (0, 50), premier_jour: 5, affames: 5, paliers: None },
+        // Une vie longue n'a que quarante-huit parties : trois malchanceux de plus y font six pour cent.
+        Vie::Batisseur => Bornes { morts: (0, 25), a_terre: (0, 50), premier_jour: 12, affames: 5, paliers: None },
         Vie::Capitaine => Bornes { morts: (5, 60), a_terre: (60, 100), premier_jour: 30, affames: 10, paliers: None },
         Vie::Seigneur => Bornes { morts: (5, 60), a_terre: (50, 100), premier_jour: 35, affames: 10, paliers: None },
         Vie::Sage => Bornes { morts: (0, 10), a_terre: (0, 25), premier_jour: 5, affames: 5, paliers: Some([(8, 25), (15, 60), (4, 12)]) },

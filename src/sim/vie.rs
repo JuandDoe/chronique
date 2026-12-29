@@ -10,16 +10,16 @@ impl Monde {
             let a = self.age(p) + self.personnes[p].usure;
             let risque = match a {
                 i32::MIN..=0 => 80,
-                1..=5 => 15,
-                6..=45 => 4,
-                46..=58 => 22,
+                1..=5 => 12,
+                6..=45 => 2,
+                46..=58 => 7,
                 59..=68 => 75,
                 69..=78 => 180,
                 _ => 420,
             };
-            if self.alea.sur10k(risque) {
-                self.mort_naturelle(p);
-            }
+            if self.alea.sur10k(risque) { self.mort_naturelle(p); continue; }
+            // Le reste a une raison, et la chronique la cite.
+            if let Some(peine) = self.peine_de(p) { if self.alea.sur10k(peine.3) { self.mourir_de_peine(p, peine); } }
         }
     }
 
@@ -29,10 +29,10 @@ impl Monde {
         if age < 40 && self.tenter_guerison(p) {
             return;
         }
-        if (12..60).contains(&age) && self.personnes[p].usure <= 8 && self.soigner_par_les_herbes(p) { return; }
+        if (12..60).contains(&age) && self.personnes[p].usure <= 8 && self.soigner_par_les_herbes(p, &[]) { return; }
         let use_ = self.personnes[p].usure > 8;
         let cause = if use_ { "consumé par sa propre magie" } else if age < 12 { "emporté par une fièvre d'enfance" }
-            else if age > 60 { "éteint de vieillesse" } else { *self.alea.choix(&["emporté par la maladie", "tombé de cheval", "pris par une mauvaise fièvre"]) };
+            else if age > 60 { "éteint de vieillesse" } else { *self.alea.choix(&["emporté par la maladie", if rang >= 1 { "tombé de cheval" } else { "tombé d'un toit" }, "pris par une mauvaise fièvre"]) };
         let cause = self.accorder(p, cause);
         let poids = [3, 5, 14, 34, 42][rang as usize].min(if age < 12 { 8 } else { 99 });
         let beau = (rang >= 2 && age > 60 && !use_).then(|| self.dire("mort_age", Scene { a: Some(p), l: Some(l), mots: &[("n", age.to_string())], ..Default::default() }));
@@ -59,8 +59,9 @@ impl Monde {
         self.personnes[p].cause_mort = cause;
         self.personnes[p].evt_mort = Some(e);
         oter(&mut self.vivants, p);
-        // Ni les geôles ni les bois ne gardent un mort.
+        // Ni les geôles, ni l'autel, ni les bois ne gardent un mort.
         self.captifs.retain(|k| k.qui != p);
+        self.asiles.retain(|a| a.qui != p);
         self.quitter_les_bois(p);
         let (l, m) = (self.personnes[p].lieu, self.personnes[p].maison);
         oter(&mut self.par_lieu[l], p);
@@ -115,7 +116,7 @@ impl Monde {
 
     pub(super) fn naissances(&mut self) {
         let vivants = self.vivants.len() as i32;
-        let cible = self.cfg.population as i32;
+        let cible = self.monde_attendu();
         for p in self.vivants.clone() {
             if !self.femme(p) || !(18..=43).contains(&self.age(p)) || !self.vivant(p) { continue; }
             let mari = self.personnes[p].conjoint.filter(|&h| !self.femme(h));
@@ -124,7 +125,7 @@ impl Monde {
                 && self.personnes[a].lieu == self.personnes[p].lieu
                 && self.personnes[p].traits.honneur < 62);
             let maison = self.personnes[p].maison;
-            let mut chance = if mari.is_some() { 160 } else if amant.is_some() { 50 } else { continue };
+            let mut chance = if mari.is_some() { 178 } else if amant.is_some() { 50 } else { continue };
             chance = match maison {
                 Some(m) => chance * 13 / (self.par_maison[m].len() as i32).max(4),
                 // Plus le pays est plein, plus les berceaux sont rares.
@@ -132,6 +133,8 @@ impl Monde {
             };
             let n = self.personnes[p].enfants.len() as i32;
             if n > 4 { chance /= 3; }
+            // Le ventre vide, on perd l'enfant ; la peste au village, on dort chacun de son côté.
+            if maison.is_none() && self.famine_ici(self.personnes[p].lieu).is_some() { chance /= 4; } else if self.peste_ici(self.personnes[p].lieu).is_some() { chance /= 2; }
             if !self.alea.sur10k(chance) { continue; }
             // Pas deux naissances en moins d'un an.
             if self.personnes[p].enfants.last().is_some_and(|&c| self.date - self.personnes[c].naissance < 12) { continue; }

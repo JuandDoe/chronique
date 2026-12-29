@@ -285,6 +285,8 @@ impl Bulle {
         let nom = self.w.nom(a);
         if g.affaire != Affaire::Piller {
             let cause = Some(g.evt).filter(|&e| e > 0);
+            // Un mois a pu passer en chemin, et l'un d'eux en mourir.
+            g.gens.retain(|&p| self.w.vivant(p));
             g.evt = self.w.se_presenter(&g.gens, moi, self.lieu, g.affaire, cause);
         }
         if g.affaire == Affaire::Remercier {

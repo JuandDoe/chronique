@@ -366,3 +366,32 @@ impl Monde {
         self.mourir(p, format!("{cause} par la foule"), e);
     }
 }
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Devant les torches : quelqu'un s'interpose, le mage s'enfuit, ou il brûle. Un prêtre au grand cœur est là.
+    #[test]
+    fn les_torches_finissent_de_trois_facons() {
+        let mut w = creer(Config { graine: 2, annees: 60, population: 500 });
+        w.avancer(24);
+        let l = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).max_by_key(|&l| (w.par_lieu[l].len(), l)).unwrap();
+        let v: Vec<Pid> = w.par_lieu[l].iter().copied().filter(|&p| w.disponible(p) && w.adulte(p) && w.personnes[p].maison.is_none()).take(3).collect();
+        let (mage, meneur, pretre) = (v[0], v[1], v[2]);
+        for q in w.par_lieu[l].clone() { if q != pretre && w.personnes[q].metier == Metier::Pretre { w.personnes[q].metier = Metier::Paysan; } }
+        w.personnes[pretre].metier = Metier::Pretre;
+        w.personnes[pretre].traits.compassion = 90;
+        w.personnes[mage].don = Don::Connu;
+        let e = w.evt(Genre::Magie, l, 10, "Un don".into(), String::new(), &[], &[]);
+        let c = w.rumeur(Sujet::Mage { qui: mage }, true, e, None, "essai".into());
+        let mut vus = [0; 3];
+        for _ in 0..60 {
+            let mut x = w.clone();
+            for _ in 0..vus.iter().sum::<usize>() { x.alea.pct(50); }
+            x.lever_les_torches(mage, meneur, c, l);
+            vus[if !x.vivant(mage) { 2 } else if x.personnes[mage].lieu != l { 1 } else { 0 }] += 1;
+        }
+        assert!(vus.iter().all(|&n| n > 0), "arrêtées, fuites, brûlés : {vus:?}");
+    }
+}

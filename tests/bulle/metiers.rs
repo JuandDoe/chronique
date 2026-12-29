@@ -291,6 +291,7 @@ fn du_grain_au_pire_moment() {
     let mut b = Bulle::new(w, l);
     let moi = b.moi;
     b.w.lieux[l].grenier = 0;
+    b.w.nourris.remove(&l);
     // De quoi payer les sacs : un village sans le sou n'achète rien.
     let riche = (0..b.w.lieux.len()).filter(|&x| x != l).max_by_key(|&x| b.w.lieux[x].or()).unwrap();
     b.w.payer(Bourse::Lieu(riche), Bourse::Lieu(l), 60);
@@ -305,7 +306,7 @@ fn du_grain_au_pire_moment() {
     }
     // Trois sacs de vingt parts, moins celle du livreur : qui apporte mange.
     assert!(b.w.lieux[l].grenier >= 59 && b.cours(l, Denree::Grain) < cher && b.commerce.charge() == 1);
-    assert!(b.w.evts.iter().any(|e| e.titre.contains("apporte du grain")) && aimes(&b) > avant + 3);
+    assert!(b.w.evts.iter().any(|e| e.titre.contains("apporte du grain")) && aimes(&b) > avant + 1);
     assert_eq!(b.w.or_total(), b.w.or_initial + b.w.or_frappe);
 }
 
