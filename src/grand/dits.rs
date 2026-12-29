@@ -1,0 +1,252 @@
+//! Les phrases. Un événement ne garde que des nombres ; ici on dit ce qui est arrivé, à qui, et pourquoi. Rien ici ne change l'histoire.
+//!
+//! Repères : `Terre::dire()` rend la phrase d'un événement, où chaque personne, lieu et pays est un `⟦jeton⟧` (`⟦p12|Raoul⟧`, `⟦l3|Orval⟧`, `⟦f4|le royaume d'Orval⟧`, `⟦e99|…⟧`) ; `clair()` les enlève, `relier()` les remplace. `nom()` dit comment on appelle quelqu'un, `etincelle()` remonte d'une hécatombe à la plus petite chose qui l'a causée.
+
+use super::ames::*;
+use super::evts::{Eid, Evt, Genre, RIEN};
+use super::fiefs::{Fid, Titre, PERSONNE};
+use super::registre::Vie;
+use super::{etincelles::AFFAIRES, noms, Terre};
+use std::collections::BTreeSet;
+
+/// Enlève les jetons : il reste le texte.
+pub fn clair(s: &str) -> String { relier(s, |_, _, nom| nom.to_string()) }
+/// Remplace chaque jeton. `f` reçoit la lettre, le numéro et le nom.
+pub fn relier(s: &str, f: impl Fn(char, u32, &str) -> String) -> String {
+    let mut o = String::with_capacity(s.len());
+    let mut r = s;
+    while let Some(i) = r.find('⟦') {
+        o.push_str(&r[..i]);
+        let dedans = &r[i + '⟦'.len_utf8()..];
+        let Some(j) = dedans.find('⟧') else { break };
+        let (tete, nom) = dedans[..j].split_once('|').unwrap_or((&dedans[..j], ""));
+        let mut c = tete.chars();
+        let lettre = c.next().unwrap_or('?');
+        o.push_str(&f(lettre, c.as_str().parse().unwrap_or(0), nom));
+        r = &dedans[j + '⟧'.len_utf8()..];
+    }
+    o.push_str(r);
+    o
+}
+
+/// Un grand nombre, avec une espace pour respirer.
+pub fn milliers(n: i64) -> String {
+    let s = n.unsigned_abs().to_string();
+    let mut o = String::new();
+    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { o.push('\u{202f}'); } o.push(c); }
+    if n < 0 { format!("-{o}") } else { o }
+}
+pub fn romain(n: u8) -> String {
+    let mut n = n as i32; let mut s = String::new();
+    for (v, r) in [(100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")] { while n >= v { s.push_str(r); n -= v; } }
+    s
+}
+/// Un nombre qu'on dit à voix haute, quand il est petit.
+pub fn lettres(n: i32) -> String {
+    const N: [&str; 21] = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt"];
+    if (0..=20).contains(&n) { N[n as usize].into() } else { milliers(n as i64) }
+}
+fn pluriel(n: i32) -> &'static str { if n > 1 { "s" } else { "" } }
+fn majuscule(s: &str) -> String { let mut c = s.chars(); match c.next() { Some('⟦') => { let Some(i) = s.find('|') else { return s.into() }; format!("{}{}", &s[..=i], majuscule(&s[i + 1..])) } Some(x) => x.to_uppercase().collect::<String>() + c.as_str(), None => String::new() } }
+
+impl Terre {
+    // ---------- Nommer ----------
+
+    /// Comment on appelle quelqu'un : « Raoul Boiteux », « Aude II la Rouge », « Sigurd Eiriksson ».
+    pub fn nom(&self, p: Aid) -> String {
+        if p == 0 { return "quelqu'un".into(); }
+        if let Some(x) = self.figures.get(&p) {
+            let prenom = noms::prenom(x.prenom);
+            let regne = x.fief != PERSONNE && x.titre >= Titre::Comte;
+            let mut s = if regne { if x.rang > 1 { format!("{prenom} {}", romain(x.rang)) } else { prenom.to_string() } } else { format!("{prenom} {}", noms::famille(x.famille, x.femme)) };
+            if let Some(q) = x.surnom { s = format!("{s} {}", q.dire(x.femme)); }
+            return s;
+        }
+        let Some(v) = self.registre.vie(p) else { return "quelqu'un dont le nom s'est perdu".into() };
+        nom_de(&v)
+    }
+    pub fn jp(&self, p: Aid) -> String { if p == 0 { return "quelqu'un".into(); } format!("⟦p{p}|{}⟧", self.nom(p)) }
+    fn femme(&self, p: Aid) -> bool { self.figures.get(&p).map(|x| x.femme).or_else(|| self.registre.vie(p).map(|v| v.femme())).unwrap_or(false) }
+    /// « le roi Raoul II », « Aude, comtesse d'Orval ».
+    pub fn titre_et_nom(&self, p: Aid) -> String {
+        match self.figures.get(&p) { Some(x) if x.fief != PERSONNE && x.titre >= Titre::Comte => format!("{} {}", if x.femme { if x.titre == Titre::Empereur { "l'".to_string() + x.titre.dire(true) } else { format!("la {}", x.titre.dire(true)) } } else if x.titre == Titre::Empereur { "l'empereur".into() } else { format!("le {}", x.titre.dire(false)) }, self.jp(p)), _ => self.jp(p) }
+    }
+    pub fn jl(&self, l: u16) -> String { if l as usize >= self.lieux.len() { return "nulle part".into(); } format!("⟦l{l}|{}⟧", self.lieux[l as usize].nom) }
+    /// « à Orval », « au Clos », avec le jeton au bon endroit.
+    pub fn a_l(&self, l: u16) -> String { self.avec(l, noms::a) }
+    pub fn de_l(&self, l: u16) -> String { self.avec(l, noms::de) }
+    fn avec(&self, l: u16, f: fn(&str) -> String) -> String {
+        if l as usize >= self.lieux.len() { return "quelque part".into(); }
+        let nom = &self.lieux[l as usize].nom;
+        let s = f(nom);
+        // « au Clos » : le nom a perdu son article.
+        let reste = if s.ends_with(nom.as_str()) { nom.as_str() } else { nom.strip_prefix("Le ").or(nom.strip_prefix("Les ")).unwrap_or(nom) };
+        format!("{}⟦l{l}|{reste}⟧", &s[..s.len() - reste.len()])
+    }
+    pub fn jf(&self, f: u16) -> String { if f as usize >= self.fiefs.len() { return "personne".into(); } format!("⟦f{f}|{}⟧", self.nom_du_pays(f as Fid)) }
+    fn de_f(&self, f: u16) -> String { let s = self.jf(f); let n = self.nom_du_pays((f as usize).min(self.fiefs.len().max(1) - 1)); if let Some(r) = n.strip_prefix("le ") { format!("du ⟦f{f}|{r}⟧") } else { format!("de {s}") } }
+    pub fn gens(&self, p: u16) -> &str { self.peuples.get(p as usize).map_or("gens", |p| &p.nom) }
+
+    // ---------- Dire ----------
+
+    /// Ce qui est arrivé, en une phrase ou deux.
+    pub fn dire(&self, e: Eid) -> String {
+        let Some(x) = self.evts.get(e as usize) else { return String::new() };
+        let k = |n: u32| (super::des::brasser(e as u64 ^ self.graine) % n as u64) as usize;
+        let (p, q) = (x.qui[0], x.qui[1]);
+        let (a, b) = (x.n[0], x.n[1]);
+        let (al, dl, l) = (self.a_l(x.lieu), self.de_l(x.lieu), self.jl(x.lieu));
+        let m = |n: i32| milliers(n as i64);
+        let fem = |p: Aid| self.femme(p);
+        let e_ = |p: Aid| if fem(p) { "e" } else { "" };
+        let il = |p: Aid| if fem(p) { "elle" } else { "il" };
+        let s = match x.genre {
+            Genre::Debarquement => format!("{} personnes descendent de quarante bateaux et mettent le pied sur une terre vide. {} marche devant. Ils appellent l'endroit {l}. D'où ils venaient, ils ne l'ont dit à personne.", m(a), self.jp(p)),
+            Genre::Fondation => match self.lieux.get(x.lieu as usize).map(|l| l.pourquoi) {
+                Some(super::lieux::Pourquoi::Neuf(m)) => format!("{} familles {} s'arrêtent là. Elles donnent à l'endroit le nom de chez elles.", lettres((a / 5).max(2)), self.de_l(m)),
+                Some(super::lieux::Pourquoi::Fondateur(_)) => format!("{} emmène {} personnes {}. On donnera son nom à l'endroit : {l}.", self.jp(p), lettres(a), loin_de(self, x)),
+                _ => [format!("{} et {} autres quittent {} et bâtissent {l}.", self.jp(p), lettres(a - 1), self.jl(x.autre)), format!("Il n'y a plus de place {}. {} personnes partent avec {}, et fondent {l}.", self.a_l(x.autre), majuscule(&lettres(a)), self.jp(p))][k(2)].clone(),
+            },
+            Genre::Abandon => [format!("Il ne reste personne {al}. {} ferme sa porte en dernier, par habitude. Il y avait eu là jusqu'à {} personnes.", self.jp(p), m(a)), format!("{} s'en va {} avec ceux qui restaient. {l} avait {} ans.", self.jp(p), self.a_l(x.autre), an(x.date) - b)][k(2)].clone(),
+            Genre::Peuple => format!("On s'aperçoit {al} qu'on ne comprend plus les voisins. Ceux d'ici se disent {}. Ils sont {}.", self.gens(a as u16), m(b)),
+            Genre::Famine => format!("Les greniers sont vides {}. {}", if x.trones[0] != PERSONNE { format!("dans {}", self.jf(x.trones[0])) } else { format!("autour {dl}") }, match a { 0 => "On se serre.".into(), 1..=9 => format!("{} personnes en meurent.", majuscule(&lettres(a))), _ => format!("{} personnes meurent de faim, les petits et les vieux d'abord.", m(a)) }),
+            Genre::Chef => [format!("{al}, on se dispute l'eau et les bornes. {} parle plus fort que les autres, et on l'écoute.", self.jp(p)), format!("Il faut quelqu'un pour trancher. {l} choisit {}, qui ne rendra pas la place.", self.jp(p))][k(2)].clone(),
+            Genre::Soumission => if b > 0 { format!("{l} a sorti les fourches contre {}. {} morts, et {l} paie l'impôt.", self.jp(p), majuscule(&lettres(a))) } else { format!("{l} plie devant {} sans se battre.", self.jp(p)) },
+            Genre::Hommage => format!("{} s'agenouille devant {} et jure. {} gens changent de maître.", self.jp(p), self.titre_et_nom(q), m(a)),
+            Genre::Rupture => format!("{} {al} ne jure plus à personne{}.", self.jp(p), match a { 0 => String::new(), 1 => ", et un autre seigneur fait pareil".into(), n => format!(", et {} autres seigneurs font pareil", lettres(n)) }),
+            Genre::Titre => format!("{} se fait appeler {}. {} personnes vivent sur ses terres. On ne rit pas.", self.jp(p), self.titre_dit(p, x), m(b)),
+            Genre::Couronne => format!("On pose une couronne sur la tête {} {al}. {} personnes ont désormais {}.", de(&self.jp(p)), m(b), if fem(p) { "une reine" } else { "un roi" }),
+            Genre::Empire => format!("{} se fait {} {al}. Plusieurs peuples, {} personnes, et une seule main.", self.jp(p), if fem(p) { "impératrice" } else { "empereur" }, m(b)),
+            Genre::Heritage => { let t = x.trones[0]; let quoi = if (t as usize) < self.fiefs.len() { self.jf(t) } else { l.clone() }; if b < 16 { format!("{} a {} ans. {} lui revient.", self.jp(p), lettres(b), majuscule(&quoi)) } else { format!("{} succède à {}, et {quoi} est à {}.", self.jp(p), self.jp(q), if fem(p) { "elle" } else { "lui" }) } }
+            Genre::Regence => format!("Un enfant de {} ans règne {al}. D'autres décident à sa place, et ne sont pas d'accord.", lettres(b)),
+            Genre::Partage => format!("Chacun sa part, dit l'usage. {} prend {l} et s'en va.", self.jp(p)),
+            Genre::Extinction => format!("{} meurt sans personne derrière {}. La maison {} finit là{}.", self.jp(p), if fem(p) { "elle" } else { "lui" }, self.maisons.get(a as usize).map_or(String::new(), |m| noms::de(&m.nom)), if b > 60 { format!(", après {} ans", m(b)) } else { String::new() }),
+            Genre::Usurpation => format!("La place est vide {al}. {} s'assied dessus, et personne ne dit rien.", self.jp(p)),
+            Genre::Eclatement => format!("{} n'a plus de tête. {} seigneurs reprennent leur parole le même hiver.", majuscule(&self.jf(x.trones[0])), majuscule(&lettres(a))),
+            Genre::Noces => format!("{} épouse {} {al}. Deux maisons mangent à la même table.", self.titre_et_nom(p), self.titre_et_nom(q)),
+            Genre::Union => format!("{} meurt sans fils au logis. {} est mariée au loin : {} passe à la maison de son mari.", self.jp(q), self.jp(p), self.jf(x.trones[0])),
+            Genre::Querelle => { let quoi = AFFAIRES.get(a as usize).copied().unwrap_or("un rien"); [format!("{} : {} et {} en viennent aux mains, au bord des champs. {} ne se relève pas.", majuscule(quoi), self.jp(p), self.jp(q), self.jp(p)), format!("{al}, {} meurt pour {quoi}. C'est {} {} qui a frappé.", self.jp(p), self.jp(q), self.de_l(x.autre))][k(2)].clone() }
+            Genre::Represailles => format!("Ceux {} passent la limite la nuit et brûlent des granges {al}. {} morts. C'était pour {}.", self.de_l(x.autre), majuscule(&lettres(a)), AFFAIRES.get(b as usize).copied().unwrap_or("un rien")),
+            Genre::Guerre => { let (f, g) = (self.jf(x.trones[0]), self.jf(x.trones[1])); match a { 0 => format!("{} veut une terre que tient {g}, et le fait dire.", majuscule(&f)), 1 => format!("{} exige qu{} plie le genou. {} refuse.", self.titre_et_nom(p), que(&self.titre_et_nom(q)), majuscule(il(q))), 2 => format!("Deux prétendants, un seul siège : {f} et {g} prennent les armes."), 3 => format!("Trop de morts entre {f} et {g}. Cette fois, on y va tous."), 4 => format!("L'hiver a été maigre. {} part prendre son pain chez les autres : {g}.", majuscule(&f)), _ => format!("{} part en guerre contre {g}.", majuscule(&f)) } }
+            Genre::Ralliement => format!("{} tient parole et rejoint {}.", self.titre_et_nom(p), self.jf(x.trones[1])),
+            Genre::Levee => format!("On sonne les cloches dans {} village{}. {} hommes partent avec {}.", lettres(b), pluriel(b), m(a), self.jf(x.trones[0])),
+            Genre::Croisement => format!("Près {dl}, deux armées passent à une vallée l'une de l'autre et ne se voient pas : {} hommes d'un côté, {} de l'autre. Chacune marche sur la ville de l'autre.", m(a), m(b)),
+            Genre::Ravage => format!("Les hommes {} traversent le pays autour {dl}. {} village{} brûlé{}, {} morts qui n'avaient rien demandé.", self.de_f(x.trones[0]), majuscule(&lettres(b)), pluriel(b), pluriel(b), m(a)),
+            Genre::Fievre => format!("La fièvre est dans le camp, près {dl}. Personne ne pense à l'eau. {} hommes en meurent sans avoir vu l'ennemi.", m(a)),
+            Genre::Tempete => format!("Le vent tourne au large {dl}. Sur {} bateaux, on ne compte plus. {} noyés.", m(b), m(a)),
+            Genre::Bataille => self.dire_la_bataille(e, x),
+            Genre::ChefTue => { let quand = lettres(b); if a == 1 { format!("{}, à la {}e minute, tue {}. {} ne savait pas qui c'était.", if q != 0 { self.jp(q) } else { "Quelqu'un".into() }, quand, self.titre_et_nom(p), majuscule(il(q))) } else { format!("{} menait les hommes. {} l'abat au bout de {quand} minutes.", self.jp(p), if q != 0 { self.jp(q) } else { "Une flèche".into() }) } }
+            Genre::Pris => format!("{} est pris{} vivant{}, près {dl}. On discutera du prix.", self.titre_et_nom(p), e_(p), e_(p)),
+            Genre::Sortilege => format!("{} lève la main, et {} hommes brûlent debout. Quand {} la baisse, {} a l'air d'un vieillard.", self.jp(p), m(a), il(p), il(p)),
+            Genre::Genie => format!("Personne ne regardait {}, {}. Ce soir-là, dans la boue {dl}, on lui a demandé quoi faire. Depuis, on le lui demande toujours.", self.jp(p), Metier::TOUS[(b as usize).min(15)].nom(fem(p))),
+            Genre::Siege => format!("{} ferme les routes autour {dl}. Dedans, {} personnes comptent le grain.{}", self.jp(p), m(a), if b > 0 { format!(" {} n'en sortiront pas.", m(b)) } else { String::new() }),
+            Genre::SiegeLeve => format!("Au bout de {} jours, on s'en va {dl} sans y être entré{}.", m(a), if b > 50 { format!(", en laissant {} hommes sous l'herbe", m(b)) } else { String::new() }),
+            Genre::Bouches => if b == 1 { format!("Il n'y a plus de pain {al}. {} fait sortir {} vieux et enfants. En face, {} les laisse passer.", self.jp(p), m(a), self.jp(q)) } else { format!("Il n'y a plus de pain {al}. {} fait sortir {} vieux et enfants. En face, {} ne les laisse pas passer. Ils restent entre les deux murs, et cela dure une semaine.", self.jp(p), m(a), self.jp(q)) },
+            Genre::Trahison => format!("Au {}e jour, {} ouvre une porte {al}. On ne sait pas si c'était la faim ou l'or.", m(a), self.jp(p)),
+            Genre::Assaut => if b == 1 { format!("Les échelles, puis la brèche. {} hommes tombent devant {l}, et les autres passent.", m(a)) } else { format!("{} hommes tombent sous les murs {dl}. Le mur tient.", m(a)) },
+            Genre::Chute => if b > 5 { format!("{l} tombe au bout de {} jours. {} entre à cheval.", m(b), self.jp(p)) } else { format!("{} entre {al} sans qu'on ferme la porte.", self.jp(p)) },
+            Genre::Sac => if a * 100 > b * 78 { format!("{l} avait {} habitants. {} n'en laisse pas : {} morts en trois jours.", m(b), self.jp(p), m(a)) } else { format!("Trois jours {al}. {} regarde ailleurs. {} morts, sur {} qui vivaient là.", self.jp(p), m(a), m(b)) },
+            Genre::Deportation => format!("On emmène {} habitants {dl}, attachés deux par deux, jusqu'{}. Leurs petits-enfants en auront l'accent.", m(a), self.a_l(x.autre)),
+            Genre::Deuil => format!("{l} : {} partis, {} revenu{}.", m(a), m(b), pluriel(b)),
+            Genre::Lettre => format!("La lettre arrive {al} avec {} mois de retard. {} mettait encore deux assiettes. {} était mort depuis tout ce temps.", lettres(a), self.jp(p), self.jp(q)),
+            Genre::Revenant => format!("{} pousse la porte, {al}, {} ans après. {} s'est remariée. Il reste un moment dans la cour.", self.jp(p), lettres(a), self.jp(q)),
+            Genre::Paix => { let (f, g) = (self.jf(x.trones[0]), self.jf(x.trones[1])); let morts = if b > 0 { format!(" {} morts.", m(b)) } else { String::new() }; match a { -1 => format!("{} et {g} signent {al}. Personne n'a rien gagné.{morts}", majuscule(&f)), _ => format!("{} dicte, {g} signe, {al}.{morts}", majuscule(&f)) } }
+            Genre::Execution => format!("On coupe la tête {} {al}. {} n'a pas voulu regarder, ou bien a dit qu'il ne regardait pas.", de(&self.jp(p)), self.jp(q)),
+            Genre::Rancon if a == 0 || b == 0 => format!("On laisse rentrer {}. Il n'y avait rien à en tirer.", self.jp(p)),
+            Genre::Rancon => format!("{} rentre après {} mois. Il en a coûté {} pièces.", self.jp(p), lettres(b), m(a)),
+            Genre::Pretendant => format!("{} dit que la place {} lui revenait. {} seigneur{} {} de son avis.", self.jp(p), de(&self.jp(q)), majuscule(&lettres(a)), pluriel(a), if a > 1 { "sont" } else { "est" }),
+            Genre::Rempart => format!("{l} a maintenant un mur assez haut pour qu'on dorme derrière. {} l'a voulu.", self.jp(p)),
+        };
+        majuscule(&s)
+    }
+    fn titre_dit(&self, p: Aid, x: &Evt) -> String {
+        let f = x.trones[0] as usize;
+        if f >= self.fiefs.len() { return "seigneur".into(); }
+        let g = x.n[1] as i64 * 100 / self.taille.mesure();
+        let t = if g >= 130 { Titre::Duc } else { Titre::Comte };
+        format!("{} {}", t.dire(self.femme(p)), self.de_l(x.lieu))
+    }
+
+    fn dire_la_bataille(&self, e: Eid, x: &Evt) -> String {
+        let (l, dl) = (self.jl(x.lieu), self.de_l(x.lieu));
+        let m = |n: u32| milliers(n as i64);
+        let Some(b) = self.batailles.iter().find(|b| b.evt == e) else { return format!("On se bat {}. {} morts.", self.a_l(x.lieu), m(x.n[0] as u32)) };
+        let (g, p) = (&b.camps[b.gagnant as usize], &b.camps[1 - b.gagnant as usize]);
+        let mut s = format!("Bataille ⟦e{e}|{}⟧. {} hommes {} contre {} {}. ", clair(&dl), m(g.hommes), self.de_f(g.tete), m(p.hommes), self.de_f(p.tete));
+        use super::melee::Moment as M;
+        // Le moment où tout s'est joué.
+        let dit = b.forts.iter().find_map(|f| match f.quoi {
+            M::AileImmobile => Some(format!("À la {}e minute, une aile entière, {} hommes, regarde mourir l'autre et ne bouge pas. ", f.minute, m(f.n))),
+            M::MessagerTue if f.camp as usize != b.gagnant as usize => Some(format!("Le messager est mort en route : {} hommes ont attendu un ordre toute la journée. ", m(f.n))),
+            M::FauxBruit if f.camp as usize != b.gagnant as usize => Some("On a crié que le chef était mort. Il ne l'était pas. ".into()),
+            M::ParDerriere if f.camp == b.gagnant => Some(format!("{} hommes sont arrivés par derrière. ", m(f.n))),
+            _ => None,
+        });
+        if let Some(d) = dit { s += &d; }
+        if p.noyes > 60 { s += &format!("La rivière en a pris {}. ", m(p.noyes)); }
+        let morts = b.morts();
+        s += &if morts * 100 > (g.hommes + p.hommes) * 34 { format!("{} morts. À {l}, on n'en parle toujours pas.", m(morts)) } else { format!("{} morts.", m(morts)) };
+        s
+    }
+
+    // ---------- Remonter ----------
+
+    /// La plus petite chose dont celle-ci vient : le chemin, de l'étincelle à l'hécatombe. Entre deux petites choses, la plus proche.
+    pub fn etincelle(&self, e: Eid) -> Vec<Eid> {
+        let mut vient: std::collections::BTreeMap<Eid, (Eid, i32)> = Default::default();
+        let mut file = std::collections::VecDeque::from([(e, 0)]);
+        let fin = self.evts[e as usize].date;
+        let mut mieux = (i32::MAX, e);
+        while let Some((x, pas)) = file.pop_front() {
+            if vient.len() > 4000 { break; }
+            let v = &self.evts[x as usize];
+            // Une étincelle, c'est petit, et c'est quelqu'un. Un village fondé n'explique rien.
+            if x != e && v.qui[0] != 0 && !matches!(v.genre, Genre::Fondation | Genre::Debarquement | Genre::Chef | Genre::Peuple | Genre::Titre | Genre::Levee | Genre::Heritage) {
+                let note = v.poids as i32 * 3 + pas * 5 + (fin - v.date) / 60;
+                if note < mieux.0 { mieux = (note, x); }
+            }
+            if pas > 14 { continue; }
+            for c in v.pourquoi() { if !matches!(self.evts[c as usize].genre, Genre::Debarquement | Genre::Fondation) && !vient.contains_key(&c) && c != e { vient.insert(c, (x, pas)); file.push_back((c, pas + 1)); } }
+        }
+        let mut r = vec![mieux.1];
+        while *r.last().unwrap() != e { r.push(vient[r.last().unwrap()].0); }
+        r
+    }
+    /// Tout ce qui est venu de là. Rend les événements, et combien de gens y sont morts.
+    pub fn suites(&self, e: Eid) -> (Vec<Eid>, i64) {
+        let mut vus = BTreeSet::from([e]);
+        let mut morts = self.morts_de(e);
+        for (i, x) in self.evts.iter().enumerate().skip(e as usize + 1) { if x.causes[0] != RIEN && x.pourquoi().any(|c| vus.contains(&c)) { vus.insert(i as Eid); morts += self.morts_de(i as Eid); } }
+        (vus.into_iter().collect(), morts)
+    }
+    /// Combien de gens cet événement a tués, lui et pas ses suites.
+    pub fn morts_de(&self, e: Eid) -> i64 {
+        let x = &self.evts[e as usize];
+        (match x.genre { Genre::Famine | Genre::Ravage | Genre::Fievre | Genre::Tempete | Genre::Bataille | Genre::Sac | Genre::Assaut | Genre::Represailles | Genre::Soumission => x.n[0], Genre::Bouches => if x.n[1] == 0 { x.n[0] } else { 0 }, Genre::Querelle | Genre::Execution => 1, Genre::Siege => x.n[1], _ => 0 }) as i64
+    }
+    /// Tout ce que quelqu'un a laissé dans l'histoire.
+    pub fn traces(&self, p: Aid) -> Vec<Eid> { (0..self.evts.len() as Eid).filter(|&e| self.evts[e as usize].qui.contains(&p)).collect() }
+    pub fn quand(&self, e: Eid) -> String { en_toutes_lettres(self.evts[e as usize].date) }
+}
+
+/// « que Raoul », « qu'Aude », sans le « qu ».
+fn que(jeton: &str) -> String { let d = de(jeton); if d.starts_with("d'") { format!("'{jeton}") } else { format!("e {jeton}") } }
+/// « de Raoul », « d'Aude » : la lettre d'après compte, même derrière un jeton.
+pub fn de(jeton: &str) -> String { let n = clair(jeton); let c = n.chars().next().unwrap_or(' '); if "AEIOUÉÈÊÂÎÔÛŒaeiouéèêâîôûœ".contains(c) { format!("d'{jeton}") } else { format!("de {jeton}") } }
+fn loin_de(t: &Terre, x: &Evt) -> String { let (a, b) = (t.lieux[x.lieu as usize].case as usize, t.lieux[x.autre as usize].case as usize); let km = t.carte.distance(a, b); if km > 60 { format!("à {km} kilomètres {}", t.de_l(x.autre)) } else { format!("un peu plus loin que {}", t.jl(x.autre)) } }
+pub fn nom_de(v: &Vie) -> String { format!("{} {}", noms::prenom(v.prenom), noms::famille(v.famille, v.femme())) }
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    #[test]
+    fn les_jetons_s_enlevent_et_se_relient() {
+        let s = "⟦p12|Aude⟧ quitte ⟦l3|Orval⟧.";
+        assert_eq!(clair(s), "Aude quitte Orval.");
+        assert_eq!(relier(s, |c, n, x| format!("<{c}{n}:{x}>")), "<p12:Aude> quitte <l3:Orval>.");
+        assert_eq!((milliers(1_234_567), romain(14), lettres(3)), ("1\u{202f}234\u{202f}567".into(), "XIV".into(), "trois".into()));
+        assert_eq!((de("⟦p1|Aude⟧"), de("⟦p1|Raoul⟧")), ("d'⟦p1|Aude⟧".into(), "de ⟦p1|Raoul⟧".into()));
+        assert_eq!(majuscule("⟦l3|le Clos⟧ tombe"), "⟦l3|Le Clos⟧ tombe");
+    }
+}

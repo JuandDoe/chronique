@@ -7,11 +7,11 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
 ## Où j'en suis
 
 - [x] Copie de travail, branche, ce fichier
-- [ ] **1. La terre** : relief, eaux, climat, cartes
-- [ ] **2. Les âmes** : tout le monde existe, des premiers débarqués aux millions
-- [ ] **3. Les lieux** : villages, villes, vivres, routes
-- [ ] **4. Les trônes** : seigneurs, royaumes, empires, successions
-- [ ] **5. La guerre** : étincelles, armées, batailles homme par homme, sièges, et l'après
+- [x] **1. La terre** : relief, eaux, climat, cartes
+- [x] **2. Les âmes** : tout le monde existe, des premiers débarqués aux millions
+- [x] **3. Les lieux** : villages, villes, vivres, routes
+- [x] **4. Les trônes** : seigneurs, royaumes, empires, successions
+- [ ] **5. La guerre** : étincelles, levées, batailles, sièges, sacs et paix sont faits ; restent la horde, la croisade, les mercenaires et les gueux
 - [ ] **6. Les catastrophes**
 - [ ] **7. Les civilisations** : foi, savoirs, chantiers, banques
 - [ ] **8. La folie**
@@ -42,11 +42,11 @@ Le grand monde vit dans `src/grand/`, à côté du petit (`src/sim/`), qui reste
 
 Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essayé, visible.
 
-**Un monde immense** : [ ] 1 tout le monde existe (mieux que « la foule comptée ») · [ ] 2 un nom pour chacun · [ ] 3 vrai continent · [ ] 4 dix trônes · [ ] 5 vraies villes · [ ] 6 le monde d'avant · [ ] 7 les mondes s'empilent · [ ] 8 climat qui bouge · [ ] 9 grandes routes · [ ] 10 quatre tailles · [ ] 11 la création comme spectacle
+**Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes · [ ] 6 le monde d'avant · [ ] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [ ] 10 quatre tailles · [ ] 11 la création comme spectacle
 
-**La guerre** : [ ] 12 levées village par village · [ ] 13 bataille homme par homme · [ ] 14 gens connus dans les rangs · [ ] 15 l'ordre qui n'arrive pas · [ ] 16 armées qui se ratent · [ ] 17 campagnes · [ ] 18 sièges de deux ans · [ ] 19 guerre générale · [ ] 20 guerre civile · [ ] 21 la horde · [ ] 22 trois cents voiles · [ ] 23 croisade · [ ] 24 soldats sans solde · [ ] 25 roi des gueux · [ ] 26 les armes changent · [ ] 27 le génie du siècle
+**La guerre** : [x] 12 levées village par village · [x] 13 bataille homme par homme · [x] 14 gens connus dans les rangs · [x] 15 l'ordre qui n'arrive pas · [x] 16 armées qui se ratent · [x] 17 campagnes · [x] 18 sièges de deux ans · [x] 19 guerre générale · [x] 20 guerre civile · [ ] 21 la horde · [x] 22 trois cents voiles · [ ] 23 croisade · [ ] 24 soldats sans solde · [ ] 25 roi des gueux · [ ] 26 les armes changent · [x] 27 le génie du siècle
 
-**Après** : [ ] 28 trois versions · [ ] 29 génération creuse · [ ] 30 le lendemain · [ ] 31 la liste · [ ] 32 prisonniers · [ ] 33 villages morts · [ ] 34 la pierre aux noms · [ ] 35 les os parlent · [ ] 36 mémoire des peuples
+**Après** : [ ] 28 trois versions · [x] 29 génération creuse · [ ] 30 le lendemain · [x] 31 la liste · [x] 32 prisonniers · [x] 33 villages morts · [ ] 34 la pierre aux noms · [ ] 35 les os parlent · [ ] 36 mémoire des peuples
 
 **Catastrophes** : [ ] 37 volcan · [ ] 38 tremblement de terre · [ ] 39 la vague · [ ] 40 grande sécheresse · [ ] 41 sauterelles · [ ] 42 peste par les routes · [ ] 43 mort des bœufs · [ ] 44 la danse · [ ] 45 le lac qui souffle · [ ] 46 le feu sous la ville · [ ] 47 la ville de bois · [ ] 48 grand hiver · [ ] 49 la digue · [ ] 50 le fleuve change de lit · [ ] 51 l'éclipse · [ ] 52 l'île · [ ] 53 crise de l'or · [ ] 54 dominos
 
@@ -54,12 +54,53 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [ ] 69 une ville comme une personne · [ ] 70 le grand chantier · [ ] 71 savoirs perdus · [ ] 72 le schisme · [ ] 73 la ville sans roi · [ ] 74 la banque
 
-**Suivre** : [ ] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [ ] 81 la main cachée · [ ] 82 celle qui a tout vu · [ ] 83 bataille rejouée · [ ] 84 carte vivante · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [ ] 87 records · [ ] 88 concours des mondes · [ ] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [ ] 81 la main cachée · [ ] 82 celle qui a tout vu · [ ] 83 bataille rejouée · [ ] 84 carte vivante · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [ ] 87 records · [ ] 88 concours des mondes · [ ] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
 **Venues en route** : [ ] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué · [ ] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur · [ ] C les noms de lieux disent vrai : Saint-Aubin est là où un Aubin est mort · [ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde · [ ] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
 
+## L'année, dans l'ordre
+
+`Terre::passer_un_an()` : en janvier on compte ce qui s'est effacé, puis chaque mois les affaires de la frontière (`etincelles.rs`), en février les conseils et les révoltes, de mars à novembre les campagnes (`guerre.rs`, `bataille.rs`, `melee.rs`, `siege.rs`), en septembre la moisson, les morts et les berceaux (`lieux.rs`, en parallèle), en décembre l'impôt, les serments, les titres, les noces des grands et les marchés (`fiefs.rs`, `routes.rs`). Une terre sans maître est pourvue à la fin de chaque mois.
+
+Un pays est un arbre de fiefs : `suzerain` vers le haut, `branches` vers le bas, `tete` en cache. Les guerres opposent des têtes. Une armée contient les vraies âmes, retirées de leur village ; leurs femmes portent `ATTEND`. Une bataille garde la liste de ses hommes au-delà de 1 500 : `rejouer()` la refait à l'identique.
+
+## L'atelier
+
+Compiler toute la bibliothèque prend une minute. Pour essayer `src/grand/` en quelques secondes, un paquet à part, jetable, qui n'inclut que `noms.rs` et `grand/` :
+
+```toml
+[package]
+name = "chronique"
+version = "0.0.0"
+edition = "2021"
+[lib]
+path = "src/lib.rs"   # #[path = "…/src/noms.rs"] pub mod noms; #[path = "…/src/grand/mod.rs"] pub mod grand;
+[profile.release]
+incremental = true
+codegen-units = 64
+[[example]]
+name = "terre"
+path = "…/examples/terre.rs"
+```
+
+Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérifie les lois tous les cinq ans et s'arrête à la première faute ; `DITS=1` raconte les pires journées et une phrase de chaque genre.
+
+## Mesures
+
+| Monde | Années | Vies | Au bout | Temps |
+|---|---|---|---|---|
+| royaume 2 | 1 000 | 11,1 M | 755 000 gens, 52 États, 1 458 batailles | 27 s (machine chargée) |
+| continent 1 | 1 127 | 45 M | 2,7 M de gens, 8 201 lieux | 218 s (machine chargée) |
+
 ## Pièges rencontrés
 
-Rien encore.
+- **Une reine suivait son mari.** Marier ou déplacer quelqu'un emmène son conjoint : si ce conjoint règne, sa terre n'a plus personne. `deplacer()` ne prend jamais celle qui règne.
+- **Un enfant roi suivait sa mère remariée.** Les enfants d'une maison restent dans la maison.
+- **Quelqu'un héritait deux fois.** Une `Figure` ne tient qu'une terre : `regne()` écarte ceux qui en ont déjà une.
+- **Une ville était prise six fois par mois**, par la même armée. `prises` s'en souvient.
+- **`conjoint - mere` valait zéro**, comme « personne ». Dans le registre, les écarts sautent le zéro.
+- **Toute la frontière se battait en janvier.** Chaque bord a son mois, et deux pays n'ont que deux affaires par an.
+- **La liste d'un lieu doit être en ordre** avant `trouver()` : `ranger()` après chaque arrivée.
+- **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

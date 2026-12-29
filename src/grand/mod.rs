@@ -8,6 +8,7 @@ pub mod bourses;
 pub mod carte;
 pub mod climat;
 pub mod des;
+pub mod dits;
 pub mod eaux;
 pub mod etincelles;
 pub mod evts;
@@ -96,6 +97,9 @@ pub struct Terre {
     pub tensions: BTreeMap<(u16, u16), Tension>,
     pub haines: BTreeMap<(u16, u16), (i32, Eid)>,
     pub griefs: BTreeMap<(u16, u16), (i32, Eid)>,
+    /// Les bords de cette année : deux lieux qui se touchent, et leurs deux maîtres. Et combien de morts on s'y est déjà faits.
+    pub bords: Vec<(usize, usize, usize, usize)>,
+    pub affaires: BTreeMap<(u16, u16), u32>,
     pub guerres: Vec<Guerre>,
     /// Les guerres en cours, et qui se bat contre qui.
     pub actives: Vec<usize>,
@@ -121,7 +125,7 @@ impl Terre {
     pub fn creer(graine: u64, taille: Taille, registre: Option<&Path>) -> std::io::Result<Terre> {
         let carte = Carte::dresser(graine, taille);
         let tenu = vec![0; carte.cases.len()];
-        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], interdits: vec![] };
+        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], interdits: vec![] };
         t.debarquer();
         Ok(t)
     }
@@ -286,8 +290,26 @@ impl Terre {
             let note = v - km * 5 - x.marche as i32 / 8 + d.entre(0, 60);
             if mieux.is_none_or(|m| note > m.0) { mieux = Some((note, i)); }
         }
-        if mieux.is_some() || !c.cases[ici].cote && !l.cases.iter().any(|&i| c.cases[i as usize].cote) { return mieux.map(|m| m.1); }
-        // Une barque, une voile, une île au loin.
+        if mieux.is_some() { return mieux.map(|m| m.1); }
+        self.partir_loin(ici, &vaut_pour, d)
+    }
+    /// On a entendu parler d'une vallée, de l'autre côté des montagnes. Ou bien une barque, une voile, une île au loin.
+    fn partir_loin(&self, ici: usize, vaut_pour: &dyn Fn(usize) -> i32, d: &mut Des) -> Option<usize> {
+        let c = &self.carte;
+        let (x, y) = c.ou(ici);
+        let mut mieux: Option<(i32, usize)> = None;
+        for _ in 0..70 {
+            let (a, b) = (x + d.entre(-80, 80), y + d.entre(-80, 80));
+            if a < 1 || b < 1 || a + 1 >= c.l as i32 || b + 1 >= c.h as i32 { continue; }
+            let i = b as usize * c.l + a as usize;
+            if !c.cases[i].terre() || c.ile[i] != c.ile[ici] || self.tenu[i] != 0 || c.cases[i].nourrit < 22 { continue; }
+            let v = vaut_pour(i);
+            if v < 260 { continue; }
+            let note = v - c.distance(ici, i) * 2 / 3;
+            if mieux.is_none_or(|m| note > m.0) { mieux = Some((note, i)); }
+        }
+        if mieux.is_some() { return mieux.map(|m| m.1); }
+        if !c.cases[ici].cote && !self.alentour(ici, 2).any(|i| c.cases[i].cote) { return None; }
         for _ in 0..60 {
             let (x, y) = c.ou(ici);
             let (a, b) = (x + d.entre(-34, 34), y + d.entre(-34, 34));
@@ -304,13 +326,15 @@ impl Terre {
     /// L'hiver on s'est disputé, au printemps on décide, l'été on se bat, en septembre on moissonne, et l'on compte.
     pub fn passer_un_an(&mut self) {
         let debut = self.date;
-        self.etincelles();
-        self.pourvoir();
-        self.date = debut + 1;
-        self.conseils();
-        for mois in 2..=8 { self.date = debut + mois; self.campagne(mois); }
-        self.vivre();
-        for mois in 9..=10 { self.date = debut + mois; self.campagne(mois); }
+        self.ouvrir_l_annee();
+        for mois in 0..11 {
+            self.date = debut + mois;
+            if mois == 1 { self.conseils(); }
+            self.etincelles(mois);
+            if mois > 1 { self.campagne(mois); }
+            self.pourvoir();
+            if mois == 8 { self.vivre(); }
+        }
         self.date = debut + 11;
         let annee = self.an();
         self.croupir();

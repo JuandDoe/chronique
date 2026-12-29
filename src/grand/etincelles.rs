@@ -49,14 +49,23 @@ impl Terre {
         v
     }
 
-    pub(super) fn etincelles(&mut self) {
+    /// Au début de l'année : ce qui s'efface, et la liste des bords. Chaque bord a son mois.
+    pub(super) fn ouvrir_l_annee(&mut self) {
         // Le temps efface, lentement. Moins vite quand on a compté des morts.
         for t in self.tensions.values_mut() { t.charge -= 1 + t.charge / 14; }
         let d = self.date;
         self.tensions.retain(|_, t| t.charge > 0 || t.treve > d);
         for v in [&mut self.haines, &mut self.griefs] { for h in v.values_mut() { h.0 -= 1 + h.0 / 45; } v.retain(|_, h| h.0 > 0); }
+        self.bords = self.frontieres();
+        self.affaires.clear();
+    }
+    pub(super) fn etincelles(&mut self, mois: i32) {
         let cle = self.cle("frontière");
-        for (k, j, a, b) in self.frontieres() {
+        let bords = std::mem::take(&mut self.bords);
+        for &(k, j, a, b) in bords.iter().filter(|x| (x.0 + x.1 * 7) % 12 == mois as usize) {
+            // Le monde a changé depuis janvier.
+            if self.tete_de(k) != Some(a) || self.tete_de(j) != Some(b) || !self.lieux[k].vivant() || !self.lieux[j].vivant() { continue; }
+            if self.affaires.get(&(a.min(b) as u16, a.max(b) as u16)).is_some_and(|&n| n >= 2) { continue; }
             let charge = self.tension(a, b).charge;
             let mut d = cle.pour2(k as u64, j as u64);
             if self.en_guerre(a, b) || d.n(1000) >= 11 + charge as u32 / 14 { continue; }
@@ -67,10 +76,11 @@ impl Terre {
             let sang = p.trait_(Trait::Courage) + q.trait_(Trait::Courage) - (p.trait_(Trait::Compassion) + q.trait_(Trait::Compassion)) / 2 + charge / 9 + d.entre(-45, 45);
             if sang < 86 { self.attiser(a, b, 2, RIEN); continue; }
             let affaire = d.n(AFFAIRES.len() as u32) as i32;
+            *self.affaires.entry((a.min(b) as u16, a.max(b) as u16)).or_default() += 1;
             if self.interdit(Genre::Querelle, k, p.id) { continue; }
             let avant = self.tension(a, b).evt;
             let (tue, tueur, ici, la) = if d.pct(50) { (p, q, k, j) } else { (q, p, j, k) };
-            let e = self.arrive(Evt::new(Genre::Querelle).a(ici).vers(la).qui(tue.id).qui(tueur.id).n(affaire, 1).trone(a).trone(b).car(Some(avant).filter(|_| charge > 40)));
+            let e = self.arrive(Evt::new(Genre::Querelle).a(ici).vers(la).qui(tue.id).qui(tueur.id).n(affaire, 1).trone(a).trone(b).car(Some(avant).filter(|&c| charge > 60 && c != RIEN && date - self.evts[c as usize].date < 36)));
             self.retirer_les_morts(ici, &[tue.id], Fin::Meurtre, Some(e));
             self.attiser(a, b, 24, e);
             // Les siens ne dorment pas.
@@ -84,6 +94,7 @@ impl Terre {
             self.lieux[la].plaie = r;
             self.attiser(a, b, 58 + morts as i32 * 2, r);
         }
+        self.bords = bords;
     }
 
     /// Ce que deux peuples se sont fait, et n'ont pas oublié.
@@ -98,10 +109,12 @@ impl Terre {
     /// Au sortir de l'hiver, chacun regarde ses voisins.
     pub(super) fn conseils(&mut self) {
         let mut bords: BTreeMap<(u16, u16), u32> = BTreeMap::new();
-        for (_, _, a, b) in self.frontieres() { *bords.entry((a as u16, b as u16)).or_default() += 1; *bords.entry((b as u16, a as u16)).or_default() += 1; }
+        for &(_, _, a, b) in &self.bords { *bords.entry((a as u16, b as u16)).or_default() += 1; *bords.entry((b as u16, a as u16)).or_default() += 1; }
         // Par mer aussi, on a des voisins.
         for k in 0..self.lieux.len() { if !self.lieux[k].port || self.voies.de.len() <= k { continue; } let Some(a) = self.tete_de(k) else { continue }; for v in &self.voies.de[k] { if v.eau && v.dixiemes < 40 { if let Some(b) = self.tete_de(v.vers as usize) { if a != b { *bords.entry((a as u16, b as u16)).or_default() += 1; } } } } }
         self.revoltes();
+        let forces: BTreeMap<u16, i64> = self.souverains().collect::<Vec<_>>().into_iter().map(|f| (f as u16, self.force(f))).collect();
+        let force = |f: u16| forces.get(&f).copied().unwrap_or(1);
         let cle = self.cle("conseil");
         let mut choix: Vec<(i32, u16, u16)> = vec![];
         for (&(x, y), &n) in &bords {
@@ -113,7 +126,7 @@ impl Terre {
             let mut d = cle.pour2(x as u64, y as u64);
             // Ce qu'on croit de l'autre. Un homme rusé se trompe moins.
             let flou = 46 - moi.trait_(Trait::Ruse) / 3;
-            let (nous, eux) = (self.force(a).max(1), (self.force(b) * (100 + d.entre(-flou, flou)) as i64 / 100).max(1));
+            let (nous, eux) = (force(x).max(1), (force(y) * (100 + d.entre(-flou, flou)) as i64 / 100).max(1));
             let ratio = (nous * 100 / eux).min(400) as i32;
             let (pa, pb) = (self.peuple_de(a) as u16, self.peuple_de(b) as u16);
             let faim = self.lieux[self.fiefs[a].siege as usize].assiette;
@@ -133,7 +146,7 @@ impl Terre {
             let (a, b) = (x as Fid, y as Fid);
             if !self.fiefs[a].souverain() || !self.fiefs[b].souverain() || self.en_guerre(a, b) || self.guerres_de(a) > 1 { continue; }
             let t = self.tension(a, b);
-            let ratio = self.force(a) * 100 / self.force(b).max(1);
+            let ratio = force(x) * 100 / force(y).max(1);
             let bord = self.arbre(b).into_iter().filter(|&f| f != b && self.fiefs[f].lieux.iter().any(|&l| self.lieux[l as usize].voisins.iter().any(|v| self.tete_de(v.0 as usize) == Some(a)))).max_by_key(|&f| (self.fiefs[f].propres, f));
             let but = if t.charge > 260 { But::Vengeance } else if ratio > 150 && self.fiefs[b].titre < Titre::Roi || ratio > 260 { But::Hommage } else if let Some(f) = bord { But::Terre(f as u16) } else if ratio > 105 { But::Hommage } else { But::Butin };
             self.declarer(a, b, but, Some(t.evt).filter(|&e| e != RIEN));

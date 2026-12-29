@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 pub const SEAU: usize = 1 << 16;
 
@@ -70,7 +71,9 @@ struct Range { debut: u64, long: u32 }
 pub struct Registre {
     ouverts: VecDeque<Seau>,
     ranges: Vec<Range>,
-    fichier: Option<File>,
+    fichier: Option<Mutex<File>>,
+    /// Les derniers seaux qu'on a rouverts : quand on suit une famille, on y revient sans cesse.
+    relus: Mutex<Vec<(usize, Arc<Vec<Vie>>)>>,
     chemin: Option<PathBuf>,
     fin: u64,
     pub morts: u64,
@@ -83,8 +86,8 @@ pub struct Registre {
 impl Registre {
     /// `chemin` : le fichier où ranger les vies finies. Sans lui, on les oublie : c'est le mode des mesures.
     pub fn new(chemin: Option<&Path>) -> std::io::Result<Registre> {
-        let fichier = match chemin { Some(p) => Some(std::fs::OpenOptions::new().create(true).truncate(true).read(true).write(true).open(p)?), None => None };
-        Ok(Registre { ouverts: VecDeque::from([Seau { base: 0, vivants: 0, vies: vec![Vie::default()] }]), ranges: vec![], fichier, chemin: chemin.map(Path::to_path_buf), fin: 0, morts: 0, fins: [0; 32], oublies: 0 })
+        let fichier = match chemin { Some(p) => Some(Mutex::new(std::fs::OpenOptions::new().create(true).truncate(true).read(true).write(true).open(p)?)), None => None };
+        Ok(Registre { ouverts: VecDeque::from([Seau { base: 0, vivants: 0, vies: vec![Vie::default()] }]), ranges: vec![], fichier, relus: Mutex::default(), chemin: chemin.map(Path::to_path_buf), fin: 0, morts: 0, fins: [0; 32], oublies: 0 })
     }
     /// Combien de gens ont vécu, plus un : le prochain numéro.
     pub fn suivant(&self) -> Aid { let s = self.ouverts.back().unwrap(); s.base + s.vies.len() as Aid }
@@ -117,21 +120,24 @@ impl Registre {
     pub fn vit(&self, p: Aid) -> bool { self.proche(p).is_some_and(|v| v.vit()) }
 
     /// La vie de n'importe qui, même mort il y a mille ans. Plus lent : il faut parfois rouvrir le fichier.
-    pub fn vie(&mut self, p: Aid) -> Option<Vie> {
+    pub fn vie(&self, p: Aid) -> Option<Vie> {
         if p == 0 { return None; }
         if let Some(v) = self.proche(p) { return Some(*v); }
         let k = p as usize / SEAU;
         self.seau(k)?.get(p as usize % SEAU).copied()
     }
     /// Toutes les vies d'un seau, dans l'ordre.
-    pub fn seau(&mut self, k: usize) -> Option<Vec<Vie>> {
-        if let Some(b) = self.ouverts.front() { let k0 = b.base as usize / SEAU; if k >= k0 { return self.ouverts.get(k - k0).map(|s| s.vies.clone()); } }
+    pub fn seau(&self, k: usize) -> Option<Arc<Vec<Vie>>> {
+        if let Some(b) = self.ouverts.front() { let k0 = b.base as usize / SEAU; if k >= k0 { return self.ouverts.get(k - k0).map(|s| Arc::new(s.vies.clone())); } }
+        let mut relus = self.relus.lock().ok()?;
+        if let Some(i) = relus.iter().position(|r| r.0 == k) { let r = relus.remove(i); relus.push(r.clone()); return Some(r.1); }
         let r = *self.ranges.get(k)?;
-        let f = self.fichier.as_mut()?;
-        f.seek(SeekFrom::Start(r.debut)).ok()?;
         let mut v = vec![0; r.long as usize];
-        f.read_exact(&mut v).ok()?;
-        detasser(&ouvrir(&v)?)
+        { let mut f = self.fichier.as_ref()?.lock().ok()?; f.seek(SeekFrom::Start(r.debut)).ok()?; f.read_exact(&mut v).ok()?; }
+        let v = Arc::new(detasser(&ouvrir(&v)?)?);
+        if relus.len() > 40 { relus.remove(0); }
+        relus.push((k, v.clone()));
+        Some(v)
     }
     pub fn seaux(&self) -> usize { self.ranges.len() + self.ouverts.len() }
 
@@ -145,7 +151,7 @@ impl Registre {
         let mut pleins: Vec<Seau> = self.ouverts.drain(..n).collect();
         if self.fichier.is_none() { self.oublies += pleins.iter().map(|s| s.vies.len() as u64).sum::<u64>(); self.ranges.extend(pleins.iter().map(|_| Range { debut: 0, long: 0 })); return Ok(()); }
         let v = ensemble(1 << 30, &mut pleins, |_, s| serrer(&tasser(&s.vies)));
-        let f = self.fichier.as_mut().unwrap();
+        let f = self.fichier.as_mut().unwrap().get_mut().unwrap();
         f.seek(SeekFrom::Start(self.fin))?;
         for p in v { f.write_all(&p)?; self.ranges.push(Range { debut: self.fin, long: p.len() as u32 }); self.fin += p.len() as u64; }
         Ok(())
@@ -154,7 +160,7 @@ impl Registre {
     pub fn fermer(&mut self) -> std::io::Result<u64> {
         let garde = self.ouverts.len();
         if garde > 0 { self.ranger_les(garde)?; }
-        if let Some(f) = self.fichier.as_mut() {
+        if let Some(f) = self.fichier.as_mut().map(|f| f.get_mut().unwrap()) {
             f.seek(SeekFrom::Start(self.fin))?;
             let mut t = vec![];
             for r in &self.ranges { t.extend(r.debut.to_le_bytes()); t.extend(r.long.to_le_bytes()); }
@@ -177,7 +183,7 @@ impl Registre {
         let mut t = vec![0; n as usize * 12];
         f.seek(SeekFrom::Start(debut))?; f.read_exact(&mut t)?;
         let ranges = t.chunks_exact(12).map(|c| Range { debut: u64::from_le_bytes(c[..8].try_into().unwrap()), long: u32::from_le_bytes(c[8..].try_into().unwrap()) }).collect();
-        Ok(Registre { ouverts: VecDeque::new(), ranges, fichier: Some(f), chemin: Some(chemin.to_path_buf()), fin: debut, morts: 0, fins: [0; 32], oublies: 0 })
+        Ok(Registre { ouverts: VecDeque::new(), ranges, fichier: Some(Mutex::new(f)), relus: Mutex::default(), chemin: Some(chemin.to_path_buf()), fin: debut, morts: 0, fins: [0; 32], oublies: 0 })
     }
     pub fn chemin(&self) -> Option<&Path> { self.chemin.as_deref() }
     /// Ce que le registre prend en mémoire en ce moment, en octets.

@@ -7,7 +7,7 @@ use super::bourses::Bourse;
 use super::des::Des;
 use super::evts::{Eid, Evt, Genre};
 use super::fiefs::{Fid, Titre};
-use super::guerre::{Armee, But, Captif, Ordre};
+use super::guerre::{famille_de, Armee, But, Captif, Ordre};
 use super::registre::Fin;
 use super::Terre;
 
@@ -24,6 +24,7 @@ pub struct Siege {
     /// Depuis combien de pas il n'y a plus rien.
     pub jeune: i32,
     pub chasses: bool,
+    pub garnison: usize,
 }
 
 impl Terre {
@@ -39,7 +40,7 @@ impl Terre {
         self.lieux[l].siege = true;
         self.voies.vieux = true;
         self.armees[a].route.clear();
-        self.armees[a].siege = Some(Siege { lieu: l as u16, depuis: self.date, pas: 0, breche: 0, evt: e, morts: 0, dehors: 0, jeune: 0, chasses: false });
+        self.armees[a].siege = Some(Siege { lieu: l as u16, depuis: self.date, pas: 0, breche: 0, evt: e, morts: 0, dehors: 0, jeune: 0, chasses: false, garnison: 0 });
         self.armees[a].partie = self.armees[a].partie.max(n as u32);
     }
 
@@ -52,7 +53,8 @@ impl Terre {
         if gens == 0 || !self.lieux[l].vivant() { self.lieux[l].siege = false; return; }
         let mut d = self.cle("siège").pour2(l as u64, (s.pas as u64) << 32 | s.evt as u64);
         s.pas += 1;
-        let garnison = self.garnison(l).max(4);
+        if s.pas % 4 == 1 || s.garnison == 0 { s.garnison = self.garnison(l).max(4); }
+        let garnison = s.garnison;
         let affame = self.armees[a].moral < -30;
         if n < garnison / 3 || affame && d.pct(30) || !self.tete_de(l).is_some_and(|e| self.en_guerre(t, e)) {
             self.armees[a].siege = Some(s);
@@ -132,7 +134,7 @@ impl Terre {
         let e = self.arrive(Evt::new(Genre::Bouches).a(l).qui(self.fiefs[self.lieux[l].fief as Fid].seigneur).qui(self.armees[a].chef).n(v.len() as i32, laisse as i32).car(s.evt).pese(18 + (v.len() as u32 / 40).max(1).ilog2() as i32 * 7));
         s.dehors += if laisse { 0 } else { v.len() as u32 };
         let ids: Vec<Aid> = v.iter().map(|x| x.id).collect();
-        if laisse { let vers = self.autre_ville(l); self.lieux[l].ames.retain(|x| ids.binary_search(&x.id).is_err()); for x in v { self.lieux[vers].accueillir(x); } self.lieux[vers].ranger(); self.recoudre(vers); self.recoudre(l); } else { self.retirer_les_morts(l, &ids, Fin::Siege, Some(e)); }
+        if laisse { let vers = self.autre_ville(l); self.lieux[l].ames.retain(|x| ids.binary_search(&x.id).is_err()); for x in v { self.lieux[vers].accueillir(x); } self.lieux[vers].ranger(); self.recoudre(vers, &ids); self.recoudre(l, &ids); } else { self.retirer_les_morts(l, &ids, Fin::Siege, Some(e)); }
     }
     pub(super) fn autre_ville(&self, l: usize) -> usize { self.lieux[l].voisins.iter().map(|v| v.0 as usize).filter(|&j| self.lieux[j].vivant() && !self.lieux[j].siege).max_by_key(|&j| (self.lieux[j].ames.len(), j)).unwrap_or_else(|| self.autre_lieu(l)) }
 
@@ -245,14 +247,18 @@ impl Terre {
         let vers = self.fiefs[t].lieux.iter().map(|&x| x as usize).filter(|&x| x != l && self.lieux[x].vivant()).min_by_key(|&x| (self.lieux[x].ames.len(), x));
         let Some(vers) = vers else { return };
         let s = d.brut();
-        let v: Vec<Ame> = self.lieux[l].ames.iter().filter(|x| x.rang < 2 && !x.a(CONNU) && super::des::brasser(s ^ if x.conjoint != 0 { x.id.min(x.conjoint) } else if x.mere != 0 { x.mere } else { x.id } as u64) % 100 < part as u64).take(self.armees[a].hommes.len() / 3).copied().collect();
-        if v.len() < 20 { return; }
-        let e = self.arrive(Evt::new(Genre::Deportation).a(l).vers(vers).trone(t).n(v.len() as i32, 0).car(cause).pese(12 + (v.len() as u32 / 20).max(1).ilog2() as i32 * 6));
-        let ids: Vec<Aid> = v.iter().map(|x| x.id).collect();
-        self.lieux[l].ames.retain(|x| ids.binary_search(&x.id).is_err());
-        for mut x in v { x.metier = Metier::Captif; x.marque = e; self.lieux[vers].accueillir(x); }
-        self.lieux[vers].ranger();
-        self.recoudre(l); self.recoudre(vers);
+        let e = self.evts.len() as Eid;
+        let n = self.emmener(l, vers, self.armees[a].hommes.len() / 3, |x| x.rang < 2 && !x.a(CONNU) && famille_de(x, s) < part as u64, |x| { x.metier = Metier::Captif; x.marque = e; });
+        if n > 0 { self.arrive(Evt::new(Genre::Deportation).a(l).vers(vers).trone(t).n(n as i32, 0).car(cause).pese(10 + (n as u32 / 20).max(1).ilog2() as i32 * 6)); }
+    }
+
+    /// Des gens sont partis d'un côté, d'autres sont restés. Ceux que le mur a séparés ne se retrouveront pas.
+    fn recoudre(&mut self, l: usize, partis: &[Aid]) {
+        for k in 0..self.lieux[l].ames.len() {
+            let a = self.lieux[l].ames[k];
+            if a.conjoint == 0 || a.a(ATTEND) || a.metier == Metier::Captif || partis.binary_search(&a.conjoint).is_ok() == partis.binary_search(&a.id).is_ok() { continue; }
+            let y = &mut self.lieux[l].ames[k]; y.conjoint = 0; y.etat |= VEUF;
+        }
     }
 }
 

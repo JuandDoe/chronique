@@ -5,9 +5,10 @@
 use super::ames::*;
 use super::bataille::Bataille;
 use super::bourses::Bourse;
-use super::des::Des;
+use super::des::{ensemble, Des};
 use super::evts::{Eid, Evt, Genre, RIEN};
 use super::fiefs::{Fid, Titre, PERSONNE};
+use super::lieux::Lieu;
 use super::melee::Arme;
 use super::registre::Fin;
 use super::siege::Siege;
@@ -150,39 +151,42 @@ impl Terre {
         let pleine = (self.fiefs[t].gens as i64 * 27 / 100).max(1);
         let part = ((eux * 230 / pleine).clamp(8, 100) * if camp == 1 { 36 } else { 25 } / 100).max(3) as u32;
         let cle = self.cle("ban");
-        let mut hommes: Vec<Homme> = vec![];
-        let mut partis = BTreeMap::new();
+        // Ce que chaque lieu doit : à quel fief il est, et si ce fief est riche.
+        let mut du: Vec<Option<(u16, i32)>> = vec![None; self.lieux.len()];
         for f in self.arbre(t) {
             if f != t && self.fiefs[f].loyal < 30 { continue; }
             let riche = self.fiefs[f].titre as i32 + (self.fiefs[f].or > 200) as i32;
-            for l in self.fiefs[f].lieux.clone() {
-                let li = &mut self.lieux[l as usize];
-                if !li.vivant() || li.siege { continue; }
-                let (avant, biens, steppe) = (hommes.len(), li.biens, self.carte.cases[li.case as usize].pluie < 380);
-                li.ames.retain(|a| {
-                    let age = a.age(d);
-                    if a.femme() || !(16..52).contains(&age) || a.metier == Metier::Captif || a.a(ESTROPIE) { return true; }
-                    let metier = a.metier == Metier::Soldat || a.rang >= 2;
-                    let mut des = cle.pour(a.id as u64);
-                    // Le dernier fils de la maison reste à la maison.
-                    if !des.sur(if a.rang >= 2 { 62 } else if metier { 90 } else { part }, 100) { return true; }
-                    let arme = match a.metier {
-                        _ if a.rang >= 2 => Arme::Cheval,
-                        Metier::Soldat => if des.pct(18 + riche * 6) { Arme::Cheval } else if des.pct(62) { Arme::Epee } else { Arme::Pique },
-                        _ if steppe && des.pct(55) => Arme::Cheval,
-                        Metier::Berger => Arme::Arc,
-                        Metier::Paysan | Metier::Captif | Metier::Mendiant => if des.pct(16) { Arme::Arc } else if des.pct(biens + 12) { Arme::Lance } else { Arme::Fourche },
-                        _ => if des.pct(biens / 3) { Arme::Arbalete } else if des.pct(biens + 20) { Arme::Pique } else { Arme::Lance },
-                    };
-                    hommes.push(Homme { ame: *a, lieu: l, fief: f as u16, arme });
-                    false
-                });
-                let n = hommes.len() - avant;
-                if n == 0 { continue; }
-                partis.insert(l, n as u32);
-                for h in &hommes[avant..] { if h.ame.conjoint != 0 { if let Some(k) = li.trouver(h.ame.conjoint) { li.ames[k].etat |= ATTEND; } } }
-            }
+            for &l in &self.fiefs[f].lieux { du[l as usize] = Some((f as u16, riche)); }
         }
+        let cases = &self.carte.cases;
+        let mut v: Vec<(u16, u16, i32, &mut Lieu)> = self.lieux.iter_mut().enumerate().filter_map(|(l, li)| du[l].filter(|_| li.vivant() && !li.siege).map(|(f, riche)| (l as u16, f, riche, li))).collect();
+        let bans = ensemble(self.fiefs[t].gens as usize, &mut v, |_, (l, f, riche, li)| {
+            let (biens, steppe) = (li.biens, cases[li.case as usize].pluie < 380);
+            let mut partis = vec![];
+            li.ames.retain(|a| {
+                let age = a.age(d);
+                if a.femme() || !(16..52).contains(&age) || a.metier == Metier::Captif || a.a(ESTROPIE) { return true; }
+                let metier = a.metier == Metier::Soldat || a.rang >= 2;
+                let mut des = cle.pour(a.id as u64);
+                // Le dernier fils de la maison reste à la maison.
+                if !des.sur(if a.rang >= 2 { 62 } else if metier { 90 } else { part }, 100) { return true; }
+                let arme = match a.metier {
+                    _ if a.rang >= 2 => Arme::Cheval,
+                    Metier::Soldat => if des.pct(18 + *riche * 6) { Arme::Cheval } else if des.pct(62) { Arme::Epee } else { Arme::Pique },
+                    _ if steppe && des.pct(55) => Arme::Cheval,
+                    Metier::Berger => Arme::Arc,
+                    Metier::Paysan | Metier::Captif | Metier::Mendiant => if des.pct(16) { Arme::Arc } else if des.pct(biens + 12) { Arme::Lance } else { Arme::Fourche },
+                    _ => if des.pct(biens / 3) { Arme::Arbalete } else if des.pct(biens + 20) { Arme::Pique } else { Arme::Lance },
+                };
+                partis.push(Homme { ame: *a, lieu: *l, fief: *f, arme });
+                false
+            });
+            for h in &partis { if h.ame.conjoint != 0 { if let Some(k) = li.trouver(h.ame.conjoint) { li.ames[k].etat |= ATTEND; } } }
+            partis
+        });
+        let mut partis = BTreeMap::new();
+        for b in &bans { if let Some(h) = b.first() { partis.insert(h.lieu, b.len() as u32); } }
+        let mut hommes: Vec<Homme> = bans.concat();
         if hommes.len() < 12 { self.rentrer(hommes); return false; }
         hommes.sort_unstable_by_key(|h| h.ame.id);
         let n = hommes.len();
@@ -332,20 +336,21 @@ impl Terre {
 
     /// Le chemin d'une armée, le prochain pas à la fin.
     pub fn chemin(&self, de: usize, vers: usize) -> Vec<(u16, u16, bool)> {
-        let mut vus: BTreeMap<u16, (u32, u16, u16, bool)> = BTreeMap::from([(de as u16, (0, de as u16, 0, false))]);
+        let mut vus: Vec<(u32, u16, u16, bool)> = vec![(u32::MAX, 0, 0, false); self.lieux.len()];
+        vus[de].0 = 0;
         let mut file = BinaryHeap::from([Reverse((0u32, de as u16))]);
         while let Some(Reverse((d, k))) = file.pop() {
             if k as usize == vers { break; }
-            if vus[&k].0 < d || vus.len() > 12_000 { continue; }
+            if vus[k as usize].0 < d { continue; }
             for v in self.voies.de.get(k as usize).map_or(&[][..], |v| &v[..]) {
                 // Embarquer une armée, c'est deux semaines de plus.
                 let e = d + v.dixiemes as u32 + if v.eau { 90 } else { 0 };
-                if vus.get(&v.vers).is_none_or(|x| e < x.0) { vus.insert(v.vers, (e, k, v.dixiemes, v.eau)); file.push(Reverse((e, v.vers))); }
+                if e < vus[v.vers as usize].0 { vus[v.vers as usize] = (e, k, v.dixiemes, v.eau); file.push(Reverse((e, v.vers))); }
             }
         }
         let mut r = vec![];
-        let mut k = vers as u16;
-        while k as usize != de { let Some(&(_, p, c, eau)) = vus.get(&k) else { return vec![] }; r.push((k, c, eau)); k = p; }
+        let mut k = vers;
+        while k != de { let (d, p, c, eau) = vus[k]; if d == u32::MAX { return vec![]; } r.push((k as u16, c, eau)); k = p as usize; }
         r
     }
 
@@ -539,24 +544,23 @@ impl Terre {
         let m = self.voies.marche.get(l).copied().unwrap_or(u16::MAX) as usize;
         let vers = self.lieux[l].voisins.iter().map(|v| v.0 as usize).filter(|&j| self.lieux[j].vivant() && !self.lieux[j].siege).max_by_key(|&j| (self.lieux[j].murs, self.lieux[j].ames.len(), j));
         let Some(vers) = (m < self.lieux.len() && self.lieux[m].vivant() && !self.lieux[m].siege).then_some(m).or(vers) else { return };
-        if vers == l { return; }
-        // On part à plusieurs : ceux d'une même mère, ceux d'un même lit.
-        let v: Vec<Ame> = { let s = d.brut(); self.lieux[l].ames.iter().filter(|a| a.rang < 2 && (super::des::brasser(s ^ if a.conjoint != 0 { a.id.min(a.conjoint) } else if a.mere != 0 { a.mere } else { a.id } as u64) % 100) < part as u64).copied().collect() };
-        if v.is_empty() || v.len() + 9 > self.lieux[l].ames.len() { return; }
-        let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
-        self.lieux[l].ames.retain(|a| ids.binary_search(&a.id).is_err());
-        for a in v { self.lieux[vers].accueillir(a); }
-        self.lieux[vers].ranger();
-        self.recoudre(l);
-        self.recoudre(vers);
+        if vers == l || self.lieux[l].ames.len() < 24 { return; }
+        let s = d.brut();
+        self.emmener(l, vers, usize::MAX, |a| a.rang < 2 && famille_de(a, s) < part as u64, |_| {});
     }
-    /// Des gens ont bougé : ceux que la route a séparés ne se retrouveront pas.
-    pub(super) fn recoudre(&mut self, l: usize) {
-        for k in 0..self.lieux[l].ames.len() {
-            let a = self.lieux[l].ames[k];
-            if a.conjoint == 0 || a.a(ATTEND) || a.metier == Metier::Captif { continue; }
-            if self.lieux[l].trouver(a.conjoint).is_none() && !self.ailleurs(a.conjoint) { let y = &mut self.lieux[l].ames[k]; y.conjoint = 0; y.etat |= VEUF; }
-        }
+
+    /// Des gens changent de lieu, avec les leurs : personne ne laisse sa femme derrière. Rend combien.
+    pub(super) fn emmener(&mut self, de: usize, vers: usize, au_plus: usize, qui: impl Fn(&Ame) -> bool, change: impl Fn(&mut Ame)) -> usize {
+        self.lieux[de].ranger();
+        let mut v: Vec<Ame> = self.lieux[de].ames.iter().filter(|a| qui(a)).take(au_plus).copied().collect();
+        let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
+        v.retain(|a| a.conjoint == 0 || a.a(ATTEND) || a.metier == Metier::Captif || ids.binary_search(&a.conjoint).is_ok());
+        if v.is_empty() || v.len() + 9 > self.lieux[de].ames.len() { return 0; }
+        let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
+        self.lieux[de].ames.retain(|a| ids.binary_search(&a.id).is_err());
+        for mut a in v { change(&mut a); self.lieux[vers].accueillir(a); }
+        self.lieux[vers].ranger();
+        ids.len()
     }
 
     // ---------- Finir ----------
@@ -741,5 +745,8 @@ impl Terre {
     pub fn batailles_de(&self, g: Gid) -> impl Iterator<Item = &Bataille> + '_ { self.batailles.iter().filter(move |b| b.guerre as usize == g) }
     fn savoir_du_feu(&self, t: Fid) -> i32 { let o = self.outils[self.peuple_de(t)]; ((o - 168) / 2).clamp(0, 34) }
 }
+
+/// Ceux d'un même lit, ceux d'une même mère : un nombre qu'ils ont en commun, de 0 à 99.
+pub(super) fn famille_de(a: &Ame, sel: u64) -> u64 { super::des::brasser(sel ^ if a.conjoint != 0 { a.id.min(a.conjoint) } else if a.mere != 0 { a.mere } else { a.id } as u64) % 100 }
 
 const _: () = assert!(PERSONNE == u16::MAX);

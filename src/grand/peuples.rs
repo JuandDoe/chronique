@@ -57,7 +57,7 @@ impl Terre {
                 for v in &l.voisins { let (a, m) = avant[v.0 as usize]; let p = if m == maitre { 1.0 } else { 0.22 }; n += p; for (q, a) in s.iter_mut().zip(a) { *q += a * p; } }
                 for (q, a) in m.iter_mut().zip(s) { *q = *q * 0.72 + a / n * 0.28; }
             }
-            for (k, q) in m.iter_mut().enumerate() { *q += 0.24 * bruit(g ^ k as u64, x, y); if maitre != super::fiefs::PERSONNE { *q += 0.09 * bruit(cour ^ k as u64, maitre as f32 * 1.37 + 0.5, 0.31); } }
+            for (k, q) in m.iter_mut().enumerate() { *q += 0.31 * bruit(g ^ k as u64, x, y); if maitre != super::fiefs::PERSONNE { *q += 0.17 * bruit(cour ^ k as u64, maitre as f32 * 1.37 + 0.5, 0.31); } }
             l.accent = m;
         });
     }

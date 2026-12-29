@@ -33,6 +33,17 @@ fn main() {
     let mut t: Vec<_> = w.souverains().collect();
     t.sort_by_key(|&f| std::cmp::Reverse(w.fiefs[f].gens));
     eprintln!("{} terres sans maître au-dessus, {} fiefs en tout ; {}", t.len(), w.fiefs.iter().filter(|f| f.vit()).count(), t.iter().take(8).map(|&f| format!("{} ({} gens, {} lieux)", w.nom_du_pays(f), w.fiefs[f].gens, w.fiefs[f].villages)).collect::<Vec<_>>().join(", "));
+    // Les dix pires journées, et la plus petite chose d'où elles viennent.
+    if std::env::var("DITS").is_ok() {
+        use chronique::grand::dits::clair;
+        let mut v: Vec<u32> = (0..w.evts.len() as u32).collect();
+        v.sort_by_key(|&e| std::cmp::Reverse((w.morts_de(e), e)));
+        for &e in v.iter().take(5) { eprintln!("\n--- {} morts, {}", w.morts_de(e), w.quand(e)); for x in w.etincelle(e) { eprintln!("  {} : {}", w.quand(x), clair(&w.dire(x))); } }
+        // Vingt événements au hasard, un par genre.
+        let mut vus = std::collections::BTreeSet::new();
+        eprintln!();
+        for i in 0..w.evts.len() { let i = (i * 7919 + 13) % w.evts.len(); if vus.insert(w.evts[i].genre) { eprintln!("{:?} : {}", w.evts[i].genre, clair(&w.dire(i as u32))); } }
+    }
     use chronique::grand::registre::Fin;
     eprintln!("morts : {}", Fin::TOUTES.iter().filter(|f| w.registre.fins[**f as usize] > 0).map(|f| format!("{f:?} {}", w.registre.fins[*f as usize])).collect::<Vec<_>>().join(", "));
     for p in &w.peuples { eprintln!("  {} (style {}), né en {}, {} lieux", p.nom, p.style, chronique::grand::ames::an(p.ne), w.lieux.iter().filter(|l| l.vivant() && w.peuples[l.peuple as usize].nom == p.nom).count()); }
