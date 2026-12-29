@@ -9,6 +9,7 @@ Ce qui a été décidé, pourquoi, et ce qu'on a écarté. Le code dit ce qui es
 | La magie est rare, héréditaire et coûteuse | elle doit rester un événement | des mages dans chaque village |
 | Ni tutoriel ni guidage | on se sent étranger, on apprend en se trompant | flèches, quêtes, aide à l'écran |
 | Le joueur n'a rien que les habitants n'aient pas | le monde vit sans lui | des actions réservées au joueur |
+| Une époque pèse sur des chances, elle ne décide de rien | on doit la sentir passer sans que personne la commande | des événements écrits d'avance pour chaque siècle |
 | Une règle se confie à la machine avant de s'écrire | une consigne s'oublie quand la conversation est résumée ; un contrôle, non. Voir [les lois](crate::wiki::lois) | des consignes de plus en plus longues |
 | `examples/garde.rs` refuse qu'une borne s'élargisse sans explication | en deux jours, dix bornes des robots s'étaient élargies, aucune resserrée | des bornes interdites d'y toucher : un monde qui change en a besoin |
 | `./verifier`, sur la machine de celui qui code, garde la porte de `main` | le dépôt est privé : GitHub n'y bloque rien, et chaque contrôle s'y paie | rendre le dépôt public |
@@ -24,5 +25,6 @@ Ce qui a déjà trompé quelqu'un.
 - **Une preuve sans plafond.** Une preuve Kani mal posée mange toute la mémoire et fait tomber la session. `./verifier` lui donne six gigaoctets.
 - **Un essai qui attend le hasard.** Il tombe un jour, sur d'autres graines. Poser la scène.
 - **Un mort dans une liste.** Soigneur, arbitre, marin, ravisseur, geôlier, compagnon de route : le même bug, corrigé une liste à la fois. Une loi relit maintenant toutes les listes, et une nouvelle ne se compile pas sans elle.
+- **Un but que la mesure ne peut pas atteindre.** Ce qui change d'un siècle à l'autre plafonne à 26 % pour 35 visés, époques comprises : elle compte aussi les naissances et les noces, qui varient de 3 à 7 % quoi qu'il arrive. Avant de régler encore, regarder de quoi la mesure est faite.
 - **`parente()` ne rend que les vivants.** On ne peut pas y chercher ses morts.
 - **`cargo-mutants` recopie le projet dans `/tmp`**, qui est parfois de la mémoire vive : lui donner un autre `TMPDIR`.

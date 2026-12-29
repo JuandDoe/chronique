@@ -202,7 +202,7 @@ Le reste du temps, chaque heure a son endroit. Le puits le matin et en fin d'apr
 
 ### Tendre l'oreille
 
-Les gens se parlent, et pas de toi le plus souvent. Arrête-toi à quelques pas de deux personnes : un mort qu'on pleure, un frère à la guerre, ce qui manque dans les remises, une vieille rancune. Rien n'est inventé, tout est arrivé, et la chronique le sait.
+Les gens se parlent, et pas de toi le plus souvent. Arrête-toi à quelques pas de deux personnes : un mort qu'on pleure, un frère à la guerre, ce qui manque dans les remises, une vieille rancune. Rien n'est inventé, tout est arrivé, et la chronique le sait. Les plus vieux ont connu un autre temps, et le disent à ceux qui ne l'ont pas vu.
 
 - **Un bruit qui court** passe d'une bouche à l'autre sous tes yeux, et tu l'apprends en même temps. Il peut être faux.
 - **S'ils parlent de toi**, ils le font de loin. Approche, et ils se taisent.

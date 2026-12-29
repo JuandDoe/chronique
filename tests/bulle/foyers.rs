@@ -17,6 +17,11 @@ fn on_pese_sur_la_chronique() {
             }
         }
         let mut b = Bulle::new(w, l);
+        // On a entendu dire qui a tué, dans le pays de celui qui juge ici.
+        let (w, m) = (&b.w, b.w.lieux[l].proprietaire);
+        let su = (0..w.rumeurs.len()).rev().find(|&c| matches!(w.rumeurs[c].sujet, Sujet::Meurtre { tueur, .. } if w.vivant(tueur) && w.adulte(tueur) && w.suzerain(tueur) == m));
+        let (moi, date) = (b.moi, b.w.date);
+        if let Some(c) = su { b.w.personnes[moi].croyances.insert(c, Croyance { source: None, date }); }
         let (debut, mut prises) = (b.w.evts.len(), std::collections::BTreeMap::new());
         for t in 0..JOUR * 25 { if t % 100 == 0 { aventurier(&mut b, t, &mut prises); } b.tic(); }
         let w = &b.w;

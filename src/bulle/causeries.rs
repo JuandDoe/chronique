@@ -38,7 +38,7 @@ fn propos(sorte: Sorte, mots: Vec<(usize, String)>) -> Propos { Propos { sorte, 
 
 /// De quoi l'on parle. On ne reprend pas ce qu'on vient d'entendre à côté.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Sorte { Rancune, Mort, Bruit, Nous, Nouvelle, Manque, Guerre, Brouille, Eloge, Ami, Enfant, Amour }
+pub(super) enum Sorte { Rancune, Mort, Bruit, Nous, Nouvelle, Manque, Guerre, Brouille, Eloge, Ami, Enfant, Amour, Temps }
 
 
 impl Bulle {
@@ -209,6 +209,20 @@ impl Bulle {
             }
             v.push(propos(Sorte::Nouvelle, mots));
         }
+        // L'époque, que l'un a vue venir ou finir et que l'autre n'a pas connue.
+        if let Some(t) = w.epoques.last() {
+            let depuis = |d: Date| (w.date - d) / 12;
+            let vu = |r: Pid, d: Date| w.age(r) >= depuis(d) + 12;
+            match t.fin {
+                None if vu(p, t.depuis) && !vu(q, t.depuis) && depuis(t.depuis) > 3 => v.push(propos(Sorte::Temps, vec![dit(0, format!("Tu n'as connu que {}. {}", t.nom, match t.air {
+                    Air::Froid => "Moi, j'ai vu des étés.", Air::Fer => "Avant, on fermait la porte pour le vent, pas pour les soldats.", Air::Foi => "Avant, la cloche sonnait l'heure. C'est tout.",
+                    Air::Voiles => "Avant, une voile, c'était du poisson.", Air::Or => "Avant, une foire, on l'attendait un an." })), dit(1, ton(&["Et on était plus heureux ?", "Ça reviendra.", "Tu le dis chaque fois."], q).into())])),
+                Some((d, _)) if vu(p, d) && !vu(q, d) && depuis(d) < 40 => v.push(propos(Sorte::Temps, vec![dit(0, format!("Tu es né{} après {}.", accord(q, "e", ""), t.nom)), dit(1, "C'était comment ?".into()), dit(0, match t.air {
+                    Air::Froid => "Blanc. Et long.", Air::Fer => "On savait qui était mort au nombre de volets fermés.", Air::Foi => "On avait peur de son voisin, et on priait pour lui.",
+                    Air::Voiles => "On dormait avec ses chaussures.", Air::Or => "On se plaignait déjà. C'est maintenant que je m'en rends compte." }.into())])),
+                _ => {}
+            }
+        }
         // Ce qui manque, et la guerre des autres.
         if let Some(d) = w.penuries.iter().find(|k| k.lieu == self.lieu) {
             v.push(propos(Sorte::Manque, vec![dit(0, format!("Il te reste {} {} ?", d.quoi.du(), d.quoi.nom())),
@@ -323,7 +337,7 @@ mod essais {
         // En s'approchant au milieu, on les fait taire.
         b.redites.clear();
         for _ in 0..40 { ecouter(&mut b, p, q, 5, 1); if b.causerie.as_ref().is_some_and(|c| c.de_nous) { break; } }
-        if b.causerie.is_some() { assert!(ecouter(&mut b, p, q, 2, 2).iter().any(|x| x.1.contains("se taisent"))); }
+        if b.causerie.as_ref().is_some_and(|c| c.de_nous) { assert!(ecouter(&mut b, p, q, 2, 2).iter().any(|x| x.1.contains("se taisent"))); }
     }
 
     #[test]

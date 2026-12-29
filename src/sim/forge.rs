@@ -88,7 +88,7 @@ impl Monde {
     fn commander_des_armures(&mut self) {
         for p in self.vivants.clone() {
             if !self.porte_le_fer(p) || self.age(p) > 50 || self.facons.iter().any(|f| f.pour == p) { continue; }
-            if self.cottes.get(&p).is_some_and(|c| c.mailles && c.etat >= USE) || !self.alea.pct(16) { continue; }
+            if self.cottes.get(&p).is_some_and(|c| c.mailles && c.etat >= USE) || !self.alea.pct(self.au_temps(Air::Fer, 32, 13)) { continue; }
             let (l, bourse) = (self.personnes[p].lieu, self.sa_bourse(p));
             let Some(f) = self.forgeron_de(l, 45).filter(|&f| f != p && self.solde(bourse) >= FACON + 40 && !self.facons.iter().any(|x| x.artisan == f)) else { continue };
             self.payer(bourse, Bourse::Personne(f), FACON / 2);

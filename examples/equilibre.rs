@@ -38,7 +38,8 @@ fn bornes(v: Vie) -> Bornes {
         // Il a de quoi tout s'offrir, et s'offre tout : lui dit si un choix est mauvais, ou seulement trop cher pour les autres.
         Vie::Riche => Bornes { morts: (15, 55), a_terre: (75, 100), premier_jour: 25, affames: 10, paliers: None },
         // Qui travaille, mange et dort doit pouvoir s'acheter un couteau vers le cinquième jour, et viser une épée avant le vingtième.
-        Vie::Chasseur => Bornes { morts: (0, 30), a_terre: (25, 80), premier_jour: 20, affames: 10, paliers: None },
+        // Une partie sur deux tombe dans une époque, et toutes ne sont pas douces : la faim et la neige le couchent plus souvent.
+        Vie::Chasseur => Bornes { morts: (0, 30), a_terre: (25, 90), premier_jour: 20, affames: 10, paliers: None },
         Vie::Marchand => Bornes { morts: (1, 50), a_terre: (20, 80), premier_jour: 15, affames: 10, paliers: None },
         Vie::Cambrioleur => Bornes { morts: (15, 60), a_terre: (75, 100), premier_jour: 60, affames: 10, paliers: None },
         // Une vie longue n'a que quarante-huit parties : trois malchanceux de plus ou de moins y font six pour cent.

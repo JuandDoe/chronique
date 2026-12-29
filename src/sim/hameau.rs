@@ -160,7 +160,7 @@ impl Monde {
             if habites >= villages / VILLAGES_PAR_HAMEAU { return; }
             if self.lieux[l].hameau.is_some() || self.par_lieu[l].len() < DEPEUPLE + 5 { continue; }
             let peine = self.lieux[l].malheur.filter(|&e| self.date - self.evts[e].date < 36);
-            if !self.alea.pct(if peine.is_some() || self.lieux[l].colere > 40 { 5 } else { 2 }) { continue; }
+            if !self.alea.pct(if peine.is_some() || self.lieux[l].colere > 40 { 5 } else { 2 } * self.au_temps(Air::Or, 2, 1)) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| {
                 let q = &self.personnes[p];
                 self.disponible(p) && (22..50).contains(&self.age(p)) && q.maison.is_none() && !matches!(q.metier, Metier::Chevalier | Metier::Pretre)

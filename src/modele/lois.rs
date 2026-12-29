@@ -86,7 +86,7 @@ impl Monde {
         let Monde {
             // Personne n'y est désigné : de l'or, des dates, des lieux, des maisons, des événements.
             cfg: _, alea: _, verbe: _, dits: _, nb_maisons: _, date: _, joues: _, idx_rumeurs: _, evts: _, pactes: _, guerres: _, trone: _, tournoi: _, fleaux: _, a_eprouver: _, meutes: _, meutes_vues: _,
-            penuries: _, evts_juges: _, evts_annonces: _, evts_precises: _, evts_retombes: _, echos: _, fleuve: _, peages: _, crues: _, galeries: _, sieges: _, foire: _, appels: _, manoirs: _, cours: _, nourris: _,
+            penuries: _, evts_juges: _, evts_annonces: _, evts_precises: _, evts_retombes: _, epoques: _, echos: _, fleuve: _, peages: _, crues: _, galeries: _, sieges: _, foire: _, appels: _, manoirs: _, cours: _, nourris: _,
             or_initial: _, or_frappe: _, meteo: _, evt_meteo: _, a_regler: _,
             // Les gens eux-mêmes, et les index : `lois_des_places` les relit.
             personnes: _, vivants: _, par_lieu, par_maison: _, familles: _,

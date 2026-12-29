@@ -14,7 +14,7 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// À augmenter quand une règle de la bulle change : les parties en cours ne se rejoueraient plus.
-pub const REGLES: u32 = 43;
+pub const REGLES: u32 = 44;
 const ENTETE: &str = "chronique partie";
 /// Combien de gens on suit dans le monde d'une partie.
 const AMES: usize = 1000;

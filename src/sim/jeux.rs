@@ -12,7 +12,7 @@ impl Monde {
         let mut v = std::mem::take(&mut self.mordus);
         v.retain(|m| self.vivant(m.qui) && !self.joue(m.qui));
         self.mordus = v;
-        for l in 0..self.lieux.len() { if self.lieux[l].hameau.is_none() && self.alea.sur10k(260) { self.soir_de_des(l); } }
+        for l in 0..self.lieux.len() { if self.lieux[l].hameau.is_none() && self.alea.sur10k(self.au_temps(Air::Or, 560, 220)) { self.soir_de_des(l); } }
         for m in self.mordus.clone() {
             if !self.disponible(m.qui) { continue; }
             if self.alea.sur10k(120 + m.perdu as i32 * 4) { self.lacher_les_des(m); } else if self.alea.pct(50) { self.se_ruiner(m); }

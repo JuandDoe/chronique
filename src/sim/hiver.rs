@@ -56,7 +56,7 @@ impl Monde {
         let dur = self.meteo < 88;
         for l in 0..self.lieux.len() {
             let montagne = self.lieux[l].terrain == Terrain::Montagne;
-            if !self.isole(l) && self.lieux[l].terrain != Terrain::Cote && self.alea.sur10k(match (montagne, dur) { (true, true) => 700, (true, false) => 220, (false, true) => 160, _ => 15 }) { self.fermer_les_cols(l); }
+            if !self.isole(l) && self.lieux[l].terrain != Terrain::Cote && self.alea.sur10k(match (montagne, dur) { (true, true) => 700, (true, false) => 220, (false, true) => 160, _ => 15 } * self.au_temps(Air::Froid, 3, 2) / 2) { self.fermer_les_cols(l); }
             if self.isole(l) && self.alea.pct(20) { self.forcer_la_neige(l); }
             if self.alea.sur10k(if self.isole(l) { 900 } else if dur { 130 } else { 45 } * if self.sans_rien_sur_le_dos(l).is_some() { 3 } else { 2 } / 2) { self.avoir_froid(l); }
         }

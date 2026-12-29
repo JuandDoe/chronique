@@ -130,7 +130,7 @@ impl Monde {
             None => peuple * 100 > plafond * 85 && (v.defriches.len() >= 2 || self.lieux[l].ouvrages.contains(&projets::HALLE)) && v.ronces.is_empty(),
         };
         // Un marché en tue un autre : il en faut un par journée de marche.
-        if !pret || self.lieux[l].voisins.iter().any(|&v| self.lieux[v].visage.bourg.is_some() || self.lieux[self.etape(l, v)].visage.bourg.is_some()) || !self.alea.pct(12) { return; }
+        if !pret || self.lieux[l].voisins.iter().any(|&v| self.lieux[v].visage.bourg.is_some() || self.lieux[self.etape(l, v)].visage.bourg.is_some()) || !self.alea.pct(self.au_temps(Air::Or, 26, 9)) { return; }
         let cause = match &self.lieux[l].hameau { Some(h) => Some(h.fondation), None => v.defriches.last().copied() };
         let maitre = self.lieux[l].maitre().filter(|&p| self.vivant(p));
         let t = self.dire(if self.lieux[l].hameau.is_some() { "bourg_hameau" } else { "bourg" }, Scene { l: Some(l), ..Default::default() });
