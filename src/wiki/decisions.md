@@ -10,6 +10,7 @@ Ce qui a été décidé, pourquoi, et ce qu'on a écarté. Le code dit ce qui es
 | Ni tutoriel ni guidage | on se sent étranger, on apprend en se trompant | flèches, quêtes, aide à l'écran |
 | Le joueur n'a rien que les habitants n'aient pas | le monde vit sans lui | des actions réservées au joueur |
 | Une époque pèse sur des chances, elle ne décide de rien | on doit la sentir passer sans que personne la commande | des événements écrits d'avance pour chaque siècle |
+| Un témoin n'est personne : `moi` est alors un mort d'autrefois, sans corps | tout ce qui cherche le joueur ne trouve rien, et se tait de lui-même | un habitant invisible, que chaque règle aurait dû éviter |
 | Une règle se confie à la machine avant de s'écrire | une consigne s'oublie quand la conversation est résumée ; un contrôle, non. Voir [les lois](crate::wiki::lois) | des consignes de plus en plus longues |
 | `examples/garde.rs` refuse qu'une borne s'élargisse sans explication | en deux jours, dix bornes des robots s'étaient élargies, aucune resserrée | des bornes interdites d'y toucher : un monde qui change en a besoin |
 | `./verifier`, sur la machine de celui qui code, garde la porte de `main` | le dépôt est privé : GitHub n'y bloque rien, et chaque contrôle s'y paie | rendre le dépôt public |

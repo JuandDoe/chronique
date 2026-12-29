@@ -10,6 +10,16 @@ pub type Ligne = (KeyCode, &'static str, String);
 pub fn possibles(b: &Bulle, choisi: Option<Pid>) -> Vec<(String, Vec<Ligne>)> {
     let l = |k, nom, mots: &str| (k, nom, mots.to_string());
     let mut v = vec![];
+    if b.temoin {
+        if let Some(q) = choisi.or(b.suivi()).filter(|&q| b.w.vivant(q)) {
+            let mut g = vec![];
+            if b.suivi() != Some(q) { g.push(l(KeyCode::KeyF, "F", "suivre des yeux")); }
+            if b.w.vie_libre(q) { g.push(l(KeyCode::KeyR, "R", "entrer dans sa vie")); }
+            if !g.is_empty() { v.push((b.nom_vu(q), g)); }
+        }
+        v.push(("Le monde".into(), vec![l(KeyCode::KeyN, "N", "ce qui se passe ailleurs, et y aller"), l(KeyCode::KeyM, "M", "la carte"), l(KeyCode::KeyT, "T", "laisser passer une année"), l(KeyCode::F9, "F9", "les parties")]));
+        return v;
+    }
     if !b.w.vivant(b.moi) { return v; }
     let (moi, corps) = (b.mene, b.corps_de(b.mene));
     let bat = corps.is_some_and(|c| c.en_combat());
@@ -74,6 +84,18 @@ pub fn apprendre(mut lettres: ResMut<Lettres>, mut frappes: MessageReader<Keyboa
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Qui regarde n'a que des gestes de témoin.
+    #[test]
+    fn un_temoin_ne_touche_a_rien() {
+        let mut b = Bulle::regarder(partie::Depart::monde(1, 50), 0).unwrap();
+        let q = b.corps.iter().map(|c| c.qui).find(|&q| b.w.vie_libre(q)).unwrap();
+        let touches = |b: &Bulle, c| possibles(b, c).iter().flat_map(|p| p.1.iter().map(|x| x.0)).collect::<Vec<_>>();
+        assert!(!touches(&b, None).contains(&KeyCode::KeyR));
+        assert!(touches(&b, Some(q)).contains(&KeyCode::KeyF) && touches(&b, Some(q)).contains(&KeyCode::KeyR));
+        b.ordonner(Ordre::Suivre(q));
+        assert!(!touches(&b, None).contains(&KeyCode::KeyF) && touches(&b, None).contains(&KeyCode::KeyR));
+    }
 
     /// Une ligne appuie sur une touche : deux lignes ne peuvent pas avoir la même.
     #[test]

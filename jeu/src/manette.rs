@@ -89,7 +89,8 @@ fn rangs(p: &Partie, coffre: &Coffre) -> Vec<Rang> {
         return if vies { chiffres(n).collect() } else { chiffres(n).chain([(KeyCode::KeyN, "N"), (KeyCode::KeyV, "V"), (KeyCode::F5, "F5"), (KeyCode::F6, "F6"), (KeyCode::F8, "F8"), (KeyCode::F10, "F10"), (KeyCode::F7, "F7")]).collect() };
     }
     if p.page.is_some() || ecrans::tient(p) { return vec![]; }
-    if !b.w.vivant(b.moi) { return [(KeyCode::KeyL, "L"), (KeyCode::KeyR, "R")].into_iter().chain(chiffres(b.autres_vies().len())).collect(); }
+    if b.temoin { return vec![]; }
+    if !b.w.vivant(b.moi) { return [(KeyCode::KeyL, "L"), (KeyCode::KeyN, "N"), (KeyCode::KeyR, "R")].into_iter().chain(chiffres(b.autres_vies().len())).collect(); }
     if b.exigence().is_some() { return vec![(KeyCode::KeyP, "P"), (KeyCode::KeyF, "F")]; }
     b.comptoir.as_ref().map_or(vec![], |c| chiffres(c.choix.len()).collect())
 }
@@ -197,8 +198,8 @@ pub fn lire(mut m: ResMut<Manette>, mut p: ResMut<Partie>, mut t: ResMut<ButtonI
 
     // Le stick droit : un viseur, qui s'efface quand on l'oublie.
     let centre = cam.0.translation.truncate();
-    let corps = p.b.corps_de(p.b.mene).map(|c| (c.x, c.y));
-    let moi = gens.iter().find(|s| s.qui == p.b.mene).map(|s| s.apres).or(corps.map(|c| ecran(c.0, c.1)));
+    let corps = p.b.corps_de(p.b.au_centre()).map(|c| (c.x, c.y));
+    let moi = gens.iter().find(|s| s.qui == p.b.au_centre()).map(|s| s.apres).or(corps.map(|c| ecran(c.0, c.1)));
     if droit.length() > REPOS {
         let demi = Vec2::new(fenetre.width(), fenetre.height()) * o.scale * 0.46;
         let v = m.viseur.map_or(moi.unwrap_or(centre) - centre, |v| v.0) + droit * droit.length() * 620.0 * o.scale * dt;
@@ -208,6 +209,15 @@ pub fn lire(mut m: ResMut<Manette>, mut p: ResMut<Partie>, mut t: ResMut<ButtonI
     } else if let Some(v) = &mut m.viseur { v.1 += dt; if v.1 > 5.0 { m.viseur = None; } }
     if vient(B::East) { if m.viseur.take().is_none() { m.touche(&mut t, KeyCode::KeyX); } m.touche(&mut t, KeyCode::Escape); m.lache = true; }
     m.montre = m.viseur.map(|v| centre + v.0);
+    // Un témoin ne marche pas : le stick gauche pousse la vue, A suit celui que montre le viseur.
+    if p.b.temoin {
+        (m.anneau, m.pousse) = (m.montre, m.pousse + if gauche.length() > REPOS && !m.lache { gauche } else { Vec2::ZERO });
+        if gauche.length() <= REPOS { m.lache = false; }
+        if vient(B::South) && !choix && m.montre.is_some() { m.agir = true; }
+        if vient(B::North) { ouvrir_les_gestes(&mut p, &survol); }
+        if vient(B::West) { m.touche(&mut t, KeyCode::KeyN); }
+        return;
+    }
     if !p.b.w.vivant(p.b.moi) { m.anneau = m.montre; return; }
 
     // Sans lui, ce qu'on a devant soi.

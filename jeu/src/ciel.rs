@@ -70,5 +70,5 @@ pub fn voiler(p: Res<Partie>, temps: Res<Time>, gens: Query<&Silhouette>, mut br
     // Il monte et se lève sans à-coup.
     let a = a + (voile - a) * (temps.delta_secs() * 1.5).min(1.0);
     brume.1.color = Color::srgba(0.80, 0.82, 0.84, a);
-    if let Some(s) = gens.iter().find(|s| s.qui == p.b.mene) { (brume.0.translation.x, brume.0.translation.y) = (s.apres.x, s.apres.y); }
+    if let Some(s) = gens.iter().find(|s| s.qui == p.b.au_centre()) { (brume.0.translation.x, brume.0.translation.y) = (s.apres.x, s.apres.y); }
 }

@@ -32,7 +32,7 @@ La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier com
 
 ## Jouer
 
-Tu arrives à pied dans un village, inconnu, avec cinq pièces. Personne ne t'attend, et rien ne t'explique quoi faire. Ou bien tu reprends la vie d'un habitant, avec ses dettes et ses ennemis (`--destin mage`, par exemple). Travailler, voler, soigner, commercer, servir un seigneur ou lui tenir tête, fonder un hameau, mourir et continuer avec ton héritier : les habitants font tout cela aussi, sans toi.
+Tu arrives à pied dans un village, inconnu, avec cinq pièces. Personne ne t'attend, et rien ne t'explique quoi faire. Ou bien tu reprends la vie d'un habitant, avec ses dettes et ses ennemis (`--destin mage`, par exemple). Ou bien tu ne joues personne, et tu regardes (`--regarder`). Travailler, voler, soigner, commercer, servir un seigneur ou lui tenir tête, fonder un hameau, mourir et continuer avec ton héritier : les habitants font tout cela aussi, sans toi.
 
 `F1` montre ce que tu peux faire. La partie se sauvegarde toute seule, et `F9` ouvre la liste.
 

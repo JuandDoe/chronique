@@ -221,7 +221,7 @@ fn peindre(b: &Bulle, f: &Formes, (l, h): (i32, i32), manette: bool) -> (Image, 
     for (x, _, _, (u, v)) in &villages { t.prendre(if x.hameau.is_some() { (u - 5, v - 8, 11, 11) } else { (u - 13, v - 13, 27, 19) }); }
     let moi = if b.hors.is_some_and(|h| h.perdu) { None } else { Some(a(match (b.hors, b.route) { (Some(h), _) => dedans(point(centre(h.ou))), (_, Some((x, y))) => ou(x).midpoint(ou(y)), _ => ou(b.lieu) })) };
     if let Some((x, y)) = moi { t.prendre((x - 5, y - 24, 11, 14)); }
-    let titre = moi.map_or("Tu ne sais plus où tu es".into(), |_| format!("Tu es ici : {}", b.endroit()));
+    let titre = moi.map_or("Tu ne sais plus où tu es".into(), |_| if b.temoin { format!("Tu regardes {}", b.endroit()) } else { format!("Tu es ici : {}", b.endroit()) });
     let mut mots = ruban(&mut t, titre, format!("La couleur dit à quelle maison était le village, la dernière fois.   {} : fermer", if manette { "B" } else { "M" }));
     villages.sort_by_key(|(x, _, r, _)| (!r.vu, x.hameau.is_some()));
     for (x, _, r, v) in &villages {

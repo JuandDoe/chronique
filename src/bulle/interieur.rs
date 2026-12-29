@@ -44,6 +44,8 @@ impl Bulle {
     /// Qui les nôtres peuvent-ils voir, maintenant ? Ceux des pièces où l'on entre se montrent, ceux des pièces qu'on quitte disparaissent.
     pub(super) fn reveler(&mut self) {
         let mut vues: Vec<usize> = self.les_miens().into_iter().filter_map(|p| self.corps_de(p)).filter(|c| c.dedans.is_none()).filter_map(|c| self.plan.dans((c.x.div_euclid(CASE), c.y.div_euclid(CASE)))).collect();
+        // Un témoin entre avec celui qu'il suit.
+        if self.temoin { vues.extend(self.suivi().and_then(|q| self.corps_de(q)).and_then(|c| c.dedans.or_else(|| self.plan.dans((c.x.div_euclid(CASE), c.y.div_euclid(CASE)))))); }
         vues.sort_unstable();
         vues.dedup();
         if vues == self.pieces { return; }

@@ -59,7 +59,7 @@ pub fn veiller(mut v: ResMut<Veille>, mut coffre: ResMut<Coffre>, rideau: Res<Ri
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Salle { Titre, Parties, Neuve, Reglages, Attente }
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Geste { Aller(Salle), Ouvrir(usize), Partir(usize), Graine(i64), Hasard, Annees(i32), Rendu, Auto, Plein, Quitter }
+pub enum Geste { Aller(Salle), Ouvrir(usize), Partir(usize), Regarder, Graine(i64), Hasard, Annees(i32), Rendu, Auto, Plein, Quitter }
 #[derive(Clone, PartialEq, Debug)]
 pub struct Ligne { pub mots: String, pub geste: Option<Geste>, pub petit: bool }
 impl Ligne {
@@ -121,6 +121,7 @@ impl Accueil {
                     Some(a) => {
                         v.push(fait(format!("Arriver en inconnu à {}", a.lieu), Geste::Partir(0)));
                         v.extend(a.vies.iter().enumerate().map(|(n, q)| fait(format!("Être {}", q.titre), Geste::Partir(n + 1))));
+                        v.push(fait("Regarder, sans être personne", Geste::Regarder));
                     }
                 }
             }
@@ -147,6 +148,7 @@ impl Accueil {
             (None, _) => ("Le monde se fait…".into(), None),
             (Some(a), Some(Geste::Partir(n))) if n > 0 => { let q = &a.vies[n - 1]; (q.mots.clone(), Some(q.mise.clone())) }
             (Some(a), Some(Geste::Partir(_))) => (format!("Personne ne t'y connaît, et tu n'as pas une pièce. {}.", a.mots), None),
+            (Some(a), Some(Geste::Regarder)) => (format!("Tu passes d'un village à l'autre, et tu suis qui tu veux. Tu pourras entrer dans une vie en cours de route. {}.", a.mots), None),
             (Some(a), Some(Geste::Graine(_))) => (format!("{}. Son numéro se tape aussi.", a.mots), None),
             (Some(a), _) => (format!("{}.", a.mots), None),
         })
@@ -255,6 +257,11 @@ fn agir(a: &mut Accueil, g: Geste, fenetre: &mut Window, fin: &mut MessageWriter
             let (graine, annees) = (Some(w.graine), Some(w.annees));
             let (lieu, qui) = if n == 0 { (Some(w.lieu.clone()), None) } else { (None, w.vies.get(n - 1).map(|v| v.nom.clone())) };
             a.ouvrir(Options { nouvelle: true, graine, annees, lieu, qui, ..a.demande() });
+        }
+        Geste::Regarder => {
+            let Some(w) = a.vu() else { return };
+            let (graine, annees, lieu) = (Some(w.graine), Some(w.annees), Some(w.lieu.clone()));
+            a.ouvrir(Options { nouvelle: true, temoin: true, graine, annees, lieu, ..a.demande() });
         }
         Geste::Graine(d) => a.graine = (a.graine as i64 + d).max(0) as u64,
         Geste::Hasard => { a.graine = au_hasard(); }

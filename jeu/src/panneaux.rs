@@ -15,9 +15,22 @@ Espace : pause.   1 2 3 : vitesse.   Molette : zoom.   C : revenir sur toi.   F1
 
 Une maison vide s'achète : va frapper à sa porte.";
 
+const TEMOIN: &str = "REGARDER
+
+Personne ne te voit, et tu ne touches à rien.
+
+Clic gauche : regarder quelqu'un.   Clic droit : le suivre des yeux, où qu'il aille.
+N : ce qui se passe ailleurs, et y aller.   M : la carte.
+R : entrer dans la vie de celui que tu regardes, si elle est à prendre.
+T : laisser passer une année.
+
+Espace : pause.   1 2 3 : vitesse.   Molette : zoom.   ZQSD : déplacer la vue.   C : revenir sur celui que tu suis.   F9 : les parties.";
+
 /// Ton corps, toujours sous les yeux : du vert au rouge ; vides quand le membre ne sert plus.
-pub fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundColor)>) {
-    let corps = p.b.corps_de(p.b.mene);
+pub fn jauger(p: Res<Partie>, mut jauges: Query<(&Jauge, &mut Node, &mut BackgroundColor)>, mut panneaux: Query<(&Panneau, &mut Visibility)>) {
+    let corps = p.b.corps_de(p.b.au_centre());
+    // Un témoin qui ne suit personne n'a pas de corps à montrer.
+    for (_, mut v) in panneaux.iter_mut().filter(|x| *x.0 == Panneau::Corps) { v.set_if_neq(if p.b.temoin && corps.is_none() { Visibility::Hidden } else { Visibility::Inherited }); }
     let s = corps.map(|c| &c.sante);
     for (j, mut n, mut f) in &mut jauges {
         let part = s.map_or(0.0, |s| match MEMBRES.get(j.0) { Some(&m) => s.vie(m) as f32 / m.plein() as f32, None if j.0 > MEMBRES.len() => corps.map_or(0.0, |c| c.souffle() as f32 / 1000.0), None => s.sang as f32 / 1000.0 }).clamp(0.0, 1.0);
@@ -49,7 +62,7 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, temps:
             Ecrit::Menu => match (&coffre.menu, p.page) {
                 (Some(m), _) => manette.marquer(manette.traduire(m.clone())),
                 (_, Some(Page::Aide)) if manette.active => manette::TOUCHES.into(),
-                (_, Some(Page::Aide)) => TOUCHES.into(),
+                (_, Some(Page::Aide)) => if b.temoin { TEMOIN } else { TOUCHES }.into(),
                 (_, Some(Page::Ailleurs)) => manette.traduire(format!("{}\nTab : revenir au récit.   L : fermer", p.ailleurs.as_ref().map_or("", |a| a.1.recit.as_str()))),
                 (_, Some(Page::Carnet)) => manette.traduire(format!("{}\nI : fermer", b.carnet())),
                 // Relu quand on tourne la page, pas à chaque image.
@@ -62,8 +75,13 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, temps:
                 _ => String::new(),
             },
             Ecrit::Fiche if relire => {
-                let q = p.choisi.unwrap_or(b.mene);
-                let mut v = b.fiche(q);
+                let q = p.choisi.unwrap_or(b.au_centre());
+                // Un témoin qui ne suit personne n'a personne à lire.
+                let mut v = if b.temoin && q == b.moi { vec![] } else { b.fiche(q) };
+                if b.temoin && q != b.moi && b.w.vivant(q) {
+                    if b.suivi() != Some(q) { v.push("\nClic droit : suivre des yeux".into()); } else if b.corps_de(q).is_none() { v.push("\nHors de vue pour l'instant".into()); }
+                    if b.w.vie_libre(q) { v.push("R : entrer dans sa vie".into()); }
+                }
                 if q != b.mene && b.w.vivant(b.moi) && manette.active {
                     v.push(if !b.w.vivant(q) { "\nA : fouiller   Y : le reste" } else if b.a_terre(q) { "\nX : achever   Y : le reste" } else if b.w.adulte(q) { "\nX : attaquer   Y : le reste" } else { "\nY : le reste" }.into());
                 } else if q != b.mene && b.w.vivant(b.moi) {
@@ -81,10 +99,10 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, temps:
             Ecrit::Journal => {
                 let mut v: Vec<&str> = b.journal.iter().rev().take(6).map(|x| x.1.as_str()).collect();
                 v.reverse();
-                format!("{}\n\n{}", v.join("\n"), if manette.active { "A : parler, entrer.   Y : ce que tu peux faire" } else { "Clic droit : aller, parler, entrer.   F1 : ce que tu peux faire" })
+                format!("{}\n\n{}", v.join("\n"), if manette.active { "A : parler, entrer.   Y : ce que tu peux faire" } else if b.temoin { "N : ce qui se passe ailleurs.   F1 : ce que tu peux faire" } else { "Clic droit : aller, parler, entrer.   F1 : ce que tu peux faire" })
             }
-            Ecrit::Parole if !b.w.vivant(b.moi) => manette.marquer(format!(
-                "{} est mort{}. Le monde continue.\nL : le récit de cette vie.   R : {}.{}",
+            Ecrit::Parole if !b.temoin && !b.w.vivant(b.moi) => manette.marquer(format!(
+                "{} est mort{}. Le monde continue.\nL : le récit de cette vie.   N : regarder sans personnage.   R : {}.{}",
                 b.w.nom(b.moi),
                 b.w.e(b.moi),
                 match b.bande.iter().copied().find(|&q| b.w.vivant(q) && b.corps_de(q).is_some()) {
@@ -98,7 +116,7 @@ pub fn ecrire(p: Res<Partie>, coffre: Res<Coffre>, manette: Res<Manette>, temps:
             )),
             // Ce qui se choisit a son écran.
             Ecrit::Parole if b.exigence().is_some() => String::new(),
-            Ecrit::Parole if b.a_terre(b.moi) => if manette.active { "Sans connaissance… (stick gauche enfoncé : laisser passer le temps)" } else { "Sans connaissance… (3 : laisser passer le temps)" }.into(),
+            Ecrit::Parole if !b.temoin && b.a_terre(b.moi) => if manette.active { "Sans connaissance… (stick gauche enfoncé : laisser passer le temps)" } else { "Sans connaissance… (3 : laisser passer le temps)" }.into(),
             Ecrit::Parole if b.comptoir.is_some() => String::new(),
             Ecrit::Parole => b.parole.as_ref().filter(|x| b.tic - x.2 < 7 * TICS_PAR_SECONDE * VITESSES[p.vitesse] as u64).map_or(String::new(), |x| format!("{}\n{}", b.w.nom(x.0), x.1)),
         };

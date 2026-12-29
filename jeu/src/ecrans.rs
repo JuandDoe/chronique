@@ -38,7 +38,7 @@ pub struct Cadre;
 pub struct Place(usize, usize);
 
 /// Un écran où l'on se déplace dans les deux sens : la croix et les flèches sont à lui.
-pub fn tient(p: &Partie) -> bool { matches!(p.page, Some(Page::Sac(_) | Page::Bande | Page::Gestes)) || p.page.is_none() && p.b.exigence().is_none() && p.b.comptoir.as_ref().is_some_and(|c| c.marche) }
+pub fn tient(p: &Partie) -> bool { matches!(p.page, Some(Page::Sac(_) | Page::Bande | Page::Gestes | Page::Monde | Page::Villages)) || p.page.is_none() && p.b.exigence().is_none() && p.b.comptoir.as_ref().is_some_and(|c| c.marche) }
 
 fn dit(mots: impl Into<String>, large: f32) -> Case { Case { mots: mots.into(), geste: None, large, vif: false } }
 fn fait(mots: impl Into<String>, large: f32, geste: Geste) -> Case { Case { mots: mots.into(), geste: Some(geste), large, vif: false } }
@@ -84,6 +84,21 @@ fn la_bande(b: &Bulle) -> Vue {
     Vue { titre: "Les tiens".into(), mots, lignes, pied: "F2 : le sac.   F3 : fermer".into(), milieu: true }
 }
 
+/// Ce qui vient d'arriver ailleurs, et chez qui : une ligne y mène.
+fn le_monde(b: &Bulle) -> Vue {
+    let pl = chronique::export::Plume::new(&b.w);
+    let mut lignes: Vec<Vec<Case>> = b.qui_regarder().into_iter().map(|(q, e)| vec![dit(format!("{} ({})", pl.titre(e), b.w.lieux[b.w.evts[e].lieu].nom), 560.0), fait(format!("suivre {}", b.w.personnes[q].prenom), 220.0, Geste::Faire(Ordre::Suivre(q)))]).collect();
+    let mots = if lignes.is_empty() { "Rien de grave ces derniers mois." } else { "" }.into();
+    lignes.push(vec![fait("choisir un village", 270.0, Geste::Voir(Page::Villages)), fait("arriver ici, en inconnu", 270.0, Geste::Certain(Ordre::Renaitre))]);
+    Vue { titre: "Ailleurs, ces derniers mois".into(), mots, lignes, pied: "Échap : fermer".into(), milieu: true }
+}
+fn les_villages(b: &Bulle) -> Vue {
+    let mut v: Vec<usize> = (0..b.w.lieux.len()).filter(|&l| !b.w.par_lieu[l].is_empty()).collect();
+    v.sort_by_key(|&l| &b.w.lieux[l].nom);
+    let lignes = v.chunks(4).map(|x| x.iter().map(|&l| Case { vif: l == b.lieu, ..fait(format!("{}, {}", b.w.lieux[l].nom, b.w.par_lieu[l].len()), 220.0, Geste::Faire(Ordre::Voir(l))) }).collect()).collect();
+    Vue { titre: "Les villages, et combien y vivent".into(), mots: String::new(), lignes, pied: "Échap : fermer".into(), milieu: true }
+}
+
 /// Tout ce qu'on peut faire en ce moment. À la manette, les touches ne disent rien à personne.
 fn les_gestes(p: &Partie, manette: &Manette, lettres: &gestes::Lettres) -> Vue {
     let mut lignes = vec![];
@@ -120,6 +135,8 @@ fn composer(p: &Partie, coffre: &Coffre, manette: &Manette, lettres: &gestes::Le
     match p.page {
         Some(Page::Sac(q)) => return Some(le_sac(b, q)),
         Some(Page::Bande) => return Some(la_bande(b)),
+        Some(Page::Monde) => return Some(le_monde(b)),
+        Some(Page::Villages) => return Some(les_villages(b)),
         Some(Page::Gestes) => return Some(les_gestes(p, manette, lettres)),
         Some(_) => return None,
         None => {}
@@ -168,7 +185,12 @@ pub fn tenir(mut c: Commands, mut e: ResMut<Ecran>, mut p: ResMut<Partie>, coffr
         let geste = prises(v).get(e.ici.0).and_then(|l| l.get(e.ici.1)).copied().filter(|_| voulu);
         match geste {
             Some(Geste::Certain(o)) if e.sur != Some(o) => e.sur = Some(o),
-            Some(Geste::Faire(o) | Geste::Certain(o)) => { e.sur = None; p.b.ordonner(o); }
+            Some(Geste::Faire(o) | Geste::Certain(o)) => {
+                e.sur = None;
+                p.b.ordonner(o);
+                // Le voyage est fait : on regarde.
+                if matches!(p.page, Some(Page::Monde | Page::Villages)) { (p.page, p.choisi, p.suivre) = (None, None, true); }
+            }
             Some(Geste::Voir(page)) => p.page = Some(page),
             Some(Geste::Touche(k)) => (p.page, p.geste) = (None, Some(k)),
             None => {}

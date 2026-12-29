@@ -67,6 +67,7 @@ mod rescapes;
 mod seigneurie;
 mod serments;
 pub mod taches;
+mod temoin;
 pub mod tir;
 mod regards;
 pub mod visites;
@@ -182,6 +183,8 @@ pub enum Ordre {
     Renaitre,
     /// Une fois mort, reprendre la vie de quelqu'un d'autre.
     Incarner(Pid),
+    /// Sans personnage : regarder vivre ce lieu, ou suivre quelqu'un des yeux où qu'il aille.
+    Voir(Lid), Suivre(Pid),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -346,6 +349,9 @@ pub struct Bulle {
     laisses: BTreeMap<Lid, (Date, usize)>,
     /// Ce qu'on nous a appris des autres villages.
     sues: std::collections::BTreeSet<Eid>,
+    /// On regarde sans y être (`bulle/temoin.rs`).
+    pub temoin: bool,
+    suivi: Option<Pid>,
     pub camp: Option<Camp>,
     /// Les ruines qu'on a vues, par leur événement, et la scène où l'une d'elles nous a déjà répondu.
     pub ruines_vues: std::collections::BTreeSet<Eid>,
@@ -536,7 +542,7 @@ impl Bulle {
             journee: Default::default(),
             entendus: Default::default(),
             laisses: Default::default(),
-            sues: Default::default(),
+            sues: Default::default(), temoin: false, suivi: None,
             foyer: None,
             maisonnee: Maisonnee::default(),
             passage: None,
@@ -633,18 +639,13 @@ impl Bulle {
     /// La seule porte d'entrée du joueur : l'ordre est noté avec son tic, puis suivi.
     pub fn ordonner(&mut self, o: Ordre) {
         self.ordres.push((self.tic, o));
+        if self.temoin || matches!(o, Ordre::Voir(_) | Ordre::Suivre(_)) && !self.w.vivant(self.moi) { return self.assister(o); }
         if let Ordre::Incarner(q) = o { if self.changer_de_vie(q) { self.parole = None; } return; }
         if o == Ordre::Renaitre && !self.w.vivant(self.moi) {
             self.parole = None;
             // Un nom ne se laisse pas au premier venu, même s'il tenait bien son épée.
             if self.w.personnes[self.moi].maison.is_some() && self.heriter() || self.succeder() || self.heriter() { return; }
-            self.moi = self.w.incarner(self.lieu);
-            self.mene = self.moi;
-            // Mort en chemin, on recommence au dernier village.
-            if self.route.is_some() { self.oublier_la_scene(); self.peupler(); }
-            self.entrer(self.moi, true);
-            self.arriver_en_ville(true);
-            return;
+            return self.renaitre_ici();
         }
         if self.captif.is_some_and(|k| !k.en_fuite) { if let Ordre::Choisir(n) = o { self.choisir(n); } return; }
         if let Ordre::Mener(q) = o { if q == self.moi || self.bande.contains(&q) { self.mene = q; self.tiennent.retain(|&p| p != q); } return; }
@@ -684,6 +685,16 @@ impl Bulle {
             Ordre::Fouiller(q) if q != qui => { self.entreprendre(i, Tache::Fouiller(q)); },
             _ => {}
         }
+    }
+
+    /// Un inconnu de plus arrive par la route.
+    fn renaitre_ici(&mut self) {
+        self.moi = self.w.incarner(self.lieu);
+        self.mene = self.moi;
+        // Mort en chemin, on recommence au dernier village.
+        if self.route.is_some() { self.oublier_la_scene(); self.peupler(); }
+        self.entrer(self.moi, true);
+        self.arriver_en_ville(true);
     }
 
     /// Un vingtième de seconde.
@@ -778,6 +789,7 @@ impl Bulle {
         for p in self.w.par_lieu[self.lieu].clone() { if self.indice(p).is_none() && self.habite_ici(p) { self.entrer(p, self.w.age(p) > 0); } }
         self.relire_les_humeurs();
         self.convoquer(avant);
+        self.tourner_la_tete(avant);
     }
 
     /// Parti vivre ailleurs : il prend la route de ce côté-là.

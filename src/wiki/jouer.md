@@ -76,6 +76,18 @@ cargo run -- --graine 10 --qui "Oriane Gaudry"
 
 Les destins sont `forcat`, `ruine`, `veuf`, `mage`, `deserteur`, `orphelin` et `traque`. Un monde ne les offre pas tous : s'il en manque un, le jeu dit lesquels il a. `F9` puis `V` montre ceux du monde où tu joues, et quand tu meurs, un chiffre reprend l'une de ces vies là où en est le monde.
 
+## Regarder sans être personne
+
+Le monde n'a pas besoin de toi, et tu peux te contenter de le regarder : la dernière ligne d'une nouvelle partie, `--regarder`, ou `N` quand tu viens de mourir.
+
+```sh
+cargo run --release -- --graine 10 --regarder
+```
+
+Personne ne te voit et tu ne touches à rien. Un clic droit suit quelqu'un des yeux : tu entres chez lui, tu entends ce qu'on lui dit, et tu changes de village quand il en change. `N` montre ce qui vient d'arriver de grave ailleurs, et y mène ; de là, on choisit aussi un village. `T` laisse passer une année, et le journal en dit le plus important.
+
+`R` entre dans la vie de celui que tu regardes. Ne se prennent pas les enfants, les malades, ceux qui sont en route ou qu'un autre tient. C'est alors une partie comme les autres, jusqu'à sa mort.
+
 ## Survivre
 
 Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Qui travaille mange à la marmite de midi et dort dans la paille sans payer. Les champs paient selon la saison, la forge toute l'année, et des mains habiles valent deux pièces, puis trois. En quelques jours, de quoi s'acheter un couteau ; en trois semaines, une épée. Il y a plus court : porter un paquet au village d'à côté, chasser les brigands d'une route contre une prime, ou ouvrir le paquet et vendre ce qu'il y a dedans. Qui apporte quelque chose au village, un ballot, un paquet, une route libre, y mange et y dort ce jour-là sans payer, lui et les siens.

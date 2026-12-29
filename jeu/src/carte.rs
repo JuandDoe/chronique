@@ -154,5 +154,5 @@ fn soi(c: &mut ChildSpawnerCommands, k: &Parchemin, manette: bool) {
     let moi = match (k.b.hors, k.b.route) { (Some(h), _) => k.place(centre(h.ou)), (_, Some((a, z))) => (k.ou(a) + k.ou(z)) / 2.0, _ => k.ou(k.b.lieu) };
     if !perdu { c.spawn((Node { border: UiRect::all(px(4)), ..k.rond(moi, 20.0) }, BorderColor::all(Color::srgb(0.72, 0.20, 0.12)))); }
     c.spawn((Node { position_type: PositionType::Absolute, left: px(20), top: px(14), ..default() },
-        children![(Text::new(format!("{} La couleur dit à quelle maison était le village, la dernière fois.   {} : fermer", if perdu { "Tu ne sais plus où tu es.".into() } else { format!("Tu es ici : {}.", k.b.endroit()) }, if manette { "B" } else { "M" })), k.lettre(15.0), k.encre(1.0))]));
+        children![(Text::new(format!("{} La couleur dit à quelle maison était le village, la dernière fois.   {} : fermer", if k.b.temoin { format!("Tu regardes {}.", k.b.endroit()) } else if perdu { "Tu ne sais plus où tu es.".into() } else { format!("Tu es ici : {}.", k.b.endroit()) }, if manette { "B" } else { "M" })), k.lettre(15.0), k.encre(1.0))]));
 }
