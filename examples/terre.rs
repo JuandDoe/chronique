@@ -1,15 +1,40 @@
-use chronique::grand::{carte::{Carte, Sous}, climat::Biome, image::png, Taille};
+use chronique::grand::{evts::Genre, image::png, Taille, Terre};
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let g: u64 = a[1].parse().unwrap();
     let t = Taille::TOUTES.into_iter().find(|t| t.nom() == a[2]).unwrap();
+    let ans: i32 = a[3].parse().unwrap();
+    let limite: f32 = a.get(4).map_or(60.0, |x| x.parse().unwrap());
     let d = std::time::Instant::now();
-    let c = Carte::dresser(g, t);
-    eprintln!("graine {g} : dressée en {:.1?} ; {} fleuves, {} lacs, {} volcans, {} îles ; nourrit {} personnes", d.elapsed(), c.eaux.fleuves.len(), c.eaux.lacs, c.relief.volcans.len(), c.ile.iter().max().unwrap(), c.nourrit());
-    let n = c.cases.iter().filter(|c| c.terre()).count();
-    let parts: Vec<String> = Biome::TOUS[1..].iter().map(|&b| format!("{b:?} {}", c.cases.iter().filter(|c| c.terre() && c.biome == b).count() * 100 / n)).collect();
-    eprintln!("  {} ; mines d'or {}", parts.join(", "), c.cases.iter().filter(|c| c.mine == Sous::Or).count());
-    let v = png(c.relief.l, c.relief.h, &c.peindre());
-    std::fs::write(&a[3], &v).unwrap();
-    eprintln!("  {} Ko, en tout {:.1?}", v.len() / 1000, d.elapsed());
+    let chemin = std::path::PathBuf::from(format!("vies-{g}.bin"));
+    let mut w = Terre::creer(g, t, Some(&chemin)).unwrap();
+    eprintln!("dressée en {:.1?} ; {} nourrit {}", d.elapsed(), w.lieux[0].nom, w.carte.nourrit());
+    let d = std::time::Instant::now();
+    for k in 0..ans {
+        w.passer_un_an();
+        if k % (ans / 20).max(1) == 0 || k + 1 == ans {
+            let vivants = w.lieux.iter().filter(|l| l.vivant()).count();
+            let gros = w.lieux.iter().max_by_key(|l| l.ames.len()).unwrap();
+            let assiette = w.lieux.iter().filter(|l| l.vivant()).map(|l| l.assiette as i64 * l.ames.len() as i64).sum::<i64>() / w.population().max(1) as i64;
+            eprintln!("an {:>4} : {:>8} gens, {:>5} lieux ({} morts), assiette {assiette}, {} nés en tout, {} peuples, plus gros {} {} ; {:.1?}, registre {} Mo", w.an(), w.population(), vivants, w.lieux.len() - vivants, w.registre.suivant() - 1, w.peuples.len(), gros.nom, gros.ames.len(), d.elapsed(), w.registre.poids() / 1_000_000);
+        }
+        if d.elapsed().as_secs_f32() > limite { eprintln!("coupé en l'an {}", w.an()); break; }
+    }
+    let f = w.lois();
+    eprintln!("lois : {}", if f.is_empty() { "tout tient".into() } else { f.join("\n  ") });
+    for p in &w.peuples { eprintln!("  {} (style {}), né en {}, {} lieux", p.nom, p.style, chronique::grand::annee(p.ne), w.lieux.iter().filter(|l| l.vivant() && w.peuples[l.peuple as usize].nom == p.nom).count()); }
+    let nes = w.registre.suivant() as u64;
+    let o = w.registre.fermer().unwrap();
+    eprintln!("registre : {} vies, {} Mo, {:.1} octets par vie ; {} fondations", nes, o / 1_000_000, o as f64 / nes as f64, w.evts.iter().filter(|e| e.genre == Genre::Fondation).count());
+    // La carte des gens.
+    let (l, h) = (w.carte.relief.l, w.carte.relief.h);
+    let mut p = w.carte.peindre();
+    const C: [[u8; 3]; 12] = [[214, 74, 58], [66, 112, 200], [236, 184, 58], [112, 60, 150], [40, 150, 120], [230, 120, 40], [200, 90, 150], [90, 90, 90], [150, 200, 70], [120, 70, 40], [70, 180, 220], [240, 220, 200]];
+    for x in w.lieux.iter().filter(|x| x.vivant()) {
+        let c = C[x.peuple as usize % 12];
+        let (cx, cy) = ((x.case as usize % w.carte.l * 4 + 2) as i32, (x.case as usize / w.carte.l * 4 + 2) as i32);
+        let r = if x.ames.len() > 2000 { 3 } else { 1 };
+        for b in -r..=r { for a in -r..=r { let (u, v) = (cx + a, cy + b); if u >= 0 && v >= 0 && (u as usize) < l && (v as usize) < h { let i = (v as usize * l + u as usize) * 3; p[i..i + 3].copy_from_slice(&c); } } }
+    }
+    std::fs::write(format!("gens-{g}.png"), png(l, h, &p)).unwrap();
 }

@@ -66,8 +66,9 @@ pub fn regler_fils(n: usize) { FILS.store(n, Ordering::Relaxed); }
 pub fn fils() -> usize { match FILS.load(Ordering::Relaxed) { 0 => std::thread::available_parallelism().map_or(1, |n| n.get()), n => n } }
 
 /// Partage `v` entre les unités de calcul. Les réponses reviennent dans l'ordre de `v`, quelle que soit celle qui a fini la première.
-pub fn ensemble<T: Send, R: Send>(v: &mut [T], f: impl Fn(usize, &mut T) -> R + Sync) -> Vec<R> {
-    let n = fils().min(v.len());
+/// `poids` dit la peine que cela représente, en âmes à regarder : réveiller tout le monde pour un village coûterait plus que de le faire soi-même.
+pub fn ensemble<T: Send, R: Send>(poids: usize, v: &mut [T], f: impl Fn(usize, &mut T) -> R + Sync) -> Vec<R> {
+    let n = fils().min(v.len()).min(poids / 6000 + 1);
     if n < 2 { return v.iter_mut().enumerate().map(|(i, t)| f(i, t)).collect(); }
     // De petits lots : une ville pèse cent villages, et personne ne doit l'attendre.
     let lot = (v.len() / (n * 8)).max(1);
@@ -90,7 +91,7 @@ pub fn ensemble<T: Send, R: Send>(v: &mut [T], f: impl Fn(usize, &mut T) -> R + 
 pub fn grille<T: Send + Clone + Default>(l: usize, h: usize, f: impl Fn(usize, usize) -> T + Sync) -> Vec<T> {
     let mut v = vec![T::default(); l * h];
     let mut lignes: Vec<&mut [T]> = v.chunks_mut(l).collect();
-    ensemble(&mut lignes, |y, li| for (x, c) in li.iter_mut().enumerate() { *c = f(x, y); });
+    ensemble(l * h, &mut lignes, |y, li| for (x, c) in li.iter_mut().enumerate() { *c = f(x, y); });
     v
 }
 
@@ -127,7 +128,7 @@ mod essais {
     #[test]
     fn les_reponses_reviennent_dans_l_ordre() {
         let mut v: Vec<u64> = (0..10_007).collect();
-        assert_eq!(ensemble(&mut v, |i, x| { *x += 1; i as u64 * 2 + *x }), (0..10_007).map(|i| i * 3 + 1).collect::<Vec<u64>>());
+        assert_eq!(ensemble(1 << 30, &mut v, |i, x| { *x += 1; i as u64 * 2 + *x }), (0..10_007).map(|i| i * 3 + 1).collect::<Vec<u64>>());
         assert_eq!(v[41], 42);
     }
 

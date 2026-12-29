@@ -148,7 +148,7 @@ impl Relief {
         let (l, h) = t.points();
         let cle = Cle::new(graine, "terre", 0);
         let mut essais: Vec<u64> = (0..24).map(|k| cle.pour(k).brut()).collect();
-        let notes = ensemble(&mut essais, |_, g| beaute(*g, t));
+        let notes = ensemble(1 << 30, &mut essais, |_, g| beaute(*g, t));
         let k = (0..essais.len()).max_by(|&a, &b| notes[a].0.total_cmp(&notes[b].0).then(b.cmp(&a))).unwrap();
         let (g, niveau) = (essais[k], notes[k].1);
         let plaques = plaques(g, t, l as f32, h as f32);
