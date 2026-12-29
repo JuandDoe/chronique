@@ -61,6 +61,34 @@ impl Zone {
     pub fn contient(self, (x, y): Case) -> bool { (self.x..self.x + self.l).contains(&x) && (self.y..self.y + self.h).contains(&y) }
 }
 
+/// Comment les maisons se rangent autour du puits.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Allure { Ramasse, EnRue, EnCercle, Eparpille }
+
+impl Allure {
+    /// Le terrain penche d'un côté, le hasard du lieu choisit. Il ne tire rien : l'histoire n'en sait rien.
+    pub fn de(w: &Monde, l: Lid) -> Allure {
+        use Allure::*;
+        let gouts = match w.lieux[l].terrain {
+            Terrain::Montagne => [Ramasse, Ramasse, EnRue, EnCercle],
+            Terrain::Foret => [EnCercle, EnCercle, Eparpille, Ramasse],
+            Terrain::Plaine => [EnRue, EnRue, Eparpille, EnCercle],
+            Terrain::Cote => [EnRue, Ramasse, Ramasse, Eparpille],
+            Terrain::Vallee => [Eparpille, Eparpille, EnRue, EnCercle],
+        };
+        gouts[(Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ (l as u64 + 0xA11)).i32(0, 3)) as usize]
+    }
+    /// Ce qu'on en voit du bout du chemin.
+    pub fn mots(self, l: Lid) -> String {
+        format!("{{al:{l}}}, {}", match self {
+            Allure::Ramasse => "les maisons se serrent autour du puits : d'une fenêtre à l'autre, on se passerait le pain.",
+            Allure::EnRue => "il n'y a qu'une rue, et tout le monde habite dessus.",
+            Allure::EnCercle => "les maisons font un rond, et la place au milieu paraît trop grande.",
+            Allure::Eparpille => "chacun a bâti loin des autres. On se voit, on ne s'entend pas.",
+        })
+    }
+}
+
 /// Les pieux autour d'un manoir assiégé : ce qu'ils enferment, le milieu de l'ouverture, et le côté du dehors.
 #[derive(Clone, Debug)]
 pub struct Enceinte { pub cour: Vec<Case>, pub pieux: Vec<Case>, pub porte: Case, pub vers: (i32, i32) }
@@ -106,8 +134,8 @@ impl Plan {
         if w.lieux[l].hameau.is_some() { return Plan::hameau(w, l, false); }
         // Un hasard à part : dessiner un village ne change pas l'histoire.
         let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9).wrapping_add(l as u64 + 1));
-        let (cx, cy) = CENTRE;
-        let place = Zone { x: cx - PLACE, y: cy - PLACE, l: 2 * PLACE + 1, h: 2 * PLACE + 1 };
+        let allure = Allure::de(w, l);
+        let place = point(CENTRE).large(if allure == Allure::EnCercle { PLACE + 2 } else { PLACE });
         let mut p = Plan::nu(place);
         p.mener_aux_voisins(w, l);
         for c in place.cases() { p.poser(c, Sol::Place); }
@@ -120,14 +148,22 @@ impl Plan {
         let mut voulus = vec![(Usage::Chapelle, 8, 12), (Usage::Taverne, 11, 8), (Usage::Forge, 8, 6), (Usage::Atelier, 8, 7)];
         if w.lieux[l].mine { voulus.insert(0, (Usage::Mine, 13, 17)); }
         if siege { voulus.insert(0, (Usage::Manoir, 18, 12)); }
-        for _ in 0..14 { voulus.push((Usage::Logis, a.i32(6, 8), a.i32(5, 7))); }
+        // Ce que la terre peut nourrir : des toits et des champs.
+        let ((peu, beaucoup), champs) = match w.lieux[l].terrain { Terrain::Montagne => ((9, 12), 2), Terrain::Foret => ((10, 14), 3), Terrain::Cote => ((12, 16), 3), Terrain::Plaine => ((14, 20), 5), Terrain::Vallee => ((15, 21), 5) };
+        // Une rue n'a que deux côtés.
+        for _ in 0..a.i32(peu, beaucoup).min(if allure == Allure::EnRue { 15 } else { 99 }) { voulus.push((Usage::Logis, a.i32(6, 8), a.i32(5, 7))); }
+        // Des maisons semées partout ne laisseraient plus de place aux champs.
+        let semees = allure == Allure::Eparpille;
+        if semees { for _ in 0..champs { p.labourer(&mut a); } }
         for (usage, l, h) in voulus {
             let (l, h) = if usage != Usage::Manoir && a.pct(40) { (h, l) } else { (l, h) };
-            if let Some(zone) = p.chercher(&mut a, l, h, 12, 2) { p.batir(usage, zone); }
+            // La mine et le manoir vont où ils peuvent. Où l'on vit loin des autres, on ne va pas loin pour boire.
+            let range = !matches!(usage, Usage::Mine | Usage::Manoir) && (usage == Usage::Logis || !semees);
+            if let Some(zone) = if range { p.ranger(&mut a, allure, l, h) } else { p.chercher(&mut a, l, h, 12, 2) } { p.batir(usage, zone); }
         }
         // Chaque porte use son chemin jusqu'à la place.
         for i in 0..p.batiments.len() { p.tracer(p.batiments[i].porte); }
-        for _ in 0..4 { p.labourer(&mut a); }
+        if !semees { for _ in 0..champs { p.labourer(&mut a); } }
         if let Some(c) = berge { p.amarrer(c); }
         // Le seigneur d'un village s'y fait bâtir un toit, sans déplacer ceux des autres.
         if (apres || w.lieux[l].fief().is_some()) && !siege {
@@ -140,7 +176,7 @@ impl Plan {
         p.eclaircir(w.bois(l));
         if let Some(m) = w.lieux[l].visage.murs { p.emmurer(m.pans); }
         if w.siege_devant(l).is_some() { p.palissader(); }
-        if w.foire_ici(l) { p.batir(Usage::Foire, Zone { x: cx + 3, y: cy - PLACE + 1, l: 5, h: 4 }); }
+        if w.foire_ici(l) { p.batir(Usage::Foire, Zone { x: place.x + 11, y: place.y + 1, l: 5, h: 4 }); }
         if w.crue_ici(l).is_some() { p.inonder(); }
         p
     }
@@ -158,16 +194,16 @@ impl Plan {
     }
 
     /// Les champs gagnés et les toits du bourg, dans l'ordre où ils sont venus : rien de ce qui était là ne bouge.
-    fn agrandir(&mut self, w: &Monde, l: Lid) {
-        let v = &w.lieux[l].visage;
+    fn agrandir(&mut self, w: &Monde, lieu: Lid) {
+        let v = &w.lieux[lieu].visage;
         let mut faits: Vec<(usize, u64)> = v.defriches.iter().enumerate().map(|(k, &e)| (e, k as u64 + 1)).chain(v.bourg.map(|e| (e, 0))).collect();
         faits.sort_unstable();
         for (_, k) in faits {
-            let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ ((l as u64 + 1) << 24) ^ (k + 0x5EA));
+            let mut a = Alea::new(w.cfg.graine.wrapping_mul(0x9E37_79B9) ^ ((lieu as u64 + 1) << 24) ^ (k + 0x5EA));
             if k > 0 { self.labourer(&mut a); continue; }
             for _ in 0..7 {
                 let (l, h) = (a.i32(6, 8), a.i32(5, 7));
-                if let Some(z) = self.chercher(&mut a, l, h, 12, 2) { self.batir(Usage::Logis, z); self.tracer(self.batiments[self.batiments.len() - 1].porte); }
+                if let Some(z) = self.ranger(&mut a, Allure::de(w, lieu), l, h) { self.batir(Usage::Logis, z); self.tracer(self.batiments[self.batiments.len() - 1].porte); }
             }
         }
         // Le dernier labouré est le premier perdu. Il reste toujours un champ.
@@ -619,14 +655,41 @@ impl Plan {
     pub(super) fn marquer(&mut self, c: Case, k: usize) { if self.dedans(c) { self.dans[(c.1 * COTE + c.0) as usize] = k as u8 + 1; } }
     pub(super) fn poser(&mut self, c: Case, s: Sol) { if self.dedans(c) { self.sols[(c.1 * COTE + c.0) as usize] = s; } }
 
+    /// Une place pour ce toit, selon l'allure du village ; à défaut, la première venue.
+    fn ranger(&self, a: &mut Alea, allure: Allure, l: i32, h: i32) -> Option<Zone> {
+        let (cx, cy) = CENTRE;
+        let couche = self.sorties.first().is_none_or(|s| s.1.1 == cy);
+        let marge = match allure { Allure::Ramasse => 1, Allure::Eparpille => 5, _ => 2 };
+        (0..900).find_map(|i| {
+            let cote = if a.pct(50) { 1 } else { -1 };
+            let c = match allure {
+                Allure::Ramasse => { let r = 13 + i / 60; (a.i32(-r, r), a.i32(-r, r)) }
+                // Deux rangs, un de chaque côté du chemin.
+                Allure::EnRue => {
+                    let long = cote * a.i32(12, 20 + i / 24);
+                    let large = (if a.pct(50) { 1 } else { -1 }) * (if couche { h } else { l } / 2 + a.i32(5, 6));
+                    if couche { (long, large) } else { (large, long) }
+                }
+                Allure::EnCercle => (a.i32(-32, 32), a.i32(-32, 32)),
+                Allure::Eparpille => (a.i32(-50, 50), a.i32(-50, 50)),
+            };
+            let bon = match allure { Allure::EnCercle => (19 * 19..=32 * 32).contains(&carre(c, (0, 0))), Allure::Eparpille => eloignement(c, (0, 0)) >= 20, _ => eloignement(c, (0, 0)) >= 12 };
+            let z = Zone { x: cx + c.0 - l / 2, y: cy + c.1 - h / 2, l, h };
+            (bon && self.libre(z, marge)).then_some(z)
+        }).or_else(|| self.chercher(a, l, h, 12, 2))
+    }
+    fn libre(&self, z: Zone, marge: i32) -> bool {
+        let ici = self.rive.is_empty() || self.rive[((z.y + z.h / 2).clamp(0, COTE - 1) * COTE + (z.x + z.l / 2).clamp(0, COTE - 1)) as usize];
+        ici && z.x > 3 && z.y > 3 && z.x + z.l < COTE - 3 && z.y + z.h < COTE - 3 && z.large(marge).cases().all(|c| self.sol(c) == Sol::Herbe)
+    }
+
     /// Une place libre, de plus en plus loin du centre.
     fn chercher(&self, a: &mut Alea, l: i32, h: i32, pres: i32, marge: i32) -> Option<Zone> {
         (0..900).find_map(|i| {
             let r = (pres + i / 14).min(COTE / 2 - 4);
             let z = Zone { x: CENTRE.0 + a.i32(-r, r) - l / 2, y: CENTRE.1 + a.i32(-r, r) - h / 2, l, h };
             let loin = eloignement((z.x + l / 2, z.y + h / 2), CENTRE) >= pres;
-            let ici = self.rive.is_empty() || self.rive[((z.y + h / 2).clamp(0, COTE - 1) * COTE + (z.x + l / 2).clamp(0, COTE - 1)) as usize];
-            (loin && ici && z.x > 3 && z.y > 3 && z.x + l < COTE - 3 && z.y + h < COTE - 3 && z.large(marge).cases().all(|c| self.sol(c) == Sol::Herbe)).then_some(z)
+            (loin && self.libre(z, marge)).then_some(z)
         })
     }
 

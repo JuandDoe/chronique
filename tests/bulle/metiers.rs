@@ -185,6 +185,8 @@ fn on_vit_du_commerce() {
             { let c = b.corps.iter_mut().find(|c| c.qui == moi).unwrap(); (c.arme, c.harnois) = (Arme::Epee, Harnois::plein(Armure::Mailles)); }
             let (mut n, mut achete) = ([0i64; 6], std::collections::BTreeMap::new());
             for t in 0..JOUR * 40 {
+                // On essaie le commerce, pas les embuscades.
+                if t % 20 == 0 && b.route.is_some() { let v: Vec<Pid> = b.corps.iter().map(|c| c.qui).filter(|&q| b.hostile(q)).collect(); b.corps.retain(|c| !v.contains(&c.qui)); b.betes.clear(); }
                 if t % 60 == 0 && b.w.vivant(moi) && !captif(&mut b) && !b.a_terre(moi) {
                     let c = b.corps_de(moi).unwrap().clone();
                     if c.en_combat() || c.occupe() {}

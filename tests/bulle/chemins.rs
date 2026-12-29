@@ -52,6 +52,8 @@ fn on_voyage_de_village_en_village() {
         while c.tic < b.tic { c.tic(); }
         assert_eq!(b.empreinte(), c.empreinte(), "graine {g}");
         assert_eq!(b.journal, c.journal);
+        // La première fois, on voit comment c'est bâti.
+        assert!(b.journal.iter().any(|j| ["se serrent autour du puits", "qu'une rue", "font un rond", "loin des autres"].iter().any(|m| j.1.contains(m))), "graine {g} : on n'a rien vu en arrivant");
         (vus.len(), arrivees)
     });
     let r: Vec<_> = fils;

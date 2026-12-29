@@ -6,7 +6,7 @@
 //! `-- verifier` échoue si une mesure sort de ce qu'elle doit `tenir`. `viser` dit où l'on voudrait l'amener : tant qu'on n'y est pas, la ligne est marquée.
 //! Mêmes graines, mêmes chiffres. La vérification automatique de GitHub le lance à chaque envoi.
 
-use chronique::{bulle::{plan::COTE, *}, modele::*, sim};
+use chronique::{bulle::{plan::*, *}, modele::*, sim};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
 
@@ -14,7 +14,7 @@ use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex};
 struct Mesure { quoi: &'static str, tenir: (f64, f64), viser: (f64, f64) }
 const fn m(quoi: &'static str, tenir: (f64, f64), viser: (f64, f64)) -> Mesure { Mesure { quoi, tenir, viser } }
 const SANS_FIN: f64 = f64::INFINITY;
-const MESURES: [Mesure; 32] = [
+const MESURES: [Mesure; 33] = [
     m("paysans, au plus bas (% des adultes)", (28.0, 100.0), (30.0, 80.0)),
     m("prêtres, au plus haut (%)", (0.0, 20.0), (2.0, 15.0)),
     m("nobles, au plus haut (%)", (0.0, 38.0), (5.0, 30.0)),
@@ -47,6 +47,7 @@ const MESURES: [Mesure; 32] = [
     m("dehors, deux qui s'aiment sont côte à côte (fois deux voisins quelconques)", (1.6, 200.0), (3.0, 200.0)),
     m("phrases qu'on surprend en une journée près du puits", (6.0, SANS_FIN), (12.0, SANS_FIN)),
     m("jours où cinq personnes se retrouvent pour la même chose (%)", (30.0, 95.0), (30.0, 85.0)),
+    m("ce qui distingue deux villages, vus d'en haut (%)", (38.0, SANS_FIN), (35.0, SANS_FIN)),
 ];
 
 /// Combien d'années entre deux relevés.
@@ -57,7 +58,7 @@ const METIERS: [(Metier, &str); 6] = [(Metier::Paysan, "paysans"), (Metier::Arti
 #[derive(Default)]
 struct Releve {
     metiers: Vec<[f64; 6]>, noms: Vec<f64>, premier: Vec<f64>, homonymes: Vec<f64>, foule: Vec<f64>, bourse: Vec<f64>, endormi: Vec<f64>, actifs: Vec<f64>, gestes: Vec<f64>, jures: Vec<f64>, changes: Vec<f64>, amis: Vec<f64>, couples: Vec<f64>, village: Vec<f64>,
-    famine: [(f64, f64); 2], sans_raison: f64, amours: f64, isoles: f64, croises: f64, neufs: Vec<f64>, siecles: f64, eteints: Vec<String>, rue: [f64; 4],
+    famine: [(f64, f64); 2], sans_raison: f64, amours: f64, isoles: f64, croises: f64, neufs: Vec<f64>, siecles: f64, eteints: Vec<String>, rue: [f64; 4], traits: f64,
 }
 
 fn part(n: usize, sur: usize) -> f64 { 100.0 * n as f64 / sur.max(1) as f64 }
@@ -118,7 +119,7 @@ fn relever(graine: u64, annees: i32) -> Releve {
     for k in 1..=annees / PAS {
         w.avancer(PAS * 12);
         noter(&w, &mut r);
-        if k * PAS == 50 { r.rue = rue(&w); }
+        if k * PAS == 50 { r.rue = rue(&w); r.traits = traits(&w); }
     }
     r.famine = [apres_famine(&w, Genre::Mort), apres_famine(&w, Genre::Naissance)];
     let jeunes: Vec<&Evenement> = w.personnes.iter().filter_map(|q| Some((q.mort? - q.naissance, q.evt_mort?))).filter(|(a, _)| (144..720).contains(a)).map(|(_, e)| &w.evts[e]).collect();
@@ -142,6 +143,20 @@ fn relever(graine: u64, annees: i32) -> Releve {
     let tiers = (n / 3).max(1);
     r.eteints = genres.iter().filter(|(_, v)| v[..tiers].iter().sum::<f64>() >= 5.0 && v[n - tiers..].iter().sum::<f64>() == 0.0).map(|(g, _)| g.clone()).collect();
     r
+}
+
+/// Les toits, les champs, les arbres, ce qu'il y a du puits aux maisons et d'une maison à l'autre : de combien un village s'écarte-t-il des autres ?
+fn traits(w: &Monde) -> f64 {
+    let vus: Vec<[f64; 5]> = (0..w.lieux.len()).filter(|&l| w.lieux[l].hameau.is_none()).map(|l| {
+        let p = Plan::new(w, l);
+        let toits: Vec<Case> = p.batiments.iter().filter(|b| b.usage == Usage::Logis).map(|b| (b.zone.x + b.zone.l / 2, b.zone.y + b.zone.h / 2)).collect();
+        let loin = |a: Case, b: Case| (carre(a, b) as f64).sqrt();
+        let voisin = |a: Case| toits.iter().filter(|&&b| b != a).map(|&b| loin(a, b)).fold(f64::MAX, f64::min);
+        [toits.len() as f64, p.champs.len() as f64, (0..COTE * COTE).filter(|k| p.sol((k % COTE, k / COTE)) == Sol::Arbre).count() as f64,
+            moyenne(&toits.iter().map(|&c| loin(c, CENTRE)).collect::<Vec<_>>()), moyenne(&toits.iter().map(|&c| voisin(c)).collect::<Vec<_>>())]
+    }).collect();
+    let ecart = |k: usize| { let v: Vec<f64> = vus.iter().map(|x| x[k]).collect(); let m = moyenne(&v); 100.0 * moyenne(&v.iter().map(|x| (x - m).powi(2)).collect::<Vec<_>>()).sqrt() / m };
+    moyenne(&[0, 1, 2, 3, 4].map(ecart))
 }
 
 /// Quelques jours dans les villages du milieu, sans rien faire : combien de gens dehors, à moins d'un écran, de huit heures à vingt heures ?
@@ -208,7 +223,7 @@ fn main() {
         bas(r.iter().flat_map(|x| x.noms.iter().copied())), haut(r.iter().flat_map(|x| x.premier.iter().copied())), haut(r.iter().flat_map(|x| x.homonymes.iter().copied())),
         de(&|x| 100.0 * (haut(x.foule.iter().copied()) - bas(x.foule.iter().copied())) / moyenne(&x.foule)), famine(0), famine(1), de(&|x| x.sans_raison),
         de(&|x| moyenne(&x.bourse)), de(&|x| moyenne(&x.endormi)), de(&|x| moyenne(&x.actifs)), de(&|x| moyenne(&x.gestes)), de(&|x| moyenne(&x.jures)), de(&|x| moyenne(&x.changes)), de(&|x| moyenne(&x.amis)), de(&|x| moyenne(&x.couples)), de(&|x| x.amours),
-        de(&|x| x.isoles), de(&|x| x.croises), neuf(50), neuf(100), neuf(annees), de(&|x| x.siecles), de(&|x| x.eteints.len() as f64), de(&|x| moyenne(&x.village)), de(&|x| x.rue[0]), de(&|x| x.rue[1]), de(&|x| x.rue[2]), de(&|x| x.rue[3]),
+        de(&|x| x.isoles), de(&|x| x.croises), neuf(50), neuf(100), neuf(annees), de(&|x| x.siecles), de(&|x| x.eteints.len() as f64), de(&|x| moyenne(&x.village)), de(&|x| x.rue[0]), de(&|x| x.rue[1]), de(&|x| x.rue[2]), de(&|x| x.rue[3]), de(&|x| x.traits),
     ];
     let borne = |(a, b): (f64, f64)| if b == SANS_FIN { format!("{a} ou plus") } else { format!("{a} à {b}") };
     let (mut ecarts, mut loin) = (vec![], 0);

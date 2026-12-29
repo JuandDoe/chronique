@@ -115,6 +115,8 @@ Le Haut-Siège annonce ses tournois trois mois à l'avance, et toutes les tavern
 
 Regarde quelqu'un : sa fiche dit l'air qu'il te fait. Il t'aime bien, se méfie, te hait. Elle dit aussi pourquoi, mais seulement si tu peux le savoir : tu y étais avec lui, ou vous vous êtes parlé. Sinon, un visage fermé reste un visage fermé, et il faut aller demander. On te parle de ce que tu as fait, en bien comme en mal.
 
+Aucun village n'est bâti comme le voisin. Ici les maisons se serrent autour du puits, là elles suivent une seule rue, ailleurs elles font un rond ou se tiennent loin les unes des autres. La montagne nourrit dix toits et deux champs, la vallée le double. Le journal te le dit la première fois que tu arrives.
+
 Quand tu reviens dans un village, le journal dit ce qui s'y est passé sans toi. D'abord ce qui vient de tes actes, avec l'acte : tu avais donné raison à l'un, et l'autre l'a frappé ; tu avais volé, et un innocent est accusé.
 
 ## Les usages

@@ -53,7 +53,11 @@ impl Bulle {
     pub(super) fn retrouver_le_lieu(&mut self) {
         if self.route.is_some() { return; }
         let l = self.lieu;
-        let Some((date, avant)) = self.laisses.remove(&l) else { return };
+        let Some((date, avant)) = self.laisses.remove(&l) else {
+            // La première fois, on regarde comment c'est bâti.
+            if self.w.lieux[l].hameau.is_none() { let t = Plume::new(&self.w).texte(&Allure::de(&self.w, l).mots(l), false); self.noter(t); }
+            return;
+        };
         let (w, moi) = (&self.w, self.moi);
         let nous: Vec<Pid> = self.vies.iter().map(|v| v.qui).collect();
         let suites = w.suites_de(&nous, self.vies.first().map_or(date, |v| v.debut));
