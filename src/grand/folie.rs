@@ -134,8 +134,9 @@ impl Terre {
         let cle = self.cle("creux");
         let Some(k) = (0..self.armees.len()).find(|&k| {
             let a = &self.armees[k];
-            let c = &self.carte.cases[self.lieux[a.ou as usize].case as usize];
-            !a.errante && a.troupe == NULLE_PART && a.siege.is_none() && !a.route.is_empty() && (260..9000).contains(&a.hommes.len()) && c.z > 150 && cle.pour(a.evt as u64).sur(1, 700)
+            // Une vallée comme une autre, avec des hauteurs autour.
+            let creux = || self.alentour(self.lieux[a.ou as usize].case as usize, 2).any(|i| self.carte.cases[i].z > 260);
+            !a.errante && a.troupe == NULLE_PART && a.siege.is_none() && (260..9000).contains(&a.hommes.len()) && creux() && cle.pour(a.evt as u64).sur(1, 260)
         }) else { return };
         let a = self.armees.remove(k);
         let mut d = cle.pour2(a.evt as u64, 1);
