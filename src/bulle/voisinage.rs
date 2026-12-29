@@ -131,6 +131,7 @@ impl Bulle {
         self.entendus.insert(q);
         self.noter(format!("{nom} vient vers toi."));
         self.proposer(nom, mots, v);
+        if let Some(c) = &mut self.comptoir { c.patience = Some(self.tic + 40 * TICS_PAR_SECONDE); }
     }
 
     pub(super) fn repondre_au_voisin(&mut self, o: Offre) {

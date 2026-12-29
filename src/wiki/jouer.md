@@ -192,6 +192,14 @@ Rien à faire de particulier : reste là un moment, l'arme au fourreau. Ceux don
 
 Le reste de la journée dit aussi des choses, si tu regardes. Deux qui s'aiment sortent le même soir et se tiennent l'un près de l'autre ; deux qui ne peuvent plus se voir s'évitent sur la place. Qui vient d'enterrer un proche ne met plus les pieds à la taverne pendant trois mois, et on le trouve à midi devant la chapelle. À la moisson, par beau temps, le village se vide dans les champs jusqu'au soir ; l'hiver, on fend du bois devant sa porte.
 
+### Tendre l'oreille
+
+Les gens se parlent, et pas de toi le plus souvent. Arrête-toi à quelques pas de deux personnes : un mort qu'on pleure, un frère à la guerre, ce qui manque dans les remises, une vieille rancune. Rien n'est inventé, tout est arrivé, et la chronique le sait.
+
+- **Un bruit qui court** passe d'une bouche à l'autre sous tes yeux, et tu l'apprends en même temps. Il peut être faux.
+- **S'ils parlent de toi**, ils le font de loin. Approche, et ils se taisent.
+- Celui qui vient te poser une question attend un moment, puis s'en va.
+
 ## Les foires
 
 Une fois l'an, à l'automne, un village tient sa foire. Elle dure une journée. On la crie le mois d'avant, et tout le monde vient : ceux qui t'aiment, et ceux qui t'ont juré quelque chose, même de très loin.

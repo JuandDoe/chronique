@@ -73,6 +73,8 @@ pub struct Comptoir { pub titre: String, pub mots: String, pub choix: Vec<Choix>
     pub(super) reste: Vec<Choix>,
     /// C'est au don qu'on parle : les coups n'interrompent pas.
     pub(super) don: bool,
+    /// Celui qui est venu demander n'attendra pas plus longtemps que ce tic.
+    pub(super) patience: Option<u64>,
     /// C'est un étal : on y achète et on y vend.
     pub marche: bool }
 
@@ -149,10 +151,10 @@ impl Bulle {
     /// Arrivé devant la porte, on voit ce qui s'y propose. Dès qu'on s'éloigne, c'est fini.
     pub(super) fn tenir_comptoir(&mut self) {
         let Some(i) = self.indice(self.moi) else { (self.seuil, self.comptoir) = (None, None); return };
-        let c = &self.corps[i];
         if self.captif.is_some() { return; }
         if self.comptoir.as_ref().is_some_and(|c| !c.don) && (!self.tranquille(i) || self.menace().is_some()) { self.comptoir = None; }
-        let Some(b) = self.seuil.filter(|_| c.chemin.is_empty()) else { return };
+        if self.comptoir.as_ref().is_some_and(|c| c.patience.is_some_and(|t| t < self.tic)) { self.comptoir = None; self.noter("Pas de réponse. On n'insiste pas.".into()); }
+        let Some(b) = self.seuil.filter(|_| self.corps[i].chemin.is_empty()) else { return };
         self.seuil = None;
         let ici = self.case(i);
         if carre(ici, self.plan.batiments[b].porte) <= 2 || self.devant(b).is_some_and(|c| carre(ici, c) <= 2) { self.ouvrir_comptoir(b); }
@@ -310,7 +312,7 @@ impl Bulle {
             reste.extend(choix.iter().cloned());
             choix.push(Choix { mots: "voir le reste".into(), prix: 0, offre: Offre::Suite });
         }
-        self.comptoir = Some(Comptoir { titre, mots, choix, reste, don: false, marche: false });
+        self.comptoir = Some(Comptoir { titre, mots, choix, reste, don: false, patience: None, marche: false });
     }
 
     fn arme_de(&self, p: Pid) -> Arme { self.corps_de(p).map_or(Arme::Poings, |c| c.arme) }

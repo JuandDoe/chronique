@@ -6,7 +6,7 @@ use super::*;
 enum Moyen { Poison, Lame, Sbire, Fleche }
 
 impl Monde {
-    pub(super) fn rumeur(&mut self, sujet: Sujet, vraie: bool, evt: Eid, auteur: Option<Pid>, origine: String) -> Cid {
+    pub(crate) fn rumeur(&mut self, sujet: Sujet, vraie: bool, evt: Eid, auteur: Option<Pid>, origine: String) -> Cid {
         if let Some(&c) = self.idx_rumeurs.get(&sujet) { return c; }
         self.idx_rumeurs.insert(sujet, self.rumeurs.len());
         match sujet {
@@ -19,7 +19,7 @@ impl Monde {
     }
 
     /// Quelqu'un apprend une chose, vraie ou fausse, et réagit selon ce qu'il croit.
-    pub(super) fn apprendre(&mut self, p: Pid, c: Cid, source: Option<Pid>) {
+    pub(crate) fn apprendre(&mut self, p: Pid, c: Cid, source: Option<Pid>) {
         if !self.vivant(p) || self.personnes[p].croyances.contains_key(&c) || self.rumeurs[c].eventee || self.age(p) < 8 { return; }
         // Ce qu'on tient de soi-même, on l'a vu.
         let source = source.filter(|&s| s != p);
@@ -58,7 +58,7 @@ impl Monde {
         self.personnes[p].croyances.keys().any(|&c| matches!(self.rumeurs[c].sujet, Sujet::Meurtre { tueur, .. } if tueur == x))
     }
 
-    fn concerne(&self, p: Pid, c: Cid) -> bool {
+    pub(crate) fn concerne(&self, p: Pid, c: Cid) -> bool {
         match self.rumeurs[c].sujet {
             Sujet::Meurtre { tueur, .. } => p == tueur || self.proche(p, tueur) == 3,
             Sujet::Batard { enfant, pere } => p == enfant || p == pere || self.personnes[enfant].mere == Some(p),
