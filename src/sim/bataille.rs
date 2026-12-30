@@ -41,7 +41,7 @@ impl Monde {
         let (hote, autre) = if w.score >= 0 { (w.defense[0], &w.attaque) } else { (w.attaque[0], &w.defense) };
         let mut lieux: Vec<Lid> = self.terres(hote).into_iter().filter(|&l| self.lieux[l].voisins.iter().any(|&v| autre.contains(&self.lieux[v].proprietaire))).collect();
         if lieux.is_empty() { lieux = self.terres(hote); }
-        if lieux.is_empty() { None } else { Some(*self.alea.choix(&lieux)) }
+        if lieux.is_empty() { None } else { Some(*self.alea.elire(&lieux)) }
     }
 
     /// Les nobles et les chevaliers, puis autant de paysans qu'il en faut pour faire une ligne.

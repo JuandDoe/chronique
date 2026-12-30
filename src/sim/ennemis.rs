@@ -30,6 +30,7 @@ impl Monde {
         v.retain(|k| self.vivant(k.qui) && self.vivant(k.cible) && !self.joue(k.qui) && !self.suite.contains(&k.qui));
         self.ennemis = v;
         for k in self.ennemis.clone() {
+            self.des_de("vie_des_ennemis", k.qui);
             if self.age(k.qui) >= FIN { self.lacher(k.qui, "ennemi_vieux"); continue; }
             // Des bûches, un sac de sable, et toujours le même visage dessus.
             let a = &mut self.personnes[k.qui].traits.armes;

@@ -16,6 +16,11 @@ Ce qui a été décidé, pourquoi, et ce qu'on a écarté. Le code dit ce qui es
 | Une règle se confie à la machine avant de s'écrire | une consigne s'oublie quand la conversation est résumée ; un contrôle, non. Voir [les lois](crate::wiki::lois) | des consignes de plus en plus longues |
 | `examples/garde.rs` refuse qu'une borne s'élargisse sans explication | en deux jours, dix bornes des robots s'étaient élargies, aucune resserrée | des bornes interdites d'y toucher : un monde qui change en a besoin |
 | `./verifier`, sur la machine de celui qui code, garde la porte de `main` | le dépôt est privé : GitHub n'y bloque rien, et chaque contrôle s'y paie | rendre le dépôt public |
+| Chacun tire ses propres dés, calculés pour lui, le mois et la règle | avec un seul dé, une mort au bout du pays changeait tout le reste dès le mois suivant : les causes ne voulaient rien dire | un dé par village, qui laissait les voisins se dérégler l'un l'autre |
+| Ce qui est rare, c'est le temps | il remplace les délais fixes entre deux intrigues et la règle d'un seul projet à la fois | un délai par sorte d'action, à régler à la main |
+| Rien n'arrive quelque part sans quelqu'un qui a marché | une route coupée coupe tout, et l'on peut attendre un mort | une formule de propagation par chose : il y en avait cinq |
+| Le pouvoir est une croyance partagée | un empire se défait sans qu'on ait à le décider, et une révolte surprend | un plafond de deux maisons de trop, qui tenait le pays à la place des gens |
+| Laissés de côté : survivants de la peste immunisés, leçons de guerre perdues avec leurs témoins, juge qui croit d'après son humeur | essayés ou mesurés, rien ne se voyait | plus de denrées, de métiers, de dieux ou de langues : du contenu, pas de la vie |
 | `CLAUDE.md` ne dit pas où est quoi | chaque fichier s'ouvre sur ce qu'il fait ; la table disait la même chose deux fois | une carte du code tenue à la main |
 
 ## Les pièges
@@ -29,6 +34,11 @@ Ce qui a déjà trompé quelqu'un.
 - **Un essai qui attend le hasard.** Il tombe un jour, sur d'autres graines. Poser la scène.
 - **Un mort dans une liste.** Soigneur, arbitre, marin, ravisseur, geôlier, compagnon de route : le même bug, corrigé une liste à la fois. Une loi relit maintenant toutes les listes, et une nouvelle ne se compile pas sans elle.
 - **Un but que la mesure ne peut pas atteindre.** Ce qui change d'un siècle à l'autre plafonne à 26 % pour 35 visés, époques comprises : elle compte aussi les naissances et les noces, qui varient de 3 à 7 % quoi qu'il arrive. Avant de régler encore, regarder de quoi la mesure est faite.
+- **Un hasard qui dépend d'un numéro.** Le numéro d'une personne ou d'un événement dépend de tout ce qui est né avant. Un tirage s'attache à ce qui ne bouge pas : son sceau, un lieu, une date.
+- **Une absence qui finit avant qu'on la regarde.** `dehors` à la date d'aujourd'hui plus un était déjà passé quand la règle des clés s'interrogeait : personne ne les gardait jamais. Compter ce qui arrive vraiment, pas seulement ce qui est écrit.
+- **Trop peu de voyageurs gèlent le pays.** Quand tout doit marcher, un hiver ou une peste arrête aussi les nouvelles et les noces. `sante` garde le nombre de mois qu'il leur faut.
+- **Huit mondes ne suffisent pas pour régler fin.** L'amplitude de la population varie de trois points d'une série à l'autre : `sante -- 24 1000` tranche, deux minutes de plus.
+- **Un malheur en moins en nourrit un autre.** Deux fois moins de guerres, et les villages, toujours pleins, n'avaient plus de réserve : trois fois plus de famines. La récolte a monté de 2,5 %, et la grande peste tue un peu plus, sans quoi la population ne montait ni ne descendait plus assez. Quand une cause de mort recule, regarder les autres.
 - **`parente()` ne rend que les vivants.** On ne peut pas y chercher ses morts.
 - **`cargo-mutants` recopie le projet dans `/tmp`**, qui est parfois de la mémoire vive : lui donner un autre `TMPDIR`.
 - **Un âge vécu ne doit pas devenir une naissance arbitraire.** Le brouillard retranche du vécu, jamais l'ajoute : un instantané dont `age` dépasse l'âge brut est refusé, et les décalages de dates sont vérifiés contre les débordements.

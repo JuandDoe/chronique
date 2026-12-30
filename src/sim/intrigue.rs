@@ -75,8 +75,9 @@ impl Monde {
         for gens in &par_lieu {
             if gens.len() < 2 { continue; }
             for &p in gens {
+                self.des_de("colporter", p);
                 if self.personnes[p].recents.is_empty() || !self.alea.pct(12) { continue; }
-                let q = *self.alea.choix(gens);
+                let q = self.tirer(gens).unwrap();
                 self.confier(p, q);
             }
         }
@@ -89,7 +90,7 @@ impl Monde {
         self.personnes[p].recents.retain(|r| d - r.1 < 40);
         let v: Vec<Cid> = self.personnes[p].recents.iter().map(|r| r.0).filter(|&c| !self.concerne(p, c)).collect();
         if v.is_empty() || self.opinion(p, q) < -10 { return; }
-        let c = *self.alea.choix(&v);
+        let c = *self.alea.elire(&v);
         // Déformation : le nom change en chemin, pour un parent du coupable.
         if self.alea.pct(2) {
             if let Sujet::Meurtre { tueur, victime } = self.rumeurs[c].sujet {
@@ -97,7 +98,7 @@ impl Monde {
                     && self.adulte(x) && self.personnes[x].famille == self.personnes[tueur].famille
                     && self.personnes[victime].mort.is_some()).collect();
                 if !autres.is_empty() {
-                    let x = *self.alea.choix(&autres);
+                    let x = self.tirer(&autres).unwrap();
                     let evt = self.rumeurs[c].evt;
                     let vraie = false;
                     let s = Sujet::Meurtre { tueur: x, victime };
@@ -118,7 +119,7 @@ impl Monde {
         let nobles: Vec<Pid> = self.nobles().into_iter().filter(|&p| self.adulte(p)).collect();
         if nobles.len() < 4 { return; }
         for _ in 0..nobles.len() / 2 {
-            let (a, b) = (*self.alea.choix(&nobles), *self.alea.choix(&nobles));
+            let (a, b) = (self.tirer(&nobles).unwrap(), self.tirer(&nobles).unwrap());
             let (Some(ma), Some(mb)) = (self.personnes[a].maison, self.personnes[b].maison) else { continue };
             if ma != mb && self.guerres.iter().any(|g| !g.finie && (g.attaque.contains(&ma) && g.defense.contains(&mb) || g.attaque.contains(&mb) && g.defense.contains(&ma))) { continue; }
             self.confier(a, b);
@@ -153,11 +154,13 @@ impl Monde {
 
     pub(super) fn intrigues(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("intrigues", p);
             if !self.vivant(p) || !self.adulte(p) || self.joue(p) || self.captif(p).is_some() { continue; }
             if (p as i32 + self.date) % 12 == 0 { self.personnes[p].but = self.choisir_but(p); }
             let n = if self.personnes[p].maison.is_some() { 7 } else { 2 };
-            if self.date - self.personnes[p].derniere_action < 18 || !self.alea.pct(n) { continue; }
-            if self.agir(p) { self.personnes[p].derniere_action = self.date; }
+            if !self.a_le_temps(p) || !self.alea.pct(n) { continue; }
+            // Se venger, comploter, calomnier : cela prend des mois, et l'on ne fait rien d'autre.
+            if self.agir(p) { self.personnes[p].derniere_action = self.date; self.prendre(p, temps::INTRIGUE); }
         }
     }
 
@@ -193,7 +196,7 @@ impl Monde {
         let (mp, mc) = (self.personnes[p].maison, self.personnes[c].maison);
         // Un chef a une armée pour cela : il attend le conseil de mars.
         if let (Some(a), Some(b)) = (mp, mc) {
-            if a != b && self.decideur(a) == Some(p) && self.maisons[a].lasse_jusqua <= self.date && self.alea.pct(60) { return false; }
+            if a != b && self.decideur(a) == Some(p) && self.alea.pct(60) { return false; }
         }
         let motif = self.motif_de(p, s);
         let causes = vec![s.evt];
@@ -389,7 +392,7 @@ impl Monde {
             let cand: Vec<Pid> = self.vivants.iter().copied().filter(|&x| !self.femme(x) && x != p && self.proche(x, mere) == 0
                 && Some(x) != self.personnes[aine].pere && self.age(x) >= self.age(aine) + 18).collect();
             if cand.is_empty() { return false; }
-            let faux = *self.alea.choix(&cand);
+            let faux = self.tirer(&cand).unwrap();
             let l = self.personnes[p].lieu;
             let vrai = self.personnes[aine].pere_reel == Some(faux);
             let e = self.evt(Genre::Complot, l, 44 + if m == self.trone { 10 } else { 0 }, format!("Le mensonge {}", dp(p)),

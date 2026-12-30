@@ -132,6 +132,7 @@ impl Monde {
         let prets: Vec<Pid> = self.audiences.iter().filter(|a| a.quand <= self.date).map(|a| a.accuse).collect();
         for c in prets {
             let Some(a) = self.audiences.iter().find(|a| a.accuse == c).cloned() else { continue };
+            self.des_sur("vie_du_tribunal", a.evt);
             if !self.vivant(c) || !self.vivant(a.plaignant) || self.captif(c).is_some_and(|k| k.brigands) { self.audiences.retain(|x| x.accuse != c); continue; }
             if self.joue(c) { self.audiences.retain(|x| x.accuse != c); self.juger_par_defaut(&a); continue; }
             if let Some(j) = self.juge_de(&a).filter(|&j| self.joue(j)) {
@@ -158,7 +159,7 @@ impl Monde {
     fn fuir_la_justice(&mut self, a: &Audience) {
         let c = a.accuse;
         let v: Vec<Lid> = self.lieux[self.personnes[c].lieu].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none()).collect();
-        let Some(v) = self.tirer(&v) else { return };
+        let Some(v) = self.elire(&v) else { return };
         let t = self.dire("fuite_proces", Scene { a: Some(c), l: Some(a.lieu), mots: &[("vers", tl(v))], ..Default::default() });
         let e = self.evt(Genre::Proces, a.lieu, 20, format!("{} n'attend pas son procès", tp(c)), t, &[(Role::Acteur, c), (Role::Evoque, a.plaignant)], &[a.evt]);
         self.placer(c, v);
@@ -230,7 +231,7 @@ impl Monde {
         } else if verdict == Verdict::Exil {
             let loin: Vec<Lid> = (0..self.lieux.len()).filter(|&x| self.lieux[x].proprietaire != m).collect();
             if loin.is_empty() { return; }
-            let v = *self.alea.choix(&loin);
+            let v = *self.alea.elire(&loin);
             let txt = self.dire("exil", Scene { a: Some(j), b: Some(accuse), l: Some(l), mots: &[("vers", tl(v)), ("motifM", crate::export::majuscule(&motif)), ("motif", motif)] });
             let e = self.evt(Genre::Proces, l, 26 + rang * 9, format!("Exil {}", dp(accuse)), txt,
                 &[(Role::Acteur, j), (Role::Acteur, accuse)], &causes);

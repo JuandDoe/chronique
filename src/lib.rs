@@ -28,6 +28,8 @@ pub mod wiki {
     pub mod histoires {}
     #[doc = include_str!("wiki/causes.md")]
     pub mod causes {}
+    #[doc = include_str!("wiki/organique.md")]
+    pub mod organique {}
     #[doc = include_str!("wiki/matiere.md")]
     pub mod matiere {}
     #[doc = include_str!("wiki/usages.md")]

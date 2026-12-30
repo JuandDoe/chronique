@@ -107,6 +107,7 @@ impl Monde {
             if self.personnes[a].lieu == self.personnes[b].lieu && !self.a_l_ecart(a) && !self.a_l_ecart(b) { self.enseigner_a(k, 10); }
         }
         for a in self.vivants.clone() {
+            self.des_de("vie_des_vieux", a);
             if self.age(a) < MUR || !self.disponible(a) { continue; }
             if self.date.rem_euclid(12) == 7 && (1..=2).contains(&self.tremblement(a)) { self.sentir_sa_main(a); }
             if self.ecole_de(a).is_none() && self.alea.sur10k(60) { self.chercher_un_eleve(a); }

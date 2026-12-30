@@ -190,7 +190,7 @@ fn traduire_selection(x: &Instantane, maximum: usize, impose: Option<usize>) -> 
             }
         };
         let (naissance, mort) = dates_traduites(p.personne, p.vivant, x.date, w.date, delta)?;
-        let mut q = Personne::nouvelle(noms::prenom(v.prenom).into(), fid, sexe, naissance, lieu, traits(v.etoile));
+        let mut q = Personne::nouvelle(noms::prenom(v.prenom).into(), fid, sexe, naissance, lieu, traits(v.etoile), u64::from(v.etoile));
         q.metier = metier_petit(v.metier);
         q.mort = mort;
         q.cause_mort = if p.vivant { String::new() } else { v.fin.dire(femme).into() };

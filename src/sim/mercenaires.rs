@@ -28,12 +28,13 @@ impl Monde {
     pub(super) fn renfort(&self, camp: &[Mid]) -> i32 { self.lames_louees(camp).into_iter().map(|p| 20 + self.vigueur(p)).sum::<i32>() / 4 }
 
     pub(super) fn vie_des_mercenaires(&mut self) {
-        for k in self.contrats.clone() { self.tenir_un_contrat(k); }
+        for k in self.contrats.clone() { self.des_de("contrats", k.chef); self.tenir_un_contrat(k); }
         for g in 0..self.guerres.len() {
+            self.des_sur("vie_des_mercenaires", self.guerres[g].evt);
             if self.guerres[g].finie { continue; }
             for m in [self.guerres[g].attaque[0], self.guerres[g].defense[0]] { if self.alea.pct(22) && !self.decideur(m).is_some_and(|d| self.joue(d)) { self.chercher_des_lames(m, self.guerres[g].evt); } }
         }
-        for evt in self.compagnies.iter().filter(|c| c.lames).map(|c| c.evt).collect::<Vec<_>>() { self.vivre_sur_le_pays(evt); }
+        for evt in self.compagnies.iter().filter(|c| c.lames).map(|c| c.evt).collect::<Vec<_>>() { self.des_sur("vivre_sur_le_pays", evt); self.vivre_sur_le_pays(evt); }
     }
 
     // ---------- Le contrat ----------
@@ -120,14 +121,14 @@ impl Monde {
         }
         let t = self.personnes[chef].traits;
         let tente = t.avidite / 2 - t.honneur * 2 / 3 - self.opinion(chef, d) / 2;
-        if tente > -12 && self.alea.pct(8 + tente.max(0) / 5) { self.changer_de_camp(chef, vers); }
+        if tente > -12 && self.alea.pct(16 + tente.max(0) / 4) { self.changer_de_camp(chef, vers); }
     }
     /// Ce que l'on offre pour qu'une compagnie se retourne.
     pub(crate) fn prix_du_retour(&self, chef: Pid) -> i64 { self.contrat_de(chef).map_or(0, |c| c.solde * 4) }
 
     /// La même compagnie, l'autre écharpe.
     pub(crate) fn changer_de_camp(&mut self, chef: Pid, vers: Mid) -> i64 {
-        let Some(k) = self.contrat_de(chef).copied() else { return 0 };
+        let Some(k) = self.contrat_de(chef).copied().filter(|k| self.decideur(k.pour).is_some()) else { return 0 };
         let (l, prime) = (self.personnes[chef].lieu, self.prix_du_retour(chef));
         let prime = self.payer(Bourse::Maison(vers), Bourse::Personne(chef), prime);
         let t = self.dire("lames_vendues", Scene { a: Some(chef), b: self.decideur(k.pour), l: Some(l), mots: &[("m", tm(vers)), ("n", or(prime))] });
@@ -204,7 +205,7 @@ impl Monde {
             for p in self.lames_de(chef).into_iter().skip(1) { self.payer(Bourse::Personne(chef), Bourse::Personne(p), n / 6); }
             // On ne reste pas là où l'on vient de faire cela.
             let v = self.lieux[l].voisins.clone();
-            if let Some(vers) = self.tirer(&v) { for p in self.lames_de(chef) { self.placer(p, vers); } }
+            if let Some(vers) = self.elire(&v) { for p in self.lames_de(chef) { self.placer(p, vers); } }
         }
         (n, e)
     }
@@ -217,7 +218,7 @@ impl Monde {
         self.reputer(q, Renom::Brave, 45, e);
         for x in self.par_lieu[l].clone() { if x != q && self.adulte(x) && !eux.contains(&x) && self.alea.pct(35) { self.retenir(x, q, 24, e, "le jour où l'on a tenu bon".into()); } }
         let v = self.lieux[l].voisins.clone();
-        let vers = self.tirer(&v);
+        let vers = self.elire(&v);
         if let Some(x) = self.tirer(eux) { if self.alea.pct(60) { self.tuer_en_rixe(q, x, e, false, &[]); } }
         if let Some(vers) = vers { for &p in eux { if self.vivant(p) { self.placer(p, vers); } } }
         if self.vivant(chef) { self.mettre_a_prix(chef, e, 25); }

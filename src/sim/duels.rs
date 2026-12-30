@@ -157,7 +157,7 @@ impl Monde {
     fn parier(&mut self, l: Lid, e: Eid) {
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.disponible(p) && self.personnes[p].or() >= 8 && self.personnes[p].traits.avidite > 45).collect();
         if v.len() < 2 || !self.alea.pct(60) { return; }
-        let (a, b) = (*self.alea.choix(&v), *self.alea.choix(&v));
+        let (a, b) = (self.tirer(&v).unwrap(), self.tirer(&v).unwrap());
         if a == b { return; }
         let n = self.payer(Bourse::Personne(b), Bourse::Personne(a), (self.personnes[b].or() * 2 / 3).min(40));
         let t = self.dire("pari", Scene { a: Some(a), b: Some(b), l: Some(l), mots: &[("n", n.to_string())] });

@@ -155,6 +155,7 @@ impl Monde {
     pub(super) fn essaimer(&mut self) {
         let villages = self.lieux.iter().filter(|x| x.hameau.is_none()).count();
         for l in 0..self.lieux.len() {
+            self.des("essaimer", l as u64);
             // Un bourg n'est plus un hameau : il laisse la place au suivant.
             let habites = (0..self.lieux.len()).filter(|&k| self.lieux[k].hameau.is_some() && self.lieux[k].visage.bourg.is_none() && !self.par_lieu[k].is_empty()).count();
             if habites >= villages / VILLAGES_PAR_HAMEAU { return; }
@@ -170,7 +171,7 @@ impl Monde {
             let routes: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.lieux[v].hameau.is_none() && self.etape(l, v) == v && self.bande_sur(l, v).is_none()).collect();
             // Celui qui l'a juré part le premier.
             let jure = v.iter().copied().find(|&p| self.a_jure(p, Envie::Hameau));
-            let (Some(p), Some(vers)) = (jure.or_else(|| self.tirer(&v)), self.tirer(&routes)) else { continue };
+            let (Some(p), Some(vers)) = (jure.or_else(|| self.tirer(&v)), self.elire(&routes)) else { continue };
             // Ses économies d'abord ; le seigneur avance le reste, car un hameau de plus, c'est un impôt de plus.
             let (m, sien) = (self.lieux[l].proprietaire, self.personnes[p].or().min(FONDER));
             if self.maisons[m].or() < FONDER - sien { continue; }
@@ -278,6 +279,7 @@ impl Monde {
     /// Chaque mois : on bâtit, on arrive, on s'en va, et parfois on se fait voler.
     pub(super) fn vie_des_hameaux(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("vie_des_hameaux", l as u64);
             if self.lieux[l].hameau.is_none() { continue; }
             self.gerer_le_hameau(l);
             self.tenir_tete(l);
@@ -311,7 +313,7 @@ impl Monde {
             (18..55).contains(&self.age(p)) && q.or() < 8 && q.metier != Metier::Chevalier && self.disponible(p) && self.opinion(p, maitre) > MEFIANCE && self.promis(p).is_none()
                 && { let m = self.maisonnee(p); m.len() <= libres && m.iter().all(|&x| self.personnes[x].maison.is_none() && !self.joue(x) && !self.suite.contains(&x) && !self.a_l_ecart(x)) }
         }).collect();
-        if !v.is_empty() { let q = *self.alea.choix(&v); self.accueillir(q, l); }
+        if !v.is_empty() { let q = self.tirer(&v).unwrap(); self.accueillir(q, l); }
     }
 
     fn quitter_le_hameau(&mut self, l: Lid, faim: Option<Eid>) {
@@ -321,7 +323,7 @@ impl Monde {
         let vers = if self.par_lieu[b].len() < self.par_lieu[a].len() { b } else { a };
         let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| self.adulte(p) && self.maisonnee(p).iter().all(|&x| x != maitre && !self.joue(x) && !self.suite.contains(&x) && !self.a_l_ecart(x) && self.personnes[x].maison.is_none())).collect();
         if v.is_empty() { return; }
-        let q = *self.alea.choix(&v);
+        let q = self.tirer(&v).unwrap();
         let t = self.dire("hameau_quitte", Scene { a: Some(q), l: Some(l), ..Default::default() });
         self.evt(Genre::Affront, l, 14, format!("{} s'en va {}", tp(q), dl(l)), t, &[(Role::Acteur, q)], &faim.into_iter().collect::<Vec<_>>());
         for p in self.maisonnee(q) { self.placer(p, vers); }
@@ -331,13 +333,15 @@ impl Monde {
     fn piller_le_hameau(&mut self, l: Lid) {
         let x = &self.lieux[l];
         let h = x.hameau.as_ref().unwrap();
-        if h.compte(Edifice::Palissade) > 0 || self.ten(l).gardes.len() >= 2 || x.or() < 20 || self.par_lieu[l].is_empty() { return; }
+        let mur = h.compte(Edifice::Palissade) as i64 + self.ten(l).gardes.len() as i64;
+        // Un mur et des gardes découragent. Un coffre plein encourage davantage.
+        if x.or() < 20 + 60 * mur || self.par_lieu[l].is_empty() { return; }
         let ((a, b), e, or) = (h.entre, h.fondation, x.or() / 3);
         let mut v: Vec<Pid> = self.par_lieu[a].iter().chain(&self.par_lieu[b]).copied().filter(|&p| self.disponible(p) && self.age(p) < 50 && self.personnes[p].maison.is_none() && self.personnes[p].metier != Metier::Pretre && self.personnes[p].traits.honneur < 48).collect();
         v.sort_by_key(|&p| (self.personnes[p].traits.honneur, p));
         v.truncate(4);
         if v.is_empty() { return; }
-        let q = *self.alea.choix(&v);
+        let q = self.tirer(&v).unwrap();
         let n = self.payer(Bourse::Lieu(l), Bourse::Personne(q), or);
         let t = self.dire("hameau_pille", Scene { a: Some(q), l: Some(l), mots: &[("n", n.to_string())], ..Default::default() });
         let e = self.evt(Genre::Affront, l, 24, format!("{} pille {}", tp(q), tl(l)), t, &[(Role::Acteur, q)], &[e]);

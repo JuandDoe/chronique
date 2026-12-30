@@ -109,8 +109,10 @@ impl Bulle {
         let Some(k) = w.litiges.iter().find(|k| k.lieu == self.lieu).copied() else { return };
         let (a, b) = k.entre;
         let (ha, hb) = (w.personnes[a].traits.honneur, w.personnes[b].traits.honneur);
-        // Ce qu'on dit d'eux ne prouve rien, mais c'est tout ce qu'on a.
-        let dit = if (ha - hb).abs() < 15 { "Au village, on hausse les épaules : l'un vaut l'autre.".into() } else { let (x, y) = if ha > hb { (a, b) } else { (b, a) }; format!("Au village, on prend plutôt {} au sérieux que {}.", w.nom(x), w.nom(y)) };
+        // Un témoin, s'il en reste. Sinon, ce qu'on dit d'eux ne prouve rien, mais c'est tout ce qu'on a.
+        let d = w.droits.iter().find(|d| Some(d.evt) == k.sur);
+        let vu = d.map(|d| w.temoins(d)).unwrap_or_default();
+        let dit = if let (Some(&t), Some(d)) = (vu.first(), d) { format!("{} s'en souvient : c'est à {}.", w.nom(t), w.nom(d.qui)) } else if let Some(d) = d.filter(|d| d.ecrit) { format!("Il y a une feuille, dans le coffre. Elle dit {}.", w.nom(d.qui)) } else if (ha - hb).abs() < 15 { "Au village, on hausse les épaules : l'un vaut l'autre.".into() } else { let (x, y) = if ha > hb { (a, b) } else { (b, a) }; format!("Au village, on prend plutôt {} au sérieux que {}.", w.nom(x), w.nom(y)) };
         let mut v: Choses = vec![(format!("donner raison à {}", w.nom(a)), 0, Offre::Raison(Some(true), 0)), (format!("donner raison à {}", w.nom(b)), 0, Offre::Raison(Some(false), 0)), ("couper la poire en deux".into(), 0, Offre::Raison(None, 0))];
         let riche = w.personnes[a].or() >= w.personnes[b].or();
         let r = if riche { a } else { b };

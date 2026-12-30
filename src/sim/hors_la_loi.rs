@@ -24,7 +24,14 @@ impl Monde {
     pub fn a_l_ecart(&self, p: Pid) -> bool { self.captif(p).is_some() || self.bande_de(p).is_some() || self.en_mer(p) }
     /// La chronique peut-elle décider pour p, et p est-il libre d'agir ?
     pub(crate) fn disponible(&self, p: Pid) -> bool { self.vivant(p) && self.adulte(p) && !self.joue(p) && !self.suite.contains(&p) && !self.a_l_ecart(p) }
-    pub(super) fn tirer(&mut self, v: &[Pid]) -> Option<Pid> { if v.is_empty() { None } else { Some(*self.alea.choix(v)) } }
+    /// Quelqu'un au hasard. Seul son sceau compte : un inconnu de plus dans la liste ne change le choix que si c'est lui qu'on choisit.
+    pub(super) fn tirer(&mut self, v: &[Pid]) -> Option<Pid> {
+        if v.is_empty() { return None; }
+        let sel = self.alea.brut();
+        v.iter().copied().max_by_key(|&p| (crate::alea::brasser(sel ^ self.personnes[p].sceau), p))
+    }
+    /// Un lieu ou une maison au hasard, de la même façon.
+    pub(super) fn elire(&mut self, v: &[usize]) -> Option<usize> { if v.is_empty() { None } else { Some(*self.alea.elire(v)) } }
 
     /// Ce que le village l promet pour une route libre.
     pub(crate) fn prix_d_une_prime(&self, l: Lid) -> i64 { (self.lieux[l].or() / 8).clamp(PRIME.0, PRIME.1) }
@@ -158,6 +165,7 @@ impl Monde {
     /// Chaque mois : la peine avance, les proches paient, un ami vient de nuit, ou la corde cède.
     pub(super) fn vie_des_geoles(&mut self) {
         for mut k in self.captifs.clone() {
+            self.des_de("vie_des_geoles", k.qui);
             let p = k.qui;
             // Exilé, marié ailleurs, ou gardé par quelqu'un qui n'est plus là : plus rien ne le retient.
             if !self.vivant(p) || self.personnes[p].lieu != k.lieu || k.brigands && self.bande_de(k.par).is_none() { self.relacher(p); continue; }
@@ -236,7 +244,7 @@ impl Monde {
         let l = self.personnes[p].lieu;
         let voisins: Vec<Lid> = self.lieux[l].voisins.iter().copied().filter(|&v| self.etape(l, v) == v).collect();
         if self.lieux[l].hameau.is_some() || voisins.is_empty() { return; }
-        let vers = *self.alea.choix(&voisins);
+        let vers = *self.alea.elire(&voisins);
         if let Some((evt, n)) = self.bande_sur(l, vers).map(|b| (b.evt, b.gens.len())) { if n < BANDE { self.rejoindre(p, evt); } return; }
         self.prendre_le_maquis(p, l, vers);
         let or = self.personnes[p].or();
@@ -247,6 +255,7 @@ impl Monde {
     /// Chaque mois : on recrute, on guette la route, on se dispute, on se lasse. Et parfois, un village paie pour en finir.
     pub(super) fn vie_des_bandes(&mut self) {
         for evt in self.bandes.iter().map(|b| b.evt).collect::<Vec<_>>() {
+            self.des_sur("vie_des_bandes", evt);
             let Some(k) = self.bandes.iter().position(|b| b.evt == evt) else { continue };
             let gens: Vec<Pid> = self.bandes[k].gens.iter().copied().filter(|&p| self.vivant(p) && self.captif(p).is_none() && self.personnes[p].maison.is_none() && !self.joue(p) && !self.suite.contains(&p)).collect();
             self.bandes[k].gens = gens.clone();

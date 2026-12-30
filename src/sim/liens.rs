@@ -54,12 +54,12 @@ impl Monde {
         else if self.peuvent_se_lier(p, q, true) { self.lier(p, q, true, e); }
     }
 
-    fn peuvent_se_lier(&self, a: Pid, b: Pid, ami: bool) -> bool {
+    pub(super) fn peuvent_se_lier(&self, a: Pid, b: Pid, ami: bool) -> bool {
         let place = |x: Pid| self.vivant(x) && !self.joue(x) && self.adulte(x) && self.personnes[x].liens.iter().filter(|k| k.ami == ami).count() < if ami { 3 } else { 1 };
         a != b && place(a) && place(b) && self.lien_avec(a, b).is_none() && self.proche(a, b) <= 1
     }
 
-    fn lier(&mut self, a: Pid, b: Pid, ami: bool, evt: Eid) {
+    pub(super) fn lier(&mut self, a: Pid, b: Pid, ami: bool, evt: Eid) {
         for (x, y) in [(a, b), (b, a)] { self.personnes[x].liens.push(Lien { avec: y, ami, evt, victoires: 0 }); }
     }
 
@@ -87,7 +87,7 @@ impl Monde {
         let t = self.dire(cle, Scene { a: Some(a), b: Some(b), l: Some(l), ..Default::default() });
         self.nouer_ainsi(a, b, ami, t, causes)
     }
-    fn nouer_ainsi(&mut self, a: Pid, b: Pid, ami: bool, t: String, causes: Vec<Eid>) -> bool {
+    pub(super) fn nouer_ainsi(&mut self, a: Pid, b: Pid, ami: bool, t: String, causes: Vec<Eid>) -> bool {
         if !self.peuvent_se_lier(a, b, ami) { return false; }
         let l = self.personnes[b].lieu;
         let r = self.rang(a).max(self.rang(b));
@@ -109,11 +109,12 @@ impl Monde {
         let f = self.affinite(a, b);
         let ambitieux = |x: Pid| self.personnes[x].traits.ambition > 45;
         if f >= 82 && self.opinion(a, b) > 0 && self.opinion(b, a) > 0 { self.nouer(a, b, true, "amitie", vec![]); }
-        else if f < 72 && ambitieux(a) && ambitieux(b) { self.nouer(a, b, false, "rivalite", vec![]); }
+        else if f < 83 && (ambitieux(a) || ambitieux(b)) && !self.se_disputer_la_place(a, b) { self.se_disputer_la_place(b, a); }
     }
 
     pub(super) fn vie_des_liens(&mut self) {
         for p in self.vivants.clone() {
+            self.des_de("vie_des_liens_2", p);
             if !self.adulte(p) || self.joue(p) { continue; }
             if self.personnes[p].maison.is_none() {
                 // On cherche surtout quand on n'a personne.
@@ -123,11 +124,12 @@ impl Monde {
             }
             if self.alea.sur10k(30) {
                 let l = self.personnes[p].lieu;
-                let q = *self.alea.choix(&self.par_lieu[l]);
+                let q = self.tirer(&self.par_lieu[l].clone()).unwrap();
                 if self.personnes[q].maison.is_some() || self.personnes[q].metier == Metier::Chevalier { self.rencontrer(p, q); }
             }
         }
         for p in self.vivants.clone() {
+            self.des_de("vie_des_liens", p);
             for k in self.personnes[p].liens.clone() {
                 let q = k.avec;
                 if !self.vivant(q) { self.pleurer(p, &k); }

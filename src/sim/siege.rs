@@ -54,14 +54,18 @@ impl Monde {
         let (h, m) = (self.ten(l), self.lieux[l].proprietaire);
         if let Some((quand, _)) = h.menace { if self.date > quand { self.regler_l_assaut(l); } return; }
         let (Some((depuis, refus)), repousses) = (h.insoumis, h.repousses) else { return };
-        if repousses >= TENACITE { return; }
+        // Deux fois battu, un seigneur renonce. Jusqu'au jour où il entend parler du coffre.
+        let coffre = self.lieux[l].or();
+        let tente = repousses >= TENACITE;
+        if tente && (coffre < 70 || !self.alea.pct((coffre / 30).min(12) as i32)) { return; }
         if self.date - depuis < 4 || self.en_guerre(m) || !self.alea.pct(20) { return; }
         let Some(d) = self.decideur(m).filter(|&d| !self.joue(d)) else { return };
-        let t = self.dire(if self.lieux[l].hameau.is_some() { "menace_assaut" } else { "menace_fief" }, Scene { a: Some(d), l: Some(l), ..Default::default() });
+        let t = self.dire(if tente { "menace_or" } else if self.lieux[l].hameau.is_some() { "menace_assaut" } else { "menace_fief" }, Scene { a: Some(d), l: Some(l), ..Default::default() });
         let e = self.evt(Genre::Complot, l, 24, format!("{} rassemble des hommes contre {}", tp(d), tl(l)), t, &[(Role::Acteur, d)], &[refus]);
         self.lier_maison(e, m);
         let quand = self.date + 1;
         self.ten_mut(l).menace = Some((quand, e));
+        if tente { let t = self.ten_mut(l); (t.insoumis, t.repousses) = (Some((depuis, refus)), 1); }
     }
 
     /// Les deux camps se forment. `siens` : le joueur et sa bande, s'ils sont là.
@@ -146,7 +150,7 @@ impl Monde {
             for p in c.camps[n].clone() {
                 if !self.vivant(p) || !self.alea.pct(pct) { continue; }
                 let en_face: Vec<Pid> = c.camps[1 - n].iter().copied().filter(|&q| self.vivant(q)).collect();
-                if !en_face.is_empty() { let k = *self.alea.choix(&en_face); self.mourir_au_combat(p, k, &c); }
+                if !en_face.is_empty() { let k = self.tirer(&en_face).unwrap(); self.mourir_au_combat(p, k, &c); }
             }
         }
         self.finir_l_assaut(&c, v);

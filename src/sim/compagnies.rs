@@ -31,7 +31,7 @@ impl Monde {
 
     pub(super) fn vie_des_compagnies(&mut self) {
         if self.date.rem_euclid(12) == 4 && self.compagnies.len() < self.vivants.len() / RARETE { self.fonder_une_compagnie(); }
-        for evt in self.compagnies.iter().map(|c| c.evt).collect::<Vec<_>>() { self.vivre_en_compagnie(evt); }
+        for evt in self.compagnies.iter().map(|c| c.evt).collect::<Vec<_>>() { self.des_sur("compagnies", evt); self.vivre_en_compagnie(evt); }
     }
 
     pub(super) fn fonder_une_compagnie(&mut self) {
@@ -63,7 +63,7 @@ impl Monde {
         if !loue && self.alea.pct(14) && !(10..12).contains(&self.date.rem_euclid(12)) {
             let v: Vec<Lid> = self.lieux[l].voisins.clone();
             if !v.is_empty() {
-                let vers = *self.alea.choix(&v);
+                let vers = *self.alea.elire(&v);
                 let barree = self.bande_sur(l, vers).map(|b| b.evt);
                 if let Some(b) = barree { return self.se_heurter(&c, b, l, vers); }
                 for g in &c.gens { self.placer(g.0, vers); }

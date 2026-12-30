@@ -68,6 +68,7 @@ impl Monde {
         let testaments = std::mem::take(&mut self.testaments);
         self.testaments = testaments.into_iter().filter(|&(p, c)| (self.vivant(p) || self.joue(p)) && self.vivant(c)).collect();
         for c in self.vivants.clone() {
+            self.des_de("vie_des_enfants", c);
             let mois = self.date - self.personnes[c].naissance;
             if !(84..=216).contains(&mois) || !self.vivant(c) || self.joue(c) || self.a_l_ecart(c) || self.malade(c) { continue; }
             let Some(p) = self.aupres_de(c) else { continue };
@@ -129,7 +130,7 @@ impl Monde {
 
     fn fuguer(&mut self, c: Pid, p: Pid) {
         let l = self.personnes[c].lieu;
-        let Some(vers) = (!self.lieux[l].voisins.is_empty()).then(|| *self.alea.choix(&self.lieux[l].voisins.clone())) else { return };
+        let Some(vers) = (!self.lieux[l].voisins.is_empty()).then(|| *self.alea.elire(&self.lieux[l].voisins.clone())) else { return };
         if self.isole(l) || self.isole(vers) || self.siege_devant(l).is_some() { return; }
         let causes: Vec<Eid> = self.pire_contre(c, p).map(|s| s.evt).into_iter().collect();
         let t = self.dire("enfance_fugue", Scene { a: Some(c), b: Some(p), l: Some(vers), ..Default::default() });

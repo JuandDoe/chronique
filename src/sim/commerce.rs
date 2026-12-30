@@ -4,7 +4,6 @@ use super::*;
 
 /// Un sac de grain, en mesures de grenier.
 pub(crate) const SAC_DE_GRAIN: i64 = 20;
-pub(crate) const MULE: i64 = 30;
 
 impl Denree {
     pub const TOUTES: [Denree; 5] = [Denree::Grain, Denree::Sel, Denree::Fer, Denree::Drap, Denree::Fourrures];
@@ -71,7 +70,8 @@ impl Monde {
         self.cours.retain(|_, n| { *n = *n * 2 / 3; *n != 0 });
         if !(2..=10).contains(&self.date.rem_euclid(12)) { return; }
         for p in self.vivants.clone() {
-            if self.personnes[p].metier != Metier::Marchand || self.personnes[p].maison.is_some() || self.personnes[p].or() < 5 || self.age(p) > 65 || !self.disponible(p) || !self.alea.pct(16) { continue; }
+            self.des_de("vie_des_marches", p);
+            if self.personnes[p].metier != Metier::Marchand || self.personnes[p].maison.is_some() || self.personnes[p].or() < 5 || self.age(p) > 65 || !self.disponible(p) || !self.a_le_temps(p) || !self.alea.pct(16) { continue; }
             self.faire_la_route(p);
         }
     }
@@ -82,9 +82,8 @@ impl Monde {
         let affaire = self.lieux[l].voisins.iter().flat_map(|&v| Denree::TOUTES.map(|d| (self.cours(v, d) - self.cours(l, d) - 1, v, d))).max_by_key(|x| (x.0, x.1, x.2)).filter(|x| x.0 >= MARGE);
         let Some((_, v, d)) = affaire else { return };
         let depart = self.personnes[p].or();
-        if !self.personnes[p].mule && depart >= MULE + 15 && self.alea.pct(25) {
-            self.payer(Bourse::Personne(p), Bourse::Lieu(l), MULE);
-            self.personnes[p].mule = true;
+        if !self.personnes[p].mule && depart >= self.prix(l, Bien::Mule) + 15 && self.alea.pct(25) {
+            self.personnes[p].mule = self.marchander(l, Bien::Mule, p, Bourse::Lieu(l)).is_some();
         }
         // Sur une route qu'on dit mauvaise, on ne part pas seul.
         let garde = self
@@ -111,6 +110,8 @@ impl Monde {
         let mut n = 0;
         while n < place && self.cours(v, d) > self.cours(l, d) + MARGE && self.charger(p, l, d) { n += 1; }
         if n == 0 { return; }
+        self.prendre(p, temps::ROUTE);
+        self.trajets.push(Trajet { qui: p, de: l, a: v, retour: true });
         if let Some(b) = self.bande_sur(l, v).map(|b| b.evt).filter(|_| self.alea.pct(if self.personnes[p].mule { 40 } else { 25 })) {
             let passe = match garde {
                 Some(q) if self.alea.pct(60) => { self.mener_a_bon_port(q, p, v); let e = self.evts.len() - 1; self.evts[e].causes.push(b); true }
@@ -140,6 +141,7 @@ impl Monde {
     /// Une fois l'an : là où plus personne ne vend rien, quelqu'un finit par charger une hotte.
     pub(super) fn devenir_colporteur(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("devenir_colporteur", l as u64);
             if self.lieux[l].hameau.is_some() || self.par_lieu[l].iter().any(|&p| self.personnes[p].metier == Metier::Marchand && self.adulte(p)) || !self.alea.pct(12) { continue; }
             let v: Vec<Pid> = self.par_lieu[l].iter().copied().filter(|&p| { let q = &self.personnes[p]; self.disponible(p) && self.age(p) < 40 && q.maison.is_none() && matches!(q.metier, Metier::Paysan | Metier::Artisan) && q.traits.ruse > 48 && q.or() >= 5 && q.serment.is_none() }).collect();
             let Some(p) = self.tirer(&v) else { continue };

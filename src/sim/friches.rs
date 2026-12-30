@@ -50,6 +50,7 @@ impl Monde {
         for p in self.vivants.clone() { let q = &mut self.personnes[p]; if q.don == Don::Aucun && q.raison < 100 { q.raison += 1; } }
         for k in (0..self.eclats.len()).rev() { let p = self.eclats[k].0; if !self.vivant(p) && !self.joue(p) { self.eclats.remove(k); } }
         for evt in self.friches.iter().map(|f| f.evt).collect::<Vec<_>>() {
+            self.des_sur("vie_des_friches", evt);
             let Some(k) = self.friches.iter().position(|f| f.evt == evt) else { continue };
             if self.date % 5 == 0 { self.friches[k].force -= 1; }
             let f = self.friches[k];

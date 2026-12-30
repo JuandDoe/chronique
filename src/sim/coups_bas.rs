@@ -172,6 +172,7 @@ impl Monde {
     pub(super) fn vie_des_secrets(&mut self) {
         let date = self.date;
         for mut m in std::mem::take(&mut self.mysteres) {
+            self.des_de("vie_des_secrets", m.victime);
             let age = date - self.personnes[m.victime].mort.unwrap_or(date);
             if age == 0 { self.mysteres.push(m); continue; }
             if m.accident {
@@ -188,7 +189,7 @@ impl Monde {
             self.mysteres.push(m);
         }
         let menteurs: Vec<Cid> = self.rumeurs.iter().enumerate().rev().take_while(|(_, r)| date - r.date < MEMOIRE).filter(|(_, r)| !r.vraie && !r.eventee && r.date < date && r.auteur.is_some_and(|a| self.vivant(a))).map(|(c, _)| c).collect();
-        for c in menteurs.into_iter().rev() { if self.alea.sur10k(70) { self.demasquer(c); } }
+        for c in menteurs.into_iter().rev() { self.des_sur("demasquer", self.rumeurs[c].evt); if self.alea.sur10k(70) { self.demasquer(c); } }
         self.regler_successions();
     }
 

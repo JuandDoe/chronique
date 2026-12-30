@@ -53,7 +53,7 @@ impl Bulle {
             v.push(if f.terres > 0 || grain.is_some_and(|n| n > 0) { ("manger ce que donne ta terre".into(), 0, Offre::Manger) } else { ("cuisiner".into(), 1, Offre::Manger) });
             v.extend(self.choix_de_la_reserve());
             if grain.is_some() { v.extend(self.choix_du_maitre()); return Some((self.etat_de_siege(), v)); }
-            if f.terres < 4 { v.push(("acheter un champ : huit pièces par moisson".into(), TERRE, Offre::Defricher)); }
+            if f.terres < 4 { v.push(("acheter un champ : huit pièces par moisson".into(), self.w.prix(self.lieu, Bien::Champ), Offre::Defricher)); }
             return Some((match f.terres { 0 => "Quatre murs, et ils sont à toi.".into(), 1 => "Un champ porte ton nom.".into(), n => format!("{n} champs portent ton nom.") }, v));
         }
         if self.a_vendre(b) { return Some(("Des volets clos, de la poussière. Personne ne vit ici.".into(), vec![("acheter cette maison".into(), MAISON, Offre::Acquerir(b))])); }
@@ -84,7 +84,7 @@ impl Bulle {
                 self.scene += 1;
                 self.noter("La clé est lourde. C'est chez toi.".into());
             }
-            Offre::Defricher => { if let Some(f) = &mut self.foyer { f.terres += 1; } self.noter("Un champ de plus. À la moisson, il paiera.".into()); }
+            Offre::Defricher => { let (l, n) = (self.lieu, self.w.prix(self.lieu, Bien::Champ)); self.w.retenir_le_prix(l, Bien::Champ, n * 105 / 100); if let Some(f) = &mut self.foyer { f.terres += 1; } self.noter("Un champ de plus. À la moisson, il paiera.".into()); }
             Offre::Soiree(q) => {
                 self.soirees.insert(q, self.w.date);
                 let e = self.w.passer_la_soiree(moi, q, l);

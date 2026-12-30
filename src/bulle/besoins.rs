@@ -541,7 +541,12 @@ impl Bulle {
             None => 2,
             Some(z) => {
                 if !z.contient(self.case(i)) && !self.corps[i].chemin.is_empty() { return; }
-                if self.tic.is_multiple_of(9 * TICS_PAR_SECONDE) { let c = self.au_hasard(z); self.diriger(i, c); }
+                if self.tic.is_multiple_of(9 * TICS_PAR_SECONDE) {
+                    let c = self.au_hasard(z);
+                    self.diriger(i, c);
+                    // Un champ que l'eau coupe en deux se travaille d'une seule rive.
+                    if self.corps[i].chemin.len() as i32 > 2 * (z.l + z.h) { self.corps[i].chemin.clear(); }
+                }
                 match self.w.date.rem_euclid(12) { 6..=8 => 2, 10 | 11 | 0 | 1 => 4, _ => 3 }
             }
         };

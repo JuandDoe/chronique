@@ -12,6 +12,7 @@ Cette page est l'entrée du wiki. Il vient du code et se reconstruit avec `cargo
 # Comprendre
 
 - [Les causes](crate::wiki::causes) : pourquoi les choses arrivent, et comment on le retrouve.
+- [Ce qui tient le monde](crate::wiki::organique) : le temps, les routes, l'obéissance, la mémoire.
 - [La matière](crate::wiki::matiere) : sel, fer, drap, fourrures, et ce qui arrive quand une route se ferme.
 - [Les usages](crate::wiki::usages) : ce que chaque village tient pour juste, et pourquoi il change d'avis.
 - [L'or](crate::wiki::or) : d'où il vient, par où il passe.

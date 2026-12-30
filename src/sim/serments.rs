@@ -121,10 +121,11 @@ impl Monde {
 
     pub(super) fn vie_des_serments(&mut self) {
         for p in self.vivants.clone() {
-            if (p as i32 + self.date) % 12 != 3 || !self.disponible(p) || self.age(p) >= 55 || self.jure_de(p).is_some() || self.projet_de(p).is_some() { continue; }
+            self.des_de("vie_des_serments", p);
+            if (p as i32 + self.date) % 12 != 3 || !self.disponible(p) || self.age(p) >= 55 || self.jure_de(p).is_some() || !self.a_le_temps(p) { continue; }
             let t = self.personnes[p].traits;
             if t.ambition + t.courage < 105 || !self.alea.pct(7) { continue; }
-            if let Some(quoi) = self.de_quoi_rever(p) { let causes: Vec<Eid> = self.ce_qui_pousse(p).into_iter().collect(); self.faire_serment(p, quoi, &causes); }
+            self.jurer_comme(p);
         }
         let mut oublies = std::mem::take(&mut self.jures);
         oublies.retain(|j| self.personnes[j.qui].mort.is_none_or(|m| self.date - m < MEMOIRE));
@@ -149,7 +150,7 @@ impl Monde {
     }
 
     /// Ce que p peut vouloir, là où il en est de sa vie.
-    pub(super) fn de_quoi_rever(&mut self, p: Pid) -> Option<Envie> {
+    pub(super) fn de_quoi_rever(&self, p: Pid) -> Vec<Envie> {
         let q = &self.personnes[p];
         let (t, roture) = (q.traits, q.maison.is_none());
         let mut v = vec![];
@@ -163,7 +164,7 @@ impl Monde {
         if q.metier == Metier::Chevalier { v.push(Envie::Nom); if roture { v.push(Envie::Fief); } }
         if roture && self.fief_de(p).is_some() { v.push(Envie::Maison); }
         v.retain(|&x| self.a_sa_portee(p, x));
-        if v.is_empty() { None } else { Some(*self.alea.choix(&v)) }
+        v
     }
 
     /// Un mois de plus à y penser : on travaille un peu plus, on part un peu plus loin. Le reste se joue là où ces choses arrivent d'ordinaire.

@@ -1,7 +1,7 @@
 //! Ce que le joueur transporte, achète et vend. Les prix sont ceux de tout le monde : `sim/commerce.rs`.
 
 use super::*;
-use crate::sim::commerce::{MULE, SAC_DE_GRAIN};
+use crate::sim::commerce::SAC_DE_GRAIN;
 use crate::sim::matiere::BALLOT;
 use std::collections::VecDeque;
 
@@ -55,7 +55,7 @@ impl Bulle {
         if let Some(c) = &mut self.comptoir { c.marche = true; }
     }
     pub(super) fn betes_a_vendre(&self) -> Choses {
-        let mule = (!self.commerce.mule).then(|| ("acheter une mule, qui porte douze ballots".to_string(), MULE, Offre::Mule));
+        let mule = (!self.commerce.mule).then(|| ("acheter une mule, qui porte douze ballots".to_string(), self.w.prix(self.lieu, Bien::Mule), Offre::Mule));
         mule.into_iter().chain(self.acheter_une_bete()).collect()
     }
     /// Reste-t-il de cette denrée à vendre ici ?
@@ -96,7 +96,7 @@ impl Bulle {
                 }
                 if self.commerce.cargaison.is_empty() { self.comptoir = None; } else { self.tenir_marche(true); }
             }
-            Offre::Mule => { self.commerce.mule = true; self.noter("Elle mord, dit le vendeur. Mais elle marche.".into()); }
+            Offre::Mule => { self.w.retenir_le_prix(l, Bien::Mule, prix * 105 / 100); self.commerce.mule = true; self.noter("Elle mord, dit le vendeur. Mais elle marche.".into()); }
             _ => {}
         }
     }

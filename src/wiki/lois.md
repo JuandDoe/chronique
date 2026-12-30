@@ -10,6 +10,7 @@ Une consigne se relit, s'oublie, se contourne. Une loi écrite pour la machine f
 | [Kani](https://model-checking.github.io/kani/) | toutes les valeurs d'une petite fonction | `payer()`, les index |
 | [`lois()`](crate::modele::Monde::lois) | chaque mois de quelques mondes, la fin de chaque partie de robot | un mort n'agit pas et ne reste dans aucune liste, une cause précède son effet |
 | `examples/sante.rs` | mille ans de huit mondes | assez de paysans, assez de noms |
+| `examples/organique.rs` | trois cents ans de seize mondes | des maisons qui montent et qui tombent, des attaquants qui perdent |
 
 Un monde sans faute rend une liste vide :
 
@@ -31,7 +32,7 @@ On regarde chaque mois, et pas seulement la fin : une faute de l'an 20 peut s'ê
 Celui qui écrit le code écrit aussi ce qui le juge. Rien ne l'empêcherait d'élargir une borne pour que tout passe, et personne ne le verrait. Trois choses y veillent :
 
 - `examples/garde.rs` compare la branche à `main`. Une borne élargie, une empreinte changée, un essai supprimé, un avertissement éteint : refusé, sauf si un commit porte la ligne `Garde-fou : lequel, pourquoi`. Ces lignes vont dans les notes de version. Resserrer ne demande rien.
-- `sante` et `equilibre` jouent aussi, avec `-- neuves`, des mondes tirés du numéro de version. Un écart y avertit seulement : si une mesure ne tient que sur les graines connues, on le sait.
+- `sante`, `organique` et `equilibre` jouent aussi, avec `-- neuves`, des mondes tirés du numéro de version. Un écart y avertit seulement : si une mesure ne tient que sur les graines connues, on le sait.
 - `./verifier` lance tout, et Git refuse d'envoyer `main` tant que ce contenu-là n'y est pas passé.
 
 Pour savoir si un essai voit vraiment quelque chose, [cargo-mutants](https://mutants.rs) casse le code exprès, un endroit à la fois. Il recompile à chaque fois : on le vise sur une fonction et sur l'essai qui la garde, jamais sur tout le projet.

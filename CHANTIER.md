@@ -4,6 +4,10 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
 
 **Pour reprendre** : lire « Où j'en suis », puis « Comment c'est fait ». Tout se passe sur la branche `gigantesque`, dans la copie de travail `../chronique-gigantesque`. Rien n'entre dans `main` et rien ne part sur GitHub sans l'accord de l'utilisateur. La branche `organique` est à une autre session : ne pas y toucher. Fusionnée dans `main` le 30/12/2026 (v0.43.2) avec l'accord de l'utilisateur : `main` a maintenant les grands mondes, et la suite (10, 11) se continue ici.
 
+**Réconciliation** : `origin/main` est fusionné dans `gigantesque` pour récupérer le petit moteur organique et la version 0.43.2.
+Son apport porte `REGLES` de 46 à 47 ; ce n'est pas un changement du futur format de session.
+Les personnes importées reçoivent leur `sceau` de leur `Etoile` du grand monde, jamais de leur numéro d'inscription.
+
 ## Où j'en suis
 
 - [x] Copie de travail, branche, ce fichier
@@ -316,7 +320,8 @@ La traduction est bornée : 120 personnes par défaut, 500 au maximum, sans coup
 Les liens vers des personnes non sélectionnées sont comptés et écartés. Le plan physique, l'or, les maisons nobles, les dettes et les autres états absents du fichier ne sont **pas** traduits ; le plan de la bulle reste dérivé du petit `Monde`.
 Les dates importées sont bornées entre zéro et la date d'accueil : un fichier forgé ne peut pas créer de naissance négative qui déborderait pendant les mois suivants.
 Les noms titrés restent dans la table `Aid -> Pid`, les familles sont distinguées par `(code, sexe)`, les seize métiers sont rabattus sur les six du petit moteur, les mages reçoivent `Don::Cache`, l'avidité reste neutre à 50 et `raison` est déduite de la folie.
-`cfg.population` reste le paramètre de création du socle technique : il ne faut pas le modifier pour gonfler artificiellement le monde importé. Aucune partie `.partie` n'est écrite et `REGLES = 46` ne change pas ; le jeu relit le `.chr` à chaque ouverture pour reconstruire le monde.
+`cfg.population` reste le paramètre de création du socle technique : il ne faut pas le modifier pour gonfler artificiellement le monde importé.
+Aucune partie `.partie` n'est écrite ; le jeu relit le `.chr` à chaque ouverture pour reconstruire le monde. Après la réconciliation, `REGLES = 47` vient de `main`.
 
 Preuve exécutée sur un fichier neuf :
 ```sh
@@ -337,7 +342,7 @@ Aucun fichier écrit. Pour le regarder : `cd jeu && cargo run --release -- --ins
 
 Sans `--qui`, `cargo run --release -- --instantane FICHIER --rendu pixel` relit le `.chr`, le traduit puis appelle `Bulle::regarder` dans `jeu/`.
 `--instantane` implique alors le spectateur ; `--regarder` peut être ajouté explicitement. Les options qui désignent une autre source de partie sont refusées au lieu d'être ignorées.
-La limite est de 120 personnes par défaut ; `--maximum N` la règle entre 1 et 500. Le coffre reste sans partie : aucune sauvegarde `.partie` n'est créée et `REGLES = 46` ne change pas.
+La limite est de 120 personnes par défaut ; `--maximum N` la règle entre 1 et 500. Le coffre reste sans partie : aucune sauvegarde `.partie` n'est créée. `REGLES = 47` est l'apport de la réconciliation avec `main`.
 Le village affiché est le monde d'accueil technique dont le plan est dérivé du petit `Monde`, pas le `grand::rue::Plan` exporté. Seules les personnes, leurs foyers et les liens traduits viennent du fichier.
 `--rendu simple` montre le même monde. `--heure` et `--mois` règlent l'ouverture ou la photo ; les mois franchis en attendant une heure matinale sont compensés, et `lois(0)` est revérifié après l'attente.
 Comme pour tout témoin, `R` peut entrer dans une vie, mais cette session reste sans sauvegarde. Le choix direct d'une personne est documenté au jalon « jouer » ci-dessous.
@@ -369,7 +374,9 @@ Les morts, les moins de 18 ans et les vies non libres sont refusés explicitemen
 Le foyer entier de la personne, morts comprises, est imposé dans le budget, puis les autres foyers le complètent dans le même ordre déterministe.
 Sans personne imposée, `traduire()` garde sa sélection d'avant.
 `vie_libre` est vérifié avant `Bulle::dans_la_peau`, puis une seconde fois après le réglage de `--mois`.
-Limite assumée : la session importée n'est pas durable. `Depart` ne contient que graine, années, lieu, personne et témoin, et régénère un monde ordinaire ; il ne sait pas rouvrir une traduction. Le format `.partie` et `REGLES = 46` n'ont pas changé.
+Limite constatée à ce jalon : la session importée n'est pas encore durable.
+`Depart` ne contient que graine, années, lieu, personne et témoin, et régénère un monde ordinaire ; il ne sait pas rouvrir une traduction.
+Le format `.partie` reste séparé ; `REGLES = 47` vient de la réconciliation avec `main`.
 
 Depuis la racine du dépôt, preuves exécutées avec le binaire release sur le Montfaucon du jalon précédent.
 La personne choisie est Josselin Maureron (`#14884`), absente des 120 personnes de la sélection par défaut :

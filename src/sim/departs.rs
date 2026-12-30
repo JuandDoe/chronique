@@ -30,11 +30,13 @@ impl Monde {
     /// Une fois l'an : les villages clairsemés attirent des jeunes que rien n'attache ailleurs.
     pub(super) fn repeupler(&mut self) {
         for l in 0..self.lieux.len() {
+            self.des("repeupler", l as u64);
             let ici = self.par_lieu[l].len();
             if self.lieux[l].hameau.is_some() || ici >= CLAIRSEME || !self.alea.pct(75) { continue; }
             let libre = |w: &Monde, p: Pid| w.peut_partir(p) && (18..=32).contains(&w.age(p)) && w.personnes[p].conjoint.is_none() && w.personnes[p].terres == 0 && w.promis(p).is_none() && w.tete_de(p).is_none();
             let hameaux: Vec<Lid> = (0..self.lieux.len()).filter(|&k| self.par_lieu[k].len() >= HAMEAU_PLEIN && self.lieux[k].hameau.as_ref().is_some_and(|h| h.entre.0 == l || h.entre.1 == l)).collect();
-            let v: Vec<Pid> = self.lieux[l].voisins.iter().filter(|&&v| self.par_lieu[v].len() >= 2 * ici + 6).chain(&hameaux).flat_map(|&v| &self.par_lieu[v]).copied().filter(|&p| libre(self, p)).collect();
+            // On ne part que si quelqu'un est passé là-bas, et l'a dit.
+            let v: Vec<Pid> = self.lieux[l].voisins.iter().filter(|&&v| self.par_lieu[v].len() >= 2 * ici + 6 && self.venus_de(l, v) > 0).chain(&hameaux).flat_map(|&v| &self.par_lieu[v]).copied().filter(|&p| libre(self, p)).collect();
             let Some(p) = self.tirer(&v) else { continue };
             let de = self.personnes[p].lieu;
             // Un ami dans le même cas fait la route avec.
@@ -57,7 +59,4 @@ impl Monde {
     }
     /// D'où p est arrivé, si c'est depuis moins de `mois`.
     pub fn arrive_depuis(&self, p: Pid, mois: i32) -> Option<Lid> { self.personnes[p].venu.filter(|v| self.date - self.evts[v.1].date <= mois).map(|v| v.0) }
-
-    /// Le village où l'on voit le moins de visages connus.
-    pub(super) fn village_clairseme(&self) -> Lid { (0..self.lieux.len()).filter(|&l| self.lieux[l].hameau.is_none()).min_by_key(|&l| (self.par_lieu[l].len(), l)).unwrap() }
 }
