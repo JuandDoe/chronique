@@ -2,7 +2,7 @@
 //!
 //! Repères : `creer()` fait le monde dans un fil à part et montre où il en est ; `explorer()` rouvre un dossier. Les deux finissent par `montrer()` : la page reste ouverte tant qu'on ne ferme pas.
 
-use chronique::grand::{dits::milliers, explorer, garder::Carnet, loupe::Loupe, naissance::Naissance, Taille, Terre};
+use chronique::grand::{ames::{an, DEBARQUEMENT}, dits::milliers, explorer, garder::Carnet, loupe::Loupe, naissance::Naissance, traces::Traces, Taille, Terre};
 use chronique::terminal::{self, Terminal};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -57,6 +57,27 @@ pub fn explorer(dossier: &Path) {
     println!("{}", t.italique("On déplie la carte…"));
     let x = Arc::new(explorer::Explorateur::new(ouvrir(dossier)));
     montrer(&t, &x.w, dossier, explorer::servir(x.clone()), None);
+}
+
+/// Exporte un lieu d'un grand monde — sa rue, ses familles, à une date — dans un fichier que le jeu lira demain.
+/// `lieu` est son numéro ou son nom ; `annee` la date regardée (défaut : le dernier jour complet).
+pub fn descendre(dossier: &Path, lieu: &str, annee: Option<i32>, sortie: Option<PathBuf>) {
+    let w = ouvrir(dossier);
+    let l = lieu.parse::<usize>().ok().filter(|&l| l < w.lieux.len())
+        .or_else(|| w.lieux.iter().position(|x| x.nom == lieu))
+        .unwrap_or_else(|| super::stop(format!("« {lieu} » n'est ni un numéro ni le nom d'un lieu de ce monde.")));
+    let premier = w.evts.first().map_or(DEBARQUEMENT, |e| e.date);
+    let d = annee.map_or(w.date - 1, |a| DEBARQUEMENT + (a - 1) * 12).clamp(premier, (w.date - 1).max(premier));
+    println!("{}", Terminal::detecter().italique("On déplie la rue et on relit le registre…"));
+    let x = w.instantane(&Traces::faire(&w.t), l, d).unwrap_or_else(|| super::stop("Ce lieu ne s'exporte pas.".into()));
+    let chemin = sortie.unwrap_or_else(|| {
+        let mut nom = dossier.file_name().unwrap_or_else(|| std::ffi::OsStr::new("monde")).to_owned();
+        nom.push(format!("-lieu{}-an{}.chr", l, an(d)));
+        dossier.with_file_name(nom)
+    });
+    if let Err(e) = x.ecrire_fichier(&chemin) { super::stop(format!("Écriture impossible dans « {} ». {e}", chemin.display())); }
+    println!("{}", x.resume());
+    println!("Écrit dans « {} » ({} octets). Demain, le jeu lira ce fichier.", chemin.display(), milliers(std::fs::metadata(&chemin).map_or(0, |m| m.len()) as i64));
 }
 
 /// Écrit un coffre indépendant ou son affiche seule. Un monde prolongé n'efface jamais les notes du lecteur.

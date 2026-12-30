@@ -22,6 +22,7 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
         chronique raconter PARTIE    écrit une partie du jeu en dossier Obsidian, avec sa carte
         chronique raconter DOSSIER   écrit le feuilleton et les fiches d'un grand monde pour Obsidian
         chronique affiche DOSSIER    écrit l'affiche d'un grand monde au format SVG
+        chronique descendre DOSSIER LIEU   exporte un lieu d'un grand monde : sa rue, ses familles, à une date
         chronique creer [options]    un grand monde, où tout le monde existe : on le regarde naître
         chronique explorer DOSSIER   rouvre un grand monde
 
@@ -33,8 +34,9 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
   --sans-fichiers   simule sans rien écrire, pour mesurer la vitesse
   --recits N        affiche N récits dans le terminal
   --taille T        pour « creer » : village, royaume, continent ou monde (défaut : royaume)
+  --an N            pour « descendre » : l'année regardée (défaut : la dernière)
 
-« vivre » accepte --graine, --population et --sortie. « observer » accepte aussi --annees. « raconter » et « affiche » acceptent seulement --sortie.
+« vivre » accepte --graine, --population et --sortie. « observer » accepte aussi --annees. « raconter » et « affiche » acceptent seulement --sortie. « descendre » accepte --an et --sortie.
 « creer » accepte --graine, --taille, --annees (défaut : 1000) et --sortie. S'il s'arrête en route, la même commande le reprend.";
 
 const TOUCHES: &str = "Tape une commande, puis Entrée :
@@ -280,10 +282,15 @@ fn main() {
     let mut population = None;
     let mut donnees = vec![];
     let mut a = std::env::args().skip(1).peekable();
-    let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer", "affiche"].contains(&x.as_str())).unwrap_or_default();
+    let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer", "affiche", "descendre"].contains(&x.as_str())).unwrap_or_default();
     if commande == "creer" { cfg.annees = 1000; }
     let mut taille = Some(Taille::Royaume);
-    let source = if matches!(commande.as_str(), "explorer" | "raconter" | "affiche") { a.next_if(|x| !x.starts_with('-')).map(PathBuf::from) } else { None };
+    let mut annee = None;
+    let (source, second) = match commande.as_str() {
+        "explorer" | "raconter" | "affiche" => (a.next_if(|x| !x.starts_with('-')).map(PathBuf::from), None),
+        "descendre" => (a.next_if(|x| !x.starts_with('-')).map(PathBuf::from), a.next_if(|x| !x.starts_with('-'))),
+        _ => (None, None),
+    };
     while let Some(x) = a.next() {
         let mut val = || a.next().unwrap_or_else(|| erreur(&format!("Il manque une valeur après {x}.")));
         fn nb<T: std::str::FromStr>(s: String) -> T {
@@ -297,6 +304,7 @@ fn main() {
             "--population" => { cfg.population = nb(val()); population = Some(cfg.population); }
             "--recits" => recits = nb(val()),
             "--sortie" => sortie = Some(PathBuf::from(val())),
+            "--an" => annee = Some(nb(val())),
             "--sans-fichiers" => ecrire = false,
             "-h" | "--help" | "--aide" => { println!("{}", aide(&Terminal::detecter())); return; }
             _ => erreur(&format!("Option inconnue : {x}")),
@@ -310,6 +318,7 @@ fn main() {
         "creer" => &["--graine", "--taille", "--annees", "--sortie"],
         "explorer" => &[],
         "raconter" | "affiche" => &["--sortie"],
+        "descendre" => &["--an", "--sortie"],
         _ => &["--graine", "--population", "--annees", "--sortie", "--sans-fichiers", "--recits"],
     };
     if let Some(x) = donnees.iter().find(|x| !permis.contains(&x.as_str())) { erreur(&format!("{x} n'a pas de sens avec « chronique {commande} ».")); }
@@ -317,6 +326,11 @@ fn main() {
         let monde = source.unwrap_or_else(|| erreur(&format!("Quel monde ? Donne son dossier : chronique {commande} monde-1-royaume")));
         if commande == "affiche" { return creer::emporter(&monde, sortie, true); }
         return creer::explorer(&monde);
+    }
+    if commande == "descendre" {
+        let monde = source.unwrap_or_else(|| erreur("Quel monde ? Donne son dossier : chronique descendre monde-1-royaume Montfaucon"));
+        let lieu = second.unwrap_or_else(|| erreur("Quel lieu ? Donne son numéro ou son nom : chronique descendre monde-1-royaume 12"));
+        return creer::descendre(&monde, &lieu, annee, sortie);
     }
     if commande == "creer" {
         // Le village, c'est l'autre moteur : mille personnes, et une page qui les montre toutes.

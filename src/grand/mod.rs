@@ -32,7 +32,9 @@ pub mod foi;
 pub mod folie;
 pub mod fond;
 pub mod foyers;
+#[macro_use]
 pub mod garder;
+pub mod descendre;
 pub mod guerre;
 pub mod image;
 pub mod journee;

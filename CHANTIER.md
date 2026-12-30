@@ -38,7 +38,12 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] le dossier Obsidian (`coffre.rs`, `rendre.rs`)
   - [x] l'affiche à imprimer (`affiche.rs`, `chronique affiche`, `/affiche.svg`)
   - [x] les mondes empilés et le concours (`mondes.rs`, `web/mondes.js`, boutons de l'accueil)
-- [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
+- [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer. Jalons, dans l'ordre :
+  - [x] **lire** : `chronique descendre DOSSIER LIEU [--an N] [--sortie F]` exporte un vrai lieu — son plan (`rue.rs`), ses foyers et leurs vies (`foyers.rs`, retrouvées dans le registre) — dans un fichier versionné (`descendre.rs`, mécanique `Garde` de `garder.rs`). Rien n'est inventé : l'essai vérifie que chaque vie est celle que la loupe sait, et que le fichier se relit octet par octet.
+  - [ ] **traduire** : construire un `Monde` du petit moteur valide depuis un instantané (personnes, maisons, familles, index) — le point dur : les invariants de `src/modele.rs` et `src/sim/`.
+  - [ ] **regarder** : le jeu ouvre un instantané traduit et le montre en rendu pixel, en spectateur (`--regarder`).
+  - [ ] **jouer** (idée D) : choisir une personne parmi des millions et jouer sa vie dans le petit monde.
+  - [ ] idées 90-93 : un homme dans la ligne, marcher avec l'armée, chercher les siens, vivre la catastrophe.
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
 ## L'idée
@@ -293,8 +298,16 @@ Deux boutons de l'accueil, « Les mondes empilés » et « Le concours des monde
 
 L'essai `les_mondes_autour_se_trouvent_s_ouvrent_et_se_classent` monte trois mondes dans un dossier temporaire (le nôtre, un voisin, un refait, plus un dossier qui n'est pas un monde) et vérifie la trouvaille, l'ouverture, les chiffres et les deux pages. Essai dans Chromium sur deux royaumes de cinquante ans : clic sur le bouton, fiche de la pile, puis tableau du concours rendu avec son verdict.
 
+## Descendre (jalon « lire » de la section 10)
+
+`chronique descendre DOSSIER LIEU [--an N] [--sortie F]` exporte un vrai lieu du grand monde : `Loupe::instantane()` (`descendre.rs`) rassemble son plan (`Loupe::plan()`, maisons, rues, enceintes), ses foyers (`Loupe::foyers()` : chaque famille, sa porte, les morts de l'année) et la vie entière de chacun (`Vie` du registre, superposée de l'état actuel par `Loupe::vie()`), avec son nom et son âge (`vecu()`, le brouillard n'a pas duré pour lui). Le fichier (en-tête `CHRONIQUE-LIEU`, version, puis le format `Garde`) se relit avec `Instantane::lire_fichier()` ; on refuse d'écraser. `LIEU` est un numéro ou un nom ; sans `--an`, c'est le dernier jour complet. Sur `monde-1-monde` : Aiguelouve, an 1053 — 35 444 personnes derrière 14 326 portes, 14 840 maisons au plan, 2,6 Mo. C'est la fondation de « regarder » puis « jouer » : le jeu lira ces fichiers.
+
+Notes pour le jalon « traduire » (reconnaissance du 30/12/2026) : le petit `Monde` (`src/modele.rs`) n'a rien à voir avec le modèle du grand — sa `Maison` est une famille noble qui tient un `Lieu` (devise, blason, chef, or), pas un bâtiment ; les bâtiments physiques vivent dans `src/bulle/plan.rs`. Construire un `Monde` valide à la main buterait sur tous ses invariants (`lois_des_vivants`, index `par_lieu`/`par_maison`). La voie probable : partir d'un monde neuf (`Depart::monde(graine, annees)`, `src/sim/departs.rs`) et y **injecter** la personne du grand monde — son nom, son âge, sa famille — plutôt que de traduire le lieu entier. À confirmer en ouvrant `departs.rs` et `bulle/plan.rs`.
+
 ## Pièges rencontrés
 
+- **Le registre brut n'est pas la vie vécue** : pour qui vit encore, `registre.vie()` rend l'état à la naissance (métier, enfants, maison) ; c'est `Loupe::vie()` qui y superpose l'état actuel. Tout ce qui exporte des vies passe par la loupe — l'essai de `descendre.rs` l'a trouvé en comparant au mauvais endroit.
+- **Les macros `macro_rules!` ne se ré-exportent pas par `use`** : pour les partager entre modules, `#[macro_use] pub mod garder;` dans `mod.rs`, et les modules utilisateurs se déclarent après. C'est ce que fait `descendre.rs` pour le format de l'instantané.
 - **Rien ne brûlait** : dans la page, l'indice d'un événement n'est pas son numéro. Elle ne reçoit que ceux qui comptent ; `M.e_id[i]` donne le numéro.
 - **Ni lueur ni fumée** : `generateMipmap` refuse les images à virgule (`RGBA16F`) sans une extension, et ne le dit pas. Les réductions se font à la main (`verser()`).
 - **Tous les scripts de la page partagent leurs noms** : deux `LUEUR_F`, et rien ne s'affiche. `atelier/lire_js.sh` lit la page d'un bloc.

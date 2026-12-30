@@ -28,9 +28,11 @@ pub fn maisons(gens: u32) -> usize { (gens as f32 / PAR_MAISON).ceil() as usize 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum Toit { Chaume, Tuile, Pierre, Grange, Chapelle, Eglise, Cathedrale, Chateau, Halle, Moulin, Vent, Puits, Porte, Livres, Phare, Tombeau, Tour, Place, Arbre }
+impl Toit { /// Tous les toits, par rang : pour écrire et relire (`Garde`).
+    pub const TOUS: [Toit; 19] = [Toit::Chaume, Toit::Tuile, Toit::Pierre, Toit::Grange, Toit::Chapelle, Toit::Eglise, Toit::Cathedrale, Toit::Chateau, Toit::Halle, Toit::Moulin, Toit::Vent, Toit::Puits, Toit::Porte, Toit::Livres, Toit::Phare, Toit::Tombeau, Toit::Tour, Toit::Place, Toit::Arbre]; }
 
 /// Une maison, vue d'en haut : son milieu, la direction de sa façade, la moitié de sa largeur et de sa profondeur.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Boite { pub c: P, pub u: P, pub a: f32, pub b: f32 }
 impl Boite {
     fn coins(&self) -> [P; 4] { let v = quart(self.u); [(1.0, 1.0), (1.0, -1.0), (-1.0, -1.0), (-1.0, 1.0)].map(|(i, j)| plus(plus(self.c, self.u, i * self.a), v, j * self.b)) }
@@ -48,15 +50,18 @@ impl Boite {
     }
 }
 
+#[derive(Clone, PartialEq, Debug)]
 pub struct Maison { pub boite: Boite, pub toit: Toit, /// Debout à partir de tant de foyers, et jusqu'à tant.
     pub de: u32, pub a: u32, /// Et à partir de cette date. Zéro : depuis toujours.
     pub date: Date, /// Sur quelle rue donne la porte, et à combien de mètres de son début. `EAU` : sur aucune.
     pub rue: u32, pub ou: f32 }
+#[derive(Clone, PartialEq, Debug)]
 pub struct Rue { pub points: Vec<P>, pub large: f32, pub rang: u32, /// Les ruelles à venir : à quelle distance, et de quel côté. On n'y bâtit pas.
-    bouches: Vec<(f32, f32)>, /// La rue d'où elle part, et où. `EAU` : du milieu.
+    pub bouches: Vec<(f32, f32)>, /// La rue d'où elle part, et où. `EAU` : du milieu.
     pub pere: u32, pub ou: f32 }
+#[derive(Clone, PartialEq, Debug)]
 pub struct Enceinte { pub points: Vec<P>, pub date: Date }
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq, Debug)]
 pub struct Plan { pub maisons: Vec<Maison>, pub rues: Vec<Rue>, pub murs: Vec<Enceinte>, /// Combien de maisons, au plus, y ont été debout en même temps.
     pub plein: usize }
 
