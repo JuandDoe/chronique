@@ -1,6 +1,6 @@
 // La carte : où l'on regarde, ce qu'on écrit dessus, et ce qui s'y passe.
 //
-// Repères : `V` est le regard (milieu en km, `e` points d'écran par km). `voler()` y mène en douceur. `Calques` dit ce qu'on montre. `dessiner()` pose les noms, les armées et les éclats par-dessus la terre ; `sous()` dit ce qu'il y a sous la souris.
+// Repères : `V` est le regard (milieu en km, `e` points d'écran par km). `voler()` y mène en douceur. `Calques` dit ce qu'on montre. `dessiner()` pose les noms et les éclats par-dessus la terre ; `sous()` dit ce qu'il y a sous la souris.
 
 const terre = $("#terre"), carte = $("#carte"), plume = carte.getContext("2d");
 const V = { x: 0, y: 0, e: 1, l: 0, h: 0, ratio: 1 };
@@ -80,6 +80,8 @@ function survoler(px, py) {
   if (scene) { const [t, ...u] = scene, a = document.createElement("strong"); a.textContent = t; b.replaceChildren(a, ...u.filter(Boolean).map(s => { const c = document.createElement("span"); c.textContent = s; return c; })); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
   if (Scene?.survoler) { b.hidden = true; carte.classList.remove("vise"); return; }
   if (g) { const [t, u] = Gens.dire(g), a = document.createElement("strong"), c = document.createElement("span"); a.textContent = t; c.textContent = u; b.replaceChildren(a, c); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
+  const u = Scene ? null : Armees.sous(px, py);
+  if (u) { const [t, w] = Armees.dire(u), a = document.createElement("strong"), c = document.createElement("span"); a.textContent = t; c.textContent = w; b.replaceChildren(a, c); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
   const s = sous(px, py);
   carte.classList.toggle("vise", !!s);
   if (!s || s.loin > 26) { b.hidden = true; return; }
@@ -101,6 +103,7 @@ function cliquer(px, py) {
   if (g) { if (g.qui) { Gens.choisi = g.qui.p[0]; lire("p" + g.qui.p[0]); } else Gens.page(g.chez); return; }
   // Un éclat d'abord : c'est petit, et cela ne dure pas.
   for (const x of eclats) if (x.px && Math.hypot(x.px - px, x.py - py) < 13) { lire("e" + M.e_id[x.i]); return; }
+  const u = Armees.sous(px, py); if (u) { lire("e" + u.evt); return; }
   const s = sous(px, py);
   if (!s || s.loin > 26) { fermer(); return; }
   if (s.pres || s.pays === NUL) lire("l" + s.lieu); else lire("f" + s.pays);
@@ -139,44 +142,6 @@ function taches(d) {
     if (grand) poser(e.x, e.y, r * (.9 + 1.3 * Math.sqrt(k)), 1, c, .5 * s);
   }
   return v;
-}
-
-// ---------- Les armées ----------
-
-let marches = null;
-/// Une armée est une suite de haltes : le pas, le lieu, les hommes.
-function rangerLesMarches() {
-  const par = new Map();
-  for (let i = 0; i < M.m_evt.length; i++) { let a = par.get(M.m_evt[i]); if (!a) par.set(M.m_evt[i], a = []); a.push([M.m_quand[i] / 6, M.m_ou[i], M.m_hommes[i]]); }
-  marches = [...par].map(([evt, v]) => ({ evt, v, debut: v[0][0], fin: v[v.length - 1][0] + 1.5 })).sort((a, b) => a.debut - b.debut);
-  marches.debuts = Float64Array.from(marches, a => a.debut);
-}
-/// On ne garde derrière elle que les derniers kilomètres : le chemin de toute une campagne couvrirait la carte.
-const TRACE = 150;
-function dessinerLesArmees(d) {
-  const long = duree > 40 ? 8 : 3;
-  for (let i = apres(marches.debuts, d) - 1; i >= 0; i--) {
-    const a = marches[i]; if (d - a.debut > 30) break; if (d > a.fin + long) continue;
-    let k = 0; while (k < a.v.length && a.v[k][0] <= d) k++; if (!k) continue;
-    const [quand, ici, hommes] = a.v[k - 1], [x0, y0] = [versX(M.lx[ici]), versY(M.ly[ici])]; if (x0 < -400 || y0 < -400 || x0 > V.l + 400 || y0 > V.h + 400) continue;
-    // Le chemin déjà fait, en remontant depuis l'endroit où elle est.
-    const pas = []; let reste = TRACE;
-    if (k < a.v.length) { const v = Chemins.aller(ici, a.v[k][1]), t = borner((d - quand) / Math.max(a.v[k][0] - quand, .1), 0, 1) * (v.length - 1), n = Math.floor(t); pas.push(...v.slice(0, n + 1).reverse()); if (t > n) pas.unshift([entre(v[n][0], v[n + 1][0], t - n), entre(v[n][1], v[n + 1][1], t - n)]); }
-    for (let j = k - 1; j > 0 && pas.length < 240; j--) pas.push(...[...Chemins.aller(a.v[j - 1][1], a.v[j][1])].reverse());
-    if (!pas.length) pas.push([M.lx[ici], M.ly[ici]]);
-    const pts = [[versX(pas[0][0]), versY(pas[0][1])]];
-    for (let j = 1; j < pas.length && reste > 0; j++) { reste -= Math.hypot(pas[j][0] - pas[j - 1][0], pas[j][1] - pas[j - 1][1]); pts.push([versX(pas[j][0]), versY(pas[j][1])]); }
-    const fond = d > a.fin ? 1 - (d - a.fin) / long : 1, w = 1 + Math.sqrt(hommes) / 60, t = 3 + Math.sqrt(hommes) / 22, [x, y] = pts[0];
-    // Plus c'est vieux, plus c'est pâle : quatre bouts, du plus ancien au plus neuf.
-    plume.lineCap = "butt"; plume.lineJoin = "round";
-    for (const [c, l, f] of [["20,14,12", w + 1.8, .5], ["250,226,190", w, .92]]) for (let q = 3; q >= 0; q--) { const u = Math.floor(pts.length * q / 4), v = Math.min(pts.length, Math.floor(pts.length * (q + 1) / 4) + 1); if (v - u < 2) continue; plume.beginPath(); for (let j = u; j < v; j++) plume.lineTo(...pts[j]); plume.strokeStyle = `rgba(${c},${f * fond * (1 - q * .24)})`; plume.lineWidth = l; plume.stroke(); }
-    // Le gros de la troupe : un bloc, tourné vers là où il va.
-    const p = pts[Math.min(2, pts.length - 1)], ang = pts.length > 1 ? Math.atan2(y - p[1], x - p[0]) : 0;
-    plume.save(); plume.translate(x, y); plume.rotate(ang); plume.globalAlpha = fond; plume.beginPath();
-    [[1.25, 0], [.35, .72], [-.8, .72], [-.8, -.72], [.35, -.72]].forEach(([u, v], i) => i ? plume.lineTo(u * t, v * t) : plume.moveTo(u * t, v * t)); plume.closePath();
-    plume.fillStyle = "#f7e3c0"; plume.strokeStyle = "#241a16"; plume.lineWidth = 1.2; plume.fill(); plume.stroke(); plume.restore();
-    if (hommes > 6000 && fond > .5) ecrire(milliers(hommes) + " hommes", x, y - t - 6, 12, { gras: 600, coul: "#fbeccb" });
-  }
 }
 
 // ---------- Écrire ----------
@@ -235,9 +200,9 @@ const court = s => s.replace(/^(le |la |l')/, "").replace(/^(royaume|empire|duch
 function dessiner(d) {
   plume.setTransform(V.ratio, 0, 0, V.ratio, 0, 0); plume.clearRect(0, 0, V.l, V.h);
   if (Calques.poudre && !Scene) dessinerLaPoudre(d);
-  if (Calques.armees && !Scene) dessinerLesArmees(d);
   // Rien ne s'écrit sur autre chose : on essaie des boîtes (milieu, largeur, hauteur), et on les prend toutes ou aucune.
   const boites = [], prendreLaPlace = v => { for (const [x, y, l, h] of v) for (const p of boites) if (Math.abs(x - p[0]) < (l + p[2]) / 2 && Math.abs(y - p[1]) < (h + p[3]) / 2) return false; boites.push(...v); return true; }, libre = (...b) => prendreLaPlace([b]);
+  Armees.dessiner(libre);
   if (Calques.noms) {
     // Les pays d'abord, du plus grand au plus petit ; de près, ils s'effacent devant les villages.
     const pres = borner(1 - (V.e - 9) / 14, 0, 1);

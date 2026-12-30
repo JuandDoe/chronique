@@ -189,7 +189,7 @@ garde! {
     Etat { date fief nom titre tete seigneur gens }
     Marche { evt quand ou hommes }
     Touche { evt date lieu morts }
-    Annales { noms terres pays cliches poudre marches touches verre sous par_terre }
+    Annales { noms terres pays cliches poudre marches pas touches verre sous par_terre }
 }
 
 /// Les soldats d'une bataille se suivent par numéro : l'écart suffit, et trois mille batailles tiennent sur une clé.
@@ -258,7 +258,7 @@ pub fn ouvrir_tout(mut r: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Ce que ce fichier sait lire. À augmenter dès qu'une structure change : un vieux monde se refuse poliment, il ne se lit pas de travers.
-const FORME: u32 = 2;
+const FORME: u32 = 3;
 const ENTETE: &[u8; 16] = b"CHRONIQUE-TERRE\n";
 
 /// Où est quoi, dans le dossier d'un monde.

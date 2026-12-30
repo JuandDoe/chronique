@@ -164,7 +164,7 @@ impl Terre {
 
     /// Ils descendent de cheval. Dans trente ans, leurs fils auront des vergers ; dans cent, un accent.
     fn s_installer(&mut self, h: Horde, a: usize, conquis: u16) {
-        let a = self.armees.remove(a);
+        let a = self.congedier(a);
         let (ou, f) = (a.ou as usize, h.fief as Fid);
         // La capitale, si elle est à eux ; sinon la ville la plus proche où quelqu'un commande.
         let ici_meme = self.lieux[ou].fief;
@@ -233,7 +233,7 @@ impl Terre {
 
     /// Une défaite de trop. Il y avait des enfants dans les chariots.
     fn disperser(&mut self, h: Horde, a: usize, eux: u16) {
-        let a = self.armees.remove(a);
+        let a = self.congedier(a);
         let n = a.hommes.len() + a.suite.len();
         let e = self.arrive(Evt::new(Genre::HordeBrisee).a(a.ou as usize).qui(h.chef).n(n as i32, h.partis as i32).trone(h.fief as Fid).car(h.evt).car(self.guerres.get(a.guerre as usize).map(|g| g.derniere)).pese(50 + h.pays * 4));
         self.disperser_les_gens(a, e, 26, eux);

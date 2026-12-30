@@ -422,7 +422,7 @@ impl Terre {
             if a.errante { k += 1; continue; }
             let finie = self.guerres[a.guerre as usize].fin.is_some() || !self.fiefs[a.tete as Fid].souverain();
             if a.hommes.len() < 10 || finie || a.ordre == Ordre::Rentrer || hiver && a.siege.is_none() {
-                let a = self.armees.remove(k);
+                let a = self.congedier(k);
                 if let Some(s) = &a.siege { let l = s.lieu as usize; self.lieux[l].siege = false; if !finie { self.lever_le_siege(&a); } }
                 self.renvoyer(a);
             } else { k += 1; }
@@ -500,7 +500,7 @@ impl Terre {
             let (g, c) = (a.guerre, a.camp);
             let ami = |b: &Armee| b.guerre == g && b.camp == c && b.ordre == Ordre::Rejoindre(l);
             if let Some(j) = (k + 1..self.armees.len()).find(|&j| { let b = &self.armees[j]; ami(b) && b.ou == l && b.route.is_empty() }) {
-                let mut b = self.armees.remove(j);
+                let mut b = self.congedier(j);
                 if b.hommes.len() > self.armees[k].hommes.len() { std::mem::swap(&mut b, &mut self.armees[k]); }
                 self.armees[k].fondre(b);
                 continue;

@@ -2,14 +2,14 @@
 //
 // Repères : `Temps.date` compte les mois ; `Temps.vitesse` est en mois par seconde. `image()` tourne à chaque rafraîchissement et ne fait rien si rien n'a bougé. L'adresse retient ce qu'on regarde (`retenir()`).
 
-const VITESSES = [.5, 2, 6, 12, 36, 72, 144, 288, 600];
+const VITESSES = [1 / 720, 1 / 30, 7 / 30, 1, 3, 12, 36, 72, 144, 288, 600];
 const Temps = {
   date: DEBUT, vitesse: 72, joue: false,
   aller(d) { this.date = borner(d, M.debut, M.fin - .01); sale = true; },
   jouer() { if (this.date >= M.fin - 1) this.date = M.debut; this.joue = true; $("#jouer").textContent = "Arrêter"; sale = true; },
   arreter() { this.joue = false; $("#jouer").textContent = "Lire"; sale = true; retenir(); },
   regler(k) { const i = borner(VITESSES.indexOf(this.vitesse) + k, 0, VITESSES.length - 1); this.vitesse = VITESSES[i]; this.dire(); },
-  dire() { const v = this.vitesse; $("#vitesse").textContent = v < 1 ? "un mois en deux secondes" : v < 12 ? `${v} mois par seconde` : v === 12 ? "un an par seconde" : `${v / 12} ans par seconde`; duree = Math.max(3, v * 1.1); },
+  dire() { const v = this.vitesse; $("#vitesse").textContent = v < .01 ? "une heure par seconde" : v < .1 ? "un jour par seconde" : v < 1 ? "une semaine par seconde" : v === 1 ? "un mois par seconde" : v < 12 ? `${v} mois par seconde` : v === 12 ? "un an par seconde" : `${v / 12} ans par seconde`; duree = Math.max(3, v * 1.1); },
 };
 let loinDuSol = false, hiver = .2, sieges = new Set(), avantImage = 0, memoire = 0;
 
@@ -50,7 +50,7 @@ function image(t) {
   if ([...etiquettes.values()].some(e => e.voir < .98)) sale = true;
 }
 function dessinerTout(net) {
-  mettreAJour(net); if (Scene || V.e > 380) direOu(Temps.date); else if (loinDuSol !== true) direOu(Temps.date); loinDuSol = V.e <= 380;
+  mettreAJour(net); Armees.relever(Temps.date); if (Scene || V.e > 380) direOu(Temps.date); else if (loinDuSol !== true) direOu(Temps.date); loinDuSol = V.e <= 380;
   peintre.peindre(V, { date: Temps.date, hiver, pays: Calques.pays ? borner(1.15 - (V.e - 16) / 60, .0, 1) : 0, choisi, taches: taches(Temps.date), points: Scene ? 0 : borner(1 - (V.e - 34) / 30, 0, 1) });
   dessiner(Temps.date);
   Frise.dessiner(Temps.date);
@@ -74,7 +74,7 @@ function preparerLesCommandes() {
 async function commencer() {
   try {
     [M, F] = await Promise.all([prendre("/monde"), prendre("/fond")]);
-    E = new Epoque(); rangerLesMarches(); rangerLesVoisins(); tailler(); peintre = new Peintre(terre);
+    E = new Epoque(); Armees.ranger(); rangerLesVoisins(); tailler(); peintre = new Peintre(terre);
     Frise.preparer(); preparerLesFiches(); preparerLesCommandes(); ecouter(); Temps.dire();
     toutVoir(0); Temps.date = Math.max(M.debut, M.fin - 6);
     const o = Object.fromEntries(location.hash.slice(1).split("&").map(x => x.split("=")));

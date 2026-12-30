@@ -138,7 +138,7 @@ impl Terre {
             let creux = || self.alentour(self.lieux[a.ou as usize].case as usize, 2).any(|i| self.carte.cases[i].z > 260);
             !a.errante && a.troupe == NULLE_PART && a.siege.is_none() && (260..9000).contains(&a.hommes.len()) && creux() && cle.pour(a.evt as u64).sur(1, 260)
         }) else { return };
-        let a = self.armees.remove(k);
+        let a = self.congedier(k);
         let mut d = cle.pour2(a.evt as u64, 1);
         let t = a.tete as Fid;
         let roi = self.fiefs[t].seigneur;

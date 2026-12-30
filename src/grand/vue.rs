@@ -162,6 +162,8 @@ impl Terre {
         p.longs("m_quand", a.marches.iter().map(|m| m.quand).collect());
         p.courts("m_ou", a.marches.iter().map(|m| m.ou).collect());
         p.longs("m_hommes", a.marches.iter().map(|m| m.hommes).collect());
+        p.courts("m_fief", a.marches.iter().map(|m| self.evts[m.evt as usize].trones[0]).collect());
+        p.octets("m_sorte", a.marches.iter().map(|m| self.evts[m.evt as usize].genre as u8).collect());
         p.longs("x_evt", a.touches.iter().map(|m| m.evt).collect());
         p.courts("x_date", a.touches.iter().map(|m| m.date as u16).collect());
         p.courts("x_lieu", a.touches.iter().map(|m| m.lieu).collect());

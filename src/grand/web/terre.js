@@ -70,6 +70,20 @@ uniform vec2 uTaille; uniform float uDate, uHiver, uPays_, uVieux; uniform float
 out vec4 sortie;
 ` + SOL + TERRAIN + `
 vec3 aquarelle(float t) { int k = int(t); return texelFetch(uPays, ivec2(k & 1023, k >> 10), 0).rgb; }
+// Ce que le ciel donne : la pluie de l'année, en millimètres, et la chaleur moyenne.
+vec2 climat(vec2 f, float haut) {
+  float froisse = grain(f, -2, 41).x + (uPx < .7 ? grain(f, 1, 42).x * .7 : 0.) + (uPx < .05 ? grain(f, 5, 43).x * .5 : 0.); vec2 c = texture(uSol, (vec2(uKm) + f) / uTaille).rg * 255.;
+  return vec2(c.y * 13. * (1. + froisse * .16), c.x / 3. - 40. - haut * .006 + froisse * 1.1);
+}
+// Ce que les arbres prendraient si personne ne coupait rien.
+float couvert(vec2 c) { return mix(mix(smoothstep(300., 380., c.x), smoothstep(560., 660., c.x), smoothstep(4., 6.2, c.y)), smoothstep(810., 910., c.x), smoothstep(12.8, 15.4, c.y)) * smoothstep(-1., 1.6, c.y); }
+float defriche(vec2 f, float laboure) { return smoothstep(-.5, .6, laboure + grain(f, 0, 58).x * .7); }
+// Combien de kilomètres jusqu'à la haie la plus proche : la même maille que les lopins, mais au pied d'un arbre.
+float lisere(vec2 f) {
+  ivec2 i; vec2 u; maille(f + vec2(grain(f, 1, 51).x, grain(f, 1, 52).x) * .16, 2, i, u); float d1 = 9., d2 = 9.;
+  for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) { ivec2 j = i + ivec2(a, b); vec2 v = vec2(float(a), float(b)) + .15 + .7 * vec2(alea(j, 53), alea(j, 54)) - u; float d = dot(v, v); if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d); }
+  return (sqrt(d2) - sqrt(d1)) * .25;
+}
 // À qui est ce point : la tête du pays, à combien de kilomètres est le village, combien ils y sont, et à combien est la frontière. Et de combien de kilomètres on est entré dans les champs de quelqu'un.
 vec4 partage(vec2 f, out float laboure) {
   vec2 q = f + vec2(grain(f, -3, 21).x * 3. + grain(f, -1, 23).x * .8, grain(f, -3, 22).x * 3. + grain(f, -1, 24).x * .8);
@@ -124,16 +138,14 @@ void main() {
     vec2 h = min(p, uTaille - p); col = mix(vec3(.059, .09, .125), col, smoothstep(0., 46., min(h.x, h.y)));
     if (uVieux > 0.) col = mix(col, vec3(.70, .63, .49) * (1. - .25 * smoothstep(6., 0., -z.x / 3.5 / uPx)), uVieux);
   } else {
-    float froisse = grain(f, -2, 41).x + (uPx < .7 ? grain(f, 1, 42).x * .7 : 0.) + (uPx < .05 ? grain(f, 5, 43).x * .5 : 0.);
-    vec2 ciel = texture(uSol, p / uTaille).rg * 255.;
-    float mm = ciel.y * 13. * (1. + froisse * .16), chaud = ciel.x / 3. - 40. - z.x * .006 + froisse * 1.1;
+    vec2 ciel = climat(f, z.x); float mm = ciel.x, chaud = ciel.y;
     vec3 sable = vec3(.80, .70, .50), steppe = vec3(.68, .63, .40), pre = vec3(.53, .58, .32), bois = vec3(.31, .41, .22), sapin = vec3(.25, .34, .27);
     vec3 doux = mix(mix(mix(sable, steppe, smoothstep(150., 260., mm)), pre, smoothstep(320., 430., mm)), bois, smoothstep(540., 660., mm));
     vec3 sec = mix(mix(mix(sable, steppe, smoothstep(180., 290., mm)), vec3(.60, .57, .32), smoothstep(350., 450., mm)), bois * vec3(1.08, 1.05, .9), smoothstep(800., 920., mm));
     vec3 nord = mix(steppe * vec3(.92, .96, 1.), sapin, smoothstep(280., 380., mm));
     col = mix(mix(nord, doux, smoothstep(4., 6.2, chaud)), sec, smoothstep(12.8, 15.4, chaud));
-    float foret = mix(mix(smoothstep(300., 380., mm), smoothstep(560., 660., mm), smoothstep(4., 6.2, chaud)), smoothstep(810., 910., mm), smoothstep(12.8, 15.4, chaud));
-    col = mix(vec3(.58, .57, .46), col, smoothstep(-1.2, 1.6, chaud)); foret *= smoothstep(-1., 1.6, chaud);
+    float foret = couvert(ciel);
+    col = mix(vec3(.58, .57, .46), col, smoothstep(-1.2, 1.6, chaud));
     float pente = length(z.yz);
     float roche = smoothstep(60., 210., pente) * smoothstep(250., 1100., z.x) + smoothstep(230., 420., pente);
     col = mix(col, vec3(.50, .46, .41), clamp(roche, 0., .92)); foret *= 1. - clamp(roche * 1.3, 0., 1.);
@@ -141,7 +153,7 @@ void main() {
     float laboure; vec4 q = partage(f, laboure);
     float champ = 0., haie = 9.;
     if (q.x >= 0. && uPx < 1.2) {
-      champ = smoothstep(-.5, .6, laboure + grain(f, 0, 58).x * .7) * (1. - clamp(roche * 2., 0., 1.));
+      champ = defriche(f, laboure) * (1. - clamp(roche * 2., 0., 1.));
       vec3 ble = vec3(.70, .63, .35);
       if (uPx < .11) {
         // De près, chaque lopin a son âge, son maître et son sens de labour.
@@ -158,21 +170,27 @@ void main() {
       }
       col = mix(col, ble, champ * mix(.30, .92, smoothstep(.8, .07, uPx))); foret *= 1. - champ;
     }
-    // Un arbre de loin en loin dans les prés, et davantage dans les haies.
-    float doux_ = smoothstep(-2., 4., chaud) * smoothstep(180., 420., mm), seuls = uPx < .012 ? (champ > .5 ? smoothstep(.022, .010, haie) * .55 : .05) * doux_ : 0.;
-    // Un arbre pousse dans la haie si son pied y est, pas si une de ses feuilles y touche.
-    vec2 penche = vec2(dFdx(haie), -dFdy(haie)) / uPx, lisiere = vec2(dFdx(foret), -dFdy(foret)) / uPx;
-    // Les arbres, d'abord une laine, puis chacun le sien.
-    if (foret > .02 || seuls > .01) {
-      float laine = 0.; float a = .5;
+    // Les arbres, d'abord une laine, puis chacun le sien. Un arbre de loin en loin dans les prés, et davantage dans les haies.
+    if (foret > .02) {
+      float laine = 0., a = .5;
       for (int o = 0; o < 7; o++) { float fin = exp2(float(o)) * uPx; if (fin > .6) break; if (o > 1 || uPx > .2) laine += grain(f, o, 61).x * a * smoothstep(.6, .25, fin); }
       col *= 1. + foret * clamp(laine, -1., 1.) * .26;
-      if (uPx < .012) {
-        ivec2 i; vec2 u; maille(f, 6, i, u); float t = 0., om = 0.;
-        for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) { ivec2 j = i + ivec2(a, b); float r = .30 + .32 * alea(j, 62); vec2 v = vec2(float(a), float(b)) + .1 + .8 * vec2(alea(j, 63), alea(j, 64)) - u; float pied = champ > .5 ? smoothstep(.012, .004, abs(haie + dot(penche, v) / 64.)) * .55 * doux_ : seuls; if (alea(j, 65) < max((foret + dot(lisiere, v) / 64.) * .92, pied)) { float d = length(v) / r; if (uPx < .0009) d += .13 * grain(f, 9, 67).x + .08 * grain(f, 10, 68).x; t = max(t, smoothstep(1., .75, d) * (1. + dot(v, vec2(.7, .7)) / r * .35) * (.8 + .4 * alea(j, 66))); om = max(om, smoothstep(1.15, .6, length(v - vec2(.16, .16)) / r)); } }
-        float pres = smoothstep(.012, .005, uPx);
-        col = mix(col, col * (1. - .45 * om), pres); if (uPx < .0009) t *= 1. + .26 * grain(f, 10, 69).x + .22 * grain(f, 11, 70).x + (uPx < .0002 ? .3 * grain(f, 13, 72).x : 0.); col = mix(col, vec3(.24, .35, .17) * t, pres * clamp(t * 1.6, 0., 1.) * .96);
+    }
+    if (uPx < .012) {
+      ivec2 i; vec2 u; maille(f, 6, i, u); float t = 0., om = 0.;
+      for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) {
+        ivec2 j = i + ivec2(a, b); float r = .30 + .32 * alea(j, 62), le = alea(j, 65); vec2 v = vec2(float(a), float(b)) + .1 + .8 * vec2(alea(j, 63), alea(j, 64)) - u; float d = length(v) / r; if (d > 1.36) continue;
+        // Il pousse ou non selon ce qu'il y a à son pied, pas selon ce que survole chaque feuille : sinon on le verrait coupé net.
+        vec2 pied = f + v / 64., c = climat(pied, z.x); float ouvert = champ;
+        if (champ > .01 && champ < .99) { float loin_; partage(pied, loin_); ouvert = defriche(pied, loin_); }
+        float ici = ouvert > .5 ? smoothstep(.012, .004, lisere(pied)) * .55 : .05;
+        if (le > max(couvert(c) * (1. - clamp(roche * 1.3, 0., 1.)) * (1. - ouvert) * .92, ici * smoothstep(-2., 4., c.y) * smoothstep(180., 420., c.x))) continue;
+        om = max(om, smoothstep(1.15, .6, length(v - vec2(.16, .16)) / r)); if (uPx < .0009) d += .13 * grain(f, 9, 67).x + .08 * grain(f, 10, 68).x;
+        t = max(t, smoothstep(1., .75, d) * (1. + dot(v, vec2(.7, .7)) / r * .35) * (.8 + .4 * alea(j, 66)));
       }
+      float pres = smoothstep(.012, .005, uPx); col *= 1. - .45 * om * pres;
+      if (uPx < .0009) t *= 1. + .26 * grain(f, 10, 69).x + .22 * grain(f, 11, 70).x + (uPx < .0002 ? .3 * grain(f, 13, 72).x : 0.);
+      col = mix(col, vec3(.24, .35, .17) * t, pres * clamp(t * 1.6, 0., 1.) * .96);
     }
     // L'ombre : le soleil vient d'en haut à gauche, et plus on est loin, plus on exagère.
     float ex = mix(2.2, 9.5, smoothstep(-6., 1., log2(uPx)));
@@ -364,9 +382,10 @@ class Peintre {
   }
   /// Les routes, telles que `frayer()` les a trouvées. `Chemins` les garde : les armées y marchent.
   routes() {
+    const adoucir = v => { const w = [v[0]]; for (let i = 0; i + 1 < v.length; i++) { const [a, b] = [v[i], v[i + 1]]; w.push(a.map((x, k) => x * .75 + b[k] * .25), a.map((x, k) => x * .25 + b[k] * .75)); } w.push(v[v.length - 1]); return w; };
     let k = 0; Chemins.lignes = [];
-    for (let r = 0; r < F.r_n.length; r++) { const v = []; for (let i = 0; i < F.r_n[r]; i++, k++) v.push([F.r_x[k] / 16, F.r_y[k] / 16, F.r_a[r], F.r_b[r]]); Chemins.lignes.push(v); }
-    [this.route, this.nRoute] = this.rubans(Chemins.lignes, 1);
+    for (let r = 0; r < F.r_n.length; r++) { const v = []; for (let i = 0; i < F.r_n[r]; i++, k++) v.push([F.r_x[k] / 16, F.r_y[k] / 16, F.r_a[r], F.r_b[r]]); Chemins.lignes.push(adoucir(v)); }
+    [this.route, this.nRoute] = this.rubans(Chemins.lignes, 0);
   }
   villages() {
     const g = this.g, n = M.lx.length, p = new Float32Array(n * 2);
@@ -407,7 +426,7 @@ class Peintre {
     g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
     u = prendre(this.p.eau); const t = r.vieux > .5 ? [.42, .37, .29] : [.235, .385, .455]; g.uniform3f(u.uTeinte, ...t);
     g.bindVertexArray(this.eau); g.drawArrays(g.TRIANGLE_STRIP, 0, this.nEau);
-    if (px < .5) { u = prendre(this.p.route); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.tLieux); g.uniform1i(u.uLieux, 0); g.uniform3f(u.uTeinte, ...(r.vieux > .5 ? [.36, .25, .16] : [.86, .76, .58])); g.bindVertexArray(this.route); g.drawArrays(g.TRIANGLE_STRIP, 0, this.nRoute); }
+    if (px < .5) { u = prendre(this.p.route); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.tLieux); g.uniform1i(u.uLieux, 0); const pres = borner((.004 - px) / .003, 0, 1); g.uniform3f(u.uTeinte, ...(r.vieux > .5 ? [.36, .25, .16] : [.86, .76, .58].map((c, i) => entre(c, [.64, .58, .47][i], pres)))); g.bindVertexArray(this.route); g.drawArrays(g.TRIANGLE_STRIP, 0, this.nRoute); }
     this.tacher(r.taches, prendre);
     Villes.peindre(this, vue, r, px);
     if (r.points > 0) { u = prendre(this.p.point); g.uniform1f(u.uRatio, vue.ratio); g.uniform1f(u.uFondu, r.points); g.bindVertexArray(this.points); g.drawArrays(g.POINTS, 0, M.lx.length); }
@@ -416,7 +435,7 @@ class Peintre {
     this.vivants(vue, px);
   }
   /// Ceux qui bougent : les gens dans la rue, ou une armée dans un pré.
-  vivants(vue, px) { const g = this.g; g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); if (Scene) Scene.peindre?.(this, vue, px); else Gens.peindre(this, vue, px); g.bindVertexArray(null); }
+  vivants(vue, px) { const g = this.g; g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); if (Scene) Scene.peindre?.(this, vue, px); else { Armees.peindre(this, vue, px); Gens.peindre(this, vue, px); } g.bindVertexArray(null); }
   garder(L, H) {
     const g = this.g; g.activeTexture(g.TEXTURE0);
     if (!this.image || this.imageL !== L || this.imageH !== H) { if (this.image) g.deleteTexture(this.image); this.image = this.texture(L, H, g.RGB8, g.RGB, g.UNSIGNED_BYTE, null); [this.imageL, this.imageH] = [L, H]; }

@@ -5,6 +5,7 @@
 use super::ames::{Aid, Date};
 use super::evts::{Eid, NULLE_PART};
 use super::fiefs::{Fid, Titre};
+use super::guerre::Armee;
 use super::{Terre, PAS};
 
 /// Un compte de tous les gens, lieu par lieu.
@@ -31,6 +32,8 @@ pub struct Annales {
     /// Ce qui couvait le plus : la date, les deux têtes, la charge.
     pub poudre: Vec<(Date, u16, u16, i32)>,
     pub marches: Vec<Marche>,
+    /// Le dernier pas noté.
+    pub pas: u32,
     pub touches: Vec<Touche>,
     /// Les cases changées en verre, une à une.
     pub verre: Vec<(Date, u32)>,
@@ -87,8 +90,15 @@ impl Terre {
     /// Où dorment les armées, ce pas-ci.
     pub(super) fn noter_les_marches(&mut self, pas: i32) {
         let quand = (self.date * 6 + pas) as u32;
+        self.annales.pas = quand;
         for a in &self.armees { if a.hommes.len() >= VISIBLE && a.vue != a.ou { self.annales.marches.push(Marche { evt: a.evt, quand, ou: a.ou, hommes: (a.hommes.len() + a.suite.len()) as u32 }); } }
         for a in &mut self.armees { if a.hommes.len() >= VISIBLE { a.vue = a.ou; } }
+    }
+    /// Une armée n'est plus là : dispersée, rentrée chez elle, ou fondue dans une autre. Zéro homme : c'est fini.
+    pub(super) fn congedier(&mut self, k: usize) -> Armee {
+        let a = self.armees.remove(k);
+        if a.vue != NULLE_PART { let quand = self.annales.pas.max(self.date as u32 * 6); self.annales.marches.push(Marche { evt: a.evt, quand, ou: a.ou, hommes: 0 }); }
+        a
     }
     pub(super) fn toucher(&mut self, evt: Eid, lieu: usize, morts: usize) { let date = self.date; self.annales.touches.push(Touche { evt, date, lieu: lieu as u16, morts: morts as u32 }); }
 

@@ -24,7 +24,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] la page : carte jusqu'au mètre (relief, saisons, pays, champs, routes, armées, Verre), frise, fiches, recherche dans le registre entier (`explorer.rs`, `fond.rs`, `rendre.rs`, `chercher.rs`, `web/`)
   - [x] la rue : le plan de chaque ville, une famille derrière chaque porte, et des gens qui marchent (`traces.rs`, `rue.rs`, `foyers.rs`, `web/rue.js`, `web/gens.js`)
   - [x] la bataille rejouée : jusqu'à 78 000 hommes dans le vrai pré, qu'on suit un par un (`journee.rs`, `web/hommes.js`, `web/bataille.js`)
-  - [ ] la nouvelle qui marche, « Et si », l'armée en colonne, la carte qu'on croit, le film
+  - [x] les troupes de près : quatre de front sur la vraie route, leurs chariots, leurs tentes ; la horde avec ses yourtes et ses bêtes (`web/armees.js`)
+  - [ ] la nouvelle qui marche, « Et si », la carte qu'on croit, le film
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -139,6 +140,12 @@ Pour retoucher sans recompiler : un petit relais (Node) qui lit `web/` sur le di
 
 La terre ne se repeint que si la vue ou la date change (`Peintre.garder()`) : sans cela, chaque pas d'un homme refaisait le relief. Soixante images par seconde avec cinquante mille hommes sur une RTX 4070 de portable.
 
+## Les troupes en marche
+
+`annales.marches` garde chaque halte de chaque troupe : le pas (six par mois), le lieu, les hommes ; zéro homme, c'est fini (`congedier()`). La page la fait marcher sur la route que `frayer()` a trouvée, à vingt kilomètres par jour. Au-dessus de 70 points par kilomètre, la flèche cède la place aux gens : `ordre()` dit qui marche devant et combien de front. Quarante-six mille hommes tiennent trente-cinq kilomètres de route ; la horde de 959 (189 000 personnes, clan par clan) en tient quatre-vingt-sept, et son camp, 177 000 tentes, chariots, bêtes et gens, entoure Pierrepie. Un camp ne se verse qu'une fois sur la carte graphique.
+
+Le temps va maintenant d'une heure par seconde à cinquante ans par seconde.
+
 ## La rue
 
 Un seul plan par lieu vaut à toutes les dates : la maison `k` est debout quand il y a plus de `k` foyers (`ceil(gens / 4,6)`, la même formule des deux côtés). Au-delà, il n'en reste que les murs : une ville qui a perdu la moitié de ses gens a la moitié de ses maisons en ruine, à leur place. Les grandes rues sont les routes du monde ; `Chantier` ouvre des ruelles de part et d'autre et pose les maisons sans jamais en mettre une dans l'autre (un essai le vérifie). Un plan prend de 2 à 7 ms.
@@ -175,5 +182,6 @@ Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans 
 - **Quelqu'un héritait d'un siège mort en septembre** : l'héritier était logé ailleurs, personne ne le marquait `CONNU`, et sa mort ne libérait jamais la terre. On change de siège avant d'hériter, et une loi le vérifie. Vu seulement sur les plus grands mondes : essayer chaque règle sur les trois tailles.
 - **Le pré est un miroir de la carte** : `x` va le long de la ligne et `y` vers l'autre camp, mais sur la carte `y` descend. Un angle s'y retourne (`tour - angle`) ; au premier essai, tout le monde tournait le dos à l'ennemi.
 - **La rive donnée est le milieu de la rivière** : le bord est une demi-largeur plus près, sinon les fuyards attendent dans l'eau.
-- **Un arbre coupé net** : la densité se lisait au point peint, pas au pied de l'arbre. La pente (`dFdx`) suffit pour la deviner au pied.
+- **Un arbre coupé net** : la densité se lisait au point peint, pas au pied de l'arbre. La deviner par la pente (`dFdx`) ne suffit pas : on calcule le climat, le défriché et la haie au pied même (`climat()`, `couvert()`, `lisere()`), pour le seul arbre que l'on survole.
+- **Une troupe de 189 000 hommes** semblait une faute : c'était la horde, avec ses vieux et ses enfants. La page demande maintenant ce qui a mis chaque troupe en route (`m_sorte`).
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.
