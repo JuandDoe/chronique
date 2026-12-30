@@ -2,7 +2,7 @@
 
 Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : des commits réguliers, et ce fichier tenu à jour pour pouvoir reprendre.
 
-**Pour reprendre** : lire « Où j'en suis », puis « Comment c'est fait ». Tout se passe sur la branche `gigantesque`, dans la copie de travail `../chronique-gigantesque`. Rien n'entre dans `main` et rien ne part sur GitHub sans l'accord de l'utilisateur. La branche `organique` est à une autre session : ne pas y toucher.
+**Pour reprendre** : lire « Où j'en suis », puis « Comment c'est fait ». Tout se passe sur la branche `gigantesque`, dans la copie de travail `../chronique-gigantesque`. Rien n'entre dans `main` et rien ne part sur GitHub sans l'accord de l'utilisateur. La branche `organique` est à une autre session : ne pas y toucher. Fusionnée dans `main` le 30/12/2026 (v0.43.2) avec l'accord de l'utilisateur : `main` a maintenant les grands mondes, et la suite (10, 11) se continue ici.
 
 ## Où j'en suis
 
