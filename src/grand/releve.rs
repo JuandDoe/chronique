@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 
 #[derive(Default)]
 pub struct Releve {
+    /// Les figures nées dans chaque village, dans l'ordre du registre.
+    pub figures_nees: Vec<Vec<(Aid, Vie)>>,
     /// Les plus vieux : l'âge, et qui.
     pub doyens: Vec<(i32, Aid)>,
     /// Le plus d'enfants, et le plus d'enfants enterrés.
@@ -45,11 +47,16 @@ impl Releve {
         let siecles = (t.an() / 100 + 1) as usize;
         let mort_en: Vec<u16> = { let mut v: Vec<usize> = (0..t.registre.seaux()).collect(); let mut r = Vec::with_capacity(nes); for s in ensemble(1 << 30, &mut v, |_, &mut k| t.registre.seau(k).map_or(vec![], |s| s.iter().map(|v| if v.vit() { u16::MAX } else { v.mort }).collect::<Vec<u16>>())) { r.extend(s); } r };
         let enterres: Vec<AtomicU8> = (0..nes).map(|_| AtomicU8::new(0)).collect();
-        struct Part { doyens: Vec<(i32, Aid)>, meres: Vec<(u8, Aid)>, prenoms: BTreeMap<u16, u32>, fins: Vec<[u32; 32]>, temoins: Vec<(i32, Aid)>, tires: Vec<(u64, Aid)>, vivants: u64 }
+        #[derive(Default)]
+        struct Part { figures: Vec<(Aid, Vie)>, doyens: Vec<(i32, Aid)>, meres: Vec<(u8, Aid)>, prenoms: BTreeMap<u16, u32>, fins: Vec<[u32; 32]>, temoins: Vec<(i32, Aid)>, tires: Vec<(u64, Aid)>, vivants: u64 }
         let mut seaux: Vec<usize> = (0..t.registre.seaux()).collect();
         let parts = ensemble(1 << 30, &mut seaux, |_, &mut k| {
-            let mut p = Part { doyens: vec![], meres: vec![], prenoms: BTreeMap::new(), fins: vec![[0; 32]; siecles], temoins: vec![], tires: vec![], vivants: 0 };
+            let mut p = Part { fins: vec![[0; 32]; siecles], ..Part::default() };
             let Some(s) = t.registre.seau(k) else { return p };
+            let debut = (k * SEAU) as Aid;
+            for (&q, _) in t.figures.range(debut..debut + s.len() as Aid) {
+                p.figures.push((q, s[(q - debut) as usize]));
+            }
             for (i, v) in s.iter().enumerate() {
                 let q = (k * SEAU + i) as Aid;
                 if q == 0 { continue; }
@@ -68,9 +75,10 @@ impl Releve {
             garder(&mut p.doyens, 8); garder(&mut p.meres, 8); garder(&mut p.temoins, 40); p.tires.sort_unstable(); p.tires.truncate(63);
             p
         });
-        let mut r = Releve { fins: vec![[0; 32]; siecles], ..Releve::default() };
+        let mut r = Releve { figures_nees: vec![vec![]; t.lieux.len()], fins: vec![[0; 32]; siecles], ..Releve::default() };
         let (mut prenoms, mut tires): (BTreeMap<u16, u32>, Vec<(u64, Aid)>) = Default::default();
         for p in parts {
+            for (q, v) in p.figures { if let Some(l) = r.figures_nees.get_mut(v.lieu_ne as usize) { l.push((q, v)); } }
             r.doyens.extend(p.doyens); r.meres.extend(p.meres); r.temoins.extend(p.temoins); r.vivants += p.vivants; tires.extend(p.tires);
             for (k, n) in p.prenoms { *prenoms.entry(k).or_default() += n; }
             for (a, b) in r.fins.iter_mut().zip(p.fins) { for (x, y) in a.iter_mut().zip(b) { *x += y; } }

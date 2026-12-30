@@ -100,7 +100,7 @@ impl Loupe {
         r
     }
     /// Remonte d'enfant en parent. Un parent a toujours un plus petit numéro que son enfant : on descend donc les numéros, on n'ouvre chaque seau qu'une fois, et vingt-quatre à la fois. `f` rend faux pour s'arrêter.
-    fn remonter<T>(&self, mut file: BTreeMap<Aid, T>, mut f: impl FnMut(Aid, &Vie, T, &mut BTreeMap<Aid, T>) -> bool) {
+    pub(super) fn remonter<T>(&self, mut file: BTreeMap<Aid, T>, mut f: impl FnMut(Aid, &Vie, T, &mut BTreeMap<Aid, T>) -> bool) {
         while let Some((&haut, _)) = file.last_key_value() {
             let k = haut as usize / SEAU;
             let bas = k.saturating_sub(23);

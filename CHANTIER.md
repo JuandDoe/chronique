@@ -35,7 +35,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] la ville assiégée : le tour de palissade, les tentes, les trébuchets qui tirent, la sape (`web/armees.js`)
   - [x] la création comme spectacle, la ligne de commande et les tailles (`creer.rs`, `naissance.rs`, `web/naissance.js`)
   - [x] le feuilleton, un épisode par génération et un signet pour y revenir (`feuilleton.rs`, `web/fiches.js`)
-  - [ ] l'affiche, le dossier Obsidian, le concours, les mondes empilés
+  - [x] le dossier Obsidian (`coffre.rs`, `rendre.rs`)
+  - [ ] l'affiche, le concours, les mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
@@ -269,6 +270,12 @@ Sur l'accueil, « Lire le feuilleton » ouvre le débarquement. `h0` donne la ta
 `Loupe::episodes()` fait le choix une seule fois. La carte va au lieu et au mois du récit. Le navigateur garde le dernier épisode lu pour cette taille, cette graine et ces jours effacés, à la même adresse. Une disette peut durer trois ans mot pour mot. On ne la raconte qu'une fois.
 
 Essai dans Chromium sur le royaume 28 de 360 ans, du premier au deuxième épisode, puis par la table au quinzième, retrouvé après rechargement.
+
+## Le coffre
+
+`cargo run --release -- raconter monde-1-royaume` donne un dossier indépendant. Un fichier reste une partie du jeu, un dossier désigne un grand monde. On écrit toutes les fiches liées depuis le feuilleton, puis les vingt-quatre plus citées par genre dans les tables. Les autres noms se lisent sans lien. Chaque chemin porte un numéro pour distinguer les homonymes.
+
+`Releve` range les figures par lieu de naissance pendant la lecture du registre. On remonte les mères de toute une édition en une seule passe, et l'on cherche ensemble les enfants. Le royaume 1 sur mille ans donne 40 épisodes et 610 notes. L'essai vérifie les liens et le refus d'écraser les notes du lecteur.
 
 ## Pièges rencontrés
 

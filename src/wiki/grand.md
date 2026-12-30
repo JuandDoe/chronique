@@ -34,6 +34,16 @@ La carte va du continent jusqu'à la rue : molette pour s'approcher, glisser pou
 - **Ce qu'on en croit** : la carte telle qu'on se la raconte dans un village, sur un parchemin posé sur la vraie.
 - **Ce qui couve** : les frontières où l'on s'en veut, bien avant que cela brûle.
 
+# Emporter la chronique
+
+```sh
+cargo run --release -- raconter monde-1-royaume
+```
+
+Dans Obsidian, ouvre le dossier `monde-1-royaume-chronique`, puis **Accueil.md**. Le coffre contient le feuilleton entier, les personnes, lieux et journées qui y sont cités, les tables et une sélection de leurs fiches. Les noms sans fiche restent en texte. La recherche de la carte donne accès au registre entier.
+
+Le coffre se lit même après l'arrêt de Chronique. Tu peux y écrire. Pour garder aussi une édition plus tardive du même monde, donne un autre nom avec `--sortie chronique-prolongee`. La commande refuse de remplacer un dossier existant.
+
 # Ce qui n'est pas là
 
 On ne joue pas dans un grand monde : pour cela, il y a [le jeu](crate::wiki::jouer). Et la page ne vit que tant que le programme tourne : rien ne quitte ta machine.

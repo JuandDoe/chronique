@@ -20,6 +20,7 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
         chronique vivre [options]    fait vivre le monde en direct, avec sa carte, ou le reprend
         chronique observer [options] une page web autonome : la carte rejoue toute une histoire
         chronique raconter PARTIE    écrit une partie du jeu en dossier Obsidian, avec sa carte
+        chronique raconter DOSSIER   écrit le feuilleton et les fiches d'un grand monde pour Obsidian
         chronique creer [options]    un grand monde, où tout le monde existe : on le regarde naître
         chronique explorer DOSSIER   rouvre un grand monde
 
@@ -282,7 +283,7 @@ fn main() {
     if commande == "creer" { cfg.annees = 1000; }
     let mut taille = Some(Taille::Royaume);
     let monde = if commande == "explorer" { a.next_if(|x| !x.starts_with('-')).map(PathBuf::from) } else { None };
-    let partie = if commande == "raconter" { Some(PathBuf::from(a.next().unwrap_or_else(|| erreur("Quelle partie ? Donne son fichier : chronique raconter ma-vie.partie")))) } else { None };
+    let partie = if commande == "raconter" { a.next_if(|x| !x.starts_with('-')).map(PathBuf::from) } else { None };
     while let Some(x) = a.next() {
         let mut val = || a.next().unwrap_or_else(|| erreur(&format!("Il manque une valeur après {x}.")));
         fn nb<T: std::str::FromStr>(s: String) -> T {
@@ -322,7 +323,11 @@ fn main() {
         return creer::creer(&dossier, cfg.graine, t, cfg.annees);
     }
     if commande == "observer" { return observer(cfg, sortie); }
-    if let Some(f) = partie { return raconter(&f, sortie); }
+    if commande == "raconter" {
+        let f = partie.unwrap_or_else(|| erreur("Donne le fichier d'une partie ou le dossier d'un grand monde."));
+        if f.is_dir() { return creer::raconter(&f, sortie); }
+        return raconter(&f, sortie);
+    }
     if commande == "vivre" {
         vivre(&sortie.unwrap_or_else(|| PathBuf::from(format!("monde-{}-vivant", cfg.graine))), cfg.graine, population);
         return;

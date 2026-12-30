@@ -119,9 +119,15 @@ impl Loupe {
         let m = self.maitres(l);
         if !m.is_empty() { f.liste(&format!("Elle a changé de maître {}", if m.len() == 1 { "une fois".into() } else { format!("{} fois", lettres(m.len() as i32)) }), m.iter().rev().take(14).map(|&(a, b, k)| format!("{} : {}", super::fiches::de_a(a, Some(b).filter(|&b| b < Date::MAX)), t.jf_en(k, b.min(t.date)))).collect()); }
         // Ses enfants connus.
-        let mut g: Vec<_> = t.figures.values().filter(|q| t.registre.vie(q.id).is_some_and(|v| v.lieu_ne as usize == l)).collect();
-        g.sort_by_key(|q| (Reverse((q.titre as u8 as i32) * 20 + (self.genie_de(q.id) - 900).max(0) / 5 + q.surnom.is_some() as i32 * 15 + self.traces(q.id).count().min(20) as i32), q.id));
-        f.liste("Ceux qui y sont nés", g.iter().take(12).map(|q| format!("{}, {}", t.jp(q.id), self.portrait(q.id))).collect());
+        let mut g: Vec<_> = self.releve().figures_nees[l].iter().collect();
+        g.sort_by_cached_key(|&&(p, v)| {
+            let q = &t.figures[&p];
+            (Reverse(q.titre as i32 * 20 + (genie(v.etoile) - 900).max(0) / 5 + q.surnom.is_some() as i32 * 15 + self.traces(p).count().min(20) as i32), p)
+        });
+        f.liste("Ceux qui y sont nés", g.into_iter().take(12).map(|&(p, v)| {
+            let portrait = if v.vit() { self.portrait(p) } else { self.portrait_su(&v) };
+            format!("{}, {portrait}", t.jp(p))
+        }).collect());
         // Les noms sur la pierre.
         if let Some(p) = t.memoire.pierres.iter().filter(|p| p.lieu as usize == l).max_by_key(|p| p.noms.len()) { f.partie("La pierre"); f.dire(format!("{} noms, gravés en {} après {}.", milliers(p.noms.len() as i64), an(t.evts[p.deuil as usize].date), t.evts[p.deuil as usize].pourquoi().next().map_or("la guerre".into(), |e| t.appeler(e)))); f.dire(p.noms.iter().take(30).map(|n| format!("⟦p{}|{} {}⟧", n.0, noms::prenom(n.1), noms::famille(n.2, false))).collect::<Vec<_>>().join(", ")); }
         f.blocs.push(Bloc::Geste("rue", l as u32, if vit { "Entrer dans les maisons".into() } else { "Y retourner, du temps où l'on y vivait".into() }));

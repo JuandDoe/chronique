@@ -4,7 +4,7 @@
 
 use chronique::grand::{dits::milliers, explorer, garder::Carnet, loupe::Loupe, naissance::Naissance, Taille, Terre};
 use chronique::terminal::{self, Terminal};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -44,14 +44,31 @@ pub fn creer(dossier: &Path, graine: u64, taille: Taille, annees: i32) {
     montrer(&t, &x.w, dossier, port, Some(debut.elapsed()));
 }
 
+fn ouvrir(dossier: &Path) -> Loupe {
+    let c = Carnet(dossier.to_path_buf());
+    if !c.est_un_monde() { super::stop(format!("« {} » n'est pas un grand monde. Pour en faire un : chronique creer", dossier.display())); }
+    let w = Terre::rouvrir(&c).unwrap_or_else(|e| super::stop(format!("« {} » ne s'ouvre pas : {e}.", dossier.display())));
+    Loupe::new(w)
+}
+
 /// Rouvre un monde déjà fait.
 pub fn explorer(dossier: &Path) {
-    let (t, c) = (Terminal::detecter(), Carnet(dossier.to_path_buf()));
-    if !c.est_un_monde() { super::stop(format!("« {} » n'est pas un grand monde. Pour en faire un : chronique creer", dossier.display())); }
+    let t = Terminal::detecter();
     println!("{}", t.italique("On déplie la carte…"));
-    let w = Terre::rouvrir(&c).unwrap_or_else(|e| super::stop(format!("« {} » ne s'ouvre pas : {e}.", dossier.display())));
-    let x = Arc::new(explorer::Explorateur::new(Loupe::new(w)));
+    let x = Arc::new(explorer::Explorateur::new(ouvrir(dossier)));
     montrer(&t, &x.w, dossier, explorer::servir(x.clone()), None);
+}
+
+/// Écrit un coffre indépendant. Un monde prolongé n'effacera donc jamais les notes du lecteur.
+pub fn raconter(dossier: &Path, sortie: Option<PathBuf>) {
+    let mut nom = dossier.as_os_str().to_owned();
+    nom.push("-chronique");
+    let chemin = sortie.unwrap_or_else(|| PathBuf::from(nom));
+    if chemin.exists() { super::stop(format!("« {} » existe déjà. Rien n'a été touché. Choisis un autre --sortie.", chemin.display())); }
+    let w = ouvrir(dossier);
+    println!("On relit les annales…");
+    let n = w.coffre(&chemin).unwrap_or_else(|e| super::stop(format!("Écriture impossible dans « {} ». {e}", chemin.display())));
+    println!("{} notes. Ouvre « {} » dans Obsidian, puis Accueil.md.", milliers(n as i64), chemin.display());
 }
 
 fn montrer(t: &Terminal, w: &Loupe, dossier: &Path, port: Option<u16>, duree: Option<Duration>) {

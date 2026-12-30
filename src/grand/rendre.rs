@@ -26,8 +26,8 @@ impl Fiche {
     }
 
     /// `lien` reçoit la lettre, le numéro et le nom, et rend un lien s'il y a une page au bout, le nom sinon.
-    pub fn markdown(&self, lien: &impl Fn(char, u32, &str) -> String) -> String {
-        let r = |s: &str| relier(s, lien);
+    pub fn markdown(&self, mut lien: impl FnMut(char, u32, &str) -> String) -> String {
+        let mut r = |s: &str| relier(s, &mut lien);
         let mut o = format!("# {}\n\n", clair(&self.titre));
         if !self.sous.is_empty() { o += &format!("*{}*\n\n", r(&self.sous)); }
         for b in &self.blocs {
@@ -42,6 +42,7 @@ impl Fiche {
                 Bloc::Autre(s) => o += &format!("> [!note] {}\n\n", r(s)),
                 Bloc::Deux(v) => { o += "| | Ici | Là-bas |\n|---|---|---|\n"; for x in v { o += &format!("| {} | {} | {} |\n", x[0], r(&x[1]), r(&x[2])); } o.push('\n'); }
                 Bloc::Braises(v) => { for (q, _, s) in v { o += &format!("- {}. {}\n", r(q), r(s)); } o.push('\n'); }
+                Bloc::Geste("feuilleton", n, _) if *n > 0 => o += &format!("{}\n\n", r("⟦h1|Lire le feuilleton⟧ · ⟦h0|Tous les épisodes⟧")),
                 Bloc::Geste(..) => {}
             }
         }

@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 /// Enlève les jetons : il reste le texte.
 pub fn clair(s: &str) -> String { relier(s, |_, _, nom| nom.to_string()) }
 /// Remplace chaque jeton. `f` reçoit la lettre, le numéro et le nom.
-pub fn relier(s: &str, f: impl Fn(char, u32, &str) -> String) -> String {
+pub fn relier(s: &str, mut f: impl FnMut(char, u32, &str) -> String) -> String {
     let mut o = String::with_capacity(s.len());
     let mut r = s;
     while let Some(i) = r.find('⟦') {

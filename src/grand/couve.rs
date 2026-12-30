@@ -246,7 +246,7 @@ mod essais {
             let f = w.ce_qui_couve(d);
             assert_eq!(f.blocs.iter().any(|b| matches!(b, Bloc::Braises(v) if v.len() == n.min(18))), n > 0);
         }
-        for x in r { let f = w.fiche('k', (x.qui.0 as u32) << 16 | x.qui.1 as u32).unwrap().markdown(&|_, _, s| s.to_string()); assert!(!f.contains(" 0 morts") && !f.contains('⟦'), "{f}"); }
+        for x in r { let f = w.fiche('k', (x.qui.0 as u32) << 16 | x.qui.1 as u32).unwrap().markdown(|_, _, s| s.to_string()); assert!(!f.contains(" 0 morts") && !f.contains('⟦'), "{f}"); }
         for f in w.fronts() { assert!(f.debut <= f.fin && f.qui.0 < f.qui.1); }
     }
 }

@@ -11,6 +11,7 @@ pub mod carte;
 pub mod chercher;
 pub mod cites;
 pub mod climat;
+pub mod coffre;
 pub mod des;
 pub mod dits;
 pub mod eaux;
