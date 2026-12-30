@@ -85,7 +85,7 @@ impl Loupe {
         if let Some(&e) = self.ici(l).iter().find(|&&e| { let y = &t.evts[e as usize]; matches!(y.genre, Genre::Fondation | Genre::Debarquement) && y.lieu as usize == l }) { f.fort(format!("Née en {}. {}", an(x.fonde), t.dire(e))); }
         if let Some(nom) = &x.avant { f.dire(format!("Elle s'appelait autrement, avant l'année où l'on a tout oublié : {nom}. Personne là-bas ne le sait.")); }
         if let Pourquoi::Souvenir(e) = x.pourquoi { f.dire(format!("Son nom vient de ce qui s'est passé là : {}.", t.appeler(e))); }
-        let mere = (x.mere != NULLE_PART).then(|| x.mere as usize);
+        let mere = (x.mere != NULLE_PART).then_some(x.mere as usize);
         let filles: Vec<usize> = (0..t.lieux.len()).filter(|&k| t.lieux[k].mere as usize == l && k != l).collect();
         f.faits(vec![("Sa mère", mere.map_or(String::new(), |m| t.jl(m as u16))),
             ("Ses filles", if filles.is_empty() { String::new() } else { let mortes = filles.iter().filter(|&&k| !t.lieux[k].vivant()).count(); format!("{}{}", enumerer(&filles.iter().take(6).map(|&k| t.jl(k as u16)).chain((filles.len() > 6).then(|| format!("{} autres", filles.len() - 6))).collect::<Vec<_>>()), if mortes > 0 { format!(" ; {} mort{}", lettres(mortes as i32), if mortes > 1 { "es" } else { "e" }) } else { String::new() }) }),

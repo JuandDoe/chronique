@@ -135,7 +135,10 @@ impl Loupe {
             r.push((x.mort as Date, format!("{}, {il} perd {qui}, {}{}.", if jour { "Le même mois".to_string() } else { a(x.mort as Date) }, t.finit(&x), par(&x)), 40));
         } }
         let mut n = 0;
-        for &q in fratrie { if q == p { continue; } if let Some(x) = self.vie(q).filter(|x| !x.vit() && x.age(0) >= 5 && x.fin.violente() && (ne + 36..=fin).contains(&(x.mort as Date))) { n += 1; if n < 4 { r.push((x.mort as Date, format!("{}, {} {}, {}{}.", a(x.mort as Date), if x.femme() { "sa sœur" } else { "son frère" }, t.jp(q), t.finit(&x), par(&x)), 26)); } } }
+        for &q in fratrie {
+            if q == p { continue; }
+            if let Some(x) = self.vie(q).filter(|x| !x.vit() && x.age(0) >= 5 && x.fin.violente() && (ne + 36..=fin).contains(&(x.mort as Date))) { n += 1; if n < 4 { r.push((x.mort as Date, format!("{}, {} {}, {}{}.", a(x.mort as Date), if x.femme() { "sa sœur" } else { "son frère" }, t.jp(q), t.finit(&x), par(&x)), 26)); } }
+        }
         // Se marier : personne ne note le jour ; le premier enfant le dit.
         let conjoint = if v.conjoint != 0 { v.conjoint } else { miens.first().and_then(|&q| t.registre.vie(q)).map_or(0, |x| if femme { x.pere } else { x.mere }) };
         if let Some(c) = self.vie(conjoint) {

@@ -58,7 +58,10 @@ impl Loupe {
             if age < 20 || conjoint.is_none() && age < 30 {
                 if let Some(j) = rang(v.mere).filter(|_| v.mere != 0).or(rang(v.pere).filter(|_| v.pere != 0)) { lier(&mut chef, i, j); } else if age < 20 && v.mere != 0 { if let Some(&j) = orphelins.get(&v.mere) { lier(&mut chef, i, j); } else { orphelins.insert(v.mere, i); } }
             } else {
-                for q in [v.mere, v.pere] { if q == 0 { continue; } if let Some(j) = rang(q) { let x = &gens[&q]; if (d - x.ne as Date) / 12 >= 62 && loge.insert(q) { lier(&mut chef, i, j); } } }
+                for q in [v.mere, v.pere] {
+                    if q == 0 { continue; }
+                    if let Some(j) = rang(q) { let x = &gens[&q]; if (d - x.ne as Date) / 12 >= 62 && loge.insert(q) { lier(&mut chef, i, j); } }
+                }
             }
         }
         let mut par: BTreeMap<usize, Vec<(Aid, Vie)>> = BTreeMap::new();

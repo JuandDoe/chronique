@@ -71,7 +71,7 @@ impl Terre {
         let date = self.date;
         let v = &self.lieux[l].ames;
         if v.is_empty() { return; }
-        let temoin = (0..30).map(|_| v[d.n(v.len() as u32) as usize]).filter(|a| a.age(date) > 11 && a.rang < 2).max_by_key(|a| (a.trait_(Trait::Ruse), a.id)).map_or(v[0], |a| a);
+        let temoin = (0..30).map(|_| v[d.n(v.len() as u32) as usize]).filter(|a| a.age(date) > 11 && a.rang < 2).max_by_key(|a| (a.trait_(Trait::Ruse), a.id)).unwrap_or(v[0]);
         let maitre = self.tete_de(l).map_or(0, |t| self.fiefs[t].seigneur);
         let ecoute = d.pct(3 + (temoin.trait_(Trait::Parole) - 50).max(0) / 4 + if maitre != 0 { (self.trait_de(maitre, Trait::Compassion) - 60).max(0) / 4 } else { 0 });
         let signe = self.arrive(Evt::new(Genre::Signe).a(l).qui(temoin.id).n(quoi.code(), ecoute as i32).car(cause));

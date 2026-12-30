@@ -105,7 +105,8 @@ impl Trait {
 #[inline]
 pub fn caractere(e: Etoile, quoi: Trait) -> i32 {
     let k = brasser(e.0 as u64 ^ quoi.cle());
-    (((k & 0xFFFF) * 101 >> 16) + ((k >> 16 & 0xFFFF) * 101 >> 16) + ((k >> 32 & 0xFFFF) * 101 >> 16)) as i32 / 3
+    let part = |x: u64| (((x & 0xFFFF) * 101) >> 16) as i32;
+    (part(k) + part(k >> 16) + part(k >> 32)) / 3
 }
 /// Le talent de mener des hommes. Un sur un million en a plus de 990 : il peut naître roi ou berger.
 #[inline]

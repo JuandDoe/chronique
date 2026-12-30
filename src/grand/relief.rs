@@ -235,8 +235,24 @@ impl Relief {
 /// Le fond de la mer descend en s'éloignant des côtes.
 fn fonds(l: usize, h: usize, g: u64, z: &mut [f32], terre: &[bool]) {
     let mut d: Vec<f32> = terre.iter().map(|&t| if t { 0.0 } else { 1e6 }).collect();
-    for i in 0..l * h { let (x, y) = (i % l, i / l); if x > 0 { d[i] = d[i].min(d[i - 1] + 1.0); } if y > 0 { d[i] = d[i].min(d[i - l] + 1.0); if x > 0 { d[i] = d[i].min(d[i - l - 1] + 1.4); } if x + 1 < l { d[i] = d[i].min(d[i - l + 1] + 1.4); } } }
-    for i in (0..l * h).rev() { let (x, y) = (i % l, i / l); if x + 1 < l { d[i] = d[i].min(d[i + 1] + 1.0); } if y + 1 < h { d[i] = d[i].min(d[i + l] + 1.0); if x > 0 { d[i] = d[i].min(d[i + l - 1] + 1.4); } if x + 1 < l { d[i] = d[i].min(d[i + l + 1] + 1.4); } } }
+    for i in 0..l * h {
+        let (x, y) = (i % l, i / l);
+        if x > 0 { d[i] = d[i].min(d[i - 1] + 1.0); }
+        if y > 0 {
+            d[i] = d[i].min(d[i - l] + 1.0);
+            if x > 0 { d[i] = d[i].min(d[i - l - 1] + 1.4); }
+            if x + 1 < l { d[i] = d[i].min(d[i - l + 1] + 1.4); }
+        }
+    }
+    for i in (0..l * h).rev() {
+        let (x, y) = (i % l, i / l);
+        if x + 1 < l { d[i] = d[i].min(d[i + 1] + 1.0); }
+        if y + 1 < h {
+            d[i] = d[i].min(d[i + l] + 1.0);
+            if x > 0 { d[i] = d[i].min(d[i + l - 1] + 1.4); }
+            if x + 1 < l { d[i] = d[i].min(d[i + l + 1] + 1.4); }
+        }
+    }
     let n = grille(l, h, |x, y| etages(g ^ 0x51, x as f32 / 60.0, y as f32 / 60.0, 4));
     for i in 0..l * h { if !terre[i] { let k = d[i] * (1.0 + 0.6 * n[i]); z[i] = -(6.0 + k * 3.5 + (k - 45.0).max(0.0) * 34.0).min(4200.0); } }
 }
@@ -277,7 +293,7 @@ fn volcans(g: u64, t: Taille, v: &[Plaque], l: usize, h: usize, z: &mut [f32], t
     let (cle, mut o): (Cle, Vec<Volcan>) = (Cle::new(g, "volcans", 0), vec![]);
     for k in 0..6000u64 {
         if o.len() == n { break; }
-        let mut d = cle.pour(k as u64);
+        let mut d = cle.pour(k);
         let (x, y) = (d.n(l as u32) as usize, d.n(h as u32) as usize);
         if x < 20 || y < 20 || x + 20 > l || y + 20 > h || !terre[y * l + x] { continue; }
         let c = contact(v, g, x as f32, y as f32);

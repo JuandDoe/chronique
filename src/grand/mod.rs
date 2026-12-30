@@ -496,7 +496,7 @@ impl Terre {
 
     /// Dans tout un pays, la même famine. On compte ses morts à mesure.
     fn avoir_faim(&mut self, k: usize, faims: &mut BTreeMap<usize, Eid>) {
-        let tete = self.tete_de(k).map_or(1 << 20 | self.lieux[k].peuple as usize, |t| t);
+        let tete = self.tete_de(k).unwrap_or(1 << 20 | self.lieux[k].peuple as usize);
         let e = match faims.get(&tete) {
             Some(&e) => e,
             None => {

@@ -182,7 +182,7 @@ impl Terre {
         p.courts("q_charge", a.poudre.iter().map(|v| v.3 as u16).collect());
         // Les étincelles : un mort au bord d'un champ, puis des granges la nuit. Et qui se bat contre qui.
         let o: Vec<(usize, &super::evts::Evt)> = self.evts.iter().enumerate().filter(|(_, x)| matches!(x.genre, Genre::Querelle | Genre::Represailles)).collect();
-        p.dire("affaires", liste(super::etincelles::AFFAIRES, |a| js(a)));
+        p.dire("affaires", liste(super::etincelles::AFFAIRES, js));
         p.longs("o_evt", o.iter().map(|x| x.0 as u32).collect());
         p.courts("o_date", o.iter().map(|x| x.1.date as u16).collect());
         p.courts("o_lieu", o.iter().map(|x| x.1.lieu).collect());

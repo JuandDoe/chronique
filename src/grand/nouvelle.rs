@@ -39,7 +39,7 @@ impl Loupe {
         let la = |k: usize| t.lieux[k].fonde <= d && t.lieux[k].mort.is_none_or(|m| m > d);
         // Qui vivait là, case par case : les voisins d'alors, pas ceux d'aujourd'hui.
         let mut ici: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-        for k in 0..t.lieux.len() { if la(k) { ici.entry(t.lieux[k].case as usize).or_default().push(k); } }
+        for (k, lieu) in t.lieux.iter().enumerate() { if la(k) { ici.entry(lieu.case as usize).or_default().push(k); } }
         let ports: Vec<usize> = (0..t.lieux.len()).filter(|&k| la(k) && t.lieux[k].port && c.cases[t.lieux[k].case as usize].cote).collect();
         let mut r = Course { jours: vec![None; t.lieux.len()], par: vec![NULLE_PART; t.lieux.len()] };
         let mut file = BinaryHeap::from([Reverse((0u32, l, l))]);

@@ -58,7 +58,7 @@ impl Des {
     #[inline]
     pub fn f(&mut self) -> f32 { (self.brut() >> 40) as f32 / 16_777_216.0 }
     /// Une valeur en cloche, autour de 0 : deux fois sur trois entre -1 et 1.
-    pub fn cloche(&mut self) -> f32 { (0..6).map(|_| self.f()).sum::<f32>() * 1.414_213_5 - 4.242_640_5 }
+    pub fn cloche(&mut self) -> f32 { (0..6).map(|_| self.f()).sum::<f32>() * std::f32::consts::SQRT_2 - 4.242_640_5 }
     /// Une valeur en cloche, entre 1 et 100, autour de 50.
     pub fn trait_(&mut self) -> i32 { ((self.n(101) + self.n(101) + self.n(101)) as i32 / 3).clamp(1, 100) }
     pub fn choix<'a, T>(&mut self, v: &'a [T]) -> &'a T { &v[self.n(v.len() as u32) as usize] }

@@ -392,9 +392,8 @@ fn tirer(c: &mut [Compagnie], k: usize, t: usize, osts: [&Ost; 2], vaut: &[Vec<i
 /// Tiendront-ils ? On regarde ses morts, et ceux d'à côté.
 fn eprouver(c: &mut [Compagnie], osts: [&Ost; 2], champ: &Champ, d: &mut Des) {
     let ou: Vec<(usize, usize, f32, f32)> = c.iter().enumerate().filter(|(_, q)| q.rompue).map(|(j, q)| (j, q.camp, q.x, q.y)).collect();
-    for k in 0..c.len() {
-        if c[k].rompue || c[k].debout.is_empty() { continue; }
-        let q = &c[k];
+    for (k, q) in c.iter_mut().enumerate() {
+        if q.rompue || q.debout.is_empty() { continue; }
         let pertes = (100 - q.debout.len() * 100 / q.depart) as i32;
         let (mut pres, mut chance) = (0, 0);
         for &(j, camp, x, y) in &ou { if j != k && (x - q.x).abs() < 80.0 && (y - q.y).abs() < 110.0 { if camp == q.camp { pres += 1; } else { chance += 1; } } }
@@ -402,7 +401,7 @@ fn eprouver(c: &mut [Compagnie], osts: [&Ost; 2], champ: &Champ, d: &mut Des) {
         if peur < q.coeur + d.entre(-10, 14) { continue; }
         // Derrière eux, il n'y a rien. Alors ils restent.
         if champ.sans_issue as usize == q.camp + 1 && d.pct(82) { continue; }
-        c[k].rompue = true;
+        q.rompue = true;
         let _ = osts;
     }
 }

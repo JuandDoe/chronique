@@ -310,7 +310,10 @@ impl Loupe {
         f.faits(vec![("Autres morts", milliers(w.civils as i64)), ("Batailles", if w.batailles > 0 { w.batailles.to_string() } else { "aucune : des murs, des granges et des routes".into() })]);
         let b: Vec<Eid> = t.batailles_de(g).map(|b| b.evt).collect();
         let mut v: Vec<Eid> = b.clone();
-        for (e, y) in t.evts.iter().enumerate().skip(w.evt as usize) { if y.date > w.fin.unwrap_or(t.date) { break; } if matches!(y.genre, Genre::Chute | Genre::Sac | Genre::Siege | Genre::ChefTue | Genre::Paix | Genre::Bouches | Genre::Croisement | Genre::Trahison) && t.remonter(e as Eid, Genre::Guerre).is_some_and(|z| std::ptr::eq(z, x)) { v.push(e as Eid); } }
+        for (e, y) in t.evts.iter().enumerate().skip(w.evt as usize) {
+            if y.date > w.fin.unwrap_or(t.date) { break; }
+            if matches!(y.genre, Genre::Chute | Genre::Sac | Genre::Siege | Genre::ChefTue | Genre::Paix | Genre::Bouches | Genre::Croisement | Genre::Trahison) && t.remonter(e as Eid, Genre::Guerre).is_some_and(|z| std::ptr::eq(z, x)) { v.push(e as Eid); }
+        }
         v.sort_by_key(|&e| (std::cmp::Reverse(t.evts[e as usize].poids), e));
         v.truncate(24);
         f.fil("Ce qui s'y est passé", v.into_iter().map(|e| self.ligne(e)).collect());
@@ -345,7 +348,7 @@ impl Loupe {
         let fin = |i: usize| regnes.get(i + 1).map_or(x.mort.unwrap_or(t.date), |r| r.1);
         f.liste(if x.commune { "Ceux qui ont eu la clé" } else { "Ceux qui l'ont tenu" }, regnes.iter().enumerate().rev().take(60).map(|(i, r)| {
             let q = t.figures.get(&r.0);
-            format!("{} : {}{}", de_a(r.1, Some(fin(i)).filter(|_| i + 1 < regnes.len() || !x.vit())), t.jp(r.0), q.filter(|q| q.mort.is_some_and(|m| m <= fin(i) + 24)).map_or(String::new(), |q| format!(", {}", accorder(q.fin.dire(q.femme), q.femme))))
+            format!("{} : {}{}", de_a(r.1, (i + 1 < regnes.len() || !x.vit()).then_some(fin(i))), t.jp(r.0), q.filter(|q| q.mort.is_some_and(|m| m <= fin(i) + 24)).map_or(String::new(), |q| format!(", {}", accorder(q.fin.dire(q.femme), q.femme))))
         }).collect());
         let mut g: Vec<usize> = (0..t.guerres.len()).filter(|&g| t.evts[t.guerres[g].evt as usize].trones.contains(&(k as u16))).collect();
         let n = g.len();

@@ -85,7 +85,9 @@ impl Loupe {
         for &p in de { if let Some(v) = self.t.registre.vie(p) { debut = debut.min(v.ne as i32 + 15 * 12); fin = fin.max(if v.vit() { self.t.date } else { v.mort as i32 + 12 }); } }
         let mut r: BTreeMap<Aid, Vec<Aid>> = de.iter().map(|&p| (p, vec![])).collect();
         if debut > fin { return r; }
-        for (parent, p) in self.relire(self.t.seaux_nes_entre(debut, fin), |p, v, r| { if v.mere != 0 && de.contains(&v.mere) { r.push((v.mere, p)); } if v.pere != 0 && de.contains(&v.pere) { r.push((v.pere, p)); } }) { r.get_mut(&parent).unwrap().push(p); }
+        for (parent, p) in self.relire(self.t.seaux_nes_entre(debut, fin), |p, v, r| {
+            for parent in [v.mere, v.pere] { if parent != 0 && de.contains(&parent) { r.push((parent, p)); } }
+        }) { r.get_mut(&parent).unwrap().push(p); }
         r
     }
     pub fn enfants_de(&self, p: Aid) -> Vec<Aid> { self.enfants(&BTreeSet::from([p])).remove(&p).unwrap_or_default() }
@@ -120,7 +122,12 @@ impl Loupe {
         let mut r = None;
         self.remonter(file, |p, v, (i, j), file| {
             if i != LOIN && j != LOIN { r = Some(Commun { qui: p, de_a: i, de_b: j }); return false; }
-            for q in [v.mere, v.pere] { if q != 0 { let x = file.entry(q).or_insert((LOIN, LOIN)); if i != LOIN { x.0 = x.0.min(i + 1); } if j != LOIN { x.1 = x.1.min(j + 1); } } }
+            for q in [v.mere, v.pere] {
+                if q == 0 { continue; }
+                let x = file.entry(q).or_insert((LOIN, LOIN));
+                if i != LOIN { x.0 = x.0.min(i + 1); }
+                if j != LOIN { x.1 = x.1.min(j + 1); }
+            }
             true
         });
         r

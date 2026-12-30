@@ -335,7 +335,7 @@ impl Terre {
             let prix = (n as i64 * self.cours / 420).max(n as i64 / 30 + 1);
             if (2..=6).contains(&mois) {
                 let ici = self.lieux[self.troupes[t].ou as usize].case as usize;
-                let client = self.actives.iter().flat_map(|&g| (0..2).filter_map(move |c| Some((g, c)))).filter_map(|(g, c)| { let f = *self.guerres[g].camps[c].first()? as Fid; let km = self.carte.distance(ici, self.lieux[self.fiefs[f].siege as usize].case as usize); (self.fiefs[f].or >= prix / 2 && km < 380 && self.fiefs[f].las < 60).then_some((self.fiefs[f].or / prix.max(1) * 40 - km as i64, g, c, f)) }).max();
+                let client = self.actives.iter().flat_map(|&g| (0..2).map(move |c| (g, c))).filter_map(|(g, c)| { let f = *self.guerres[g].camps[c].first()? as Fid; let km = self.carte.distance(ici, self.lieux[self.fiefs[f].siege as usize].case as usize); (self.fiefs[f].or >= prix / 2 && km < 380 && self.fiefs[f].las < 60).then_some((self.fiefs[f].or / prix.max(1) * 40 - km as i64, g, c, f)) }).max();
                 if let Some((_, g, c, f)) = client.filter(|_| d.pct(45)) {
                     self.payer(Bourse::Fief(f as u16), Bourse::Troupe(t as u16), prix / 2);
                     self.troupes[t].du = Some((f as u16, prix / 2));
@@ -352,7 +352,7 @@ impl Terre {
             }
             self.vivre_sur_le_pays(t, &mut d);
             // Un an sans personne à qui se vendre. Il y a une ville, là, avec un mur bas.
-            if self.date - self.troupes[t].libre > 10 && d.pct(16) { if !self.s_asseoir(t, &mut d) && d.pct(24) { self.poser_les_armes(t); } }
+            if self.date - self.troupes[t].libre > 10 && d.pct(16) && !self.s_asseoir(t, &mut d) && d.pct(24) { self.poser_les_armes(t); }
         }
     }
     /// Ils prennent ce qu'il y a, et vont voir plus loin.
@@ -451,7 +451,7 @@ impl Terre {
             let gens: usize = siens.iter().map(|&l| self.lieux[l].ames.len()).sum::<usize>() + self.lieux[ici].ames.len();
             self.fiefs[t].gueux = date;
             if self.interdit(Genre::Gueux, ici, lui.id) { continue; }
-            let cause = self.lieux[ici].famine.filter(|&e| date - self.evts[e as usize].date < 40).or(Some(self.fiefs[t].evt).filter(|_| riche)).or(self.secheresse(ici));
+            let cause = self.lieux[ici].famine.filter(|&e| date - self.evts[e as usize].date < 40).or(riche.then_some(self.fiefs[t].evt)).or(self.secheresse(ici));
             let e = self.arrive(Evt::new(Genre::Gueux).a(ici).qui(lui.id).qui(self.fiefs[t].seigneur).trone(t).n(siens.len() as i32 + 1, gens as i32).car(cause).car(self.fiefs[t].evt).pese(30 + self.fiefs[t].titre as i32 * 8 + (gens as u32 / 4000).max(1).ilog2() as i32 * 4));
             let vieux = self.lieux[ici].fief as Fid;
             self.fiefs[vieux].lieux.retain(|&x| x as usize != ici);

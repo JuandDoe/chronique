@@ -789,14 +789,13 @@ impl Terre {
         let e = self.arrive(Evt::new(Genre::Paix).a(siege).vers(self.fiefs[gagne].siege as usize).qui(self.fiefs[gagne].seigneur).qui(self.fiefs[perd].seigneur).trone(gagne).trone(perd).n(vainqueur.map_or(-1, |_| but.code()), morts as i32).car(derniere).car(self.guerres[g].evt).pese(6 + haut * 7 + (morts / 100).max(1).ilog2() as i32 * 4));
         let mut d = self.cle("paix").pour(self.cle_evt(self.guerres[g].evt));
         let durete = d.entre(20, 70) + if vainqueur.is_some() { 40 } else { 0 };
-        if vainqueur.is_some() {
+        if let Some(camp) = vainqueur {
             let grace = self.ame_de(gagne).map_or(50, |x| x.trait_(Trait::Compassion));
             let or = self.fiefs[perd].or * 45 / 100;
             self.payer(Bourse::Fief(perd as u16), Bourse::Fief(gagne as u16), or);
             self.fiefs[gagne].prestige = (self.fiefs[gagne].prestige + 12 + haut * 5).min(100);
             self.fiefs[gagne].victoires += 1;
             self.fiefs[perd].prestige = (self.fiefs[perd].prestige - 14 - haut * 5).max(-100);
-            let camp = vainqueur.unwrap();
             let plie = self.fiefs[perd].gens < self.fiefs[gagne].gens * 13 / 10;
             match (but, camp) {
                 (But::Trone(p), 0) => self.couronner(p, gagne, perd, e),

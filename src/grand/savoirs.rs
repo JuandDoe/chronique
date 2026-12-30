@@ -137,7 +137,10 @@ impl Terre {
         // Ceux qui n'ont pas de villes font comme leurs pères.
         for p in 0..np { if citadins[p] == 0 { if let Some(q) = self.peuples[p].parent { self.savoirs.peuples[p] = self.savoirs.peuples[q as usize]; } } }
         for p in 0..np {
-            let vise = 100 + (0..SAVOIRS.len()).map(|s| if citadins[p] > 0 { (SAVOIRS[s].champs as u64 * savants[p][s] / citadins[p]) as i32 } else { SAVOIRS[s].champs * (self.savoirs.peuples[p] >> s & 1) as i32 }).sum::<i32>();
+            let vise = 100 + (0..SAVOIRS.len()).map(|s| {
+                let champs = SAVOIRS[s].champs;
+                (champs as u64 * savants[p][s]).checked_div(citadins[p]).map_or_else(|| champs * (self.savoirs.peuples[p] >> s & 1) as i32, |n| n as i32)
+            }).sum::<i32>();
             // Les champs changent moins vite que les villes.
             let o = &mut self.outils[p];
             *o += (vise - *o).signum() * ((vise - *o).abs() + 7) / 8;

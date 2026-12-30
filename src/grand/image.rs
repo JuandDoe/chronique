@@ -23,12 +23,12 @@ fn rang(t: &[(u16, u8)], x: u16) -> usize { t.partition_point(|c| c.0 <= x) - 1 
 fn longueurs(freq: &[u32], max: usize) -> Vec<u8> {
     let mut l = vec![0u8; freq.len()];
     let mut feuilles: Vec<(u64, u16)> = freq.iter().enumerate().filter(|x| *x.1 > 0).map(|(i, &f)| (f as u64, i as u16)).collect();
-    if feuilles.len() < 2 { for i in 0..freq.len().min(2) { l[i] = 1; } for f in feuilles { l[f.1 as usize] = 1; if f.1 > 1 { l[1] = 0; } } return l; }
+    if feuilles.len() < 2 { l[..freq.len().min(2)].fill(1); for f in feuilles { l[f.1 as usize] = 1; if f.1 > 1 { l[1] = 0; } } return l; }
     feuilles.sort_unstable();
     // On assemble les moins fréquents deux par deux, `max` fois : chaque passage d'un signe allonge son code d'un bit.
     let mut paquet: Vec<(u64, Vec<u16>)> = vec![];
     for _ in 0..max {
-        let mut deux: Vec<(u64, Vec<u16>)> = paquet.chunks_exact(2).map(|p| (p[0].0 + p[1].0, [p[0].1.as_slice(), p[1].1.as_slice()].concat())).collect();
+        let mut deux: Vec<(u64, Vec<u16>)> = paquet.as_chunks::<2>().0.iter().map(|p| (p[0].0 + p[1].0, [p[0].1.as_slice(), p[1].1.as_slice()].concat())).collect();
         deux.extend(feuilles.iter().map(|f| (f.0, vec![f.1])));
         deux.sort_by_key(|x| x.0);
         paquet = deux;
@@ -146,7 +146,12 @@ pub fn ouvrir(v: &[u8]) -> Option<Vec<u8>> {
         let tc = table(&lc);
         let mut l: Vec<u8> = vec![];
         while l.len() < nl + nd {
-            match b.signe(&tc)? { 16 => { let x = *l.last()?; for _ in 0..b.bits(2)? + 3 { l.push(x); } } 17 => for _ in 0..b.bits(3)? + 3 { l.push(0); }, 18 => for _ in 0..b.bits(7)? + 11 { l.push(0); }, s => l.push(s as u8) }
+            match b.signe(&tc)? {
+                16 => l.resize(l.len() + b.bits(2)? as usize + 3, *l.last()?),
+                17 => l.resize(l.len() + b.bits(3)? as usize + 3, 0),
+                18 => l.resize(l.len() + b.bits(7)? as usize + 11, 0),
+                s => l.push(s as u8),
+            }
         }
         let (tl, td) = (table(&l[..nl]), table(&l[nl..]));
         loop {

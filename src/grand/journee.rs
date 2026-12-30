@@ -245,7 +245,7 @@ mod essais {
         let mut images = 0;
         let issue = b.rejouer(Some(&mut |_, v| { images += 1; assert!(v.iter().all(|q| q.x.abs() < 6000.0)); })).unwrap();
         assert!(images > 3);
-        for c in 0..2 { assert_eq!(issue.compter(c, Sort::mort) as u32, b.camps[c].tues + b.camps[c].fuyards + b.camps[c].noyes, "camp {c}"); }
+        for (c, camp) in b.camps.iter().enumerate() { assert_eq!(issue.compter(c, Sort::mort) as u32, camp.tues + camp.fuyards + camp.noyes, "camp {c}"); }
         // Le pré est au sec, près du lieu, et la page dit quelque chose de chacun.
         let tr = Traces::faire(&w);
         let p = w.pre(&tr, b);

@@ -80,7 +80,12 @@ impl Terre {
             let (va, vb) = (ca > 62 || assis(x), cb > 62 || assis(y));
             if !va && !vb { continue; }
             // On a vu leurs feux de l'autre côté de la crête. On change de route.
-            if frole { let (e, f) = (x.evt, y.evt); if va { self.armees[a].ordre = Ordre::Chercher(f); } if vb { self.armees[b].ordre = Ordre::Chercher(e); } (self.armees[a].manquee, self.armees[b].manquee) = (f, e); continue; }
+            if frole {
+                let (e, f) = (x.evt, y.evt);
+                if va { self.armees[a].ordre = Ordre::Chercher(f); }
+                if vb { self.armees[b].ordre = Ordre::Chercher(e); }
+                (self.armees[a].manquee, self.armees[b].manquee) = (f, e); continue;
+            }
             // Celui qui ne veut pas s'écarte, s'il le peut encore.
             if (!va || !vb) && d.pct(68) { let k = if va { b } else { a }; let t = self.fiefs[self.armees[k].tete as Fid].siege as usize; let ou = self.armees[k].ou as usize; self.armees[k].route = self.chemin(ou, t); self.armees[k].reste = 0; self.armees[k].moral -= 6; if self.armees[k].ou as usize == t { self.livrer(a, b, mois, &mut d); } continue; }
             self.livrer(a, b, mois, &mut d);

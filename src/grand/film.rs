@@ -136,7 +136,7 @@ impl Loupe {
         let (mut meilleure, mut note): (Vec<Aid>, f32) = (vec![], -1.0);
         for _ in 0..6 {
             let suite = self.une_lignee(nes, &prix, &vu);
-            let mut fois = vec![0i32; SORTES];
+            let mut fois = [0i32; SORTES];
             let (mut n, mut avant) = (0.0, None);
             for (p, v) in self.les_vies(&suite) {
                 let (s, m) = self.sortes(p, &v, &vu);
