@@ -4,9 +4,10 @@
 
 const PLACER_ICI = `uniform vec2 uLieu; vec4 poser(vec2 km) { vec2 e = (uLieu + km) / uPx; return vec4(e.x * 2. / uEcran.x, -e.y * 2. / uEcran.y, 0., 1.); }
 `;
-const RUE_V = COMMUN + PLACER_ICI + `uniform float uFoyers; layout(location=0) in vec2 aP; layout(location=1) in vec2 aN; layout(location=2) in vec2 aD; out float vA;
-void main() { if (aD.y >= uFoyers) { gl_Position = vec4(9.); return; } float px = max(aD.x * .0005 / uPx, .55); vA = clamp(aD.x * .001 / uPx / 1.1, .0, 1.); vec4 e = poser(aP); gl_Position = e + vec4(aN.x * px * 2. / uEcran.x, -aN.y * px * 2. / uEcran.y, 0., 0.); }`;
-const RUE_F = COMMUN + `uniform vec4 uTeinte; in float vA; out vec4 sortie; void main() { sortie = vec4(uTeinte.rgb, uTeinte.a * vA); }`;
+const RUE_V = COMMUN + PLACER_ICI + `layout(location=0) in vec2 aP; layout(location=1) in vec2 aN; layout(location=2) in vec2 aD; out float vA, vR;
+void main() { vR = aD.y; float px = max(aD.x * .0005 / uPx, .55); vA = clamp(aD.x * .001 / uPx / 1.1, .0, 1.); vec4 e = poser(aP); gl_Position = e + vec4(aN.x * px * 2. / uEcran.x, -aN.y * px * 2. / uEcran.y, 0., 0.); }`;
+// Une rue va jusqu'à sa dernière porte. Au-delà, l'herbe reprend celle qui menait à des ruines.
+const RUE_F = COMMUN + `uniform vec4 uTeinte; uniform float uFoyers, uAnciens; in float vA, vR; out vec4 sortie; void main() { if (vR >= max(uFoyers, uAnciens) || uFoyers <= 0. && vR <= 0.) discard; sortie = vec4(uTeinte.rgb, uTeinte.a * vA * (vR < uFoyers ? 1. : .38)); }`;
 
 // Trois passes : la terre battue autour de la maison, son ombre, et le toit.
 const MAISON_V = COMMUN + PLACER_ICI + SOL + TERRAIN + `
@@ -15,7 +16,7 @@ layout(location=0) in vec2 aC; layout(location=1) in vec4 aP; layout(location=2)
 out vec2 vC, vM, vF; flat out vec2 vH, vU; flat out float vToit, vGraine, vVoir, vRuine;
 const float HAUT[19] = float[19](4.5, 6.5, 8., 4.5, 7., 15., 34., 15., 8., 6., 9., 1.5, 13., 10., 34., 11., 11., 0., 5.);
 void main() {
-  gl_Position = vec4(9.); vC = aC; vToit = aT.z; vGraine = aT.w; vRuine = 0.; if (aT.z == 17. && uPasse > 0 || aT.z == 18. && uPasse == 0) return;
+  gl_Position = vec4(9.); vC = aC; vToit = aT.z; vGraine = aT.w; vRuine = 0.; if (aT.z == 17. && uPasse > 0 || (aT.z == 18. || aT.z == 16.) && uPasse == 0) return;
   if (aR.z > uDate || aR.y < uFoyers || (aT.z == 7. && uSiege < .5)) return;
   if (aR.x >= uFoyers) { if (aR.x >= uAnciens || uPasse == 1) return; vRuine = 1.; }
   vH = aT.xy * .2; vU = aP.zw;
@@ -34,10 +35,12 @@ in vec2 vC, vM, vF; flat in vec2 vH, vU; flat in float vToit, vGraine, vVoir, vR
 float de(float k) { return fract(sin(vGraine * 91.7 + k * 37.3) * 4375.5); }
 void main() {
   float m = uPx * 1000.; vec2 q = vM / vH; int t = int(vToit);
-  if (uPasse == 0 && t == 17) { vec2 g = vM / 1.7 + .4 * vec2(sin(vM.y * 1.3), sin(vM.x * 1.1)); vec2 j = abs(fract(g) - .5); float pave = smoothstep(.5, .5 - .10 - m * .4, max(j.x, j.y)); sortie = vec4(vec3(.60, .56, .48) * (m < .35 ? mix(.86, 1., pave) : .97), smoothstep(1., .90, length(vC)) * vVoir); return; }
+  if (uPasse == 0 && t == 17) { vec2 g = vM / 1.7 + .4 * vec2(sin(vM.y * 1.3), sin(vM.x * 1.1)); vec2 j = abs(fract(g) - .5); float pave = smoothstep(.5, .5 - .10 - m * .4, max(j.x, j.y)); sortie = vec4(vec3(.60, .56, .48) * (m < .35 ? mix(.86, 1., pave) : .97) * mix(vec3(1.), vec3(1.24, 1.32, 1.52), uNeige * .5), smoothstep(1., .90, length(vC)) * vVoir); return; }
   if (uPasse == 0) {
     // De la terre battue près des murs, de l'herbe et des carrés de légumes plus loin.
     float d = length(vC), g = grain(vF, 6, 91).x + (m < .9 ? grain(vF, 9, 92).x * .55 : 0.), j = step(.62, de(4.)) * smoothstep(.35, .6, d); vec3 terre = mix(mix(vec3(.44, .46, .27), vec3(.54, .49, .36), uVille * .8 + .25 * g), vec3(.36, .44, .22), j * (.55 + .3 * g)); if (j > .5 && m < .45) terre *= 1. - .12 * step(.5, fract(dot(vM, vU) * .8));
+    // La neige tient dans les cours, moins là où l'on passe.
+    terre = mix(terre, vec3(.80, .82, .85), uNeige * mix(.88, .55, uVille) * (1. - .35 * smoothstep(.55, .2, d)));
     sortie = vec4(terre * (1. + .10 * g), smoothstep(1., .45, d) * mix(.42, .72, uVille) * vVoir * (1. - .5 * vRuine)); return; }
   // Le bord, adouci sur un point d'écran.
   vec2 b = (vH - abs(vM)) / m + .5; float plein = clamp(min(b.x, b.y), 0., 1.);
@@ -116,8 +119,26 @@ const Villes = {
     const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW);
     for (const [i, t, q] of [[1, 4, 0], [2, 4, 16], [3, 3, 32]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, t, g.FLOAT, false, 44, q); g.vertexAttribDivisor(i, 1); }
     g.bindVertexArray(null);
-    const rues = []; k = 0; for (let r = 0; r < o.s_n.length; r++) { const p = []; for (let i = 0; i < o.s_n[r]; i++, k++) p.push([o.s_x[k] / 1e4, o.s_y[k] / 1e4, o.s_large[r] / 10, o.s_rang[r]]); rues.push(p); }
+    const rues = this.rues(o);
     return { l: o.lieu, o, vao, n: n + w, rues: peintre.rubans(rues, 0), murs, loin: Math.max(.1, ...o.mx.map((x, i) => Math.hypot(x, o.my[i]) / 1e4)) };
+  },
+  /// Les rues, et à chaque pas combien de foyers il faut pour qu'on ait besoin d'aller jusque-là : la première porte, ou la première ruelle, qui soit plus loin.
+  rues(o) {
+    const R = o.s_n.length, portes = Array.from({ length: R }, () => []), rues = []; let k = 0;
+    for (let i = 0; i < o.mx.length; i++) if (o.m_rue[i] < R) portes[o.m_rue[i]].push([o.m_ou[i] * 1e-4 + .008, o.de[i]]);
+    for (let r = 0; r < R; r++) if (o.s_pere[r] < R) portes[o.s_pere[r]].push([o.s_ou[r] * 1e-4 + .004, o.s_rang[r]]);
+    for (let r = 0; r < R; r++) {
+      const p = []; let s = 0, avant = null;
+      for (let i = 0; i < o.s_n[r]; i++, k++) {
+        const x = o.s_x[k] / 1e4, y = o.s_y[k] / 1e4, l = avant ? Math.hypot(x - avant[0], y - avant[1]) : 0, n = Math.max(1, Math.ceil(l / .012));
+        for (let j = avant ? 1 : n; j <= n; j++) p.push([avant ? entre(avant[0], x, j / n) : x, avant ? entre(avant[1], y, j / n) : y, o.s_large[r] / 10, s + l * j / n]);
+        s += l; avant = [x, y];
+      }
+      const v = portes[r].sort((a, b) => a[0] - b[0]); let rang = NUL;
+      for (let i = p.length - 1; i >= 0; i--) { while (v.length && v[v.length - 1][0] >= p[i][3]) rang = Math.min(rang, v.pop()[1]); p[i][3] = Math.max(rang, o.s_rang[r]); }
+      rues.push(p);
+    }
+    return rues;
   },
   /// Les lieux dont on voit au moins un toit.
   visibles(vue) {
@@ -134,11 +155,11 @@ const Villes = {
     const kx = Math.floor(vue.x), ky = Math.floor(vue.y), L = p.toile.width, H = p.toile.height, seigneurs = new Set(); for (let k = 0; k < M.siege.length; k++) if (E.pIci[k] >= E.pDebut[k]) seigneurs.add(M.siege[k]);
     const voir = borner((vue.e - E_RUE) / 20, 0, 1);
     for (const t of v) Object.assign(t, { foyers: this.toits(t.l), anciens: this.ruines(t.l), feu: this.brule(t.l, r.date), neige: this.neige(t.l, r.hiver) });
-    const commun = (u, t) => { g.uniform2i(u.uKm, kx, ky); g.uniform2f(u.uFr, vue.x - kx, vue.y - ky); g.uniform2f(u.uEcran, L, H); g.uniform1f(u.uPx, px); g.uniform2f(u.uLieu, M.lx[t.l] - vue.x, M.ly[t.l] - vue.y); g.uniform1f(u.uFoyers, t.foyers); };
+    const commun = (u, t) => { g.uniform2i(u.uKm, kx, ky); g.uniform2f(u.uFr, vue.x - kx, vue.y - ky); g.uniform2f(u.uEcran, L, H); g.uniform1f(u.uPx, px); g.uniform2f(u.uLieu, M.lx[t.l] - vue.x, M.ly[t.l] - vue.y); g.uniform1f(u.uFoyers, t.foyers); g.uniform1f(u.uAnciens, t.anciens); };
     const maisons = passe => {
       g.useProgram(p.p.maison.p); const u = p.p.maison.u;
       [["uZ", p.tZ], ["uLac", p.tLac]].forEach(([n, t], i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(u[n], i); }); g.uniform1i(u.uLod, 0); g.uniform1i(u.uPasse, passe); g.uniform1f(u.uDate, r.date);
-      for (const t of v) { commun(u, t); g.uniform1f(u.uAnciens, t.anciens); g.uniform2f(u.uOu, M.lx[t.l], M.ly[t.l]); g.uniform1f(u.uSiege, seigneurs.has(t.l) ? 1 : 0); g.uniform1f(u.uNeige, t.neige); g.uniform1f(u.uBrule, t.feu); g.uniform1f(u.uVille, borner((t.foyers - 60) / 400, 0, 1)); g.bindVertexArray(t.vao); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, t.n); }
+      for (const t of v) { commun(u, t); g.uniform2f(u.uOu, M.lx[t.l], M.ly[t.l]); g.uniform1f(u.uSiege, seigneurs.has(t.l) ? 1 : 0); g.uniform1f(u.uNeige, t.neige); g.uniform1f(u.uBrule, t.feu); g.uniform1f(u.uVille, borner((t.foyers - 60) / 400, 0, 1)); g.bindVertexArray(t.vao); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, t.n); }
     };
     maisons(0);
     const rubans = (quoi, teinte) => { g.useProgram(p.p.rue.p); const u = p.p.rue.u; g.uniform4f(u.uTeinte, ...teinte); for (const t of v) { commun(u, t); for (const [vao, n] of quoi(t)) { g.bindVertexArray(vao); g.drawArrays(g.TRIANGLE_STRIP, 0, n); } } };

@@ -24,9 +24,9 @@ pub struct Instant { pub jour: f32, pub lieu: u16, pub dit: String, poids: i32, 
 /// Au plus tant de sous-titres pour une nouvelle.
 const INSTANTS: f32 = 20.0;
 
-fn prenom(p: Aid, v: &Vie) -> String { format!("⟦p{p}|{}⟧", noms::prenom(v.prenom)) }
+pub(super) fn prenom(p: Aid, v: &Vie) -> String { format!("⟦p{p}|{}⟧", noms::prenom(v.prenom)) }
 /// « de Raoul », « d'Aude », avec le jeton au bon endroit.
-fn de_(s: &str) -> String { if noms::de(&clair(s)).starts_with("d'") { format!("d'{s}") } else { format!("de {s}") } }
+pub(super) fn de_(s: &str) -> String { if noms::de(&clair(s)).starts_with("d'") { format!("d'{s}") } else { format!("de {s}") } }
 /// « hier », « il y a six jours » : la même durée, vue de celui qui ne sait pas.
 fn depuis(n: f32) -> String { if n < 2.0 { "depuis hier".into() } else { format!("depuis {}", jours_de(n)) } }
 fn jours_de(n: f32) -> String { let n = n as i32; if n <= 1 { "un jour".into() } else { format!("{} jours", lettres(n)) } }

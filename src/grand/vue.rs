@@ -153,7 +153,8 @@ impl Terre {
         p.longs("p_seigneur", a.pays.iter().map(|t| t.seigneur).collect());
         p.courts("siege", self.fiefs.iter().map(|f| f.siege).collect());
         p.octets("teinte", self.teintes());
-        // Les gens, tous les dix ans. Une ville de plus de soixante mille habitants se note soixante mille : sur la carte, c'est la même tache.
+        // Les gens, tous les dix ans. Une ville de plus de soixante mille habitants se note soixante mille : sur la carte, c'est la même tache. Le total, lui, est juste, et compte le dernier jour ceux qui marchent avec une armée.
+        p.longs("c_tous", a.cliches.iter().map(|k| if k.date == self.date { self.population() as u32 } else { k.gens.iter().sum() }).collect());
         p.courts("c_date", a.cliches.iter().map(|k| k.date as u16).collect());
         let n = self.lieux.len();
         p.courts("c_gens", a.cliches.iter().flat_map(|k| (0..n).map(|l| k.gens.get(l).copied().unwrap_or(0).min(60_000) as u16)).collect());

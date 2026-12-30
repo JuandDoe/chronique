@@ -3,10 +3,11 @@
 //! Repères : `Loupe::new()` prend un monde et en fait les index ; `vie()` rend la vie de quelqu'un, vivant compris ; `enfants()` relit le registre, toutes les unités de calcul ensemble ; `lignee()` remonte de mère en mère, `communs()` cherche d'où viennent deux personnes, `nouvelle()` dit quel jour chaque lieu apprend quelque chose.
 
 use super::ames::*;
+use super::annales::Cliche;
 use super::bataille::Bataille;
 use super::des::ensemble;
 use super::dits::clair;
-use super::evts::{Eid, NULLE_PART};
+use super::evts::{Eid, Genre, NULLE_PART};
 use super::registre::{Vie, SEAU};
 use super::releve::Releve;
 use super::Terre;
@@ -31,7 +32,11 @@ pub struct Commun { pub qui: Aid, pub de_a: u32, pub de_b: u32 }
 impl std::ops::Deref for Loupe { type Target = Terre; fn deref(&self) -> &Terre { &self.t } }
 
 impl Loupe {
-    pub fn new(t: Terre) -> Loupe {
+    pub fn new(mut t: Terre) -> Loupe {
+        // On ne compte les gens que tous les dix ans : le premier et le dernier jour se comptent ici, pour que chacun lise partout le même nombre.
+        let bord = t.evts.first().copied().filter(|x| x.genre == Genre::Debarquement);
+        if let Some(x) = bord.filter(|x| t.annales.cliches.first().is_none_or(|c| c.date > x.date)) { let gens = (0..t.lieux.len()).map(|l| if l == x.lieu as usize { x.n[0] as u32 } else { 0 }).collect(); t.annales.cliches.insert(0, Cliche { date: x.date, gens }); }
+        if t.annales.cliches.last().is_none_or(|c| c.date < t.date) { t.lever_la_carte(); }
         let mut vivants: Vec<(Aid, u16)> = t.lieux.iter().enumerate().flat_map(|(l, x)| x.ames.iter().map(move |a| (a.id, l as u16))).collect();
         vivants.sort_unstable();
         let mut par_qui = vec![];

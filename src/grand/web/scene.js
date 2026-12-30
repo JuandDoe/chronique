@@ -1,9 +1,9 @@
 // Ce qui prend la main sur le temps et sur la carte : une journée de bataille, une nouvelle qui court, un film.
 //
-// Repères : `Scene` est ce qu'on regarde en ce moment, ou rien ; `horloge()` rend ce qui tient le temps. Un `Tableau` a déjà les commandes ; chacun y ajoute ce qu'il montre : `peindre(p, vue, px)` pour la carte graphique, `ecrire()` pour le canevas, `frise(p, l, h)`, `titre()`, `survoler()`, `cliquer()`, `viser(jeton)`, `adresse()`.
+// Repères : `Scene` est ce qu'on regarde en ce moment, ou rien ; `horloge()` rend ce qui tient le temps : le film (`film.js`) s'il y en a un, puis la scène, puis les années. Un `Tableau` a déjà les commandes ; chacun y ajoute ce qu'il montre : `peindre(p, vue, px)` pour la carte graphique, `ecrire()` pour le canevas, `frise(p, l, h)`, `titre()`, `survoler()`, `cliquer()`, `viser(jeton)`, `adresse()`.
 
 let Scene = null;
-const horloge = () => Scene || Temps;
+const horloge = () => Seance || Scene || Temps;
 
 /// Entre `a` et `b`, de zéro à un, sans à-coup.
 const doux = (a, b, x) => { const t = borner((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

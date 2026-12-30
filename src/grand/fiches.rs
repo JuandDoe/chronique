@@ -224,6 +224,7 @@ impl Loupe {
             Genre::Empire => "un empire".into(), Genre::Peuple => format!("les {}", t.gens(x.n[0] as u16)),
             Genre::Eclatement => format!("la fin {}", de(&clair(&t.jf_en(x.trones[0], x.date))).replace("de le ", "du ")),
             Genre::ChefTue => format!("la mort {}", de(&s(x.qui[0]))),
+            Genre::Horde => format!("la horde {}", de(&s(x.qui[0]))),
             Genre::Croisement => "les deux armées qui se sont manquées".into(),
             Genre::Ligue => format!("la ligue contre {}", clair(&t.jf_en(x.trones[1], x.date))), Genre::Rassemblement => format!("les feux {}", clair(&t.de_l(x.lieu))),
             Genre::Paix => format!("la paix de {a}"), Genre::GrandHiver => format!("le grand hiver de {a}"), Genre::Secheresse => format!("la sécheresse de {a}"), Genre::CriseOr => "l'or qui ne vaut plus rien".into(),

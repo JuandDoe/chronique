@@ -71,6 +71,8 @@ impl Terre {
         let Some(v) = self.registre.vie(p) else { return "quelqu'un dont le nom s'est perdu".into() };
         nom_de(&v)
     }
+    /// Pareil, quand on a déjà sa vie en main. Rouvrir le registre pour un seul nom coûte trente millisecondes, et une ville en a dix mille.
+    pub fn nom_su(&self, p: Aid, v: &Vie) -> String { if self.figures.contains_key(&p) { self.nom(p) } else { nom_de(v) } }
     pub fn jp(&self, p: Aid) -> String { if p == 0 { return "quelqu'un".into(); } format!("⟦p{p}|{}⟧", self.nom(p)) }
     fn femme(&self, p: Aid) -> bool { self.figures.get(&p).map(|x| x.femme).or_else(|| self.registre.vie(p).map(|v| v.femme())).unwrap_or(false) }
     /// De quoi il est mort, accordé. Celui que des soldats ont tué chez lui n'était pas à la bataille.
@@ -98,7 +100,7 @@ impl Terre {
     pub fn jf(&self, f: u16) -> String { self.jf_en(f, self.date) }
     /// Le pays, sous le nom qu'il portait alors.
     pub fn jf_en(&self, f: u16, d: Date) -> String { if f as usize >= self.fiefs.len() { return "personne".into(); } format!("⟦f{f}|{}⟧", self.nom_alors(f, d)) }
-    fn de_f(&self, f: u16, d: Date) -> String {
+    pub(super) fn de_f(&self, f: u16, d: Date) -> String {
         if f as usize >= self.fiefs.len() { return "de personne".into(); }
         let n = self.nom_alors(f, d);
         if let Some(r) = n.strip_prefix("le ") { format!("du ⟦f{f}|{r}⟧") } else { format!("de ⟦f{f}|{n}⟧") }

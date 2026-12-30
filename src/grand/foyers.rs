@@ -29,8 +29,10 @@ impl Loupe {
         let mut chez: BTreeMap<Aid, (u16, u16)> = BTreeMap::new();
         for (q, x) in self.relire(t.seaux_nes_entre(d - 15 * 12, d), |_, v, r| if (d - 15 * 12..=d).contains(&(v.ne as Date)) { for q in [v.mere, v.pere] { if q != 0 && (v.lieu_ne == ici || gens.contains_key(&q)) { r.push((q, (v.ne, v.lieu_ne))); } } }) { let y = chez.entry(q).or_insert(x); if x > *y { *y = x; } }
         for (&q, x) in &chez { if x.1 == ici && !gens.contains_key(&q) { if let Some(v) = t.registre.vie(q).filter(|v| la(v)) { gens.insert(q, v); } } }
+        // Qui s'éteint chez lui dans l'année y vivait déjà, même si son dernier enfant est né ailleurs : il avait déménagé.
+        let bientot = |v: &Vie| !v.vit() && (v.mort as Date) <= d + 12 && !au_loin(v.fin);
         gens.retain(|&p, v| match chez.get(&p) {
-            Some(x) => x.1 == ici,
+            Some(x) => if bientot(v) { v.lieu_mort == ici } else { x.1 == ici },
             None => { let age = (d - v.ne as Date) / 12; let f = fin(p, v); if age < 18 { v.lieu_ne == ici } else if f == ici { age >= 20 || v.lieu_ne == ici } else { v.lieu_ne == ici && (age < 21 || au_loin(v.fin)) } }
         });
         gens
@@ -86,8 +88,8 @@ impl Loupe {
     /// Pour la page : chaque foyer, sa porte, ceux qui y vivent, et ses morts de l'année, avec un 1 pour ceux que l'histoire a pris.
     pub fn foyers_en_json(&self, l: usize, d: Date) -> String {
         let v = self.foyers(l, d);
-        let qui = |x: &(Aid, Vie)| format!("[{},{},{},{},{}]", x.0, js(&self.t.nom(x.0)), (d - x.1.ne as Date) / 12, x.1.femme() as u8, x.1.metier as u8);
-        let foyers = liste(&v, |f| format!("[{},{},{}]", f.porte, liste(&f.gens, qui), liste(&f.croix, |x| format!("[{},{},{},{},{}]", x.0, js(&self.t.nom(x.0)), x.1.fin as u8, js(&self.t.finit(&x.1)), x.1.fin.violente() as u8))));
+        let qui = |x: &(Aid, Vie)| format!("[{},{},{},{},{}]", x.0, js(&self.t.nom_su(x.0, &x.1)), (d - x.1.ne as Date) / 12, x.1.femme() as u8, x.1.metier as u8);
+        let foyers = liste(&v, |f| format!("[{},{},{}]", f.porte, liste(&f.gens, qui), liste(&f.croix, |x| format!("[{},{},{},{},{}]", x.0, js(&self.t.nom_su(x.0, &x.1)), x.1.fin as u8, js(&self.t.finit(&x.1)), x.1.fin.violente() as u8))));
         format!("{{\"lieu\":{l},\"date\":{d},\"foyers\":{foyers}}}")
     }
 }

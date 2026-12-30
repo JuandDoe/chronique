@@ -7,7 +7,7 @@ const V = { x: 0, y: 0, e: 1, l: 0, h: 0, ratio: 1 };
 const Calques = { pays: true, noms: true, armees: true, poudre: false };
 const RECIT = '"Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L",P052,Georgia,serif', OUTIL = 'system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif';
 /// Le plus près qu'on puisse voir : six points d'écran par mètre dans la rue, quarante-cinq dans un pré où l'on se bat.
-const lePlusPres = () => Scene ? 45000 : 6000;
+const lePlusPres = () => Scene ? 45000 : Seance ? 16000 : 6000;
 let peintre = null, sale = true, choisi = -1, vol = null;
 
 const versX = x => (x - V.x) * V.e + V.l / 2, versY = y => (y - V.y) * V.e + V.h / 2;
@@ -45,20 +45,20 @@ function avancerLeVol(t) { if (!vol) return; const k = Math.min((t - vol.debut) 
 
 function ecouter() {
   let prise = null, bouge = false; const doigts = new Map();
-  const zoomer = (px, py, k) => { const [x, y] = monde(px, py); V.e = borner(V.e * k, eTout() * .8, lePlusPres()); V.x = x - (px - V.l / 2) / V.e; V.y = y - (py - V.h / 2) / V.e; vol = null; tenir(); };
+  const zoomer = (px, py, k) => { Seance?.lacher(); const [x, y] = monde(px, py); V.e = borner(V.e * k, eTout() * .8, lePlusPres()); V.x = x - (px - V.l / 2) / V.e; V.y = y - (py - V.h / 2) / V.e; vol = null; tenir(); };
   carte.addEventListener("pointerdown", e => { carte.setPointerCapture(e.pointerId); doigts.set(e.pointerId, [e.clientX, e.clientY]); prise = [e.clientX, e.clientY]; bouge = false; vol = null; carte.focus({ preventScroll: true }); });
   carte.addEventListener("pointermove", e => {
     if (!doigts.has(e.pointerId)) { survoler(e.clientX, e.clientY); return; }
     const avant = doigts.get(e.pointerId); doigts.set(e.pointerId, [e.clientX, e.clientY]);
     if (doigts.size === 2) { const [a, b] = [...doigts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (prise.d) zoomer((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / prise.d); prise.d = d; bouge = true; return; }
     if (Math.hypot(e.clientX - prise[0], e.clientY - prise[1]) > 4) bouge = true;
-    if (bouge) { if (Scene) Scene.lacher?.(); V.x -= (e.clientX - avant[0]) / V.e; V.y -= (e.clientY - avant[1]) / V.e; tenir(); carte.classList.add("tire"); $("#bulle").hidden = true; }
+    if (bouge) { if (Seance) Seance.lacher(); else if (Scene) Scene.lacher?.(); V.x -= (e.clientX - avant[0]) / V.e; V.y -= (e.clientY - avant[1]) / V.e; tenir(); carte.classList.add("tire"); $("#bulle").hidden = true; }
   });
   const lacher = e => { doigts.delete(e.pointerId); carte.classList.remove("tire"); if (!bouge && e.type === "pointerup") cliquer(e.clientX, e.clientY); };
   carte.addEventListener("pointerup", lacher); carte.addEventListener("pointercancel", lacher);
   carte.addEventListener("pointerleave", () => { $("#bulle").hidden = true; Croire.quitter(); Autre.monde?.quitter(); });
   carte.addEventListener("wheel", e => { e.preventDefault(); zoomer(e.clientX, e.clientY, Math.exp(-borner(e.deltaY, -240, 240) * (e.deltaMode ? .05 : .0016))); }, { passive: false });
-  carte.addEventListener("dblclick", e => { const [x, y] = monde(e.clientX, e.clientY); voler(x, y, V.e * 3, 500); });
+  carte.addEventListener("dblclick", e => { Seance?.lacher(); const [x, y] = monde(e.clientX, e.clientY); voler(x, y, V.e * 3, 500); });
   addEventListener("resize", () => { tailler(); tenir(); for (const r of [Autre.rideau, Croire.rideau]) r?.poser(r.x); });
 }
 
@@ -76,6 +76,7 @@ function sous(px, py) {
 }
 let vise = null;
 function survoler(px, py) {
+  if (Seance?.joue) { $("#bulle").hidden = true; carte.classList.remove("vise"); return; }
   if (Croire.sur(px)) { Croire.survoler(px, py); return; } if (Croire.main) Croire.quitter();
   const m = Autre.cache ? null : Autre.monde; if (m) { if (Autre.sur(px)) { $("#bulle").hidden = true; m.survoler(px, py); carte.classList.toggle("vise", m.vise()); return; } m.quitter(); }
   const b = $("#bulle"), scene = Scene?.survoler?.(px, py), g = Scene ? null : Gens.sous(px, py);
@@ -102,6 +103,7 @@ function survoler(px, py) {
 }
 function poserLaBulle(px, py) { const b = $("#bulle"); b.hidden = false; const l = b.offsetWidth; b.style.transform = `translate(${Math.min(px + 14, V.l - l - 8)}px, ${py + 16 + b.offsetHeight > V.h ? py - b.offsetHeight - 10 : py + 16}px)`; }
 function cliquer(px, py) {
+  if (Seance?.joue) { Seance.arreter(); return; }
   if (Croire.sur(px)) { Croire.cliquer(px, py); return; }
   if (Autre.sur(px)) { Autre.monde.cliquer(px, py); return; }
   if (Scene?.cliquer) { Scene.cliquer(px, py); return; }
@@ -138,8 +140,8 @@ function taches(d) {
   const v = [], poser = (x, y, r, forme, c, a) => v.push(x, y, r, forme, c[0] / 255, c[1] / 255, c[2] / 255, a);
   const px = 1 / V.e;
   // La peste : une ombre sur chaque lieu où elle est passée, le temps qu'on enterre.
-  const bas = apres(M.x_date, d - 26), haut = apres(M.x_date, d);
-  for (let i = bas; i < haut; i++) { const l = M.x_lieu[i], age = (d - M.x_date[i]) / 26; poser(M.lx[l], M.ly[l], Math.max(7 + Math.sqrt(M.x_morts[i]) * .34, 5 * px), 0, [26, 20, 34], .62 * (1 - age) * (1 - age) * Math.min(1, M.x_morts[i] / 14 + .3)); }
+  const bas = apres(M.x_date, d - 26), haut = apres(M.x_date, d), voile = 1 - .72 * doux(40, 420, V.e);
+  for (let i = bas; i < haut; i++) { const l = M.x_lieu[i], age = (d - M.x_date[i]) / 26; poser(M.lx[l], M.ly[l], Math.max(7 + Math.sqrt(M.x_morts[i]) * .34, 5 * px), 0, [26, 20, 34], .62 * voile * (1 - age) * (1 - age) * Math.min(1, M.x_morts[i] / 14 + .3)); }
   for (const e of eclats) {
     const c = COULEUR[e.quoi], k = e.age, s = (1 - k) * (1 - k * .5), r = (4 + e.poids * .15) * px, grand = e.poids > 40;
     if (e.quoi === "peste") continue;
@@ -236,8 +238,9 @@ function dessiner(d, net) {
   // Rien ne passe sous l'année ni sous les commandes. Une page posée sur l'autre leur laisse la même place.
   boites.push([V.l / 2, V.h - 50, V.l, 100], [160, 84, 320, 168]);
   // Le sous-titre d'abord : aucun nom ne passe dessous.
-  if (Scene && !$("#dit").hidden) { const r = $("#dit p").getBoundingClientRect(); boites.push([r.x + r.width / 2, r.y + r.height / 2, r.width + 24, r.height + 12]); }
+  if (!$("#dit").hidden) { const r = $("#dit p").getBoundingClientRect(); boites.push([r.x + r.width / 2, r.y + r.height / 2, r.width + 24, r.height + 12]); }
   if (Scene?.boites) boites.push(...Scene.boites());
+  if (Seance) { Seance.suivreLeFil(); boites.push(...Seance.boites()); }
   Armees.dessiner(libre); Braises.dessiner(d, prendreLaPlace);
   if (Calques.noms) {
     // Les pays d'abord, du plus grand au plus petit ; de près, ils s'effacent devant les villages.
@@ -249,9 +252,9 @@ function dessiner(d, net) {
     v.sort((a, b) => b[0] - a[0]);
     for (const [g, l, x, y] of v.slice(0, 220)) { const t = borner(10.5 + Math.log2(Math.max(g, 100) / 400) * .95, 10.5, 19), nom = M.noms_lieux[l]; plume.font = `400 ${t}px ${RECIT}`; const w = plume.measureText(nom).width, r = 5 + t * .55; if (V.e > 420 && Math.hypot(x - V.l / 2, y - V.h / 2) < V.e * 1.5) continue; if (libre(x, y - r, w + 6, t * 1.12)) ecrire(nom, x, y - r, t, { police: RECIT, gras: g > 12000 ? 600 : 400 }); }
   }
-  if (Scene) { Scene.ecrire?.(); return; }
-  Gens.ecrire();
+  if (Scene) { Scene.ecrire?.(); Seance?.ecrireLeFil(); return; }
+  Gens.ecrire(); Seance?.ecrireLeFil();
   // Ce qui vient d'arriver, dit en deux mots.
-  for (const e of eclats) { e.px = versX(e.x); e.py = versY(e.y); if (e.poids >= 34 && e.age < .8 && M.e_morts[e.i] > 60) { const s = milliers(M.e_morts[e.i]) + " morts", y = e.py + 16 + e.poids * .1; if (libre(e.px, y, s.length * 7.5, 15)) ecrire(s, e.px, y, 12.5, { gras: 600, coul: "#ffb08c", voir: borner((1 - e.age) * 2.2, 0, 1) }); } }
+  for (const e of eclats) { e.px = versX(e.x); e.py = versY(e.y); if (e.poids >= 34 && e.age < .8 && M.e_morts[e.i] > 60 && !(Seance && V.e > 60)) { const s = milliers(M.e_morts[e.i]) + " morts", y = e.py + 16 + e.poids * .1; if (libre(e.px, y, s.length * 7.5, 15)) ecrire(s, e.px, y, 12.5, { gras: 600, coul: "#ffb08c", voir: borner((1 - e.age) * 2.2, 0, 1) }); } }
   if (papier) { plume.restore(); boites.length = 1; boites.push([215, 84, 430, 168]); Croire.dessiner(boites, prendreLaPlace, net); }
 }

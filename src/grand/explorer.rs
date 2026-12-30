@@ -20,11 +20,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 const PAGE: &str = include_str!("web/page.html");
 const STYLE: &str = include_str!("web/style.css");
 /// Les morceaux de la page, dans l'ordre où ils se lisent.
-const SCRIPTS: [&str; 17] = [
+const SCRIPTS: [&str; 18] = [
     include_str!("web/monde.js"), include_str!("web/terre.js"), include_str!("web/rue.js"), include_str!("web/carte.js"),
     include_str!("web/frise.js"), include_str!("web/fiches.js"), include_str!("web/gens.js"), include_str!("web/hommes.js"),
     include_str!("web/armees.js"), include_str!("web/scene.js"), include_str!("web/bataille.js"), include_str!("web/nouvelle.js"),
-    include_str!("web/etsi.js"), include_str!("web/parchemin.js"), include_str!("web/croire.js"), include_str!("web/couve.js"), include_str!("web/page.js"),
+    include_str!("web/etsi.js"), include_str!("web/parchemin.js"), include_str!("web/croire.js"), include_str!("web/couve.js"),
+    include_str!("web/film.js"), include_str!("web/page.js"),
 ];
 
 pub struct Explorateur {
@@ -33,6 +34,8 @@ pub struct Explorateur {
     fond: OnceLock<Vec<u8>>,
     index: OnceLock<Index>,
     traces: OnceLock<Traces>,
+    /// Le film, tout monté (`montage.rs`).
+    film: OnceLock<String>,
     /// Le même monde sans un jour, s'il a été demandé (`etsi.rs`).
     autre: Mutex<Option<Arc<Autre>>>,
     /// Ce qu'un lieu croit du monde : le dernier qu'on ait demandé (`croire.rs`).
@@ -44,7 +47,7 @@ pub fn ouvrir(w: Loupe) -> Option<u16> {
     let x = Arc::new(Explorateur::new(w));
     let y = x.clone();
     // Le plus long se prépare pendant qu'on regarde la carte arriver.
-    std::thread::spawn(move || y.preparer());
+    std::thread::spawn(move || { y.preparer(); y.film(); });
     montrer(move |a| x.repondre(a))
 }
 
@@ -53,12 +56,13 @@ fn json(s: String) -> Option<Envoi> { Some(("application/json; charset=utf-8", s
 
 impl Explorateur {
     pub fn new(w: Loupe) -> Explorateur {
-        Explorateur { w, vue: OnceLock::new(), fond: OnceLock::new(), index: OnceLock::new(), traces: OnceLock::new(), autre: Mutex::default(), croyance: Mutex::default() }
+        Explorateur { w, vue: OnceLock::new(), fond: OnceLock::new(), index: OnceLock::new(), traces: OnceLock::new(), film: OnceLock::new(), autre: Mutex::default(), croyance: Mutex::default() }
     }
     fn vue(&self) -> &[u8] { self.vue.get_or_init(|| serrer(&self.w.vue())) }
     fn fond(&self) -> &[u8] { self.fond.get_or_init(|| serrer(&self.w.fond(self.traces()))) }
     fn traces(&self) -> &Traces { self.traces.get_or_init(|| Traces::faire(&self.w)) }
     fn index(&self) -> &Index { self.index.get_or_init(|| Index::faire(&self.w)) }
+    fn film(&self) -> &str { self.film.get_or_init(|| self.w.film().json(&self.w)) }
 
     /// La page entière, d'un seul morceau.
     fn page(&self) -> String { PAGE.replace("/*STYLE*/", STYLE).replace("/*SCRIPT*/", &SCRIPTS.join("\n")) }
@@ -117,6 +121,7 @@ impl Explorateur {
             "nouvelle" => json(self.nouvelle(n(0)?)?),
             "journee" => donnees(&serrer(&self.w.journee(self.traces(), n(0)?)?)),
             "rangs" => fiche(self.w.rangs(n(0)?)),
+            "film" => json(self.film().to_string()),
             "couve" => json(self.w.ce_qui_couve((n(0)? as Date).min(self.w.date - 1)).json()),
             "croire" => donnees(&serrer(&self.w.croyance_en_colonnes(&*self.croyance(n(0)? as usize)?))),
             "croit" => { let q = self.croyance(n(0)? as usize)?; json(self.w.ce_qu_on_croit(&q, (n(1)? as Date).min(self.w.date - 1)).json()) }

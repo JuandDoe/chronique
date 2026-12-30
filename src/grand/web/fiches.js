@@ -67,7 +67,7 @@ function montrerFiche(f, j, bouger) {
   Pages.ici = { f, j }; $("#retour").hidden = !Pages.pile.length;
   rendre(f, j); panneau.hidden = false; document.body.classList.add("lit"); Frise.l = 0;
   choisi = j[0] === "f" ? +j.slice(1) : -1; sale = true;
-  const ou = bouger && !Scene && f.lieu !== null ? (j[0] === "*" ? Autre.monde?.ou(f.lieu) : f.lieu < M.lx.length ? [M.lx[f.lieu], M.ly[f.lieu]] : null) : null;
+  const ou = bouger && !Scene && !Seance && f.lieu !== null ? (j[0] === "*" ? Autre.monde?.ou(f.lieu) : f.lieu < M.lx.length ? [M.lx[f.lieu], M.ly[f.lieu]] : null) : null;
   if (ou) {
     if (f.date !== null) { Temps.arreter(); Temps.aller(f.date); }
     const large = panneau.offsetWidth, e = Math.max(V.e, j[0] === "f" || j[0] === "g" ? 2.4 : 5);
@@ -88,7 +88,7 @@ Gestes.cousins = async (n, j) => { const e = j[0] === "*" ? "*" : "", p = j.slic
 Gestes.premiers = async (n, j) => { const e = j[0] === "*" ? "*" : "", f = await demander("/premiers/" + n, !!e); if (f) montrerFiche(f, `${e}premiers-${n}`); };
 
 function preparerLesFiches() {
-  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j, ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpuk".includes(j.replace("*", "")[0])); });
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j; if (Seance) { Seance.arreter(); lire(j); return; } const ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpuk".includes(j.replace("*", "")[0])); });
   $("#fermer").addEventListener("click", fermer);
   $("#retour").addEventListener("click", () => { const p = Pages.pile.pop(); if (!p) return; Pages.ici = null; montrerFiche(p.f, p.j); });
   const champ = $("#cherche input"), liste = $("#trouves"); let attend = 0, tour = 0;

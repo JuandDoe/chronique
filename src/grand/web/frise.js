@@ -9,9 +9,9 @@ const Frise = {
     const par = new Map();
     for (let i = 0; i < M.e_id.length; i++) { if (M.e_poids[i] < 54) continue; const k = Math.floor(M.e_date[i] / 600); const v = par.get(k); if (!v || M.e_poids[v] < M.e_poids[i]) par.set(k, i); }
     this.grands = [...par.values()];
-    const c = this.toile, viser = e => { const r = c.getBoundingClientRect(); const h = Scene || M, fin = Scene ? Scene.bout : M.fin; return h.debut + borner((e.clientX - r.left - 12) / (r.width - 24), 0, 1) * (fin - h.debut); };
+    const c = this.toile, viser = e => { const r = c.getBoundingClientRect(); const h = Seance || Scene || M, fin = h === M ? M.fin : h.bout; return h.debut + borner((e.clientX - r.left - 12) / (r.width - 24), 0, 1) * (fin - h.debut); };
     let tient = false;
-    c.addEventListener("pointerdown", e => { tient = true; c.setPointerCapture(e.pointerId); horloge().arreter(); horloge().aller(viser(e)); });
+    c.addEventListener("pointerdown", e => { tient = true; c.setPointerCapture(e.pointerId); if (!Seance) horloge().arreter(); horloge().aller(viser(e)); });
     c.addEventListener("pointermove", e => { this.survol = viser(e); if (tient) horloge().aller(this.survol); this.sale = true; sale = true; });
     c.addEventListener("pointerup", () => { tient = false; }); c.addEventListener("pointercancel", () => { tient = false; });
     c.addEventListener("pointerleave", () => { this.survol = null; sale = true; });
@@ -46,7 +46,7 @@ const Frise = {
   dessiner(d) {
     if (!this.l) this.tailler(); if (!this.fond) this.peindreLeFond();
     const p = this.toile.getContext("2d"), { l, h } = this; p.setTransform(1, 0, 0, 1, 0, 0); p.clearRect(0, 0, this.toile.width, this.toile.height);
-    if (Scene?.frise) { p.scale(V.ratio, V.ratio); Scene.frise(p, l, h); return; }
+    const autre = Seance || (Scene?.frise ? Scene : null); if (autre) { p.scale(V.ratio, V.ratio); autre.frise(p, l, h); return; }
     p.drawImage(this.fond, 0, 0); p.scale(V.ratio, V.ratio);
     const x = this.x(d), sol = h - 15;
     p.fillStyle = "rgba(15,23,32,.55)"; p.fillRect(x, 0, this.x(M.fin) - x, sol);

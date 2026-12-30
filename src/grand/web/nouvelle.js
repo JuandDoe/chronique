@@ -3,7 +3,7 @@
 // Repères : `/nouvelle/E` donne le jour où chaque lieu l'apprend et de qui il la tient. Le voile (`VOILE_F`) assombrit ceux qui ignorent, les lueurs disent ceux qui savent ; les cavaliers se dessinent sur le canevas, le long des vraies routes. Le temps se compte en jours.
 
 const VOILE_F = COMMUN + SOL + `
-uniform usampler2D uCand; uniform sampler2D uSait; uniform float uJour; out vec4 sortie;
+uniform usampler2D uCand; uniform sampler2D uSait; uniform float uJour, uVoir; out vec4 sortie;
 void main() {
   vec2 e = gl_FragCoord.xy - uEcran * .5, f = uFr + vec2(e.x, -e.y) * uPx, q = f + vec2(grain(f, -3, 21).x, grain(f, -3, 22).x) * 3.;
   ivec2 c = clamp(ivec2(floor((vec2(uKm) + q) / 4.)), ivec2(0), textureSize(uCand, 0) / ivec2(2, 1) - 1); float s = 0., n = 0., pres = 1e6;
@@ -16,7 +16,7 @@ void main() {
   float j = n > 0. ? s / n - uJour + grain(f, -1, 23).x * .10 : 9., terre = smoothstep(30., 14., pres);
   float nuit = mix(.42, .76, terre) * smoothstep(-.10, .55, j), feu = exp(-pow((j + .05) / .16, 2.)) * terre, braise = smoothstep(-1.5, -.1, j) * step(j, -.0) * terre;
   vec3 col = mix(vec3(.020, .032, .060), vec3(1., .72, .30), clamp(feu * 1.2, 0., 1.)); float a = max(nuit, feu * .80);
-  sortie = vec4(mix(col, vec3(1., .62, .24), braise * (1. - feu) * step(nuit, .02)), max(a, braise * .16));
+  sortie = vec4(mix(col, vec3(1., .62, .24), braise * (1. - feu) * step(nuit, .02)), max(a, braise * .16) * uVoir);
 }`;
 const LUEUR_V = COMMUN + PLACER + `layout(location=0) in vec2 aP; layout(location=1) in vec2 aQ; uniform float uJour, uRatio, uVif; out float vA; out float vF;
 void main() { float age = uJour - aQ.x; vF = exp(-max(age, 0.) * uVif); vA = age < 0. ? 0. : .55 + .45 * vF; float r = (1.3 + sqrt(aQ.y) * .022) * (1. + 1.5 * vF) + 1.; gl_Position = age < 0. ? vec4(9.) : placer(aP); gl_PointSize = 2. * r * uRatio; }`;
@@ -62,7 +62,7 @@ class Nouvelle extends Tableau {
   peindre(p, vue, px) {
     if (!this.voile) this.preparer(p); const g = p.g, kx = Math.floor(vue.x), ky = Math.floor(vue.y);
     const prendre = x => { g.useProgram(x.p); g.uniform2i(x.u.uKm, kx, ky); g.uniform2f(x.u.uFr, vue.x - kx, vue.y - ky); g.uniform2f(x.u.uEcran, p.toile.width, p.toile.height); g.uniform1f(x.u.uPx, px); g.uniform1f(x.u.uJour, this.t); return x.u; };
-    let u = prendre(this.voile); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, p.tCand); g.uniform1i(u.uCand, 0); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.tSait); g.uniform1i(u.uSait, 1); g.activeTexture(g.TEXTURE0);
+    let u = prendre(this.voile); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, p.tCand); g.uniform1i(u.uCand, 0); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.tSait); g.uniform1i(u.uSait, 1); g.uniform1f(u.uVoir, this.voir ?? 1); g.activeTexture(g.TEXTURE0);
     g.bindVertexArray(p.vide); g.drawArrays(g.TRIANGLES, 0, 3);
     u = prendre(this.lueur); g.uniform1f(u.uRatio, vue.ratio); g.uniform1f(u.uVif, this.vif); g.bindVertexArray(this.vao); g.drawArrays(g.POINTS, 0, this.n);
   }

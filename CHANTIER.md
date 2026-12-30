@@ -30,7 +30,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] « Et si » : l'autre monde refait en entier, posé sur le nôtre derrière un rideau, et le changement qu'on voit gagner la carte (`etsi.rs`, `ecart.rs`, `web/etsi.js`)
   - [x] la carte qu'on croit : le monde tel qu'on se le raconte dans un village, sur un parchemin qu'on déroule par-dessus le vrai (`croire.rs`, `web/parchemin.js`, `web/croire.js`)
   - [x] ce qui couve : les frontières où l'on s'en veut rougeoient, celles où l'on se bat brûlent, et chaque affaire s'écrit là où elle a tué (`couve.rs`, `web/couve.js`)
-  - [ ] le film
+  - [x] le film : mille ans en quinze minutes, vus par une seule famille, de mère en fils (`film.rs`, `montage.rs`, `web/film.js`)
+  - [ ] le malheur vu dans la rue : le feu qui gagne, l'eau qui monte, la terre qui tremble (`web/malheur.js`)
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -70,7 +71,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -224,6 +225,23 @@ Un seul plan par lieu vaut à toutes les dates : la maison `k` est debout quand 
 
 Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans le registre : là où naît ton dernier enfant, c'est chez toi. Sur douze villes, vingt ans après, plus de neuf habitants sur dix sont à leur place. `foyers()` les range par famille et leur donne une porte. Une croix rouge : la peste ; une croix blanche : une mort violente, dans l'année. Chaque point qui marche dans la rue est quelqu'un : on clique, et l'on a sa page.
 
+## Le film
+
+« Regarder les mille ans », sur la page d'accueil. Un monde entier ne se raconte pas : **une seule famille**, si. On cherche dans le registre une lignée du bateau à un enfant qui vit encore, un aïeul par génération, choisie pour les jours qu'elle a traversés. Le film s'arrête treize fois ; entre deux, les siècles filent et ralentissent en arrivant. À la fin, l'enfant, et ceux qui ne descendent pas de la même femme (87 sur 1,1 million).
+
+- **Rien n'est inventé.** Une phrase ne dit que ce que le registre sait (âge, métier, enfants, mort), et une tournure ne sert qu'une fois (`une_fois()`). `film.rs` choisit la famille et les jours, `montage.rs` écrit les plans : durée, dates, caméra, phrases. L'essai `le_film_ne_montre_que_des_gens_qui_ont_vecu` le garde.
+- `Cible` est ce que la caméra regarde : un point, un lieu, une maison, quelqu'un dans sa rue, un homme de la ligne, une troupe. La page (`Piste`) en fait une seule date et une seule caméra d'un bout à l'autre de plusieurs plans ; on glisse d'autant plus vite qu'on est haut, et à l'écran la vitesse est la même.
+- Les phrases donnent leur durée aux plans, jamais l'inverse : on a toujours le temps de lire.
+- Une bataille et une nouvelle y sont les vraies (`Journee`, `Nouvelle`), préparées une minute avant.
+- Prendre la carte en main arrête le film ; le relancer la lui rend en douceur. Un nom cliqué ouvre sa page. L'adresse : `#f=520` (la seconde).
+
+| | famille | durée | calculé en |
+|---|---|---|---|
+| royaume 1 | Mirabelle à Berke, 38 personnes | 15 min 48 | 9 s |
+| continent 1 | Aliénor à Bohémond, 38 personnes | 13 min 11 | 18 s |
+
+Soixante images par seconde, même à quatre fois la vitesse.
+
 ## Pièges rencontrés
 
 - **Une reine suivait son mari.** Marier ou déplacer quelqu'un emmène son conjoint : si ce conjoint règne, sa terre n'a plus personne. `deplacer()` ne prend jamais celle qui règne.
@@ -265,4 +283,9 @@ Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans 
 - **Un voile coupé au carré** : une case ne connaît que ses huit villages les plus proches. Ce qu'on dessine autour d'un lieu s'efface avant le bord de ces cases.
 - **Des traits filaient vers le coin de l'écran** : écarter un sommet d'un ruban (`gl_Position = vec4(9.)`) laisse des triangles qui y mènent. Dans un ruban, on garde le sommet à sa place, sans largeur.
 - **Un soldat de passage passait pour un immigré** : « Cédric est venu de Clos-Jehanne » alors qu'il en était. Il y a quatre façons de savoir (`Sorte`), et la page dit laquelle.
+- **Le film tournait en rond sur le continent**, et là seulement : une horde sert de repère à la caméra, elle bouge, et demander « où est-elle ? » renvoyait à « là où l'on en est », c'est-à-dire elle. Ce n'était pas la lenteur que je croyais : un coup d'œil au programme arrêté (`gdb -p`) l'a dit en dix secondes. Mesurer avant de deviner.
+- **On filmait un mort dans sa rue** : le siège dure vingt mois, et l'on entrait chez lui au onzième. L'essai du film l'a trouvé.
+- **Trois nombres de vivants pour le même jour** : le relevé des dix ans, le registre (qui comptait la case zéro, « personne ») et ceux qui marchent avec une armée. La loupe compte maintenant le premier et le dernier jour, et un essai compare.
+- **Rouvrir le registre pour un nom** coûte trente millisecondes au-delà de soixante seaux. Quand on a déjà la vie de quelqu'un en main : `nom_su()`.
+- **Dix routes partaient de Montfaucon en l'an 1**, vers des villages qui n'existaient pas : le plan d'une ville sert à toutes les dates, et ses grandes rues sont les futures routes. Une rue va maintenant jusqu'à sa dernière porte (`Villes.rues()`), et au-delà c'est la vraie route.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

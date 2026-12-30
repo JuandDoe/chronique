@@ -34,6 +34,9 @@ const Gens = {
     this.portes = new Map(); this.tous = [];
     const special = q => { for (let i = 0; i < o.toit.length; i++) if (q.includes(o.toit[i]) && o.de[i] < t.foyers && (o.a[i] === NUL || o.a[i] >= t.foyers)) return [o.mx[i] / 1e4, o.my[i] / 1e4]; return null; };
     const eglise = special([6, 5, 4]), chateau = special([7]), place = .001 * (o.toit.includes(17) ? .85 * o.ma[o.toit.indexOf(17)] / 5 : 6);
+    // Jusqu'où va chaque rue ce jour-là : sa dernière porte, ou sa dernière ruelle.
+    const fin = new Float32Array(o.s_n.length), aller = (r, s) => { if (r < fin.length) fin[r] = Math.max(fin[r], s / 1e4 + .01); };
+    for (let i = 0; i < o.mx.length; i++) if (o.de[i] < t.foyers) aller(o.m_rue[i], o.m_ou[i]); for (let r = 0; r < fin.length; r++) if (o.s_rang[r] < t.foyers) aller(o.s_pere[r], o.s_ou[r]);
     for (const f of this.foyers) {
       const i = porte.get(f[0]); if (i === undefined) continue;
       if (this.portes.has(i)) this.portes.get(i).push(f); else this.portes.set(i, [f]);
@@ -44,7 +47,7 @@ const Gens = {
         const age = p[2], m = p[4];
         // Où l'on va le jour : aux champs, au marché, à l'église, au château, ou nulle part.
         const but = age < 5 ? "porte" : age < 13 ? "rue" : m === 12 || m === 11 ? "chateau" : m === 9 ? "eglise" : m === 14 ? "eglise" : m === 7 || m === 10 ? "marche" : m < 3 || m === 6 || m === 15 ? (p[3] && q.d1 < .45 ? "marche" : "champs") : q.d1 < .4 ? "marche" : "porte";
-        q.but = but; Object.assign(q, this.chemin(t, q, rue, s, but, { eglise, chateau, place })); this.tous.push(q);
+        q.but = but; Object.assign(q, this.chemin(t, q, rue, s, but, { eglise, chateau, place, fin })); this.tous.push(q);
       }
     }
     this.places = new Float32Array(this.tous.length * 6);
@@ -59,7 +62,8 @@ const Gens = {
     else {
       let r = rue, a = s, n = 0;
       while (o.s_pere[r] !== NUL && n++ < 60) { tronc(r, a, 0); a = o.s_ou[r] / 1e4; r = o.s_pere[r]; }
-      if (but === "champs") { const bout = t.fils[r].c[t.fils[r].c.length - 1], b = Math.min(bout, Math.max(a, t.loin * .8) + .05 + q.d2 * .5); tronc(r, a, b); const e = pas[pas.length - 1], u = Math.hypot(e[0], e[1]) || 1, w = (q.d3 - .5) * .7; pas.push([e[0] + e[0] / u * .04 - e[1] / u * w, e[1] + e[1] / u * .04 + e[0] / u * w]); }
+      // Au bout de la rue, chacun coupe à travers champs jusqu'au sien.
+      if (but === "champs") { tronc(r, a, borner(vers.fin[r], a, Math.max(a, t.fils[r].c[t.fils[r].c.length - 1]))); const e = pas[pas.length - 1], u = Math.hypot(e[0], e[1]) || 1, v = .04 + q.d2 * .5, w = (q.d3 - .5) * 1.7 * v; pas.push([e[0] + e[0] / u * v - e[1] / u * w, e[1] + e[1] / u * v + e[0] / u * w]); }
       else { tronc(r, a, 0); const c = (but === "chateau" && vers.chateau) || (but === "eglise" && vers.eglise); if (c) pas.push(c); else { const u = q.d2 * 6.283, w = Math.sqrt(q.d3) * vers.place; pas.push([Math.cos(u) * w, Math.sin(u) * w]); } }
     }
     const c = [0]; for (let i = 1; i < pas.length; i++) c.push(c[i - 1] + Math.hypot(pas[i][0] - pas[i - 1][0], pas[i][1] - pas[i - 1][1]));
@@ -93,7 +97,7 @@ const Gens = {
     if (!this.actif(V)) return;
     const x = u => versX(M.lx[this.l] + u), y = u => versY(M.ly[this.l] + u), o = Villes.faites.get(this.l)?.o; if (!o) return;
     for (const f of this.foyers) { if (f.maison === undefined || !f[2].some(m => m[4])) continue; const px = x(o.mx[f.maison] / 1e4), py = y(o.my[f.maison] / 1e4); if (px < 0 || py < 0 || px > V.l || py > V.h) continue; const peste = f[2].some(m => m[2] === 12), t = borner(V.e * .0016, 2.4, 9); plume.beginPath(); plume.moveTo(px - t, py - t); plume.lineTo(px + t, py + t); plume.moveTo(px + t, py - t); plume.lineTo(px - t, py + t); plume.strokeStyle = peste ? "#ff5a3c" : "rgba(244,238,224,.92)"; plume.lineWidth = peste ? t * .42 : t * .28; plume.stroke(); }
-    if (this.choisi) for (const q of this.tous) if (q.p[0] === this.choisi && q.vu) { const px = x(q.vu[0]), py = y(q.vu[1]); plume.beginPath(); plume.arc(px, py, 11, 0, 7); plume.strokeStyle = "#e9c46a"; plume.lineWidth = 2; plume.stroke(); ecrire(q.p[1], px, py - 21, 14, { police: RECIT }); }
+    if (this.choisi) for (const q of this.tous) if (q.p[0] === this.choisi && q.vu) { const px = x(q.vu[0]), py = y(q.vu[1]); plume.beginPath(); plume.arc(px, py, 11, 0, 7); plume.strokeStyle = "#e9c46a"; plume.lineWidth = 2; plume.stroke(); ecrire(q.p[1], px, py - (Seance ? 25 : 21), Seance ? 20 : 14, { police: RECIT }); }
   },
   sous(px, py) {
     if (!this.actif(V)) return null;

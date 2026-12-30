@@ -51,9 +51,7 @@ class Epoque {
     [this.pDebut, this.pOrdre] = ranger(M.p_fief, f);
     this.pIci = new Int32Array(f); for (let k = 0; k < f; k++) this.pIci[k] = this.pDebut[k] - 1;
     // Ceux qui vivaient à chaque compte.
-    const c = M.c_date.length;
-    this.compte = new Float64Array(c);
-    for (let k = 0; k < c; k++) { let s = 0; for (let l = k * n; l < (k + 1) * n; l++) s += M.c_gens[l]; this.compte[k] = s; }
+    this.compte = M.c_tous;
     this.change = 0;
   }
   /// Entre quels deux comptes tombe cette date, et à quelle distance.

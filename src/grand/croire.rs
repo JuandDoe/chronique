@@ -4,7 +4,7 @@
 
 use super::ames::*;
 use super::des::ensemble;
-use super::dits::{clair, de, lettres, majuscule, milliers, nom_de};
+use super::dits::{clair, de, lettres, majuscule, milliers};
 use super::evts::{Eid, NULLE_PART};
 use super::fiches::{ans, combien, Fiche};
 use super::fiefs::Titre;
@@ -119,7 +119,7 @@ impl Loupe {
         let mut partis: Vec<(u16, Aid, u16, Vie)> = partis.into_iter().map(|(p, v, l)| ((v.ne + 19 * 12).min(fin(&v)), p, l, v)).collect();
         partis.sort_unstable_by_key(|x| (x.0, x.1));
         partis.retain(|&(d, _, l, _)| { let k = t.lieux[l as usize].case as usize; let (x, y) = t.carte.ou(k); t.carte.distance(t.lieux[c].case as usize, k) >= 60 && vus.insert((d / 240, x / 8, y / 8)) });
-        let partis = partis.into_iter().map(|(date, qui, lieu, v)| Parti { date, qui, lieu, femme: v.femme(), nom: if t.figures.contains_key(&qui) { t.nom(qui) } else { nom_de(&v) } }).collect();
+        let partis = partis.into_iter().map(|(date, qui, lieu, v)| Parti { date, qui, lieu, femme: v.femme(), nom: t.nom_su(qui, &v) }).collect();
         Croyance { c, su, partis, retours, par }
     }
 
