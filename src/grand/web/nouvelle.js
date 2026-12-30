@@ -81,7 +81,7 @@ class Nouvelle extends Tableau {
     this.montrerOu();
   }
   /// La place que prend le nom de l'endroit dont on parle : les autres noms l'évitent.
-  place() { const f = this.dit_(); return f && f.lieu !== NUL ? [[versX(M.lx[f.lieu]), versY(M.ly[f.lieu]) - 12, M.noms_lieux[f.lieu].length * 8.4 + 12, 48]] : []; }
+  boites() { const f = this.dit_(); return f && f.lieu !== NUL ? [[versX(M.lx[f.lieu]), versY(M.ly[f.lieu]) - 12, M.noms_lieux[f.lieu].length * 8.4 + 12, 48]] : []; }
   /// L'endroit dont on parle : un cercle, et son nom.
   montrerOu() {
     const f = this.dit_(); if (!f || f.lieu === NUL) return; const x = versX(M.lx[f.lieu]), y = versY(M.ly[f.lieu]), sait = this.jours[f.lieu] <= this.t;

@@ -204,7 +204,7 @@ function dessiner(d) {
   const boites = [], prendreLaPlace = v => { for (const [x, y, l, h] of v) for (const p of boites) if (Math.abs(x - p[0]) < (l + p[2]) / 2 && Math.abs(y - p[1]) < (h + p[3]) / 2) return false; boites.push(...v); return true; }, libre = (...b) => prendreLaPlace([b]);
   // Le sous-titre d'abord : aucun nom ne passe dessous.
   if (Scene && !$("#dit").hidden) { const r = $("#dit p").getBoundingClientRect(); boites.push([r.x + r.width / 2, r.y + r.height / 2, r.width + 24, r.height + 12]); }
-  if (Scene?.place) boites.push(...Scene.place());
+  if (Scene?.boites) boites.push(...Scene.boites());
   Armees.dessiner(libre);
   if (Calques.noms) {
     // Les pays d'abord, du plus grand au plus petit ; de près, ils s'effacent devant les villages.
