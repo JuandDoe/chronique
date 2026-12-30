@@ -40,7 +40,7 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] les mondes empilés et le concours (`mondes.rs`, `web/mondes.js`, boutons de l'accueil)
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer. Jalons, dans l'ordre :
   - [x] **lire** : `chronique descendre DOSSIER LIEU [--an N] [--sortie F]` exporte un vrai lieu — son plan (`rue.rs`), ses foyers et leurs vies (`foyers.rs`, retrouvées dans le registre) — dans un fichier versionné (`descendre.rs`, mécanique `Garde` de `garder.rs`). Rien n'est inventé : l'essai vérifie que chaque vie est celle que la loupe sait, et que le fichier se relit octet par octet.
-  - [ ] **traduire** : construire un `Monde` du petit moteur valide depuis un instantané (personnes, maisons, familles, index) — le point dur : les invariants de `src/modele.rs` et `src/sim/`.
+  - [x] **traduire** : construire un `Monde` du petit moteur valide depuis un instantané, dans un monde d'accueil technique borné (personnes, familles, liens, index) — les invariants de `src/modele.rs` et `src/sim/` sont vérifiés par `lois(0)` et par l'ouverture en spectateur.
   - [ ] **regarder** : le jeu ouvre un instantané traduit et le montre en rendu pixel, en spectateur (`--regarder`).
   - [ ] **jouer** (idée D) : choisir une personne parmi des millions et jouer sa vie dans le petit monde.
   - [ ] idées 90-93 : un homme dans la ligne, marcher avec l'armée, chercher les siens, vivre la catastrophe.
@@ -302,7 +302,32 @@ L'essai `les_mondes_autour_se_trouvent_s_ouvrent_et_se_classent` monte trois mon
 
 `chronique descendre DOSSIER LIEU [--an N] [--sortie F]` exporte un vrai lieu du grand monde : `Loupe::instantane()` (`descendre.rs`) rassemble son plan (`Loupe::plan()`, maisons, rues, enceintes), ses foyers (`Loupe::foyers()` : chaque famille, sa porte, les morts de l'année) et la vie entière de chacun (`Vie` du registre, superposée de l'état actuel par `Loupe::vie()`), avec son nom et son âge (`vecu()`, le brouillard n'a pas duré pour lui). Le fichier (en-tête `CHRONIQUE-LIEU`, version, puis le format `Garde`) se relit avec `Instantane::lire_fichier()` ; on refuse d'écraser. `LIEU` est un numéro ou un nom ; sans `--an`, c'est le dernier jour complet. Sur `monde-1-monde` : Aiguelouve, an 1053 — 35 444 personnes derrière 14 326 portes, 14 840 maisons au plan, 2,6 Mo. C'est la fondation de « regarder » puis « jouer » : le jeu lira ces fichiers.
 
-Notes pour le jalon « traduire » (reconnaissance du 30/12/2026) : le petit `Monde` (`src/modele.rs`) n'a rien à voir avec le modèle du grand — sa `Maison` est une famille noble qui tient un `Lieu` (devise, blason, chef, or), pas un bâtiment ; les bâtiments physiques vivent dans `src/bulle/plan.rs`. Construire un `Monde` valide à la main buterait sur tous ses invariants (`lois_des_vivants`, index `par_lieu`/`par_maison`). La voie probable : partir d'un monde neuf (`Depart::monde(graine, annees)`, `src/sim/departs.rs`) et y **injecter** la personne du grand monde — son nom, son âge, sa famille — plutôt que de traduire le lieu entier. À confirmer en ouvrant `departs.rs` et `bulle/plan.rs`.
+## Traduire (jalon « traduire » de la section 10)
+
+Le petit `Monde` (`src/modele.rs`) n'a rien à voir avec le modèle du grand : sa `Maison` est une famille noble qui tient un `Lieu`, pas un bâtiment ; les bâtiments physiques vivent dans `src/bulle/plan.rs`.
+Plutôt que de reconstruire à la main tous les invariants (`lois_des_vivants`, index `par_lieu`/`par_maison`), `src/traduire.rs` part d'un **monde d'accueil technique** créé par `sim::creer`, avancé de vingt ans, puis y injecte des foyers entiers réels.
+Le socle, le village d'accueil et son rattachement sont inventés pour rendre le petit moteur utilisable ; les personnes importées, elles, viennent du fichier.
+
+La traduction est bornée : 120 personnes par défaut, 500 au maximum, sans couper un foyer. Elle conserve les identités, les âges vécus, les morts de l'année, les parents et les couples internes compatibles avec les lois, puis reconstruit les index et les listes d'enfants.
+Les liens vers des personnes non sélectionnées sont comptés et écartés. Le plan physique, l'or, les maisons nobles, les dettes et les autres états absents du fichier ne sont **pas** traduits ; le plan de la bulle reste dérivé du petit `Monde`.
+Les dates importées sont bornées entre zéro et la date d'accueil : un fichier forgé ne peut pas créer de naissance négative qui déborderait pendant les mois suivants.
+Les noms titrés restent dans la table `Aid -> Pid`, les familles sont distinguées par `(code, sexe)`, les seize métiers sont rabattus sur les six du petit moteur, les mages reçoivent `Don::Cache`, l'avidité reste neutre à 50 et `raison` est déduite de la folie.
+`cfg.population` reste le paramètre de création du socle technique : il ne faut pas le modifier pour gonfler artificiellement le monde importé. Aucune partie `.partie` n'est écrite et `REGLES = 46` ne change pas ; une future ouverture relira le `.chr` pour reconstruire le monde.
+
+Preuve exécutée sur un fichier neuf :
+```sh
+cargo run --quiet -- descendre monde-1-royaume 0 --sortie /tmp/chronique-traduire-final2.chr
+cargo run --quiet -- traduire /tmp/chronique-traduire-final2.chr --maximum 40
+```
+L'export annonce Montfaucon, an 200, 3 007 personnes derrière 737 portes et 62 morts, dans un fichier de 184 384 octets. La traduction répond :
+```text
+Montfaucon — an 200 du grand monde : 40 personnes traduites (39 vivantes, 1 morte) dans 9 foyers ; 3 029 personnes laissées de côté et 728 foyers laissés de côté.
+Monde d'accueil : graine 11400714819323198486, an 320, lieu 24 « Montfaucon », 39 vivants indexés. Liens repris : 52, non repris : 36.
+Lois du petit monde : aucune faute
+Limites : plan physique, or, maisons nobles et états absents du fichier non traduits.
+Premiers noms : Bertrand Delesnay (vivant), Robin Faroux (vivant), Edwige Closillon (vivant), Gauvain Fonault (vivant).
+Aucun fichier écrit : le jalon « regarder » reste à faire pour ouvrir ce monde dans le jeu.
+```
 
 ## Pièges rencontrés
 

@@ -35,7 +35,10 @@ La carte va du continent jusqu'à la rue : molette pour s'approcher, glisser pou
 - **Le concours des mondes** : le bouton d'à côté classe ces mondes sur les mêmes chiffres — vivants, nés, batailles, guerres, plus grande ville — et dit qui gagne chaque ligne, et le concours.
 - **Ce qu'on en croit** : la carte telle qu'on se la raconte dans un village, sur un parchemin posé sur la vraie.
 - **Ce qui couve** : les frontières où l'on s'en veut, bien avant que cela brûle.
-- **Descendre** (chantier en cours) : `cargo run --release -- descendre monde-1-royaume Montfaucon --an 500` exporte un lieu réel — sa rue, ses familles, leurs vies — dans un fichier que le jeu lira un jour en 3D pixel.
+- **Descendre puis traduire** : `cargo run --release -- descendre monde-1-royaume Montfaucon --an 500 --sortie /tmp/montfaucon.chr` exporte un lieu réel — sa rue, ses familles, leurs vies.
+  `cargo run --release -- traduire /tmp/montfaucon.chr --maximum 40` le transforme en un petit `Monde` valide, sans écrire de partie.
+  C'est un monde d'accueil borné : seuls des foyers entiers sont injectés, et le plan physique, l'or et les maisons nobles du grand monde ne sont pas copiés.
+  Le rendu pixel de cet instantané est le jalon « regarder », pas encore acquis.
 
 # Emporter la chronique
 

@@ -77,7 +77,14 @@ pub fn descendre(dossier: &Path, lieu: &str, annee: Option<i32>, sortie: Option<
     });
     if let Err(e) = x.ecrire_fichier(&chemin) { super::stop(format!("Écriture impossible dans « {} ». {e}", chemin.display())); }
     println!("{}", x.resume());
-    println!("Écrit dans « {} » ({} octets). Demain, le jeu lira ce fichier.", chemin.display(), milliers(std::fs::metadata(&chemin).map_or(0, |m| m.len()) as i64));
+    println!("Écrit dans « {} » ({} octets). Traduis-le avec `chronique traduire FICHIER --maximum 40`.", chemin.display(), milliers(std::fs::metadata(&chemin).map_or(0, |m| m.len()) as i64));
+}
+
+/// Traduit un instantané exporté en petit monde, sans écrire de partie.
+pub fn traduire(chemin: &Path, maximum: usize) {
+    let t = chronique::traduire::lire_et_traduire(chemin, maximum).unwrap_or_else(|e| super::stop(e));
+    println!("{}", t.resume());
+    println!("Aucun fichier écrit : le jalon « regarder » reste à faire pour ouvrir ce monde dans le jeu.");
 }
 
 /// Écrit un coffre indépendant ou son affiche seule. Un monde prolongé n'efface jamais les notes du lecteur.

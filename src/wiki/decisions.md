@@ -11,6 +11,7 @@ Ce qui a été décidé, pourquoi, et ce qu'on a écarté. Le code dit ce qui es
 | Le joueur n'a rien que les habitants n'aient pas | le monde vit sans lui | des actions réservées au joueur |
 | Une époque pèse sur des chances, elle ne décide de rien | on doit la sentir passer sans que personne la commande | des événements écrits d'avance pour chaque siècle |
 | Un témoin n'est personne : `moi` est alors un mort d'autrefois, sans corps | tout ce qui cherche le joueur ne trouve rien, et se tait de lui-même | un habitant invisible, que chaque règle aurait dû éviter |
+| Un instantané entre dans un monde d'accueil technique borné | les modèles diffèrent ; injecter des foyers entiers préserve les lois sans copier le continent | reconstruire tous les invariants, ou annoncer traduits le plan, l'or et les maisons nobles |
 | Une règle se confie à la machine avant de s'écrire | une consigne s'oublie quand la conversation est résumée ; un contrôle, non. Voir [les lois](crate::wiki::lois) | des consignes de plus en plus longues |
 | `examples/garde.rs` refuse qu'une borne s'élargisse sans explication | en deux jours, dix bornes des robots s'étaient élargies, aucune resserrée | des bornes interdites d'y toucher : un monde qui change en a besoin |
 | `./verifier`, sur la machine de celui qui code, garde la porte de `main` | le dépôt est privé : GitHub n'y bloque rien, et chaque contrôle s'y paie | rendre le dépôt public |
@@ -29,3 +30,6 @@ Ce qui a déjà trompé quelqu'un.
 - **Un but que la mesure ne peut pas atteindre.** Ce qui change d'un siècle à l'autre plafonne à 26 % pour 35 visés, époques comprises : elle compte aussi les naissances et les noces, qui varient de 3 à 7 % quoi qu'il arrive. Avant de régler encore, regarder de quoi la mesure est faite.
 - **`parente()` ne rend que les vivants.** On ne peut pas y chercher ses morts.
 - **`cargo-mutants` recopie le projet dans `/tmp`**, qui est parfois de la mémoire vive : lui donner un autre `TMPDIR`.
+- **Un âge vécu ne doit pas devenir une naissance arbitraire.** Le brouillard retranche du vécu, jamais l'ajoute : un instantané dont `age` dépasse l'âge brut est refusé, et les décalages de dates sont vérifiés contre les débordements.
+  Une naissance ou une mort traduite négative est également refusée, afin que les mois simulés ensuite ne puissent pas déborder.
+- **Une injection ne change pas l'identité de création.** `cfg.population` reste celui du socle technique ; le gonfler casserait les reconstructions qui s'appuient sur `cfg`. La table de traduction et le `.chr` portent ce qui a été ajouté.

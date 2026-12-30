@@ -88,6 +88,13 @@ Personne ne te voit et tu ne touches à rien. Un clic droit suit quelqu'un des y
 
 `R` entre dans la vie de celui que tu regardes. Ne se prennent pas les enfants, les malades, ceux qui sont en route ou qu'un autre tient. C'est alors une partie comme les autres, jusqu'à sa mort.
 
+### Traduire un instantané du grand monde
+
+`cargo run --release -- traduire /tmp/montfaucon.chr --maximum 40` construit et vérifie un petit `Monde` depuis un fichier produit par `chronique descendre`.
+La commande ne l'ouvre pas encore dans Bevy et n'écrit aucune sauvegarde : elle montre les personnes, les liens et les limites de la traduction.
+Le monde d'accueil est technique et borné ; le plan physique, l'or et les maisons nobles du grand monde ne sont pas copiés.
+L'ouverture en spectateur dans le jeu est le jalon suivant, « regarder ».
+
 ## Survivre
 
 Il faut manger chaque jour, sinon tes forces s'en vont et tu finis par terre. La taverne nourrit et loge, la forge et l'atelier vendent armes et protections et rachètent ton butin, la chapelle soigne et donne du pain à qui n'a rien. Qui travaille mange à la marmite de midi et dort dans la paille sans payer. Les champs paient selon la saison, la forge toute l'année, et des mains habiles valent deux pièces, puis trois. En quelques jours, de quoi s'acheter un couteau ; en trois semaines, une épée. Il y a plus court : porter un paquet au village d'à côté, chasser les brigands d'une route contre une prime, ou ouvrir le paquet et vendre ce qu'il y a dedans. Qui apporte quelque chose au village, un ballot, un paquet, une route libre, y mange et y dort ce jour-là sans payer, lui et les siens.

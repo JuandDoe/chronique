@@ -21,6 +21,8 @@ Installer Rust : https://rustup.rs (sur Windows, accepter les « Visual Studio B
 | rouvrir ce royaume | `cargo run --release -- explorer monde-1-royaume` |
 | en faire un coffre Obsidian | `cargo run --release -- raconter monde-1-royaume` |
 | en tirer l'affiche à imprimer | `cargo run --release -- affiche monde-1-royaume` |
+| exporter un lieu d'un grand monde | `cargo run --release -- descendre monde-1-royaume Montfaucon --sortie /tmp/montfaucon.chr` |
+| traduire cet instantané en petit monde | `cargo run --release -- traduire /tmp/montfaucon.chr --maximum 40` |
 | jouer | `cd jeu && cargo run --release` |
 
 La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier comme coffre », puis `Accueil.md`.
@@ -34,6 +36,7 @@ La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier com
 | `--recits N` | affiche N récits dans le terminal |
 | `--sans-fichiers` | simule sans rien écrire |
 | `--taille T` | pour `creer` : `village`, `royaume` (par défaut), `continent` ou `monde` |
+| `--maximum N` | pour `traduire` : personnes au maximum (120 par défaut, 500 au maximum) |
 
 ## Jouer
 
