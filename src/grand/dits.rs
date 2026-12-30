@@ -5,7 +5,7 @@
 use super::ames::*;
 use super::evts::{Eid, Evt, Genre, RIEN};
 use super::fiefs::{Titre, PERSONNE};
-use super::registre::Vie;
+use super::registre::{Fin, Vie};
 use super::{etincelles::AFFAIRES, noms, Terre};
 use std::collections::BTreeSet;
 
@@ -73,6 +73,12 @@ impl Terre {
     }
     pub fn jp(&self, p: Aid) -> String { if p == 0 { return "quelqu'un".into(); } format!("⟦p{p}|{}⟧", self.nom(p)) }
     fn femme(&self, p: Aid) -> bool { self.figures.get(&p).map(|x| x.femme).or_else(|| self.registre.vie(p).map(|v| v.femme())).unwrap_or(false) }
+    /// De quoi il est mort, accordé. Celui que des soldats ont tué chez lui n'était pas à la bataille.
+    pub fn finit(&self, v: &Vie) -> String {
+        let f = v.femme();
+        let chez = v.fin == Fin::Guerre && v.evt > 0 && matches!(self.evts[v.evt as usize - 1].genre, Genre::Ravage | Genre::Condottiere);
+        if chez { format!("tué{} par des soldats", if f { "e" } else { "" }) } else { super::fiches::accorder(v.fin.dire(f), f) }
+    }
     /// « le roi Raoul II », « Aude, comtesse d'Orval ».
     pub fn titre_et_nom(&self, p: Aid) -> String {
         match self.figures.get(&p) { Some(x) if x.fief != PERSONNE && x.titre >= Titre::Comte => format!("{} {}", if x.femme { if x.titre == Titre::Empereur { "l'".to_string() + x.titre.dire(true) } else { format!("la {}", x.titre.dire(true)) } } else if x.titre == Titre::Empereur { "l'empereur".into() } else { format!("le {}", x.titre.dire(false)) }, self.jp(p)), _ => self.jp(p) }
@@ -153,7 +159,7 @@ impl Terre {
             Genre::Ralliement if b > 1 => format!("{} n'avait rien promis à personne. {} regarde de quel côté cela penche, et rejoint {}.", self.titre_et_nom(p), majuscule(il(p)), jf(x.trones[1])),
             Genre::Ralliement => format!("{} tient parole et rejoint {}.", self.titre_et_nom(p), jf(x.trones[1])),
             Genre::Rassemblement => format!("{} bannières plantées l'une à côté de l'autre, {al}. {} hommes. La nuit, il y a plus de feux dans la plaine que d'étoiles au-dessus.", majuscule(&lettres(b)), m(a)),
-            Genre::Ligue => format!("{} et {} autres se détestaient depuis toujours. Ils s'assoient à la même table, {al}. Ils ont plus peur de {} que les uns des autres.", self.titre_et_nom(p), lettres(a - 1), jf(x.trones[1])),
+            Genre::Ligue => format!("{} et {} autres se détestaient depuis toujours. Ils s'assoient à la même table, {al}. Ils ont plus peur {} que les uns des autres.", self.titre_et_nom(p), lettres(a - 1), self.de_f(x.trones[1], x.date)),
             Genre::Levee => format!("On sonne les cloches dans {} village{}. {} hommes partent avec {}.", lettres(b), pluriel(b), m(a), jf(x.trones[0])),
             Genre::Croisement => format!("Près {dl}, deux armées passent à une vallée l'une de l'autre et ne se voient pas : {} hommes d'un côté, {} de l'autre. Chacune marche sur la ville de l'autre.", m(a), m(b)),
             Genre::Ravage => format!("Les hommes {} traversent le pays autour {dl}. {} village{} brûlé{}, {} morts qui n'avaient rien demandé.", self.de_f(x.trones[0], x.date), majuscule(&lettres(b)), pluriel(b), pluriel(b), m(a)),

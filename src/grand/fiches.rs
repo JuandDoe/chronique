@@ -21,6 +21,10 @@ pub enum Bloc {
     /// Des choses datées, dans l'ordre. Le nombre dit ce que cela pèse.
     Fil(Vec<(Date, String, i32)>),
     Liste(Vec<String>),
+    /// Ce que cela devient dans l'autre monde (`etsi.rs`).
+    Autre(String),
+    /// La même chose dans les deux mondes : ce que c'est, ici, et là-bas.
+    Deux(Vec<[String; 3]>),
     /// Une courbe : ce qu'elle montre, et ses points.
     Courbe(String, Vec<(Date, i64)>),
     /// Ce que la page peut faire de plus : une action, son numéro, et ce qu'on lit dessus. Obsidian n'en montre rien.

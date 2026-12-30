@@ -24,7 +24,9 @@ class Tableau {
     Temps.arreter(); Temps.aller(date); Gens.choisi = 0; Scene = this; document.body.classList.add("scene"); $("#sortir").textContent = quitter;
     if (page) montrerFiche(page, j); Frise.survol = null; this.dire(); $("#jouer").textContent = "Lire"; sale = true;
   }
-  sortir() { Scene = null; document.body.classList.remove("scene"); $("#dit").hidden = true; Temps.dire(); direOu(Temps.date); $("#jouer").textContent = "Lire"; if (V.e > 40) voler(V.x, V.y, 40, 1200); lire("e" + this.evt); sale = true; }
+  sortir() { Scene = null; document.body.classList.remove("scene"); $("#dit").hidden = true; Temps.dire(); direOu(Temps.date); $("#jouer").textContent = "Lire"; if (V.e > 40) voler(V.x, V.y, 40, 1200); this.apres(); sale = true; }
+  /// La page qu'on retrouve en sortant.
+  apres() { lire("e" + this.evt); }
   /// Un trait doré à l'instant où l'on est, et ce qui n'est pas encore arrivé dans l'ombre.
   curseur(p, x, sol) { p.fillStyle = "rgba(15,23,32,.55)"; p.fillRect(x(this.t), 0, x(this.bout) - x(this.t), sol); }
   aiguille(p, x, sol) { p.fillStyle = "#e9c46a"; p.fillRect(x(this.t) - .75, 0, 1.5, sol); p.beginPath(); p.arc(x(this.t), sol, 4.5, 0, 7); p.fill(); }

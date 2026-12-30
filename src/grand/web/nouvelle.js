@@ -18,8 +18,8 @@ void main() {
   vec3 col = mix(vec3(.020, .032, .060), vec3(1., .72, .30), clamp(feu * 1.2, 0., 1.)); float a = max(nuit, feu * .80);
   sortie = vec4(mix(col, vec3(1., .62, .24), braise * (1. - feu) * step(nuit, .02)), max(a, braise * .16));
 }`;
-const LUEUR_V = COMMUN + PLACER + `layout(location=0) in vec2 aP; layout(location=1) in vec2 aQ; uniform float uJour, uRatio; out float vA; out float vF;
-void main() { float age = uJour - aQ.x; vF = exp(-max(age, 0.) * 2.6); vA = age < 0. ? 0. : .55 + .45 * vF; float r = (1.3 + sqrt(aQ.y) * .022) * (1. + 1.5 * vF) + 1.; gl_Position = age < 0. ? vec4(9.) : placer(aP); gl_PointSize = 2. * r * uRatio; }`;
+const LUEUR_V = COMMUN + PLACER + `layout(location=0) in vec2 aP; layout(location=1) in vec2 aQ; uniform float uJour, uRatio, uVif; out float vA; out float vF;
+void main() { float age = uJour - aQ.x; vF = exp(-max(age, 0.) * uVif); vA = age < 0. ? 0. : .55 + .45 * vF; float r = (1.3 + sqrt(aQ.y) * .022) * (1. + 1.5 * vF) + 1.; gl_Position = age < 0. ? vec4(9.) : placer(aP); gl_PointSize = 2. * r * uRatio; }`;
 const LUEUR_F = COMMUN + `in float vA; in float vF; out vec4 sortie; void main() { float d = length(gl_PointCoord - .5) * 2.; sortie = vec4(mix(vec3(1., .80, .46), vec3(1., .95, .80), vF), vA * (smoothstep(1., .55, d) * .9 + .1 * smoothstep(1., 0., d))); }`;
 
 /// « 1er jour », « 6e jour ».
@@ -37,6 +37,8 @@ class Nouvelle extends Tableau {
     // Ceux qui sont en route, rangés par leur départ : de qui, vers qui.
     this.courses = this.ordre.filter(([, l]) => d.par[l] !== l && d.par[l] !== NUL).map(([j, l]) => ({ de: this.jours[d.par[l]], a: j, par: d.par[l], vers: l })).sort((a, b) => a.a - b.a);
     this.long = Math.max(...this.courses.map(c => c.a - c.de), .1);
+    // Combien de temps un chemin reste visible derrière le cavalier, et à quelle vitesse une lueur s'apaise.
+    this.traine = 1.4; this.vif = 2.6;
   }
   nommer_(v) { return v < .05 ? "une heure par seconde" : v < .2 ? "trois heures par seconde" : v < .3 ? "six heures par seconde" : v < .6 ? "douze heures par seconde" : v === 1 ? "un jour par seconde" : `${v} jours par seconde`; }
   /// Combien le savent à ce moment-là : le rang du dernier qui l'a appris.
@@ -62,16 +64,16 @@ class Nouvelle extends Tableau {
     const prendre = x => { g.useProgram(x.p); g.uniform2i(x.u.uKm, kx, ky); g.uniform2f(x.u.uFr, vue.x - kx, vue.y - ky); g.uniform2f(x.u.uEcran, p.toile.width, p.toile.height); g.uniform1f(x.u.uPx, px); g.uniform1f(x.u.uJour, this.t); return x.u; };
     let u = prendre(this.voile); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, p.tCand); g.uniform1i(u.uCand, 0); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.tSait); g.uniform1i(u.uSait, 1); g.activeTexture(g.TEXTURE0);
     g.bindVertexArray(p.vide); g.drawArrays(g.TRIANGLES, 0, 3);
-    u = prendre(this.lueur); g.uniform1f(u.uRatio, vue.ratio); g.bindVertexArray(this.vao); g.drawArrays(g.POINTS, 0, this.n);
+    u = prendre(this.lueur); g.uniform1f(u.uRatio, vue.ratio); g.uniform1f(u.uVif, this.vif); g.bindVertexArray(this.vao); g.drawArrays(g.POINTS, 0, this.n);
   }
   /// Les cavaliers en route, et le chemin qu'ils viennent de faire. Les voiles vont tout droit.
   ecrire() {
     let neufs = 10; plume.lineCap = "round"; plume.lineJoin = "round";
-    let i = 0, b = this.courses.length; while (i < b) { const m = (i + b) >> 1; if (this.courses[m].a < this.t - 1.4) i = m + 1; else b = m; }
+    let i = 0, b = this.courses.length; while (i < b) { const m = (i + b) >> 1; if (this.courses[m].a < this.t - this.traine) i = m + 1; else b = m; }
     for (; i < this.courses.length; i++) {
       const c = this.courses[i]; if (c.a > this.t + this.long) break; if (c.de > this.t) continue;
       if (!c.v) { const la = Chemins.faits.has(c.par * 65536 + c.vers); if (la || neufs-- > 0) c.v = Chemins.aller(c.par, c.vers); }
-      const v = c.v || [[M.lx[c.par], M.ly[c.par]], [M.lx[c.vers], M.ly[c.vers]]], q = borner((this.t - c.de) / Math.max(c.a - c.de, .01), 0, 1), vieux = borner(1 - (this.t - c.a) / 1.4, 0, 1);
+      const v = c.v || [[M.lx[c.par], M.ly[c.par]], [M.lx[c.vers], M.ly[c.vers]]], q = borner((this.t - c.de) / Math.max(c.a - c.de, .01), 0, 1), vieux = borner(1 - (this.t - c.a) / this.traine, 0, 1);
       let long = 0; for (let j = 1; j < v.length; j++) long += lisser(v[j], v[j - 1]); let s = long * q, x = versX(v[0][0]), y = versY(v[0][1]);
       plume.beginPath(); plume.moveTo(x, y);
       for (let j = 1; j < v.length && s > 0; j++) { const l = lisser(v[j], v[j - 1]) || 1e-6, k = Math.min(s / l, 1); x = versX(entre(v[j - 1][0], v[j][0], k)); y = versY(entre(v[j - 1][1], v[j][1], k)); plume.lineTo(x, y); s -= l; }

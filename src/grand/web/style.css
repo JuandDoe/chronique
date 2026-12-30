@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   --mer: #0f1720; --fond: #151e29; --releve: #1e2a38; --trait: #2c3a4a;
-  --encre: #e8e4da; --sourd: #9aa7b4; --braise: #ff8a5c; --or: #e9c46a;
+  --encre: #e8e4da; --sourd: #9aa7b4; --braise: #ff8a5c; --or: #e9c46a; --la: #7fd6e4;
   --recit: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, Georgia, serif;
   --outil: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --frise: 104px;
@@ -18,6 +18,8 @@ canvas { display: block; }
 #carte.vise { cursor: pointer; } #carte.tire { cursor: grabbing; }
 
 #date { position: fixed; left: 26px; top: 16px; pointer-events: none; text-shadow: 0 1px 10px rgba(8, 12, 18, .9), 0 0 3px rgba(8, 12, 18, .8); }
+/* Sur la neige ou sur un pays clair, l'année se lit encore. */
+#date::before { content: ""; position: absolute; inset: -46px -90px -96px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(12, 18, 26, .80), rgba(12, 18, 26, 0)); }
 #date strong { display: block; font: 400 78px/1 var(--recit); font-variant-numeric: lining-nums tabular-nums; }
 #date span { display: block; margin-top: 4px; font-size: 14px; }
 
@@ -73,6 +75,28 @@ body.lit footer { right: min(430px, 100vw); }
 #dit { position: fixed; left: 0; right: 0; bottom: calc(var(--frise) + 26px); padding: 0 24px; text-align: center; pointer-events: none; }
 #dit p { display: inline-block; margin: 0; max-width: 44ch; font: 25px/1.32 var(--recit); text-wrap: balance; text-shadow: 0 1px 12px rgba(8, 12, 18, .95), 0 0 4px rgba(8, 12, 18, .9), 0 0 2px rgba(8, 12, 18, .9); }
 body.lit #dit { right: min(430px, 100vw); }
+
+/* L'autre monde : sa couleur est le bleu du verre, et rien d'autre ne la porte. */
+#autre { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: none; color-scheme: dark; }
+#autre[hidden], #rideau[hidden] { display: none; }
+#rideau { position: fixed; left: -22px; top: 0; bottom: var(--frise); width: 44px; cursor: ew-resize; touch-action: none; outline: none; }
+#rideau::before { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 2px; background: var(--la); box-shadow: 0 0 12px rgba(127, 214, 228, .55); }
+#rideau i { position: absolute; left: 7px; top: 50%; width: 30px; height: 46px; margin-top: -23px; border-radius: 15px; background: var(--fond); border: 2px solid var(--la); }
+#rideau i::before { content: ""; position: absolute; inset: 14px 9px; border: solid var(--la); border-width: 0 2px; }
+#rideau:focus-visible i { outline: 2px solid var(--or); outline-offset: 2px; }
+#rideau span { position: absolute; top: 14px; white-space: nowrap; font: 17px/1 var(--recit); padding: 7px 11px 8px; border-radius: 4px; background: rgba(15, 23, 32, .82); }
+#rideau .ici { right: 30px; } #rideau .la { left: 30px; color: #b8ecf4; } #rideau.au-bord span { display: none; }
+body.refaite #date strong { color: #b8ecf4; } #commandes #remonter { margin-left: auto; color: var(--la); } #remonter + #calques { margin-left: 0; } .scene #remonter { display: none; }
+body.suit header, body.suit footer, body.suit #cherche, body.suit #fiche, body.suit #dit { display: none; }
+article .autre { text-decoration-color: var(--la); } article .autre:hover { text-decoration-color: #fff; }
+article .double { border-left: 0; background: rgba(127, 214, 228, .09); border-radius: 4px; padding: 10px 14px; }
+article .ou { margin: 0 0 2px; color: var(--la); font: 14px/1.4 var(--outil); }
+#fiche.la-bas { background: #13222c; } #fiche.la-bas nav { background: #13222c; }
+article table { border-collapse: collapse; width: 100%; margin: 0 0 16px; } article th { font: 13px/1.5 var(--outil); color: var(--sourd); text-align: left; padding: 0 10px 4px 0; } article th:last-child { color: var(--la); }
+article td { vertical-align: top; padding: 5px 10px 5px 0; border-top: 1px solid var(--trait); font-variant-numeric: lining-nums tabular-nums; } article td:first-child { color: var(--sourd); font: 14px/1.7 var(--outil); }
+.refait strong { display: block; font: 400 64px/1 var(--recit); color: #b8ecf4; font-variant-numeric: lining-nums tabular-nums; margin: 10px 0 4px; } .refait > p { color: var(--sourd); font: 14px/1.5 var(--outil); }
+.refait ol { list-style: none; margin: 18px 0 0; padding: 0; } .refait li { display: grid; grid-template-columns: 42px minmax(0, 1fr); padding: 7px 0; } .refait li span { font: 13px/1.95 var(--outil); color: var(--sourd); font-variant-numeric: tabular-nums; } .refait li p { margin: 0; }
+.refait .plus p { color: #8b98a5; text-decoration: line-through; text-decoration-color: #5d6b78; } .refait .plus a { text-decoration: line-through; } .refait .la p { color: #c9f0f6; }
 
 #attente { position: fixed; inset: 0; display: grid; place-items: center; background: var(--mer); font: 24px/1.4 var(--recit); }
 

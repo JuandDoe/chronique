@@ -8,6 +8,8 @@ const NUL = 65535, DEBUT = 1200;
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const LOT = { u8: Uint8Array, u16: Uint16Array, u32: Uint32Array, i16: Int16Array };
 let M = null, F = null, E = null;
+/// Le même code sert tous les mondes : le nôtre, et ceux où un jour n'a pas eu lieu (`etsi.js`). `ICI` est l'adresse de celui-ci : `/2` pour l'autre, `/2/2` pour l'autre de l'autre. `DOUBLE` : cette page est posée sur une autre, qui la conduit.
+const ICI = location.pathname.match(/^(?:\/2)*/)[0], DOUBLE = window.parent !== window;
 
 const an = d => Math.floor((d - DEBUT) / 12) + 1;
 const milliers = n => Math.round(n).toLocaleString("fr-FR").replace(/[\s\u00a0]/g, "\u202f");
@@ -16,7 +18,7 @@ const entre = (a, b, t) => a + (b - a) * t;
 
 /// Des colonnes serrées : une table en JSON dit où chacune commence.
 async function prendre(chemin) {
-  const r = await fetch(chemin);
+  const r = await fetch(ICI + chemin);
   if (!r.ok) throw new Error(chemin + " : " + r.status);
   const b = await new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
   const n = new DataView(b).getUint32(0, true);

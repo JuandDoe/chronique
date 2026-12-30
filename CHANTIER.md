@@ -27,7 +27,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] les troupes de près : quatre de front sur la vraie route, leurs chariots, leurs tentes ; la horde avec ses yourtes et ses bêtes (`web/armees.js`)
   - [x] la nouvelle qui court : la nuit recule au pas d'un cavalier, pendant que des veuves mettent encore une assiette de trop (`nouvelle.rs`, `web/nouvelle.js`)
   - [x] les étoiles : un jour effacé change le monde de proche en proche, et non partout à la fois (`etoiles.rs`)
-  - [ ] « Et si », la carte qu'on croit, le film
+  - [x] « Et si » : l'autre monde refait en entier, posé sur le nôtre derrière un rideau, et le changement qu'on voit gagner la carte (`etsi.rs`, `ecart.rs`, `web/etsi.js`)
+  - [ ] la carte qu'on croit, le film
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -67,7 +68,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [x] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -174,6 +175,23 @@ Un numéro (`Aid`, `Eid`, `Fid`, un lieu) ne dit que l'ordre des inscriptions : 
 
 `atelier/onde.rs` le mesure, et `un_meurtre_de_moins_ne_change_d_abord_que_les_environs` le garde.
 
+## Et si
+
+« Et si la digue avait tenu ? » Le bouton d'une page refait le monde entier sans ce jour-là, jusqu'à la même année (48 s au royaume), dans un fil à part. Pendant ce temps la page raconte : ce qui n'arrive plus est barré, ce qui arrive à la place s'écrit en bleu, et la courbe de l'autre monde se dessine sur la frise.
+
+- `Autre::lancer()` refait et range dans `.monde/sans-NUMÉRO/` ; on le rouvre ensuite en cinq secondes. On ne garde que les deux derniers (`elaguer()`).
+- `Ecart::faire()` relit les deux registres en entier. **Deux personnes sont la même** quand elles ont la même étoile, le même mois de naissance, la même famille et le même sexe. Il dit lieu par lieu la première chose qui diffère, qui a été sauvé, qui ne l'a été que pour un mois, et ce que chacun laisse derrière lui.
+- `fiche()` est la page de l'écart ; `croiser()` ajoute à **n'importe quelle** page ce qu'elle devient dans l'autre monde ; `onde()` donne le changement qui court de village en village, par une naissance, un mariage qui ne s'est pas fait.
+- L'autre monde est servi par le même code à `/2/…` : la page le pose dans un cadre par-dessus la carte, coupé au rideau (`web/etsi.js`). La nôtre conduit (`window.Monde.suivre()`), l'autre suit. `⟦*p12|Raoul⟧` désigne quelqu'un de l'autre monde.
+- On peut y passer pour de bon, et y effacer un autre jour : `/2/2/`, trois jours au plus, car chaque monde tient tout entier en mémoire.
+
+| Royaume 1, sans… | refait et comparé | rouvert | la page | l'onde |
+|---|---|---|---|---|
+| la digue de 407 (3 086 morts) | 47,6 s | 5,4 s | 0,5 s | 6 ms |
+| la peste de 552 | 48 s | 4,9 s | 2,0 s | 0,2 s |
+
+De 1 096 003 vivants, pas un ne serait né. Sans la digue rompue, tout a changé en 21 ans ; sans la peste, en 16.
+
 ## La rue
 
 Un seul plan par lieu vaut à toutes les dates : la maison `k` est debout quand il y a plus de `k` foyers (`ceil(gens / 4,6)`, la même formule des deux côtés). Au-delà, il n'en reste que les murs : une ville qui a perdu la moitié de ses gens a la moitié de ses maisons en ruine, à leur place. Les grandes rues sont les routes du monde ; `Chantier` ouvre des ruelles de part et d'autre et pose les maisons sans jamais en mettre une dans l'autre (un essai le vérifie). Un plan prend de 2 à 7 ms.
@@ -216,4 +234,7 @@ Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans 
 - **Un essai jouait un vieux binaire** : cargo range ailleurs ses essais depuis peu, et le script prenait le plus récent de l'ancien dossier. Tout « passait ». Un script d'essais prend le nom que cargo vient de donner, et montre son heure.
 - **L'instrument mentait** : on comptait les villages changés parmi ceux de la fin du monde, pas ceux de l'année regardée. Le royaume entier avait changé, et la mesure disait 11 %.
 - **« Tous nés avant le débarquement »** : vrai de tout le monde, sauf de celle qui ne meurt pas et revient sous un autre nom, sans dire de qui elle est. L'essai se trompait, pas le monde.
+- **La page de l'écart mettait dix secondes** : elle rouvrait tout le registre pour savoir de qui chaque village tenait le changement, même ceux qu'on a fondés dans un monde déjà changé. On s'arrête au jour où tout a changé.
+- **« Emporté par une fièvre à 201 ans »** : pas une faute, mais un homme de l'armée perdue, ressorti du brouillard un siècle après sans avoir vieilli. Le registre garde sa vraie naissance ; tout ce qui dit un âge passe donc par `vecu()`, et la page raconte le brouillard (`brume()`).
+- **Un voile coupé au carré** : une case ne connaît que ses huit villages les plus proches. Ce qu'on dessine autour d'un lieu s'efface avant le bord de ces cases.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

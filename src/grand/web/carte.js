@@ -56,7 +56,7 @@ function ecouter() {
   });
   const lacher = e => { doigts.delete(e.pointerId); carte.classList.remove("tire"); if (!bouge && e.type === "pointerup") cliquer(e.clientX, e.clientY); };
   carte.addEventListener("pointerup", lacher); carte.addEventListener("pointercancel", lacher);
-  carte.addEventListener("pointerleave", () => { $("#bulle").hidden = true; });
+  carte.addEventListener("pointerleave", () => { $("#bulle").hidden = true; Autre.monde?.quitter(); });
   carte.addEventListener("wheel", e => { e.preventDefault(); zoomer(e.clientX, e.clientY, Math.exp(-borner(e.deltaY, -240, 240) * (e.deltaMode ? .05 : .0016))); }, { passive: false });
   carte.addEventListener("dblclick", e => { const [x, y] = monde(e.clientX, e.clientY); voler(x, y, V.e * 3, 500); });
   addEventListener("resize", () => { tailler(); tenir(); });
@@ -76,6 +76,7 @@ function sous(px, py) {
 }
 let vise = null;
 function survoler(px, py) {
+  const m = Autre.monde; if (m) { if (Autre.sur(px)) { $("#bulle").hidden = true; m.survoler(px, py); carte.classList.toggle("vise", m.vise()); return; } m.quitter(); }
   const b = $("#bulle"), scene = Scene?.survoler?.(px, py), g = Scene ? null : Gens.sous(px, py);
   if (scene) { const [t, ...u] = scene, a = document.createElement("strong"); a.textContent = t; b.replaceChildren(a, ...u.filter(Boolean).map(s => { const c = document.createElement("span"); c.textContent = s; return c; })); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
   if (Scene?.survoler) { b.hidden = true; carte.classList.remove("vise"); return; }
@@ -98,6 +99,7 @@ function survoler(px, py) {
 }
 function poserLaBulle(px, py) { const b = $("#bulle"); b.hidden = false; const l = b.offsetWidth; b.style.transform = `translate(${Math.min(px + 14, V.l - l - 8)}px, ${py + 16 + b.offsetHeight > V.h ? py - b.offsetHeight - 10 : py + 16}px)`; }
 function cliquer(px, py) {
+  if (Autre.sur(px)) { Autre.monde.cliquer(px, py); return; }
   if (Scene?.cliquer) { Scene.cliquer(px, py); return; }
   const g = Gens.sous(px, py);
   if (g) { if (g.qui) { Gens.choisi = g.qui.p[0]; lire("p" + g.qui.p[0]); } else Gens.page(g.chez); return; }
@@ -202,6 +204,8 @@ function dessiner(d) {
   if (Calques.poudre && !Scene) dessinerLaPoudre(d);
   // Rien ne s'écrit sur autre chose : on essaie des boîtes (milieu, largeur, hauteur), et on les prend toutes ou aucune.
   const boites = [], prendreLaPlace = v => { for (const [x, y, l, h] of v) for (const p of boites) if (Math.abs(x - p[0]) < (l + p[2]) / 2 && Math.abs(y - p[1]) < (h + p[3]) / 2) return false; boites.push(...v); return true; }, libre = (...b) => prendreLaPlace([b]);
+  // Rien ne passe sous l'année ni sous les commandes. Une page posée sur l'autre leur laisse la même place.
+  boites.push([V.l / 2, V.h - 50, V.l, 100], [160, 84, 320, 168]);
   // Le sous-titre d'abord : aucun nom ne passe dessous.
   if (Scene && !$("#dit").hidden) { const r = $("#dit p").getBoundingClientRect(); boites.push([r.x + r.width / 2, r.y + r.height / 2, r.width + 24, r.height + 12]); }
   if (Scene?.boites) boites.push(...Scene.boites());

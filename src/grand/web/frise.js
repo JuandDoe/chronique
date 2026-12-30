@@ -31,6 +31,8 @@ const Frise = {
     for (let k = 0; k < M.c_date.length; k++) p.lineTo(this.x(M.c_date[k]), y(E.compte[k]));
     p.lineTo(this.x(M.fin), y(E.compte[E.compte.length - 1])); p.lineTo(this.x(M.fin), sol); p.closePath(); p.fillStyle = "#2b3a4b"; p.fill();
     p.beginPath(); for (let k = 0; k < M.c_date.length; k++) p.lineTo(this.x(M.c_date[k]), y(E.compte[k])); p.strokeStyle = "#8ea0b2"; p.lineWidth = 1.2; p.stroke();
+    // Combien ils sont dans l'autre monde.
+    const g = Autre.gens; if (g.length > 1) { p.beginPath(); for (const [d, n] of g) p.lineTo(this.x(Math.min(d, M.fin)), Math.max(y(n), 1)); p.strokeStyle = "#7fd6e4"; p.lineWidth = 1.6; p.stroke(); }
     // Les morts de chaque année, à la même échelle que les vivants : on voit ce qu'une peste enlève.
     p.fillStyle = "#ff8a5c"; const w = Math.max((l - 24) / M.morts_an.length, 1);
     for (let a = 1; a < M.morts_an.length; a++) { const n = M.morts_an[a]; if (n < 20) continue; const t = Math.sqrt(n) / max * haut; p.globalAlpha = borner(.35 + n / 40000, .35, 1); p.fillRect(this.x(DEBUT + (a - 1) * 12), sol - t, w, t); }

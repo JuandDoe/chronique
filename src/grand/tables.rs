@@ -205,7 +205,7 @@ impl Loupe {
         la.retain(|x| { let n = vus.entry(t.evts[x.1 as usize].genre).or_default(); *n += 1; *n <= 3 });
         la.truncate(22);
         let mut w: Vec<(Date, String, i32)> = la.into_iter().map(|(_, e)| { let x = &t.evts[e as usize]; (x.date, format!("À {}. {}", ans((x.date - v.ne as Date) / 12), t.dire(e)), x.poids as i32) }).collect();
-        w.push((v.mort as Date, format!("À {}, {}. C'était un jour comme un autre.", ans(v.age(0)), super::fiches::accorder(v.fin.dire(v.femme()), v.femme())), 60));
+        w.push((v.mort as Date, format!("À {}, {}. C'était un jour comme un autre.", ans(v.age(0)), t.finit(&v)), 60));
         f.fil("", w);
         f.dire(format!("Sa page, comme celle de tout le monde : {}.", t.jp(p)));
         Some(f)
@@ -225,7 +225,7 @@ impl Loupe {
         let mut v: Vec<_> = r.premiers.iter().filter(|x| x.1 > 0).collect();
         v.sort_by_key(|x| (Reverse(x.1), x.0));
         f.liste("Ceux dont il reste quelqu'un", v.iter().take(60).map(|x| format!("{}{}", t.jp(x.0), if x.1 >= 63 { ", de tout le monde".into() } else { format!(", d'une personne sur {}", (63 / x.1.max(1)).max(2)) })).collect());
-        f.liste("Ceux dont il ne reste personne", r.premiers.iter().filter(|x| x.1 == 0).take(60).map(|x| { let v = self.vie(x.0).unwrap_or_default(); format!("{}, {}", t.jp(x.0), super::fiches::accorder(v.fin.dire(v.femme()), v.femme())) }).collect());
+        f.liste("Ceux dont il ne reste personne", r.premiers.iter().filter(|x| x.1 == 0).take(60).map(|x| { let v = self.vie(x.0).unwrap_or_default(); format!("{}, {}", t.jp(x.0), t.finit(&v)) }).collect());
         f
     }
 

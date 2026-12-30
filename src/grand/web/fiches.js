@@ -6,6 +6,8 @@ const panneau = $("#fiche"), article = $("#fiche article");
 const Pages = { pile: [], ici: null };
 const Gestes = {};
 
+/// La page qu'on lit est-elle celle de l'autre monde ? Ses noms y mènent tous.
+let deLa = false;
 const fabriquer = (nom, classe, texte) => { const e = document.createElement(nom); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
 /// Un texte à jetons devient du texte et des liens.
 function phrase(ou, s) {
@@ -14,7 +16,7 @@ function phrase(ou, s) {
     const i = r.indexOf("⟦"); if (i < 0) break;
     const j = r.indexOf("⟧", i), [tete, nom] = r.slice(i + 1, j).split("|");
     if (i) ou.append(r.slice(0, i));
-    const a = fabriquer("a", "", nom); a.href = "#" + tete; a.dataset.j = tete; ou.append(a);
+    const autre = (tete[0] === "*") !== deLa, j_ = (autre ? "*" : "") + tete.replace("*", ""), a = fabriquer("a", autre ? "autre" : "", nom); a.href = "#" + j_; a.dataset.j = j_; ou.append(a);
     r = r.slice(j + 1);
   }
   if (r) ou.append(r);
@@ -34,7 +36,8 @@ function courbe(titre, v) {
   return f;
 }
 function rendre(f, j) {
-  article.textContent = "";
+  article.textContent = ""; deLa = j[0] === "*"; panneau.classList.toggle("la-bas", deLa);
+  if (deLa) article.append(fabriquer("p", "ou", "Dans l'autre monde"));
   article.append(phrase(fabriquer("h1"), f.titre));
   if (f.sous) article.append(phrase(fabriquer("p", "sous"), f.sous));
   for (const b of f.blocs) {
@@ -44,38 +47,45 @@ function rendre(f, j) {
     else if (b[0] === "K") { const d = fabriquer("dl"); for (const [k, x] of b[1]) d.append(phrase(fabriquer("dt"), k), phrase(fabriquer("dd"), x)); article.append(d); }
     else if (b[0] === "L") { const u = fabriquer("ul"); for (const s of b[1]) u.append(phrase(fabriquer("li"), s)); article.append(u); }
     else if (b[0] === "T") { const o = fabriquer("ol", "fil"); let avant = null; for (const [d, s, p] of b[1]) { const li = fabriquer("li", p >= 60 ? "gros" : ""), t = fabriquer("button", "", an(d) === avant ? "" : an(d)); t.title = MOIS[((d % 12) + 12) % 12] + " " + an(d); t.addEventListener("click", () => { Temps.arreter(); Temps.aller(d); }); avant = an(d); li.append(t, phrase(fabriquer("span"), s)); o.append(li); } article.append(o); }
+    else if (b[0] === "A") article.append(phrase(fabriquer("p", "double"), b[1]));
+    else if (b[0] === "2") { const t = fabriquer("table"), h = t.insertRow(); for (const s of ["", "Ici", "Là-bas"]) h.append(fabriquer("th", "", s)); for (const x of b[1]) { const r = t.insertRow(); for (const s of x) phrase(r.insertCell(), s); } article.append(t); }
     else if (b[0] === "C") article.append(courbe(b[1], b[2]));
-    else if (b[0] === "G" && Gestes[b[1]]) { const g = fabriquer("button", "geste", b[3]); g.addEventListener("click", () => Gestes[b[1]](b[2], j)); article.append(g); }
+    else if (b[0] === "G" && Gestes[b[1]] && !(deLa && !["cousins", "premiers"].includes(b[1]))) { const g = fabriquer("button", "geste", b[3]); g.addEventListener("click", () => Gestes[b[1]](b[2], j)); article.append(g); }
   }
-  panneau.scrollTop = 0;
+  // On ne visite pas une maison de l'autre monde depuis celui-ci : on y passe.
+  if (deLa && Autre.monde && /^\*[plefg]\d+$/.test(j)) { const g = fabriquer("button", "geste", "Passer dans ce monde-là"); g.addEventListener("click", passer); article.append(g); }
+  deLa = false; panneau.scrollTop = 0;
 }
-async function demander(chemin) { const r = await fetch(chemin); return r.ok ? r.json() : null; }
+async function demander(chemin, autre = false) { const r = await fetch((autre ? Autre.la : ICI) + chemin); return r.ok ? r.json() : null; }
 /// Montre une page déjà reçue. `bouger` : la carte suit.
 function montrerFiche(f, j, bouger) {
+  if (DOUBLE) { parent.Monde.montrer(f, "*" + j); return; }
   if (Pages.ici && Pages.ici.j !== j) Pages.pile.push(Pages.ici);
   Pages.ici = { f, j }; $("#retour").hidden = !Pages.pile.length;
   rendre(f, j); panneau.hidden = false; document.body.classList.add("lit"); Frise.l = 0;
   choisi = j[0] === "f" ? +j.slice(1) : -1; sale = true;
-  if (bouger && !Scene && f.lieu !== null && f.lieu < M.lx.length) {
+  const ou = bouger && !Scene && f.lieu !== null ? (j[0] === "*" ? Autre.monde?.ou(f.lieu) : f.lieu < M.lx.length ? [M.lx[f.lieu], M.ly[f.lieu]] : null) : null;
+  if (ou) {
     if (f.date !== null) { Temps.arreter(); Temps.aller(f.date); }
     const large = panneau.offsetWidth, e = Math.max(V.e, j[0] === "f" || j[0] === "g" ? 2.4 : 5);
-    voler(M.lx[f.lieu] + large / 2 / e, M.ly[f.lieu], e, 1100);
+    voler(ou[0] + large / 2 / e, ou[1], e, 1100); if (j[0] === "*" && Autre.x > .6) Autre.tirer(.5, 900);
   }
   retenir();
 }
 async function lire(j, bouger = false) {
+  if (DOUBLE) { parent.Monde.lire("*" + j, bouger); return; }
   article.classList.add("vient");
-  const f = await demander("/fiche/" + j);
+  const f = await demander("/fiche/" + j.replace("*", ""), j[0] === "*");
   article.classList.remove("vient");
   if (f) montrerFiche(f, j, bouger);
 }
-function fermer() { panneau.hidden = true; document.body.classList.remove("lit"); Frise.l = 0; Pages.pile = []; Pages.ici = null; choisi = -1; sale = true; retenir(); }
+function fermer() { if (DOUBLE) { parent.Monde.fermer(); return; } panneau.hidden = true; document.body.classList.remove("lit"); Frise.l = 0; Pages.pile = []; Pages.ici = null; choisi = -1; sale = true; retenir(); }
 
-Gestes.cousins = async (n, j) => { const f = await demander(`/cousins/${j.slice(1)}/${n}`); if (f) montrerFiche(f, `cousins-${j.slice(1)}-${n}`); };
-Gestes.premiers = async n => { const f = await demander("/premiers/" + n); if (f) montrerFiche(f, "premiers-" + n); };
+Gestes.cousins = async (n, j) => { const e = j[0] === "*" ? "*" : "", p = j.slice(e.length + 1), f = await demander(`/cousins/${p}/${n}`, !!e); if (f) montrerFiche(f, `${e}cousins-${p}-${n}`); };
+Gestes.premiers = async (n, j) => { const e = j[0] === "*" ? "*" : "", f = await demander("/premiers/" + n, !!e); if (f) montrerFiche(f, `${e}premiers-${n}`); };
 
 function preparerLesFiches() {
-  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j, ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpu".includes(j[0])); });
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j, ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpu".includes(j.replace("*", "")[0])); });
   $("#fermer").addEventListener("click", fermer);
   $("#retour").addEventListener("click", () => { const p = Pages.pile.pop(); if (!p) return; Pages.ici = null; montrerFiche(p.f, p.j); });
   const champ = $("#cherche input"), liste = $("#trouves"); let attend = 0, tour = 0;

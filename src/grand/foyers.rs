@@ -87,7 +87,7 @@ impl Loupe {
     pub fn foyers_en_json(&self, l: usize, d: Date) -> String {
         let v = self.foyers(l, d);
         let qui = |x: &(Aid, Vie)| format!("[{},{},{},{},{}]", x.0, js(&self.t.nom(x.0)), (d - x.1.ne as Date) / 12, x.1.femme() as u8, x.1.metier as u8);
-        let foyers = liste(&v, |f| format!("[{},{},{}]", f.porte, liste(&f.gens, qui), liste(&f.croix, |x| format!("[{},{},{},{},{}]", x.0, js(&self.t.nom(x.0)), x.1.fin as u8, js(&super::fiches::accorder(x.1.fin.dire(x.1.femme()), x.1.femme())), x.1.fin.violente() as u8))));
+        let foyers = liste(&v, |f| format!("[{},{},{}]", f.porte, liste(&f.gens, qui), liste(&f.croix, |x| format!("[{},{},{},{},{}]", x.0, js(&self.t.nom(x.0)), x.1.fin as u8, js(&self.t.finit(&x.1)), x.1.fin.violente() as u8))));
         format!("{{\"lieu\":{l},\"date\":{d},\"foyers\":{foyers}}}")
     }
 }

@@ -17,6 +17,8 @@ impl Fiche {
             Bloc::Fil(v) => format!("[\"T\",{}]", liste(v, |(d, s, p)| format!("[{d},{},{p}]", js(s)))),
             Bloc::Liste(v) => format!("[\"L\",{}]", liste(v, |s| js(s))),
             Bloc::Courbe(s, v) => format!("[\"C\",{},{}]", js(s), liste(v, |(d, n)| format!("[{d},{n}]"))),
+            Bloc::Autre(s) => format!("[\"A\",{}]", js(s)),
+            Bloc::Deux(v) => format!("[\"2\",{}]", liste(v, |x| liste(x, |s| js(s)))),
             Bloc::Geste(g, n, s) => format!("[\"G\",{},{n},{}]", js(g), js(s)),
         });
         format!("{{\"titre\":{},\"sous\":{},\"lieu\":{},\"date\":{},\"blocs\":{blocs}}}", js(&self.titre), js(&self.sous), self.lieu.map_or("null".into(), |l| l.to_string()), self.date.map_or("null".into(), |d| d.to_string()))
@@ -36,6 +38,8 @@ impl Fiche {
                 Bloc::Fil(v) => { let mut avant = i32::MIN; for (d, s, p) in v { let a = an(*d); o += &if a == avant { format!("- {}\n", r(s)) } else if *p >= 60 { format!("- **{a}** {}\n", r(s)) } else { format!("- {a} · {}\n", r(s)) }; avant = a; } o.push('\n'); }
                 Bloc::Liste(v) => { for s in v { o += &format!("- {}\n", r(s)); } o.push('\n'); }
                 Bloc::Courbe(s, v) => o += &courbe(s, v),
+                Bloc::Autre(s) => o += &format!("> [!note] {}\n\n", r(s)),
+                Bloc::Deux(v) => { o += "| | Ici | Là-bas |\n|---|---|---|\n"; for x in v { o += &format!("| {} | {} | {} |\n", x[0], r(&x[1]), r(&x[2])); } o.push('\n'); }
                 Bloc::Geste(..) => {}
             }
         }
