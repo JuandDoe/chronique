@@ -14,7 +14,7 @@ pub struct Foyer { pub porte: u32, pub gens: Vec<(Aid, Vie)>, /// Les morts de l
     pub croix: Vec<(Aid, Vie)> }
 
 /// Mort loin de chez lui : le lieu de sa mort ne dit pas où il vivait.
-fn au_loin(f: Fin) -> bool { matches!(f, Fin::Guerre | Fin::Noye | Fin::Fuite | Fin::Route | Fin::Disparu | Fin::Soif | Fin::Siege | Fin::Supplice) }
+pub(super) fn au_loin(f: Fin) -> bool { matches!(f, Fin::Guerre | Fin::Noye | Fin::Fuite | Fin::Route | Fin::Disparu | Fin::Soif | Fin::Siege | Fin::Supplice) }
 
 impl Loupe {
     /// Ceux qui vivaient là à cette date. Au dernier jour, on les compte ; avant, on les retrouve.

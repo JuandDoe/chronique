@@ -28,7 +28,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] la nouvelle qui court : la nuit recule au pas d'un cavalier, pendant que des veuves mettent encore une assiette de trop (`nouvelle.rs`, `web/nouvelle.js`)
   - [x] les étoiles : un jour effacé change le monde de proche en proche, et non partout à la fois (`etoiles.rs`)
   - [x] « Et si » : l'autre monde refait en entier, posé sur le nôtre derrière un rideau, et le changement qu'on voit gagner la carte (`etsi.rs`, `ecart.rs`, `web/etsi.js`)
-  - [ ] la carte qu'on croit, le film
+  - [x] la carte qu'on croit : le monde tel qu'on se le raconte dans un village, sur un parchemin qu'on déroule par-dessus le vrai (`croire.rs`, `web/parchemin.js`, `web/croire.js`)
+  - [ ] le film
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -68,7 +69,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -192,6 +193,22 @@ Un numéro (`Aid`, `Eid`, `Fid`, un lieu) ne dit que l'ordre des inscriptions : 
 
 De 1 096 003 vivants, pas un ne serait né. Sans la digue rompue, tout a changé en 21 ans ; sans la peste, en 16.
 
+## La carte qu'on croit
+
+Personne ne voit la carte. Un village ne connaît que le marché d'à côté, et ce que lui a dit quelqu'un : un berger né ailleurs et venu se marier, un soldat rentré à pied. `Loupe::croire()` retrouve ces gens-là dans le registre (1,3 s pour une capitale), et note lieu par lieu les jours où l'on en a eu des nouvelles, par quel chemin et de qui. **Tout est vrai, sauf la date** : chaque lieu est montré tel qu'il était le jour de la dernière nouvelle. On y craint un royaume disparu, on y croit vivante une reine morte depuis vingt-huit ans. Au bout d'un siècle, plus personne ne s'en souvient, et le papier redevient blanc.
+
+- `/croire/LIEU` (les colonnes), `/croit/LIEU/DATE` (la page : ce qu'on y croit encore, ce dont on n'a jamais entendu parler, ceux qui l'ont raconté, ceux qu'on attend), `/temoin/P/SORTE/DATE` (la phrase).
+- La page compte comme le serveur (`Croyance.savoir()` et `Loupe::vu()`) : les deux donnent les mêmes nombres.
+- Le parchemin est peint par un shader à part, dans la même toile, à droite du rideau. Il se trompe d'endroit, d'autant plus qu'on est loin de chez soi : `Feuille.vrai()` et `FAUX` font le même calcul des deux côtés, avec le même bruit. L'encre d'une vieille nouvelle pâlit. De près, il n'y a que des fibres.
+- Dans le blanc, le nom de ceux qui sont partis par là, écrit où ils sont vraiment allés. Les serpents sont là où il y a la mer.
+- La courbe dorée de la frise : la part du monde qu'on y connaît. L'adresse : `#d=700.0&c=40&r=0.36`.
+
+| | villages connus | par | |
+|---|---|---|---|
+| Clos-Jehanne, 115 habitants, an 700 | 86 sur 4 352 | 9 personnes | un couloir de 240 km |
+| Montfaucon, capitale, an 500 | 633 sur 1 820 | 52 personnes | |
+| Grandaulne-la-Forêt, continent, an 900 | 6 971 sur 17 987 | 1 472 personnes | 27 ms par image quand le temps passe |
+
 ## La rue
 
 Un seul plan par lieu vaut à toutes les dates : la maison `k` est debout quand il y a plus de `k` foyers (`ceil(gens / 4,6)`, la même formule des deux côtés). Au-delà, il n'en reste que les murs : une ville qui a perdu la moitié de ses gens a la moitié de ses maisons en ruine, à leur place. Les grandes rues sont les routes du monde ; `Chantier` ouvre des ruelles de part et d'autre et pose les maisons sans jamais en mettre une dans l'autre (un essai le vérifie). Un plan prend de 2 à 7 ms.
@@ -237,4 +254,6 @@ Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans 
 - **La page de l'écart mettait dix secondes** : elle rouvrait tout le registre pour savoir de qui chaque village tenait le changement, même ceux qu'on a fondés dans un monde déjà changé. On s'arrête au jour où tout a changé.
 - **« Emporté par une fièvre à 201 ans »** : pas une faute, mais un homme de l'armée perdue, ressorti du brouillard un siècle après sans avoir vieilli. Le registre garde sa vraie naissance ; tout ce qui dit un âge passe donc par `vecu()`, et la page raconte le brouillard (`brume()`).
 - **Un voile coupé au carré** : une case ne connaît que ses huit villages les plus proches. Ce qu'on dessine autour d'un lieu s'efface avant le bord de ces cases.
+- **Des traits filaient vers le coin de l'écran** : écarter un sommet d'un ruban (`gl_Position = vec4(9.)`) laisse des triangles qui y mènent. Dans un ruban, on garde le sommet à sa place, sans largeur.
+- **Un soldat de passage passait pour un immigré** : « Cédric est venu de Clos-Jehanne » alors qu'il en était. Il y a quatre façons de savoir (`Sorte`), et la page dit laquelle.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

@@ -149,7 +149,7 @@ impl Loupe {
         }
     }
     /// Une vie en une ligne : « berger à Brumevent, six enfants, mort de vieillesse à 71 ans ». Celui qui a régné porte son titre.
-    fn destin(&self, p: Aid, v: &Vie) -> String {
+    pub(super) fn destin(&self, p: Aid, v: &Vie) -> String {
         let (f, age, brume) = (v.femme(), self.vecu(p, v, self.date), self.brume(p, v));
         let l = if v.lieu_mort as usize >= self.lieux.len() { v.lieu_ne } else { v.lieu_mort };
         let regne = self.figures.get(&p).filter(|q| q.fief != NULLE_PART && q.titre >= Titre::Comte);
@@ -201,7 +201,7 @@ fn par_qui(ici: &Loupe, la: &Loupe, x: &Premier) -> String {
             match (double(la, ici, w.mere), double(la, ici, w.pere)) {
                 (_, Some((q, v))) if !v.vit() && v.mort < w.ne => format!("{dit}. Ici, son père, {}{}, était mort en {}.", ici.jp(q), d_ou(ici, &v, w.lieu_ne), an(v.mort as Date)),
                 (Some((q, v)), _) if !v.vit() && v.mort < w.ne => format!("{dit}. Ici, sa mère, {}{}, était morte en {}.", ici.jp(q), d_ou(ici, &v, w.lieu_ne), an(v.mort as Date)),
-                (Some((a, v)), Some((b, _))) if v.conjoint != b => format!("{dit} de {} et {}{}. Ici, {} {}.", nom(w.mere), de(&nom(w.pere)), la_bas(&d_ou(la, &f, w.lieu_ne)), ici.jp(a), if v.conjoint == 0 { "ne s'est pas mariée".into() } else { format!("a épousé {}", ici.jp(v.conjoint)) }),
+                (Some((a, v)), Some((b, _))) if v.conjoint != b => format!("{dit} {} et {}{}. Ici, {} {}.", de(&nom(w.mere)), de(&nom(w.pere)), la_bas(&d_ou(la, &f, w.lieu_ne)), ici.jp(a), if v.conjoint == 0 { "ne s'est pas mariée".into() } else { format!("a épousé {}", ici.jp(v.conjoint)) }),
                 (Some(_), Some(_)) => format!("{dit} chez {} et {}. Ici, ils n'ont pas eu cet enfant-là.", nom(w.mere), nom(w.pere)),
                 (_, None) if w.pere != 0 => format!("{dit}. Son père, {}{}, n'existe pas ici.", nom(w.pere), la_bas(&d_ou(la, &f, w.lieu_ne))),
                 _ => format!("{dit}. Sa mère, {}{}, n'existe pas ici.", nom(w.mere), la_bas(&d_ou(la, &m, w.lieu_ne))),

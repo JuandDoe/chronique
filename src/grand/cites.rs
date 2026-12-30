@@ -125,6 +125,7 @@ impl Loupe {
         // Les noms sur la pierre.
         if let Some(p) = t.memoire.pierres.iter().filter(|p| p.lieu as usize == l).max_by_key(|p| p.noms.len()) { f.partie("La pierre"); f.dire(format!("{} noms, gravés en {} après {}.", milliers(p.noms.len() as i64), an(t.evts[p.deuil as usize].date), t.evts[p.deuil as usize].pourquoi().next().map_or("la guerre".into(), |e| t.appeler(e)))); f.dire(p.noms.iter().take(30).map(|n| format!("⟦p{}|{} {}⟧", n.0, noms::prenom(n.1), noms::famille(n.2, false))).collect::<Vec<_>>().join(", ")); }
         f.blocs.push(Bloc::Geste("rue", l as u32, if vit { "Entrer dans les maisons".into() } else { "Y retourner, du temps où l'on y vivait".into() }));
+        f.blocs.push(Bloc::Geste("croire", l as u32, if vit { "Voir le monde comme on le croit ici".into() } else { "Voir le monde comme on l'y croyait".into() }));
         let mut v: Vec<Eid> = self.ici(l).iter().copied().filter(|&e| { let y = &t.evts[e as usize]; y.poids >= 12 && !matches!(y.genre, Genre::Fondation | Genre::Soumission) || y.lieu as usize == l && y.genre == Genre::Abandon }).collect();
         v.sort_by_key(|&e| (Reverse(t.evts[e as usize].poids as i64 + t.morts_de(e).min(2000) / 40 - (t.evts[e as usize].lieu as usize != l) as i64 * 14), e));
         v.truncate(40);

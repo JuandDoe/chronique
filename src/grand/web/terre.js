@@ -410,11 +410,11 @@ class Peintre {
   peindre(vue, r) {
     const g = this.g, L = this.toile.width, H = this.toile.height, px = 1 / (vue.e * vue.ratio);
     // Tant que rien de tout cela ne change, la terre ne se repeint pas : on la garde en image, et les gens marchent dessus.
-    const cle = [vue.x, vue.y, vue.e, L, H, r.hiver, r.pays, r.vieux, r.choisi, r.points, r.date, E.change, Villes.arrivees, r.taches].join();
+    const cle = [vue.x, vue.y, vue.e, L, H, r.hiver, r.pays, r.vieux, r.choisi, r.points, r.date, E.change, Villes.arrivees, r.taches, Croire.vue ? [Croire.x, Croire.q.change, Calques.pays] : ""].join();
     if (cle === this.cle && this.garde) { this.reposer(); this.vivants(vue, px); return; }
     const encore = cle === this.cle; this.cle = cle; this.garde = false;
     const kx = Math.floor(vue.x), ky = Math.floor(vue.y);
-    g.viewport(0, 0, L, H);
+    g.viewport(0, 0, L, H); this.couper(L, H);
     const prendre = p => { g.useProgram(p.p); g.uniform2i(p.u.uKm, kx, ky); g.uniform2f(p.u.uFr, vue.x - kx, vue.y - ky); if (p.u.uEcran) g.uniform2f(p.u.uEcran, L, H); if (p.u.uPx) g.uniform1f(p.u.uPx, px); return p.u; };
     g.disable(g.BLEND);
     let u = prendre(this.p.fond);
@@ -430,12 +430,15 @@ class Peintre {
     this.tacher(r.taches, prendre);
     Villes.peindre(this, vue, r, px);
     if (r.points > 0) { u = prendre(this.p.point); g.uniform1f(u.uRatio, vue.ratio); g.uniform1f(u.uFondu, r.points); g.bindVertexArray(this.points); g.drawArrays(g.POINTS, 0, M.lx.length); }
+    g.disable(g.SCISSOR_TEST); if (Croire.vue) Croire.peindre(this, vue, r, prendre);
     g.bindVertexArray(null);
     if (encore) this.garder(L, H);
     this.vivants(vue, px);
   }
+  /// Sous un parchemin, on ne peint pas la terre.
+  couper(L, H) { const g = this.g; if (!Croire.vue) return; g.enable(g.SCISSOR_TEST); g.scissor(0, 0, Math.round(Croire.x * L), H); }
   /// Ceux qui bougent : les gens dans la rue, ou une armée dans un pré.
-  vivants(vue, px) { const g = this.g; g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); if (Scene) Scene.peindre?.(this, vue, px); else { Armees.peindre(this, vue, px); Gens.peindre(this, vue, px); } g.bindVertexArray(null); }
+  vivants(vue, px) { const g = this.g; this.couper(this.toile.width, this.toile.height); g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); if (Scene) Scene.peindre?.(this, vue, px); else { Armees.peindre(this, vue, px); Gens.peindre(this, vue, px); } g.bindVertexArray(null); g.disable(g.SCISSOR_TEST); }
   garder(L, H) {
     const g = this.g; g.activeTexture(g.TEXTURE0);
     if (!this.image || this.imageL !== L || this.imageH !== H) { if (this.image) g.deleteTexture(this.image); this.image = this.texture(L, H, g.RGB8, g.RGB, g.UNSIGNED_BYTE, null); [this.imageL, this.imageH] = [L, H]; }

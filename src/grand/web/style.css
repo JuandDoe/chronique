@@ -24,7 +24,7 @@ canvas { display: block; }
 #date span { display: block; margin-top: 4px; font-size: 14px; }
 
 #bulle { position: fixed; left: 0; top: 0; pointer-events: none; background: var(--releve); border-radius: 4px; padding: 6px 10px; max-width: 280px; box-shadow: 0 3px 14px rgba(0, 0, 0, .4); }
-#bulle strong { display: block; font: 400 16px/1.25 var(--recit); } #bulle span { color: var(--sourd); font-size: 13px; }
+#bulle strong { display: block; font: 400 16px/1.25 var(--recit); } #bulle span { display: block; color: var(--sourd); font-size: 13px; }
 
 #cherche { position: fixed; left: 26px; top: 128px; width: 262px; }
 #cherche input { width: 100%; background: rgba(21, 30, 41, .82); border: 1px solid var(--trait); border-radius: 4px; padding: 7px 11px; }
@@ -70,22 +70,27 @@ footer > * { pointer-events: auto; }
 #calques { display: flex; gap: 14px; margin-left: auto; } #calques button[aria-pressed="true"] { color: var(--encre); } #calques button[aria-pressed="false"] { text-decoration: line-through; text-decoration-color: var(--sourd); }
 body.lit footer { right: min(430px, 100vw); }
 
-#sortir { display: none; margin-left: auto; }
-.scene #sortir { display: inline; } .scene #calques, .scene #cherche { display: none; }
+#sortir, #ranger { display: none; margin-left: auto; }
+.scene #sortir, .croit:not(.scene) #ranger { display: inline; } .scene #calques, .scene #cherche { display: none; } .croit #calques { margin-left: auto; } .croit #ranger { margin-left: 0; }
 #dit { position: fixed; left: 0; right: 0; bottom: calc(var(--frise) + 26px); padding: 0 24px; text-align: center; pointer-events: none; }
 #dit p { display: inline-block; margin: 0; max-width: 44ch; font: 25px/1.32 var(--recit); text-wrap: balance; text-shadow: 0 1px 12px rgba(8, 12, 18, .95), 0 0 4px rgba(8, 12, 18, .9), 0 0 2px rgba(8, 12, 18, .9); }
 body.lit #dit { right: min(430px, 100vw); }
 
 /* L'autre monde : sa couleur est le bleu du verre, et rien d'autre ne la porte. */
 #autre { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: none; color-scheme: dark; }
-#autre[hidden], #rideau[hidden] { display: none; }
-#rideau { position: fixed; left: -22px; top: 0; bottom: var(--frise); width: 44px; cursor: ew-resize; touch-action: none; outline: none; }
-#rideau::before { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 2px; background: var(--la); box-shadow: 0 0 12px rgba(127, 214, 228, .55); }
-#rideau i { position: absolute; left: 7px; top: 50%; width: 30px; height: 46px; margin-top: -23px; border-radius: 15px; background: var(--fond); border: 2px solid var(--la); }
-#rideau i::before { content: ""; position: absolute; inset: 14px 9px; border: solid var(--la); border-width: 0 2px; }
-#rideau:focus-visible i { outline: 2px solid var(--or); outline-offset: 2px; }
-#rideau span { position: absolute; top: 14px; white-space: nowrap; font: 17px/1 var(--recit); padding: 7px 11px 8px; border-radius: 4px; background: rgba(15, 23, 32, .82); }
-#rideau .ici { right: 30px; } #rideau .la { left: 30px; color: #b8ecf4; } #rideau.au-bord span { display: none; }
+#autre[hidden], .rideau[hidden], .scene .rideau { display: none; }
+.rideau { --bord: var(--la); position: fixed; left: -22px; top: 0; bottom: var(--frise); width: 44px; cursor: ew-resize; touch-action: none; outline: none; }
+.rideau.verre::before { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 2px; background: var(--la); box-shadow: 0 0 12px rgba(127, 214, 228, .55); }
+.rideau i { position: absolute; left: 7px; top: 50%; width: 30px; height: 46px; margin-top: -23px; border-radius: 15px; background: var(--fond); border: 2px solid var(--bord); }
+.rideau i::before { content: ""; position: absolute; inset: 14px 9px; border: solid var(--bord); border-width: 0 2px; }
+.rideau:focus-visible i { outline: 2px solid var(--or); outline-offset: 2px; }
+.rideau span { position: absolute; top: 14px; white-space: nowrap; font: 17px/1 var(--recit); padding: 7px 11px 8px; border-radius: 4px; background: rgba(15, 23, 32, .82); }
+.rideau .ici { right: 30px; } .rideau .la { left: 30px; color: #b8ecf4; } .rideau.au-bord span { display: none; }
+/* Le parchemin : la poignée est au milieu du rouleau, et tout ce qui se pose sur lui prend sa couleur. */
+.rideau.parchemin { --bord: #6d4a2a; } .rideau.parchemin i { left: 19px; background: #d9c391; } .rideau.parchemin .ici { right: 30px; } .rideau.parchemin .la { left: 58px; color: #3a2516; background: rgba(234, 220, 184, .92); }
+.sur-papier #date { color: #3a2516; text-shadow: 0 0 8px rgba(234, 220, 184, .9); } .sur-papier #date::before { background: radial-gradient(closest-side, rgba(228, 212, 172, .92), rgba(228, 212, 172, 0)); }
+.sur-papier #cherche input { background: rgba(236, 222, 186, .88); border-color: #a5855a; color: #3a2516; } .sur-papier #cherche input::placeholder { color: #7a5c3c; }
+#bulle .vrai { display: block; color: var(--or); }
 body.refaite #date strong { color: #b8ecf4; } #commandes #remonter { margin-left: auto; color: var(--la); } #remonter + #calques { margin-left: 0; } .scene #remonter { display: none; }
 body.suit header, body.suit footer, body.suit #cherche, body.suit #fiche, body.suit #dit { display: none; }
 article .autre { text-decoration-color: var(--la); } article .autre:hover { text-decoration-color: #fff; }

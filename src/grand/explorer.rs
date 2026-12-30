@@ -4,6 +4,7 @@
 
 use super::ames::Date;
 use super::chercher::Index;
+use super::croire::Croyance;
 use super::ecart::Ecart;
 use super::etsi::{self, Autre};
 use super::evts::Eid;
@@ -19,11 +20,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 const PAGE: &str = include_str!("web/page.html");
 const STYLE: &str = include_str!("web/style.css");
 /// Les morceaux de la page, dans l'ordre où ils se lisent.
-const SCRIPTS: [&str; 14] = [
+const SCRIPTS: [&str; 16] = [
     include_str!("web/monde.js"), include_str!("web/terre.js"), include_str!("web/rue.js"), include_str!("web/carte.js"),
     include_str!("web/frise.js"), include_str!("web/fiches.js"), include_str!("web/gens.js"), include_str!("web/hommes.js"),
     include_str!("web/armees.js"), include_str!("web/scene.js"), include_str!("web/bataille.js"), include_str!("web/nouvelle.js"),
-    include_str!("web/etsi.js"), include_str!("web/page.js"),
+    include_str!("web/etsi.js"), include_str!("web/parchemin.js"), include_str!("web/croire.js"), include_str!("web/page.js"),
 ];
 
 pub struct Explorateur {
@@ -34,6 +35,8 @@ pub struct Explorateur {
     traces: OnceLock<Traces>,
     /// Le même monde sans un jour, s'il a été demandé (`etsi.rs`).
     autre: Mutex<Option<Arc<Autre>>>,
+    /// Ce qu'un lieu croit du monde : le dernier qu'on ait demandé (`croire.rs`).
+    croyance: Mutex<Option<Arc<Croyance>>>,
 }
 
 /// Ouvre un port sur cette machine et rend son numéro.
@@ -50,7 +53,7 @@ fn json(s: String) -> Option<Envoi> { Some(("application/json; charset=utf-8", s
 
 impl Explorateur {
     pub fn new(w: Loupe) -> Explorateur {
-        Explorateur { w, vue: OnceLock::new(), fond: OnceLock::new(), index: OnceLock::new(), traces: OnceLock::new(), autre: Mutex::default() }
+        Explorateur { w, vue: OnceLock::new(), fond: OnceLock::new(), index: OnceLock::new(), traces: OnceLock::new(), autre: Mutex::default(), croyance: Mutex::default() }
     }
     fn vue(&self) -> &[u8] { self.vue.get_or_init(|| serrer(&self.w.vue())) }
     fn fond(&self) -> &[u8] { self.fond.get_or_init(|| serrer(&self.w.fond(self.traces()))) }
@@ -114,10 +117,19 @@ impl Explorateur {
             "nouvelle" => json(self.nouvelle(n(0)?)?),
             "journee" => donnees(&serrer(&self.w.journee(self.traces(), n(0)?)?)),
             "rangs" => fiche(self.w.rangs(n(0)?)),
+            "croire" => donnees(&serrer(&self.w.croyance_en_colonnes(&*self.croyance(n(0)? as usize)?))),
+            "croit" => { let q = self.croyance(n(0)? as usize)?; json(self.w.ce_qu_on_croit(&q, (n(1)? as Date).min(self.w.date - 1)).json()) }
+            "temoin" => json(js(&self.w.selon(n(0)?, n(1)?, n(2)? as Date)?)),
             _ => None,
         }
     }
 
+    fn croyance(&self, l: usize) -> Option<Arc<Croyance>> {
+        self.w.lieux.get(l)?;
+        let mut g = self.croyance.lock().ok()?;
+        if g.as_ref().is_none_or(|q| q.c != l) { *g = Some(Arc::new(self.w.croire(l))); }
+        g.clone()
+    }
     /// Tous ceux qui se sont appelés ainsi, un par ligne.
     fn registre(&self, q: &str) -> String {
         let (v, tous) = self.w.homonymes(q, 60);

@@ -14,7 +14,7 @@ const Temps = {
 let loinDuSol = false, hiver = .2, sieges = new Set(), avantImage = 0, memoire = 0;
 
 /// L'adresse garde l'année, l'endroit et la page : on peut recharger, ou l'envoyer à soi-même.
-function retenir() { if (DOUBLE) return; clearTimeout(memoire); memoire = setTimeout(() => { const o = [`d=${an(Temps.date)}.${Math.floor(Temps.date % 12)}`, `x=${V.x.toFixed(1)}`, `y=${V.y.toFixed(1)}`, `e=${V.e.toPrecision(4)}`]; if (Scene?.adresse) o.push(Scene.adresse()); if (Pages.ici && /^(\*?[a-z]\d+|ecart)$/.test(Pages.ici.j)) o.push("j=" + Pages.ici.j); if (Autre.cadre && Autre.x < .97) o.push("r=" + Autre.x.toFixed(2)); history.replaceState(null, "", "#" + o.join("&")); }, 250); }
+function retenir() { if (DOUBLE) return; clearTimeout(memoire); memoire = setTimeout(() => { const o = [`d=${an(Temps.date)}.${Math.floor(Temps.date % 12)}`, `x=${V.x.toFixed(1)}`, `y=${V.y.toFixed(1)}`, `e=${V.e.toPrecision(4)}`]; if (Scene?.adresse) o.push(Scene.adresse()); if (Pages.ici && /^(\*?[a-z]\d+|ecart)$/.test(Pages.ici.j)) o.push("j=" + Pages.ici.j); if (Croire.q) o.push(`c=${Croire.q.lieu}`, `r=${Croire.x.toFixed(2)}`); else if (Autre.cadre && Autre.x < .97) o.push("r=" + Autre.x.toFixed(2)); history.replaceState(null, "", "#" + o.join("&")); }, 250); }
 
 function mettreAJour(net) {
   const d = Temps.date;
@@ -25,7 +25,7 @@ function mettreAJour(net) {
     $("#frise").setAttribute("aria-valuenow", an(d));
   }
   if (Scene) { eclats = []; return; }
-  placerLesPays(net); releverLesEclats(d, Temps.joue ? duree : 12);
+  Croire.suivre(d); if (Croire.x > .001) noms.placer(net); releverLesEclats(d, Temps.joue ? duree : 12);
 }
 /// Sous l'année : combien vivent dans le monde, ou dans la ville au-dessus de laquelle on est.
 function direOu(d) {
@@ -33,7 +33,8 @@ function direOu(d) {
   poser_("#date strong", String(an(d)));
   const mois = Temps.vitesse <= 12 || !Temps.joue ? MOIS[Math.floor(d % 12)] + ", " : ""; let s = milliers(E.population(d)) + " vivants";
   if (V.e > 420) { const v = sous(V.l / 2, V.h / 2); if (v && v.loin < 2.2) s = `${M.noms_lieux[v.lieu]}, ${milliers(E.gens[v.lieu])} personnes`; }
-  const la = V.e > 420 ? null : Autre.population(d); if (la !== null) s += `, ${milliers(la)} là-bas`;
+  const la = V.e > 420 || Autre.cache ? null : Autre.population(d); if (la !== null) s += `, ${milliers(la)} là-bas`;
+  if (Croire.dessous) { const q = Croire.q; s = `${milliers(q.connus)} village${q.connus > 1 ? "s" : ""} connu${q.connus > 1 ? "s" : ""} ${q.a}, sur ${milliers(q.vrais)}`; }
   poser_("#date span", mois + s);
 }
 const poser_ = (ou, s) => { const o = $(ou); if (o.textContent !== s) o.textContent = s; };
@@ -48,19 +49,19 @@ function image(t) {
   if (!sale) return;
   sale = false;
   dessinerTout();
-  if ([...etiquettes.values()].some(e => e.voir < .98)) sale = true;
+  if (noms.bougent || Croire.vue && Croire.q.noms.bougent) sale = true;
 }
 function dessinerTout(net) {
   mettreAJour(net); Armees.relever(Temps.date); if (Scene || V.e > 380) direOu(Temps.date); else if (loinDuSol !== true) direOu(Temps.date); loinDuSol = V.e <= 380;
   peintre.peindre(V, { date: Temps.date, hiver, pays: Calques.pays ? borner(1.15 - (V.e - 16) / 60, .0, 1) : 0, choisi, taches: taches(Temps.date), points: Scene ? 0 : borner(1 - (V.e - 34) / 30, 0, 1) });
-  dessiner(Temps.date);
+  dessiner(Temps.date, net);
   if (DOUBLE) return;
   Frise.dessiner(Temps.date); Autre.mener();
 }
 
 function preparerLesCommandes() {
   const basculer = () => { const h = horloge(); h.joue ? h.arreter() : h.jouer(); }, tout = () => Scene?.toutVoir ? Scene.toutVoir(900) : toutVoir();
-  $("#jouer").addEventListener("click", basculer); $("#sortir").addEventListener("click", () => Scene?.sortir());
+  $("#jouer").addEventListener("click", basculer); $("#sortir").addEventListener("click", () => Scene?.sortir()); $("#ranger").addEventListener("click", () => Croire.fermer());
   $("#lent").addEventListener("click", () => horloge().regler(-1)); $("#vite").addEventListener("click", () => horloge().regler(1)); $("#tout").addEventListener("click", tout);
   for (const [k, nom] of [["pays", "Pays"], ["noms", "Noms"], ["armees", "Armées"], ["poudre", "Poudrières"]]) { const b = fabriquer("button", "", nom); b.setAttribute("aria-pressed", Calques[k]); b.addEventListener("click", () => { Calques[k] = !Calques[k]; b.setAttribute("aria-pressed", Calques[k]); sale = true; }); $("#calques").append(b); }
   if (ICI) { const b = fabriquer("button", "", "Revenir au monde d'avant"); b.id = "remonter"; b.addEventListener("click", () => { Autre.haut = true; passer(); }); $("#calques").before(b); document.body.classList.add("refaite"); }
@@ -69,7 +70,7 @@ function preparerLesCommandes() {
     const k = e.key, h = horloge(), saut = (e.shiftKey ? 10 : 1) * (Scene ? 1 : 12), ici = Scene ? Scene.t : Temps.date;
     if (k === " ") { if (e.target.matches("button, a")) return; basculer(); }
     else if (k === "ArrowRight") { h.arreter(); h.aller(ici + saut); } else if (k === "ArrowLeft") { h.arreter(); h.aller(ici - saut); }
-    else if (k === "+" || k === "=") h.regler(1); else if (k === "-") h.regler(-1); else if (k === "0") tout(); else if (k === "/") $("#cherche input").focus(); else if (k === "Escape") { if (Scene && panneau.hidden) Scene.sortir(); else fermer(); } else return;
+    else if (k === "+" || k === "=") h.regler(1); else if (k === "-") h.regler(-1); else if (k === "0") tout(); else if (k === "/") $("#cherche input").focus(); else if (k === "Escape") { if (Scene && panneau.hidden) Scene.sortir(); else if (Croire.q && panneau.hidden) Croire.fermer(); else fermer(); } else return;
     e.preventDefault();
   });
 }
@@ -77,7 +78,7 @@ function preparerLesCommandes() {
 async function commencer() {
   try {
     [M, F] = await Promise.all([prendre("/monde"), prendre("/fond")]);
-    E = new Epoque(); Armees.ranger(); rangerLesVoisins(); tailler(); peintre = new Peintre(terre);
+    E = new Epoque(); noms = new Noms(E, M.lx, M.ly); Armees.ranger(); rangerLesVoisins(); tailler(); peintre = new Peintre(terre);
     Frise.preparer(); preparerLesFiches(); preparerLesCommandes(); ecouter(); Temps.dire();
     toutVoir(0); Temps.date = Math.max(M.debut, M.fin - 6);
     if (DOUBLE) { document.body.classList.add("suit"); for (let k = 0; k < 2; k++) dessinerTout(true); $("#attente").remove(); document.body.dataset.pret = "1"; addEventListener("resize", () => dessinerTout()); parent.Monde.reveiller(); return; }
@@ -93,7 +94,8 @@ async function commencer() {
     else if (o.n) { const n = await Gestes.nouvelle(+o.n, "", true); if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+(o.t || 0)); }
     else if (o.o) { const n = await Gestes.onde(0, "", true); if (n) { if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+o.o); } }
     else if (o.j === "ecart") { const f = await demander("/ecart"); if (f) montrerFiche(f, "ecart"); } else if (o.j) await lire(o.j); else if (!location.hash.slice(1)) { await lire("x0"); toutVoir(0); }
-    if (o.r && Autre.cadre) { Autre.poser(+o.r); for (let k = 0; k < 200 && !Autre.monde; k++) await new Promise(r => setTimeout(r, 50)); }
+    if (o.c) { await Gestes.croire(+o.c, "", true); Croire.rideau?.poser(+(o.r || 0)); if (!o.x) await Croire.regarder(0); }
+    else if (o.r && Autre.cadre) { Autre.rideau.poser(+o.r); for (let k = 0; k < 200 && !Autre.monde; k++) await new Promise(r => setTimeout(r, 50)); }
     for (let k = 0; k < 2; k++) dessinerTout(true);
     $("#attente").remove(); document.body.dataset.pret = "1";
     requestAnimationFrame(t => { avantImage = t; image(t); });

@@ -56,10 +56,10 @@ function ecouter() {
   });
   const lacher = e => { doigts.delete(e.pointerId); carte.classList.remove("tire"); if (!bouge && e.type === "pointerup") cliquer(e.clientX, e.clientY); };
   carte.addEventListener("pointerup", lacher); carte.addEventListener("pointercancel", lacher);
-  carte.addEventListener("pointerleave", () => { $("#bulle").hidden = true; Autre.monde?.quitter(); });
+  carte.addEventListener("pointerleave", () => { $("#bulle").hidden = true; Croire.quitter(); Autre.monde?.quitter(); });
   carte.addEventListener("wheel", e => { e.preventDefault(); zoomer(e.clientX, e.clientY, Math.exp(-borner(e.deltaY, -240, 240) * (e.deltaMode ? .05 : .0016))); }, { passive: false });
   carte.addEventListener("dblclick", e => { const [x, y] = monde(e.clientX, e.clientY); voler(x, y, V.e * 3, 500); });
-  addEventListener("resize", () => { tailler(); tenir(); });
+  addEventListener("resize", () => { tailler(); tenir(); for (const r of [Autre.rideau, Croire.rideau]) r?.poser(r.x); });
 }
 
 // ---------- Ce qu'il y a sous la souris ----------
@@ -76,7 +76,8 @@ function sous(px, py) {
 }
 let vise = null;
 function survoler(px, py) {
-  const m = Autre.monde; if (m) { if (Autre.sur(px)) { $("#bulle").hidden = true; m.survoler(px, py); carte.classList.toggle("vise", m.vise()); return; } m.quitter(); }
+  if (Croire.sur(px)) { Croire.survoler(px, py); return; } if (Croire.main) Croire.quitter();
+  const m = Autre.cache ? null : Autre.monde; if (m) { if (Autre.sur(px)) { $("#bulle").hidden = true; m.survoler(px, py); carte.classList.toggle("vise", m.vise()); return; } m.quitter(); }
   const b = $("#bulle"), scene = Scene?.survoler?.(px, py), g = Scene ? null : Gens.sous(px, py);
   if (scene) { const [t, ...u] = scene, a = document.createElement("strong"); a.textContent = t; b.replaceChildren(a, ...u.filter(Boolean).map(s => { const c = document.createElement("span"); c.textContent = s; return c; })); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
   if (Scene?.survoler) { b.hidden = true; carte.classList.remove("vise"); return; }
@@ -99,6 +100,7 @@ function survoler(px, py) {
 }
 function poserLaBulle(px, py) { const b = $("#bulle"); b.hidden = false; const l = b.offsetWidth; b.style.transform = `translate(${Math.min(px + 14, V.l - l - 8)}px, ${py + 16 + b.offsetHeight > V.h ? py - b.offsetHeight - 10 : py + 16}px)`; }
 function cliquer(px, py) {
+  if (Croire.sur(px)) { Croire.cliquer(px, py); return; }
   if (Autre.sur(px)) { Autre.monde.cliquer(px, py); return; }
   if (Scene?.cliquer) { Scene.cliquer(px, py); return; }
   const g = Gens.sous(px, py);
@@ -153,19 +155,17 @@ function ecrire(s, x, y, t, o = {}) {
   plume.lineJoin = "round"; plume.globalAlpha = o.voir ?? 1; plume.strokeStyle = o.bord || "rgba(16,14,14,.72)"; plume.lineWidth = Math.max(2.4, t * .17); plume.strokeText(s, x, y); plume.fillStyle = o.coul || "#f1ebde"; plume.fillText(s, x, y); plume.globalAlpha = 1;
 }
 /// Des lettres écartées le long d'un axe, un peu cintrées.
-function etirer(s, x, y, long, t, ang, voir) {
+function etirer(s, x, y, long, t, ang, voir, coul = "#fbf4e4", bord = "rgba(18,15,14,.55)") {
   plume.font = `400 ${t}px ${RECIT}`; plume.textAlign = "center"; plume.textBaseline = "middle"; plume.lineJoin = "round";
   const l = [...s].map(c => plume.measureText(c).width), somme = l.reduce((a, b) => a + b, 0), jeu = l.length > 1 ? borner((long - somme) / (l.length - 1), t * .02, t * 1.5) : 0;
   const total = somme + jeu * (l.length - 1), R = total * 2.6;
   plume.save(); plume.translate(x, y); plume.rotate(ang); plume.globalAlpha = voir;
   let p = -total / 2;
-  for (const passe of [0, 1]) { p = -total / 2; [...s].forEach((c, i) => { const m = p + l[i] / 2, a = m / R; plume.save(); plume.translate(Math.sin(a) * R, R - Math.cos(a) * R - total * total / R / 24); plume.rotate(a); if (passe) { plume.fillStyle = "#fbf4e4"; plume.fillText(c, 0, 0); } else { plume.strokeStyle = "rgba(18,15,14,.55)"; plume.lineWidth = Math.max(2, t * .13); plume.strokeText(c, 0, 0); } plume.restore(); p += l[i] + jeu; }); }
+  for (const passe of [0, 1]) { p = -total / 2; [...s].forEach((c, i) => { const m = p + l[i] / 2, a = m / R; plume.save(); plume.translate(Math.sin(a) * R, R - Math.cos(a) * R - total * total / R / 24); plume.rotate(a); if (passe) { plume.fillStyle = coul; plume.fillText(c, 0, 0); } else { plume.strokeStyle = bord; plume.lineWidth = Math.max(2, t * .13); plume.strokeText(c, 0, 0); } plume.restore(); p += l[i] + jeu; }); }
   plume.restore();
 }
 
-/// Où écrire le nom de chaque pays : sur son plus grand morceau d'un seul tenant, dans le sens où il s'allonge. Les noms glissent, ils ne sautent pas.
-const etiquettes = new Map();
-let buts = new Map(), voisins = null, placees = -1;
+let voisins = null;
 /// Les paires de villages assez proches pour se toucher, une fois pour toutes.
 function rangerLesVoisins() {
   const ici = new Map(), cle = (x, y) => x * 4096 + y, v = [];
@@ -173,37 +173,64 @@ function rangerLesVoisins() {
   for (let l = 0; l < E.n; l++) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const m of ici.get(cle((M.lx[l] >> 4) + a, (M.ly[l] >> 4) + b)) || []) if (m < l && Math.hypot(M.lx[l] - M.lx[m], M.ly[l] - M.ly[m]) < 15) v.push(l, m);
   voisins = Uint16Array.from(v);
 }
-function chercherLesMorceaux() {
-  const n = E.n, { tete, vit } = E, pere = new Uint16Array(n); for (let l = 0; l < n; l++) pere[l] = l;
+/// Où écrire le nom de chaque pays : sur son plus grand morceau d'un seul tenant, dans le sens où il s'allonge. `X`, `Y` : où sont les villages sur cette carte-là.
+function chercherLesMorceaux({ n, tete, vit }, X, Y) {
+  const pere = new Uint16Array(n); for (let l = 0; l < n; l++) pere[l] = l;
   const racine = l => { while (pere[l] !== l) { pere[l] = pere[pere[l]]; l = pere[l]; } return l; };
   for (let k = 0; k < voisins.length; k += 2) { const a = voisins[k], b = voisins[k + 1]; if (tete[a] === tete[b] && tete[a] !== NUL && vit[a] && vit[b]) pere[racine(a)] = racine(b); }
   const som = new Map();
   for (let l = 0; l < n; l++) {
     if (tete[l] === NUL || !vit[l]) continue;
-    const r = racine(l), x = M.lx[l], y = M.ly[l]; let s = som.get(r); if (!s) som.set(r, s = { t: tete[l], n: 0, x: 0, y: 0, xx: 0, yy: 0, xy: 0 });
+    const r = racine(l), x = X[l], y = Y[l]; let s = som.get(r); if (!s) som.set(r, s = { t: tete[l], n: 0, x: 0, y: 0, xx: 0, yy: 0, xy: 0 });
     s.n++; s.x += x; s.y += y; s.xx += x * x; s.yy += y * y; s.xy += x * y;
   }
   const grands = new Map(); for (const s of som.values()) { const g = grands.get(s.t); if (!g || g.n < s.n) grands.set(s.t, s); }
-  buts = new Map();
+  const buts = new Map();
   for (const [t, s] of grands) {
     const x = s.x / s.n, y = s.y / s.n, a = s.xx / s.n - x * x, b = s.yy / s.n - y * y, c = s.xy / s.n - x * y;
     let ang = .5 * Math.atan2(2 * c, a - b); const m = (a + b) / 2, r = Math.sqrt(((a - b) / 2) ** 2 + c * c), long = Math.sqrt(m + r) * 3.1 + 8, large = Math.sqrt(Math.max(m - r, 0)) * 3.1 + 8;
     if (Math.abs(ang) > 1) ang = 0; ang = borner(ang, -.5, .5); if (long < large * 1.3) ang *= .3;
     buts.set(t, { x, y, long, large, ang, n: s.n });
   }
+  return buts;
 }
-function placerLesPays(net) {
-  if (placees !== E.d) { placees = E.d; chercherLesMorceaux(); }
-  for (const [t, but] of buts) { const e = etiquettes.get(t); if (!e) etiquettes.set(t, { ...but, voir: net ? 1 : 0 }); else { for (const q in but) e[q] = entre(e[q], but[q], net ? 1 : .12); e.voir = net ? 1 : Math.min(1, e.voir + .06); } }
-  for (const [t, e] of etiquettes) if (!buts.has(t)) { e.voir -= net ? 1 : .08; if (e.voir <= 0) etiquettes.delete(t); }
+/// Les noms des pays d'une carte. Ils glissent, ils ne sautent pas.
+class Noms {
+  constructor(etat, X, Y) { Object.assign(this, { etat, X, Y, vus: new Map(), buts: new Map(), d: NaN }); }
+  get bougent() { for (const e of this.vus.values()) if (e.voir < .98) return true; return false; }
+  placer(net) {
+    const { vus } = this; if (this.d !== this.etat.d) { this.d = this.etat.d; this.buts = chercherLesMorceaux(this.etat, this.X, this.Y); }
+    for (const [t, but] of this.buts) { const e = vus.get(t); if (!e) vus.set(t, { ...but, voir: net ? 1 : 0 }); else { for (const q in but) e[q] = entre(e[q], but[q], net ? 1 : .12); e.voir = net ? 1 : Math.min(1, e.voir + .06); } }
+    for (const [t, e] of vus) if (!this.buts.has(t)) { e.voir -= net ? 1 : .08; if (e.voir <= 0) vus.delete(t); }
+  }
+}
+let noms = null;
+/// Du plus grand pays au plus petit, tant qu'il y a la place.
+function ecrirePays(noms, nommer, prendreLaPlace, voir, o = {}) {
+  for (const [t, e] of [...noms.vus].sort((a, b) => b[1].n - a[1].n)) {
+    const x = versX(e.x), y = versY(e.y); if (x < -300 || y < -200 || x > V.l + 300 || y > V.h + 200) continue; const nom = court(nommer(t)); if (!nom) continue;
+    const long = Math.min(e.long * V.e, 760), sur = nom.length * .66, c = Math.cos(e.ang), s = Math.sin(e.ang);
+    // En plein milieu si l'on peut, sinon un peu plus haut ou plus bas, sinon plus petit.
+    places: for (const k of [1, .72]) for (const h of [0, .2, -.2]) {
+      const taille = Math.min(long * .92 / sur, e.large * V.e * .36, 46) * k; if (taille < (o.mini || 10)) break places;
+      const w = Math.min(long * .9, sur * taille * 2.1), m = Math.max(2, Math.ceil(w / taille / 1.6)), a = x - s * h * e.large * V.e, b = y + c * h * e.large * V.e;
+      if (!prendreLaPlace(Array.from({ length: m }, (_, i) => { const q = ((i + .5) / m - .5) * w; return [a + c * q, b + s * q, w / m + 6, taille * 1.15]; }))) continue;
+      etirer(taille > 15 ? nom.toUpperCase() : nom, a, b, w, taille > 15 ? taille * .84 : taille, e.ang, .9 * e.voir * voir, o.coul, o.bord); break places;
+    }
+  }
 }
 const court = s => s.replace(/^(le |la |l')/, "").replace(/^(royaume|empire|duché|comté|pays|ville libre|république) (de la |de l'|des |de |du |d')/, "");
 
-function dessiner(d) {
+/// Prend plusieurs places d'un coup, si toutes sont libres.
+const reserver = boites => v => { for (const [x, y, l, h] of v) for (const p of boites) if (Math.abs(x - p[0]) < (l + p[2]) / 2 && Math.abs(y - p[1]) < (h + p[3]) / 2) return false; boites.push(...v); return true; };
+function dessiner(d, net) {
   plume.setTransform(V.ratio, 0, 0, V.ratio, 0, 0); plume.clearRect(0, 0, V.l, V.h);
+  // Un parchemin posé dessus : ce qui est ne s'écrit qu'à gauche du rideau.
+  const papier = Croire.vue; if (papier && Croire.x < .001) { const boites = [[V.l / 2, V.h - 50, V.l, 100], [215, 84, 430, 168]]; Croire.dessiner(boites, reserver(boites), net); return; }
+  if (papier) { plume.save(); plume.beginPath(); plume.rect(0, 0, Croire.x * V.l, V.h); plume.clip(); }
   if (Calques.poudre && !Scene) dessinerLaPoudre(d);
   // Rien ne s'écrit sur autre chose : on essaie des boîtes (milieu, largeur, hauteur), et on les prend toutes ou aucune.
-  const boites = [], prendreLaPlace = v => { for (const [x, y, l, h] of v) for (const p of boites) if (Math.abs(x - p[0]) < (l + p[2]) / 2 && Math.abs(y - p[1]) < (h + p[3]) / 2) return false; boites.push(...v); return true; }, libre = (...b) => prendreLaPlace([b]);
+  const boites = [], prendreLaPlace = reserver(boites), libre = (...b) => prendreLaPlace([b]);
   // Rien ne passe sous l'année ni sous les commandes. Une page posée sur l'autre leur laisse la même place.
   boites.push([V.l / 2, V.h - 50, V.l, 100], [160, 84, 320, 168]);
   // Le sous-titre d'abord : aucun nom ne passe dessous.
@@ -213,16 +240,7 @@ function dessiner(d) {
   if (Calques.noms) {
     // Les pays d'abord, du plus grand au plus petit ; de près, ils s'effacent devant les villages.
     const pres = borner(1 - (V.e - 9) / 14, 0, 1);
-    if (pres > 0 && Calques.pays && !Scene) for (const [t, e] of [...etiquettes].sort((a, b) => b[1].n - a[1].n)) {
-      const x = versX(e.x), y = versY(e.y), nom = court(E.nomPays(t)); if (!nom || x < -300 || y < -200 || x > V.l + 300 || y > V.h + 200) continue;
-      const long = Math.min(e.long * V.e, 760), sur = nom.length * .66;
-      for (const k of [1, .72]) {
-        const taille = Math.min(long * .92 / sur, e.large * V.e * .36, 46) * k; if (taille < 10) break;
-        const w = Math.min(long * .9, sur * taille * 2.1), c = Math.cos(e.ang), s = Math.sin(e.ang), m = Math.max(2, Math.ceil(w / taille / 1.6));
-        if (!prendreLaPlace(Array.from({ length: m }, (_, i) => { const q = ((i + .5) / m - .5) * w; return [x + c * q, y + s * q, w / m + 6, taille * 1.15]; }))) continue;
-        etirer(taille > 15 ? nom.toUpperCase() : nom, x, y, w, taille > 15 ? taille * .84 : taille, e.ang, .9 * e.voir * pres); break;
-      }
-    }
+    if (pres > 0 && Calques.pays && !Scene) ecrirePays(noms, t => E.nomPays(t), prendreLaPlace, pres);
     // Puis les villes, tant qu'il y a de la place.
     const seuil = V.e < .9 ? 9000 : V.e < 1.6 ? 4500 : V.e < 3 ? 1600 : V.e < 5 ? 700 : V.e < 9 ? 260 : 0, v = [];
     for (let l = 0; l < E.n; l++) { if (!E.vit[l] || E.gens[l] < seuil) continue; const x = versX(M.lx[l]), y = versY(M.ly[l]); if (x < -40 || y < -20 || x > V.l + 40 || y > V.h + 20) continue; v.push([E.gens[l], l, x, y]); }
@@ -233,6 +251,7 @@ function dessiner(d) {
   Gens.ecrire();
   // Ce qui vient d'arriver, dit en deux mots.
   for (const e of eclats) { e.px = versX(e.x); e.py = versY(e.y); if (e.poids >= 34 && e.age < .8 && M.e_morts[e.i] > 60) { const s = milliers(M.e_morts[e.i]) + " morts", y = e.py + 16 + e.poids * .1; if (libre(e.px, y, s.length * 7.5, 15)) ecrire(s, e.px, y, 12.5, { gras: 600, coul: "#ffb08c", voir: borner((1 - e.age) * 2.2, 0, 1) }); } }
+  if (papier) { plume.restore(); boites.length = 1; boites.push([215, 84, 430, 168]); Croire.dessiner(boites, prendreLaPlace, net); }
 }
 /// Les poudrières : ce qui couve entre deux capitales.
 function dessinerLaPoudre(d) {

@@ -1,15 +1,19 @@
 // Et si : l'autre monde, celui où ce jour n'a pas eu lieu. On le regarde se refaire, puis on le pose sur le nôtre, derrière un rideau qu'on tire.
 //
-// Repères : `Autre.suivre()` demande au serveur où en est le calcul ; `Autre.ouvrir()` met l'autre monde dans un cadre par-dessus la carte, coupé au rideau (`Autre.x`, de 0 à 1). Les deux pages sont le même code : la nôtre conduit, l'autre suit (`window.Monde`). `Onde` montre le changement gagner la carte. Un nom qui commence par une étoile (`*p12`) est de l'autre monde ; `passer()` y va pour de bon, et l'on peut y effacer un jour de plus.
+// Repères : `Autre.suivre()` demande au serveur où en est le calcul ; `Autre.ouvrir()` met l'autre monde dans un cadre par-dessus la carte, coupé au rideau (`Rideau`, dans `scene.js`). Les deux pages sont le même code : la nôtre conduit, l'autre suit (`window.Monde`). `Onde` montre le changement gagner la carte. Un nom qui commence par une étoile (`*p12`) est de l'autre monde ; `passer()` y va pour de bon, et l'on peut y effacer un jour de plus.
 
 const Autre = {
-  evt: -1, haut: false, mot: "", titre: "", depuis: 0, date: 0, gens: [], dits: [], cadre: null, x: 1, tient: false,
+  evt: -1, haut: false, mot: "", titre: "", depuis: 0, date: 0, gens: [], dits: [], cadre: null, rideau: null,
   /// L'adresse de l'autre monde. `haut` : celui dont on vient ; sinon celui qu'on a refait d'ici.
   get la() { return this.haut ? ICI.slice(0, -2) : ICI + "/2"; },
   /// Ce que l'autre page sait faire, une fois prête.
   get monde() { const m = this.cadre?.contentWindow?.Monde; return m && m.pret() ? m : null; },
+  get x() { return this.rideau ? this.rideau.x : 1; },
+  tirer(x, duree) { return this.rideau?.tirer(x, duree); },
+  /// Une journée de bataille ou un parchemin le cachent.
+  get cache() { return !!Scene || !!Croire.q; },
   /// Ce point de l'écran est-il de l'autre côté du rideau ?
-  sur(px) { return !!this.monde && !Scene && px > this.x * V.l; },
+  sur(px) { return !!this.monde && !this.cache && px > this.x * V.l; },
 
   // ---------- Refaire ----------
 
@@ -51,23 +55,13 @@ const Autre = {
 
   ouvrir() {
     if (this.cadre) return;
-    const c = this.cadre = document.createElement("iframe"); c.id = "autre"; c.title = "L'autre monde"; c.src = this.la + "/"; c.tabIndex = -1;
-    const r = this.rideau = fabriquer("div"); r.id = "rideau"; r.tabIndex = 0; r.setAttribute("role", "slider"); r.setAttribute("aria-label", "Rideau entre les deux mondes"); r.setAttribute("aria-valuemin", 0); r.setAttribute("aria-valuemax", 100);
-    r.append(fabriquer("span", "ici", "Ici"), fabriquer("i"), fabriquer("span", "la", this.haut ? "Avec ce jour" : "Sans ce jour"));
-    $("#carte").after(c, r); this.poser(this.x);
-    r.addEventListener("pointerdown", e => { this.tient = true; r.setPointerCapture(e.pointerId); });
-    r.addEventListener("pointermove", e => { if (this.tient) this.poser(e.clientX / V.l); });
-    const lacher = () => { this.tient = false; if (this.x > .97) this.tirer(1, 160); else if (this.x < .03) this.tirer(0, 160); }; r.addEventListener("pointerup", lacher); r.addEventListener("pointercancel", lacher);
-    r.addEventListener("keydown", e => { const k = { ArrowLeft: -.05, ArrowRight: .05, Home: -1, End: 1 }[e.key]; if (!k) return; e.preventDefault(); e.stopPropagation(); this.poser(this.x + k); });
-    r.addEventListener("dblclick", () => this.tirer(this.x > .5 ? 0 : 1, 700));
+    const c = this.cadre = document.createElement("iframe"); c.id = "autre"; c.title = "L'autre monde"; c.src = this.la + "/"; c.tabIndex = -1; $("#carte").after(c);
+    this.rideau = new Rideau("verre", "Ici", this.haut ? "Avec ce jour" : "Sans ce jour", px => { c.style.clipPath = `inset(0 0 0 ${px}px)`; }); this.rideau.poser(1);
   },
-  fermer() { this.cadre?.remove(); this.rideau?.remove(); this.cadre = this.rideau = null; this.x = 1; },
-  poser(x) { this.x = borner(x, 0, 1); if (!this.cadre) return; const px = this.x * V.l; this.cadre.style.clipPath = `inset(0 0 0 ${px}px)`; this.rideau.style.transform = `translateX(${px}px)`; this.rideau.classList.toggle("au-bord", this.x > .97 || this.x < .03); this.rideau.setAttribute("aria-valuenow", Math.round(this.x * 100)); sale = true; retenir(); },
-  /// Mène le rideau quelque part, en douceur.
-  tirer(x, duree) { const a = this.x, t0 = performance.now(); return new Promise(fini => { const pas = t => { const k = borner((t - t0) / duree, 0, 1); this.poser(entre(a, x, k * k * (3 - 2 * k))); if (k < 1) requestAnimationFrame(pas); else fini(); }; requestAnimationFrame(pas); }); },
+  fermer() { this.cadre?.remove(); this.rideau?.fermer(); this.cadre = this.rideau = null; },
   /// L'autre page se redessine dans la foulée de la nôtre : même date, même regard.
   mener() {
-    const m = this.monde; if (this.cadre) this.cadre.hidden = this.rideau.hidden = !!Scene; if (!m || Scene || this.x >= .999) return;
+    const m = this.monde; if (this.cadre) this.cadre.hidden = this.rideau.r.hidden = this.cache; if (!m || this.cache || this.x >= .999) return;
     if (m.suivre({ x: V.x, y: V.y, e: V.e, date: Temps.date, joue: Temps.joue, vitesse: Temps.vitesse, hiver, calques: { ...Calques } })) sale = true;
   },
   /// Combien vivaient là-bas à cette date : le compte de l'autre page, ou ce qu'on a reçu pendant le calcul.
@@ -82,7 +76,7 @@ function passer() { const j = Pages.ici?.j || ""; location.href = `${Autre.la}/#
 
 window.Monde = {
   pret: () => document.body.dataset.pret === "1",
-  suivre(o) { vol = null; Object.assign(V, { x: o.x, y: o.y, e: o.e }); Object.assign(Calques, o.calques); Temps.date = borner(o.date, M.debut, M.fin - .01); Temps.joue = o.joue; if (Temps.vitesse !== o.vitesse) { Temps.vitesse = o.vitesse; Temps.dire(); } hiver = o.hiver; sale = false; dessinerTout(); return sale || [...etiquettes.values()].some(e => e.voir < .98); },
+  suivre(o) { vol = null; Object.assign(V, { x: o.x, y: o.y, e: o.e }); Object.assign(Calques, o.calques); Temps.date = borner(o.date, M.debut, M.fin - .01); Temps.joue = o.joue; if (Temps.vitesse !== o.vitesse) { Temps.vitesse = o.vitesse; Temps.dire(); } hiver = o.hiver; sale = false; dessinerTout(); return sale || noms.bougent; },
   survoler: (x, y) => survoler(x, y), quitter: () => { $("#bulle").hidden = true; }, cliquer: (x, y) => cliquer(x, y),
   /// La page du cadre est prête : la nôtre se redessine, et l'emmène. Le compte de ses gens va sur la frise.
   reveiller: () => { sale = true; loinDuSol = false; if (Autre.monde) { Autre.gens = Autre.monde.comptes(); Frise.fond = null; } },
