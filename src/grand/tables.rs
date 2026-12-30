@@ -36,6 +36,8 @@ impl Loupe {
         f.blocs.push(Bloc::Geste("film", 0, if t.an() == 1001 { "Regarder les mille ans" } else { "Regarder le film" }.into()));
         f.blocs.push(Bloc::Geste("feuilleton", self.episodes().len() as u32, "Lire le feuilleton".into()));
         f.blocs.push(Bloc::Geste("affiche", 0, "Ouvrir l’affiche à imprimer".into()));
+        f.blocs.push(Bloc::Geste("mondes", 0, "Les mondes empilés".into()));
+        f.blocs.push(Bloc::Geste("mondes", 1, "Le concours des mondes".into()));
         let pop: Vec<(Date, i64)> = t.annales.cliches.iter().map(|c| (c.date, c.gens.iter().map(|&x| x as i64).sum())).collect();
         f.blocs.push(Bloc::Courbe("Ceux qui vivaient".into(), pop));
         // Le pire, et sa plus petite cause.

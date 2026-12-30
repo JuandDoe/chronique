@@ -31,6 +31,8 @@ La carte va du continent jusqu'à la rue : molette pour s'approcher, glisser pou
 - **Rejouer une bataille** : dans le vrai pré, homme par homme. On peut en suivre un.
 - **La nouvelle qui court** : après une bataille, qui le sait déjà, et qui met encore une assiette de trop.
 - **Effacer un jour** : « Et si ce n'était pas arrivé ? » Le monde entier se refait sans lui, et se pose à côté du premier.
+- **Les mondes empilés** : sur l'accueil, ce bouton liste les mondes autour de celui-ci — ceux qu'on a refaits sans un jour, rangés dans `.monde/sans-NUMÉRO`, et les autres dossiers de mondes gardés à côté. Chacun y dit sa graine, ses ans, ses vivants et ce qu'il pèse ; un monde refait se rouvre d'un clic, en quelques secondes. Le serveur les ouvre un par un, et n'en garde qu'un en mémoire à la fois.
+- **Le concours des mondes** : le bouton d'à côté classe ces mondes sur les mêmes chiffres — vivants, nés, batailles, guerres, plus grande ville — et dit qui gagne chaque ligne, et le concours.
 - **Ce qu'on en croit** : la carte telle qu'on se la raconte dans un village, sur un parchemin posé sur la vraie.
 - **Ce qui couve** : les frontières où l'on s'en veut, bien avant que cela brûle.
 

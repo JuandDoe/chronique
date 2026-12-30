@@ -25,6 +25,8 @@ pub enum Bloc {
     Autre(String),
     /// La même chose dans les deux mondes : ce que c'est, ici, et là-bas.
     Deux(Vec<[String; 3]>),
+    /// Un tableau à plusieurs colonnes : les entêtes, puis les lignes (`mondes.rs`).
+    Table(Vec<String>, Vec<Vec<String>>),
     /// Une courbe : ce qu'elle montre, et ses points.
     Courbe(String, Vec<(Date, i64)>),
     /// Ce qui chauffe : entre qui et qui, combien (sur mille), et ce qu'on en dit.

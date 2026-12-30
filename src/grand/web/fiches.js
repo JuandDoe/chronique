@@ -62,6 +62,7 @@ function rendre(f, j) {
     else if (b[0] === "T") { const o = fabriquer("ol", "fil"); let avant = null; for (const [d, s, p] of b[1]) { const li = fabriquer("li", p >= 60 ? "gros" : ""), t = fabriquer("button", "", an(d) === avant ? "" : an(d)); t.title = MOIS[((d % 12) + 12) % 12] + " " + an(d); t.addEventListener("click", () => { Temps.arreter(); Temps.aller(d); }); avant = an(d); li.append(t, phrase(fabriquer("span"), s)); o.append(li); } article.append(o); }
     else if (b[0] === "A") article.append(phrase(fabriquer("p", "double"), b[1]));
     else if (b[0] === "2") { const t = fabriquer("table"), h = t.insertRow(); for (const s of ["", "Ici", "Là-bas"]) h.append(fabriquer("th", "", s)); for (const x of b[1]) { const r = t.insertRow(); for (const s of x) phrase(r.insertCell(), s); } article.append(t); }
+    else if (b[0] === "M") { const t = fabriquer("table"), h = t.insertRow(); for (const s of b[1]) h.append(fabriquer("th", "", s)); for (const x of b[2]) { const r = t.insertRow(); for (const s of x) phrase(r.insertCell(), s); } article.append(t); }
     else if (b[0] === "B") { const u = fabriquer("ul", "braises"); for (const [q, n, s] of b[1]) { const li = fabriquer("li"), j = fabriquer("i"); j.style.setProperty("--c", borner(n / 1000, .03, 1).toFixed(3)); li.append(phrase(fabriquer("strong"), q), j, phrase(fabriquer("span"), s)); u.append(li); } article.append(u); }
     else if (b[0] === "C") article.append(courbe(b[1], b[2]));
     else if (b[0] === "G" && b[1] === "feuilleton" && !deLa) {

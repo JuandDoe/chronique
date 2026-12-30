@@ -41,6 +41,7 @@ pub mod loupe;
 pub mod malheurs;
 pub mod memoire;
 pub mod melee;
+pub mod mondes;
 pub mod montage;
 pub mod naissance;
 pub mod noms;

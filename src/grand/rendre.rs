@@ -19,6 +19,7 @@ impl Fiche {
             Bloc::Courbe(s, v) => format!("[\"C\",{},{}]", js(s), liste(v, |(d, n)| format!("[{d},{n}]"))),
             Bloc::Autre(s) => format!("[\"A\",{}]", js(s)),
             Bloc::Deux(v) => format!("[\"2\",{}]", liste(v, |x| liste(x, |s| js(s)))),
+            Bloc::Table(h, v) => format!("[\"M\",{},{}]", liste(h, |s| js(s)), liste(v, |x| liste(x, |s| js(s)))),
             Bloc::Braises(v) => format!("[\"B\",{}]", liste(v, |(q, n, s)| format!("[{},{n},{}]", js(q), js(s)))),
             Bloc::Geste(g, n, s) => format!("[\"G\",{},{n},{}]", js(g), js(s)),
         });
@@ -41,6 +42,12 @@ impl Fiche {
                 Bloc::Courbe(s, v) => o += &courbe(s, v),
                 Bloc::Autre(s) => o += &format!("> [!note] {}\n\n", r(s)),
                 Bloc::Deux(v) => { o += "| | Ici | Là-bas |\n|---|---|---|\n"; for x in v { o += &format!("| {} | {} | {} |\n", x[0], r(&x[1]), r(&x[2])); } o.push('\n'); }
+                Bloc::Table(h, v) => {
+                    o += &format!("| {} |\n", h.join(" | "));
+                    o += &format!("| {} |\n", h.iter().map(|_| "---").collect::<Vec<_>>().join(" | "));
+                    for x in v { o += &format!("| {} |\n", x.iter().map(|s| r(s)).collect::<Vec<_>>().join(" | ")); }
+                    o.push('\n');
+                }
                 Bloc::Braises(v) => { for (q, _, s) in v { o += &format!("- {}. {}\n", r(q), r(s)); } o.push('\n'); }
                 Bloc::Geste("feuilleton", n, _) if *n > 0 => o += &format!("{}\n\n", r("⟦h1|Lire le feuilleton⟧ · ⟦h0|Tous les épisodes⟧")),
                 Bloc::Geste(..) => {}

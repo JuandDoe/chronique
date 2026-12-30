@@ -37,7 +37,7 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] le feuilleton, un épisode par génération et un signet pour y revenir (`feuilleton.rs`, `web/fiches.js`)
   - [x] le dossier Obsidian (`coffre.rs`, `rendre.rs`)
   - [x] l'affiche à imprimer (`affiche.rs`, `chronique affiche`, `/affiche.svg`)
-  - [ ] le concours, les mondes empilés
+  - [x] les mondes empilés et le concours (`mondes.rs`, `web/mondes.js`, boutons de l'accueil)
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
@@ -64,7 +64,7 @@ Le grand monde vit dans `src/grand/`, à côté du petit (`src/sim/`), qui reste
 
 Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essayé, visible.
 
-**Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes · [ ] 6 le monde d'avant · [ ] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [x] 10 quatre tailles · [x] 11 la création comme spectacle
+**Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes · [ ] 6 le monde d'avant · [x] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [x] 10 quatre tailles · [x] 11 la création comme spectacle
 
 **La guerre** : [x] 12 levées village par village · [x] 13 bataille homme par homme · [x] 14 gens connus dans les rangs · [x] 15 l'ordre qui n'arrive pas · [x] 16 armées qui se ratent · [x] 17 campagnes · [x] 18 sièges de deux ans · [x] 19 guerre générale · [x] 20 guerre civile · [x] 21 la horde · [x] 22 trois cents voiles · [x] 23 croisade · [x] 24 soldats sans solde · [x] 25 roi des gueux · [x] 26 les armes changent · [x] 27 le génie du siècle
 
@@ -76,7 +76,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [x] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [x] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [x] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -284,6 +284,15 @@ Essai dans Chromium sur le royaume 28 de 360 ans, du premier au deuxième épiso
 
 `Loupe::affiche()` compose la feuille : le titre et les comptes (vies, lieux fondés, guerres), la carte de fin — `carte_de_fin()` pose les noms des villes habitées sans les superposer, et la première ville garde son losange même s'il n'en reste plus une pierre —, la courbe des habitants relevés (`peuplement()`), jusqu'à six épisodes du feuilleton (`dates()`), et ceux qui vivent encore. L'essai `une_affiche_tient_sur_une_feuille_des_la_premiere_annee` la vérifie dès le premier an, sans « NaN » hors de l'image encodée.
 
+## Les mondes empilés et le concours
+
+Deux boutons de l'accueil, « Les mondes empilés » et « Le concours des mondes », regardent autour du monde qu'on ouvre : ceux qu'on a refaits sans un jour, rangés dans `.monde/sans-NUMÉRO` (`etsi.rs`), et les autres dossiers de mondes gardés à côté du nôtre. `Pile::trouver()` les trouve sans rien ouvrir (nom, jour effacé, poids sur le disque) ; `Pile::faire()` les ouvre ensuite un par un dans un fil à part, et chacun est lâché aussitôt — un seul monde en mémoire de plus que le nôtre. La page dit où il en est (`/mondes`), puis sert la liste (`/empiles`) ou le classement (`/concours`) ; `web/mondes.js` attend et montre.
+
+- **La pile** dit de chaque monde sa graine, ses ans, ses vivants, ce qu'il pèse. Un monde refait a son bouton « Rouvrir ce monde », qui repasse par `/etsi/NUMÉRO` : `refaire()` le rouvre depuis le disque en quelques secondes au lieu de le refaire. Un dossier voisin donne la commande `chronique explorer NOM`. Les limites d'« Et si » n'ont pas bougé (`PROFOND`, `GARDES`) : chaque monde tient tout entier en mémoire, et le disque n'est pas infini.
+- **Le concours** classe jusqu'à huit mondes (le nôtre toujours, puis les plus peuplés) sur neuf chiffres — vivants, nés en tout, lieux debout, batailles, plus grande bataille, guerres, peuples, maîtres, plus grande ville — dans un tableau (`Bloc::Table`, nouveau) qui dit qui gagne chaque ligne, compte les lignes gagnées, et nomme le vainqueur. À égalité, il le dit.
+
+L'essai `les_mondes_autour_se_trouvent_s_ouvrent_et_se_classent` monte trois mondes dans un dossier temporaire (le nôtre, un voisin, un refait, plus un dossier qui n'est pas un monde) et vérifie la trouvaille, l'ouverture, les chiffres et les deux pages. Essai dans Chromium sur deux royaumes de cinquante ans : clic sur le bouton, fiche de la pile, puis tableau du concours rendu avec son verdict.
+
 ## Pièges rencontrés
 
 - **Rien ne brûlait** : dans la page, l'indice d'un événement n'est pas son numéro. Elle ne reçoit que ceux qui comptent ; `M.e_id[i]` donne le numéro.
@@ -325,6 +334,7 @@ Essai dans Chromium sur le royaume 28 de 360 ans, du premier au deuxième épiso
 - **Une troupe de 189 000 hommes** semblait une faute : c'était la horde, avec ses vieux et ses enfants. La page demande maintenant ce qui a mis chaque troupe en route (`m_sorte`).
 - **Des bateaux traversaient les montagnes** : une voile allait tout droit d'un port à l'autre, et les nouvelles arrivaient trop vite. Personne ne l'aurait vu dans une liste ; l'image l'a montré au premier regard. Dessiner ce qu'on calcule, même quand on ne compte pas le garder.
 - **Un essai jouait un vieux binaire** : cargo range ailleurs ses essais depuis peu, et le script prenait le plus récent de l'ancien dossier. Tout « passait ». Un script d'essais prend le nom que cargo vient de donner, et montre son heure.
+- **Un essai jouait le binaire d'une autre copie de travail** : compiler un worktree dans le même `target/` y laisse un binaire que cargo croit frais, les sources de l'arbre principal étant plus vieilles. Tout « passait », sans une ligne du code qu'on vient d'écrire. Ne pas partager `target/` entre copies ; en doutant, toucher les sources, et vérifier l'heure du binaire et le nombre d'essais.
 - **L'instrument mentait** : on comptait les villages changés parmi ceux de la fin du monde, pas ceux de l'année regardée. Le royaume entier avait changé, et la mesure disait 11 %.
 - **« Tous nés avant le débarquement »** : vrai de tout le monde, sauf de celle qui ne meurt pas et revient sous un autre nom, sans dire de qui elle est. L'essai se trompait, pas le monde.
 - **La page de l'écart mettait dix secondes** : elle rouvrait tout le registre pour savoir de qui chaque village tenait le changement, même ceux qu'on a fondés dans un monde déjà changé. On s'arrête au jour où tout a changé.
