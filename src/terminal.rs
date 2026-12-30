@@ -210,6 +210,21 @@ impl Terminal {
         self.degrader(&a.repeat(plein), 0, long, Style::new().couleur(Couleur::Jaune)) + &self.discret(&b.repeat(long - plein))
     }
 
+    /// Une image de `l` points de large, deux points par caractère : l'un l'encre, l'autre le papier. Rien si le terminal n'a pas assez de couleurs.
+    pub fn image(&self, l: usize, v: &[Nuance]) -> Vec<String> {
+        if self.niveau < Niveau::Nuancier || !self.decore() { return vec![]; }
+        let code = |n: Nuance| if self.niveau == Niveau::Vraies { format!("2;{};{};{}", n[0], n[1], n[2]) } else { format!("5;{}", dans_le_nuancier(n)) };
+        v.chunks(l * 2).map(|deux| {
+            let (mut o, mut avant) = (String::new(), None);
+            for x in 0..l {
+                let c = (deux[x], deux.get(l + x).copied().unwrap_or(deux[x]));
+                if avant != Some(c) { o += &format!("\x1b[38;{};48;{}m", code(c.0), code(c.1)); avant = Some(c); }
+                o.push('▀');
+            }
+            o + "\x1b[0m"
+        }).collect()
+    }
+
     /// Une ligne qui se réécrit sur place : ce qui avance, et de combien. À effacer avec `effacer()`.
     pub fn avancement(&self, quoi: &str, part: f32) -> String {
         let quoi = self.tronquer(quoi, self.largeur.saturating_sub(18));
@@ -290,7 +305,8 @@ impl Terminal {
             if largeur_visible(paragraphe) <= largeur { sortie.push(paragraphe.to_string()); continue; }
             let mut ligne = String::new();
             let mut lw = 0usize;
-            for mot in paragraphe.split_whitespace() {
+            // Une espace insécable en est une : « 15 965 883 » ne se coupe pas.
+            for mot in paragraphe.split([' ', '\t']).filter(|m| !m.is_empty()) {
                 let mw = largeur_visible(mot);
                 if mw <= largeur {
                     if lw > 0 && lw + 1 + mw > largeur {
@@ -315,7 +331,7 @@ impl Terminal {
     }
 
     /// Coupe un texte trop long pour tenir dans `max` colonnes.
-    fn tronquer(&self, texte: &str, max: usize) -> String {
+    pub fn tronquer(&self, texte: &str, max: usize) -> String {
         if largeur_visible(texte) <= max { return texte.to_string(); }
         if max == 0 { return String::new(); }
         let mut o: String = texte.chars().take(max - 1).collect();
@@ -460,11 +476,13 @@ fn systeme_pret() -> bool {
     { true }
 }
 
-fn largeur_native() -> Option<usize> {
+fn largeur_native() -> Option<usize> { taille().map(|t| t.0) }
+/// Combien de colonnes et de lignes on voit.
+pub fn taille() -> Option<(usize, usize)> {
     #[cfg(unix)]
-    { unix::largeur() }
+    { unix::taille() }
     #[cfg(windows)]
-    { windows::largeur() }
+    { windows::taille() }
     #[cfg(not(any(unix, windows)))]
     { None }
 }
@@ -478,23 +496,23 @@ mod unix {
         fn ioctl(fd: i32, request: c_ulong, ...) -> i32;
     }
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    pub fn largeur() -> Option<usize> {
+    pub fn taille() -> Option<(usize, usize)> {
         const TIOCGWINSZ: c_ulong = 0x5413;
         let mut ws = Winsize { rows: 0, cols: 0, x: 0, y: 0 };
         // SAFETY: TIOCGWINSZ écrit une structure winsize dans le pointeur fourni.
         let r = unsafe { ioctl(1, TIOCGWINSZ, &mut ws) };
-        (r == 0 && ws.cols > 0).then_some(ws.cols as usize)
+        (r == 0 && ws.cols > 0).then_some((ws.cols as usize, ws.rows as usize))
     }
     #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
-    pub fn largeur() -> Option<usize> {
+    pub fn taille() -> Option<(usize, usize)> {
         const TIOCGWINSZ: c_ulong = 0x4008_7468;
         let mut ws = Winsize { rows: 0, cols: 0, x: 0, y: 0 };
         // SAFETY: TIOCGWINSZ écrit une structure winsize dans le pointeur fourni.
         let r = unsafe { ioctl(1, TIOCGWINSZ, &mut ws) };
-        (r == 0 && ws.cols > 0).then_some(ws.cols as usize)
+        (r == 0 && ws.cols > 0).then_some((ws.cols as usize, ws.rows as usize))
     }
     #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly")))]
-    pub fn largeur() -> Option<usize> { None }
+    pub fn taille() -> Option<(usize, usize)> { None }
 }
 
 #[cfg(windows)]
@@ -527,7 +545,7 @@ mod windows {
             unsafe { SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 }
         })
     }
-    pub fn largeur() -> Option<usize> {
+    pub fn taille() -> Option<(usize, usize)> {
         let h = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
         if h.is_null() || h as isize == -1 { return None; }
         let mut info = Info {
@@ -535,8 +553,8 @@ mod windows {
             window: Rect { left: 0, top: 0, right: 0, bottom: 0 }, max: Coord { x: 0, y: 0 },
         };
         if unsafe { GetConsoleScreenBufferInfo(h, &mut info) } == 0 { return None; }
-        let w = (info.window.right - info.window.left + 1).max(0) as usize;
-        (w > 0).then_some(w)
+        let (w, h) = ((info.window.right - info.window.left + 1).max(0) as usize, (info.window.bottom - info.window.top + 1).max(0) as usize);
+        (w > 0).then_some((w, h))
     }
 }
 

@@ -2,7 +2,7 @@
 
 #[cfg(feature = "sqlite")]
 use chronique::base;
-use chronique::{bulle::partie::relire, export::Plume, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande, Question}, sim, terminal::Terminal, vivant::Vivant};
+use chronique::{bulle::partie::relire, export::Plume, grand::Taille, modele::*, observatoire::{self, Observatoire}, serveur::{self, Demande, Question}, sim, terminal::Terminal, vivant::Vivant};
 use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::sync::mpsc::{channel, RecvTimeoutError};
@@ -14,10 +14,16 @@ macro_rules! println { ($($x:tt)*) => {{ use std::io::Write; let _ = writeln!(st
 macro_rules! eprint { ($($x:tt)*) => {{ use std::io::Write; let _ = write!(std::io::stderr(), $($x)*); }} }
 macro_rules! eprintln { ($($x:tt)*) => {{ use std::io::Write; let _ = writeln!(std::io::stderr(), $($x)*); }} }
 
+mod creer;
+
 const AIDE: &str = "Usage : chronique [options]          raconte une histoire entière d'un coup
         chronique vivre [options]    fait vivre le monde en direct, avec sa carte, ou le reprend
         chronique observer [options] une page web autonome : la carte rejoue toute une histoire
         chronique raconter PARTIE    écrit une partie du jeu en dossier Obsidian, avec sa carte
+        chronique raconter DOSSIER   écrit le feuilleton et les fiches d'un grand monde pour Obsidian
+        chronique affiche DOSSIER    écrit l'affiche d'un grand monde au format SVG
+        chronique creer [options]    un grand monde, où tout le monde existe : on le regarde naître
+        chronique explorer DOSSIER   rouvre un grand monde
 
   --graine N        même graine, même monde (défaut : 1)
   --annees N        durée de l'histoire (défaut : 200)
@@ -26,8 +32,10 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
                     ou observatoire-<graine>.html)
   --sans-fichiers   simule sans rien écrire, pour mesurer la vitesse
   --recits N        affiche N récits dans le terminal
+  --taille T        pour « creer » : village, royaume, continent ou monde (défaut : royaume)
 
-« vivre » n'accepte que --graine, --population et --sortie ; « observer » accepte aussi --annees, « raconter » seulement --sortie.";
+« vivre » accepte --graine, --population et --sortie. « observer » accepte aussi --annees. « raconter » et « affiche » acceptent seulement --sortie.
+« creer » accepte --graine, --taille, --annees (défaut : 1000) et --sortie. S'il s'arrête en route, la même commande le reprend.";
 
 const TOUCHES: &str = "Tape une commande, puis Entrée :
   (rien)  pause ou reprise
@@ -252,14 +260,30 @@ fn raconter(partie: &Path, sortie: Option<PathBuf>) {
     }
 }
 
+/// Une page web autonome : la carte y rejoue toute l'histoire.
+fn observer(cfg: Config, sortie: Option<PathBuf>) {
+    let f = sortie.unwrap_or_else(|| PathBuf::from(format!("observatoire-{}.html", cfg.graine)));
+    observatoire::libre(&f).unwrap_or_else(|e| stop(e));
+    let mut w = sim::creer(cfg);
+    let mut o = Observatoire::new(&w);
+    derouler(&mut w, |w| o.avancer(w, 12));
+    let n = o.ecrire(&w, &f).unwrap_or_else(|e| stop(e));
+    let t = Terminal::detecter();
+    let taille = format!("{:.1}", n as f32 / 1e6).replace('.', ",");
+    let phrase = format!("{} ans d'histoire dans « {} » ({} Mo). Ouvre ce fichier dans ton navigateur :", t.titre(&w.cfg.annees.to_string()), t.titre(&f.display().to_string()), t.date(&taille));
+    println!("{}\n\n  {}", phrase, t.touche(&format!("xdg-open \"{}\"", f.display())));
+}
+
 fn main() {
     let mut cfg = Config { graine: 1, annees: 200, population: 1000 };
     let (mut sortie, mut ecrire, mut recits) = (None, true, 0usize);
     let mut population = None;
     let mut donnees = vec![];
     let mut a = std::env::args().skip(1).peekable();
-    let commande = a.next_if(|x| ["vivre", "observer", "raconter"].contains(&x.as_str())).unwrap_or_default();
-    let partie = if commande == "raconter" { Some(PathBuf::from(a.next().unwrap_or_else(|| erreur("Quelle partie ? Donne son fichier : chronique raconter ma-vie.partie")))) } else { None };
+    let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer", "affiche"].contains(&x.as_str())).unwrap_or_default();
+    if commande == "creer" { cfg.annees = 1000; }
+    let mut taille = Some(Taille::Royaume);
+    let source = if matches!(commande.as_str(), "explorer" | "raconter" | "affiche") { a.next_if(|x| !x.starts_with('-')).map(PathBuf::from) } else { None };
     while let Some(x) = a.next() {
         let mut val = || a.next().unwrap_or_else(|| erreur(&format!("Il manque une valeur après {x}.")));
         fn nb<T: std::str::FromStr>(s: String) -> T {
@@ -269,6 +293,7 @@ fn main() {
         match x.as_str() {
             "--graine" => cfg.graine = nb(val()),
             "--annees" => cfg.annees = nb(val()),
+            "--taille" => { let v = val(); taille = Taille::TOUTES.into_iter().find(|t| t.nom() == v); if taille.is_none() && v != "village" { erreur(&format!("« {v} » n'est pas une taille : village, royaume, continent ou monde.")); } }
             "--population" => { cfg.population = nb(val()); population = Some(cfg.population); }
             "--recits" => recits = nb(val()),
             "--sortie" => sortie = Some(PathBuf::from(val())),
@@ -279,22 +304,32 @@ fn main() {
     }
     if !(1..=5000).contains(&cfg.annees) { erreur("--annees doit être entre 1 et 5000."); }
     if !(100..=200_000).contains(&cfg.population) { erreur("--population doit être entre 100 et 200000."); }
-    let hors_sujet: &[&str] = match commande.as_str() { "vivre" => &["--annees", "--recits", "--sans-fichiers"], "observer" => &["--recits", "--sans-fichiers"], "raconter" => &["--graine", "--annees", "--population", "--recits", "--sans-fichiers"], _ => &[] };
-    if let Some(x) = donnees.iter().find(|x| hors_sujet.contains(&x.as_str())) { erreur(&format!("{x} n'a pas de sens avec « {commande} ».")); }
-    if commande == "observer" {
-        let f = sortie.unwrap_or_else(|| PathBuf::from(format!("observatoire-{}.html", cfg.graine)));
-        observatoire::libre(&f).unwrap_or_else(|e| stop(e));
-        let mut w = sim::creer(cfg);
-        let mut o = Observatoire::new(&w);
-        derouler(&mut w, |w| o.avancer(w, 12));
-        let n = o.ecrire(&w, &f).unwrap_or_else(|e| stop(e));
-        let t = Terminal::detecter();
-        let taille = format!("{:.1}", n as f32 / 1e6).replace('.', ",");
-        let phrase = format!("{} ans d'histoire dans « {} » ({} Mo). Ouvre ce fichier dans ton navigateur :", t.titre(&w.cfg.annees.to_string()), t.titre(&f.display().to_string()), t.date(&taille));
-        println!("{}\n\n  {}", phrase, t.touche(&format!("xdg-open \"{}\"", f.display())));
-        return;
+    let permis: &[&str] = match commande.as_str() {
+        "vivre" => &["--graine", "--population", "--sortie"],
+        "observer" => &["--graine", "--population", "--annees", "--sortie"],
+        "creer" => &["--graine", "--taille", "--annees", "--sortie"],
+        "explorer" => &[],
+        "raconter" | "affiche" => &["--sortie"],
+        _ => &["--graine", "--population", "--annees", "--sortie", "--sans-fichiers", "--recits"],
+    };
+    if let Some(x) = donnees.iter().find(|x| !permis.contains(&x.as_str())) { erreur(&format!("{x} n'a pas de sens avec « chronique {commande} ».")); }
+    if matches!(commande.as_str(), "explorer" | "affiche") {
+        let monde = source.unwrap_or_else(|| erreur(&format!("Quel monde ? Donne son dossier : chronique {commande} monde-1-royaume")));
+        if commande == "affiche" { return creer::emporter(&monde, sortie, true); }
+        return creer::explorer(&monde);
     }
-    if let Some(f) = partie { return raconter(&f, sortie); }
+    if commande == "creer" {
+        // Le village, c'est l'autre moteur : mille personnes, et une page qui les montre toutes.
+        let Some(t) = taille else { return observer(cfg, sortie); };
+        let dossier = sortie.unwrap_or_else(|| PathBuf::from(format!("monde-{}-{}", cfg.graine, t.nom())));
+        return creer::creer(&dossier, cfg.graine, t, cfg.annees);
+    }
+    if commande == "observer" { return observer(cfg, sortie); }
+    if commande == "raconter" {
+        let f = source.unwrap_or_else(|| erreur("Donne le fichier d'une partie ou le dossier d'un grand monde."));
+        if f.is_dir() { return creer::emporter(&f, sortie, false); }
+        return raconter(&f, sortie);
+    }
     if commande == "vivre" {
         vivre(&sortie.unwrap_or_else(|| PathBuf::from(format!("monde-{}-vivant", cfg.graine))), cfg.graine, population);
         return;

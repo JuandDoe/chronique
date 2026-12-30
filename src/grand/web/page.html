@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronique</title>
+<link rel="icon" href="data:,">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="terre"></canvas>
+<canvas id="carte" tabindex="0" aria-label="Carte du monde. Glisser pour se déplacer, molette pour s'approcher."></canvas>
+<div id="film" hidden><div class="noir"></div><div class="carton"><h1></h1><p></p></div><ul class="defile"></ul></div>
+<header id="date"><strong></strong><span></span></header>
+<div id="bulle" hidden></div>
+<form id="cherche" role="search"><input type="search" placeholder="Un nom, une ville, une guerre" aria-label="Chercher un nom, une ville ou une guerre" autocomplete="off" spellcheck="false"><ul id="trouves" hidden></ul></form>
+<aside id="fiche" hidden aria-live="polite"><nav><button id="retour" hidden>Page d'avant</button><button id="fermer">Fermer</button></nav><article></article></aside>
+<div id="dit" hidden><p></p></div>
+<footer>
+  <div id="commandes">
+    <button id="jouer">Lire</button>
+    <button id="lent" title="Touche −">Ralentir</button><output id="vitesse"></output><button id="vite" title="Touche +">Accélérer</button>
+    <span id="calques"></span>
+    <button id="sortir">Quitter</button><button id="ranger">Ranger le parchemin</button>
+    <button id="tout">Voir tout</button>
+  </div>
+  <canvas id="frise" tabindex="0" role="slider" aria-label="Année" aria-valuemin="1"></canvas>
+</footer>
+<div id="attente"><p>On déplie la carte.</p></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

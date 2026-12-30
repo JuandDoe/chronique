@@ -6,6 +6,7 @@ Cette page est l'entrée du wiki. Il vient du code et se reconstruit avec `cargo
 
 - [Jouer](crate::wiki::jouer) : les touches, et ce qu'on peut faire de sa vie.
 - [Regarder](crate::wiki::regarder) : la carte en direct, Obsidian, l'observatoire.
+- [Les grands mondes](crate::wiki::grand) : des millions de gens, mille ans, et une page pour chacun.
 - [Ce qui produit les histoires](crate::wiki::histoires) : de quoi ce monde est fait.
 
 # Comprendre
@@ -36,6 +37,7 @@ Cette page est l'entrée du wiki. Il vient du code et se reconstruit avec `cargo
 | [`alea`], [`noms`], [`textes`] | le hasard, les noms, les tournures |
 | [`export`], [`vivant`] | le dossier Obsidian, écrit d'un coup ou tenu à jour |
 | [`observatoire`], [`serveur`] | la carte animée, en direct ou dans un fichier |
+| [`grand`] | les mondes de millions d'habitants : un moteur et une page à part |
 | [`terminal`] | couleurs, cadres et ornements du terminal |
 | `base` | l'export SQLite, en option |
 

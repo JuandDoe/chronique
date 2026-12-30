@@ -1,0 +1,350 @@
+# Le chantier gigantesque
+
+Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : des commits réguliers, et ce fichier tenu à jour pour pouvoir reprendre.
+
+**Pour reprendre** : lire « Où j'en suis », puis « Comment c'est fait ». Tout se passe sur la branche `gigantesque`, dans la copie de travail `../chronique-gigantesque`. Rien n'entre dans `main` et rien ne part sur GitHub sans l'accord de l'utilisateur. La branche `organique` est à une autre session : ne pas y toucher.
+
+## Où j'en suis
+
+- [x] Copie de travail, branche, ce fichier
+- [x] **1. La terre** : relief, eaux, climat, cartes
+- [x] **2. Les âmes** : tout le monde existe, des premiers débarqués aux millions
+- [x] **3. Les lieux** : villages, villes, vivres, routes
+- [x] **4. Les trônes** : seigneurs, royaumes, empires, successions
+- [x] **5. La guerre** : étincelles, levées, batailles, sièges, sacs, paix, hordes, compagnies sans solde (`bandes.rs`), gueux et croisades
+- [x] **6. Les catastrophes** : la terre, le feu, l'eau, le froid, l'or et les maladies (`malheurs.rs`, `pestes.rs`)
+- [x] **7. Les civilisations** : foi (`foi.rs`), savoirs (`savoirs.rs`), chantiers, villes libres, émeutes et banques (`villes.rs`)
+- [x] **7 bis. Après la guerre** : armes qui changent, trois versions, le lendemain, la pierre, les os, la mémoire, les surnoms (`memoire.rs`)
+- [x] **8. La folie** : `folie.rs` (hantise, creux, dragon, années volées, roi de verre, procès du mort, charrette de poisson, celui qui ne meurt pas, oubli) et `verre.rs` (mages, leur ville, dernier sort, Verre, mur)
+- [ ] **9. Suivre** (en cours)
+  - [x] garder un monde sur le disque, le rouvrir et le continuer (`garder.rs`, `annales.rs`)
+  - [x] la loupe et les fiches : la page de n'importe qui, d'un lieu, d'un pays, d'une guerre, d'une bataille, d'un peuple, d'un culte, et quatorze pages à part (`loupe.rs`, `fiches.rs`, `vies.rs`, `cites.rs`, `releve.rs`, `tables.rs`)
+  - [x] ce que la page reçoit pour dessiner mille ans (`vue.rs`), et de quoi lui répondre (`serveur::montrer`)
+  - [x] vingt genres d'événements s'effacent pour voir le monde sans eux (`Terre::sans`, `interdits`)
+  - [x] la page : carte jusqu'au mètre (relief, saisons, pays, champs, routes, armées, Verre), frise, fiches, recherche dans le registre entier (`explorer.rs`, `fond.rs`, `rendre.rs`, `chercher.rs`, `web/`)
+  - [x] la rue : le plan de chaque ville, une famille derrière chaque porte, et des gens qui marchent (`traces.rs`, `rue.rs`, `foyers.rs`, `web/rue.js`, `web/gens.js`)
+  - [x] la bataille rejouée : jusqu'à 78 000 hommes dans le vrai pré, qu'on suit un par un (`journee.rs`, `web/hommes.js`, `web/bataille.js`)
+  - [x] les troupes de près : quatre de front sur la vraie route, leurs chariots, leurs tentes ; la horde avec ses yourtes et ses bêtes (`web/armees.js`)
+  - [x] la nouvelle qui court : la nuit recule au pas d'un cavalier, pendant que des veuves mettent encore une assiette de trop (`nouvelle.rs`, `web/nouvelle.js`)
+  - [x] les étoiles : un jour effacé change le monde de proche en proche, et non partout à la fois (`etoiles.rs`)
+  - [x] « Et si » : l'autre monde refait en entier, posé sur le nôtre derrière un rideau, et le changement qu'on voit gagner la carte (`etsi.rs`, `ecart.rs`, `web/etsi.js`)
+  - [x] la carte qu'on croit : le monde tel qu'on se le raconte dans un village, sur un parchemin qu'on déroule par-dessus le vrai (`croire.rs`, `web/parchemin.js`, `web/croire.js`)
+  - [x] ce qui couve : les frontières où l'on s'en veut rougeoient, celles où l'on se bat brûlent, et chaque affaire s'écrit là où elle a tué (`couve.rs`, `web/couve.js`)
+  - [x] le film : mille ans en quinze minutes, vus par une seule famille, de mère en fils (`film.rs`, `montage.rs`, `web/film.js`)
+  - [x] le malheur vu dans la rue : le feu qui gagne, l'eau qui monte, la terre qui tremble (`web/malheur.js`)
+  - [x] la ville assiégée : le tour de palissade, les tentes, les trébuchets qui tirent, la sape (`web/armees.js`)
+  - [x] la création comme spectacle, la ligne de commande et les tailles (`creer.rs`, `naissance.rs`, `web/naissance.js`)
+  - [x] le feuilleton, un épisode par génération et un signet pour y revenir (`feuilleton.rs`, `web/fiches.js`)
+  - [x] le dossier Obsidian (`coffre.rs`, `rendre.rs`)
+  - [x] l'affiche à imprimer (`affiche.rs`, `chronique affiche`, `/affiche.svg`)
+  - [x] les mondes empilés et le concours (`mondes.rs`, `web/mondes.js`, boutons de l'accueil)
+- [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
+- [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
+
+## L'idée
+
+**Tout le monde existe.** Le grand monde ne compte pas une foule : il la vit. Chaque habitant du continent est quelqu'un, avec une mère, un père, un âge, un métier, un conjoint, un village et une mort. Une âme tient en quelques dizaines d'octets ; on en fait vivre des millions à la fois. L'histoire commence avec quelques centaines de gens qui débarquent sur une terre vide, et tous les autres en descendent. Quand une armée de vingt mille hommes se met en ligne, ce sont vingt mille personnes : celui qui tombe a une femme qui l'attend dans un village qui l'a compté au départ.
+
+Les hécatombes, la génération creuse, les listes fausses, les villages morts n'ont alors pas besoin d'être écrits : ils arrivent.
+
+## Comment c'est fait
+
+Le grand monde vit dans `src/grand/`, à côté du petit (`src/sim/`), qui reste le monde qu'on joue. Bibliothèque standard seulement.
+
+| Décision | Pourquoi |
+|---|---|
+| Un module à part, pas le moteur du village poussé à fond | les règles du village sont réglées pour un seul trône et mille personnes ; `organique` les change en ce moment |
+| Chaque âme tire ses propres dés : graine, règle, date, **étoile** (`des.rs`, `etoiles.rs`) | plusieurs unités de calcul travaillent sans changer l'histoire, et « Et si » ne change que ce qui devait changer |
+| Une passe par an et par lieu, en parallèle ; les mois et les jours seulement là où il se passe quelque chose | des millions d'âmes sur des milliers d'années en minutes |
+| Les morts vont dans un registre sur disque, dans l'ordre des naissances | on peut ouvrir la vie de n'importe qui, des siècles après |
+| Nombres entiers, ou opérations simples sur les flottants (`+ - * /`, racine) | même graine, même monde, sur toute machine |
+| Les textes se font à la lecture : un événement garde des nombres et ses causes | des millions d'événements tiennent en mémoire |
+
+## Les 93 idées
+
+Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essayé, visible.
+
+**Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes · [ ] 6 le monde d'avant · [x] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [x] 10 quatre tailles · [x] 11 la création comme spectacle
+
+**La guerre** : [x] 12 levées village par village · [x] 13 bataille homme par homme · [x] 14 gens connus dans les rangs · [x] 15 l'ordre qui n'arrive pas · [x] 16 armées qui se ratent · [x] 17 campagnes · [x] 18 sièges de deux ans · [x] 19 guerre générale · [x] 20 guerre civile · [x] 21 la horde · [x] 22 trois cents voiles · [x] 23 croisade · [x] 24 soldats sans solde · [x] 25 roi des gueux · [x] 26 les armes changent · [x] 27 le génie du siècle
+
+**Après** : [x] 28 trois versions · [x] 29 génération creuse · [x] 30 le lendemain · [x] 31 la liste · [x] 32 prisonniers · [x] 33 villages morts · [x] 34 la pierre aux noms · [x] 35 les os parlent · [x] 36 mémoire des peuples
+
+**Catastrophes** : [x] 37 volcan · [x] 38 tremblement de terre · [x] 39 la vague · [x] 40 grande sécheresse · [x] 41 sauterelles · [x] 42 peste par les routes · [x] 43 mort des bœufs · [x] 44 la danse · [x] 45 le lac qui souffle · [x] 46 le feu sous la ville · [x] 47 la ville de bois · [x] 48 grand hiver · [x] 49 la digue · [x] 50 le fleuve change de lit · [x] 51 l'éclipse · [x] 52 l'île · [x] 53 crise de l'or · [x] 54 dominos
+
+**Folie** : [x] 55 la bataille qui recommence · [x] 56 le creux · [x] 57 le mage et les années des autres · [x] 58 le dragon · [x] 59 le Verre avance · [x] 60 la peste de l'oubli · [x] 61 la ville des mages · [x] 62 un dieu naît · [x] 63 la fin du monde pour mars · [x] 64 le roi de verre · [x] 65 le procès du mort · [x] 66 l'empereur au poisson · [x] 67 celui qui ne meurt pas · [x] 68 un monde peut finir
+
+**Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
+
+**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [x] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [x] 88 concours des mondes · [x] 89 générique de fin
+
+**Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
+
+**Venues en route** : [x] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué · [x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur · [x] C les noms de lieux disent vrai : Champ-Rouge est là où l'on s'est battu, Montdor là où l'on a creusé · [ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde · [x] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
+
+## L'année, dans l'ordre
+
+`Terre::passer_un_an()` : en janvier on compte ce qui s'est effacé, puis chaque mois les affaires de la frontière (`etincelles.rs`) et les malheurs (`malheurs.rs`, `pestes.rs`), les hordes et les troupes sans solde (`bandes.rs`), les cultes (`foi.rs`), les folies (`folie.rs`), en février les conseils et les révoltes, de mars à novembre les campagnes (`guerre.rs`, `bataille.rs`, `melee.rs`, `siege.rs`), en septembre la moisson, les morts et les berceaux (`lieux.rs`, en parallèle), en décembre l'impôt, les serments, les titres, les noces des grands, les marchés (`fiefs.rs`, `routes.rs`), les villes (`villes.rs`), ce que la terre rend (`memoire.rs`) et les idées qui passent (`savoirs.rs`). Le Verre avance juste avant l'impôt : les terres qu'il prend retrouvent un siège le même mois. Une terre sans maître est pourvue à la fin de chaque mois.
+
+Un pays est un arbre de fiefs : `suzerain` vers le haut, `branches` vers le bas, `tete` en cache. Les guerres opposent des têtes.
+
+**Des batailles immenses.** `enjeu()` dit ce qui se joue : une affaire de voisins, une guerre, ou tout, et alors on lève le ban et l'arrière-ban. Les armées d'un même camp se rassemblent (`donner_rendez_vous()`, `se_joindre()`) et n'en font plus qu'une, sous plusieurs `bannieres`. Deux grandes armées se cherchent (`proie()`, `Ordre::Chercher`) au lieu de passer chacune à côté. Celui qui gagne trois guerres voit ses voisins lui apporter les clés (`ouvrir_les_portes()`) ; quand il fait peur à tout le monde, les autres se liguent (`liguer()`, `But::Abaisser`) ; quand il meurt, ses généraux se partagent la carte.
+ 
+Une armée contient les vraies âmes, retirées de leur village ; leurs femmes portent `ATTEND`. Une bataille garde la liste de ses hommes au-delà de 1 500 : `rejouer()` la refait à l'identique.
+
+## L'atelier
+
+Compiler toute la bibliothèque prend une minute. Pour essayer `src/grand/` en quelques secondes, un paquet à part, jetable, qui n'inclut que `noms.rs` et `grand/` :
+
+```toml
+[package]
+name = "chronique"
+version = "0.0.0"
+edition = "2021"
+[lib]
+path = "src/lib.rs"   # #[path = "…/src/noms.rs"] pub mod noms; #[path = "…/src/grand/mod.rs"] pub mod grand;
+[profile.release]
+incremental = true
+codegen-units = 64
+[[example]]
+name = "terre"
+path = "…/examples/terre.rs"
+```
+
+Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérifie les lois tous les cinq ans et s'arrête à la première faute ; `DITS=1` raconte les pires journées et une phrase de chaque genre ; `SONDE=1` montre l'or, les savoirs et les six plus grandes villes.
+
+`cargo test --lib grand` (dans l'atelier, avec le même `[profile.test]` que le projet : les nombres qui débordent s'y voient). `terre` garde son monde dans `monde-GRAINE-TAILLE/` ; un exemple `vue` y lit une fiche (`vue DOSSIER p123 l4 x0`, `p?7` : quelqu'un au hasard, mais toujours le même).
+
+## Mesures
+
+| Monde | Années | Vies | Au bout | Temps |
+|---|---|---|---|---|
+| **Depuis les étoiles** | | | | |
+| royaume 1 | 1 000 | 16,0 M | 1,10 M de gens, registre 201 Mo | 45 s |
+| continent 1 | 1 000 | 39,5 M | 4,6 M de gens, 18 084 lieux, 8 peuples, gardé en 605 Mo | 105 s |
+| **Depuis `SERRE = 2,5`** | | | | |
+| royaume 1 | 1 000 | 14,8 M | 1,05 M de gens, 2 453 batailles dont 53 au-dessus de 8 000 hommes de chaque côté | 42 s |
+| continent 1 | 1 000 | 36,7 M | 3,3 M de gens, état 430 Mo, registre 123 Mo | 63 s, gardé en 5,9 s, rouvert en 9 s |
+| royaume 2 | 1 000 | 19,3 M | 1,33 M de gens ; an 864, la grande ligue : 36 557 contre 53 398 | 57 s |
+| **Avant** | | | | |
+| royaume 2 | 1 000 | 11,1 M | 755 000 gens, 52 États, 1 458 batailles | 27 s (machine chargée) |
+| royaume 1 | 900 | 8,3 M | 485 000 gens, 4 pestes (618 000 morts), 7 peuples | 21 s |
+| royaume 6 | 1 200 | 6,7 M | 31 767 gens : le Verre a passé le mur | 16 s |
+| continent 1 | 1 200 | 41,5 M | 1,9 M de gens, 8 133 lieux, 15 peuples | 102 s |
+| continent 1, gardé | 1 000 | 18,7 M | 2,08 M de gens, 8 126 lieux, état 165 Mo | 38 s, gardé en 2,2 s, rouvert en 6 s |
+| royaume 1, gardé | 1 000 | 11,1 M | 661 000 gens, 2 062 lieux, état 54 Mo | 22 s, gardé en 0,7 s, rouvert en 1,3 s |
+
+Deux inconnus du continent sont cousins à treize ou vingt-trois générations (0,8 s pour le trouver) ; trente-six femmes, de mère en fille, jusqu'au bateau.
+
+## La page
+
+`Explorateur` (`explorer.rs`) sert `web/` et répond : `/monde` et `/fond` (colonnes serrées), `/fiche/p12`, `/cherche?q=`, `/registre?q=`, `/cousins/A/B`, `/premiers/P`, `/nouvelle/E`. Les fichiers de `web/` sont inclus à la compilation ; un fichier de plus s'ajoute à `SCRIPTS`. Le serveur ne donne qu'un point par kilomètre : la carte graphique invente le reste, toujours pareil. L'adresse retient l'année, l'endroit et la page (`#d=846.6&x=262&y=186&e=12&j=p12`). Prête quand `document.body.dataset.pret === "1"`.
+
+Pour retoucher sans recompiler : un petit relais (Node) qui lit `web/` sur le disque et passe le reste au serveur Rust. Pour voir : Chromium sans fenêtre, piloté par son port de débogage.
+
+## La bataille rejouée
+
+`Loupe::journee(e)` refait la bataille (0,15 s pour soixante mille hommes) et envoie la place de chaque compagnie toutes les deux minutes, et le sort de chacun : la minute, la façon, et de quelle main. `Loupe::pre()` choisit le pré sur la vraie carte, avec la rivière derrière celui qui s'y noiera. La page en déduit où est chaque homme à la seconde près, en avant comme en arrière :
+
+- tant qu'il tient son rang, `dansLeRang()` : vingt de front ; quand un homme tombe, le dernier prend sa place et on le voit y aller ;
+- quand sa compagnie lâche, `fuir()` puis `chemin()` : au plus huit étapes. Le vaincu court, s'arrête à la rive, se noie ; `rattraper()` raccourcit la course de celui qu'on a tué jusqu'à ce que son meurtrier ait pu y être ;
+- après, les vainqueurs cherchent les leurs parmi les morts de leur compagnie, et les prisonniers rentrent avec celui qui les a pris.
+
+`Scene` est ce qui prend la main sur le temps et la carte (`horloge()` rend `Scene` ou `Temps`) : elle a `jouer, arreter, regler, aller, avancer`, et si elle veut `peindre, ecrire, survoler, cliquer, frise, titre, viser`. L'adresse garde la bataille : `#b=44457&t=30`.
+
+La terre ne se repeint que si la vue ou la date change (`Peintre.garder()`) : sans cela, chaque pas d'un homme refaisait le relief. Soixante images par seconde avec cinquante mille hommes sur une RTX 4070 de portable.
+
+## Les troupes en marche
+
+`annales.marches` garde chaque halte de chaque troupe : le pas (six par mois), le lieu, les hommes ; zéro homme, c'est fini (`congedier()`). La page la fait marcher sur la route que `frayer()` a trouvée, à vingt kilomètres par jour. Au-dessus de 70 points par kilomètre, la flèche cède la place aux gens : `ordre()` dit qui marche devant et combien de front. Quarante-six mille hommes tiennent trente-cinq kilomètres de route ; la horde de 959 (189 000 personnes, clan par clan) en tient quatre-vingt-sept, et son camp, 177 000 tentes, chariots, bêtes et gens, entoure Pierrepie. Un camp ne se verse qu'une fois sur la carte graphique.
+
+Le temps va maintenant d'une heure par seconde à cinquante ans par seconde.
+
+## Ce qui prend la main
+
+`Scene` (`web/scene.js`) est ce qui tient le temps et la carte à la place des années : `Tableau` porte les commandes, `Journee` la bataille, `Nouvelle` la nouvelle qui court. Une scène de plus n'écrit que ce qu'elle montre. Son adresse : `#b=44457&t=30` (une bataille, trentième minute), `#n=44457&t=3.2` (une nouvelle, quatrième jour).
+
+`Loupe::courir()` donne le jour où chaque lieu l'apprend et de qui il la tient : 55 km par jour à cheval, 95 sous voile, et une voile reste sur l'eau (`par_mer()`). `en_attendant()` cherche dans le registre ceux que cela regarde : la veuve et combien d'assiettes elle met, celle qui attend un enfant du mort, la mère qui avait quatre fils là-bas, l'enfant qu'on baptise du nom d'un roi mort depuis six jours. Personne n'est inventé.
+
+## Les étoiles
+
+Un numéro (`Aid`, `Eid`, `Fid`, un lieu) ne dit que l'ordre des inscriptions : une naissance de plus, et tous les suivants glissent. Tant qu'il décidait des dés, effacer un meurtre refaisait la moitié du royaume en deux ans, sans aucune cause. **Un numéro ne va donc jamais dans `Cle::pour()`** (et le compilateur aide : un nombre nu n'y entre plus).
+
+- Chacun naît sous une `Etoile`, tirée de sa mère, de son père et de l'année : elle fait ses dés, son caractère et son génie. Deux mondes voisins ont donc de vraies personnes en commun, longtemps après l'écart.
+- Un lieu tire avec sa case, une terre avec son siège et le mois où on l'a faite, un événement avec ce qu'il est (`cle_lieu`, `cle_fief`, `cle_evt`).
+- Pour choisir dans une liste du monde entier, chacun lance son dé et le plus haut gagne (`au_sort`, `tirer`) : un de plus à l'autre bout n'y change presque rien.
+- Dans une boucle sur des lieux ou des gens, un dé chacun, jamais le même dé à la suite.
+
+| Royaume 1, effacer… | avant | maintenant |
+|---|---|---|
+| un meurtre, 29 mois après | 363 villages sur 697, jusqu'à 223 km | 2 sur 473, à 23 km |
+| le même, 50 mois après | tout, ou presque | 23 sur 528, à 28 km |
+| une guerre, 23 mois après | 482 sur 663 | 32 sur 535, à 40 km |
+
+`atelier/onde.rs` le mesure, et `un_meurtre_de_moins_ne_change_d_abord_que_les_environs` le garde.
+
+## Et si
+
+« Et si la digue avait tenu ? » Le bouton d'une page refait le monde entier sans ce jour-là, jusqu'à la même année (48 s au royaume), dans un fil à part. Pendant ce temps la page raconte : ce qui n'arrive plus est barré, ce qui arrive à la place s'écrit en bleu, et la courbe de l'autre monde se dessine sur la frise.
+
+- `Autre::lancer()` refait et range dans `.monde/sans-NUMÉRO/` ; on le rouvre ensuite en cinq secondes. On ne garde que les deux derniers (`elaguer()`).
+- `Ecart::faire()` relit les deux registres en entier. **Deux personnes sont la même** quand elles ont la même étoile, le même mois de naissance, la même famille et le même sexe. Il dit lieu par lieu la première chose qui diffère, qui a été sauvé, qui ne l'a été que pour un mois, et ce que chacun laisse derrière lui.
+- `fiche()` est la page de l'écart ; `croiser()` ajoute à **n'importe quelle** page ce qu'elle devient dans l'autre monde ; `onde()` donne le changement qui court de village en village, par une naissance, un mariage qui ne s'est pas fait.
+- L'autre monde est servi par le même code à `/2/…` : la page le pose dans un cadre par-dessus la carte, coupé au rideau (`web/etsi.js`). La nôtre conduit (`window.Monde.suivre()`), l'autre suit. `⟦*p12|Raoul⟧` désigne quelqu'un de l'autre monde.
+- On peut y passer pour de bon, et y effacer un autre jour : `/2/2/`, trois jours au plus, car chaque monde tient tout entier en mémoire.
+
+| Royaume 1, sans… | refait et comparé | rouvert | la page | l'onde |
+|---|---|---|---|---|
+| la digue de 407 (3 086 morts) | 47,6 s | 5,4 s | 0,5 s | 6 ms |
+| la peste de 552 | 48 s | 4,9 s | 2,0 s | 0,2 s |
+
+De 1 096 003 vivants, pas un ne serait né. Sans la digue rompue, tout a changé en 21 ans ; sans la peste, en 16.
+
+## La carte qu'on croit
+
+Personne ne voit la carte. Un village ne connaît que le marché d'à côté, et ce que lui a dit quelqu'un : un berger né ailleurs et venu se marier, un soldat rentré à pied. `Loupe::croire()` retrouve ces gens-là dans le registre (1,3 s pour une capitale), et note lieu par lieu les jours où l'on en a eu des nouvelles, par quel chemin et de qui. **Tout est vrai, sauf la date** : chaque lieu est montré tel qu'il était le jour de la dernière nouvelle. On y craint un royaume disparu, on y croit vivante une reine morte depuis vingt-huit ans. Au bout d'un siècle, plus personne ne s'en souvient, et le papier redevient blanc.
+
+- `/croire/LIEU` (les colonnes), `/croit/LIEU/DATE` (la page : ce qu'on y croit encore, ce dont on n'a jamais entendu parler, ceux qui l'ont raconté, ceux qu'on attend), `/temoin/P/SORTE/DATE` (la phrase).
+- La page compte comme le serveur (`Croyance.savoir()` et `Loupe::vu()`) : les deux donnent les mêmes nombres.
+- Le parchemin est peint par un shader à part, dans la même toile, à droite du rideau. Il se trompe d'endroit, d'autant plus qu'on est loin de chez soi : `Feuille.vrai()` et `FAUX` font le même calcul des deux côtés, avec le même bruit. L'encre d'une vieille nouvelle pâlit. De près, il n'y a que des fibres.
+- Dans le blanc, le nom de ceux qui sont partis par là, écrit où ils sont vraiment allés. Les serpents sont là où il y a la mer.
+- La courbe dorée de la frise : la part du monde qu'on y connaît. L'adresse : `#d=700.0&c=40&r=0.36`.
+
+| | villages connus | par | |
+|---|---|---|---|
+| Clos-Jehanne, 115 habitants, an 700 | 86 sur 4 352 | 9 personnes | un couloir de 240 km |
+| Montfaucon, capitale, an 500 | 633 sur 1 820 | 52 personnes | |
+| Grandaulne-la-Forêt, continent, an 900 | 6 971 sur 17 987 | 1 472 personnes | 27 ms par image quand le temps passe |
+
+## Ce qui couve
+
+Une guerre ne commence pas en février : elle commence par une vache, onze ans plus tôt. Les annales notent en décembre chaque frontière où l'on a plus de `COUVE` sur le cœur ; `couve.rs` en fait des accès de rancune (3 500 en mille ans sur le royaume 1, dont 2 017 finissent en guerre), une page par date (`/couve/DATE`), une par paire de voisins (jeton `k` : les deux numéros l'un derrière l'autre), et la liste des pires. Nous savons la suite, eux non : la page le dit (« Dans 2 ans : la vengeance des Montfauconois, 8 821 morts »).
+
+- `partage()` connaît le pays d'en face (`face_`) ; `rancune()` lit une petite table à adresse calculée, refaite chaque mois par `Braises.relever()`. Sans le calque, seuls les fronts des guerres brûlent, plus fins. Coût : rien de mesurable (8 ms par image).
+- La souris retrouve la frontière avec le même bruit que la carte graphique (`Braises.sous()`).
+- L'adresse : `#d=760.5&poudre=1`.
+
+## La rue
+
+Un seul plan par lieu vaut à toutes les dates : la maison `k` est debout quand il y a plus de `k` foyers (`ceil(gens / 4,6)`, la même formule des deux côtés). Au-delà, il n'en reste que les murs : une ville qui a perdu la moitié de ses gens a la moitié de ses maisons en ruine, à leur place. Les grandes rues sont les routes du monde ; `Chantier` ouvre des ruelles de part et d'autre et pose les maisons sans jamais en mettre une dans l'autre (un essai le vérifie). Un plan prend de 2 à 7 ms.
+
+Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans le registre : là où naît ton dernier enfant, c'est chez toi. Sur douze villes, vingt ans après, plus de neuf habitants sur dix sont à leur place. `foyers()` les range par famille et leur donne une porte. Une croix rouge : la peste ; une croix blanche : une mort violente, dans l'année. Chaque point qui marche dans la rue est quelqu'un : on clique, et l'on a sa page.
+
+## Le film
+
+« Regarder les mille ans », sur la page d'accueil. Un monde entier ne se raconte pas : **une seule famille**, si. On cherche dans le registre une lignée du bateau à un enfant qui vit encore, un aïeul par génération, choisie pour les jours qu'elle a traversés. Le film s'arrête treize fois ; entre deux, les siècles filent et ralentissent en arrivant. À la fin, l'enfant, et ceux qui ne descendent pas de la même femme (87 sur 1,1 million).
+
+- **Rien n'est inventé.** Une phrase ne dit que ce que le registre sait (âge, métier, enfants, mort), et une tournure ne sert qu'une fois (`une_fois()`). `film.rs` choisit la famille et les jours, `montage.rs` écrit les plans : durée, dates, caméra, phrases. L'essai `le_film_ne_montre_que_des_gens_qui_ont_vecu` le garde.
+- `Cible` est ce que la caméra regarde : un point, un lieu, une maison, quelqu'un dans sa rue, un homme de la ligne, une troupe. La page (`Piste`) en fait une seule date et une seule caméra d'un bout à l'autre de plusieurs plans ; on glisse d'autant plus vite qu'on est haut, et à l'écran la vitesse est la même.
+- Les phrases donnent leur durée aux plans, jamais l'inverse : on a toujours le temps de lire.
+- Une bataille et une nouvelle y sont les vraies (`Journee`, `Nouvelle`), préparées une minute avant.
+- Prendre la carte en main arrête le film ; le relancer la lui rend en douceur. Un nom cliqué ouvre sa page. L'adresse : `#f=520` (la seconde).
+
+| | famille | durée | calculé en |
+|---|---|---|---|
+| royaume 1 | Mirabelle à Berke, 38 personnes | 15 min 48 | 9 s |
+| continent 1 | Aliénor à Bohémond, 38 personnes | 13 min 11 | 18 s |
+
+Soixante images par seconde, même à quatre fois la vitesse.
+
+## Le malheur vu dans la rue
+
+`Malheur.suivre()` prend ce que le film annonce, ou ce qui tombe ce mois-là sur la ville qu'on regarde de près. Le registre dit combien sont morts et de quoi ; il ne dit pas par quelle maison le feu a commencé. Cela, la page l'invente, toujours pareil (`des(numéro de l'événement)`) :
+
+- `ranger()` donne à chaque maison son rang et son moment, et les envoie à la carte graphique. Le feu passe de toit en toit, plus vite sous le vent (`gagner()`) ; l'eau vient de la rivière, la vague de la mer. Six ans durant, il en reste des poutres noires, des pierres ou de la boue, et l'on rebâtit le quartier qui a brûlé, pas des toits au hasard (`Villes.plaie()`).
+- `chauffer()` verse les toits en feu dans une image de 128 points : la lueur et la fumée en sortent, et les gens la fuient (`pousser()`).
+
+**Les sièges.** `Terre::sieges()` dit de quel mois à quel mois chaque ville a été fermée (2 535 fois sur le royaume 1), et l'armée se note dès qu'elle s'installe, même à trente. `cerner()` suit la forme de la ville (`Villes.tour()`) : fossé, palissade, tentes en rangs, chevaux à la corde, compagnies face au mur, machines derrière leurs abris, et une sape en zigzag qui avance chaque mois. Les pierres volent pour de vrai (`Machines`), et les habitants ne vont plus aux champs. À voir : 78 000 hommes devant Montfaucon, `#d=838.7&x=253.4&y=126.2&e=1300`.
+
+Soixante images par seconde pendant un sac.
+
+## La naissance
+
+`cargo run --release -- creer --graine 1 --taille royaume` donne tout de suite une adresse. Les 61 ébauches viennent des tours d'érosion. Le terminal et le navigateur regardent les mêmes années, chacun à son rythme. Une fois la terre faite, la même adresse ouvre la carte, et `explorer monde-1-royaume` la rouvre plus tard.
+
+`--annees` fixe la dernière année. On peut continuer ce qui a été gardé dans le même dossier. Le verrou du carnet se libère même quand on tue le programme. L'essai `regarder_et_reprendre_ne_changent_rien` compare l'état et le registre octet par octet. Le nombre de règnes par prénom se déduit des figures à la réouverture et se vérifie dans les lois.
+
+## Le feuilleton
+
+Sur l'accueil, « Lire le feuilleton » ouvre le débarquement. `h0` donne la table, `h1` le premier épisode. Chaque tranche de vingt-cinq ans où il se passe quelque chose donne une page. Les causes peuvent venir de loin, les conséquences s'arrêtent à la fin de la tranche. Deux échos d'autres genres complètent la page quand les annales le permettent.
+
+`Loupe::episodes()` fait le choix une seule fois. La carte va au lieu et au mois du récit. Le navigateur garde le dernier épisode lu pour cette taille, cette graine et ces jours effacés, à la même adresse. Une disette peut durer trois ans mot pour mot. On ne la raconte qu'une fois.
+
+Essai dans Chromium sur le royaume 28 de 360 ans, du premier au deuxième épisode, puis par la table au quinzième, retrouvé après rechargement.
+
+## Le coffre
+
+`cargo run --release -- raconter monde-1-royaume` donne un dossier indépendant. Un fichier reste une partie du jeu, un dossier désigne un grand monde. On écrit toutes les fiches liées depuis le feuilleton, puis les vingt-quatre plus citées par genre dans les tables. Les autres noms se lisent sans lien. Chaque chemin porte un numéro pour distinguer les homonymes.
+
+`Releve` range les figures par lieu de naissance pendant la lecture du registre. On remonte les mères de toute une édition en une seule passe, et l'on cherche ensemble les enfants. Le royaume 1 sur mille ans donne 40 épisodes et 610 notes. L'essai vérifie les liens et le refus d'écraser les notes du lecteur.
+
+## L'affiche
+
+`cargo run --release -- affiche monde-1-royaume` écrit `monde-1-royaume-affiche.svg`, une feuille A2 à imprimer ; le bouton « Ouvrir l'affiche à imprimer » de l'accueil sert la même (`/affiche.svg`), et le coffre Obsidian l'emporte (`Affiche.svg`, lié depuis Accueil.md). Le fichier se suffit à lui-même : la carte y est une image PNG, tout le reste est du texte qui se lit à n'importe quelle échelle.
+
+`Loupe::affiche()` compose la feuille : le titre et les comptes (vies, lieux fondés, guerres), la carte de fin — `carte_de_fin()` pose les noms des villes habitées sans les superposer, et la première ville garde son losange même s'il n'en reste plus une pierre —, la courbe des habitants relevés (`peuplement()`), jusqu'à six épisodes du feuilleton (`dates()`), et ceux qui vivent encore. L'essai `une_affiche_tient_sur_une_feuille_des_la_premiere_annee` la vérifie dès le premier an, sans « NaN » hors de l'image encodée.
+
+## Les mondes empilés et le concours
+
+Deux boutons de l'accueil, « Les mondes empilés » et « Le concours des mondes », regardent autour du monde qu'on ouvre : ceux qu'on a refaits sans un jour, rangés dans `.monde/sans-NUMÉRO` (`etsi.rs`), et les autres dossiers de mondes gardés à côté du nôtre. `Pile::trouver()` les trouve sans rien ouvrir (nom, jour effacé, poids sur le disque) ; `Pile::faire()` les ouvre ensuite un par un dans un fil à part, et chacun est lâché aussitôt — un seul monde en mémoire de plus que le nôtre. La page dit où il en est (`/mondes`), puis sert la liste (`/empiles`) ou le classement (`/concours`) ; `web/mondes.js` attend et montre.
+
+- **La pile** dit de chaque monde sa graine, ses ans, ses vivants, ce qu'il pèse. Un monde refait a son bouton « Rouvrir ce monde », qui repasse par `/etsi/NUMÉRO` : `refaire()` le rouvre depuis le disque en quelques secondes au lieu de le refaire. Un dossier voisin donne la commande `chronique explorer NOM`. Les limites d'« Et si » n'ont pas bougé (`PROFOND`, `GARDES`) : chaque monde tient tout entier en mémoire, et le disque n'est pas infini.
+- **Le concours** classe jusqu'à huit mondes (le nôtre toujours, puis les plus peuplés) sur neuf chiffres — vivants, nés en tout, lieux debout, batailles, plus grande bataille, guerres, peuples, maîtres, plus grande ville — dans un tableau (`Bloc::Table`, nouveau) qui dit qui gagne chaque ligne, compte les lignes gagnées, et nomme le vainqueur. À égalité, il le dit.
+
+L'essai `les_mondes_autour_se_trouvent_s_ouvrent_et_se_classent` monte trois mondes dans un dossier temporaire (le nôtre, un voisin, un refait, plus un dossier qui n'est pas un monde) et vérifie la trouvaille, l'ouverture, les chiffres et les deux pages. Essai dans Chromium sur deux royaumes de cinquante ans : clic sur le bouton, fiche de la pile, puis tableau du concours rendu avec son verdict.
+
+## Pièges rencontrés
+
+- **Rien ne brûlait** : dans la page, l'indice d'un événement n'est pas son numéro. Elle ne reçoit que ceux qui comptent ; `M.e_id[i]` donne le numéro.
+- **Ni lueur ni fumée** : `generateMipmap` refuse les images à virgule (`RGBA16F`) sans une extension, et ne le dit pas. Les réductions se font à la main (`verser()`).
+- **Tous les scripts de la page partagent leurs noms** : deux `LUEUR_F`, et rien ne s'affiche. `atelier/lire_js.sh` lit la page d'un bloc.
+- **L'eau avançait par taches** : un front se dessine avec un bruit large, sinon il se détache en îles.
+- **Personne devant un siège sur deux** : on ne suivait une armée qu'à partir de trois cents hommes. Et une fois vue, on ne la quitte plus : elle sautait d'un bout du pays à l'autre le jour où elle se dispersait.
+- **Le camp était à un kilomètre des murs** : les six moulins à vent comptaient pour la ville.
+
+- **Une reine suivait son mari.** Marier ou déplacer quelqu'un emmène son conjoint : si ce conjoint règne, sa terre n'a plus personne. `deplacer()` ne prend jamais celle qui règne.
+- **Un enfant roi suivait sa mère remariée.** Les enfants d'une maison restent dans la maison.
+- **Quelqu'un héritait deux fois.** Une `Figure` ne tient qu'une terre : `regne()` écarte ceux qui en ont déjà une.
+- **Une ville était prise six fois par mois**, par la même armée. `prises` s'en souvient.
+- **`conjoint - mere` valait zéro**, comme « personne ». Dans le registre, les écarts sautent le zéro.
+- **Toute la frontière se battait en janvier.** Chaque bord a son mois, et deux pays n'ont que deux affaires par an.
+- **L'impôt valait zéro partout** : le champ existait, personne ne le remplissait. Les villes ne vivaient que du marché. Un champ neuf se lit au moins une fois dans une mesure avant qu'on y croie.
+- **Deux seigneurs mariés, chacun sa terre** : celui qui partait hériter laissait l'autre marié à personne. `deplacer()` défait alors le mariage.
+- **La liste d'un lieu doit être en ordre** avant `trouver()` : `ranger()` après chaque arrivée.
+- **La plus grande ville du monde était la plus pauvre** : elle vidait sa bourse pour payer le grain, et rien ne lui revenait. Aucune banque, aucune charte, aucun mercenaire payé n'arrivait, sans qu'une seule loi soit en faute. Un marché ne met plus qu'un tiers de sa bourse par an, les villages y achètent leurs outils, et de petites mines d'argent frappent chaque année. Quand quelque chose n'arrive **jamais**, regarder d'abord ce dont cela dépend (`SONDE=1`).
+- **Un prisonnier rentrait dans une ville morte** : vérifier que le lieu vit avant d'y ramener quelqu'un.
+- **Une terre morte recevait encore de l'or**, et quelqu'un tenait deux terres à la fois. Corrigé à la racine : `payer()` ne verse rien à un fief disparu, `investir()` fait lâcher l'ancienne terre.
+- **Un siège meurt en septembre, et l'on n'en choisit un autre qu'en décembre** : entre les deux, passer par `habitable()` avant d'y loger quelqu'un.
+- **Le don s'emballe** : cinq porteurs de plus au débarquement, et il y a neuf cents mages mille ans après. Mesurer sur quatre graines avant de toucher à la fréquence.
+- **L'armée n'entrait jamais dans le creux** : la règle demandait une armée en route au dernier jour du mois, et presque aucune ne l'est. Avant de toucher à une probabilité, compter combien de cas y ont droit.
+- **Un interdit se demande juste avant l'événement**, avec le lieu et la personne que l'événement portera : demandé avant le tirage de la victime, il n'effaçait rien.
+- **Un parent a toujours un plus petit numéro que son enfant** : pour remonter les ancêtres, on descend les numéros, et chaque seau du registre ne s'ouvre qu'une fois.
+- **Un champ neuf dans `Terre`** doit entrer dans `tasser()` et `detasser()` (`garder.rs`), et `FORME` augmente : sinon un monde rouvert n'est plus le même. Un essai le voit.
+- **Un nom de pays change avec sa fortune** : dire « le royaume d'Orval » d'un comté de l'époque est faux. Toujours `jf_en(pays, date)`.
+- **Un point tordu par le bruit cherchait ses voisins dans la case d'à côté** : la frontière était coupée au carré. On prend la case du point tordu, et une case vote par son milieu et ses quatre coins.
+- **L'érosion suit la grille**, et les montagnes avaient des vallées en arête de poisson. La grille est tordue, puis redressée au dernier tour (`tordre()` dans `relief.rs`).
+- **Un accent grave dans un commentaire de shader** ferme la chaîne JavaScript qui le contient.
+- **Les rangées de maisons fermaient les ruelles** : la ville ne poussait que d'un côté. On garde des `bouches` libres dans chaque rangée.
+- **Le même dé servait deux fois** (le moment de la journée et la place dans la foule) : le marché dessinait un anneau. Un tirage, un usage.
+- **Aucune bataille ne dépassait 5 000 contre 5 000** alors que tout le reste était grand : les royaumes étaient trop petits et chaque allié marchait seul. Ce n'était pas la bataille qu'il fallait changer, mais la densité des villages (`SERRE`), le rendez-vous et la ligue.
+- **Quelqu'un héritait d'un siège mort en septembre** : l'héritier était logé ailleurs, personne ne le marquait `CONNU`, et sa mort ne libérait jamais la terre. On change de siège avant d'hériter, et une loi le vérifie. Vu seulement sur les plus grands mondes : essayer chaque règle sur les trois tailles.
+- **Le pré est un miroir de la carte** : `x` va le long de la ligne et `y` vers l'autre camp, mais sur la carte `y` descend. Un angle s'y retourne (`tour - angle`) ; au premier essai, tout le monde tournait le dos à l'ennemi.
+- **La rive donnée est le milieu de la rivière** : le bord est une demi-largeur plus près, sinon les fuyards attendent dans l'eau.
+- **Un arbre coupé net** : la densité se lisait au point peint, pas au pied de l'arbre. La deviner par la pente (`dFdx`) ne suffit pas : on calcule le climat, le défriché et la haie au pied même (`climat()`, `couvert()`, `lisere()`), pour le seul arbre que l'on survole.
+- **Une troupe de 189 000 hommes** semblait une faute : c'était la horde, avec ses vieux et ses enfants. La page demande maintenant ce qui a mis chaque troupe en route (`m_sorte`).
+- **Des bateaux traversaient les montagnes** : une voile allait tout droit d'un port à l'autre, et les nouvelles arrivaient trop vite. Personne ne l'aurait vu dans une liste ; l'image l'a montré au premier regard. Dessiner ce qu'on calcule, même quand on ne compte pas le garder.
+- **Un essai jouait un vieux binaire** : cargo range ailleurs ses essais depuis peu, et le script prenait le plus récent de l'ancien dossier. Tout « passait ». Un script d'essais prend le nom que cargo vient de donner, et montre son heure.
+- **Un essai jouait le binaire d'une autre copie de travail** : compiler un worktree dans le même `target/` y laisse un binaire que cargo croit frais, les sources de l'arbre principal étant plus vieilles. Tout « passait », sans une ligne du code qu'on vient d'écrire. Ne pas partager `target/` entre copies ; en doutant, toucher les sources, et vérifier l'heure du binaire et le nombre d'essais.
+- **L'instrument mentait** : on comptait les villages changés parmi ceux de la fin du monde, pas ceux de l'année regardée. Le royaume entier avait changé, et la mesure disait 11 %.
+- **« Tous nés avant le débarquement »** : vrai de tout le monde, sauf de celle qui ne meurt pas et revient sous un autre nom, sans dire de qui elle est. L'essai se trompait, pas le monde.
+- **La page de l'écart mettait dix secondes** : elle rouvrait tout le registre pour savoir de qui chaque village tenait le changement, même ceux qu'on a fondés dans un monde déjà changé. On s'arrête au jour où tout a changé.
+- **« Emporté par une fièvre à 201 ans »** : pas une faute, mais un homme de l'armée perdue, ressorti du brouillard un siècle après sans avoir vieilli. Le registre garde sa vraie naissance ; tout ce qui dit un âge passe donc par `vecu()`, et la page raconte le brouillard (`brume()`).
+- **Un voile coupé au carré** : une case ne connaît que ses huit villages les plus proches. Ce qu'on dessine autour d'un lieu s'efface avant le bord de ces cases.
+- **Des traits filaient vers le coin de l'écran** : écarter un sommet d'un ruban (`gl_Position = vec4(9.)`) laisse des triangles qui y mènent. Dans un ruban, on garde le sommet à sa place, sans largeur.
+- **Un soldat de passage passait pour un immigré** : « Cédric est venu de Clos-Jehanne » alors qu'il en était. Il y a quatre façons de savoir (`Sorte`), et la page dit laquelle.
+- **Le film tournait en rond sur le continent**, et là seulement : une horde sert de repère à la caméra, elle bouge, et demander « où est-elle ? » renvoyait à « là où l'on en est », c'est-à-dire elle. Ce n'était pas la lenteur que je croyais : un coup d'œil au programme arrêté (`gdb -p`) l'a dit en dix secondes. Mesurer avant de deviner.
+- **On filmait un mort dans sa rue** : le siège dure vingt mois, et l'on entrait chez lui au onzième. L'essai du film l'a trouvé.
+- **Trois nombres de vivants pour le même jour** : le relevé des dix ans, le registre (qui comptait la case zéro, « personne ») et ceux qui marchent avec une armée. La loupe compte maintenant le premier et le dernier jour, et un essai compare.
+- **Rouvrir le registre pour un nom** coûte trente millisecondes au-delà de soixante seaux. Quand on a déjà la vie de quelqu'un en main : `nom_su()`.
+- **Dix routes partaient de Montfaucon en l'an 1**, vers des villages qui n'existaient pas : le plan d'une ville sert à toutes les dates, et ses grandes rues sont les futures routes. Une rue va maintenant jusqu'à sa dernière porte (`Villes.rues()`), et au-delà c'est la vraie route.
+- **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

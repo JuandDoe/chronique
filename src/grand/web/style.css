@@ -1,0 +1,130 @@
+:root {
+  color-scheme: dark;
+  --mer: #0f1720; --fond: #151e29; --releve: #1e2a38; --trait: #2c3a4a;
+  --encre: #e8e4da; --sourd: #9aa7b4; --braise: #ff8a5c; --or: #e9c46a; --la: #7fd6e4;
+  --recit: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, Georgia, serif;
+  --outil: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --frise: 104px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--mer); color: var(--encre); font: 14px/1.45 var(--outil); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+:focus-visible { outline: 2px solid var(--or); outline-offset: 2px; border-radius: 3px; }
+canvas { display: block; }
+#terre, #carte { position: fixed; inset: 0; width: 100%; height: 100%; }
+#carte { touch-action: none; cursor: grab; outline: none; }
+#carte.vise { cursor: pointer; } #carte.tire { cursor: grabbing; }
+
+#date { position: fixed; left: 26px; top: 16px; pointer-events: none; text-shadow: 0 1px 10px rgba(8, 12, 18, .9), 0 0 3px rgba(8, 12, 18, .8); }
+/* Sur la neige ou sur un pays clair, l'année se lit encore. */
+#date::before { content: ""; position: absolute; inset: -46px -90px -96px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(12, 18, 26, .80), rgba(12, 18, 26, 0)); }
+#date strong { display: block; font: 400 78px/1 var(--recit); font-variant-numeric: lining-nums tabular-nums; }
+#date span { display: block; margin-top: 4px; font-size: 14px; }
+
+#bulle { position: fixed; left: 0; top: 0; pointer-events: none; background: var(--releve); border-radius: 4px; padding: 6px 10px; max-width: 280px; box-shadow: 0 3px 14px rgba(0, 0, 0, .4); }
+#bulle strong { display: block; font: 400 16px/1.25 var(--recit); } #bulle span { display: block; color: var(--sourd); font-size: 13px; }
+
+#cherche { position: fixed; left: 26px; top: 128px; width: 262px; }
+#cherche input { width: 100%; background: rgba(21, 30, 41, .82); border: 1px solid var(--trait); border-radius: 4px; padding: 7px 11px; }
+#cherche input::placeholder { color: var(--sourd); opacity: 1; }
+#trouves { list-style: none; margin: 4px 0 0; padding: 5px 0; background: var(--releve); border-radius: 4px; max-height: 60vh; overflow-y: auto; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
+#trouves li { display: flex; flex-wrap: wrap; align-items: baseline; }
+#trouves a, #trouves button { flex: 1 1 100%; padding: 6px 12px 0; text-align: left; font: 16px/1.3 var(--recit); color: var(--encre); text-decoration: none; }
+#trouves button { padding: 7px 12px; color: var(--or); font: 13px/1.4 var(--outil); }
+#trouves small { padding: 0 12px 6px; color: var(--sourd); }
+#trouves li:hover { background: var(--trait); }
+
+#fiche { position: fixed; right: 0; top: 0; bottom: 0; width: min(430px, 100vw); background: var(--fond); overflow-y: auto; overscroll-behavior: contain; padding: 0 26px 40px; box-shadow: -8px 0 30px rgba(0, 0, 0, .35); scrollbar-color: var(--trait) transparent; }
+#fiche nav { position: sticky; top: 0; display: flex; justify-content: flex-end; gap: 18px; background: var(--fond); margin: 0 -26px; padding: 13px 26px 9px; z-index: 1; }
+#fiche nav button { color: var(--sourd); } #fiche nav button:hover { color: var(--encre); } #retour { margin-right: auto; }
+article { font: 17px/1.5 var(--recit); transition: opacity .12s; } article.vient { opacity: .45; }
+article h1 { font: 400 32px/1.14 var(--recit); margin: 4px 0 4px; text-wrap: balance; }
+article .sous { margin: 0 0 18px; color: var(--sourd); font: 14px/1.45 var(--outil); }
+article h2 { font: 400 22px/1.2 var(--recit); margin: 30px 0 8px; text-wrap: balance; }
+article p { margin: 0 0 12px; text-wrap: pretty; }
+article .fort { font-size: 21px; line-height: 1.36; margin: 0 0 16px; }
+article a { color: inherit; text-decoration: underline; text-decoration-color: #56687b; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+article a:hover { text-decoration-color: var(--or); }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 16px; margin: 0 0 16px; }
+dt { color: var(--sourd); font: 14px/1.75 var(--outil); } dt a { text-decoration: none; } dt a:hover { color: var(--or); } dd { margin: 0; }
+article ul { list-style: none; margin: 0 0 14px; padding: 0; } article ul li { padding: 4px 0; }
+.fil { list-style: none; margin: 0 0 14px; padding: 0; }
+.fil li { display: grid; grid-template-columns: 42px minmax(0, 1fr); padding: 5px 0; }
+.fil button { font: 13px/1.95 var(--outil); color: var(--sourd); text-align: left; font-variant-numeric: tabular-nums; align-self: start; } .fil button:hover { color: var(--or); }
+.fil .gros { font-size: 19px; line-height: 1.42; } .fil .gros button { color: var(--or); }
+.courbe { margin: 4px 0 18px; } .courbe svg { display: block; width: 100%; height: 92px; margin-top: 6px; cursor: crosshair; }
+.courbe figcaption { font: 13px/1.4 var(--outil); color: var(--sourd); } .courbe figcaption span { color: var(--encre); font-variant-numeric: tabular-nums; }
+.aire { fill: #2b3a4b; } .ligne { fill: none; stroke: #a9b8c6; stroke-width: 1.4; vector-effect: non-scaling-stroke; } .curseur { stroke: var(--or); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.braises { list-style: none; margin: 0 0 18px; padding: 0; } .braises li { padding: 9px 0 10px; border-top: 1px solid var(--trait); } .braises strong { display: block; font-weight: 400; }
+.braises i { display: block; height: 5px; width: calc(100% * var(--c)); min-width: 6px; margin: 5px 0 7px; border-radius: 3px; background: color-mix(in oklab, #7c1f12, #ffb04a calc(var(--c) * 130%)); }
+.braises span { display: block; font-size: 16px; line-height: 1.42; color: #c9ccd0; }
+.geste { display: block; width: 100%; margin: 14px 0; padding: 11px 14px; background: var(--releve); border-radius: 4px; font: 15px/1.35 var(--outil); text-align: left; }
+.geste:hover { background: var(--trait); }
+
+footer { position: fixed; left: 0; right: 0; bottom: 0; height: var(--frise); padding: 0 14px 6px; background: linear-gradient(to top, rgba(12, 18, 26, .94) 62%, rgba(12, 18, 26, 0)); display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
+footer > * { pointer-events: auto; }
+#frise { width: 100%; height: 62px; cursor: ew-resize; touch-action: none; }
+#commandes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 0 12px 5px; font-size: 13px; pointer-events: none; } #commandes > * { pointer-events: auto; white-space: nowrap; }
+#commandes button { color: var(--sourd); padding: 3px 0; } #commandes button:hover { color: var(--encre); }
+#commandes #jouer { background: var(--encre); color: var(--mer); font-weight: 600; border-radius: 4px; padding: 4px 16px; min-width: 84px; } #commandes #jouer:hover { background: #fff; color: var(--mer); }
+#vitesse { min-width: 138px; text-align: center; font-variant-numeric: tabular-nums; }
+#calques { display: flex; gap: 14px; margin-left: auto; } #calques button[aria-pressed="true"] { color: var(--encre); } #calques button[aria-pressed="false"] { text-decoration: line-through; text-decoration-color: var(--sourd); }
+body.lit footer { right: min(430px, 100vw); }
+
+#sortir, #ranger { display: none; margin-left: auto; }
+.scene #sortir, .croit:not(.scene) #ranger { display: inline; } .scene #calques, .scene #cherche { display: none; } .croit #calques { margin-left: auto; } .croit #ranger { margin-left: 0; }
+#dit { position: fixed; left: 0; right: 0; bottom: calc(var(--frise) + 26px); padding: 0 24px; text-align: center; pointer-events: none; }
+#dit p { display: inline-block; margin: 0; max-width: 44ch; font: 25px/1.32 var(--recit); text-wrap: balance; text-shadow: 0 1px 12px rgba(8, 12, 18, .95), 0 0 4px rgba(8, 12, 18, .9), 0 0 2px rgba(8, 12, 18, .9); }
+body.lit #dit { right: min(430px, 100vw); }
+
+/* L'autre monde : sa couleur est le bleu du verre, et rien d'autre ne la porte. */
+#autre { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: none; color-scheme: dark; }
+#autre[hidden], .rideau[hidden], .scene .rideau { display: none; }
+.rideau { --bord: var(--la); position: fixed; left: -22px; top: 0; bottom: var(--frise); width: 44px; cursor: ew-resize; touch-action: none; outline: none; }
+.rideau.verre::before { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 2px; background: var(--la); box-shadow: 0 0 12px rgba(127, 214, 228, .55); }
+.rideau i { position: absolute; left: 7px; top: 50%; width: 30px; height: 46px; margin-top: -23px; border-radius: 15px; background: var(--fond); border: 2px solid var(--bord); }
+.rideau i::before { content: ""; position: absolute; inset: 14px 9px; border: solid var(--bord); border-width: 0 2px; }
+.rideau:focus-visible i { outline: 2px solid var(--or); outline-offset: 2px; }
+.rideau span { position: absolute; top: 14px; white-space: nowrap; font: 17px/1 var(--recit); padding: 7px 11px 8px; border-radius: 4px; background: rgba(15, 23, 32, .82); }
+.rideau .ici { right: 30px; } .rideau .la { left: 30px; color: #b8ecf4; } .rideau.au-bord span { display: none; }
+/* Le parchemin : la poignée est au milieu du rouleau, et tout ce qui se pose sur lui prend sa couleur. */
+.rideau.parchemin { --bord: #6d4a2a; } .rideau.parchemin i { left: 19px; background: #d9c391; } .rideau.parchemin .ici { right: 30px; } .rideau.parchemin .la { left: 58px; color: #3a2516; background: rgba(234, 220, 184, .92); }
+.sur-papier #date { color: #3a2516; text-shadow: 0 0 8px rgba(234, 220, 184, .9); } .sur-papier #date::before { background: radial-gradient(closest-side, rgba(228, 212, 172, .92), rgba(228, 212, 172, 0)); }
+.sur-papier #cherche input { background: rgba(236, 222, 186, .88); border-color: #a5855a; color: #3a2516; } .sur-papier #cherche input::placeholder { color: #7a5c3c; }
+#bulle .vrai { display: block; color: var(--or); }
+body.refaite #date strong { color: #b8ecf4; } #commandes #remonter { margin-left: auto; color: var(--la); } #remonter + #calques { margin-left: 0; } .scene #remonter { display: none; }
+body.suit header, body.suit footer, body.suit #cherche, body.suit #fiche, body.suit #dit { display: none; }
+article .autre { text-decoration-color: var(--la); } article .autre:hover { text-decoration-color: #fff; }
+article .double { border-left: 0; background: rgba(127, 214, 228, .09); border-radius: 4px; padding: 10px 14px; }
+article .ou { margin: 0 0 2px; color: var(--la); font: 14px/1.4 var(--outil); }
+#fiche.la-bas { background: #13222c; } #fiche.la-bas nav { background: #13222c; }
+article table { border-collapse: collapse; width: 100%; margin: 0 0 16px; } article th { font: 13px/1.5 var(--outil); color: var(--sourd); text-align: left; padding: 0 10px 4px 0; } article th:last-child { color: var(--la); }
+article td { vertical-align: top; padding: 5px 10px 5px 0; border-top: 1px solid var(--trait); font-variant-numeric: lining-nums tabular-nums; } article td:first-child { color: var(--sourd); font: 14px/1.7 var(--outil); }
+.refait strong { display: block; font: 400 64px/1 var(--recit); color: #b8ecf4; font-variant-numeric: lining-nums tabular-nums; margin: 10px 0 4px; } .refait > p { color: var(--sourd); font: 14px/1.5 var(--outil); }
+.refait ol { list-style: none; margin: 18px 0 0; padding: 0; } .refait li { display: grid; grid-template-columns: 42px minmax(0, 1fr); padding: 7px 0; } .refait li span { font: 13px/1.95 var(--outil); color: var(--sourd); font-variant-numeric: tabular-nums; } .refait li p { margin: 0; }
+.refait .plus p { color: #8b98a5; text-decoration: line-through; text-decoration-color: #5d6b78; } .refait .plus a { text-decoration: line-through; } .refait .la p { color: #c9f0f6; }
+
+/* Le film : la carte, l'année et une phrase. Les commandes reviennent dès qu'on bouge. */
+#film { position: fixed; inset: 0; overflow: hidden; pointer-events: none; } #film[hidden], #film [hidden] { display: none !important; }
+#film::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(5, 8, 12, .72), rgba(5, 8, 12, .5) 20%, rgba(5, 8, 12, 0) 44%), radial-gradient(ellipse at center, rgba(5, 8, 12, 0) 56%, rgba(5, 8, 12, .5)); }
+#film .noir { position: absolute; inset: 0; background: #05080c; }
+#film .carton { position: absolute; inset: 0; display: grid; place-content: center; gap: 16px; text-align: center; padding: 0 5vw; z-index: 1; }
+#film h1 { margin: 0; font: 400 clamp(38px, 6.2vw, 92px)/1.06 var(--recit); text-wrap: balance; } #film .carton p { margin: 0; font: 22px/1.4 var(--recit); color: var(--sourd); }
+#film .defile { position: absolute; left: 0; right: 0; top: 0; margin: 0; padding: 0 5vw; list-style: none; text-align: center; font: 25px/1.3 var(--recit); z-index: 1; } #film .defile li { padding: 11px 0; } #film .defile small { display: block; color: var(--sourd); font: 15px/1.4 var(--outil); }
+#film .defile a { color: inherit; text-decoration: none; pointer-events: auto; }
+.film #cherche, .film #calques, .film #tout, .film #ranger, .film #remonter, .film .rideau, .film #autre { display: none; } .film #sortir { display: inline; }
+.film footer { transition: opacity .5s; } .film.calme footer { opacity: 0; } .film.calme, .film.calme #carte { cursor: none; }
+.film #dit p { font-size: 31px; max-width: 54ch; } .film #date:has(strong:empty)::before { display: none; } .film #dit a { color: inherit; text-decoration: none; pointer-events: auto; } .film:not(.calme) #dit a:hover { text-decoration: underline; text-decoration-color: var(--or); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.film #dit .eux { color: #ffe2a3; }
+
+#attente { position: fixed; inset: 0; display: grid; place-items: center; background: var(--mer); font: 24px/1.4 var(--recit); }
+
+@media (max-width: 860px) {
+  #date { left: 16px; top: 10px; } #date strong { font-size: 48px; }
+  #cherche { left: auto; right: 14px; top: 14px; width: 46vw; }
+  #fiche { top: auto; left: 0; width: 100vw; height: 48vh; } body.lit footer { right: 0; bottom: 48vh; }
+  #vitesse, #calques { display: none; } #tout { margin-left: auto; } #dit p, .film #dit p { font-size: 19px; } body.lit #dit { right: 0; bottom: calc(48vh + var(--frise)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

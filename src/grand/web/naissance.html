@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Un monde naît</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: dark; --encre: #e8e4da; --sourd: #a9b3bd; --or: #e9c46a; --recit: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, Georgia, serif; --outil: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: #070b11; color: var(--encre); font: 15px/1.45 var(--outil); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+header { position: fixed; left: 0; right: 0; top: 0; padding: 18px 28px 150px; background: linear-gradient(rgba(6, 9, 14, .5), rgba(6, 9, 14, .22) 45%, rgba(6, 9, 14, 0)); pointer-events: none; text-shadow: 0 1px 12px rgba(5, 8, 12, .9); }
+header strong { display: block; font: 400 clamp(48px, 9vw, 104px)/1 var(--recit); font-variant-numeric: lining-nums tabular-nums; }
+header.mots strong { font-size: clamp(30px, 4.4vw, 54px); line-height: 1.1; }
+header span { display: block; margin-top: 6px; font-variant-numeric: tabular-nums; }
+#dit { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); width: min(760px, 88vw); margin: 0; text-align: center; font: 400 clamp(18px, 2.1vw, 25px)/1.35 var(--recit); text-wrap: balance; text-shadow: 0 1px 10px #05080c, 0 0 3px #05080c; opacity: 0; transition: opacity .5s; pointer-events: none; }
+#dit.la { opacity: 1; }
+#ou { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(232, 228, 218, .12); } #ou i { display: block; height: 100%; width: 0; background: var(--or); }
+#fin { position: fixed; left: 50%; bottom: 8vh; transform: translateX(-50%); width: min(640px, 90vw); text-align: center; }
+#fin[hidden] { display: none; }
+#fin p { margin: 0 0 20px; font: 400 clamp(20px, 2.4vw, 28px)/1.35 var(--recit); text-wrap: balance; text-shadow: 0 1px 10px #05080c, 0 0 3px #05080c; }
+#fin a { display: inline-block; margin: 0 6px 10px; padding: 11px 20px; border-radius: 4px; background: var(--encre); color: #10161d; text-decoration: none; font-weight: 600; }
+#fin a + a { background: rgba(30, 42, 56, .92); color: var(--encre); font-weight: 400; }
+#fin a:focus-visible { outline: 2px solid var(--or); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<canvas id="terre" aria-label="Le monde pendant qu'il se fait. Glisser pour tourner autour, molette pour s'approcher."></canvas>
+<header class="mots"><strong>Un monde naît.</strong><span></span></header>
+<p id="dit" aria-live="polite"></p>
+<div id="fin" hidden><p></p><a href="/#f=0">Regarder les mille ans</a><a href="/">Ouvrir la carte</a></div>
+<div id="ou"><i></i></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

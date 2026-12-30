@@ -5,6 +5,7 @@ pub mod alea;
 pub mod base;
 pub mod bulle;
 pub mod export;
+pub mod grand;
 pub mod modele;
 pub mod noms;
 pub mod observatoire;
@@ -20,6 +21,8 @@ pub mod wiki {
     pub mod jouer {}
     #[doc = include_str!("wiki/regarder.md")]
     pub mod regarder {}
+    #[doc = include_str!("wiki/grand.md")]
+    pub mod grand {}
     #[doc = include_str!("wiki/histoires.md")]
     pub mod histoires {}
     #[doc = include_str!("wiki/causes.md")]
