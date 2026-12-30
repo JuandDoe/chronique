@@ -8,7 +8,7 @@ use super::fiefs::{Fid, Titre, PERSONNE};
 use super::guerre::But;
 use super::registre::Fin;
 use super::Terre;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Ce qui s'est amassé entre deux terres qui se touchent.
 #[derive(Clone, Copy, Debug)]
@@ -119,6 +119,8 @@ impl Terre {
         for k in 0..self.lieux.len() { if !self.lieux[k].port || self.voies.de.len() <= k { continue; } let Some(a) = self.tete_de(k) else { continue }; for v in &self.voies.de[k] { if v.eau && v.dixiemes < 40 { if let Some(b) = self.tete_de(v.vers as usize) { if a != b { *bords.entry((a as u16, b as u16)).or_default() += 1; } } } } }
         self.revoltes();
         let forces: BTreeMap<u16, i64> = self.souverains().collect::<Vec<_>>().into_iter().map(|f| (f as u16, self.force(f))).collect();
+        self.ouvrir_les_portes(&bords, &forces);
+        self.liguer(&bords, &forces);
         let force = |f: u16| forces.get(&f).copied().unwrap_or(1);
         let cle = self.cle("conseil");
         let mut choix: Vec<(i32, u16, u16)> = vec![];
@@ -169,6 +171,72 @@ impl Terre {
         }
     }
 
+    /// On ne se bat pas contre celui-là. On lui apporte les clés avant qu'il les ait demandées.
+    fn ouvrir_les_portes(&mut self, bords: &BTreeMap<(u16, u16), u32>, forces: &BTreeMap<u16, i64>) {
+        let cle = self.cle("ouvrir");
+        for (&x, &n) in forces {
+            let t = x as Fid;
+            let gloire = self.fiefs[t].prestige;
+            if !self.fiefs[t].souverain() || gloire < 40 || self.fiefs[t].victoires < 3 || self.fiefs[t].regence > self.date { continue; }
+            let mut d = cle.pour(x as u64);
+            let mut combien = 0;
+            for y in bords.range((x, 0)..=(x, u16::MAX)).map(|b| b.0.1) {
+                let u = y as Fid;
+                let eux = forces.get(&y).copied().unwrap_or(1).max(1);
+                if !self.fiefs[u].souverain() || self.en_guerre(t, u) || eux * 4 > n || combien > 3 { continue; }
+                let Some(lui) = self.ame_de(u) else { continue };
+                let peur = gloire / 2 + (n / eux).min(18) as i32 * 2 - lui.trait_(Trait::Courage) / 2 - self.grief(self.fiefs[t].maison, self.fiefs[u].maison) / 4 - self.haine(self.peuple_de(t) as u16, self.peuple_de(u) as u16) / 5;
+                if !d.pct(peur.clamp(0, 64)) { continue; }
+                combien += 1;
+                let h = self.arrive(Evt::new(Genre::Hommage).a(self.fiefs[u].siege as usize).vers(self.fiefs[t].siege as usize).qui(lui.id).qui(self.fiefs[t].seigneur).trone(u).trone(t).n(self.fiefs[u].gens as i32, 1).car(self.fiefs[t].evt).pese(4 + self.fiefs[u].titre as i32 * 12));
+                self.jurer(u, t);
+                (self.fiefs[u].loyal, self.fiefs[u].evt) = (44, h);
+            }
+            if combien > 0 { self.recompter(t); }
+        }
+    }
+
+    /// Quand l'un d'eux devient trop fort, les autres cessent un moment de se détester.
+    fn liguer(&mut self, bords: &BTreeMap<(u16, u16), u32>, forces: &BTreeMap<u16, i64>) {
+        let force = |f: u16| forces.get(&f).copied().unwrap_or(0);
+        let autour = |x: u16| bords.range((x, 0)..=(x, u16::MAX)).map(|b| b.0.1);
+        let mut v: Vec<(i64, u16)> = forces.iter().map(|(&f, &n)| (n, f)).collect();
+        v.sort_unstable_by(|a, b| b.cmp(a));
+        v.truncate(6);
+        let cle = self.cle("ligue");
+        for (n, x) in v {
+            let t = x as Fid;
+            if !self.fiefs[t].souverain() || self.fiefs[t].titre < Titre::Duc || self.guerres_de(t) > 0 { continue; }
+            // Ceux qui le touchent, et ceux qui touchent ceux-là.
+            let mut pres: BTreeSet<u16> = autour(x).collect();
+            for y in pres.clone() { pres.extend(autour(y)); }
+            pres.remove(&x);
+            let autres: i64 = pres.iter().map(|&y| force(y)).sum();
+            let second = pres.iter().map(|&y| force(y)).max().unwrap_or(0);
+            if n * 100 < autres * 42 || n * 10 < second * 14 { continue; }
+            // La peur met des années à passer d'une cour à l'autre.
+            let mut d = cle.pour(x as u64);
+            let part = (n * 100 / (n + autres)) as i32;
+            if !d.pct((part - 22 + self.fiefs[t].prestige / 5).clamp(2, 34)) { continue; }
+            let mut qui = vec![];
+            for y in pres {
+                let u = y as Fid;
+                if !self.fiefs[u].souverain() || self.fiefs[u].titre < Titre::Comte || self.fiefs[u].regence > self.date || self.guerres_de(u) > 0 || self.allies(t, u) || self.fiefs[u].las > 50 { continue; }
+                let Some(lui) = self.ame_de(u) else { continue };
+                let peur = 34 + (n * 6 / force(y).max(1)).min(34) as i32 + (lui.trait_(Trait::Ruse) - 50) / 3 + self.tension(t, u).charge / 12 + self.haine(self.peuple_de(t) as u16, self.peuple_de(u) as u16) / 6;
+                if d.pct(peur) { qui.push(y); }
+            }
+            let ensemble: i64 = qui.iter().map(|&y| force(y)).sum();
+            if qui.len() < 3 || ensemble * 100 < n * 72 { continue; }
+            let chef = qui.iter().copied().max_by_key(|&y| (force(y), y)).unwrap();
+            let (siege, p) = (self.fiefs[chef as Fid].siege as usize, self.fiefs[chef as Fid].seigneur);
+            if self.interdit(Genre::Ligue, siege, p) { continue; }
+            let affaire = Some(self.tension(t, chef as Fid).evt).filter(|&e| e != RIEN);
+            let e = self.arrive(Evt::new(Genre::Ligue).a(siege).vers(self.fiefs[t].siege as usize).qui(p).qui(self.fiefs[t].seigneur).trone(chef as Fid).trone(t).n(qui.len() as i32, ensemble as i32).car(self.fiefs[t].evt).car(affaire).pese(26 + self.fiefs[t].titre as i32 * 13));
+            if let Some(g) = self.declarer(chef as Fid, t, But::Abaisser, Some(e)) { for y in qui { self.rejoindre(g, 0, y as Fid, e, false); } }
+        }
+    }
+
     /// Un vassal qui n'en peut plus, ou qui se croit assez fort. S'il part, d'autres le suivent.
     fn revoltes(&mut self) {
         let cle = self.cle("révolte");
@@ -188,7 +256,7 @@ impl Terre {
             for &w in &amis { self.rompre(w); self.fiefs[w].evt = e; }
             self.fiefs[v].evt = e;
             let g = self.declarer(t, v, But::Hommage, Some(e));
-            if let Some(g) = g { for w in amis { self.rejoindre(g, 1, w, e); } }
+            if let Some(g) = g { for w in amis { self.rejoindre(g, 1, w, e, false); } }
             self.recompter(t);
         }
     }

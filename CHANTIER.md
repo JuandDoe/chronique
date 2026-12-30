@@ -73,7 +73,11 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 `Terre::passer_un_an()` : en janvier on compte ce qui s'est effacé, puis chaque mois les affaires de la frontière (`etincelles.rs`) et les malheurs (`malheurs.rs`, `pestes.rs`), les hordes et les troupes sans solde (`bandes.rs`), les cultes (`foi.rs`), les folies (`folie.rs`), en février les conseils et les révoltes, de mars à novembre les campagnes (`guerre.rs`, `bataille.rs`, `melee.rs`, `siege.rs`), en septembre la moisson, les morts et les berceaux (`lieux.rs`, en parallèle), en décembre l'impôt, les serments, les titres, les noces des grands, les marchés (`fiefs.rs`, `routes.rs`), les villes (`villes.rs`), ce que la terre rend (`memoire.rs`) et les idées qui passent (`savoirs.rs`). Le Verre avance juste avant l'impôt : les terres qu'il prend retrouvent un siège le même mois. Une terre sans maître est pourvue à la fin de chaque mois.
 
-Un pays est un arbre de fiefs : `suzerain` vers le haut, `branches` vers le bas, `tete` en cache. Les guerres opposent des têtes. Une armée contient les vraies âmes, retirées de leur village ; leurs femmes portent `ATTEND`. Une bataille garde la liste de ses hommes au-delà de 1 500 : `rejouer()` la refait à l'identique.
+Un pays est un arbre de fiefs : `suzerain` vers le haut, `branches` vers le bas, `tete` en cache. Les guerres opposent des têtes.
+
+**Des batailles immenses.** `enjeu()` dit ce qui se joue : une affaire de voisins, une guerre, ou tout, et alors on lève le ban et l'arrière-ban. Les armées d'un même camp se rassemblent (`donner_rendez_vous()`, `se_joindre()`) et n'en font plus qu'une, sous plusieurs `bannieres`. Deux grandes armées se cherchent (`proie()`, `Ordre::Chercher`) au lieu de passer chacune à côté. Celui qui gagne trois guerres voit ses voisins lui apporter les clés (`ouvrir_les_portes()`) ; quand il fait peur à tout le monde, les autres se liguent (`liguer()`, `But::Abaisser`) ; quand il meurt, ses généraux se partagent la carte.
+ 
+Une armée contient les vraies âmes, retirées de leur village ; leurs femmes portent `ATTEND`. Une bataille garde la liste de ses hommes au-delà de 1 500 : `rejouer()` la refait à l'identique.
 
 ## L'atelier
 
@@ -102,6 +106,11 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 
 | Monde | Années | Vies | Au bout | Temps |
 |---|---|---|---|---|
+| **Depuis `SERRE = 2,5`** | | | | |
+| royaume 1 | 1 000 | 14,8 M | 1,05 M de gens, 2 453 batailles dont 53 au-dessus de 8 000 hommes de chaque côté | 42 s |
+| continent 1 | 1 000 | 36,7 M | 3,3 M de gens, état 430 Mo, registre 123 Mo | 63 s, gardé en 5,9 s, rouvert en 9 s |
+| royaume 2 | 1 000 | 19,3 M | 1,33 M de gens ; an 864, la grande ligue : 36 557 contre 53 398 | 57 s |
+| **Avant** | | | | |
 | royaume 2 | 1 000 | 11,1 M | 755 000 gens, 52 États, 1 458 batailles | 27 s (machine chargée) |
 | royaume 1 | 900 | 8,3 M | 485 000 gens, 4 pestes (618 000 morts), 7 peuples | 21 s |
 | royaume 6 | 1 200 | 6,7 M | 31 767 gens : le Verre a passé le mur | 16 s |
@@ -149,4 +158,6 @@ Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans 
 - **Un accent grave dans un commentaire de shader** ferme la chaîne JavaScript qui le contient.
 - **Les rangées de maisons fermaient les ruelles** : la ville ne poussait que d'un côté. On garde des `bouches` libres dans chaque rangée.
 - **Le même dé servait deux fois** (le moment de la journée et la place dans la foule) : le marché dessinait un anneau. Un tirage, un usage.
+- **Aucune bataille ne dépassait 5 000 contre 5 000** alors que tout le reste était grand : les royaumes étaient trop petits et chaque allié marchait seul. Ce n'était pas la bataille qu'il fallait changer, mais la densité des villages (`SERRE`), le rendez-vous et la ligue.
+- **Quelqu'un héritait d'un siège mort en septembre** : l'héritier était logé ailleurs, personne ne le marquait `CONNU`, et sa mort ne libérait jamais la terre. On change de siège avant d'hériter, et une loi le vérifie. Vu seulement sur les plus grands mondes : essayer chaque règle sur les trois tailles.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

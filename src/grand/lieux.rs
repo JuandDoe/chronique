@@ -178,6 +178,8 @@ impl Lieu {
         let style = c.styles[self.peuple as usize];
         // Mourir, mettre au monde.
         let mut partis: Vec<usize> = vec![];
+        let mut freres: Vec<(Aid, u16)> = self.ames.iter().filter(|a| a.mere != 0 && a.age(d) < 29).map(|a| (a.mere, a.prenom)).collect();
+        freres.sort_unstable();
         for i in 0..n {
             let a = self.ames[i];
             let age = a.age(d);
@@ -196,7 +198,10 @@ impl Lieu {
                 None if des.pct(4) => match (0..9).map(|_| self.ames[des.n(n as u32) as usize]).find(|q| !q.femme() && (18..56).contains(&q.age(d)) && q.id != a.pere && (a.mere == 0 || q.mere != a.mere)) { Some(q) => q, None => continue },
                 None => continue,
             };
-            let petit = naitre(&a, &pere, d, style, &c.modes[self.peuple as usize], &mut c.berceau.pour(a.id as u64));
+            let mut sien = c.berceau.pour(a.id as u64);
+            let mut petit = naitre(&a, &pere, d, style, &c.modes[self.peuple as usize], &mut sien);
+            // On reprend le prénom d'un enfant mort, jamais celui d'un vivant.
+            for _ in 0..4 { if freres.binary_search(&(a.id, petit.prenom)).is_err() { break; } petit.prenom = noms::donner(style, petit.femme(), &mut sien); }
             if des.n(100_000) < risque(0, dur) { b.berceaux.push(petit); } else { b.nes.push(petit); }
             self.ames[i].enfants = a.enfants.saturating_add(1);
             if let Some(j) = self.trouver(a.conjoint) { self.ames[j].enfants = self.ames[j].enfants.saturating_add(1); }

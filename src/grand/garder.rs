@@ -139,8 +139,8 @@ garde_choix! {
     Arme { Fourche Lance Pique Epee Arc Arbalete Cheval Poudre }
     Moment { Choc ChefTue FauxBruit MessagerTue Reserve AileImmobile AileRompue ParDerriere Sort DernierCarre Deroute }
     Quoi { Volcan(x) Faille(x) Digue Lac Mine Feu }
-    But { Terre(x) Hommage Trone(x) Vengeance Butin Foi Passage Gueux }
-    Ordre { Attendre Aller(x) Rentrer }
+    But { Terre(x) Hommage Trone(x) Vengeance Butin Foi Passage Gueux Abaisser }
+    Ordre { Attendre Aller(x) Rentrer Rejoindre(x) Chercher(x) }
     Pourquoi { Terrain Neuf(x) Fondateur(x) Saint(x) Souvenir(x) }
 }
 garde! {
@@ -167,7 +167,7 @@ garde! {
     Immortel { femme vies faits prochain }
     Folie { hantises creux dragon verre immortel caches ville_des_mages oubli annees fini }
     Guerre { camps ennemi but evt derniere debut fin morts civils batailles score }
-    Armee { guerre camp tete chef genie hommes partis ou route reste vivres moral mal fievreux ordre evt partie pilles prises ravage siege fievre suite errante troupe liste vue }
+    Armee { guerre camp tete chef genie hommes partis ou route reste vivres moral mal fievreux ordre evt partie pilles prises ravage siege fievre suite errante troupe liste vue bannieres avant manquee }
     Siege { lieu depuis pas breche evt morts dehors jeune chasses garnison }
     Captif { ame fief chez evt depuis }
     Lieu { nom pourquoi case cases terre fonde mere mort ames grain assiette ravage peuple accent voisins plein evt famine faste brouille fief taux impot vente recu or biens port murs plaie siege soif pierre digue boeufs culte sait livres avant }
@@ -258,7 +258,7 @@ pub fn ouvrir_tout(mut r: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Ce que ce fichier sait lire. À augmenter dès qu'une structure change : un vieux monde se refuse poliment, il ne se lit pas de travers.
-const FORME: u32 = 1;
+const FORME: u32 = 2;
 const ENTETE: &[u8; 16] = b"CHRONIQUE-TERRE\n";
 
 /// Où est quoi, dans le dossier d'un monde.

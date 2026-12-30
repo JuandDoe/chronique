@@ -26,6 +26,7 @@ pub mod foyers;
 pub mod garder;
 pub mod guerre;
 pub mod image;
+pub mod journee;
 pub mod lieux;
 pub mod loupe;
 pub mod malheurs;
@@ -53,7 +54,7 @@ pub mod vue;
 use ames::*;
 use bandes::{Horde, Troupe};
 use bataille::Bataille;
-use carte::Carte;
+use carte::{Carte, SERRE};
 use des::{ensemble, Cle, Des};
 use evts::{Eid, Evt, Genre, NULLE_PART, RIEN};
 use etincelles::Tension;
@@ -73,6 +74,8 @@ use std::path::Path;
 
 /// Une case de la carte fait quatre points de côté : quatre kilomètres.
 pub const PAS: usize = 4;
+/// En dessous, personne ne s'arrête : la toundra, le sable, la pierre.
+const MAIGRE: f32 = 22.0 * SERRE;
 
 /// La grandeur d'un monde. Le village, c'est le petit monde de [`crate::sim`], celui qu'on joue.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -84,7 +87,7 @@ impl Taille {
     /// Largeur et hauteur de la carte. Un point fait un kilomètre.
     pub fn points(self) -> (usize, usize) { match self { Taille::Royaume => (768, 512), Taille::Continent => (2048, 1280), Taille::Monde => (4096, 2304) } }
     /// Combien de gens il faut pour faire figure de quelqu'un : un duc d'ici serait un comte là-bas.
-    pub fn mesure(self) -> i64 { match self { Taille::Royaume => 14_000, _ => 24_000 } }
+    pub fn mesure(self) -> i64 { match self { Taille::Royaume => 18_000, Taille::Continent => 32_000, Taille::Monde => 45_000 } }
     fn part_de_terre(self) -> f32 { match self { Taille::Royaume => 0.46, Taille::Continent => 0.44, Taille::Monde => 0.36 } }
 }
 
@@ -184,7 +187,7 @@ impl Terre {
     /// Peut-on refaire le monde sans cela ? Une affaire de borne, un navire, une digue : ce qui aurait pu ne pas être. Chacun de ces genres demande `interdit()` avant d'arriver.
     pub fn peut_s_effacer(&self, e: Eid) -> bool {
         use Genre::*;
-        matches!(self.evts[e as usize].genre, Querelle | Guerre | Pretendant | Peste | Danse | Horde | Gueux | Culte | Schisme | Croisade | Coupe | AnneesVolees | FausseLettre | Genie | Eruption | Tremblement | DigueRompue | Vague | Incendie | Verre)
+        matches!(self.evts[e as usize].genre, Querelle | Guerre | Ligue | Pretendant | Peste | Danse | Horde | Gueux | Culte | Schisme | Croisade | Coupe | AnneesVolees | FausseLettre | Genie | Eruption | Tremblement | DigueRompue | Vague | Incendie | Verre)
     }
     /// Ce qu'il faut interdire pour que cet événement n'arrive pas.
     pub fn sans(&self, e: Eid) -> Interdit { let x = &self.evts[e as usize]; Interdit { genre: x.genre, date: x.date, lieu: x.lieu, qui: x.qui[0] } }
@@ -218,7 +221,7 @@ impl Terre {
     /// Ils arrivent par la mer, avec des enfants, des outils et du grain pour deux ans. D'où, personne ne le saura.
     fn debarquer(&mut self) {
         let c = &self.carte;
-        let bon = |i: usize| { let k = &c.cases[i]; if c.ile[i] != 1 || !k.cote || k.nourrit < 60 { return 0; } self.alentour(i, 3).map(|j| c.cases[j].nourrit as i32).sum::<i32>() + (k.fleuve as i32).min(400) + if (6..18).contains(&k.chaud) { 500 } else { 0 } };
+        let bon = |i: usize| { let k = &c.cases[i]; if c.ile[i] != 1 || !k.cote || (k.nourrit as f32) < 60.0 * SERRE { return 0; } self.alentour(i, 3).map(|j| c.cases[j].nourrit as i32).sum::<i32>() + (k.fleuve as i32).min(400) + if (6..18).contains(&k.chaud) { 500 } else { 0 } };
         let ici = (0..c.cases.len()).max_by_key(|&i| (bon(i), std::cmp::Reverse(i))).unwrap();
         let cle = self.cle("premiers");
         let mut gens: Vec<Ame> = vec![];
@@ -339,7 +342,7 @@ impl Terre {
         let mut mieux: Option<(i32, usize)> = None;
         for i in self.alentour(ici, r) {
             let x = &c.cases[i];
-            if self.tenu[i] != 0 || x.nourrit < 22 || c.ile[i] != c.ile[ici] { continue; }
+            if self.tenu[i] != 0 || (x.nourrit as f32) < MAIGRE || c.ile[i] != c.ile[ici] { continue; }
             let (km, v) = (c.distance(ici, i), vaut_pour(i));
             if v < 190 { continue; }
             let note = v - km * 5 - x.marche as i32 / 8 + d.entre(0, 60);
@@ -357,7 +360,7 @@ impl Terre {
             let (a, b) = (x + d.entre(-80, 80), y + d.entre(-80, 80));
             if a < 1 || b < 1 || a + 1 >= c.l as i32 || b + 1 >= c.h as i32 { continue; }
             let i = b as usize * c.l + a as usize;
-            if !c.cases[i].terre() || c.ile[i] != c.ile[ici] || self.tenu[i] != 0 || c.cases[i].nourrit < 22 { continue; }
+            if !c.cases[i].terre() || c.ile[i] != c.ile[ici] || self.tenu[i] != 0 || (c.cases[i].nourrit as f32) < MAIGRE { continue; }
             let v = vaut_pour(i);
             if v < 260 { continue; }
             let note = v - c.distance(ici, i) * 2 / 3;

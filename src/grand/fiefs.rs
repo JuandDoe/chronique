@@ -230,7 +230,7 @@ impl Terre {
         let x = &self.fiefs[f];
         let g = x.gens as i64 * 100 / self.taille.mesure();
         if x.commune { return Titre::Chef; }
-        if g >= 3000 && self.peuples_de(f) >= 2 || g >= 6000 { Titre::Empereur } else if g >= 420 { Titre::Roi } else if g >= 130 { Titre::Duc } else if g >= 28 { Titre::Comte } else { Titre::Chef }
+        if g >= 2200 && self.peuples_de(f) >= 2 || g >= 3600 { Titre::Empereur } else if g >= 420 { Titre::Roi } else if g >= 130 { Titre::Duc } else if g >= 28 { Titre::Comte } else { Titre::Chef }
     }
     fn peuples_de(&self, f: Fid) -> usize { let mut v: Vec<usize> = self.arbre(f).into_iter().map(|x| self.peuple_de(x)).collect(); v.sort_unstable(); v.dedup(); v.len() }
 
@@ -272,7 +272,7 @@ impl Terre {
 
     /// Le siège a disparu : on s'installe ailleurs, ou bien il n'y a plus de terre.
     fn changer_de_siege(&mut self, f: Fid) {
-        let Some(&n) = self.fiefs[f].lieux.iter().max_by_key(|&&l| (self.lieux[l as usize].ames.len(), l)) else { self.dissoudre(f); return };
+        let Some(&n) = self.fiefs[f].lieux.iter().filter(|&&l| self.lieux[l as usize].vivant()).max_by_key(|&&l| (self.lieux[l as usize].ames.len(), l)) else { self.dissoudre(f); return };
         self.fiefs[f].siege = n;
         // Le maître est parti avec les siens, là où ils sont allés.
         let p = self.fiefs[f].seigneur;
@@ -497,8 +497,12 @@ impl Terre {
     /// Le maître d'une terre est mort. Qui vient après dépend de l'usage, de ce qu'il a laissé, et de qui le veut.
     pub(super) fn heriter(&mut self, f: Fid, mort: Ame, evt: Eid) {
         if !self.fiefs[f].vit() || self.fiefs[f].seigneur != 0 { return; }
+        // Le siège est mort en septembre, et l'on n'en choisit un autre qu'en décembre : celui qui hérite n'aurait pas de maison où aller.
+        if !self.lieux[self.fiefs[f].siege as usize].vivant() { self.changer_de_siege(f); if !self.fiefs[f].vit() { return; } }
         if let Some(fin) = self.registre.proche(mort.id).filter(|v| !v.vit()).map(|v| v.fin) { self.surnommer(f, &mort, fin); }
         self.fiefs[f].avant = mort.id;
+        // Ce qu'un seul homme avait ramassé.
+        let conquete = self.fiefs[f].victoires >= 4 && self.fiefs[f].gens as i64 > self.taille.mesure() * 9;
         if self.fiefs[f].commune && self.elire(f, mort.id, evt) { return; }
         let (siege, d) = (self.fiefs[f].siege as usize, self.date);
         let coutume = self.peuples[self.peuple_de(f)].coutume;
@@ -526,6 +530,8 @@ impl Terre {
             if h.age(d) < 16 && tete { let e = self.arrive(Evt::new(Genre::Regence).a(siege).qui(h.id).n(f as i32, h.age(d)).trone(f).car(e)); self.fiefs[f].evt = e; }
             if coutume == Coutume::Partage && choix.len() > 1 { self.partager(f, enfants.get(1..).unwrap_or_default(), e); }
             self.ebranler(f, h, e);
+            // Ceux qui commandaient sous lui se partagent la carte avant l'enterrement.
+            if tete && conquete && self.cle("généraux").pour(f as u64).pct(26 + (50 - h.trait_(Trait::Parole)) / 2 + if h.age(d) < 20 { 24 } else { 0 }) { self.eclater(f, e); return; }
             // Celui qui ne règne pas, et qui y avait pensé.
             if tete && self.fiefs[f].titre >= Titre::Comte {
                 let jaloux = choix[1..].iter().filter(|a| a.age(d) >= 18 && a.trait_(Trait::Ambition) > 62).max_by_key(|a| (a.trait_(Trait::Ambition), a.id)).copied();
@@ -607,7 +613,10 @@ impl Terre {
 
     /// Un nouveau maître : tous ceux qui avaient juré à l'ancien se demandent s'ils ont juré à celui-là.
     fn ebranler(&mut self, f: Fid, h: Ame, _evt: Eid) {
-        let choc = 8 + if h.age(self.date) < 20 { 12 } else { 0 } + (50 - h.trait_(Trait::Parole)) / 5;
+        // On avait juré à celui qui gagnait, pas à son fils.
+        let gloire = self.fiefs[f].prestige.max(0);
+        self.fiefs[f].prestige -= gloire / 2;
+        let choc = 8 + if h.age(self.date) < 20 { 12 } else { 0 } + (50 - h.trait_(Trait::Parole)) / 5 + gloire / 6;
         for v in self.branches[f].clone() { let l = &mut self.fiefs[v as Fid].loyal; *l = (*l - choc).max(0); }
     }
 
@@ -700,6 +709,7 @@ impl Terre {
                 let ou = (0..self.lieux.len()).find(|&l| self.lieux[l].ames.iter().any(|a| a.id == x.seigneur));
                 f.push(format!("le maître du fief {k}, {}, n'est pas chez lui {} mais {:?}, {:?}, dernier événement {:?}", x.seigneur, x.siege, ou, ou.map(|l| self.lieux[l].ames.iter().find(|a| a.id == x.seigneur).unwrap()), self.evts[x.evt as usize]));
             }
+            if self.ame_de(k).is_some_and(|a| !a.a(CONNU)) { f.push(format!("{} tient le fief {k}, et personne n'apprendra sa mort", x.seigneur)); }
             if x.suzerain != PERSONNE && !self.fiefs[x.suzerain as Fid].vit() { f.push(format!("le fief {k} a juré à une terre qui n'existe plus")); }
             let mut t = k; let mut pas = 0;
             while self.fiefs[t].suzerain != PERSONNE && pas < 40 { t = self.fiefs[t].suzerain as Fid; pas += 1; }

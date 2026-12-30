@@ -38,8 +38,10 @@ pub enum But {
     Passage,
     /// Remettre chacun à sa place.
     Gueux,
+    /// Il est devenu trop grand. On va le couper en morceaux.
+    Abaisser,
 }
-impl But { pub fn code(self) -> i32 { match self { But::Terre(_) => 0, But::Hommage => 1, But::Trone(_) => 2, But::Vengeance => 3, But::Butin => 4, But::Foi => 5, But::Passage => 6, But::Gueux => 7 } } }
+impl But { pub fn code(self) -> i32 { match self { But::Terre(_) => 0, But::Hommage => 1, But::Trone(_) => 2, But::Vengeance => 3, But::Butin => 4, But::Foi => 5, But::Passage => 6, But::Gueux => 7, But::Abaisser => 8 } } }
 
 pub struct Guerre {
     /// Les têtes de chaque camp. La première est celle dont c'est l'affaire.
@@ -64,7 +66,15 @@ pub struct Guerre {
 pub struct Homme { pub ame: Ame, pub lieu: u16, pub fief: u16, pub arme: Arme }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Ordre { Attendre, Aller(u16), Rentrer }
+pub enum Ordre {
+    Attendre,
+    Aller(u16),
+    Rentrer,
+    /// Là où les autres bannières attendent.
+    Rejoindre(u16),
+    /// L'armée d'en face, où qu'elle aille : celle qui est née de cette levée.
+    Chercher(Eid),
+}
 
 pub struct Armee {
     pub guerre: u16,
@@ -105,11 +115,31 @@ pub struct Armee {
     pub troupe: u16,
     /// Tous ceux qui sont partis, et d'où : de quoi graver une pierre.
     pub liste: Vec<(u16, Aid)>,
+    /// Les pays qui marchent là-dedans, celui qui mène d'abord.
+    pub bannieres: Vec<u16>,
+    /// Où l'on était cinq jours plus tôt.
+    pub avant: u16,
+    /// Celle qu'on a manquée d'une vallée : cela n'arrive qu'une fois.
+    pub manquee: Eid,
 }
 
 impl Armee {
     pub fn partir(guerre: Gid, camp: usize, tete: Fid, hommes: Vec<Homme>, partis: BTreeMap<u16, u32>, ou: u16, evt: Eid) -> Armee {
-        Armee { guerre: guerre as u16, camp: camp as u8, tete: tete as u16, chef: 0, genie: 0, partie: hommes.len() as u32, liste: hommes.iter().map(|h| (h.lieu, h.ame.id)).collect(), hommes, partis, ou, route: vec![], reste: 0, vivres: 0, moral: 0, mal: 0, fievreux: 0, ordre: Ordre::Attendre, evt, pilles: BTreeSet::new(), prises: BTreeSet::new(), ravage: RIEN, siege: None, fievre: RIEN, suite: vec![], errante: false, vue: NULLE_PART, troupe: NULLE_PART }
+        Armee { guerre: guerre as u16, camp: camp as u8, tete: tete as u16, chef: 0, genie: 0, partie: hommes.len() as u32, liste: hommes.iter().map(|h| (h.lieu, h.ame.id)).collect(), hommes, partis, ou, route: vec![], reste: 0, vivres: 0, moral: 0, mal: 0, fievreux: 0, ordre: Ordre::Attendre, evt, pilles: BTreeSet::new(), prises: BTreeSet::new(), ravage: RIEN, siege: None, fievre: RIEN, suite: vec![], errante: false, vue: NULLE_PART, troupe: NULLE_PART, bannieres: vec![tete as u16], avant: ou, manquee: RIEN }
+    }
+    /// Deux armées du même camp n'en font plus qu'une. La plus grosse garde son nom, et son chef.
+    fn fondre(&mut self, mut b: Armee) {
+        let (n, m) = (self.hommes.len() as i32, b.hommes.len() as i32);
+        self.moral = (self.moral * n + b.moral * m) / (n + m).max(1);
+        self.hommes.append(&mut b.hommes);
+        self.hommes.sort_unstable_by_key(|h| h.ame.id);
+        for (l, n) in b.partis { *self.partis.entry(l).or_default() += n; }
+        self.liste.append(&mut b.liste);
+        self.suite.append(&mut b.suite);
+        self.bannieres.append(&mut b.bannieres);
+        (self.vivres, self.mal, self.fievreux, self.partie) = (self.vivres + b.vivres, self.mal.max(b.mal), self.fievreux + b.fievreux, self.partie + b.partie);
+        self.pilles.append(&mut b.pilles);
+        self.prises.append(&mut b.prises);
     }
 }
 
@@ -144,15 +174,33 @@ impl Terre {
             if pour_a == pour_b { continue; }
             let Some(lui) = self.ame_de(z) else { continue };
             // Une parole vaut ce que vaut celui qui l'a donnée.
-            if d.pct(lui.trait_(Trait::Parole) + if pour_b { 8 } else { -22 }) { self.rejoindre(g, pour_b as usize, z, e); }
+            if d.pct(lui.trait_(Trait::Parole) + if pour_b { 8 } else { -22 }) { self.rejoindre(g, pour_b as usize, z, e, false); }
         }
+        self.second_cercle(g, e, &mut d);
         Some(g)
     }
-    pub fn rejoindre(&mut self, g: Gid, camp: usize, f: Fid, cause: Eid) {
+    /// Ceux qui ont juré à ceux qui ont juré, et ceux qui attendaient une occasion. C'est ainsi qu'une affaire de vache prend tout un continent.
+    fn second_cercle(&mut self, g: Gid, e: Eid, d: &mut Des) {
+        for _ in 0..2 {
+            let camps = self.guerres[g].camps.clone();
+            if camps.iter().map(|c| c.len()).sum::<usize>() < 3 || !camps.iter().flatten().any(|&t| self.fiefs[t as Fid].titre >= Titre::Duc) { return; }
+            for z in self.souverains().collect::<Vec<_>>() {
+                if camps.iter().any(|c| c.contains(&(z as u16))) || self.guerres_de(z) > 0 || self.fiefs[z].regence > self.date { continue; }
+                let amis = [0, 1].map(|c| camps[c].iter().filter(|&&t| self.allies(z, t as Fid)).count());
+                let torts = [0, 1].map(|c| camps[c].iter().map(|&t| self.tension(z, t as Fid)).filter(|t| t.treve <= self.date).map(|t| t.charge).max().unwrap_or(0));
+                // Un ami d'un côté et personne de l'autre ; ou bien un vieux compte, et ce jour-là pour le régler.
+                let (camp, parole) = match (amis[0], amis[1]) { (1.., 0) => (0, true), (0, 1..) => (1, true), (0, 0) if torts[0].max(torts[1]) > 150 => ((torts[0] > torts[1]) as usize, false), _ => continue };
+                let Some(lui) = self.ame_de(z) else { continue };
+                if d.pct(if parole { lui.trait_(Trait::Parole) - 26 } else { lui.trait_(Trait::Ambition) - 40 }) { self.rejoindre(g, camp, z, e, !parole); }
+            }
+        }
+    }
+    /// `aubaine` : il n'avait rien promis, il profite de l'occasion.
+    pub fn rejoindre(&mut self, g: Gid, camp: usize, f: Fid, cause: Eid, aubaine: bool) {
         if self.guerres[g].camps.iter().any(|c| c.contains(&(f as u16))) || !self.fiefs[f].souverain() { return; }
         self.guerres[g].camps[camp].push(f as u16);
         self.refaire_les_camps();
-        if self.fiefs[f].titre >= Titre::Comte { let chef = self.guerres[g].camps[camp][0] as Fid; self.arrive(Evt::new(Genre::Ralliement).a(self.fiefs[f].siege as usize).qui(self.fiefs[f].seigneur).trone(f).trone(chef).n(g as i32, camp as i32).car(cause).pese(6 + self.fiefs[f].titre as i32 * 7)); }
+        if self.fiefs[f].titre >= Titre::Comte { let chef = self.guerres[g].camps[camp][0] as Fid; self.arrive(Evt::new(Genre::Ralliement).a(self.fiefs[f].siege as usize).qui(self.fiefs[f].seigneur).trone(f).trone(chef).n(g as i32, camp as i32 + 2 * aubaine as i32).car(cause).pese(6 + self.fiefs[f].titre as i32 * 7)); }
     }
     /// Une terre a cessé d'être sa propre tête, ou n'existe plus : elle sort des guerres où elle était.
     pub(super) fn quitter_les_guerres(&mut self) {
@@ -166,13 +214,22 @@ impl Terre {
 
     // ---------- Partir ----------
 
+    /// Ce qui se joue. Zéro : une affaire de voisins. Un : une guerre. Deux : tout ; on lève le ban et l'arrière-ban, et l'on verra pour la moisson.
+    pub fn enjeu(&self, g: Gid) -> i32 {
+        let w = &self.guerres[g];
+        let f = [0, 1].map(|c| w.camps[c].iter().map(|&t| self.force(t as Fid)).sum::<i64>());
+        let (haut, bas, duche) = (f[0].max(f[1]), f[0].min(f[1]), self.taille.mesure() * 9 / 100);
+        if bas < duche || bas * 100 < haut * 36 { 0 } else if w.but == But::Abaisser || bas > duche * 3 { 2 } else { 1 }
+    }
     /// Le ban : tant d'hommes par village, et ceux dont c'est le métier. Leurs femmes attendent.
     fn lever(&mut self, g: Gid, camp: usize, t: Fid) -> bool {
         let d = self.date;
         let eux: i64 = self.guerres[g].camps[1 - camp].iter().map(|&x| self.force(x as Fid)).sum();
         // On ne vide pas un empire pour prendre un moulin. Mais chez soi, on se lève tous.
         let pleine = (self.fiefs[t].gens as i64 * 27 / 100).max(1);
-        let part = ((eux * 230 / pleine).clamp(8, 100) * if camp == 1 { 36 } else { 25 } / 100).max(3) as u32;
+        let enjeu = self.enjeu(g);
+        let (ici, la) = [(36, 25), (44, 32), (62, 48)][enjeu as usize];
+        let part = ((eux * 230 / pleine).clamp(if enjeu == 2 { 80 } else { 8 }, 100) * if camp == 1 { ici } else { la } / 100).max(3) as u32;
         let cle = self.cle("ban");
         // Ce que chaque lieu doit : à quel fief il est, et si ce fief est riche.
         let mut du: Vec<Option<(u16, i32)>> = vec![None; self.lieux.len()];
@@ -298,7 +355,7 @@ impl Terre {
                 y.conjoint = 0; y.etat = y.etat & !ATTEND | VEUF; y.marque = cause;
             }
             self.attentes.extend(attendent);
-            if perdus >= 20 && perdus * 100 >= partis * 45 { let e = self.arrive(Evt::new(Genre::Deuil).a(l).n(partis as i32, la as i32).trone(a.tete as Fid).car(cause).pese(9 + (perdus / 10).max(1).ilog2() as i32 * 5));
+            if perdus >= 20 && perdus * 100 >= partis * 45 { let e = self.arrive(Evt::new(Genre::Deuil).a(l).n(partis as i32, la as i32).trone(self.tete_de(l).unwrap_or(a.tete as Fid)).car(cause).pese(9 + (perdus / 10).max(1).ilog2() as i32 * 5));
                 self.lieux[l].plaie = e;
                 if des.pct(15) { let i = liste.partition_point(|x| (x.0 as usize) < l); self.graver(l, e, liste[i..].iter().take_while(|x| x.0 as usize == l).map(|x| x.1)); }
             }
@@ -340,9 +397,11 @@ impl Terre {
                 self.fiefs[f].leve = an(self.date);
                 self.lever(g, c, f);
             } } }
+            self.donner_rendez_vous();
         }
         for pas in 0..6 {
-            for a in 0..self.armees.len() { self.marcher(a, mois, pas); }
+            for a in 0..self.armees.len() { self.armees[a].avant = self.armees[a].ou; self.marcher(a, mois, pas); }
+            self.se_joindre();
             self.noter_les_marches(pas);
             self.se_rencontrer(mois, pas);
             for a in 0..self.armees.len() { if self.armees[a].siege.is_some() { self.assieger(a, pas); } }
@@ -397,6 +456,8 @@ impl Terre {
         if self.armees[a].hommes.len() < 10 || self.armees[a].siege.is_some() { return; }
         let (g, camp) = (self.armees[a].guerre as usize, self.armees[a].camp as usize);
         if self.armees[a].reste > 0 && self.armees[a].route.is_empty() { self.armees[a].reste -= 50; return; }
+        // Ce qu'on poursuit bouge aussi. Tous les cinq jours, on redemande le chemin, sans perdre celui qu'on a fait.
+        if matches!(self.armees[a].ordre, Ordre::Chercher(_)) && self.armees[a].reste <= 0 { self.armees[a].route.clear(); }
         if self.armees[a].route.is_empty() { self.decider(a, g, camp); }
         if self.armees[a].route.is_empty() { return; }
         let n = self.armees[a].hommes.len();
@@ -415,22 +476,85 @@ impl Terre {
         }
     }
 
-    /// Où aller ? L'attaquant va droit au but ; le défenseur attend, et s'il est le plus fort, va prendre la ville de l'autre.
+    /// Ceux d'un même camp ne partent pas chacun de son côté : on se retrouve quelque part, et l'on compte les feux.
+    fn donner_rendez_vous(&mut self) {
+        for g in self.actives.clone() { for c in 0..2 {
+            let v: Vec<usize> = (0..self.armees.len()).filter(|&k| { let a = &self.armees[k]; a.guerre as usize == g && a.camp as usize == c && a.siege.is_none() && !a.errante && a.ordre == Ordre::Attendre && self.evts[a.evt as usize].date == self.date }).collect();
+            if v.len() < 2 { continue; }
+            let Some(&eux) = self.guerres[g].camps[1 - c].first() else { continue };
+            let cible = self.lieux[self.fiefs[eux as Fid].siege as usize].case as usize;
+            // Celui qui attaque se rassemble au plus près de l'autre ; celui qui défend, devant la ville à défendre.
+            let l = if c == 1 { self.fiefs[self.guerres[g].camps[1][0] as Fid].siege } else { let &k = v.iter().min_by_key(|&&k| (self.carte.distance(self.lieux[self.armees[k].ou as usize].case as usize, cible), k)).unwrap(); self.armees[k].ou };
+            if !self.lieux[l as usize].vivant() || self.lieux[l as usize].siege { continue; }
+            // Plus de six semaines de route : ceux-là feront la guerre chez eux.
+            for k in v { let ou = self.armees[k].ou; let r = self.chemin(ou as usize, l as usize); if ou == l || !r.is_empty() && r.iter().map(|r| r.1 as i32).sum::<i32>() < 420 { self.armees[k].ordre = Ordre::Rejoindre(l); } }
+        } }
+    }
+    /// Ils sont là. On plante les bannières l'une à côté de l'autre, et l'on attend les autres, pas trop longtemps.
+    fn se_joindre(&mut self) {
+        let mut k = 0;
+        while k < self.armees.len() {
+            let a = &self.armees[k];
+            let Ordre::Rejoindre(l) = a.ordre else { k += 1; continue };
+            if a.ou != l || !a.route.is_empty() { k += 1; continue; }
+            let (g, c) = (a.guerre, a.camp);
+            let ami = |b: &Armee| b.guerre == g && b.camp == c && b.ordre == Ordre::Rejoindre(l);
+            if let Some(j) = (k + 1..self.armees.len()).find(|&j| { let b = &self.armees[j]; ami(b) && b.ou == l && b.route.is_empty() }) {
+                let mut b = self.armees.remove(j);
+                if b.hommes.len() > self.armees[k].hommes.len() { std::mem::swap(&mut b, &mut self.armees[k]); }
+                self.armees[k].fondre(b);
+                continue;
+            }
+            let attend = self.armees.iter().enumerate().any(|(j, b)| j != k && ami(b)) && self.date - self.evts[self.armees[k].evt as usize].date < 2;
+            if !attend {
+                let a = &mut self.armees[k];
+                (a.ordre, a.reste) = (Ordre::Attendre, 0);
+                let (n, m, t, chef, evt) = (a.hommes.len(), a.bannieres.len(), a.tete as Fid, a.chef, a.evt);
+                if m > 2 && n > 2000 || m > 1 && n > 6000 { let e = self.arrive(Evt::new(Genre::Rassemblement).a(l as usize).qui(chef).trone(t).n(n as i32, m as i32).car(evt).car(self.guerres[g as usize].evt).pese(8 + (n as u32 / 400).max(1).ilog2() as i32 * 7)); self.guerres[g as usize].derniere = e; }
+            }
+            k += 1;
+        }
+    }
+
+    /// Où aller ? Une grande armée cherche l'autre, et celui qu'on assiège attend qu'on vienne le délivrer. Sinon l'attaquant va droit au but ; le défenseur attend, et s'il est le plus fort, va prendre la ville de l'autre.
     fn decider(&mut self, a: usize, g: Gid, camp: usize) {
+        let ou = self.armees[a].ou as usize;
+        if let Ordre::Rejoindre(l) = self.armees[a].ordre {
+            if ou == l as usize { self.armees[a].reste = 50; return; }
+            self.armees[a].route = self.chemin(ou, l as usize);
+            if self.armees[a].route.is_empty() { self.armees[a].ordre = Ordre::Attendre; }
+            return;
+        }
         let w = &self.guerres[g];
         let Some(&eux) = w.camps[1 - camp].first() else { return };
-        let cible = match w.but { But::Terre(f) if camp == 0 && self.fiefs[f as Fid].vit() && self.fiefs[f as Fid].tete == eux => self.fiefs[f as Fid].siege, _ => self.fiefs[eux as Fid].siege };
         let nous = self.armees[a].hommes.len() as i64;
+        if let Some((e, l)) = self.proie(a, g, camp, nous) {
+            if l == ou { self.armees[a].reste = 50; return; }
+            let r = self.chemin(ou, l);
+            if !r.is_empty() { let a = &mut self.armees[a]; (a.route, a.reste, a.ordre) = (r, 0, Ordre::Chercher(e)); return; }
+        }
+        let cible = match w.but { But::Terre(f) if camp == 0 && self.fiefs[f as Fid].vit() && self.fiefs[f as Fid].tete == eux => self.fiefs[f as Fid].siege, _ => self.fiefs[eux as Fid].siege };
         let leurs: i64 = self.armees.iter().filter(|b| b.guerre as usize == g && b.camp as usize != camp).map(|b| b.hommes.len() as i64).sum();
         let ose = camp == 0 || nous * 100 > leurs * 125 || leurs == 0;
-        if !ose { return; }
-        let ou = self.armees[a].ou as usize;
+        if !ose { self.armees[a].ordre = Ordre::Attendre; return; }
         // La ville est prise, et l'on attend qu'ils viennent signer.
         if self.armees[a].prises.contains(&cible) { self.armees[a].reste = 60; return; }
         if ou == cible as usize { self.arriver(a, ou); return; }
         self.armees[a].route = self.chemin(ou, cible as usize);
         if self.armees[a].route.is_empty() { self.armees[a].ordre = Ordre::Rentrer; return; }
         (self.armees[a].reste, self.armees[a].ordre) = (0, Ordre::Aller(cible));
+    }
+    /// L'armée d'en face, si elle vaut la peine et si l'on sait où elle est : on voit sa fumée à une semaine de marche, et tout le monde sait quelle ville est assiégée.
+    fn proie(&self, a: usize, g: Gid, camp: usize, nous: i64) -> Option<(Eid, usize)> {
+        if nous < 1200 || self.armees[a].moral < -20 { return None; }
+        let ici = self.lieux[self.armees[a].ou as usize].case as usize;
+        let cran = (caractere(self.armees[a].chef, Trait::Courage) - 50) as i64 / 3;
+        self.armees.iter().filter(|b| b.guerre as usize == g && b.camp as usize != camp && b.ordre != Ordre::Rentrer).filter_map(|b| {
+            let (m, km) = (b.hommes.len() as i64, self.carte.distance(ici, self.lieux[b.ou as usize].case as usize));
+            let assis = b.siege.is_some();
+            let assez = if camp == 0 { 72 } else if assis { 58 } else { 84 } - cran;
+            (m * 100 >= nous * 30 && nous * 100 >= m * assez && km < if assis { 420 } else { 170 }).then_some((km, b.evt, b.ou as usize))
+        }).min().map(|x| (x.1, x.2))
     }
 
     /// On entre dans un village. Rend vrai si l'on s'y arrête.
@@ -676,6 +800,8 @@ impl Terre {
                 // Ils ne veulent pas de cette terre. Ils veulent la suivante.
                 (But::Passage, 0) => { let or = self.fiefs[perd].or * 7 / 10; self.payer(Bourse::Fief(perd as u16), Bourse::Fief(gagne as u16), or); self.fiefs[perd].prestige = -90; if d.pct(58) && !self.branches[perd].is_empty() { self.eclater(perd, e); } }
                 (But::Foi, 0) => self.delivrer(g, gagne, e),
+                (But::Abaisser, 0) => self.couper_en_morceaux(g, perd, grace, e, &mut d),
+                (But::Abaisser, _) => for x in self.guerres[g].camps[0].clone() { let x = x as Fid; if self.fiefs[x].souverain() && self.fiefs[x].gens * 2 < self.fiefs[gagne].gens && d.pct(62) { self.plier(x, gagne, grace, e, &mut d); } },
                 (But::Passage, _) | (But::Gueux, _) => {}
                 (But::Hommage | But::Vengeance, 0) | (But::Hommage, 1) if plie => self.plier(perd, gagne, grace, e, &mut d),
                 (But::Terre(f), 0) if self.fiefs[f as Fid].vit() && self.fiefs[f as Fid].tete as Fid == perd => self.ceder(f as Fid, gagne, grace, e, &mut d),
@@ -687,14 +813,18 @@ impl Terre {
                 }
             }
         }
+        if let (Some(camp), false) = (vainqueur, matches!(but, But::Gueux | But::Foi | But::Passage | But::Abaisser)) { self.payer_les_allies(g, camp, perd, grace_de(self, gagne), e, &mut d); }
         if but == But::Gueux { self.finir_les_gueux(a, b, vainqueur, e); }
         // Les prisonniers de marque rentrent, un peu plus pauvres.
         self.vider_les_prisons(a, b);
-        for (x, y) in [(a, b)] {
+        let camps = self.guerres[g].camps.clone();
+        for x in &camps[0] { for y in &camps[1] {
             let ans = d.entre(5, 16);
-            let t = self.tensions.entry((x.min(y) as u16, x.max(y) as u16)).or_default();
-            (t.charge, t.evt, t.treve) = (durete, e, self.date + ans * 12);
-        }
+            let t = self.tensions.entry((*x.min(y), *x.max(y))).or_default();
+            // Les alliés signent aussi. Eux n'ont presque rien à se reprocher.
+            let charge = if (*x as Fid, *y as Fid) == (a, b) { durete } else { (t.charge / 2 + 14).min(90) };
+            (t.charge, t.evt, t.treve) = (charge, e, self.date + ans * 12);
+        } }
         let _ = debut;
         self.fiefs[a].evt = e; self.fiefs[b].evt = e;
         let (m, n) = (self.fiefs[a].maison, self.fiefs[b].maison);
@@ -722,6 +852,27 @@ impl Terre {
         self.fiefs[f].loyal = 40;
         self.fiefs[f].evt = e;
     }
+    /// On prend chacun sa part de celui qui faisait peur. Ce qui reste ne fait plus peur à personne, et s'en souviendra.
+    fn couper_en_morceaux(&mut self, g: Gid, perd: Fid, grace: i32, e: Eid, d: &mut Des) {
+        let ligue: Vec<Fid> = self.guerres[g].camps[0].iter().map(|&x| x as Fid).filter(|&x| self.fiefs[x].souverain()).collect();
+        for f in self.branches[perd].clone() {
+            let f = f as Fid;
+            if d.pct(16) { continue; }
+            let voisin = ligue.iter().copied().filter(|&x| self.se_touchent(f, x)).max_by_key(|&x| (self.fiefs[x].gens, x));
+            match voisin { Some(x) if d.pct(64) => self.ceder(f, x, grace, e, d), _ => { self.rompre(f); self.fiefs[f].evt = e; } }
+        }
+    }
+    /// Une terre du vaincu, au bord de la sienne : ce qu'on avait promis à celui qui est venu.
+    fn payer_les_allies(&mut self, g: Gid, camp: usize, perd: Fid, grace: i32, e: Eid, d: &mut Des) {
+        for x in self.guerres[g].camps[camp].clone().into_iter().skip(1) {
+            let x = x as Fid;
+            if !self.fiefs[x].souverain() || self.fiefs[perd].tete as Fid == x || !d.pct(52) { continue; }
+            let f = self.branches[perd].iter().map(|&f| f as Fid).filter(|&f| self.se_touchent(f, x)).max_by_key(|&f| (self.fiefs[f].gens, f));
+            if let Some(f) = f { self.ceder(f, x, grace, e, d); self.recompter(x); }
+        }
+    }
+    /// Un village de l'une à côté d'un village de l'autre.
+    fn se_touchent(&self, f: Fid, t: Fid) -> bool { self.fiefs[f].lieux.iter().any(|&l| self.lieux[l as usize].voisins.iter().any(|v| self.tete_de(v.0 as usize) == Some(t))) }
     /// L'ancien maître s'en va, quand il est encore en vie. Un cadet du vainqueur prend sa chaise.
     fn remplacer(&mut self, f: Fid, gagne: Fid, e: Eid) {
         let (la, ici, d) = (self.fiefs[gagne].siege as usize, self.fiefs[f].siege as usize, self.date);
@@ -816,6 +967,9 @@ impl Terre {
     /// La part de ceux qui portent une poudre, sur cent : rien, puis une compagnie sur trente, puis une sur trois.
     fn savoir_du_feu(&self, t: Fid) -> i32 { if !self.sait(self.peuple_de(t), POUDRE) { return 0; } self.savoirs.trouves.get(POUDRE).copied().flatten().map_or(0, |(_, d)| (3 + (self.date - d) / 12 / 5).min(38)) }
 }
+
+/// La pitié de celui qui a gagné.
+fn grace_de(t: &Terre, f: Fid) -> i32 { t.ame_de(f).map_or(50, |x| x.trait_(Trait::Compassion)) }
 
 /// Ceux d'un même lit, ceux d'une même mère : un nombre qu'ils ont en commun, de 0 à 99.
 pub(super) fn famille_de(a: &Ame, sel: u64) -> u64 { super::des::brasser(sel ^ if a.conjoint != 0 { a.id.min(a.conjoint) } else if a.mere != 0 { a.mere } else { a.id } as u64) % 100 }

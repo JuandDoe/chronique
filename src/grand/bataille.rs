@@ -53,10 +53,12 @@ impl Terre {
             if x.camp == y.camp && x.guerre == y.guerre || !self.en_guerre(x.tete as Fid, y.tete as Fid) { continue; }
             let suivant = |r: &super::guerre::Armee| r.route.last().filter(|_| r.reste > 0).map(|r| r.0);
             let meme = x.ou == y.ou;
-            let croise = suivant(x) == Some(y.ou) && (suivant(y) == Some(x.ou) || y.route.is_empty()) || suivant(y) == Some(x.ou) && x.route.is_empty();
-            if meme || croise { paires.push((a, b, meme)); }
+            let croise = suivant(x) == Some(y.ou) && (suivant(y) == Some(x.ou) || y.route.is_empty()) || suivant(y) == Some(x.ou) && x.route.is_empty() || x.avant == y.ou && y.avant == x.ou;
+            // À une vallée l'une de l'autre, chacune sur sa route.
+            let frole = !meme && !croise && x.hommes.len() + y.hommes.len() > 3000 && !x.route.is_empty() && !y.route.is_empty() && x.manquee != y.evt && self.carte.distance(self.lieux[x.ou as usize].case as usize, self.lieux[y.ou as usize].case as usize) < 34;
+            if meme || croise || frole { paires.push((a, b, meme, frole)); }
         } }
-        for (a, b, meme) in paires {
+        for (a, b, meme, frole) in paires {
             if a >= self.armees.len() || b >= self.armees.len() { continue; }
             let (x, y) = (&self.armees[a], &self.armees[b]);
             if x.hommes.len() < 10 || y.hommes.len() < 10 || x.ordre == Ordre::Rentrer || y.ordre == Ordre::Rentrer { continue; }
@@ -64,9 +66,10 @@ impl Terre {
             let (n, m) = (x.hommes.len() as i64, y.hommes.len() as i64);
             // Une grande armée se voit de loin ; et pourtant.
             if !d.pct(if meme { 78 } else { 58 } + ((n + m) / 1500).min(20) as i32) {
-                if n + m > 6000 && !meme && x.route.len() > 1 && y.route.len() > 1 && !self.evts.iter().rev().take(60).any(|e| e.genre == Genre::Croisement && e.trones[0] == x.tete) {
-                    let (l, t, u, e) = (x.ou as usize, x.tete as Fid, y.tete as Fid, x.evt);
-                    self.arrive(Evt::new(Genre::Croisement).a(l).trone(t).trone(u).n(n as i32, m as i32).car(e).pese(26));
+                if frole {
+                    let (l, t, u, e, f) = (x.ou as usize, x.tete as Fid, y.tete as Fid, x.evt, y.evt);
+                    self.arrive(Evt::new(Genre::Croisement).a(l).trone(t).trone(u).n(n as i32, m as i32).car(e).car(f).pese(16 + ((n + m) / 500).max(1).ilog2() as i32 * 5));
+                    (self.armees[a].manquee, self.armees[b].manquee) = (f, e);
                 }
                 continue;
             }
@@ -76,6 +79,8 @@ impl Terre {
             let assis = |ar: &super::guerre::Armee| ar.siege.is_some() || self.fiefs[ar.tete as Fid].siege == ar.ou;
             let (va, vb) = (ca > 62 || assis(x), cb > 62 || assis(y));
             if !va && !vb { continue; }
+            // On a vu leurs feux de l'autre côté de la crête. On change de route.
+            if frole { let (e, f) = (x.evt, y.evt); if va { self.armees[a].ordre = Ordre::Chercher(f); } if vb { self.armees[b].ordre = Ordre::Chercher(e); } (self.armees[a].manquee, self.armees[b].manquee) = (f, e); continue; }
             // Celui qui ne veut pas s'écarte, s'il le peut encore.
             if (!va || !vb) && d.pct(68) { let k = if va { b } else { a }; let t = self.fiefs[self.armees[k].tete as Fid].siege as usize; let ou = self.armees[k].ou as usize; self.armees[k].route = self.chemin(ou, t); self.armees[k].reste = 0; self.armees[k].moral -= 6; if self.armees[k].ou as usize == t { self.livrer(a, b, mois, &mut d); } continue; }
             self.livrer(a, b, mois, &mut d);
@@ -127,7 +132,7 @@ impl Terre {
             let part = (camps[c].tues + camps[c].fuyards + camps[c].noyes) * 100 / camps[c].hommes.max(1);
             for &k in &cotes[c] {
                 let t = self.armees[k].tete as Fid;
-                self.fiefs[t].las = (self.fiefs[t].las + part as i32 * 6 / 10 + 3).min(100);
+                for u in self.armees[k].bannieres.clone() { let las = &mut self.fiefs[u as Fid].las; *las = (*las + part as i32 * 6 / 10 + 3).min(100); }
                 self.armees[k].moral = (self.armees[k].moral + if c == gagne { 12 } else { -34 }).clamp(-60, 40);
                 if c != gagne {
                     if let Some(s) = self.armees[k].siege.take() { self.lieux[s.lieu as usize].siege = false; }

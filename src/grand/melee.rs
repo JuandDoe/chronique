@@ -108,9 +108,15 @@ pub struct Issue {
 }
 impl Issue { pub fn compter(&self, camp: usize, quoi: impl Fn(Sort) -> bool) -> usize { self.sorts[camp].iter().filter(|d| quoi(d.sort)).count() } }
 
-/// Une compagnie, telle qu'on la revoit : où elle est, et qui tient encore debout.
+/// Une compagnie, telle qu'on la revoit : où elle est, qui tient encore debout, et ce qu'elle fait.
 #[derive(Clone, Copy, Debug)]
-pub struct Vue { pub camp: u8, pub x: f32, pub y: f32, pub debout: u16, pub rompue: bool, pub cheval: bool }
+pub struct Vue<'a> { pub camp: u8, pub aile: u8, pub x: f32, pub y: f32, pub debout: &'a [u32], pub cible: Option<usize>, pub rompue: bool, pub cheval: bool, pub attend: bool, pub tire: bool }
+fn regarder(c: &[Compagnie]) -> Vec<Vue<'_>> {
+    c.iter().map(|q| {
+        let loin = c.get(q.cible).map_or(f32::MAX, |t| { let (dx, dy) = (t.x - q.x, t.y - q.y); (dx * dx + dy * dy).sqrt() });
+        Vue { camp: q.camp as u8, aile: q.aile, x: q.x, y: q.y, debout: &q.debout, cible: Some(q.cible).filter(|&k| k < c.len()), rompue: q.rompue, cheval: q.cheval, attend: q.attend, tire: !q.rompue && !q.attend && loin > 20.0 && loin < q.tire }
+    }).collect()
+}
 
 const FILES: usize = 20;
 /// Une demi-minute.
@@ -149,6 +155,7 @@ pub fn mener(osts: [&Ost; 2], champ: &Champ, mut temoin: Option<&mut dyn FnMut(u
         (caractere(h.id, Trait::Guerre) / 2 + if h.sait { 45 } else { 0 } + 25 - (age - 28).abs().min(40) * 2 / 3) as i16
     }).collect());
     let total = [osts[0].hommes.len().max(1), osts[1].hommes.len().max(1)];
+    let chef_rang = [0, 1].map(|k| osts[k].hommes.iter().position(|h| h.id == osts[k].chef));
     let mut chef_ou = [None; 2];
     for (k, q) in c.iter().enumerate() { if q.debout.iter().any(|&h| osts[q.camp].hommes[h as usize].id == osts[q.camp].chef) { chef_ou[q.camp] = Some(k); } }
     let (mut chef_mort, mut bruit, mut choc) = ([false; 2], [false; 2], false);
@@ -156,11 +163,10 @@ pub fn mener(osts: [&Ost; 2], champ: &Champ, mut temoin: Option<&mut dyn FnMut(u
     let mut immobile = [false; 2];
     let mut perdant = None;
     let mut aile_dite = [[false; 4]; 2];
-    let mut vues = vec![];
     let mut pas = 0u32;
     while pas < 900 {
         let minute = (pas / 2) as u16;
-        if let Some(t) = temoin.as_mut() { if pas.is_multiple_of(4) { vues.clear(); vues.extend(c.iter().map(|q| Vue { camp: q.camp as u8, x: q.x, y: q.y, debout: q.debout.len() as u16, rompue: q.rompue, cheval: q.cheval })); t(pas / 2, &vues); } }
+        if let Some(t) = temoin.as_mut() { if pas.is_multiple_of(4) { t(pas / 2, &regarder(&c)); } }
         // Qui vise qui. On ne change pas d'avis à chaque instant.
         if pas % 3 == 0 { viser(&mut c); }
         let mut coups: Vec<(usize, usize, bool)> = vec![];
@@ -202,7 +208,7 @@ pub fn mener(osts: [&Ost; 2], champ: &Champ, mut temoin: Option<&mut dyn FnMut(u
         for camp in 0..2 {
             if chef_mort[camp] { continue; }
             let Some(k) = chef_ou[camp] else { continue };
-            let Some(i) = osts[camp].hommes.iter().position(|h| h.id == osts[camp].chef) else { chef_mort[camp] = true; continue };
+            let Some(i) = chef_rang[camp] else { chef_mort[camp] = true; continue };
             if sorts[camp][i].sort.mort() {
                 chef_mort[camp] = true;
                 forts.push(Fort { quoi: Moment::ChefTue, minute, camp: camp as u8, qui: osts[camp].chef, par: sorts[camp][i].par, n: 0, lieu: 0 });
@@ -265,7 +271,7 @@ pub fn mener(osts: [&Ost; 2], champ: &Champ, mut temoin: Option<&mut dyn FnMut(u
     let perd = perdant.unwrap_or_else(|| { let p = [0, 1].map(|k| sorts[k].iter().filter(|s| s.sort != Sort::Vivant).count() * 1000 / total[k]); (p[1] > p[0]) as usize });
     let minute = (pas / 2) as u16;
     if !nuit { fuir(perd, &mut c, osts, champ, &mut sorts, &mut forts, minute, &mut cle.pour(99)); }
-    if let Some(t) = temoin.as_mut() { vues.clear(); vues.extend(c.iter().map(|q| Vue { camp: q.camp as u8, x: q.x, y: q.y, debout: q.debout.len() as u16, rompue: q.rompue || q.camp == perd, cheval: q.cheval })); t(pas / 2, &vues); }
+    if let Some(t) = temoin.as_mut() { t(pas / 2, &regarder(&c)); }
     Issue { gagnant: 1 - perd, minutes: pas / 2, sorts, forts }
 }
 
@@ -382,13 +388,13 @@ fn tirer(c: &mut [Compagnie], k: usize, t: usize, osts: [&Ost; 2], vaut: &[Vec<i
 
 /// Tiendront-ils ? On regarde ses morts, et ceux d'à côté.
 fn eprouver(c: &mut [Compagnie], osts: [&Ost; 2], champ: &Champ, d: &mut Des) {
-    let ou: Vec<(usize, f32, f32, bool)> = c.iter().map(|q| (q.camp, q.x, q.y, q.rompue)).collect();
+    let ou: Vec<(usize, usize, f32, f32)> = c.iter().enumerate().filter(|(_, q)| q.rompue).map(|(j, q)| (j, q.camp, q.x, q.y)).collect();
     for k in 0..c.len() {
         if c[k].rompue || c[k].debout.is_empty() { continue; }
         let q = &c[k];
         let pertes = (100 - q.debout.len() * 100 / q.depart) as i32;
         let (mut pres, mut chance) = (0, 0);
-        for (j, &(camp, x, y, rompue)) in ou.iter().enumerate() { if j != k && rompue && (x - q.x).abs() < 80.0 && (y - q.y).abs() < 110.0 { if camp == q.camp { pres += 1; } else { chance += 1; } } }
+        for &(j, camp, x, y) in &ou { if j != k && (x - q.x).abs() < 80.0 && (y - q.y).abs() < 110.0 { if camp == q.camp { pres += 1; } else { chance += 1; } } }
         let peur = pertes * 11 / 10 + pres * 5 + q.fatigue / 9 - chance * 4;
         if peur < q.coeur + d.entre(-10, 14) { continue; }
         // Derrière eux, il n'y a rien. Alors ils restent.

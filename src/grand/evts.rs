@@ -65,6 +65,10 @@ genres! {
     Ralliement 16,
     /// Le ban. `n` : les hommes, et les villages.
     Levee 8,
+    /// Toutes les bannières au même endroit. `n` : les hommes, et combien de bannières.
+    Rassemblement 20,
+    /// Il est devenu trop grand, et ceux qui se détestaient s'assoient à la même table. `n` : combien ils sont, et leurs hommes.
+    Ligue 46,
     /// Deux armées qui se sont manquées, et qui vont chacune chez l'autre. `n` : combien, et combien.
     Croisement 26,
     /// Des villages sur le passage. `n` : les morts, et les villages.

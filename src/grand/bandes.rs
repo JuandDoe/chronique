@@ -157,7 +157,7 @@ impl Terre {
             for z in self.souverains().collect::<Vec<_>>() {
                 if z == f || z == x || self.guerres_de(z) > 0 || self.fiefs[z].regence > self.date { continue; }
                 let km = self.carte.distance(self.lieux[self.fiefs[z].siege as usize].case as usize, self.lieux[self.fiefs[x].siege as usize].case as usize);
-                if km < 420 && d.pct(46 - km / 14 - self.haine(self.peuple_de(z) as u16, self.peuple_de(x) as u16) / 4) { self.rejoindre(g, 1, z, e); }
+                if km < 420 && d.pct(46 - km / 14 - self.haine(self.peuple_de(z) as u16, self.peuple_de(x) as u16) / 4) { self.rejoindre(g, 1, z, e, false); }
             }
         }
     }

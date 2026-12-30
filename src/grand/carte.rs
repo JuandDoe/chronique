@@ -8,6 +8,9 @@ use super::eaux::{Eaux, PORTEUR, RUISSEAU};
 use super::relief::Relief;
 use super::{Taille, PAS};
 
+/// Combien de gens on serre sur la même terre. À 2,5, un village tous les six kilomètres, et des armées de quarante mille hommes ; le temps de calcul suit.
+pub const SERRE: f32 = 2.5;
+
 /// Ce que la terre cache.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, PartialOrd, Ord)]
 #[repr(u8)]
@@ -77,7 +80,7 @@ impl Carte {
             let vallee = if fleuve > PORTEUR { 1.7 } else if fleuve > RUISSEAU * 2.0 { 1.3 } else { 1.0 };
             let arrose = if matches!(biome, Biome::Steppe | Biome::Desert) && fleuve > PORTEUR { 90.0 } else { 0.0 };
             let part = terre as f32 / tout as f32 * (1.0 - lac as f32 / tout as f32);
-            let nourrit = (((biome.rend() as f32 * 1.75 * sol.clamp(0.25, 1.5) * doux * vallee) + arrose) * part + if cote { 16.0 } else { 0.0 } + if lac > 0 { 12.0 } else { 0.0 }).clamp(0.0, 420.0);
+            let nourrit = (((biome.rend() as f32 * 1.75 * sol.clamp(0.25, 1.5) * doux * vallee) + arrose) * part + if cote { 16.0 } else { 0.0 } + if lac > 0 { 12.0 } else { 0.0 }).clamp(0.0, 420.0) * SERRE;
             let marche = (biome.marche() as f32 + pente * 1.1).min(900.0);
             Case { z: z as i16, pente: pente as u16, biome, nourrit: nourrit as u16, marche: (marche as u16).max(1), fleuve: fleuve.min(60_000.0) as u16, cote, lac: lac * 2 > tout, chaud: chaud as i8, pluie: pluie as u16, mine: Sous::Rien }
         });

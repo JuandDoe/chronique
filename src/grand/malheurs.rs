@@ -8,7 +8,7 @@ use super::evts::{Eid, Evt, Genre, RIEN};
 use super::fiefs::{Fid, Titre};
 use super::pestes::Epidemie;
 use super::registre::Fin;
-use super::{carte::Sous, Terre, PAS};
+use super::{carte::{Sous, SERRE}, Terre, PAS};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 
@@ -395,7 +395,7 @@ impl Terre {
         }
         let Some(mut i) = bout else { return };
         for &j in &vieux { self.carte.cases[j].fleuve = 6; }
-        while i != amont { if !self.carte.cases[i].mer() { let c = &mut self.carte.cases[i]; c.fleuve = c.fleuve.max(debit); c.nourrit = (c.nourrit + 40).min(420); } i = vus[&i].1; }
+        while i != amont { if !self.carte.cases[i].mer() { let c = &mut self.carte.cases[i]; c.fleuve = c.fleuve.max(debit); c.nourrit = (c.nourrit + (40.0 * SERRE) as u16).min((420.0 * SERRE) as u16); } i = vus[&i].1; }
         let (mut perdu, mut gagne) = (0, 0);
         for k in 0..self.lieux.len() { if !self.lieux[k].vivant() || self.carte.distance(self.lieux[k].case as usize, ici) > 90 { continue; } let port = self.alentour(self.lieux[k].case as usize, 1).any(|i| self.carte.cases[i].cote || self.carte.cases[i].navigable()); if port != self.lieux[k].port { if port { gagne += 1; } else { perdu += 1; } self.lieux[k].port = port; } }
         let e = self.arrive(Evt::new(Genre::Fleuve).a(ville).n(perdu, gagne).pese(34 + (self.lieux[ville].ames.len() as i32 / 900).min(30)));

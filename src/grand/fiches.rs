@@ -102,6 +102,7 @@ impl Loupe {
             But::Gueux => format!("la guerre des fourches {}", court(w.ennemi)),
             But::Foi => format!("la croisade de {}", an(w.debut)),
             But::Passage => format!("la grande horde de {}", an(w.debut)),
+            But::Abaisser => format!("la grande ligue de {}", an(w.debut)),
             But::Vengeance => format!("la vengeance {}", court(a)),
             But::Terre(f) => format!("la guerre {}", court(f)),
             _ => format!("la guerre {} et {}", court(a), court(w.ennemi)),
@@ -214,6 +215,7 @@ impl Loupe {
             Genre::Eclatement => format!("la fin {}", de(&clair(&t.jf_en(x.trones[0], x.date))).replace("de le ", "du ")),
             Genre::ChefTue => format!("la mort {}", de(&s(x.qui[0]))),
             Genre::Croisement => "les deux armées qui se sont manquées".into(),
+            Genre::Ligue => format!("la ligue contre {}", clair(&t.jf_en(x.trones[1], x.date))), Genre::Rassemblement => format!("les feux {}", clair(&t.de_l(x.lieu))),
             Genre::Paix => format!("la paix de {a}"), Genre::GrandHiver => format!("le grand hiver de {a}"), Genre::Secheresse => format!("la sécheresse de {a}"), Genre::CriseOr => "l'or qui ne vaut plus rien".into(),
             Genre::Eclipse => format!("l'éclipse de {a}"), Genre::Boeufs => "les bœufs".into(), Genre::Sauterelles => "les sauterelles".into(), Genre::Danse => "la danse".into(), Genre::Ile => "l'île".into(), Genre::IleCoule => "l'île repart".into(),
             Genre::RoiDesGueux => "le roi des gueux".into(), Genre::Gueux => "les fourches".into(), Genre::Schisme => "le mot".into(), Genre::FinAnnoncee => "la fin du monde, pour mars".into(), Genre::Avril => "avril".into(),
@@ -259,7 +261,7 @@ impl Loupe {
         self.causes_et_suites(&mut f, e);
         f
     }
-    fn dire_le_moment(&self, b: &super::bataille::Bataille, m: &super::melee::Fort) -> String {
+    pub fn dire_le_moment(&self, b: &super::bataille::Bataille, m: &super::melee::Fort) -> String {
         use super::melee::Moment as M;
         let t = &self.t;
         let d = t.evts[b.evt as usize].date;
@@ -271,7 +273,7 @@ impl Loupe {
             M::FauxBruit => format!("on crie que {} est mort. Il se relève, et personne ne le voit.", t.jp(m.qui)),
             M::MessagerTue => format!("un messager tombe. {n} hommes, derrière, attendent un ordre qui ne viendra pas."),
             M::Reserve => format!("{n} hommes de réserve avancent."),
-            M::AileImmobile => format!("une aile {} ne bouge pas : {n} hommes regardent mourir les autres.", de(&camp(m.camp)).replace("de ⟦", "de ⟦")),
+            M::AileImmobile => format!("une aile {} ne bouge pas : {n} hommes regardent mourir les autres.", de(&camp(m.camp))),
             M::AileRompue => format!("une aile lâche, {n} hommes avec elle."),
             M::ParDerriere => format!("{n} hommes arrivent par derrière."),
             M::Sort => format!("{} lève la main. {n} hommes disparaissent.", t.jp(m.qui)),
@@ -292,7 +294,7 @@ impl Loupe {
         f.fort(t.dire(w.evt));
         // Ceux qui en sont, retrouvés dans ce qui s'est passé : les camps se vident à la paix.
         let mut camps: [Vec<u16>; 2] = w.camps.clone();
-        for e in t.evts.iter().skip(w.evt as usize).take_while(|e| e.date <= w.fin.unwrap_or(t.date)).filter(|e| e.genre == Genre::Ralliement && e.causes.contains(&w.evt)) { let (a, b) = (e.trones[0], e.trones[1]); for c in &mut camps { if c.contains(&b) && !c.contains(&a) && a != PERSONNE { c.push(a); } } }
+        for e in t.evts.iter().skip(w.evt as usize).take_while(|e| e.date <= w.fin.unwrap_or(t.date)).filter(|e| e.genre == Genre::Ralliement && e.n[0] == g as i32) { let (a, b) = (e.trones[0], e.trones[1]); for c in &mut camps { if c.contains(&b) && !c.contains(&a) && a != PERSONNE { c.push(a); } } }
         for (k, c) in camps.iter().enumerate() { f.faits(vec![(if k == 0 { "D'un côté" } else { "De l'autre" }, c.iter().take(9).map(|&p| t.jf_en(p, w.debut)).collect::<Vec<_>>().join(", ")), ("Soldats morts", milliers(w.morts[k] as i64))]); }
         f.faits(vec![("Autres morts", milliers(w.civils as i64)), ("Batailles", if w.batailles > 0 { w.batailles.to_string() } else { "aucune : des murs, des granges et des routes".into() })]);
         let b: Vec<Eid> = t.batailles_de(g).map(|b| b.evt).collect();

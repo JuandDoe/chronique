@@ -69,6 +69,8 @@ impl Explorateur {
             "plan" => { let l = n(0)? as usize; self.w.lieux.get(l)?; donnees(&serrer(&self.w.plan_en_colonnes(self.traces(), l))) }
             "foyers" => { let l = n(0)? as usize; self.w.lieux.get(l)?; json(self.w.foyers_en_json(l, n(1)? as Date)) }
             "nouvelle" => json(self.nouvelle(n(0)?)?),
+            "journee" => donnees(&serrer(&self.w.journee(self.traces(), n(0)?)?)),
+            "rangs" => fiche(self.w.rangs(n(0)?)),
             _ => None,
         }
     }
