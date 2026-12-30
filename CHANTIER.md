@@ -33,7 +33,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] le film : mille ans en quinze minutes, vus par une seule famille, de mère en fils (`film.rs`, `montage.rs`, `web/film.js`)
   - [x] le malheur vu dans la rue : le feu qui gagne, l'eau qui monte, la terre qui tremble (`web/malheur.js`)
   - [x] la ville assiégée : le tour de palissade, les tentes, les trébuchets qui tirent, la sape (`web/armees.js`)
-  - [ ] le feuilleton, la création comme spectacle, la ligne de commande et les tailles
+  - [x] la création comme spectacle, la ligne de commande et les tailles (`creer.rs`, `naissance.rs`, `web/naissance.js`)
+  - [ ] le feuilleton
   - [ ] l'affiche, le dossier Obsidian, le concours, les mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -61,7 +62,7 @@ Le grand monde vit dans `src/grand/`, à côté du petit (`src/sim/`), qui reste
 
 Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essayé, visible.
 
-**Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes · [ ] 6 le monde d'avant · [ ] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [ ] 10 quatre tailles · [ ] 11 la création comme spectacle
+**Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes · [ ] 6 le monde d'avant · [ ] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [x] 10 quatre tailles · [x] 11 la création comme spectacle
 
 **La guerre** : [x] 12 levées village par village · [x] 13 bataille homme par homme · [x] 14 gens connus dans les rangs · [x] 15 l'ordre qui n'arrive pas · [x] 16 armées qui se ratent · [x] 17 campagnes · [x] 18 sièges de deux ans · [x] 19 guerre générale · [x] 20 guerre civile · [x] 21 la horde · [x] 22 trois cents voiles · [x] 23 croisade · [x] 24 soldats sans solde · [x] 25 roi des gueux · [x] 26 les armes changent · [x] 27 le génie du siècle
 
@@ -254,6 +255,12 @@ Soixante images par seconde, même à quatre fois la vitesse.
 **Les sièges.** `Terre::sieges()` dit de quel mois à quel mois chaque ville a été fermée (2 535 fois sur le royaume 1), et l'armée se note dès qu'elle s'installe, même à trente. `cerner()` suit la forme de la ville (`Villes.tour()`) : fossé, palissade, tentes en rangs, chevaux à la corde, compagnies face au mur, machines derrière leurs abris, et une sape en zigzag qui avance chaque mois. Les pierres volent pour de vrai (`Machines`), et les habitants ne vont plus aux champs. À voir : 78 000 hommes devant Montfaucon, `#d=838.7&x=253.4&y=126.2&e=1300`.
 
 Soixante images par seconde pendant un sac.
+
+## La naissance
+
+`cargo run --release -- creer --graine 1 --taille royaume` donne tout de suite une adresse. Les 61 ébauches viennent des tours d'érosion. Le terminal et le navigateur regardent les mêmes années, chacun à son rythme. Une fois la terre faite, la même adresse ouvre la carte, et `explorer monde-1-royaume` la rouvre plus tard.
+
+`--annees` fixe la dernière année. On peut continuer ce qui a été gardé dans le même dossier. Le verrou du carnet se libère même quand on tue le programme. L'essai `regarder_et_reprendre_ne_changent_rien` compare l'état et le registre octet par octet. Le nombre de règnes par prénom se déduit des figures à la réouverture et se vérifie dans les lois.
 
 ## Pièges rencontrés
 

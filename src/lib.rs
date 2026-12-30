@@ -21,6 +21,8 @@ pub mod wiki {
     pub mod jouer {}
     #[doc = include_str!("wiki/regarder.md")]
     pub mod regarder {}
+    #[doc = include_str!("wiki/grand.md")]
+    pub mod grand {}
     #[doc = include_str!("wiki/histoires.md")]
     pub mod histoires {}
     #[doc = include_str!("wiki/causes.md")]

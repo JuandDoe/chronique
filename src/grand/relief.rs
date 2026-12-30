@@ -124,7 +124,7 @@ fn beaute(g: u64, t: Taille) -> (f32, f32) {
 }
 
 /// L'usure : ce qui monte est rongé par l'eau qui passe, d'autant plus qu'il en passe beaucoup. `pas` est la taille d'une case, en kilomètres.
-fn user(l: usize, h: usize, pas: f32, z: &mut [f32], terre: &[bool], monte: &[f32], tours: usize) {
+fn user(l: usize, h: usize, pas: f32, z: &mut [f32], terre: &[bool], monte: &[f32], tours: usize, mut pendant: impl FnMut(usize, &[f32])) {
     const USURE: f32 = 0.14;
     let mut aire = vec![1f32; l * h];
     for tour in 0..tours {
@@ -146,11 +146,21 @@ fn user(l: usize, h: usize, pas: f32, z: &mut [f32], terre: &[bool], monte: &[f3
         }
         // Les versants s'arrondissent un peu.
         if tour % 4 == 3 { let v = z.to_vec(); for i in 0..l * h { if terre[i] { let (mut s, mut q) = (0.0, 0.0); for (j, _) in autour(l, h, i) { s += v[j].max(0.0); q += 1.0; } z[i] = v[i] * 0.9 + s / q * 0.1; } } }
+        pendant(tour, z);
     }
 }
 
+/// La terre telle qu'elle est en chemin, remise droite : de quoi la montrer pendant qu'elle se fait. `part` : où l'on en est, de 0 à 1. La mer est sous zéro.
+pub struct Ebauche { pub part: f32, pub l: usize, pub h: usize, pub z: Vec<f32> }
+/// La finesse de chaque étape, en kilomètres, et combien de fois l'eau y passe.
+const ETAPES: [(usize, usize); 5] = [(16, 110), (8, 70), (4, 34), (2, 14), (1, 5)];
+/// Tous les combien de tours on se montre.
+const MONTRER: usize = 4;
+
 impl Relief {
-    pub fn sculpter(graine: u64, t: Taille) -> Relief {
+    pub fn sculpter(graine: u64, t: Taille) -> Relief { Relief::sculpter_devant(graine, t, None) }
+    /// La même terre, sous les yeux de quelqu'un : `voir` en reçoit une ébauche tous les quelques tours.
+    pub fn sculpter_devant(graine: u64, t: Taille, mut voir: Option<&mut dyn FnMut(Ebauche)>) -> Relief {
         let (l, h) = t.points();
         let cle = Cle::new(graine, "terre", 0);
         let mut essais: Vec<u64> = (0..24u64).map(|k| cle.pour(k).brut()).collect();
@@ -174,7 +184,9 @@ impl Relief {
         };
         let mut z: Vec<f32> = vec![];
         let (mut pl, mut ph) = (0, 0);
-        for (pas, tours) in [(16usize, 110usize), (8, 70), (4, 34), (2, 14), (1, 5)] {
+        let (vl, vh) = (l.min(if t == Taille::Royaume { 384 } else { 512 }), h * l.min(if t == Taille::Royaume { 384 } else { 512 }) / l);
+        let mut faits = 0;
+        for (pas, tours) in ETAPES {
             let (a, b) = (l / pas, h / pas);
             // L'eau suit la grille, et cela se voit. On use donc une grille tordue, et l'on ne la redresse qu'au dernier tour.
             let ou = |x: usize, y: usize| { let (x, y) = ((x * pas) as f32, (y * pas) as f32); if pas == 1 { (x, y) } else { let (u, v) = tordre(g, x, y); (x + u, y + v) } };
@@ -190,7 +202,18 @@ impl Relief {
                 })
             };
             for i in 0..a * b { if !terre[i] { n[i] = 0.0; } }
-            user(a, b, pas as f32, &mut n, &terre, &monte, tours);
+            // La grille est tordue : pour la montrer, on cherche où tombe chaque point de l'image.
+            let mire: Vec<(f32, f32)> = if voir.is_none() { vec![] } else { grille(vl, vh, |x, y| {
+                let (mut u, mut w) = (((x * l) as f32 + 0.5) / vl as f32, ((y * h) as f32 + 0.5) / vh as f32);
+                if pas > 1 { let (p, q) = tordre(g, u, w); let (p, q) = tordre(g, u - p, w - q); u -= p; w -= q; }
+                (u / pas as f32, w / pas as f32)
+            }) };
+            let dessus: Vec<f32> = if voir.is_none() { vec![] } else { terre.iter().map(|&t| t as u8 as f32).collect() };
+            user(a, b, pas as f32, &mut n, &terre, &monte, tours, |tour, z| if let Some(voir) = voir.as_mut().filter(|_| tour % MONTRER == 0) {
+                let z = grille(vl, vh, |x, y| { let (u, w) = mire[y * vl + x]; let k = entre(a, b, &dessus, u, w); if k > 0.5 { entre(a, b, z, u, w).max(1.0) } else { (k - 0.5) * 240.0 } });
+                voir(Ebauche { part: (faits + tour) as f32 / ETAPES.iter().map(|e| e.1).sum::<usize>() as f32, l: vl, h: vh, z });
+            });
+            faits += tours;
             for i in 0..a * b { if !terre[i] { n[i] = 0.0; } }
             (z, pl, ph) = (n, a, b);
         }

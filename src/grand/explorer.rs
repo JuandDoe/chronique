@@ -11,6 +11,7 @@ use super::evts::Eid;
 use super::fiches::Fiche;
 use super::image::serrer;
 use super::loupe::Loupe;
+use super::naissance::Naissance;
 use super::traces::Traces;
 use super::vue::{js, liste};
 use crate::serveur::{montrer, Adresse, Envoi};
@@ -43,12 +44,20 @@ pub struct Explorateur {
 }
 
 /// Ouvre un port sur cette machine et rend son numéro.
-pub fn ouvrir(w: Loupe) -> Option<u16> {
-    let x = Arc::new(Explorateur::new(w));
+pub fn ouvrir(w: Loupe) -> Option<u16> { servir(Arc::new(Explorateur::new(w))) }
+pub fn servir(x: Arc<Explorateur>) -> Option<u16> {
     let y = x.clone();
     // Le plus long se prépare pendant qu'on regarde la carte arriver.
     std::thread::spawn(move || { y.preparer(); y.film(); });
     montrer(move |a| x.repondre(a))
+}
+
+/// Ouvre la page avant que le monde existe : on le regarde naître, et la même adresse montre ensuite sa carte.
+pub fn naitre(n: Arc<Naissance>) -> Option<u16> {
+    montrer(move |a| match (n.fini.get(), a.chemin.trim_matches('/').split('/').next()) {
+        (_, Some("naissance")) | (None, _) => n.repondre(a),
+        (Some(x), _) => x.repondre(a),
+    })
 }
 
 fn donnees(v: &[u8]) -> Option<Envoi> { Some(("application/octet-stream", v.to_vec())) }
@@ -62,7 +71,7 @@ impl Explorateur {
     fn fond(&self) -> &[u8] { self.fond.get_or_init(|| serrer(&self.w.fond(self.traces()))) }
     fn traces(&self) -> &Traces { self.traces.get_or_init(|| Traces::faire(&self.w)) }
     fn index(&self) -> &Index { self.index.get_or_init(|| Index::faire(&self.w)) }
-    fn film(&self) -> &str { self.film.get_or_init(|| self.w.film().json(&self.w)) }
+    pub fn film(&self) -> &str { self.film.get_or_init(|| self.w.film().json(&self.w)) }
 
     /// La page entière, d'un seul morceau.
     fn page(&self) -> String { PAGE.replace("/*STYLE*/", STYLE).replace("/*SCRIPT*/", &SCRIPTS.join("\n")) }

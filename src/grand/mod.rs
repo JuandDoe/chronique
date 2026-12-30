@@ -39,6 +39,7 @@ pub mod malheurs;
 pub mod memoire;
 pub mod melee;
 pub mod montage;
+pub mod naissance;
 pub mod noms;
 pub mod nouvelle;
 pub mod pestes;
@@ -123,6 +124,8 @@ pub struct Terre {
     pub maisons: Vec<Maison>,
     /// Ceux dont on se souvient.
     pub figures: BTreeMap<Aid, Figure>,
+    /// Combien ont régné sur une terre sous un même prénom, pour dire « Raoul III ». Se recompte des figures (`compter_les_regnes()`).
+    regnes: BTreeMap<(u16, u16), u32>,
     /// Les terres dont le maître vient de mourir.
     pub vacances: Vec<(usize, Ame, Eid)>,
     /// Les maisons unies par un mariage, et jusqu'à quand cela compte.
@@ -178,10 +181,12 @@ pub struct Interdit { pub genre: Genre, pub date: Date, pub lieu: u16, pub qui: 
 
 impl Terre {
     /// Une terre vide, et quelques centaines de gens qui débarquent. `registre` : où écrire les vies finies.
-    pub fn creer(graine: u64, taille: Taille, registre: Option<&Path>) -> std::io::Result<Terre> {
-        let carte = Carte::dresser(graine, taille);
+    pub fn creer(graine: u64, taille: Taille, registre: Option<&Path>) -> std::io::Result<Terre> { Terre::sur(Carte::dresser(graine, taille), graine, registre) }
+    /// Sur une carte déjà faite, le premier jour : des bateaux arrivent.
+    pub fn sur(carte: Carte, graine: u64, registre: Option<&Path>) -> std::io::Result<Terre> {
+        let taille = carte.taille;
         let tenu = vec![0; carte.cases.len()];
-        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(), savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], memoire: memoire::Memoire::default(), folie: folie::Folie::default(), annees: vec![], interdits: vec![], annales: annales::Annales::default() };
+        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), regnes: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(), savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], memoire: memoire::Memoire::default(), folie: folie::Folie::default(), annees: vec![], interdits: vec![], annales: annales::Annales::default() };
         t.debarquer();
         Ok(t)
     }

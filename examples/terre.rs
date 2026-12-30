@@ -73,7 +73,7 @@ fn main() {
     eprintln!("registre : {} vies, {} Mo, {:.1} octets par vie ; {} fondations", nes, o / 1_000_000, o as f64 / nes as f64, w.evts.iter().filter(|e| e.genre == Genre::Fondation).count());
     // La carte des gens.
     let (l, h) = (w.carte.relief.l, w.carte.relief.h);
-    let mut p = w.carte.peindre();
+    let mut p = w.carte.peindre(true);
     const C: [[u8; 3]; 12] = [[214, 74, 58], [66, 112, 200], [236, 184, 58], [112, 60, 150], [40, 150, 120], [230, 120, 40], [200, 90, 150], [90, 90, 90], [150, 200, 70], [120, 70, 40], [70, 180, 220], [240, 220, 200]];
     for x in w.lieux.iter().filter(|x| x.vivant()) {
         let c = C[x.peuple as usize % 12];

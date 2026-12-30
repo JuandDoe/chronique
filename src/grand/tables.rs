@@ -32,8 +32,8 @@ impl Loupe {
         let nes = t.registre.suivant() as i64 - 1;
         let mut f = Fiche::new(match t.taille { super::Taille::Royaume => "Un royaume", super::Taille::Continent => "Un continent", super::Taille::Monde => "Un monde" }, format!("graine {}, {}", t.graine, ans(t.an() - 1)));
         f.fort(t.dire(0));
-        f.dire(format!("{} ans plus tard, {} personnes sont nées. {}", milliers(t.an() as i64 - 1), milliers(nes), if gens == 0 { "Il ne reste personne.".into() } else { format!("{} vivent encore, dans {} lieux, sous {} maîtres.", milliers(gens as i64), milliers(t.lieux.iter().filter(|l| l.vivant()).count() as i64), milliers(t.souverains().count() as i64)) }));
-        f.blocs.push(Bloc::Geste("film", 0, "Regarder les mille ans".into()));
+        f.dire(format!("{} plus tard, {} personnes ont vécu ici. {}", ans(t.an() - 1), milliers(nes), if gens == 0 { "Il ne reste personne.".into() } else { format!("{} vivent encore, dans {} lieux, sous {} maîtres.", milliers(gens as i64), milliers(t.lieux.iter().filter(|l| l.vivant()).count() as i64), milliers(t.souverains().count() as i64)) }));
+        f.blocs.push(Bloc::Geste("film", 0, if t.an() == 1001 { "Regarder les mille ans" } else { "Regarder le film" }.into()));
         let pop: Vec<(Date, i64)> = t.annales.cliches.iter().map(|c| (c.date, c.gens.iter().map(|&x| x as i64).sum())).collect();
         f.blocs.push(Bloc::Courbe("Ceux qui vivaient".into(), pop));
         // Le pire, et sa plus petite cause.

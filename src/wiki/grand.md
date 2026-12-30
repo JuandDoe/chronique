@@ -1,0 +1,38 @@
+# Les grands mondes
+
+Dans un royaume de mille personnes, on suit chacun. Ici, on en suit des millions. Personne n'est une moyenne : chaque mort d'une bataille avait un nom, un métier, une mère, et tous descendent des quelques centaines de gens qui ont débarqué un matin.
+
+```sh
+cargo run --release -- creer --graine 1
+```
+
+Le terminal donne une adresse. En l'ouvrant tout de suite, on voit le monde naître : la terre sort de l'eau, l'eau la creuse, l'herbe pousse, puis la nuit tombe et chaque ville est une lumière. Rien n'est joué d'avance, la page montre ce que la machine vient de calculer.
+
+| `--taille` | Étendue | Au bout de mille ans | Temps | Mémoire | Disque |
+|---|---|---|---|---|---|
+| `royaume` (par défaut) | 768 km sur 512 | 1,1 million de vivants, 16 millions de vies | 50 s | 1,2 Go | 0,3 Go |
+| `continent` | 2 048 km sur 1 280 | 4,6 millions de vivants, 40 millions de vies | 2 min 15 | 3 Go | 0,8 Go |
+| `monde` | 4 096 km sur 2 304 | selon la graine | | | |
+| `village` | | l'autre moteur : mille personnes, dans une page à garder | 10 s | | |
+
+Mesuré sur 24 cœurs. Avec moins, c'est plus long, mais c'est le même monde.
+
+- **Arrêter et reprendre** : le monde se garde en chemin, dans `monde-1-royaume`. La même commande reprend où il en était, et `--annees 2000` prolonge un monde déjà fini.
+- **Revenir plus tard** : `cargo run --release -- explorer monde-1-royaume`.
+
+# Regarder
+
+La carte va du continent jusqu'à la rue : molette pour s'approcher, glisser pour bouger. Dans une ville, chaque maison abrite une vraie famille de l'année affichée ; on clique sur une porte, ou sur quelqu'un qui passe.
+
+- **Le film** : « Regarder les mille ans », sur la page d'accueil. Quinze minutes, vues par une seule famille, de mère en fils, depuis le bateau. Prendre la carte en main l'arrête.
+- **La frise**, en bas : les vivants au fil du temps, et les malheurs. Espace lit et met en pause, `+` et `-` changent la vitesse, les flèches avancent d'un an (de dix avec Maj), `/` cherche un nom, `0` montre tout.
+- **La page de n'importe qui** : ses parents, ses enfants, ce qui lui est arrivé, de quoi on est mort. La recherche lit le registre entier.
+- **Rejouer une bataille** : dans le vrai pré, homme par homme. On peut en suivre un.
+- **La nouvelle qui court** : après une bataille, qui le sait déjà, et qui met encore une assiette de trop.
+- **Effacer un jour** : « Et si ce n'était pas arrivé ? » Le monde entier se refait sans lui, et se pose à côté du premier.
+- **Ce qu'on en croit** : la carte telle qu'on se la raconte dans un village, sur un parchemin posé sur la vraie.
+- **Ce qui couve** : les frontières où l'on s'en veut, bien avant que cela brûle.
+
+# Ce qui n'est pas là
+
+On ne joue pas dans un grand monde : pour cela, il y a [le jeu](crate::wiki::jouer). Et la page ne vit que tant que le programme tourne : rien ne quitte ta machine.

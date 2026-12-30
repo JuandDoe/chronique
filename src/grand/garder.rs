@@ -9,7 +9,7 @@ use super::carte::{Carte, Case, Sous};
 use super::climat::Biome;
 use super::etincelles::Tension;
 use super::evts::{Evt, Genre};
-use super::fiefs::{Coutume, Fief, Figure, Maison, Surnom, Titre};
+use super::fiefs::{compter_les_regnes, Coutume, Fief, Figure, Maison, Surnom, Titre};
 use super::foi::{Croyances, Culte, Legende};
 use super::folie::{Creux, Dragon, Folie, Hantise, Immortel, Masque};
 use super::guerre::{Armee, But, Captif, Guerre, Homme, Ordre};
@@ -273,6 +273,30 @@ impl Carnet {
     pub fn etat(&self) -> PathBuf { self.cache().join("etat.chr") }
     pub fn vies(&self) -> PathBuf { self.cache().join("vies.chr") }
     pub fn est_un_monde(&self) -> bool { self.etat().is_file() }
+    /// Rien d'autre ici que, peut-être, le début d'un monde coupé avant d'avoir été gardé : on peut recommencer dedans.
+    pub fn est_libre(&self) -> bool {
+        let vide = |d: &Path, permis: fn(std::fs::DirEntry) -> bool| {
+            std::fs::read_dir(d).map_or_else(|e| e.kind() == ErrorKind::NotFound, |mut v| v.all(|x| x.is_ok_and(permis)))
+        };
+        vide(&self.0, |x| x.file_name() == ".monde" && x.file_type().is_ok_and(|t| t.is_dir()))
+            && vide(&self.cache(), |x| x.file_type().is_ok_and(|t| t.is_file()) && match x.file_name().to_str() {
+                Some("vies.chr" | "verrou") => x.metadata().is_ok_and(|m| m.len() == 0),
+                Some("etat.neuf") => true,
+                _ => false,
+            })
+    }
+
+    /// Une seule création à la fois dans un dossier. Le système rend le verrou même après une coupure.
+    pub(super) fn reserver(&self) -> Result<std::fs::File> {
+        if !self.est_un_monde() && !self.est_libre() { return Err(Error::new(ErrorKind::AlreadyExists, "le dossier n'est pas vide")); }
+        std::fs::create_dir_all(self.cache())?;
+        let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(self.cache().join("verrou"))?;
+        f.try_lock().map_err(|e| match e {
+            std::fs::TryLockError::WouldBlock => Error::other("ce monde est déjà en cours de création"),
+            std::fs::TryLockError::Error(e) => e,
+        })?;
+        Ok(f)
+    }
 }
 
 fn mal(m: &str) -> Error { Error::new(ErrorKind::InvalidData, m.to_string()) }
@@ -301,7 +325,7 @@ impl Terre {
         carte.cases = Garde::lire(r)?;
         let evts = Colonnes::lire(r)?.0;
         let registre = Registre::lire(r, vies)?;
-        Some(Terre { graine, taille, carte, date, lieux, gens, tenu, registre, peuples, outils, evts, noms_pris, cendres, fiefs, branches, maisons, figures, vacances, alliances, voies, cours, or_frappe, or_perdu, or_du_dragon, troupes, hordes, derniere_horde, tensions, haines, griefs, bords, affaires, guerres, actives, hostiles, armees, batailles, prison, attentes, malheurs, foi, savoirs, chantiers, banques, memoire, folie, annees, interdits, annales })
+        Some(Terre { graine, taille, carte, date, lieux, gens, tenu, registre, peuples, outils, evts, noms_pris, cendres, fiefs, branches, maisons, regnes: compter_les_regnes(&figures), figures, vacances, alliances, voies, cours, or_frappe, or_perdu, or_du_dragon, troupes, hordes, derniere_horde, tensions, haines, griefs, bords, affaires, guerres, actives, hostiles, armees, batailles, prison, attentes, malheurs, foi, savoirs, chantiers, banques, memoire, folie, annees, interdits, annales })
     }
 
     /// Écrit le monde tel qu'il est. On peut le faire en chemin : si tout s'arrête, on repart de là.

@@ -66,7 +66,7 @@ article ul { list-style: none; margin: 0 0 14px; padding: 0; } article ul li { p
 footer { position: fixed; left: 0; right: 0; bottom: 0; height: var(--frise); padding: 0 14px 6px; background: linear-gradient(to top, rgba(12, 18, 26, .94) 62%, rgba(12, 18, 26, 0)); display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
 footer > * { pointer-events: auto; }
 #frise { width: 100%; height: 62px; cursor: ew-resize; touch-action: none; }
-#commandes { display: flex; align-items: center; gap: 6px 16px; padding: 0 12px 5px; font-size: 13px; pointer-events: none; } #commandes > * { pointer-events: auto; }
+#commandes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 0 12px 5px; font-size: 13px; pointer-events: none; } #commandes > * { pointer-events: auto; white-space: nowrap; }
 #commandes button { color: var(--sourd); padding: 3px 0; } #commandes button:hover { color: var(--encre); }
 #commandes #jouer { background: var(--encre); color: var(--mer); font-weight: 600; border-radius: 4px; padding: 4px 16px; min-width: 84px; } #commandes #jouer:hover { background: #fff; color: var(--mer); }
 #vitesse { min-width: 138px; text-align: center; font-variant-numeric: tabular-nums; }

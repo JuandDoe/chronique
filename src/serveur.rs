@@ -48,7 +48,7 @@ pub struct Adresse { pub chemin: String, options: Vec<(String, String)> }
 impl Adresse {
     pub fn option(&self, cle: &str) -> Option<&str> { self.options.iter().find(|o| o.0 == cle).map(|o| o.1.as_str()) }
     pub fn nombre<N: std::str::FromStr>(&self, cle: &str) -> Option<N> { self.option(cle)?.parse().ok() }
-    fn lire(a: &str) -> Adresse {
+    pub fn lire(a: &str) -> Adresse {
         let (chemin, options) = a.split_once('?').unwrap_or((a, ""));
         Adresse { chemin: chemin.into(), options: options.split('&').filter_map(|o| o.split_once('=')).map(|(k, v)| (k.into(), dechiffrer(v))).collect() }
     }

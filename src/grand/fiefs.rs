@@ -8,6 +8,7 @@ use super::bourses::Bourse;
 use super::evts::{Eid, Evt, Genre, NULLE_PART};
 use super::registre::Fin;
 use super::{noms, Terre};
+use std::collections::BTreeMap;
 
 pub type Fid = usize;
 pub const PERSONNE: u16 = u16::MAX;
@@ -117,6 +118,13 @@ impl Surnom {
     }
 }
 
+/// Combien de fois chaque prénom a tenu chaque terre.
+pub(super) fn compter_les_regnes(f: &BTreeMap<Aid, Figure>) -> BTreeMap<(u16, u16), u32> {
+    let mut n = BTreeMap::new();
+    for x in f.values() { if x.fief != PERSONNE { *n.entry((x.fief, x.prenom)).or_default() += 1; } }
+    n
+}
+
 impl Fief {
     pub fn vit(&self) -> bool { self.mort.is_none() }
     pub fn souverain(&self) -> bool { self.vit() && self.suzerain == PERSONNE }
@@ -168,7 +176,16 @@ impl Terre {
         if a.conjoint != 0 { self.marquer(siege, a.conjoint, 0, 3); }
         for k in 0..self.lieux[siege].ames.len() { let q = &mut self.lieux[siege].ames[k]; if q.pere == a.id || q.mere == a.id { q.rang = q.rang.max(2); } }
         let (maison, titre) = (self.fiefs[f].maison, self.titre(f));
-        let rang = 1 + self.figures.values().filter(|x| x.fief as Fid == f && x.prenom == a.prenom && x.id != a.id).count().min(250) as u8;
+        // Une figure ne compte que pour sa dernière terre. On ne se compte jamais soi-même.
+        if let Some(x) = self.figures.get(&a.id).filter(|x| x.fief != PERSONNE) {
+            let cle = (x.fief, x.prenom);
+            let n = self.regnes.get_mut(&cle).expect("un règne compté");
+            *n -= 1;
+            if *n == 0 { self.regnes.remove(&cle); }
+        }
+        let n = self.regnes.entry((f as u16, a.prenom)).or_default();
+        let rang = 1 + (*n).min(250) as u8;
+        *n += 1;
         let x = self.retenir(&a, evt);
         (x.maison, x.fief, x.rang, x.titre) = (maison, f as u16, rang, titre.max(x.titre));
     }
@@ -702,6 +719,7 @@ impl Terre {
     pub fn allies(&self, f: Fid, g: Fid) -> bool { let (m, n) = (self.fiefs[f].maison, self.fiefs[g].maison); m == n || self.alliances.contains_key(&(m.min(n), m.max(n))) }
 
     pub(super) fn lois_des_fiefs(&self, f: &mut Vec<String>) {
+        if self.regnes != compter_les_regnes(&self.figures) { f.push("le compte des règnes ne correspond plus aux figures".into()); }
         for (k, x) in self.fiefs.iter().enumerate() {
             if f.len() > 12 { return; }
             if !x.vit() { if !x.lieux.is_empty() || !self.branches[k].is_empty() || x.or != 0 { f.push(format!("le fief {k} n'existe plus, et tient encore quelque chose")); } continue; }

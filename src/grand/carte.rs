@@ -5,7 +5,7 @@
 use super::climat::{Biome, Ciel};
 use super::des::{brasser, bruit, grille, Cle};
 use super::eaux::{Eaux, PORTEUR, RUISSEAU};
-use super::relief::Relief;
+use super::relief::{Ebauche, Relief};
 use super::{Taille, PAS};
 
 /// Combien de gens on serre sur la même terre. À 2,5, un village tous les six kilomètres, et des armées de quarante mille hommes ; le temps de calcul suit.
@@ -55,8 +55,10 @@ pub struct Carte {
 }
 
 impl Carte {
-    pub fn dresser(graine: u64, taille: Taille) -> Carte {
-        let mut relief = Relief::sculpter(graine, taille);
+    pub fn dresser(graine: u64, taille: Taille) -> Carte { Carte::dresser_devant(graine, taille, None) }
+    /// La même carte, sous les yeux de quelqu'un (`naissance.rs`).
+    pub fn dresser_devant(graine: u64, taille: Taille, voir: Option<&mut dyn FnMut(Ebauche)>) -> Carte {
+        let mut relief = Relief::sculpter_devant(graine, taille, voir);
         let ciel = Ciel::lever(graine, taille, &relief);
         let eaux = Eaux::couler(graine, taille, &mut relief, &ciel);
         let (l, h) = (ciel.l, ciel.h);
@@ -114,8 +116,8 @@ impl Carte {
     /// Combien de gens toute cette terre nourrirait, avec les outils des premiers temps.
     pub fn nourrit(&self) -> u64 { self.cases.iter().map(|c| c.nourrit as u64).sum() }
 
-    /// L'image du monde, au kilomètre près, comme avant les hommes.
-    pub fn peindre(&self) -> Vec<u8> {
+    /// L'image du monde, au kilomètre près, comme avant les hommes. Sans `soleil`, rien n'a d'ombre : c'est à celui qui la pose sur du relief de l'éclairer.
+    pub fn peindre(&self, soleil: bool) -> Vec<u8> {
         let (r, l, h) = (&self.relief, self.relief.l, self.relief.h);
         let teinte = |b: Biome| -> [f32; 3] { match b { Biome::Mer => [70.0, 110.0, 130.0], Biome::Glace => [232.0, 236.0, 238.0], Biome::Toundra => [156.0, 152.0, 122.0], Biome::Taiga => [74.0, 98.0, 78.0], Biome::Foret => [92.0, 118.0, 66.0], Biome::Prairie => [150.0, 160.0, 92.0], Biome::Steppe => [184.0, 170.0, 112.0], Biome::Desert => [212.0, 188.0, 138.0], Biome::Garrigue => [158.0, 152.0, 88.0], Biome::Marais => [102.0, 118.0, 88.0], Biome::Montagne => [134.0, 122.0, 106.0] } };
         let z = |x: usize, y: usize| r.a(x.min(l - 1), y.min(h - 1));
@@ -143,7 +145,7 @@ impl Carte {
             let bosse = match b { Biome::Foret | Biome::Taiga => bruit(5, x as f32 / 2.1, y as f32 / 2.1) * 17.0 + grain * 15.0, Biome::Montagne | Biome::Glace => grain * 9.0, _ => bruit(6, x as f32 / 9.0, y as f32 / 9.0) * 7.0 + grain * 6.0 };
             let debit = self.eaux.debit[i];
             let ombre = (1.0 + (z(x, y) - z(x.saturating_sub(1), y.saturating_sub(1)) + (z(x + 1, y + 1) - z(x, y)) * 0.6) / (90.0 + v * 0.10) * 0.9).clamp(0.42, 1.42);
-            for q in &mut c { *q = (*q + bosse) * ombre; }
+            for q in &mut c { *q = (*q + bosse) * if soleil { ombre } else { 1.0 }; }
             if debit > RUISSEAU { let k = (0.35 + (debit / 260.0).min(1.0) * 0.6).min(0.95); for (q, e) in c.iter_mut().zip([70.0, 112.0, 134.0]) { *q = *q * (1.0 - k) + e * k; } }
             c.map(|q| q.clamp(0.0, 255.0) as u8)
         });

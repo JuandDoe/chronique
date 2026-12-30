@@ -17,6 +17,8 @@ Installer Rust : https://rustup.rs (sur Windows, accepter les « Visual Studio B
 | lire une histoire dans Obsidian | `cargo run --release -- --graine 10` |
 | faire vivre le monde en direct, avec sa carte | `cargo run --release -- vivre --graine 10` |
 | garder la carte animée dans une page | `cargo run --release -- observer --graine 10` |
+| regarder naître un monde de millions d'habitants | `cargo run --release -- creer --graine 1` |
+| rouvrir ce royaume | `cargo run --release -- explorer monde-1-royaume` |
 | jouer | `cd jeu && cargo run --release` |
 
 La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier comme coffre », puis `Accueil.md`.
@@ -24,11 +26,12 @@ La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier com
 | Option | Effet |
 |---|---|
 | `--graine N` | même graine, même monde |
-| `--annees N` | durée de l'histoire (200) |
+| `--annees N` | durée de l'histoire (200 ans, ou 1 000 pour `creer`) |
 | `--population N` | personnes suivies en même temps (1000) |
 | `--sortie CHEMIN` | où écrire ; le programme refuse d'écraser un dossier existant |
 | `--recits N` | affiche N récits dans le terminal |
 | `--sans-fichiers` | simule sans rien écrire |
+| `--taille T` | pour `creer` : `village`, `royaume` (par défaut), `continent` ou `monde` |
 
 ## Jouer
 
@@ -42,6 +45,7 @@ La première compilation prend quelques minutes, à cause du moteur graphique Be
 
 - [Jouer](src/wiki/jouer.md) : les touches, et tout ce qu'on peut faire.
 - [Regarder](src/wiki/regarder.md) : le direct, l'observatoire, la base de données, les limites.
+- [Les grands mondes](src/wiki/grand.md) : un royaume, un continent ou un monde, où chaque habitant existe.
 - [Ce qui produit les histoires](src/wiki/histoires.md) : croyances, guerres, peste, magie, reliques.
 
 Ces pages font partie d'un wiki tiré du code, qui explique aussi comment le programme marche. Il s'ouvre dans le navigateur, avec une recherche :
