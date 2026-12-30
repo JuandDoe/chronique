@@ -335,7 +335,6 @@ fn tomber(c: &mut Compagnie, k: usize, sorts: &mut [Destin], sort: Sort, minute:
     c.debout.swap_remove(k);
 }
 
-#[allow(clippy::too_many_arguments)]
 fn frapper(c: &mut [Compagnie], k: usize, t: usize, flanc: bool, osts: [&Ost; 2], vaut: &[Vec<i16>; 2], sorts: &mut [Vec<Destin>; 2], champ: &Champ, minute: u16, d: &mut Des) {
     let (nous, eux) = (c[k].camp, c[t].camp);
     let files = FILES.min(c[k].debout.len());
@@ -366,7 +365,6 @@ fn frapper(c: &mut [Compagnie], k: usize, t: usize, flanc: bool, osts: [&Ost; 2]
     q.fatigue += 1;
 }
 
-#[allow(clippy::too_many_arguments)]
 fn tirer(c: &mut [Compagnie], k: usize, t: usize, osts: [&Ost; 2], vaut: &[Vec<i16>; 2], sorts: &mut [Vec<Destin>; 2], minute: u16, d: &mut Des) {
     let (nous, eux) = (c[k].camp, c[t].camp);
     for f in 0..c[k].debout.len() {
@@ -421,7 +419,6 @@ fn sort_de_mage(camp: usize, c: &mut [Compagnie], osts: [&Ost; 2], sorts: &mut [
 }
 
 /// Une armée qui se débande. C'est là qu'on meurt le plus : de dos, dans la rivière, ou sous les autres.
-#[allow(clippy::too_many_arguments)]
 fn fuir(perd: usize, c: &mut [Compagnie], osts: [&Ost; 2], champ: &Champ, sorts: &mut [Vec<Destin>; 2], forts: &mut Vec<Fort>, minute: u16, d: &mut Des) {
     let gagne = 1 - perd;
     let n: usize = c.iter().filter(|q| q.camp == perd).map(|q| q.debout.len()).sum();

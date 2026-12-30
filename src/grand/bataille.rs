@@ -175,7 +175,6 @@ impl Terre {
     }
 
     /// Chacun a son sort. Les morts au registre, les blessés sur la paille, les prisonniers sur la route.
-    #[allow(clippy::too_many_arguments)]
     fn enterrer(&mut self, issue: &Issue, osts: &[Ost; 2], cotes: &[Vec<usize>; 2], places: &[Vec<(Aid, usize, usize)>; 2], champ: &Champ, l: usize, e: Eid, d: &mut Des) {
         let gagne = issue.gagnant;
         for c in 0..2 {
