@@ -46,7 +46,7 @@ article .fort { font-size: 21px; line-height: 1.36; margin: 0 0 16px; }
 article a { color: inherit; text-decoration: underline; text-decoration-color: #56687b; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 article a:hover { text-decoration-color: var(--or); }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 16px; margin: 0 0 16px; }
-dt { color: var(--sourd); font: 14px/1.75 var(--outil); } dd { margin: 0; }
+dt { color: var(--sourd); font: 14px/1.75 var(--outil); } dt a { text-decoration: none; } dt a:hover { color: var(--or); } dd { margin: 0; }
 article ul { list-style: none; margin: 0 0 14px; padding: 0; } article ul li { padding: 4px 0; }
 .fil { list-style: none; margin: 0 0 14px; padding: 0; }
 .fil li { display: grid; grid-template-columns: 42px minmax(0, 1fr); padding: 5px 0; }

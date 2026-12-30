@@ -179,7 +179,7 @@ impl Loupe {
     fn pas_encore(&self, f: &mut Fiche, e: Eid) {
         let t = &self.t;
         let x = &t.evts[e as usize];
-        let jours = self.nouvelle(x.lieu as usize, x.date);
+        let jours = self.courir(x.lieu as usize, x.date).jours;
         let mut v: Vec<(f32, String)> = vec![];
         // Ceux que cela regarde d'abord : les deux pays, puis les grandes villes.
         for (k, &s) in x.trones.iter().enumerate() {

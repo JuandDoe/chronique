@@ -10,8 +10,7 @@ use super::evts::{Eid, NULLE_PART};
 use super::registre::{Vie, SEAU};
 use super::releve::Releve;
 use super::Terre;
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 pub struct Loupe {
@@ -134,28 +133,6 @@ impl Loupe {
     /// Le nom de famille d'un endroit, à une date : à qui il était, et combien ils étaient.
     pub fn maitre_en(&self, l: usize, d: Date) -> u16 { self.t.annales.terres.iter().take_while(|x| x.0 <= d).filter(|x| x.1 as usize == l).last().map_or(NULLE_PART, |x| x.2) }
 
-    /// Combien de jours pour qu'une nouvelle partie de `l` arrive partout, au pas d'un cavalier ou sous la première voile. `None` : elle n'y arrivera pas.
-    pub fn nouvelle(&self, l: usize, d: Date) -> Vec<Option<f32>> {
-        let t = &self.t;
-        let c = &t.carte;
-        let la = |k: usize| t.lieux[k].fonde <= d && t.lieux[k].mort.is_none_or(|m| m > d);
-        // Qui vivait là, case par case : les voisins d'alors, pas ceux d'aujourd'hui.
-        let mut ici: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-        for k in 0..t.lieux.len() { if la(k) { ici.entry(t.lieux[k].case as usize).or_default().push(k); } }
-        let ports: Vec<usize> = (0..t.lieux.len()).filter(|&k| la(k) && t.lieux[k].port && c.cases[t.lieux[k].case as usize].cote).collect();
-        let mut jours: Vec<Option<f32>> = vec![None; t.lieux.len()];
-        let mut file = BinaryHeap::from([Reverse((0u32, l))]);
-        // En millièmes de jour. Un cheval change au relais ; une charrette n'est pas pressée ; une voile attend le vent.
-        while let Some(Reverse((q, k))) = file.pop() {
-            if jours[k].is_some() { continue; }
-            jours[k] = Some(q as f32 / 1000.0);
-            let case = t.lieux[k].case as usize;
-            for i in t.alentour(case, 9) { for &j in ici.get(&i).into_iter().flatten() { if jours[j].is_none() && c.ile[i] == c.ile[case] { let km = c.distance(case, i); let peine = (c.cases[i].marche.max(80) as i32 + c.cases[case].marche.max(80) as i32) / 2; file.push(Reverse((q + (km * peine / 100 * 1000 / 55) as u32 + 60, j))); } } }
-            if t.lieux[k].port { for &j in &ports { if jours[j].is_none() { let km = c.distance(case, t.lieux[j].case as usize); if km < 420 { file.push(Reverse((q + km as u32 * 1000 / 95 + 2500, j))); } } } }
-        }
-        jours
-    }
-
     /// Le nom tout nu, sans jeton.
     pub fn nu(&self, s: &str) -> String { clair(s) }
 }
@@ -186,7 +163,7 @@ mod essais {
         assert!(w.enfants_de(v.mere).contains(&qui[0]) && w.enfants_de(v.pere).contains(&qui[0]));
         // Une nouvelle met du temps.
         let l = w.lieux.iter().position(|l| l.vivant()).unwrap();
-        let j = w.nouvelle(l, w.date - 1);
+        let j = w.courir(l, w.date - 1).jours;
         assert_eq!(j[l], Some(0.0));
         assert!(j.iter().flatten().any(|&x| x > 1.0));
     }

@@ -84,6 +84,7 @@ async function commencer() {
     if (o.poudre) Calques.poudre = true;
     hiver = .5 + .5 * Math.cos(2 * Math.PI * (Temps.date % 12 - .5) / 12);
     if (o.b) { const j = await Gestes.bataille(+o.b, "", true); if (o.x) voler(+o.x, +o.y, +o.e); else j.toutVoir(0); j.aller(+(o.t || 0)); if (o.j) await lire(o.j); if (o.q) j.choisir(+o.q); }
+    else if (o.n) { const n = await Gestes.nouvelle(+o.n, "", true); if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+(o.t || 0)); }
     else if (o.j) await lire(o.j); else if (!location.hash.slice(1)) { await lire("x0"); toutVoir(0); }
     for (let k = 0; k < 2; k++) dessinerTout(true);
     $("#attente").remove(); document.body.dataset.pret = "1";

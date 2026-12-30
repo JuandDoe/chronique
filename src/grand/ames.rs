@@ -12,7 +12,7 @@ pub const DEBARQUEMENT: Date = 1200;
 
 /// L'année d'une date : l'an 1 est celui du débarquement.
 pub fn an(d: Date) -> i32 { (d - DEBARQUEMENT).div_euclid(12) + 1 }
-const MOIS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+pub const MOIS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 pub fn en_toutes_lettres(d: Date) -> String { format!("{} {}", MOIS[d.rem_euclid(12) as usize], an(d)) }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, PartialOrd, Ord)]

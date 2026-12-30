@@ -41,7 +41,7 @@ function rendre(f, j) {
     if (b[0] === "P") article.append(phrase(fabriquer("h2"), b[1]));
     else if (b[0] === "D") article.append(phrase(fabriquer("p"), b[1]));
     else if (b[0] === "F") article.append(phrase(fabriquer("p", "fort"), b[1]));
-    else if (b[0] === "K") { const d = fabriquer("dl"); for (const [k, x] of b[1]) d.append(fabriquer("dt", "", k), phrase(fabriquer("dd"), x)); article.append(d); }
+    else if (b[0] === "K") { const d = fabriquer("dl"); for (const [k, x] of b[1]) d.append(phrase(fabriquer("dt"), k), phrase(fabriquer("dd"), x)); article.append(d); }
     else if (b[0] === "L") { const u = fabriquer("ul"); for (const s of b[1]) u.append(phrase(fabriquer("li"), s)); article.append(u); }
     else if (b[0] === "T") { const o = fabriquer("ol", "fil"); let avant = null; for (const [d, s, p] of b[1]) { const li = fabriquer("li", p >= 60 ? "gros" : ""), t = fabriquer("button", "", an(d) === avant ? "" : an(d)); t.title = MOIS[((d % 12) + 12) % 12] + " " + an(d); t.addEventListener("click", () => { Temps.arreter(); Temps.aller(d); }); avant = an(d); li.append(t, phrase(fabriquer("span"), s)); o.append(li); } article.append(o); }
     else if (b[0] === "C") article.append(courbe(b[1], b[2]));
@@ -75,7 +75,7 @@ Gestes.cousins = async (n, j) => { const f = await demander(`/cousins/${j.slice(
 Gestes.premiers = async n => { const f = await demander("/premiers/" + n); if (f) montrerFiche(f, "premiers-" + n); };
 
 function preparerLesFiches() {
-  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j, ici = !!Scene?.viser?.(j); if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpu".includes(j[0])); });
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j, ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpu".includes(j[0])); });
   $("#fermer").addEventListener("click", fermer);
   $("#retour").addEventListener("click", () => { const p = Pages.pile.pop(); if (!p) return; Pages.ici = null; montrerFiche(p.f, p.j); });
   const champ = $("#cherche input"), liste = $("#trouves"); let attend = 0, tour = 0;

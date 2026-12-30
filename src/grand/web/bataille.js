@@ -2,10 +2,6 @@
 //
 // Repères : `Gestes.bataille(e)` l'ouvre. Le serveur donne la place de chaque compagnie toutes les deux minutes et le sort de chacun (`journee.rs`) ; `Journee` en déduit où est chaque homme à la seconde près, en avant comme en arrière. Tant qu'il tient son rang, `dansLeRang()` le place ; quand il court, `chemin()` suit ses étapes. Dans le pré, `x` va le long de la ligne et `y` du premier camp vers le second, en mètres ; le temps est en minutes depuis le début.
 
-/// Ce qui prend la main sur le temps et sur la carte : une bataille, un film. `null` : le monde.
-let Scene = null;
-const horloge = () => Scene || Temps;
-
 /// Combien de minutes passent en une seconde. La première est le vrai temps.
 const ALLURES = [1 / 60, 1 / 12, .25, .5, 1, 2, 4, 8];
 /// Vingt de front ; un homme prend un peu plus d'un mètre, un rang un peu moins de deux.
@@ -16,12 +12,12 @@ const ARMES = ["une fourche", "une lance", "une pique", "une épée", "un arc", 
 const VIVANT = 0, TUE = 1, BLESSE = 2, DE_DOS = 3, NOYE_ = 4, ETOUFFE = 5, PRIS = 6, BRULE = 7;
 const deNom = s => s.startsWith("Le ") ? "du " + s.slice(3) : s.startsWith("Les ") ? "des " + s.slice(4) : /^[AEIOUÉÈÊÂÎÔÛŒaeiouéèêâîôûœ]/.test(s) ? "d'" + s : "de " + s;
 const loinde = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-const doux = (a, b, x) => { const t = borner((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-class Journee {
+class Journee extends Tableau {
   constructor(d) {
+    super(d.evt, ALLURES, 4);
     const N = this.N = d.h_id.length, C = this.C = d.c_n.length;
-    Object.assign(this, { d, t: -3, debut: -3, fin: d.fin, bout: d.fin + 155, joue: false, allure: 4, choisi: -1, suit: false, souffle: 0 });
+    Object.assign(this, { d, t: -3, debut: -3, fin: d.fin, bout: d.fin + 155, choisi: -1, suit: false, souffle: 0 });
     // La nuit est tombée sur deux armées debout : personne n'a couru.
     this.nuit = !d.forts.some(f => f[2] === 10);
     this.lieu = d.ou; this.noms = d.noms.split("|");
@@ -349,7 +345,6 @@ class Journee {
   }
   cliquer(px, py) { const i = this.qui(px, py); if (i < 0) { this.lacher(); this.choisi = -1; sale = true; return; } this.choisir(i); lire("p" + this.d.h_id[i]); }
   choisir(i) { this.choisi = i; this.suit = true; sale = true; }
-  lacher() { this.suit = false; }
   /// Une page parle de quelqu'un qui est là : on va le voir. Faux s'il n'y est pas.
   viser(j) {
     const i = j[0] === "p" ? this.par.get(+j.slice(1)) : undefined; if (i === undefined) return false;
@@ -360,11 +355,7 @@ class Journee {
 
   // ---------- Le temps ----------
 
-  aller(t) { this.t = borner(t, this.debut, this.bout); sale = true; }
-  jouer() { if (this.t >= this.bout - .1) this.t = this.debut; this.joue = true; $("#jouer").textContent = "Arrêter"; sale = true; }
-  arreter() { this.joue = false; $("#jouer").textContent = "Lire"; sale = true; retenir(); }
-  regler(k) { this.allure = borner(this.allure + k, 0, ALLURES.length - 1); this.dire(); }
-  dire() { const v = ALLURES[this.allure]; $("#vitesse").textContent = this.allure === 0 ? "le vrai temps" : v < 1 ? `${Math.round(v * 60)} secondes par seconde` : v === 1 ? "une minute par seconde" : `${v} minutes par seconde`; }
+  nommer_(v) { return v === ALLURES[0] ? "le vrai temps" : v < 1 ? `${Math.round(v * 60)} secondes par seconde` : v === 1 ? "une minute par seconde" : `${v} minutes par seconde`; }
   heure() { const m = 9 * 60 + (this.d.evt * 37) % 150 + Math.floor(this.t); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; }
   titre() {
     const t = this.t, n = this.mortsA(t), v = [0, 1].map(k => milliers(this.enLigne(k, t))); let s = `${M.noms_lieux[this.d.lieu]}, ${MOIS[this.d.date % 12]} ${an(this.d.date)}`;
@@ -386,12 +377,10 @@ class Journee {
   adresse() { return `b=${this.d.evt}&t=${this.t.toFixed(1)}`; }
   /// Tout le pré à l'écran.
   toutVoir(duree) { const [a, b] = this.d.vers, L = this.large + 60, H = this.haut + 110, l = 2 * (Math.abs(b) * L + Math.abs(a) * H) / 1000, h = 2 * (Math.abs(a) * L + Math.abs(b) * H) / 1000, e = Math.min((V.l - pris()) / l, (V.h - 200) / h); this.lacher(); return voler(this.lieu[0] + pris() / 2 / e, this.lieu[1] + 10 / e, e, duree); }
-  entrer(page) { Temps.arreter(); Temps.aller(this.d.date); Gens.choisi = 0; Scene = this; document.body.classList.add("scene"); if (page) montrerFiche(page, "rangs-" + this.d.evt); Frise.survol = null; this.dire(); $("#jouer").textContent = "Lire"; sale = true; }
-  sortir() { Scene = null; document.body.classList.remove("scene"); $("#dit").hidden = true; Temps.dire(); direOu(Temps.date); $("#jouer").textContent = "Lire"; voler(V.x, V.y, Math.min(V.e, 40), 1200); lire("e" + this.d.evt); sale = true; }
 }
 
 Gestes.bataille = async (e, _, vite) => {
   const p = $("#dit p"); p.textContent = "Chacun reprend sa place."; $("#dit").hidden = false;
   const [d, f] = await Promise.all([prendre("/journee/" + e), demander("/rangs/" + e)]); $("#dit").hidden = true;
-  const j = new Journee(d); j.entrer(f); if (vite) return j; await j.toutVoir(2600); if (Scene === j) j.jouer(); return j;
+  const j = new Journee(d); j.entrer(d.date, f, "rangs-" + e, "Quitter la bataille"); if (vite) return j; await j.toutVoir(2600); if (Scene === j) j.jouer(); return j;
 };

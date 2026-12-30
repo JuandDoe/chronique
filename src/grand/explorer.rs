@@ -16,10 +16,11 @@ use std::sync::{Arc, OnceLock};
 const PAGE: &str = include_str!("web/page.html");
 const STYLE: &str = include_str!("web/style.css");
 /// Les morceaux de la page, dans l'ordre où ils se lisent.
-const SCRIPTS: [&str; 11] = [
+const SCRIPTS: [&str; 13] = [
     include_str!("web/monde.js"), include_str!("web/terre.js"), include_str!("web/rue.js"), include_str!("web/carte.js"),
     include_str!("web/frise.js"), include_str!("web/fiches.js"), include_str!("web/gens.js"), include_str!("web/hommes.js"),
-    include_str!("web/armees.js"), include_str!("web/bataille.js"), include_str!("web/page.js"),
+    include_str!("web/armees.js"), include_str!("web/scene.js"), include_str!("web/bataille.js"), include_str!("web/nouvelle.js"),
+    include_str!("web/page.js"),
 ];
 
 pub struct Explorateur {
@@ -81,10 +82,12 @@ impl Explorateur {
         let (v, tous) = self.w.homonymes(q, 60);
         format!("{{\"tous\":{tous},\"qui\":{}}}", liste(v, |p| format!("[{},{}]", js(&self.w.jp(p)), js(&self.w.portrait(p)))))
     }
-    /// Le jour où chaque lieu apprend un événement, en dixièmes de jour. Moins un : jamais.
+    /// Le jour où chaque lieu apprend un événement, en centièmes de jour (moins un : jamais), de qui il le tient, et ce qu'on lit pendant ce temps.
     fn nouvelle(&self, e: Eid) -> Option<String> {
         let x = self.w.evts.get(e as usize)?;
-        let v = self.w.nouvelle(self.w.lieux.get(x.lieu as usize).map(|_| x.lieu as usize)?, x.date as Date);
-        Some(format!("{{\"lieu\":{},\"date\":{},\"jours\":{}}}", x.lieu, x.date, liste(v, |j| j.map_or("-1".into(), |j| ((j * 10.0) as i32).to_string()))))
+        let (c, v, f) = self.w.la_nouvelle(e)?;
+        let jours = liste(c.jours, |j| j.map_or("-1".into(), |j| ((j * 100.0) as i32).to_string()));
+        let dits = liste(v, |i| format!("[{:.2},{},{}]", i.jour, i.lieu, js(&i.dit)));
+        Some(format!("{{\"evt\":{e},\"lieu\":{},\"date\":{},\"jours\":{jours},\"par\":{},\"dits\":{dits},\"page\":{}}}", x.lieu, x.date, liste(c.par, |p| p.to_string()), f.json()))
     }
 }

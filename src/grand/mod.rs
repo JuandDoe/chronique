@@ -33,6 +33,7 @@ pub mod malheurs;
 pub mod memoire;
 pub mod melee;
 pub mod noms;
+pub mod nouvelle;
 pub mod pestes;
 pub mod peuples;
 pub mod registre;
