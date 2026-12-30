@@ -102,8 +102,8 @@ impl Terre {
     /// Quelqu'un parle, et cent personnes l'écoutent. Le plus souvent, cela passe.
     pub(super) fn croire(&mut self, l: usize, p: Aid, cause: Eid) {
         if self.foi.cultes.len() >= 250 { return; }
-        let mut d = self.cle("croire").pour(p as u64);
-        let voix = caractere(p, Trait::Parole) + caractere(p, Trait::Foi) / 2;
+        let mut d = self.cle("croire").pour(self.etoile(p));
+        let voix = self.trait_de(p, Trait::Parole) + self.trait_de(p, Trait::Foi) / 2;
         if !d.pct((voix - 30).clamp(5, 90)) { return; }
         let v = self.registre.proche(p).copied().unwrap_or_default();
         let nom = match d.n(4) { 0 => format!("la Voie {}", noms::de(noms::prenom(v.prenom))), 1 => format!("ceux {}", noms::de(noms::prenom(v.prenom))), 2 => format!("la Parole {}", noms::de(noms::prenom(v.prenom))), _ => format!("les Enfants {}", noms::de(noms::prenom(v.prenom))) };
@@ -111,7 +111,7 @@ impl Terre {
         self.fonder_un_culte(nom, l, p, u8::MAX, 78, cause);
     }
     fn fonder_un_culte(&mut self, nom: String, l: usize, p: Aid, parent: u8, elan: i32, cause: Eid) -> u8 {
-        let mut d = self.cle("dogme").pour(p as u64);
+        let mut d = self.cle("dogme").pour(self.etoile(p));
         let dogme = d.n(DOGMES.len() as u32) as u8;
         let c = self.foi.cultes.len() as u8;
         let e = self.arrive(Evt::new(Genre::Culte).a(l).qui(p).n(c as i32, dogme as i32).car(cause));
@@ -120,9 +120,9 @@ impl Terre {
         c
     }
     fn convertir(&mut self, l: usize, c: u8, part: i32) {
-        let mut d = self.cle("baptême").pour2(l as u64, c as u64);
+        let cle = self.cle("baptême");
         self.lieux[l].culte = c;
-        for a in &mut self.lieux[l].ames { if d.pct(part) { a.foi = c; } }
+        for a in &mut self.lieux[l].ames { if cle.pour(a.etoile).pct(part) { a.foi = c; } }
     }
 
     /// De marché en marché. Un prince qui change de dieu en fait changer beaucoup.
@@ -135,7 +135,7 @@ impl Terre {
         for k in 0..self.lieux.len() {
             let l = &self.lieux[k];
             if !l.vivant() || l.voisins.is_empty() { continue; }
-            let mut d = cle.pour(k as u64);
+            let mut d = cle.pour(self.cle_lieu(k));
             let m = self.voies.marche.get(k).copied().unwrap_or(NULLE_PART);
             let j = if m != NULLE_PART && d.pct(40) { m } else { d.choix(&l.voisins).0 } as usize;
             let (ici, la) = (l.culte, self.lieux[j].culte);
@@ -167,7 +167,7 @@ impl Terre {
         for c in 1..self.foi.cultes.len().min(240) {
             let x = &self.foi.cultes[c];
             if x.lieux < 260 || x.lieux * 100 < vivants * 22 || self.date - x.ne < 130 * 12 || x.treve > self.date { continue; }
-            let mut d = self.cle("schisme").pour(c as u64);
+            let mut d = self.cle("schisme").pour(self.cle_evt(x.evt));
             if !d.sur(1, 130) { continue; }
             // Un pays loin de la ville sainte, et qui n'aime pas qu'on lui dise comment prier.
             let maitre = self.tete_de(x.saint as usize);
@@ -201,7 +201,7 @@ impl Terre {
             if x.treve > self.date || x.lieux < 200 || !self.lieux[s].vivant() { continue; }
             let Some(h) = self.tete_de(s) else { continue };
             if self.lieux[self.fiefs[h].siege as usize].culte as usize == c { continue; }
-            let mut d = self.cle("croisade").pour(c as u64);
+            let mut d = self.cle("croisade").pour(self.cle_evt(x.evt));
             if !d.sur(1, 34) { continue; }
             let Some(roi) = self.souverains().filter(|&f| f != h && self.lieux[self.fiefs[f].siege as usize].culte as usize == c && self.guerres_de(f) == 0 && self.fiefs[f].regence <= self.date && self.fiefs[f].seigneur != 0 && !self.armees.iter().any(|a| a.tete as Fid == f)).max_by_key(|&f| (self.fiefs[f].gens, f)) else { continue };
             let date = self.date;
@@ -218,14 +218,14 @@ impl Terre {
                 self.lieux[l].ranger();
                 self.lieux[l].ames.retain(|a| {
                     let age = a.age(date);
-                    if !(15..50).contains(&age) || a.rang >= 3 || a.foi as usize != c || a.a(ATTEND) || a.metier == Metier::Captif || a.femme() && a.conjoint != 0 || cle.pour(a.id as u64).n(1000) >= if a.femme() { part / 5 } else { part + a.trait_(Trait::Foi) as u32 / 2 } { return true; }
+                    if !(15..50).contains(&age) || a.rang >= 3 || a.foi as usize != c || a.a(ATTEND) || a.metier == Metier::Captif || a.femme() && a.conjoint != 0 || cle.pour(a.etoile).n(1000) >= if a.femme() { part / 5 } else { part + a.trait_(Trait::Foi) as u32 / 2 } { return true; }
                     v.push(*a); false
                 });
                 if v.is_empty() { continue; }
                 for a in &v { if a.conjoint != 0 { if let Some(k) = self.lieux[l].trouver(a.conjoint) { self.lieux[l].ames[k].etat |= ATTEND; } } }
                 partis.insert(l as u16, v.len() as u32);
                 let f = self.lieux[l].fief;
-                for a in v { let arme = if a.metier == Metier::Soldat { Arme::Epee } else if a.rang >= 2 { Arme::Cheval } else if a.femme() || a.age(date) < 17 { Arme::Fourche } else if a.id % 3 == 0 { Arme::Lance } else { Arme::Fourche }; hommes.push(Homme { ame: a, lieu: l as u16, fief: if f == PERSONNE { roi as u16 } else { f }, arme }); }
+                for a in v { let arme = if a.metier == Metier::Soldat { Arme::Epee } else if a.rang >= 2 { Arme::Cheval } else if a.femme() || a.age(date) < 17 { Arme::Fourche } else if a.etoile.0 % 3 == 0 { Arme::Lance } else { Arme::Fourche }; hommes.push(Homme { ame: a, lieu: l as u16, fief: if f == PERSONNE { roi as u16 } else { f }, arme }); }
             }
             hommes.sort_unstable_by_key(|h| h.ame.id);
             let n = hommes.len();
@@ -270,11 +270,10 @@ impl Terre {
 
     /// Cela arrive tous les ans, quelque part. Presque toujours, on pleure, puis on n'y pense plus.
     fn une_enfant_se_noie(&mut self) {
-        let mut d = self.cle("roseaux").pour(0);
+        let mut d = self.cle("roseaux").des();
         if self.gens < 3000 || !d.sur(1, if self.foi.legendes.len() < 3 { 16 } else { 60 }) { return; }
         let v: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant() && self.lieux[l].port).collect();
-        if v.is_empty() { return; }
-        let l = *d.choix(&v);
+        let Some(l) = self.au_sort(&v, &mut d) else { return };
         let date = self.date;
         let Some(q) = self.lieux[l].ames.iter().filter(|a| a.femme() && (5..15).contains(&a.age(date)) && a.rang < 2).nth(d.n(20) as usize).map(|a| a.id) else { return };
         let e = self.evts.len() as Eid;
@@ -285,7 +284,7 @@ impl Terre {
         if d.pct(42) { self.foi.legendes.push(Legende { qui: q, lieu: l as u16, evt: e, etape: 0, quand: date + d.entre(35, 95) * 12 }); }
     }
     /// Un pendu innocent, un roi qu'on n'a pas retrouvé : eux aussi, on en reparlera.
-    pub(super) fn mettre_en_legende(&mut self, p: Aid, l: usize, e: Eid) { let mut d = self.cle("légende").pour(p as u64); if self.foi.legendes.len() < 9 && d.pct(7) { self.foi.legendes.push(Legende { qui: p, lieu: l as u16, evt: e, etape: 0, quand: self.date + d.entre(40, 110) * 12 }); } }
+    pub(super) fn mettre_en_legende(&mut self, p: Aid, l: usize, e: Eid) { let mut d = self.cle("légende").pour(self.etoile(p)); if self.foi.legendes.len() < 9 && d.pct(7) { self.foi.legendes.push(Legende { qui: p, lieu: l as u16, evt: e, etape: 0, quand: self.date + d.entre(40, 110) * 12 }); } }
 
     /// À chaque fois qu'on la raconte, elle est un peu plus grande.
     fn grandir(&mut self) {
@@ -294,7 +293,7 @@ impl Terre {
             if x.quand > self.date { continue; }
             let (l, p, etape, avant) = (x.lieu as usize, x.qui, x.etape, x.evt);
             if !self.lieux[l].vivant() { self.foi.legendes.swap_remove(k); continue; }
-            let mut d = self.cle("raconter").pour(p as u64);
+            let mut d = self.cle("raconter").pour(self.etoile(p));
             // Beaucoup s'arrêtent en chemin.
             if etape == 0 && d.pct(34) || etape == 1 && d.pct(38) { self.foi.legendes.swap_remove(k); continue; }
             let depuis = (self.date - self.evts[avant as usize].date) / 12;
@@ -317,16 +316,15 @@ impl Terre {
     /// Il a fait le calcul trois fois. C'est pour mars.
     fn fin_du_monde(&mut self) {
         if self.foi.fin.is_some() || self.gens < 25_000 || self.date - self.foi.derniere_fin < 140 * 12 { return; }
-        let mut d = self.cle("calcul").pour(0);
+        let mut d = self.cle("calcul").des();
         let mal = self.malheurs.ciel.filter(|c| c.1 > self.date).map(|c| c.0).or(self.malheurs.epidemies.first().map(|p| p.evt));
         if !d.sur(if mal.is_some() { 60 } else { 6 }, 1000) { return; }
         let date = self.date;
         let v: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant() && self.lieux[l].ames.len() > 600).collect();
-        if v.is_empty() { return; }
-        let l = *d.choix(&v);
+        let Some(l) = self.au_sort(&v, &mut d) else { return };
         let Some(q) = self.lieux[l].ames.iter().filter(|a| a.age(date) > 30 && a.rang < 2).max_by_key(|a| (matches!(a.metier, Metier::Pretre | Metier::Scribe) as i32 * 30 + a.trait_(Trait::Folie) + a.trait_(Trait::Foi), a.id)).map(|a| a.id) else { return };
-        let case = self.lieux[l].case as usize;
-        let ceux: Vec<u16> = (0..self.lieux.len()).filter(|&k| self.lieux[k].vivant() && self.carte.distance(case, self.lieux[k].case as usize) < 190 && d.pct(62)).map(|k| k as u16).collect();
+        let (case, cle) = (self.lieux[l].case as usize, self.cle("y croire"));
+        let ceux: Vec<u16> = (0..self.lieux.len()).filter(|&k| self.lieux[k].vivant() && self.carte.distance(case, self.lieux[k].case as usize) < 190 && cle.pour(self.cle_lieu(k)).pct(62)).map(|k| k as u16).collect();
         let e = self.arrive(Evt::new(Genre::FinAnnoncee).a(l).qui(q).n(ceux.len() as i32, an(date) + 1).car(mal));
         self.connaitre(l, q, e);
         self.foi.derniere_fin = date;

@@ -83,7 +83,7 @@ impl Terre {
     pub(super) fn cacher(&mut self, f: Fid, a: &Ame, lieu: usize, fin: Fin, evt: Option<Eid>) -> bool {
         if self.fiefs[f].titre < Titre::Duc || !self.fiefs[f].souverain() || !matches!(fin, Fin::Maladie | Fin::Vieillesse | Fin::Accident | Fin::Soif) { return false; }
         let km = self.carte.distance(self.lieux[lieu].case as usize, self.lieux[self.fiefs[f].siege as usize].case as usize);
-        let mut d = self.cle("poisson").pour(a.id as u64);
+        let mut d = self.cle("poisson").pour(a.etoile);
         if km < 110 || !d.pct(60) { return false; }
         let mois = d.entre(2, 8);
         let e = self.arrive(Evt::new(Genre::Poisson).a(lieu).qui(a.id).trone(f).n(mois, km).car(evt).pese(22 + self.fiefs[f].titre as i32 * 9));
@@ -118,7 +118,7 @@ impl Terre {
         if self.folie.hantises.iter().any(|h| h.fin.is_none()) || self.folie.hantises.len() as i32 > (self.an() - 100) / 700 { return; }
         let Some(b) = (0..self.batailles.len()).rev().take_while(|&b| self.evts[self.batailles[b].evt as usize].date > date - 24).filter(|&b| self.evts[self.batailles[b].evt as usize].date <= date - 11 && self.batailles[b].morts() > 1100 && !self.batailles[b].camps[0].liste.is_empty()).max_by_key(|&b| (self.batailles[b].morts(), b)) else { return };
         let (evt, lieu) = (self.batailles[b].evt, self.batailles[b].lieu as usize);
-        if !self.lieux[lieu].vivant() || !self.cle("hantise").pour(evt as u64).pct(45) { return; }
+        if !self.lieux[lieu].vivant() || !self.cle("hantise").pour(self.cle_evt(evt)).pct(45) { return; }
         let mut veuves: Vec<(Aid, Aid)> = self.batailles[b].camps.iter().flat_map(|c| &c.liste).filter_map(|h| self.registre.proche(h.id).filter(|v| v.evt == evt + 1).map(|v| (v.conjoint, h.id))).filter(|&(q, _)| q != 0 && self.registre.vit(q)).collect();
         veuves.sort_unstable(); veuves.dedup();
         if veuves.len() < 30 { return; }
@@ -136,10 +136,10 @@ impl Terre {
             let a = &self.armees[k];
             // Une vallée comme une autre, avec des hauteurs autour.
             let creux = || self.alentour(self.lieux[a.ou as usize].case as usize, 2).any(|i| self.carte.cases[i].z > 260);
-            !a.errante && a.troupe == NULLE_PART && a.siege.is_none() && (260..9000).contains(&a.hommes.len()) && creux() && cle.pour(a.evt as u64).sur(1, 260)
+            !a.errante && a.troupe == NULLE_PART && a.siege.is_none() && (260..9000).contains(&a.hommes.len()) && creux() && cle.pour(self.cle_evt(a.evt)).sur(1, 260)
         }) else { return };
         let a = self.congedier(k);
-        let mut d = cle.pour2(a.evt as u64, 1);
+        let mut d = cle.pour2(self.cle_evt(a.evt), 1u64);
         let t = a.tete as Fid;
         let roi = self.fiefs[t].seigneur;
         let e = self.arrive(Evt::new(Genre::Creux).a(a.ou as usize).qui(a.chef).qui(roi).trone(t).n(a.hommes.len() as i32, 0).car(a.evt));
@@ -196,7 +196,7 @@ impl Terre {
 
     fn dragon(&mut self) {
         let date = self.date;
-        let mut d = self.cle("dragon").pour(0);
+        let mut d = self.cle("dragon").des();
         let Some(g) = &self.folie.dragon else { if self.an() > 260 && d.sur(1, 2600) { self.reveiller_le_dragon(&mut d); } return };
         if g.mort.is_some() { return; }
         let case = g.case as usize;
@@ -277,15 +277,15 @@ impl Terre {
         if self.folie.annees.is_some_and(|a| date - a < 230 * 12) { return; }
         for f in 0..self.fiefs.len() {
             let x = &self.fiefs[f];
-            if !x.vit() || x.titre < Titre::Comte || x.seigneur == 0 || caractere(x.seigneur, Trait::Compassion) > 34 || caractere(x.seigneur, Trait::Ambition) < 58 || x.lieux.len() < 3 { continue; }
+            if !x.vit() || x.titre < Titre::Comte || x.seigneur == 0 || self.trait_de(x.seigneur, Trait::Compassion) > 34 || self.trait_de(x.seigneur, Trait::Ambition) < 58 || x.lieux.len() < 3 { continue; }
             let Some(roi) = self.ame_de(f).filter(|a| a.age(date) >= 56) else { continue };
-            let mut d = cle.pour(f as u64);
+            let mut d = cle.pour(self.cle_fief(f));
             if !d.pct(12) { continue; }
             let Some(mage) = self.fiefs[f].lieux.iter().flat_map(|&l| &self.lieux[l as usize].ames).filter(|a| a.a(MAGE) && a.id != roi.id && a.age(date) > 24).min_by_key(|a| (a.trait_(Trait::Compassion), a.id)).map(|a| a.id) else { continue };
             let siege = self.fiefs[f].siege as usize;
             let v: Vec<usize> = self.fiefs[f].lieux.iter().map(|&l| l as usize).filter(|&l| l != siege && self.lieux[l].vivant() && (60..700).contains(&self.lieux[l].ames.len())).collect();
             if v.is_empty() { continue; }
-            let l = *d.choix(&v);
+            let Some(l) = self.au_sort(&v, &mut d) else { continue };
             let rend = 360.min(date - roi.ne as i32 - 26 * 12);
             if self.interdit(Genre::AnneesVolees, l, roi.id) { continue; }
             let e = self.arrive(Evt::new(Genre::AnneesVolees).a(l).qui(roi.id).qui(mage).trone(f).n(self.lieux[l].ames.len() as i32, rend / 12).car(self.fiefs[f].evt));
@@ -311,10 +311,10 @@ impl Terre {
         let (cle, date) = (self.cle("verre"), self.date);
         for f in 0..self.fiefs.len() {
             let x = &self.fiefs[f];
-            if !x.vit() || x.titre < Titre::Duc || x.seigneur == 0 || x.commune || caractere(x.seigneur, Trait::Folie) < 93 { continue; }
+            if !x.vit() || x.titre < Titre::Duc || x.seigneur == 0 || x.commune || self.trait_de(x.seigneur, Trait::Folie) < 93 { continue; }
             let p = x.seigneur;
             if self.figures.get(&p).is_none_or(|y| y.surnom.is_some()) || self.ame_de(f).is_none_or(|a| a.age(date) < 20) { continue; }
-            let mut d = cle.pour(p as u64);
+            let mut d = cle.pour(self.etoile(p));
             if !d.pct(16) { continue; }
             let e = self.arrive(Evt::new(Genre::RoiDeVerre).a(self.fiefs[f].siege as usize).qui(p).trone(f).n(0, 0).car(self.fiefs[f].evt).pese(14 + self.fiefs[f].titre as i32 * 8));
             self.figures.get_mut(&p).unwrap().surnom = Some(Surnom::DeVerre);
@@ -333,9 +333,9 @@ impl Terre {
             let (p, mort) = (x.seigneur, x.avant);
             if !x.vit() || x.titre < Titre::Duc || p == 0 || mort == 0 || date - x.depuis > 36 || x.regence > date { continue; }
             let (Some(a), Some(b)) = (self.figures.get(&p), self.figures.get(&mort)) else { continue };
-            let haine = self.grief(a.maison, b.maison) / 3 + (caractere(p, Trait::Folie) - 60).max(0) + (45 - caractere(p, Trait::Compassion)).max(0) / 2 + if a.maison != b.maison { 14 } else { 0 };
+            let haine = self.grief(a.maison, b.maison) / 3 + (self.trait_de(p, Trait::Folie) - 60).max(0) + (45 - self.trait_de(p, Trait::Compassion)).max(0) / 2 + if a.maison != b.maison { 14 } else { 0 };
             let Some(quand) = b.mort else { continue };
-            let mut d = cle.pour(p as u64);
+            let mut d = cle.pour(self.etoile(p));
             if haine < 34 || !d.pct(haine / 9) { continue; }
             let e = self.arrive(Evt::new(Genre::ProcesDuMort).a(x.siege as usize).qui(p).qui(mort).trone(f).n((date - quand) / 12, d.n(5) as i32).car(self.fiefs[f].evt).pese(16 + self.fiefs[f].titre as i32 * 8));
             self.figures.get_mut(&mort).unwrap().surnom = Some(Surnom::Maudit);
@@ -356,10 +356,10 @@ impl Terre {
     /// Il change de nom, de métier et de pays. Il ne reste jamais assez longtemps pour qu'on compte.
     fn ne_pas_mourir(&mut self) {
         let date = self.date;
-        let mut d = self.cle("immortel").pour(0);
+        let mut d = self.cle("immortel").des();
         if self.folie.immortel.is_none() {
             // Un monde sur cinq n'en a pas, ou ne le saura jamais.
-            if self.date - DEBARQUEMENT < 30 * 12 || !super::des::Cle::new(self.graine, "quelqu'un", 0).pour(0).pct(82) { return; }
+            if self.date - DEBARQUEMENT < 30 * 12 || !super::des::Cle::new(self.graine, "quelqu'un", 0).des().pct(82) { return; }
             self.folie.immortel = Some(Immortel { femme: d.pct(50), vies: vec![], faits: vec![], prochain: date });
         }
         let i = self.folie.immortel.as_mut().unwrap();
@@ -369,7 +369,7 @@ impl Terre {
             let Some((ou, a)) = self.trouver(p) else { return };
             if let super::Ou::Lieu(l) = ou {
                 self.folie.immortel.as_mut().unwrap().vies.last_mut().unwrap().lieu = l as u16;
-                if date - de < (24 + (p % 17) as i32) * 12 || a.a(ATTEND) || self.regne(p).is_some() { self.pousser(l, &mut d); return; }
+                if date - de < (24 + (a.etoile.0 % 17) as i32) * 12 || a.a(ATTEND) || self.regne(p).is_some() { self.pousser(l, &mut d); return; }
                 let e = self.arrive(Evt::new(Genre::Disparu).a(l).qui(p).qui(a.conjoint).n((date - de) / 12, a.age(date)));
                 self.retirer_les_morts(l, &[p], Fin::Disparu, Some(e));
                 let i = self.folie.immortel.as_mut().unwrap();
@@ -381,12 +381,13 @@ impl Terre {
         if date < i.prochain { return; }
         let femme = i.femme;
         // Il va où il va se passer quelque chose.
-        let mut v: Vec<(i64, usize)> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant() && self.lieux[l].ames.len() > 60).map(|l| { let x = &self.lieux[l]; (x.ames.len() as i64 / 4 + self.tete_de(l).map_or(0, |t| self.fiefs[t].las as i64 * 30 + if self.fiefs[t].siege as usize == l { 900 } else { 0 }) + d.n(1500) as i64, l) }).collect();
+        let cle = self.cle("où aller");
+        let mut v: Vec<(i64, usize)> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant() && self.lieux[l].ames.len() > 60).map(|l| { let x = &self.lieux[l]; (x.ames.len() as i64 / 4 + self.tete_de(l).map_or(0, |t| self.fiefs[t].las as i64 * 30 + if self.fiefs[t].siege as usize == l { 900 } else { 0 }) + cle.pour(self.cle_lieu(l)).n(1500) as i64, l) }).collect();
         v.sort_unstable_by(|a, b| b.cmp(a));
         let Some(&(_, l)) = v.get(d.n(6) as usize).or(v.first()) else { return };
         let style = self.peuples[self.lieux[l].peuple as usize].style;
         let metier = *d.choix(&[Metier::Scribe, Metier::Marchand, Metier::Pretre, Metier::Soldat, Metier::Artisan, Metier::Mendiant, Metier::Forgeron]);
-        let mut a = Ame { ne: (date - d.entre(31, 38) * 12) as u16, prenom: noms::donner(style, femme, &mut d), famille: noms::surnommer(style, &mut d), etat: if femme { FEMME } else { 0 }, metier, sang: AUTRE_CHOSE, ..Ame::default() };
+        let mut a = Ame { etoile: Etoile(d.brut() as u32), ne: (date - d.entre(31, 38) * 12) as u16, prenom: noms::donner(style, femme, &mut d), famille: noms::surnommer(style, &mut d), etat: if femme { FEMME } else { 0 }, metier, sang: AUTRE_CHOSE, ..Ame::default() };
         self.registre.naitre(&mut a, l);
         self.lieux[l].accueillir(a);
         self.lieux[l].ranger();
@@ -411,14 +412,14 @@ impl Terre {
     /// Personne n'en meurt. C'est presque pire.
     fn oublier_tout(&mut self) {
         if self.folie.oubli.is_some() || self.an() < 380 || self.gens < 60_000 { return; }
-        let mut d = self.cle("oubli").pour(0);
+        let mut d = self.cle("oubli").des();
         if !d.sur(1, 450) { return; }
         let villes: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant() && self.lieux[l].ames.len() > 900).collect();
-        if villes.is_empty() { return; }
-        let l = *d.choix(&villes);
+        let Some(l) = self.au_sort(&villes, &mut d) else { return };
+        let cle = self.cle("oublier son nom");
         let portee = d.entre(120, 260);
         let ici = self.lieux[l].case as usize;
-        let mut touches: Vec<usize> = (0..self.lieux.len()).filter(|&k| self.lieux[k].vivant()).filter(|&k| { let km = self.carte.distance(ici, self.lieux[k].case as usize); k == l || km < portee && d.pct(92 - km * 60 / portee) }).collect();
+        let mut touches: Vec<usize> = (0..self.lieux.len()).filter(|&k| self.lieux[k].vivant()).filter(|&k| { let km = self.carte.distance(ici, self.lieux[k].case as usize); k == l || km < portee && cle.pour(self.cle_lieu(k)).pct(92 - km * 60 / portee) }).collect();
         touches.sort_unstable();
         let gens: usize = touches.iter().map(|&k| self.lieux[k].ames.len()).sum();
         let elle = self.lieux[l].ames.iter().filter(|a| a.femme() && a.conjoint != 0 && !a.a(ATTEND)).nth(d.n(200) as usize).map_or((0, 0), |a| (a.id, a.conjoint));
@@ -426,7 +427,7 @@ impl Terre {
         self.folie.oubli = Some(e);
         let cle = self.cle("oublié");
         for &k in &touches {
-            let mut d = cle.pour(k as u64);
+            let mut d = cle.pour(self.cle_lieu(k));
             // Un mari, un métier.
             for i in 0..self.lieux[k].ames.len() {
                 let a = self.lieux[k].ames[i];

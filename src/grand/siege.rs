@@ -51,7 +51,7 @@ impl Terre {
         let (n, t) = (self.armees[a].hommes.len(), self.armees[a].tete as Fid);
         let gens = self.lieux[l].ames.len();
         if gens == 0 || !self.lieux[l].vivant() { self.lieux[l].siege = false; return; }
-        let mut d = self.cle("siège").pour2(l as u64, (s.pas as u64) << 32 | s.evt as u64);
+        let mut d = self.cle("siège").pour2(self.cle_lieu(l), self.cle_evt(s.evt).wrapping_add(s.pas as u64));
         s.pas += 1;
         if s.pas % 4 == 1 || s.garnison == 0 { s.garnison = self.garnison(l).max(4); }
         let garnison = s.garnison;
@@ -80,11 +80,11 @@ impl Terre {
         li.ravage = 88;
         // Ceux qui mangent et ne se battent pas.
         let maitre = self.fiefs[self.lieux[l].fief as Fid].seigneur;
-        if !s.chasses && reste < 5 && s.pas > 6 && gens > 600 && caractere(maitre, Trait::Compassion) < 52 { s.chasses = true; self.chasser_les_bouches(a, l, &mut s, &mut d); }
+        if !s.chasses && reste < 5 && s.pas > 6 && gens > 600 && self.trait_de(maitre, Trait::Compassion) < 52 { s.chasses = true; self.chasser_les_bouches(a, l, &mut s); }
         if s.jeune > 0 {
             // On a mangé les chevaux, puis les rats, puis le cuir.
             let part = [0, 9, 16, 26, 38, 46][s.jeune.min(5) as usize];
-            let morts = self.faucher(l, gens * part / 1000 + 1, &mut d, |a, t| a.rang < 2 && (a.age(t) < 8 || a.age(t) > 50 || a.id % 3 == 0), Fin::Siege, Some(s.evt));
+            let morts = self.faucher(l, gens * part / 1000 + 1, &mut d, |a, t| a.rang < 2 && (a.age(t) < 8 || a.age(t) > 50 || a.etoile.0 % 3 == 0), Fin::Siege, Some(s.evt));
             s.morts += morts as u32;
             let g = self.armees[a].guerre as usize;
             self.guerres[g].civils += morts as u32;
@@ -109,8 +109,8 @@ impl Terre {
             }
         }
         // On se rend, ou l'on essaie de passer.
-        let cran = 4 + caractere(maitre, Trait::Courage) / 9;
-        if s.jeune > cran { let e = s.evt; self.armees[a].siege = Some(s); let pitie = caractere(self.armees[a].chef, Trait::Compassion) > 34; self.tomber(a, l, e, !pitie, &mut d); return; }
+        let cran = 4 + self.trait_de(maitre, Trait::Courage) / 9;
+        if s.jeune > cran { let e = s.evt; self.armees[a].siege = Some(s); let pitie = self.trait_de(self.armees[a].chef, Trait::Compassion) > 34; self.tomber(a, l, e, !pitie, &mut d); return; }
         let ouvert = s.breche * 100 / (murs * 3).max(20);
         if ouvert >= 60 && d.pct(ouvert / 9 + (n * 3 / garnison) as i32) && n > garnison {
             // L'échelle, la brèche, et ceux qui passent les premiers.
@@ -129,10 +129,11 @@ impl Terre {
     }
 
     /// Des vieux, des enfants, entre deux murs. Ceux d'en face ne les laissent pas toujours passer.
-    fn chasser_les_bouches(&mut self, a: usize, l: usize, s: &mut Siege, d: &mut Des) {
+    fn chasser_les_bouches(&mut self, a: usize, l: usize, s: &mut Siege) {
         let date = self.date;
-        let laisse = caractere(self.armees[a].chef, Trait::Compassion) > 57;
-        let v: Vec<Ame> = self.lieux[l].ames.iter().filter(|x| x.rang < 2 && !x.a(CONNU) && (x.age(date) > 52 || x.metier == Metier::Mendiant || x.age(date) < 11 && x.mere % 3 == 0) && d.pct(64)).copied().collect();
+        let laisse = self.trait_de(self.armees[a].chef, Trait::Compassion) > 57;
+        let (li, cle) = (&self.lieux[l], self.cle("bouches"));
+        let v: Vec<Ame> = li.ames.iter().filter(|x| x.rang < 2 && !x.a(CONNU) && (x.age(date) > 52 || x.metier == Metier::Mendiant || x.age(date) < 11 && li.foyer(x).0 % 3 == 0) && cle.pour(x.etoile).pct(64)).copied().collect();
         if v.is_empty() { return; }
         let e = self.arrive(Evt::new(Genre::Bouches).a(l).qui(self.fiefs[self.lieux[l].fief as Fid].seigneur).qui(self.armees[a].chef).n(v.len() as i32, laisse as i32).car(s.evt).pese(18 + (v.len() as u32 / 40).max(1).ilog2() as i32 * 7));
         s.dehors += if laisse { 0 } else { v.len() as u32 };
@@ -161,9 +162,9 @@ impl Terre {
 
     /// Un bourg sans murs : on entre.
     pub(super) fn prendre(&mut self, a: usize, l: usize, _facile: bool) {
-        let mut d = self.cle("prendre").pour2(l as u64, self.armees[a].evt as u64);
+        let mut d = self.cle("prendre").pour2(self.cle_lieu(l), self.cle_evt(self.armees[a].evt));
         let e = self.armees[a].evt;
-        let dur = caractere(self.armees[a].chef, Trait::Compassion) < 44;
+        let dur = self.trait_de(self.armees[a].chef, Trait::Compassion) < 44;
         self.tomber(a, l, e, dur && d.pct(60), &mut d);
     }
 
@@ -188,7 +189,7 @@ impl Terre {
             let p = self.fiefs[f].seigneur;
             if let Some(k) = self.lieux[l].trouver(p) {
                 let x = self.lieux[l].ames[k];
-                if caractere(chef, Trait::Compassion) < 24 && self.grief(self.fiefs[f].maison, self.fiefs[t].maison) > 20 {
+                if self.trait_de(chef, Trait::Compassion) < 24 && self.grief(self.fiefs[f].maison, self.fiefs[t].maison) > 20 {
                     let m = self.arrive(Evt::new(Genre::Execution).a(l).qui(p).qui(chef).trone(f).car(e).pese(14 + self.fiefs[f].titre as i32 * 13));
                     self.retirer_les_morts(l, &[p], Fin::Supplice, Some(m));
                 } else if self.fiefs[f].titre >= Titre::Comte && self.fiefs[f].suzerain != u16::MAX {
@@ -215,7 +216,7 @@ impl Terre {
         let (t, g, chef) = (self.armees[a].tete as Fid, self.armees[a].guerre as usize, self.armees[a].chef);
         let gens = self.lieux[l].ames.len();
         let haine = self.haine(self.lieux[l].peuple, self.peuple_de(t) as u16);
-        let dur = (60 - caractere(chef, Trait::Compassion) + haine / 2 + (caractere(chef, Trait::Folie) - 60).max(0)).clamp(0, 150);
+        let dur = (60 - self.trait_de(chef, Trait::Compassion) + haine / 2 + (self.trait_de(chef, Trait::Folie) - 60).max(0)).clamp(0, 150);
         // Il est arrivé qu'on n'en laisse aucun.
         let part = if dur > 112 && d.pct(40) { d.entre(82, 97) } else { (3 + dur / 4 + d.entre(0, 9)).min(60) };
         let combien = (gens * part as usize / 100).min(self.armees[a].hommes.len() * 3);
@@ -255,7 +256,7 @@ impl Terre {
         let Some(vers) = vers else { return };
         let s = d.brut();
         let e = self.evts.len() as Eid;
-        let n = self.emmener(l, vers, self.armees[a].hommes.len() / 3, |x| x.rang < 2 && !x.a(CONNU) && famille_de(x, s) < part as u64, |x| { x.metier = Metier::Captif; x.marque = e; });
+        let n = self.emmener(l, vers, self.armees[a].hommes.len() / 3, |x, toit| x.rang < 2 && !x.a(CONNU) && famille_de(toit, s) < part as u64, |x| { x.metier = Metier::Captif; x.marque = e; });
         if n > 0 { self.arrive(Evt::new(Genre::Deportation).a(l).vers(vers).trone(t).n(n as i32, 0).car(cause).pese(10 + (n as u32 / 20).max(1).ilog2() as i32 * 6)); }
     }
 

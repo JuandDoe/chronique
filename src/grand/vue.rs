@@ -111,7 +111,7 @@ impl Terre {
             let mut gene = [0u64; TEINTES];
             for &(g, n) in &voisins[f] { if teinte[g as usize] != u8::MAX { gene[teinte[g as usize] as usize] += n as u64 * 1000; } }
             // À gêne égale, chacun commence ailleurs : sinon tout le monde serait rouge.
-            let d = super::des::brasser(self.graine ^ f as u64) as usize % TEINTES;
+            let d = super::des::brasser(self.graine ^ self.cle_fief(f)) as usize % TEINTES;
             teinte[f] = (0..TEINTES).map(|k| (k + d) % TEINTES).min_by_key(|&k| gene[k]).unwrap() as u8;
         }
         teinte

@@ -71,7 +71,7 @@ impl Loupe {
             // Ceux qui vendent, prient ou commandent habitent près de la place.
             let bourg = f.gens.iter().any(|x| matches!(x.1.metier, Metier::Noble | Metier::Marchand | Metier::Scribe | Metier::Pretre));
             let large = if bourg { (n / 4).max(1) } else { n };
-            let cle = v.mere as u64 ^ (f.gens[0].0 as u64) << 24;
+            let cle = u64::from(v.etoile);
             let k = (0..40u64).map(|j| brasser(cle ^ j << 56) as usize % grand).find(|&k| k < large && !pris[k]).or_else(|| (0..n).map(|j| (cle as usize + j) % n).find(|&k| !pris[k]));
             f.porte = match k { Some(k) => { pris[k] = true; k as u32 } None => (brasser(cle) as usize % n) as u32 };
         }

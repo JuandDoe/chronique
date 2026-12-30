@@ -58,7 +58,7 @@ impl Terre {
             let p = &self.memoire.pierres[k];
             let l = p.lieu as usize;
             if p.trouvee.is_some() || !self.lieux[l].vivant() || self.lieux[l].ames.len() < 40 || date - self.evts[p.deuil as usize].date < 190 * 12 { continue; }
-            let mut d = cle.pour(k as u64);
+            let mut d = cle.pour2(self.cle_lieu(l), self.cle_evt(p.deuil));
             if !d.sur(1, 1300) { continue; }
             // Quelqu'un porte encore un de ces noms : le même, en entier.
             let ici = &self.lieux[l].ames;
@@ -74,7 +74,7 @@ impl Terre {
         for e in vieux {
             let l = self.evts[e as usize].lieu as usize;
             if l >= self.lieux.len() || !self.lieux[l].vivant() || self.lieux[l].ames.len() < 250 { continue; }
-            let mut d = cle.pour2(e as u64, 1);
+            let mut d = cle.pour2(self.cle_evt(e), 1u64);
             let n = self.morts_de(e) as i32;
             if n < 300 || !d.sur(1, 1600) { continue; }
             let Some(q) = self.lieux[l].ames.iter().filter(|a| matches!(a.metier, Metier::Macon | Metier::Paysan) && a.age(date) > 16).nth(d.n(40) as usize).map(|a| a.id) else { continue };
@@ -82,15 +82,16 @@ impl Terre {
             self.arrive(Evt::new(Genre::Os).a(l).qui(q).n(n, (date - self.evts[e as usize].date) / 12).car(e));
         }
         // Le pot de quelqu'un qui pensait revenir.
-        let mut d = cle.pour(u64::MAX);
+        let mut d = cle.des();
         if self.or_perdu > 4000 && d.sur(1, 26) {
-            let l = d.n(self.lieux.len() as u32) as usize;
-            let Some(q) = (self.lieux[l].vivant()).then(|| self.lieux[l].ames.iter().filter(|a| a.metier == Metier::Paysan && a.age(date) > 11 && a.rang < 2).nth(d.n(20) as usize).copied()).flatten() else { return };
+            let debout: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant()).collect();
+            let Some(l) = self.au_sort(&debout, &mut d) else { return };
+            let Some(q) = Some(()).and_then(|_| self.lieux[l].ames.iter().filter(|a| a.metier == Metier::Paysan && a.age(date) > 11 && a.rang < 2).nth(d.n(20) as usize).copied()) else { return };
             let n = (self.or_perdu / d.entre(200, 1600) as i64).max(30);
             let n = self.payer(Bourse::Perdu, Bourse::Lieu(l as u16), n);
             // Une tête sur la pièce. Il y a eu des rois, ici.
             let rois: Vec<Aid> = self.evts.iter().filter(|x| x.genre == Genre::Couronne && date - x.date > 140 * 12).map(|x| x.qui[0]).collect();
-            let roi = if rois.is_empty() { 0 } else { *d.choix(&rois) };
+            let roi = super::etoiles::tirer(&rois, &mut d, |p| self.etoile(p).into()).unwrap_or(0);
             let tue = d.pct(30);
             let e = self.arrive(Evt::new(Genre::Pot).a(l).qui(q.id).qui(roi).n(n as i32, tue as i32));
             if tue { self.retirer_les_morts(l, &[q.id], Fin::Meurtre, Some(e)); } else { self.connaitre(l, q.id, e); }
@@ -136,7 +137,7 @@ impl Terre {
         let x = &self.fiefs[f];
         if x.titre < Titre::Comte || self.figures.get(&m.id).is_none_or(|y| y.surnom.is_some()) { return; }
         let (age, regne) = (m.age(self.date), (self.date - x.depuis) / 12);
-        let mut d = self.cle("surnom").pour(m.id as u64);
+        let mut d = self.cle("surnom").pour(m.etoile);
         let haut = x.titre >= Titre::Duc;
         let peste = self.malheurs.derniere_peste > x.depuis;
         let s = if fin == Fin::Noye { Surnom::Noye }

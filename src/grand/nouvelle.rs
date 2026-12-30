@@ -78,11 +78,12 @@ impl Loupe {
     fn en_attendant(&self, e: Eid, c: &Course) -> Vec<Instant> {
         let t = &self.t;
         let d = t.evts[e as usize].date;
-        let de = |p: Aid| brasser(p as u64 ^ (e as u64) << 32);
+        let sel = t.cle_evt(e);
+        let de = |x: super::ames::Etoile| brasser(u64::from(x) ^ sel);
         let loin = |l: u16| c.jours.get(l as usize).copied().flatten().filter(|&j| j >= 1.5);
         let vivait = |v: &Vie| v.vit() || v.mort as Date > d;
         let mut r = vec![];
-        let mut morts: Vec<(u64, Aid, Vie)> = self.relire(t.seaux_nes_entre(d - 96 * 12, d), |p, v, r| if v.evt == e + 1 && !v.vit() && v.mort as Date <= d + 1 { r.push((de(p), p, *v)); });
+        let mut morts: Vec<(u64, Aid, Vie)> = self.relire(t.seaux_nes_entre(d - 96 * 12, d), |p, v, r| if v.evt == e + 1 && !v.vit() && v.mort as Date <= d + 1 { r.push((de(v.etoile), p, *v)); });
         morts.sort_unstable_by_key(|x| x.0);
 
         // Celle ou celui qui l'attend à la maison, et leurs enfants.
@@ -97,7 +98,7 @@ impl Loupe {
             let Some(j) = loin(ici.1) else { continue };
             let a_table = petits.iter().filter(|x| x.1.ne as Date <= d && vivait(&x.1)).count() as i32;
             let a_naitre = petits.iter().find(|x| x.1.ne as Date > d && (x.1.pere == *m || x.1.mere == *m));
-            let (h, al, elle, lui) = (de(q), t.a_l(ici.1), t.jp(q), prenom(*m, mort));
+            let (h, al, elle, lui) = (de(t.etoile(q)), t.a_l(ici.1), t.jp(q), prenom(*m, mort));
             let quand = j * (0.35 + (h % 1000) as f32 / 1900.0);
             if !vivait(&v) {
                 if v.mort as Date == d && v.evt != e + 1 && v.fin != Fin::Vivant { r.push(Instant { jour: quand, lieu: ici.1, poids: 120, sorte: 10, dit: format!("{elle} meurt {al}. {} croyait que {lui} allait rentrer.", if v.femme() { "Elle" } else { "Il" }) }); }
@@ -129,7 +130,7 @@ impl Loupe {
         let mut meres: BTreeMap<Aid, Vec<&Vie>> = BTreeMap::new();
         for (_, _, v) in &morts { if v.mere != 0 && v.age(d) >= 14 && v.lieu_ne != t.evts[e as usize].lieu { meres.entry(v.mere).or_default().push(v); } }
         let mut meres: Vec<(Aid, Vec<&Vie>)> = meres.into_iter().collect();
-        meres.sort_by_key(|x| (Reverse(x.1.len()), de(x.0)));
+        meres.sort_by_key(|x| (Reverse(x.1.len()), de(t.etoile(x.0))));
         for (q, eux) in meres.into_iter().take(40) {
             let Some(v) = self.vie(q).filter(vivait) else { continue };
             let ici = eux.iter().max_by_key(|v| v.ne).unwrap().lieu_ne;
@@ -137,7 +138,7 @@ impl Loupe {
             let (n, soldats) = (eux.len() as i32, eux.iter().all(|v| matches!(v.fin, Fin::Guerre | Fin::Fuite | Fin::Noye)));
             let qui = format!("{}, {}, {}", majuscule(&t.a_l(ici)), t.jp(q), ans(v.age(d)));
             let garcons = eux.iter().all(|v| !v.femme());
-            let (sorte, dit) = match (n, de(q) % 2) {
+            let (sorte, dit) = match (n, de(t.etoile(q)) % 2) {
                 (1, _) if soldats => (15, format!("{qui}, demande à chaque passant s'il a vu l'armée. Son fils avait de bonnes chaussures.")),
                 (1, _) => (12, format!("{qui}, a {} {}. Elle dit aux voisins que c'est une belle vie.", if garcons { "un fils" } else { "une fille" }, t.a_l(t.evts[e as usize].lieu))),
                 (_, 0) => (13, format!("{qui}, avait {} {} là-bas. Elle croit les avoir encore.", lettres(n), if garcons { "fils" } else { "enfants" })),
@@ -149,7 +150,7 @@ impl Loupe {
         // On donne à un enfant le nom d'un roi, et le roi est mort.
         for q in self.tetes_tombees(e) {
             let Some(roi) = t.registre.vie(q) else { continue };
-            let mut v: Vec<(u64, Aid, Vie, f32)> = self.relire(t.seaux_nes_entre(d, d), |p, v, r| if v.ne as Date == d && v.prenom == roi.prenom { if let Some(j) = loin(v.lieu_ne).filter(|&j| j > 2.5) { r.push((de(p), p, *v, j)); } });
+            let mut v: Vec<(u64, Aid, Vie, f32)> = self.relire(t.seaux_nes_entre(d, d), |p, v, r| if v.ne as Date == d && v.prenom == roi.prenom { if let Some(j) = loin(v.lieu_ne).filter(|&j| j > 2.5) { r.push((de(v.etoile), p, *v, j)); } });
             v.sort_unstable_by_key(|x| x.0);
             for (h, p, v, j) in v.into_iter().take(2) {
                 let quand = j * (0.4 + (h % 1000) as f32 / 2200.0);

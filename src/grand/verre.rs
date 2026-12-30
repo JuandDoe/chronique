@@ -30,14 +30,15 @@ impl Terre {
 
     /// Combien ils sont, et s'ils ont enfin un endroit où l'on ne change pas de trottoir en les voyant.
     pub(super) fn mages(&mut self) {
-        let (date, mut d) = (self.date, self.cle("mages").pour(0));
+        let (date, cle) = (self.date, self.cle("mages"));
+        let mut d = cle.des();
         let v: Vec<(usize, Ame)> = self.lieux.iter().enumerate().filter(|(_, l)| l.mort.is_none()).flat_map(|(k, l)| l.ames.iter().filter(|a| a.a(MAGE)).map(move |a| (k, *a))).collect();
         let partant = |t: &Terre, a: &Ame| a.rang < 2 && !a.a(ATTEND) && a.metier != Metier::Captif && t.regne(a.id).is_none();
         if let Some((l, evt)) = self.folie.ville_des_mages {
             let l = l as usize;
             if !self.lieux[l].vivant() { self.folie.ville_des_mages = None; return; }
             let ici = self.lieux[l].case as usize;
-            for (k, a) in v { if k != l && partant(self, &a) && self.carte.distance(ici, self.lieux[k].case as usize) < 700 && d.pct(16) { self.deplacer(k, l, a.id, true); } }
+            for (k, a) in v { if k != l && partant(self, &a) && self.carte.distance(ici, self.lieux[k].case as usize) < 700 && cle.pour(a.etoile).pct(16) { self.deplacer(k, l, a.id, true); } }
             // On y lit la nuit. On y trouve des choses que les autres chercheront un siècle.
             if d.pct(7) { let su = self.lieux[l].sait; if let Some(s) = (0..super::savoirs::SAVOIRS.len()).find(|&s| su >> s & 1 == 0) { self.trouver_une_idee(l, s, &mut d); } }
             // Et les voisins regardent les fenêtres.
@@ -86,7 +87,7 @@ impl Terre {
     // ---------- Le Verre ----------
 
     pub(super) fn verre(&mut self) {
-        let mut d = self.cle("le verre").pour(0);
+        let mut d = self.cle("le verre").des();
         if let Some(v) = self.folie.verre.take() { let v = if v.fin.is_none() { self.avancer(v, &mut d) } else { v }; self.folie.verre = Some(v); return; }
         // Un sort trop grand, cette année.
         let debut = self.date - 12;

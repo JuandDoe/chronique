@@ -74,6 +74,10 @@ impl Garde for f32 {
     fn ecrire(&self, o: &mut Vec<u8>) { o.extend(self.to_le_bytes()); }
     fn lire(r: &mut &[u8]) -> Option<f32> { let (b, reste) = r.split_first_chunk::<4>()?; *r = reste; Some(f32::from_le_bytes(*b)) }
 }
+impl Garde for Etoile {
+    fn ecrire(&self, o: &mut Vec<u8>) { o.extend(self.0.to_le_bytes()); }
+    fn lire(r: &mut &[u8]) -> Option<Etoile> { let (b, reste) = r.split_first_chunk::<4>()?; *r = reste; Some(Etoile(u32::from_le_bytes(*b))) }
+}
 impl Garde for String {
     fn ecrire(&self, o: &mut Vec<u8>) { self.len().ecrire(o); o.extend(self.as_bytes()); }
     fn lire(r: &mut &[u8]) -> Option<String> { let n = usize::lire(r)?; if n > r.len() { return None; } let (s, reste) = r.split_at(n); *r = reste; String::from_utf8(s.to_vec()).ok() }
@@ -144,7 +148,7 @@ garde_choix! {
     Pourquoi { Terrain Neuf(x) Fondateur(x) Saint(x) Souvenir(x) }
 }
 garde! {
-    Ame { id mere pere conjoint marque ne prenom famille metier etat sang enfants foi rang }
+    Ame { id mere pere conjoint marque etoile ne prenom famille metier etat sang enfants foi rang }
     Case { z pente biome nourrit marche fleuve cote lac chaud pluie mine }
     Horde { evt fief chef partis pays envie }
     Troupe { or chef evt hommes ou libre du }
@@ -194,10 +198,11 @@ garde! {
 
 /// Les soldats d'une bataille se suivent par numéro : l'écart suffit, et trois mille batailles tiennent sur une clé.
 impl Garde for Soldat {
-    fn ecrire(&self, o: &mut Vec<u8>) { self.id.ecrire(o); self.lieu.ecrire(o); self.fief.ecrire(o); o.extend([self.age, self.arme as u8 | (self.sait as u8) << 4 | (self.mage as u8) << 5]); }
+    fn ecrire(&self, o: &mut Vec<u8>) { self.id.ecrire(o); self.lieu.ecrire(o); self.fief.ecrire(o); o.extend([self.bras, self.coeur, self.age, self.arme as u8 | (self.sait as u8) << 4 | (self.mage as u8) << 5]); }
     fn lire(r: &mut &[u8]) -> Option<Soldat> {
-        let (id, lieu, fief, age, b) = (u32::lire(r)?, u16::lire(r)?, u16::lire(r)?, u8::lire(r)?, u8::lire(r)?);
-        Some(Soldat { id, lieu, fief, age, arme: Arme::lire(&mut &[b & 15][..])?, sait: b & 16 != 0, mage: b & 32 != 0 })
+        let (id, lieu, fief) = (u32::lire(r)?, u16::lire(r)?, u16::lire(r)?);
+        let [bras, coeur, age, b] = <[u8; 4]>::lire(r)?;
+        Some(Soldat { id, lieu, fief, bras, coeur, age, arme: Arme::lire(&mut &[b & 15][..])?, sait: b & 16 != 0, mage: b & 32 != 0 })
     }
 }
 /// Les événements, colonne par colonne : presque tous ont la date du précédent, et la moitié de leurs cases sont vides.
@@ -258,7 +263,7 @@ pub fn ouvrir_tout(mut r: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Ce que ce fichier sait lire. À augmenter dès qu'une structure change : un vieux monde se refuse poliment, il ne se lit pas de travers.
-const FORME: u32 = 3;
+const FORME: u32 = 4;
 const ENTETE: &[u8; 16] = b"CHRONIQUE-TERRE\n";
 
 /// Où est quoi, dans le dossier d'un monde.

@@ -62,7 +62,7 @@ impl Terre {
             if a >= self.armees.len() || b >= self.armees.len() { continue; }
             let (x, y) = (&self.armees[a], &self.armees[b]);
             if x.hommes.len() < 10 || y.hommes.len() < 10 || x.ordre == Ordre::Rentrer || y.ordre == Ordre::Rentrer { continue; }
-            let mut d = Des::semer(self.graine ^ (self.date as u64) << 20 ^ (x.evt as u64) << 3 ^ y.evt as u64 ^ pas as u64 ^ 0xBA7A);
+            let mut d = self.cle("rencontre").pour2(self.cle_evt(x.evt), self.cle_evt(y.evt).wrapping_add(pas as u64));
             let (n, m) = (x.hommes.len() as i64, y.hommes.len() as i64);
             // Une grande armée se voit de loin ; et pourtant.
             if !d.pct(if meme { 78 } else { 58 } + ((n + m) / 1500).min(20) as i32) {
@@ -74,7 +74,7 @@ impl Terre {
                 continue;
             }
             // Chacun compte les feux d'en face, et se trompe un peu.
-            let cran = |ar: &super::guerre::Armee, n: i64, m: i64, d: &mut Des| { let flou = 34 - ar.genie / 40; n * 100 / (m * (100 + d.entre(-flou, flou)) as i64 / 100).max(1) + (caractere(ar.chef, Trait::Courage) - 50) as i64 / 2 + ar.moral as i64 / 3 };
+            let cran = |ar: &super::guerre::Armee, n: i64, m: i64, d: &mut Des| { let flou = 34 - ar.genie / 40; n * 100 / (m * (100 + d.entre(-flou, flou)) as i64 / 100).max(1) + (self.trait_de(ar.chef, Trait::Courage) - 50) as i64 / 2 + ar.moral as i64 / 3 };
             let (ca, cb) = (cran(x, n, m, &mut d), cran(y, m, n, &mut d));
             let assis = |ar: &super::guerre::Armee| ar.siege.is_some() || self.fiefs[ar.tete as Fid].siege == ar.ou;
             let (va, vb) = (ca > 62 || assis(x), cb > 62 || assis(y));
@@ -95,7 +95,7 @@ impl Terre {
         // Celui qui voit le mieux choisit où l'on se bat.
         let mieux = (x.genie - y.genie) / 160 + d.entre(-3, 3);
         let eau = if c.fleuve > 12 && d.pct(46) { if mieux + d.entre(-2, 2) >= 0 { 2 } else { 1 } } else { 0 };
-        let cruel = 50 - (caractere(x.chef, Trait::Compassion) + caractere(y.chef, Trait::Compassion)) / 2;
+        let cruel = 50 - (self.trait_de(x.chef, Trait::Compassion) + self.trait_de(y.chef, Trait::Compassion)) / 2;
         let chez = |ar: &super::guerre::Armee| ar.camp == 1 && self.fiefs[ar.tete as Fid].siege == ar.ou;
         Champ { graine: d.brut(), pente: (mieux * (c.pente as i32).min(60) / 60).clamp(-3, 3), eau, bois: matches!(c.biome, Biome::Foret | Biome::Taiga | Biome::Marais), boue: c.pluie > 700 && d.pct(if (5..=8).contains(&mois) { 16 } else { 44 }), haine: self.haine(p, q) + cruel > 72, sans_issue: if chez(x) { 1 } else if chez(y) { 2 } else { 0 } }
     }
@@ -110,7 +110,7 @@ impl Terre {
         let osts = [0, 1].map(|c| {
             for &k in &cotes[c] { for (i, h) in self.armees[k].hommes.iter().enumerate() { places[c].push((h.ame.id, k, i)); } }
             places[c].sort_unstable();
-            let hommes = places[c].iter().map(|&(_, k, i)| { let h = &self.armees[k].hommes[i]; Soldat { id: h.ame.id, lieu: h.lieu, fief: h.fief, age: h.ame.age(date).min(99) as u8, arme: h.arme, sait: h.ame.metier == Metier::Soldat || h.ame.rang >= 2, mage: h.ame.a(MAGE) } }).collect();
+            let hommes = places[c].iter().map(|&(_, k, i)| { let h = &self.armees[k].hommes[i]; Soldat { id: h.ame.id, lieu: h.lieu, fief: h.fief, bras: h.ame.trait_(Trait::Guerre) as u8, coeur: h.ame.trait_(Trait::Courage) as u8, age: h.ame.age(date).min(99) as u8, arme: h.arme, sait: h.ame.metier == Metier::Soldat || h.ame.rang >= 2, mage: h.ame.a(MAGE) } }).collect();
             let ar = &self.armees[cotes[c][0]];
             Ost { hommes, chef: ar.chef, genie: ar.genie, moral: ar.moral, rancune: self.rancuniers(&cotes[c]) }
         });
@@ -237,16 +237,16 @@ impl Terre {
         if heros.0 >= 7 { self.nommer_un_heros(heros.1, e); }
         for k in [a, b] {
             if self.armees[k].hommes.len() < 300 || self.armees[k].genie > 940 || self.armees[k].moral > -8 && !d.pct(25) { continue; }
-            let Some(h) = self.armees[k].hommes.iter().filter(|h| genie(h.ame.id) > 975).max_by_key(|h| (genie(h.ame.id), h.ame.id)).map(|h| h.ame) else { continue };
+            let Some(h) = self.armees[k].hommes.iter().filter(|h| h.ame.genie() > 975).max_by_key(|h| (h.ame.genie(), h.ame.id)).map(|h| h.ame) else { continue };
             if h.id == self.armees[k].chef || !d.pct(34) { continue; }
             let (l, t) = (self.armees[k].ou as usize, self.armees[k].tete as Fid);
             if self.interdit(Genre::Genie, l, h.id) { continue; }
-            let x = self.arrive(Evt::new(Genre::Genie).a(l).qui(h.id).qui(self.armees[k].chef).trone(t).n(genie(h.id), h.metier as i32).car(e).pese(30 + (genie(h.id) - 975)));
+            let x = self.arrive(Evt::new(Genre::Genie).a(l).qui(h.id).qui(self.armees[k].chef).trone(t).n(h.genie(), h.metier as i32).car(e).pese(30 + (h.genie() - 975)));
             self.nommer_un_heros(h.id, x);
             let j = self.armees[k].hommes.binary_search_by_key(&h.id, |h| h.ame.id).unwrap();
             self.armees[k].hommes[j].ame.metier = Metier::Soldat;
             self.armees[k].hommes[j].ame.rang = self.armees[k].hommes[j].ame.rang.max(2);
-            (self.armees[k].chef, self.armees[k].genie) = (h.id, genie(h.id));
+            (self.armees[k].chef, self.armees[k].genie) = (h.id, h.genie());
             self.armees[k].moral += 14;
             if self.armees[k].ordre == Ordre::Rentrer && self.armees[k].hommes.len() > 900 { self.armees[k].ordre = Ordre::Attendre; self.armees[k].route.clear(); }
         }

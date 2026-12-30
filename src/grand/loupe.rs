@@ -151,7 +151,9 @@ mod essais {
         for &p in qui.iter().take(20) {
             let mere = *w.lignee(p).last().unwrap_or_else(|| panic!("{p} n'a pas de mère : {:?}", w.vie(p)));
             assert_eq!(w.vie(mere).unwrap().mere, 0, "la première n'a pas de mère au registre");
-            assert!(w.premiers(p).iter().all(|x| w.vie(x.0).unwrap().ne < 1200), "ils sont tous nés avant le débarquement");
+            // Sauf une : celle qui ne meurt pas, et qui revient sous un autre nom sans dire de qui elle est.
+            let masque = |p: Aid| w.folie.immortel.iter().any(|i| i.vies.iter().any(|m| m.qui == p));
+            assert!(w.premiers(p).iter().all(|x| w.vie(x.0).unwrap().ne < 1200 || masque(x.0)), "ils sont tous nés avant le débarquement");
         }
         // Au bout de deux siècles et demi, deux villages éloignés peuvent n'avoir encore personne en commun ; deux voisins, non.
         let l = w.lieux.iter().max_by_key(|l| l.ames.len()).unwrap();

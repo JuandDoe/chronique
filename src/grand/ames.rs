@@ -1,4 +1,4 @@
-//! Une âme : quelqu'un. Trente-deux octets suffisent pour naître quelque part, avoir une mère et un père, un métier, un conjoint, et mourir un jour. Des millions vivent en même temps.
+//! Une âme : quelqu'un. Trente-six octets suffisent pour naître quelque part, avoir une mère et un père, un métier, un conjoint, et mourir un jour. Des millions vivent en même temps.
 //!
 //! Repères : `Ame` ; `Metier` ; les drapeaux d'`etat` (`FEMME`, `VEUF`…) ; `risque()` dit la chance de mourir dans l'année, `ventre()` celle d'avoir un enfant. `caractere()` lit en chacun un trait que personne n'a écrit : il vient de son numéro.
 
@@ -6,6 +6,16 @@ use super::des::{brasser, nom};
 
 /// Le numéro d'une âme, dans l'ordre des naissances. Zéro : personne.
 pub type Aid = u32;
+
+/// L'étoile sous laquelle on naît. Tous les dés de quelqu'un, son caractère et son talent viennent d'elle ; elle vient de sa mère, de son père et de l'année.
+///
+/// Le numéro, lui, ne dit que l'ordre des inscriptions : une naissance de plus décale toutes les suivantes. S'il décidait de quoi que ce soit, un enfant né à un bout du monde rebattrait les cartes à l'autre bout, sans aucune cause.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, PartialOrd, Ord)]
+#[repr(transparent)]
+pub struct Etoile(pub u32);
+impl Etoile { pub fn naitre(mere: Etoile, pere: Etoile, quand: i32) -> Etoile { Etoile((brasser(brasser((mere.0 as u64) << 32 | pere.0 as u64) ^ quand as u32 as u64 ^ nom("étoile")) >> 20) as u32) } }
+impl From<Etoile> for u64 { fn from(e: Etoile) -> u64 { e.0 as u64 } }
+
 /// Des mois. Les premiers débarquent en l'an 1, et ils avaient déjà un âge : on compte d'un peu plus tôt.
 pub type Date = i32;
 pub const DEBARQUEMENT: Date = 1200;
@@ -62,6 +72,7 @@ pub struct Ame {
     pub conjoint: Aid,
     /// L'événement qui l'a marqué.
     pub marque: u32,
+    pub etoile: Etoile,
     pub ne: u16,
     pub prenom: u16,
     pub famille: u16,
@@ -79,7 +90,8 @@ impl Ame {
     pub fn femme(&self) -> bool { self.etat & FEMME != 0 }
     pub fn a(&self, quoi: u8) -> bool { self.etat & quoi != 0 }
     pub fn age(&self, d: Date) -> i32 { (d - self.ne as i32).max(0) / 12 }
-    pub fn trait_(&self, quoi: Trait) -> i32 { caractere(self.id, quoi) }
+    pub fn trait_(&self, quoi: Trait) -> i32 { caractere(self.etoile, quoi) }
+    pub fn genie(&self) -> i32 { genie(self.etoile) }
 }
 
 /// Ce qu'on est, et que personne n'a décidé.
@@ -89,16 +101,16 @@ impl Trait {
     const fn cle(self) -> u64 { match self { Trait::Courage => nom("courage"), Trait::Ambition => nom("ambition"), Trait::Compassion => nom("compassion"), Trait::Ruse => nom("ruse"), Trait::Foi => nom("foi"), Trait::Parole => nom("parole"), Trait::Guerre => nom("guerre"), Trait::Folie => nom("folie") } }
 }
 
-/// Un trait, entre 1 et 100, autour de 50. Il ne se range nulle part : il se lit dans le numéro de chacun, toujours pareil.
+/// Un trait, entre 1 et 100, autour de 50. Il ne se range nulle part : il se lit dans l'étoile de chacun, toujours pareil.
 #[inline]
-pub fn caractere(p: Aid, quoi: Trait) -> i32 {
-    let k = brasser(p as u64 ^ quoi.cle());
+pub fn caractere(e: Etoile, quoi: Trait) -> i32 {
+    let k = brasser(e.0 as u64 ^ quoi.cle());
     (((k & 0xFFFF) * 101 >> 16) + ((k >> 16 & 0xFFFF) * 101 >> 16) + ((k >> 32 & 0xFFFF) * 101 >> 16)) as i32 / 3
 }
 /// Le talent de mener des hommes. Un sur un million en a plus de 990 : il peut naître roi ou berger.
 #[inline]
-pub fn genie(p: Aid) -> i32 {
-    let k = brasser(p as u64 ^ nom("génie"));
+pub fn genie(e: Etoile) -> i32 {
+    let k = brasser(e.0 as u64 ^ nom("génie"));
     let u = (k >> 44) as i64; // vingt bits : un million de rangs
     // La plupart sont ordinaires ; le reste monte de plus en plus haut, et de plus en plus seul.
     let reste = ((1i64 << 20) - u).max(1);
@@ -144,15 +156,15 @@ mod essais {
     use super::*;
 
     #[test]
-    fn une_ame_tient_en_trente_deux_octets() { assert_eq!(std::mem::size_of::<Ame>(), 32); }
+    fn une_ame_tient_en_trente_six_octets() { assert_eq!(std::mem::size_of::<Ame>(), 36); }
 
     #[test]
     fn le_genie_est_rare_et_le_caractere_ne_change_pas() {
-        assert_eq!(caractere(1234, Trait::Courage), caractere(1234, Trait::Courage));
+        assert_eq!(caractere(Etoile(1234), Trait::Courage), caractere(Etoile(1234), Trait::Courage));
         let n = 2_000_000;
-        let m = (1..=n).filter(|&p| genie(p) > 990).count();
+        let m = (1..=n).filter(|&p| genie(Etoile(p)) > 990).count();
         assert!((200..2_000).contains(&m), "{m} génies sur deux millions");
-        let moyen: i64 = (1..=100_000).map(|p| caractere(p, Trait::Foi) as i64).sum::<i64>() / 100_000;
+        let moyen: i64 = (1..=100_000).map(|p| caractere(Etoile(p), Trait::Foi) as i64).sum::<i64>() / 100_000;
         assert!((48..=51).contains(&moyen), "{moyen}");
     }
 

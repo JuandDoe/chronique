@@ -42,7 +42,7 @@ impl Loupe {
         let ici = |x: f32, y: f32| (y.clamp(0.0, r.h as f32 - 1.0) as usize) * r.l + x.clamp(0.0, r.l as f32 - 1.0) as usize;
         let sec = |x: f32, y: f32| r.z[ici(x, y)] > 2.0 && lac[ici(x, y)] == 0;
         let penche = |x: f32, y: f32| [(r.z[ici(x + 1.0, y)] - r.z[ici(x - 1.0, y)]) / 2.0, (r.z[ici(x, y + 1.0)] - r.z[ici(x, y - 1.0)]) / 2.0];
-        let mut d = Cle::new(t.graine, "pré", b.evt as i64).pour(0);
+        let mut d = Cle::new(t.graine, "pré", 0).pour(t.cle_evt(b.evt));
         // Il faut sortir de la ville, et de la place pour les deux lignes.
         let hommes: u32 = b.camps.iter().map(|c| c.hommes).max().unwrap_or(0);
         let demi = ((hommes as f32 / 90.0 * 1.9).sqrt() * 24.0 / 1000.0).min(1.1);

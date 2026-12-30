@@ -2,7 +2,7 @@
 //!
 //! Repères : `naitre()`, `mourir()`, `vie()` ; un `Seau` tient 65 536 vies de suite, et se range quand le dernier de ses gens est mort. `tasser()` écrit colonne par colonne, par différences : deux enfants d'un même village se ressemblent. Le fichier ne fait que grandir ; ce qu'il faut pour le relire (où est chaque seau, et ceux qui sont encore ouverts) s'écrit avec le monde, dans `garder.rs`. Les numéros suivent l'année puis le lieu, ce qui permet de retrouver les enfants de quelqu'un.
 
-use super::ames::{Aid, Ame, Date, Metier, FEMME};
+use super::ames::{Aid, Ame, Date, Etoile, Metier, FEMME};
 use super::des::ensemble;
 use super::garder::{petit, Garde};
 use super::image::{ouvrir, serrer};
@@ -35,7 +35,7 @@ impl Fin {
     pub fn violente(self) -> bool { !matches!(self, Fin::Vivant | Fin::Berceau | Fin::Maladie | Fin::Vieillesse | Fin::Couches | Fin::Accident | Fin::Chagrin) }
 }
 
-/// Une vie, telle que le registre la garde : trente-deux octets.
+/// Une vie, telle que le registre la garde : trente-six octets.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[repr(C)]
 pub struct Vie {
@@ -44,6 +44,7 @@ pub struct Vie {
     pub conjoint: Aid,
     /// L'événement qui l'a tué, plus un. Zéro : aucun.
     pub evt: u32,
+    pub etoile: Etoile,
     pub ne: u16,
     /// Le mois de sa mort. Zéro : encore en vie.
     pub mort: u16,
@@ -98,7 +99,7 @@ impl Registre {
         if self.ouverts.back().unwrap().vies.len() == SEAU { let base = self.suivant(); self.ouverts.push_back(Seau { base, vivants: 0, vies: Vec::with_capacity(SEAU) }); }
         let s = self.ouverts.back_mut().unwrap();
         a.id = s.base + s.vies.len() as Aid;
-        s.vies.push(Vie { mere: a.mere, pere: a.pere, ne: a.ne, lieu_ne: lieu as u16, prenom: a.prenom, famille: a.famille, etat: a.etat, metier: a.metier, ..Vie::default() });
+        s.vies.push(Vie { mere: a.mere, pere: a.pere, etoile: a.etoile, ne: a.ne, lieu_ne: lieu as u16, prenom: a.prenom, famille: a.famille, etat: a.etat, metier: a.metier, ..Vie::default() });
         s.vivants += 1;
         a.id
     }
@@ -190,7 +191,7 @@ impl Registre {
     }
     pub fn chemin(&self) -> Option<&Path> { self.chemin.as_deref() }
     /// Ce que le registre prend en mémoire en ce moment, en octets.
-    pub fn poids(&self) -> usize { self.ouverts.len() * SEAU * 32 }
+    pub fn poids(&self) -> usize { self.ouverts.len() * SEAU * std::mem::size_of::<Vie>() }
 }
 
 fn signe(x: i64) -> u64 { ((x << 1) ^ (x >> 63)) as u64 }
@@ -217,6 +218,8 @@ fn tasser(v: &[Vie]) -> Vec<u8> {
     for x in v { o.push(x.etat); }
     for x in v { o.push(x.enfants); }
     for x in v { o.push(x.fin as u8); }
+    // Une étoile ne ressemble à aucune autre : elle s'écrit telle quelle.
+    for x in v { o.extend(x.etoile.0.to_le_bytes()); }
     o
 }
 
@@ -238,8 +241,8 @@ fn detasser(o: &[u8]) -> Option<Vec<Vie>> {
     for x in v.iter_mut() { x.evt = des(lire()?) as u32; }
     for x in v.iter_mut() { x.prenom = des(lire()?) as u16; }
     for x in v.iter_mut() { x.famille = des(lire()?) as u16; }
-    let r = o.get(i..i + n * 4)?;
-    for (k, x) in v.iter_mut().enumerate() { x.metier = *Metier::TOUS.get(r[k] as usize)?; x.etat = r[n + k]; x.enfants = r[2 * n + k]; x.fin = *Fin::TOUTES.get(r[3 * n + k] as usize)?; }
+    let r = o.get(i..i + n * 8)?;
+    for (k, x) in v.iter_mut().enumerate() { x.metier = *Metier::TOUS.get(r[k] as usize)?; x.etat = r[n + k]; x.enfants = r[2 * n + k]; x.fin = *Fin::TOUTES.get(r[3 * n + k] as usize)?; x.etoile = Etoile(u32::from_le_bytes(r[4 * (n + k)..][..4].try_into().ok()?)); }
     Some(v)
 }
 
@@ -250,7 +253,7 @@ mod essais {
 
     #[test]
     fn une_vie_rangee_se_relit_pareille() {
-        assert_eq!(std::mem::size_of::<Vie>(), 32);
+        assert_eq!(std::mem::size_of::<Vie>(), 36);
         let dossier = std::env::temp_dir().join(format!("chronique-registre-{}", std::process::id()));
         std::fs::create_dir_all(&dossier).unwrap();
         let chemin = dossier.join("vies.bin");
@@ -259,7 +262,7 @@ mod essais {
         let mut attendu = vec![Vie::default()];
         for k in 1..=(SEAU as u32 * 25 + 17) {
             let mut d = c.pour(k as u64);
-            let mut a = Ame { mere: d.n(k), pere: d.n(k), ne: (k / 3000) as u16, prenom: d.n(2000) as u16, famille: d.n(60_000) as u16, etat: d.n(2) as u8, ..Ame::default() };
+            let mut a = Ame { mere: d.n(k), pere: d.n(k), etoile: Etoile(d.brut() as u32), ne: (k / 3000) as u16, prenom: d.n(2000) as u16, famille: d.n(60_000) as u16, etat: d.n(2) as u8, ..Ame::default() };
             assert_eq!(r.naitre(&mut a, k as usize % 900), k);
             // Celui-ci ne meurt jamais : son seau attendra la fin.
             if k as usize != SEAU * 24 + 5 { (a.conjoint, a.enfants) = (d.n(k), d.n(9) as u8); r.mourir(&a, 1000 + d.n(400) as i32, d.n(900) as usize, *d.choix(&Fin::TOUTES[1..]), d.sur(1, 9).then_some(k)); }

@@ -60,7 +60,7 @@ impl Carte {
         let ciel = Ciel::lever(graine, taille, &relief);
         let eaux = Eaux::couler(graine, taille, &mut relief, &ciel);
         let (l, h) = (ciel.l, ciel.h);
-        let g = Cle::new(graine, "sol", 0).pour(0).brut();
+        let g = Cle::new(graine, "sol", 0).des().brut();
         let cases: Vec<Case> = grille(l, h, |x, y| {
             let (mut terre, mut z, mut haut, mut bas, mut fleuve, mut lac) = (0, 0.0, f32::MIN, f32::MAX, 0f32, 0);
             for b in 0..PAS { for a in 0..PAS {

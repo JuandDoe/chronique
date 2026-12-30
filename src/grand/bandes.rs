@@ -62,12 +62,12 @@ impl Terre {
         }
         let Some((peuple, (gens, lieux))) = par_peuple.into_iter().max_by_key(|x| (x.1 .0, x.0)) else { return };
         if (gens as i64) < self.taille.mesure() * 3 / 2 { return; }
-        let mut d = self.cle("horde").pour(peuple as u64);
+        let mut d = self.cle("horde").pour(self.cle_evt(self.peuples[peuple as usize].evt));
         // Ce qui les pousse : la terre qui ne boit plus, le ciel gris. Ou rien, quand c'est lui.
         let sec = lieux.iter().filter_map(|&l| self.secheresse(l)).max_by_key(|&e| (self.evts[e as usize].n[0], e)).filter(|&e| self.evts[e as usize].n[0] >= 5);
         let ciel = self.malheurs.ciel.filter(|c| c.1 > self.date).map(|c| c.0);
         let date = self.date;
-        let meneur = lieux.iter().filter(|&&l| self.lieux[l].fief == PERSONNE || self.fiefs[self.lieux[l].fief as Fid].siege as usize != l).flat_map(|&l| self.lieux[l].ames.iter().filter(|a| !a.femme() && (22..46).contains(&a.age(date)) && a.rang < 2 && a.metier != Metier::Captif).map(move |a| (genie(a.id), a.id, l))).max();
+        let meneur = lieux.iter().filter(|&&l| self.lieux[l].fief == PERSONNE || self.fiefs[self.lieux[l].fief as Fid].siege as usize != l).flat_map(|&l| self.lieux[l].ames.iter().filter(|a| !a.femme() && (22..46).contains(&a.age(date)) && a.rang < 2 && a.metier != Metier::Captif).map(move |a| (a.genie(), a.id, l))).max();
         let Some((talent, chef, ici)) = meneur else { return };
         let chance = if sec.is_some() { 26 } else if ciel.is_some() { 18 } else if talent > 992 { 4 } else { 1 };
         if !d.sur(chance, 1000) { return; }
@@ -100,7 +100,7 @@ impl Terre {
             let mut v = vec![];
             self.lieux[l].ranger();
             let roi: Vec<Aid> = self.fiefs.iter().filter(|x| x.vit() && x.siege as usize == l && x.seigneur != chef).map(|x| x.seigneur).collect();
-            let mut des = self.cle("chariots").pour(l as u64);
+            let mut des = self.cle("chariots").pour(self.cle_lieu(l));
             if l != ici && des.pct(12) { continue; }
             self.lieux[l].ames.retain(|a| { let reste = a.id != chef && (a.rang >= 2 || roi.contains(&a.id) || a.metier == Metier::Captif || a.a(ATTEND) || a.age(date) > 60 && des.pct(60) || l == ici && des.pct(14)); if !reste { v.push(*a); } reste });
             let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
@@ -116,7 +116,7 @@ impl Terre {
         (a.suite, a.errante, a.chef, a.genie, a.moral) = (suite, true, chef, talent, 26);
         a.vivres = n as i64 * 20;
         self.fiefs[f].gens = n;
-        self.hordes.push(Horde { evt: e, fief: f as u16, chef, partis: n, pays: 0, envie: 1 + caractere(chef, Trait::Ambition) / 22 });
+        self.hordes.push(Horde { evt: e, fief: f as u16, chef, partis: n, pays: 0, envie: 1 + lui.trait_(Trait::Ambition) / 22 });
         self.armees.push(a);
         self.voies.vieux = true;
     }
@@ -153,11 +153,11 @@ impl Terre {
             self.armees[a].reste = 0;
             self.fiefs[f].las = 0;
             // On a vu la fumée à trois jours de marche. Les vieilles querelles attendront.
-            let mut d = self.cle("fumée").pour(g as u64);
+            let (cle, ici) = (self.cle("fumée"), self.cle_fief(x));
             for z in self.souverains().collect::<Vec<_>>() {
                 if z == f || z == x || self.guerres_de(z) > 0 || self.fiefs[z].regence > self.date { continue; }
                 let km = self.carte.distance(self.lieux[self.fiefs[z].siege as usize].case as usize, self.lieux[self.fiefs[x].siege as usize].case as usize);
-                if km < 420 && d.pct(46 - km / 14 - self.haine(self.peuple_de(z) as u16, self.peuple_de(x) as u16) / 4) { self.rejoindre(g, 1, z, e, false); }
+                if km < 420 && cle.pour2(ici, self.cle_fief(z)).pct(46 - km / 14 - self.haine(self.peuple_de(z) as u16, self.peuple_de(x) as u16) / 4) { self.rejoindre(g, 1, z, e, false); }
             }
         }
     }
@@ -253,7 +253,7 @@ impl Terre {
         for (l, x) in a.suite { gens.entry(l).or_default().push(x); }
         let cle = self.cle("débandade");
         for (l, mut g) in gens {
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l as usize));
             let sort = d.entre(0, 99);
             if sort < tues { let (vivants, morts): (Vec<Ame>, Vec<Ame>) = g.into_iter().partition(|_| d.pct(18)); for x in &morts { self.mourir(x, a.ou as usize, Fin::Sac, Some(e)); } g = vivants; }
             self.renouer(&mut g);
@@ -270,7 +270,7 @@ impl Terre {
         for a in 0..self.armees.len() {
             if !self.armees[a].errante { continue; }
             let (ou, evt) = (self.armees[a].ou as usize, self.armees[a].evt);
-            let part = |x: &Ame| cle.pour(x.id as u64).n(100_000) < risque(x.age(date), 2100);
+            let part = |x: &Ame| cle.pour(x.etoile).n(100_000) < risque(x.age(date), 2100);
             let (morts, vifs): (Vec<_>, Vec<_>) = std::mem::take(&mut self.armees[a].suite).into_iter().partition(|x| part(&x.1));
             for x in &morts { self.mourir(&x.1, ou, if x.1.age(date) > 60 { Fin::Vieillesse } else { Fin::Maladie }, Some(evt)); }
             let (grands, reste): (Vec<_>, Vec<_>) = vifs.into_iter().partition(|x| !x.1.femme() && (16..50).contains(&x.1.age(date)));
@@ -281,7 +281,7 @@ impl Terre {
         }
         for t in 0..self.troupes.len() {
             let (ou, evt) = (self.troupes[t].ou as usize, self.troupes[t].evt);
-            let (morts, vifs): (Vec<Homme>, Vec<Homme>) = std::mem::take(&mut self.troupes[t].hommes).into_iter().partition(|h| cle.pour(h.ame.id as u64).n(100_000) < risque(h.ame.age(date), 2600));
+            let (morts, vifs): (Vec<Homme>, Vec<Homme>) = std::mem::take(&mut self.troupes[t].hommes).into_iter().partition(|h| cle.pour(h.ame.etoile).n(100_000) < risque(h.ame.age(date), 2600));
             for h in &morts { self.mourir(&h.ame, ou, Fin::Maladie, Some(evt)); }
             self.troupes[t].hommes = vifs;
         }
@@ -294,13 +294,13 @@ impl Terre {
         let d = self.date;
         let w = &self.guerres[a.guerre as usize];
         if a.hommes.len() < 500 || d - w.debut < 20 || self.troupes.iter().filter(|t| !t.hommes.is_empty()).count() > 9 { return; }
-        let mut des = self.cle("compagnie").pour(a.evt as u64);
+        let mut des = self.cle("compagnie").pour(self.cle_evt(a.evt));
         if !des.pct(20) { return; }
         let part = |h: &Homme| h.ame.conjoint == 0 && h.ame.rang < 2 && h.ame.age(d) < 44 && (h.ame.metier == Metier::Soldat || h.ame.trait_(Trait::Courage) + h.ame.trait_(Trait::Ambition) - h.ame.trait_(Trait::Compassion) > 52);
         let (v, reste): (Vec<Homme>, Vec<Homme>) = std::mem::take(&mut a.hommes).into_iter().partition(part);
         a.hommes = reste;
         if v.len() < 160 { a.hommes.extend(v); a.hommes.sort_unstable_by_key(|h| h.ame.id); return; }
-        let chef = v.iter().max_by_key(|h| (genie(h.ame.id) + h.ame.trait_(Trait::Ambition) * 4, h.ame.id)).unwrap().ame;
+        let chef = v.iter().max_by_key(|h| (h.ame.genie() + h.ame.trait_(Trait::Ambition) * 4, h.ame.id)).unwrap().ame;
         let e = self.arrive(Evt::new(Genre::Compagnie).a(a.ou as usize).qui(chef.id).n(v.len() as i32, 0).trone(a.tete as Fid).car(self.guerres[a.guerre as usize].derniere).pese(12 + (v.len() as u32 / 100).max(1).ilog2() as i32 * 6));
         let mut v = v;
         for h in &mut v { h.ame.metier = Metier::Soldat; if matches!(h.arme, Arme::Fourche | Arme::Lance) { h.arme = Arme::Pique; } *a.partis.entry(h.lieu).or_insert(1) -= 1; }
@@ -326,7 +326,7 @@ impl Terre {
         for t in 0..self.troupes.len() {
             let n = self.troupes[t].hommes.len();
             if n == 0 { continue; }
-            let mut d = self.cle("troupe").pour(t as u64);
+            let mut d = self.cle("troupe").pour(self.cle_evt(self.troupes[t].evt));
             if n < 70 { self.poser_les_armes(t); continue; }
             if !self.registre.vit(self.troupes[t].chef) || !self.troupes[t].hommes.iter().any(|h| h.ame.id == self.troupes[t].chef) { let c = self.troupes[t].hommes.iter().max_by_key(|h| (h.ame.trait_(Trait::Ambition) + h.ame.trait_(Trait::Courage), h.ame.id)).unwrap().ame; self.troupes[t].chef = c.id; let e = self.troupes[t].evt; self.retenir(&c, e); }
             // Celui qui devait payer a oublié. Eux non.
@@ -345,7 +345,7 @@ impl Terre {
                     a.troupe = t as u16;
                     a.vivres = n as i64 * 20;
                     a.chef = self.troupes[t].chef;
-                    a.genie = (genie(a.chef) + caractere(a.chef, Trait::Guerre) * 2).min(999);
+                    a.genie = (self.genie_de(a.chef) + self.trait_de(a.chef, Trait::Guerre) * 2).min(999);
                     self.armees.push(a);
                     continue;
                 }
@@ -432,7 +432,7 @@ impl Terre {
         let cle = self.cle("gueux");
         for t in self.souverains().collect::<Vec<_>>() {
             if self.fiefs[t].gens < 6000 || self.fiefs[t].seigneur == 0 || self.guerres_de(t) > 1 || self.date - self.fiefs[t].gueux < 45 * 12 { continue; }
-            let mut d = cle.pour(t as u64);
+            let mut d = cle.pour(self.cle_fief(t));
             let v: Vec<usize> = self.arbre(t).into_iter().flat_map(|f| self.fiefs[f].lieux.clone()).map(|l| l as usize).filter(|&l| self.lieux[l].vivant() && !self.lieux[l].siege).collect();
             if v.is_empty() { continue; }
             let faim: Vec<usize> = v.iter().copied().filter(|&l| self.lieux[l].assiette < 84 && self.lieux[l].taux >= 12).collect();
@@ -473,7 +473,7 @@ impl Terre {
         self.fiefs[gueux].jacquerie = false;
         let (ici, chez) = (self.fiefs[gueux].siege as usize, self.fiefs[roi].siege as usize);
         let lui = self.fiefs[gueux].seigneur;
-        let mut d = self.cle("gibets").pour(gueux as u64);
+        let mut d = self.cle("gibets").pour(self.cle_fief(gueux));
         if vainqueur == Some(1) && lui != 0 && self.lieux[ici].trouver(lui).is_some() {
             // Il dort dans le lit du roi. Le matin, on lui demande quoi faire pour l'impôt.
             let x = self.arrive(Evt::new(Genre::RoiDesGueux).a(chez).qui(lui).qui(self.fiefs[roi].seigneur).trone(roi).n(self.fiefs[roi].gens as i32, 0).car(e).pese(40 + self.fiefs[roi].titre as i32 * 14));

@@ -153,7 +153,7 @@ impl Relief {
     pub fn sculpter(graine: u64, t: Taille) -> Relief {
         let (l, h) = t.points();
         let cle = Cle::new(graine, "terre", 0);
-        let mut essais: Vec<u64> = (0..24).map(|k| cle.pour(k).brut()).collect();
+        let mut essais: Vec<u64> = (0..24u64).map(|k| cle.pour(k).brut()).collect();
         let notes = ensemble(1 << 30, &mut essais, |_, g| beaute(*g, t));
         let k = (0..essais.len()).max_by(|&a, &b| notes[a].0.total_cmp(&notes[b].0).then(b.cmp(&a))).unwrap();
         let (g, niveau) = (essais[k], notes[k].1);
@@ -224,7 +224,7 @@ fn plaques(g: u64, t: Taille, l: f32, h: f32) -> Vec<Plaque> {
     let mut v: Vec<Plaque> = vec![];
     let mut k = 0;
     while v.len() < n {
-        let mut d = cle.pour(k);
+        let mut d = cle.pour(k as u64);
         k += 1;
         let (x, y) = (d.f() * l, d.f() * h);
         if k < 400 && v.iter().any(|p| (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < l * h / n as f32 * 0.45) { continue; }
@@ -254,7 +254,7 @@ fn volcans(g: u64, t: Taille, v: &[Plaque], l: usize, h: usize, z: &mut [f32], t
     let (cle, mut o): (Cle, Vec<Volcan>) = (Cle::new(g, "volcans", 0), vec![]);
     for k in 0..6000u64 {
         if o.len() == n { break; }
-        let mut d = cle.pour(k);
+        let mut d = cle.pour(k as u64);
         let (x, y) = (d.n(l as u32) as usize, d.n(h as u32) as usize);
         if x < 20 || y < 20 || x + 20 > l || y + 20 > h || !terre[y * l + x] { continue; }
         let c = contact(v, g, x as f32, y as f32);

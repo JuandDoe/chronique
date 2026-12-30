@@ -2,7 +2,7 @@
 //!
 //! Repères : `mener()` prend deux `Ost` et un `Champ`, et rend une `Issue` : le sort de chacun, la minute, et celui qui l'a frappé. Une compagnie tient cent hommes en rangs ; seul le premier rang frappe, et celui de derrière prend la place du mort. Même liste, même terrain, même graine : même bataille, ce qui permet de la revoir mille ans après (`temoin`).
 
-use super::ames::{caractere, Aid, Trait};
+use super::ames::Aid;
 use super::des::{Cle, Des};
 
 /// Ce qu'on tient dans les mains.
@@ -26,6 +26,9 @@ pub struct Soldat {
     pub lieu: u16,
     /// Sous quelle bannière.
     pub fief: u16,
+    /// Son talent de se battre et son courage, sur cent : on rejoue la journée sans rouvrir le registre.
+    pub bras: u8,
+    pub coeur: u8,
     pub age: u8,
     pub arme: Arme,
     /// Un soldat de métier, un noble : quelqu'un qui sait.
@@ -144,7 +147,7 @@ struct Compagnie {
 /// Livre la bataille. `temoin` reçoit la place de chaque compagnie toutes les deux minutes.
 pub fn mener(osts: [&Ost; 2], champ: &Champ, mut temoin: Option<&mut dyn FnMut(u32, &[Vue])>) -> Issue {
     let cle = Cle::new(champ.graine, "mêlée", 0);
-    let mut d = cle.pour(0);
+    let mut d = cle.des();
     let mut sorts = [vec![Destin::default(); osts[0].hommes.len()], vec![Destin::default(); osts[1].hommes.len()]];
     let mut forts: Vec<Fort> = vec![];
     let mut c: Vec<Compagnie> = vec![];
@@ -152,7 +155,7 @@ pub fn mener(osts: [&Ost; 2], champ: &Champ, mut temoin: Option<&mut dyn FnMut(u
     // Ce que vaut chacun, une fois pour toutes.
     let vaut: [Vec<i16>; 2] = [0, 1].map(|k| osts[k].hommes.iter().map(|h| {
         let age = h.age as i32;
-        (caractere(h.id, Trait::Guerre) / 2 + if h.sait { 45 } else { 0 } + 25 - (age - 28).abs().min(40) * 2 / 3) as i16
+        (h.bras as i32 / 2 + if h.sait { 45 } else { 0 } + 25 - (age - 28).abs().min(40) * 2 / 3) as i16
     }).collect());
     let total = [osts[0].hommes.len().max(1), osts[1].hommes.len().max(1)];
     let chef_rang = [0, 1].map(|k| osts[k].hommes.iter().position(|h| h.id == osts[k].chef));
@@ -270,7 +273,7 @@ pub fn mener(osts: [&Ost; 2], champ: &Champ, mut temoin: Option<&mut dyn FnMut(u
     let nuit = perdant.is_none();
     let perd = perdant.unwrap_or_else(|| { let p = [0, 1].map(|k| sorts[k].iter().filter(|s| s.sort != Sort::Vivant).count() * 1000 / total[k]); (p[1] > p[0]) as usize });
     let minute = (pas / 2) as u16;
-    if !nuit { fuir(perd, &mut c, osts, champ, &mut sorts, &mut forts, minute, &mut cle.pour(99)); }
+    if !nuit { fuir(perd, &mut c, osts, champ, &mut sorts, &mut forts, minute, &mut cle.pour(99u64)); }
     if let Some(t) = temoin.as_mut() { t(pas / 2, &regarder(&c)); }
     Issue { gagnant: 1 - perd, minutes: pas / 2, sorts, forts }
 }
@@ -302,7 +305,7 @@ fn ranger(camp: usize, ost: &Ost, champ: &Champ, c: &mut Vec<Compagnie>, d: &mut
         let x = (file as f32 - (combien as f32 - 1.0) / 2.0) * 24.0;
         let y = sens * (260.0 + rang as f32 * 26.0);
         let aile = if en_reserve { 3 } else if file * 3 < combien { 0 } else if file * 3 >= combien * 2 { 2 } else { 1 };
-        let brave: i32 = l.iter().step_by(4).map(|&i| caractere(v[i as usize].id, Trait::Courage)).sum::<i32>() / l.len().div_ceil(4) as i32;
+        let brave: i32 = l.iter().step_by(4).map(|&i| v[i as usize].coeur as i32).sum::<i32>() / l.len().div_ceil(4) as i32;
         let pente = if camp == 0 { champ.pente } else { -champ.pente };
         let tire = l.iter().step_by(5).map(|&i| v[i as usize].arme.portee().0).fold(0.0, f32::max);
         c.push(Compagnie { camp, x, y, aile, depart: l.len(), coeur: 20 + brave / 2 + if sait { 22 } else { 0 } + talent + ost.moral + pente * 3 + d.entre(-7, 7) + if champ.haine { 5 } else { 0 }, debout: l, cible: usize::MAX, rompue: false, cheval, tire, elan: if cheval { 3 } else { 1 }, attend: en_reserve, fatigue: 0 });
@@ -427,7 +430,7 @@ fn fuir(perd: usize, c: &mut [Compagnie], osts: [&Ost; 2], champ: &Champ, sorts:
     // Ceux d'un même village, qui ne sont pas partis.
     let carre = (0..c.len()).filter(|&k| c[k].camp == perd && !c[k].rompue && c[k].debout.len() > 12).max_by_key(|&k| (c[k].coeur, k));
     // On court après celui qu'on avait en face, pas après quelqu'un à l'autre bout du champ : les chasseurs sont rangés le long de la ligne.
-    let mut chasseurs: Vec<(i32, Aid)> = c.iter().filter(|q| q.camp == gagne && !q.rompue).flat_map(|q| q.debout.iter().map(|&h| (q.x as i32, q.cheval, osts[gagne].hommes[h as usize].id))).filter(|&(_, cheval, id)| cheval || id % 3 == 0).map(|x| (x.0, x.2)).collect();
+    let mut chasseurs: Vec<(i32, Aid)> = c.iter().filter(|q| q.camp == gagne && !q.rompue).flat_map(|q| q.debout.iter().filter(|&&h| q.cheval || h % 3 == 0).map(|&h| (q.x as i32, osts[gagne].hommes[h as usize].id))).collect();
     chasseurs.sort_unstable();
     let chasseur = |x: f32, d: &mut Des| -> Aid {
         if chasseurs.is_empty() { return 0; }
@@ -470,7 +473,7 @@ mod essais {
     use super::*;
 
     fn ost(n: usize, premier: u32, sait: usize, chevaux: usize) -> Ost {
-        let hommes = (0..n as u32).map(|k| Soldat { id: premier + k, lieu: (premier / 1000 + k / 130) as u16, fief: (k / 900) as u16, age: 18 + (k * 7 % 30) as u8, arme: if (k as usize) < chevaux { Arme::Cheval } else if (k as usize) < sait { Arme::Epee } else if k % 6 == 0 { Arme::Arc } else { Arme::Lance }, sait: (k as usize) < sait, mage: false }).collect();
+        let hommes = (0..n as u32).map(|k| Soldat { id: premier + k, lieu: (premier / 1000 + k / 130) as u16, fief: (k / 900) as u16, bras: 30 + (k * 11 % 41) as u8, coeur: 30 + (k * 17 % 41) as u8, age: 18 + (k * 7 % 30) as u8, arme: if (k as usize) < chevaux { Arme::Cheval } else if (k as usize) < sait { Arme::Epee } else if k % 6 == 0 { Arme::Arc } else { Arme::Lance }, sait: (k as usize) < sait, mage: false }).collect();
         Ost { hommes, chef: premier, genie: 300, moral: 0, rancune: false }
     }
 

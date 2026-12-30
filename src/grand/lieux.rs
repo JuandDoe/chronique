@@ -128,6 +128,11 @@ pub struct Bilan {
 impl Lieu {
     pub fn vivant(&self) -> bool { self.mort.is_none() && !self.ames.is_empty() }
     pub fn trouver(&self, p: Aid) -> Option<usize> { self.ames.binary_search_by_key(&p, |a| a.id).ok() }
+    /// Sous quel toit : l'étoile de celle qui le tient, ou la sienne. Un ménage et ses enfants ont la même : ils partent ensemble, ou restent ensemble.
+    pub fn foyer(&self, a: &Ame) -> Etoile {
+        let elle = if a.conjoint != 0 { if a.femme() { None } else { self.trouver(a.conjoint) } } else if a.mere != 0 { self.trouver(a.mere) } else { None };
+        elle.map_or(a.etoile, |k| self.ames[k].etoile)
+    }
     /// Quelqu'un s'installe. On remet la liste en ordre au prochain passage.
     pub fn accueillir(&mut self, a: Ame) { if self.ames.last().is_some_and(|d| d.id > a.id) { self.brouille = true; } self.ames.push(a); }
     pub fn ranger(&mut self) { if self.brouille { self.ames.sort_by_key(|a| a.id); self.brouille = false; } }
@@ -183,7 +188,7 @@ impl Lieu {
         for i in 0..n {
             let a = self.ames[i];
             let age = a.age(d);
-            let mut des = c.vie.pour(a.id as u64);
+            let mut des = c.vie.pour(a.etoile);
             if des.n(100_000) < risque(age, dur) && a.sang != super::folie::AUTRE_CHOSE {
                 let fin = if self.assiette < 82 && des.pct(100 - self.assiette) { Fin::Faim } else if age < 2 { Fin::Berceau } else if age > 63 && des.pct(70) { Fin::Vieillesse } else if (8..60).contains(&age) && des.pct(22) { Fin::Accident } else { Fin::Maladie };
                 b.morts.push((a, fin));
@@ -198,7 +203,7 @@ impl Lieu {
                 None if des.pct(4) => match (0..9).map(|_| self.ames[des.n(n as u32) as usize]).find(|q| !q.femme() && (18..56).contains(&q.age(d)) && q.id != a.pere && (a.mere == 0 || q.mere != a.mere)) { Some(q) => q, None => continue },
                 None => continue,
             };
-            let mut sien = c.berceau.pour(a.id as u64);
+            let mut sien = c.berceau.pour(a.etoile);
             let mut petit = naitre(&a, &pere, d, style, &c.modes[self.peuple as usize], &mut sien);
             // On reprend le prénom d'un enfant mort, jamais celui d'un vivant.
             for _ in 0..4 { if freres.binary_search(&(a.id, petit.prenom)).is_err() { break; } petit.prenom = noms::donner(style, petit.femme(), &mut sien); }
@@ -229,7 +234,7 @@ impl Lieu {
         let mut partis = vec![];
         for k in 0..self.ames.len() {
             let a = self.ames[k];
-            if a.metier != Metier::Captif || !c.depart.pour(a.id as u64 ^ 3 << 40).pct(9) { continue; }
+            if a.metier != Metier::Captif || !c.depart.pour2(a.etoile, 3u64).pct(9) { continue; }
             self.ames[k].metier = Metier::Paysan;
             if let Some(j) = self.trouver(a.conjoint).filter(|_| a.conjoint != 0) {
                 // On les avait séparés, et ils se retrouvent ici, sans l'avoir cherché.
@@ -254,7 +259,7 @@ impl Lieu {
             let age = a.age(d);
             if age != 14 && !(trop > 115 && a.metier == Metier::Paysan && (15..45).contains(&age)) { continue; }
             if a.rang > 1 { a.metier = Metier::Noble; continue; }
-            let mut des = c.depart.pour(a.id as u64 ^ 1 << 40);
+            let mut des = c.depart.pour2(a.etoile, 1u64);
             // Deux parents qui le portaient, et quelque chose se casse dans la pièce sans qu'on l'ait touché.
             if age == 14 && a.sang == 2 && des.pct(60) { a.etat |= MAGE; a.metier = Metier::Mage; continue; }
             if age == 14 { if a.metier != Metier::Paysan && des.pct(if ville { 74 } else { 34 }) { continue; } } else if !des.sur((trop - 100).min(100) as u32, 700) { continue; }
@@ -273,14 +278,14 @@ impl Lieu {
         let (mut hommes, mut femmes): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
         for (i, a) in self.ames.iter().enumerate() {
             // Dans les grandes maisons, on ne se marie pas comme cela. Et l'on épouse rarement quelqu'un qui fait trembler la vaisselle.
-            if a.conjoint != 0 || a.rang > 1 || a.a(ATTEND) || a.a(MAGE) && a.id % 4 != 0 { continue; }
+            if a.conjoint != 0 || a.rang > 1 || a.a(ATTEND) || a.a(MAGE) && a.etoile.0 % 4 != 0 { continue; }
             let age = a.age(d);
             if a.femme() { if (18..44).contains(&age) { femmes.push(i); } } else if (18..60).contains(&age) { hommes.push(i); }
         }
         let mut pris = vec![false; hommes.len()];
         for i in femmes {
             let a = self.ames[i];
-            let mut des = c.noces.pour(a.id as u64);
+            let mut des = c.noces.pour(a.etoile);
             if des.n(1000) >= if a.age(d) < 20 || a.a(VEUF) { part * 6 / 10 } else { part } { continue; }
             // Il a trois ou quatre ans de plus, d'ordinaire ; sinon on regarde un peu plus loin.
             let vise = a.ne as i32 - des.entre(6, 84);
@@ -309,7 +314,7 @@ impl Lieu {
         if self.assiette >= 99 || self.voisins.is_empty() { return; }
         let part = ((99 - self.assiette) as u32 * 5).min(140);
         let mut v = vec![];
-        for a in &self.ames { if a.conjoint == 0 && (16..34).contains(&a.age(c.date)) && a.rang < 2 && c.depart.pour(a.id as u64).n(1000) < part { v.push(a.id); b.partants.push(*a); } }
+        for a in &self.ames { if a.conjoint == 0 && (16..34).contains(&a.age(c.date)) && a.rang < 2 && c.depart.pour(a.etoile).n(1000) < part { v.push(a.id); b.partants.push(*a); } }
         if !v.is_empty() { self.ames.retain(|a| v.binary_search(&a.id).is_err()); }
     }
 
@@ -332,7 +337,9 @@ impl Lieu {
 
 /// Un enfant : la moitié du sang de chacun, et un prénom qui dit de qui l'on parlait cette année-là.
 pub fn naitre(mere: &Ame, pere: &Ame, d: Date, style: u8, modes: &[(u16, u16)], des: &mut Des) -> Ame {
-    let femme = des.n(1000) < 488;
+    // L'étoile, le sexe, le mois et le sang d'abord : un prénom à la mode ne doit rien changer d'autre.
+    let etoile = Etoile::naitre(mere.etoile, pere.etoile, d);
+    let (femme, ne) = (des.n(1000) < 488, (d - des.n(12) as i32).max(1) as u16);
     let sang = des.sur(mere.sang as u32, 2) as u8 + des.sur(pere.sang as u32, 2) as u8;
     let mut tire = des.n(1000) as i32;
     let mut prenom = None;
@@ -341,7 +348,7 @@ pub fn naitre(mere: &Ame, pere: &Ame, d: Date, style: u8, modes: &[(u16, u16)], 
     let prenom = prenom.unwrap_or_else(|| if des.pct(9) { if femme { mere.prenom } else if pere.id != 0 { pere.prenom } else { noms::donner(style, false, des) } } else { noms::donner(style, femme, des) });
     let du_pere = if pere.id != 0 { pere } else { mere };
     let famille = if noms::du_pere(style) { noms::fils_de(du_pere.prenom) } else if des.n(1000) < 6 { noms::surnommer(style, des) } else { du_pere.famille };
-    Ame { mere: mere.id, pere: pere.id, ne: (d - des.n(12) as i32).max(1) as u16, prenom, famille, metier: if pere.id != 0 { pere.metier } else { mere.metier }, etat: if femme { FEMME } else { 0 }, sang, foi: mere.foi, rang: mere.rang.max(pere.rang).saturating_sub(1), ..Ame::default() }
+    Ame { mere: mere.id, pere: pere.id, etoile, ne, prenom, famille, metier: if pere.id != 0 { pere.metier } else { mere.metier }, etat: if femme { FEMME } else { 0 }, sang, foi: mere.foi, rang: mere.rang.max(pere.rang).saturating_sub(1), ..Ame::default() }
 }
 
 impl Default for Lieu {

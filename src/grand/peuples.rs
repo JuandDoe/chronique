@@ -3,7 +3,7 @@
 //! Repères : `Peuple` ; `parler()` fait dériver les accents et les mêle entre voisins, `se_separer()` voit quand on ne se comprend plus.
 
 use super::ames::Date;
-use super::des::{brasser, bruit, ensemble, nom, Cle};
+use super::des::{brasser, bruit, ensemble, nom};
 use super::evts::{Eid, Evt, Genre};
 use super::fiefs::Coutume;
 use super::{noms, Terre};
@@ -44,7 +44,8 @@ impl Terre {
     /// Tous les dix ans, on parle un peu autrement : chaque pays à sa façon, et chaque village un peu comme ses voisins.
     pub(super) fn parler(&mut self) {
         // On parle surtout à ceux qui ont le même maître, et la cour lance des modes.
-        let avant: Vec<([f32; 3], u16)> = self.lieux.iter().map(|l| (l.accent, if l.fief == super::fiefs::PERSONNE { super::fiefs::PERSONNE } else { self.fiefs[l.fief as usize].tete })).collect();
+        const LIBRE: u64 = u64::MAX;
+        let avant: Vec<([f32; 3], u64)> = self.lieux.iter().map(|l| (l.accent, if l.fief == super::fiefs::PERSONNE { LIBRE } else { self.cle_fief(self.fiefs[l.fief as usize].tete as usize) })).collect();
         let (g, t, large) = (brasser(self.graine ^ nom("accents") ^ (self.date as u64) << 20), self.carte.l, 26.0);
         let cour = brasser(self.graine ^ nom("cour") ^ (self.date as u64 / 720) << 20);
         ensemble(self.lieux.len() * 40, &mut self.lieux, |k, l| {
@@ -57,7 +58,7 @@ impl Terre {
                 for v in &l.voisins { let (a, m) = avant[v.0 as usize]; let p = if m == maitre { 1.0 } else { 0.22 }; n += p; for (q, a) in s.iter_mut().zip(a) { *q += a * p; } }
                 for (q, a) in m.iter_mut().zip(s) { *q = *q * 0.72 + a / n * 0.28; }
             }
-            for (k, q) in m.iter_mut().enumerate() { *q += 0.31 * bruit(g ^ k as u64, x, y); if maitre != super::fiefs::PERSONNE { *q += 0.17 * bruit(cour ^ k as u64, maitre as f32 * 1.37 + 0.5, 0.31); } }
+            for (k, q) in m.iter_mut().enumerate() { *q += 0.31 * bruit(g ^ k as u64, x, y); if maitre != LIBRE { *q += 0.17 * bruit(cour ^ k as u64, (brasser(maitre) % 60_000) as f32 * 1.37 + 0.5, 0.31); } }
             l.accent = m;
         });
     }
@@ -80,7 +81,7 @@ impl Terre {
             if eux.len() < 24 || eux.len() * 3 > gens.len() * 2 { continue; }
             // Ils prennent le nom du plus gros de leurs villages.
             let gros = *eux.iter().max_by_key(|&&k| (self.lieux[k].ames.len(), std::cmp::Reverse(k))).unwrap();
-            let mut d = Cle::new(self.graine, "peuple", self.date as i64).pour(gros as u64);
+            let mut d = self.cle("peuple").pour(self.cle_lieu(gros));
             let mut combien = [0u32; noms::STYLES];
             for q in &self.peuples { combien[q.style as usize] += 1; }
             let style = if d.pct(28) { self.peuples[p].style } else { let mini = *combien.iter().min().unwrap(); let v: Vec<u8> = (0..noms::STYLES as u8).filter(|&s| combien[s as usize] == mini).collect(); *d.choix(&v) };

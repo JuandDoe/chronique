@@ -31,12 +31,12 @@ impl Terre {
     /// Elle vient de loin, dans un navire où plus personne ne répond ; ou bien elle naît dans une ville assiégée.
     fn semer_la_peste(&mut self) {
         if self.gens < 90_000 || !self.malheurs.epidemies.is_empty() || self.date - self.malheurs.derniere_peste < 55 * 12 { return; }
-        let mut d = self.cle("peste").pour(0);
+        let mut d = self.cle("peste").des();
         let attente = (self.date - self.malheurs.derniere_peste) / 12;
         if !d.sur((attente as u32).min(300), 250_000) { return; }
         let sieges: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].siege && self.lieux[l].ames.len() > 1500).collect();
         let ports: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].port && self.lieux[l].ames.len() > 1200 && self.carte.cases[self.lieux[l].case as usize].cote).collect();
-        let (l, navire) = if !sieges.is_empty() && d.pct(60) { (*d.choix(&sieges), 0) } else if !ports.is_empty() { (*d.choix(&ports), 1) } else { return };
+        let (l, navire) = if !sieges.is_empty() && d.pct(60) { (self.au_sort(&sieges, &mut d).unwrap(), 0) } else if !ports.is_empty() { (self.au_sort(&ports, &mut d).unwrap(), 1) } else { return };
         let cause = if navire == 0 { Some(self.lieux[l].plaie).filter(|&e| e != super::evts::RIEN) } else { None };
         let date = self.date;
         let temoin = self.lieux[l].ames.iter().filter(|a| a.age(date) > 15).nth(d.n(400) as usize).map_or(0, |a| a.id);
@@ -53,14 +53,13 @@ impl Terre {
         for (l, (mois, duree)) in foyers {
             let k = l as usize;
             if !self.lieux[k].vivant() { continue; }
-            let mut d = cle.pour(l as u64);
             // Un tiers l'attrape chaque mois, au plus fort ; ceux qui l'ont eue ne l'auront plus.
             let prudents = self.ville_sait(k, super::savoirs::QUARANTAINE);
             let prise = [18, 34, 30, 22, 14, 9, 6, 4][(mois as usize).min(7)] * if froid { 6 } else { 10 } / if prudents { 17 } else { 10 };
             let mortelle = p.mortelle;
             let mut morts = vec![];
             for a in &mut self.lieux[k].ames {
-                let x = d.brut();
+                let x = cle.pour(a.etoile).brut();
                 if a.a(IMMUNE) || x % 100 >= prise as u64 { continue; }
                 if (x >> 32) % 1000 < mortelle as u64 { morts.push(a.id); } else { a.etat |= IMMUNE; }
             }
@@ -77,6 +76,7 @@ impl Terre {
                     let gros = (self.lieux[v.vers as usize].ames.len() as u32).max(1).ilog2() as i32;
                     let part = if v.eau { 8 + gros * 2 - v.dixiemes as i32 / 14 } else { (gros * 2 - 3 - v.dixiemes as i32 / 2).max(1) };
                     let part = if self.ville_sait(v.vers as usize, super::savoirs::QUARANTAINE) { part / 2 } else { part };
+                    let mut d = cle.pour2(self.cle_lieu(k), self.cle_lieu(v.vers as usize));
                     if d.pct(part) { p.vus.insert(v.vers); p.foyers.insert(v.vers, (0, d.entre(3, 7) as u8)); }
                 }
             }
@@ -106,25 +106,26 @@ impl Terre {
 
     /// Les bœufs se couchent et ne se relèvent pas. Au printemps, on s'attelle à leur place.
     pub(super) fn betes(&mut self) {
-        let mut d = self.cle("bœufs").pour(0);
+        let mut d = self.cle("bœufs").des();
         if self.gens < 30_000 || !d.sur(match self.taille { super::Taille::Royaume => 1, _ => 3 }, 170) { return; }
         let v: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant()).collect();
-        let l = *d.choix(&v);
+        let Some(l) = self.au_sort(&v, &mut d) else { return };
+        let cle = self.cle("étables");
         let ici = self.lieux[l].case as usize;
         let large = d.entre(60, 260);
         let e = self.arrive(Evt::new(Genre::Boeufs).a(l).n(0, 0));
         let fin = self.date + d.entre(2, 5) * 12;
         let mut n = 0;
-        for k in v { if self.carte.distance(ici, self.lieux[k].case as usize) < large && d.pct(82) { self.lieux[k].boeufs = fin; self.lieux[k].plaie = e; n += 1; } }
+        for k in v { if self.carte.distance(ici, self.lieux[k].case as usize) < large && cle.pour(self.cle_lieu(k)).pct(82) { self.lieux[k].boeufs = fin; self.lieux[k].plaie = e; n += 1; } }
         let x = &mut self.evts[e as usize]; x.n = [n, (fin - x.date) / 12]; x.poids = (14 + (n as u32).max(1).ilog2() * 5) as u8;
     }
 
     /// Un nuage, au sud, qui fait du bruit.
     pub(super) fn sauterelles(&mut self) {
-        let mut d = self.cle("sauterelles").pour(0);
+        let mut d = self.cle("sauterelles").des();
         let v: Vec<usize> = (0..self.lieux.len()).filter(|&l| { let c = &self.carte.cases[self.lieux[l].case as usize]; self.lieux[l].vivant() && c.chaud >= 13 && c.pluie < 620 }).collect();
         if v.len() < 6 || !d.sur((v.len() as u32 / 40).clamp(1, 14), 260) { return; }
-        let mut l = *d.choix(&v);
+        let Some(mut l) = self.au_sort(&v, &mut d) else { return };
         let e = self.arrive(Evt::new(Genre::Sauterelles).a(l).n(0, 0));
         let (dx, dy) = (d.entre(-3, 3), d.entre(-3, 3));
         let mut vus = BTreeSet::new();
@@ -147,7 +148,7 @@ impl Terre {
         for l in 0..self.lieux.len() {
             let n = self.lieux[l].ames.len();
             if n < 1800 || !self.lieux[l].vivant() { continue; }
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l));
             let mal = self.lieux[l].plaie;
             let dur = mal != super::evts::RIEN && self.date - self.evts[mal as usize].date < 60;
             if !dur || !d.sur(1, 450) { continue; }

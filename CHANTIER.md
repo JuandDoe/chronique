@@ -26,6 +26,7 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] la bataille rejouée : jusqu'à 78 000 hommes dans le vrai pré, qu'on suit un par un (`journee.rs`, `web/hommes.js`, `web/bataille.js`)
   - [x] les troupes de près : quatre de front sur la vraie route, leurs chariots, leurs tentes ; la horde avec ses yourtes et ses bêtes (`web/armees.js`)
   - [x] la nouvelle qui court : la nuit recule au pas d'un cavalier, pendant que des veuves mettent encore une assiette de trop (`nouvelle.rs`, `web/nouvelle.js`)
+  - [x] les étoiles : un jour effacé change le monde de proche en proche, et non partout à la fois (`etoiles.rs`)
   - [ ] « Et si », la carte qu'on croit, le film
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
@@ -44,7 +45,7 @@ Le grand monde vit dans `src/grand/`, à côté du petit (`src/sim/`), qui reste
 | Décision | Pourquoi |
 |---|---|
 | Un module à part, pas le moteur du village poussé à fond | les règles du village sont réglées pour un seul trône et mille personnes ; `organique` les change en ce moment |
-| Chaque âme tire ses propres dés : graine, règle, date, personne (`des.rs`) | plusieurs unités de calcul travaillent sans changer l'histoire, et « Et si » ne change que ce qui devait changer |
+| Chaque âme tire ses propres dés : graine, règle, date, **étoile** (`des.rs`, `etoiles.rs`) | plusieurs unités de calcul travaillent sans changer l'histoire, et « Et si » ne change que ce qui devait changer |
 | Une passe par an et par lieu, en parallèle ; les mois et les jours seulement là où il se passe quelque chose | des millions d'âmes sur des milliers d'années en minutes |
 | Les morts vont dans un registre sur disque, dans l'ordre des naissances | on peut ouvrir la vie de n'importe qui, des siècles après |
 | Nombres entiers, ou opérations simples sur les flottants (`+ - * /`, racine) | même graine, même monde, sur toute machine |
@@ -109,6 +110,9 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 
 | Monde | Années | Vies | Au bout | Temps |
 |---|---|---|---|---|
+| **Depuis les étoiles** | | | | |
+| royaume 1 | 1 000 | 16,0 M | 1,10 M de gens, registre 201 Mo | 45 s |
+| continent 1 | 1 000 | 39,5 M | 4,6 M de gens, 18 084 lieux, 8 peuples, gardé en 605 Mo | 105 s |
 | **Depuis `SERRE = 2,5`** | | | | |
 | royaume 1 | 1 000 | 14,8 M | 1,05 M de gens, 2 453 batailles dont 53 au-dessus de 8 000 hommes de chaque côté | 42 s |
 | continent 1 | 1 000 | 36,7 M | 3,3 M de gens, état 430 Mo, registre 123 Mo | 63 s, gardé en 5,9 s, rouvert en 9 s |
@@ -153,6 +157,23 @@ Le temps va maintenant d'une heure par seconde à cinquante ans par seconde.
 
 `Loupe::courir()` donne le jour où chaque lieu l'apprend et de qui il la tient : 55 km par jour à cheval, 95 sous voile, et une voile reste sur l'eau (`par_mer()`). `en_attendant()` cherche dans le registre ceux que cela regarde : la veuve et combien d'assiettes elle met, celle qui attend un enfant du mort, la mère qui avait quatre fils là-bas, l'enfant qu'on baptise du nom d'un roi mort depuis six jours. Personne n'est inventé.
 
+## Les étoiles
+
+Un numéro (`Aid`, `Eid`, `Fid`, un lieu) ne dit que l'ordre des inscriptions : une naissance de plus, et tous les suivants glissent. Tant qu'il décidait des dés, effacer un meurtre refaisait la moitié du royaume en deux ans, sans aucune cause. **Un numéro ne va donc jamais dans `Cle::pour()`** (et le compilateur aide : un nombre nu n'y entre plus).
+
+- Chacun naît sous une `Etoile`, tirée de sa mère, de son père et de l'année : elle fait ses dés, son caractère et son génie. Deux mondes voisins ont donc de vraies personnes en commun, longtemps après l'écart.
+- Un lieu tire avec sa case, une terre avec son siège et le mois où on l'a faite, un événement avec ce qu'il est (`cle_lieu`, `cle_fief`, `cle_evt`).
+- Pour choisir dans une liste du monde entier, chacun lance son dé et le plus haut gagne (`au_sort`, `tirer`) : un de plus à l'autre bout n'y change presque rien.
+- Dans une boucle sur des lieux ou des gens, un dé chacun, jamais le même dé à la suite.
+
+| Royaume 1, effacer… | avant | maintenant |
+|---|---|---|
+| un meurtre, 29 mois après | 363 villages sur 697, jusqu'à 223 km | 2 sur 473, à 23 km |
+| le même, 50 mois après | tout, ou presque | 23 sur 528, à 28 km |
+| une guerre, 23 mois après | 482 sur 663 | 32 sur 535, à 40 km |
+
+`atelier/onde.rs` le mesure, et `un_meurtre_de_moins_ne_change_d_abord_que_les_environs` le garde.
+
 ## La rue
 
 Un seul plan par lieu vaut à toutes les dates : la maison `k` est debout quand il y a plus de `k` foyers (`ceil(gens / 4,6)`, la même formule des deux côtés). Au-delà, il n'en reste que les murs : une ville qui a perdu la moitié de ses gens a la moitié de ses maisons en ruine, à leur place. Les grandes rues sont les routes du monde ; `Chantier` ouvre des ruelles de part et d'autre et pose les maisons sans jamais en mettre une dans l'autre (un essai le vérifie). Un plan prend de 2 à 7 ms.
@@ -192,4 +213,7 @@ Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans 
 - **Un arbre coupé net** : la densité se lisait au point peint, pas au pied de l'arbre. La deviner par la pente (`dFdx`) ne suffit pas : on calcule le climat, le défriché et la haie au pied même (`climat()`, `couvert()`, `lisere()`), pour le seul arbre que l'on survole.
 - **Une troupe de 189 000 hommes** semblait une faute : c'était la horde, avec ses vieux et ses enfants. La page demande maintenant ce qui a mis chaque troupe en route (`m_sorte`).
 - **Des bateaux traversaient les montagnes** : une voile allait tout droit d'un port à l'autre, et les nouvelles arrivaient trop vite. Personne ne l'aurait vu dans une liste ; l'image l'a montré au premier regard. Dessiner ce qu'on calcule, même quand on ne compte pas le garder.
+- **Un essai jouait un vieux binaire** : cargo range ailleurs ses essais depuis peu, et le script prenait le plus récent de l'ancien dossier. Tout « passait ». Un script d'essais prend le nom que cargo vient de donner, et montre son heure.
+- **L'instrument mentait** : on comptait les villages changés parmi ceux de la fin du monde, pas ceux de l'année regardée. Le royaume entier avait changé, et la mesure disait 11 %.
+- **« Tous nés avant le débarquement »** : vrai de tout le monde, sauf de celle qui ne meurt pas et revient sous un autre nom, sans dire de qui elle est. L'essai se trompait, pas le monde.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

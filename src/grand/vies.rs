@@ -25,7 +25,8 @@ pub fn arme(a: Arme) -> &'static str { match a { Arme::Fourche => "une fourche",
 impl Loupe {
     /// Ce que tout le monde savait de lui.
     pub fn caractere_de(&self, p: Aid, femme: bool) -> String {
-        let mut v: Vec<(i32, &str)> = TRAITS.iter().filter_map(|(q, m)| { let x = caractere(p, *q); if x >= 73 { Some((100 - x, m[femme as usize])) } else if x <= 27 { Some((x, m[2 + femme as usize])) } else { None } }).collect();
+        let etoile = self.etoile(p);
+        let mut v: Vec<(i32, &str)> = TRAITS.iter().filter_map(|(q, m)| { let x = caractere(etoile, *q); if x >= 73 { Some((100 - x, m[femme as usize])) } else if x <= 27 { Some((x, m[2 + femme as usize])) } else { None } }).collect();
         v.sort_unstable();
         enumerer(&v.iter().take(3).map(|x| x.1.to_string()).collect::<Vec<_>>())
     }
@@ -59,7 +60,7 @@ impl Loupe {
         let c = self.caractere_de(p, femme);
         if age >= 12 && !c.is_empty() { f.dire(format!("On {} {} {c}.", if femme { "la" } else { "le" }, if v.vit() { "dit" } else { "disait" })); }
         // Un sur cent mille sait mener des hommes, et peut mourir berger.
-        if genie(p) > 988 && age >= 16 { f.fort(if self.traces(p).any(|e| matches!(t.evts[e as usize].genre, Genre::Genie | Genre::Bataille)) { "Il en naît un comme cela par siècle : il regarde une plaine, et sait déjà.".to_string() } else { format!("{} aurait pu mener une armée mieux que personne en ce siècle. Personne ne l'a su, et {il} non plus.", majuscule(il)) }); }
+        if t.genie_de(p) > 988 && age >= 16 { f.fort(if self.traces(p).any(|e| matches!(t.evts[e as usize].genre, Genre::Genie | Genre::Bataille)) { "Il en naît un comme cela par siècle : il regarde une plaine, et sait déjà.".to_string() } else { format!("{} aurait pu mener une armée mieux que personne en ce siècle. Personne ne l'a su, et {il} non plus.", majuscule(il)) }); }
 
         // Les siens.
         let mut famille = BTreeSet::from([p]);

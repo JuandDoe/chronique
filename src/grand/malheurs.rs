@@ -4,6 +4,7 @@
 
 use super::ames::*;
 use super::des::Des;
+use super::etoiles::tirer;
 use super::evts::{Eid, Evt, Genre, RIEN};
 use super::fiefs::{Fid, Titre};
 use super::pestes::Epidemie;
@@ -72,7 +73,7 @@ impl Terre {
         if v.is_empty() { return; }
         let temoin = (0..30).map(|_| v[d.n(v.len() as u32) as usize]).filter(|a| a.age(date) > 11 && a.rang < 2).max_by_key(|a| (a.trait_(Trait::Ruse), a.id)).map_or(v[0], |a| a);
         let maitre = self.tete_de(l).map_or(0, |t| self.fiefs[t].seigneur);
-        let ecoute = d.pct(3 + (temoin.trait_(Trait::Parole) - 50).max(0) / 4 + if maitre != 0 { (caractere(maitre, Trait::Compassion) - 60).max(0) / 4 } else { 0 });
+        let ecoute = d.pct(3 + (temoin.trait_(Trait::Parole) - 50).max(0) / 4 + if maitre != 0 { (self.trait_de(maitre, Trait::Compassion) - 60).max(0) / 4 } else { 0 });
         let signe = self.arrive(Evt::new(Genre::Signe).a(l).qui(temoin.id).n(quoi.code(), ecoute as i32).car(cause));
         self.malheurs.menaces.push(Menace { quoi, lieu: l as u16, quand: date + dans, force, signe, ecoute });
     }
@@ -81,8 +82,8 @@ impl Terre {
     fn couver(&mut self) {
         let date = self.date;
         let cle = self.cle("couver");
-        if self.malheurs.volcans.is_empty() && !self.carte.relief.volcans.is_empty() { let mut d = cle.pour(1 << 60); self.malheurs.volcans = self.carte.relief.volcans.iter().map(|_| date - d.entre(0, 600) * 12).collect(); }
-        if self.malheurs.failles.is_empty() { let mut d = cle.pour(1 << 61); self.malheurs.failles = self.carte.relief.failles.iter().map(|_| d.f() * 60.0).collect(); }
+        if self.malheurs.volcans.is_empty() && !self.carte.relief.volcans.is_empty() { let mut d = cle.pour(1u64 << 60); self.malheurs.volcans = self.carte.relief.volcans.iter().map(|_| date - d.entre(0, 600) * 12).collect(); }
+        if self.malheurs.failles.is_empty() { let mut d = cle.pour(1u64 << 61); self.malheurs.failles = self.carte.relief.failles.iter().map(|_| d.f() * 60.0).collect(); }
         for v in 0..self.malheurs.volcans.len() {
             let mut d = cle.pour(v as u64);
             let dort = (date - self.malheurs.volcans[v]) / 12;
@@ -98,7 +99,7 @@ impl Terre {
             self.annoncer(Quoi::Volcan(v as u16), l, dans, force, None, &mut d);
         }
         for f in 0..self.malheurs.failles.len() {
-            let mut d = cle.pour(1 << 32 | f as u64);
+            let mut d = cle.pour(1u64 << 32 | f as u64);
             self.malheurs.failles[f] += self.carte.relief.failles[f].vitesse.abs().max(0.05) * 0.14;
             let t = self.malheurs.failles[f];
             if t < 25.0 || d.f() > (t / 400.0) * (t / 400.0) / 40.0 { continue; }
@@ -112,11 +113,11 @@ impl Terre {
             self.annoncer(Quoi::Faille(f as u16), l, dans, force, None, &mut d);
         }
         self.gels();
-        self.mines(cle.pour(1 << 62));
+        self.mines();
         self.crise_de_l_or();
         for (l, depuis, e) in self.malheurs.feux.clone() {
             let l = l as usize;
-            let mut d = cle.pour2(7, l as u64);
+            let mut d = cle.pour2(7u64, self.cle_lieu(l));
             if !self.lieux[l].vivant() || date - depuis > 200 * 12 { self.malheurs.feux.retain(|f| f.0 as usize != l); continue; }
             // Une rue s'enfonce. On la refait un peu plus loin.
             if d.pct(3) { let n = d.entre(3, 40) as usize; let c = self.evts.len() as Eid; let morts = self.faucher(l, n, &mut d, |a, _| a.rang < 3, Fin::Mine, Some(c)); self.arrive(Evt::new(Genre::Effondrement).a(l).n(morts as i32, (date - depuis) / 12).car(e)); }
@@ -145,7 +146,10 @@ impl Terre {
 
     fn eclater_(&mut self, m: Menace) {
         let l = m.lieu as usize;
-        let mut d = self.cle("malheur").pour2(l as u64, m.quoi.code() as u64);
+        let cle = self.cle("malheur");
+        let mut d = cle.pour2(self.cle_lieu(l), m.quoi.code() as u64);
+        // Chaque lieu touché a ses propres dés : ce qui arrive à l'un ne dépend pas de ce qu'il reste de l'autre.
+        let chez = |t: &Terre, k: usize| cle.pour2(t.cle_lieu(k), 1000 + m.quoi.code() as u64);
         let moins = |p: i32| if m.ecoute { p / 7 } else { p };
         match m.quoi {
             Quoi::Volcan(v) => {
@@ -156,7 +160,7 @@ impl Terre {
                 let rayon = 8 + m.force * 2 / 5;
                 let mut morts = 0;
                 for (km, k) in self.autour_de(case, 260) {
-                    if km <= rayon { morts += self.emporter(k, moins(980 - km * 700 / rayon), Fin::Cendre, e, &mut d); self.lieux[k].ravage = 95; self.lieux[k].murs /= 3; }
+                    if km <= rayon { morts += self.emporter(k, moins(980 - km * 700 / rayon), Fin::Cendre, e, &mut chez(self, k)); self.lieux[k].ravage = 95; self.lieux[k].murs /= 3; }
                     // La cendre va où va le vent.
                     else if km < 60 + m.force * 2 { let r = &mut self.lieux[k]; r.ravage = r.ravage.max((90 - km / 3).max(10)); r.plaie = e; }
                 }
@@ -187,7 +191,7 @@ impl Terre {
                     let ville = (self.lieux[k].ames.len() / 220).min(130) as i32 + self.lieux[k].murs;
                     let part = (m.force - 20) * (portee - km) / portee * (30 + ville) / 60;
                     if part < 4 { continue; }
-                    morts += self.emporter(k, moins(part), Fin::Terre, e, &mut d);
+                    morts += self.emporter(k, moins(part), Fin::Terre, e, &mut chez(self, k));
                     touches += 1;
                     self.lieux[k].murs = self.lieux[k].murs * (100 - m.force / 2) / 100;
                     self.lieux[k].ravage = self.lieux[k].ravage.max(m.force / 2);
@@ -196,7 +200,7 @@ impl Terre {
                 let _ = touches;
                 // La nuit d'après, les braises.
                 if self.lieux[l].ames.len() > 2500 && d.pct(m.force / 2) { self.bruler(l, e, d.entre(10, 40), &mut d); }
-                if mer * 3 >= pts.len() && m.force > 55 && d.pct(m.force / 3) { let (x, y) = pts[pts.len() / 2]; self.vague((y as usize / PAS).min(self.carte.h - 1) * self.carte.l + (x as usize / PAS).min(self.carte.l - 1), m.force, e, &mut d); }
+                if mer * 3 >= pts.len() && m.force > 55 && d.pct(m.force / 3) { let (x, y) = pts[pts.len() / 2]; self.vague((y as usize / PAS).min(self.carte.h - 1) * self.carte.l + (x as usize / PAS).min(self.carte.l - 1), m.force, e); }
             }
             Quoi::Digue => {
                 let digue = self.lieux[l].digue;
@@ -205,7 +209,7 @@ impl Terre {
                 let e = self.arrive(Evt::new(Genre::DigueRompue).a(l).qui(macon).n(0, 0).car(m.signe).car(Some(digue).filter(|&x| x != RIEN)));
                 let part = d.entre(90, 480);
                 let mut morts = self.emporter(l, moins(part), Fin::Eau, e, &mut d);
-                for j in self.lieux[l].voisins.iter().map(|v| v.0 as usize).take(4).collect::<Vec<_>>() { if self.carte.cases[self.lieux[j].case as usize].z < 12 { morts += self.emporter(j, moins(part / 3), Fin::Eau, e, &mut d); self.lieux[j].ravage = 80; } }
+                for j in self.lieux[l].voisins.iter().map(|v| v.0 as usize).take(4).collect::<Vec<_>>() { if self.carte.cases[self.lieux[j].case as usize].z < 12 { morts += self.emporter(j, moins(part / 3), Fin::Eau, e, &mut chez(self, j)); self.lieux[j].ravage = 80; } }
                 self.lieux[l].ravage = 90; self.lieux[l].digue = RIEN;
                 self.peser_le_malheur(e, morts, self.lieux[l].ames.len() as i32);
             }
@@ -215,7 +219,7 @@ impl Terre {
                 let reste = self.lieux[l].ames.iter().filter(|a| a.metier == Metier::Berger).map(|a| a.id).next().or(self.lieux[l].ames.first().map(|a| a.id)).unwrap_or(0);
                 let n = self.lieux[l].ames.len();
                 let mut morts = self.faucher(l, if m.ecoute { n / 8 } else { n }, &mut d, |a, _| a.id != reste, Fin::Souffle, Some(e)) as i32;
-                for j in self.lieux[l].voisins.iter().filter(|v| v.1 < 9).map(|v| v.0 as usize).collect::<Vec<_>>() { morts += self.emporter(j, moins(620), Fin::Souffle, e, &mut d); }
+                for j in self.lieux[l].voisins.iter().filter(|v| v.1 < 9).map(|v| v.0 as usize).collect::<Vec<_>>() { morts += self.emporter(j, moins(620), Fin::Souffle, e, &mut chez(self, j)); }
                 self.evts[e as usize].qui[0] = reste;
                 self.peser_le_malheur(e, morts, 0);
                 self.evts[e as usize].poids = self.evts[e as usize].poids.max(48);
@@ -235,7 +239,8 @@ impl Terre {
     }
 
     /// La mer s'en va d'abord. On envoie les enfants ramasser les poissons.
-    fn vague(&mut self, case: usize, force: i32, cause: Eid, d: &mut Des) {
+    fn vague(&mut self, case: usize, force: i32, cause: Eid) {
+        let cle = self.cle("vague");
         let Some(l) = self.autour_de(case, 340).into_iter().filter(|&(_, l)| self.lieux[l].port && self.carte.cases[self.lieux[l].case as usize].z < 40).map(|x| x.1).max_by_key(|&l| (self.lieux[l].ames.len(), Reverse(l))) else { return };
         if self.interdit(Genre::Vague, l, 0) { return; }
         let e = self.arrive(Evt::new(Genre::Vague).a(l).n(0, 0).car(cause));
@@ -245,7 +250,7 @@ impl Terre {
             if !self.lieux[k].port || !(c.cote || self.alentour(self.lieux[k].case as usize, 1).any(|i| self.carte.cases[i].cote)) { continue; }
             let part = (force * 6 * (360 - km) / 360 / (1 + (c.z.max(0) as i32) / 14)).min(760);
             if part < 20 { continue; }
-            morts += self.emporter(k, part, Fin::Eau, e, d);
+            morts += self.emporter(k, part, Fin::Eau, e, &mut cle.pour(self.cle_lieu(k)));
             self.lieux[k].ravage = self.lieux[k].ravage.max(70);
             self.lieux[k].biens /= 2;
             ports += 1;
@@ -259,7 +264,7 @@ impl Terre {
         for l in 0..self.lieux.len() {
             let n = self.lieux[l].ames.len();
             if n < 2400 || !self.lieux[l].vivant() { continue; }
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l));
             let sec = if self.lieux[l].assiette < 92 { 2 } else { 1 };
             if d.sur((n as u32 / 900).min(30) * sec, if self.lieux[l].pierre { 6_000 } else { 1_100 }) { self.annoncer(Quoi::Feu, l, d.entre(0, 2), 0, None, &mut d); }
         }
@@ -338,7 +343,7 @@ impl Terre {
             let n = li.ames.len();
             let bas = c.cote && c.z < 25 || c.navigable() && c.pente < 12;
             if !bas { continue; }
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l));
             if li.digue == RIEN {
                 if n > 1100 && d.pct(4) {
                     let date = self.date;
@@ -363,13 +368,14 @@ impl Terre {
 
     /// Un fleuve change de lit. La ville au bord n'est plus au bord de rien.
     fn fleuves_qui_bougent(&mut self) {
-        let mut d = self.cle("lit").pour(0);
+        let mut d = self.cle("lit").des();
         let k = match self.taille { super::Taille::Royaume => 1, super::Taille::Continent => 5, _ => 14 };
         if !d.sur(k, 420) || self.carte.eaux.fleuves.is_empty() { return; }
         let (l, h) = (self.carte.l, self.carte.h);
         let v: Vec<usize> = (0..self.lieux.len()).filter(|&i| self.lieux[i].vivant() && self.lieux[i].ames.len() > 700 && { let c = &self.carte.cases[self.lieux[i].case as usize]; c.navigable() && !c.cote && !c.lac && c.z < 160 }).collect();
         if v.is_empty() { return; }
-        let ville = *v.iter().max_by_key(|&&i| (self.lieux[i].ames.len() as u32 / 400 + d.n(8), i)).unwrap();
+        let cle = self.cle("quel lit");
+        let ville = *v.iter().max_by_key(|&&i| (self.lieux[i].ames.len() as u32 / 400 + cle.pour(self.cle_lieu(i)).n(8), i)).unwrap();
         let ici = self.lieux[ville].case as usize;
         let debit = self.carte.cases[ici].fleuve;
         // En amont, l'eau trouve un autre chemin vers la mer.
@@ -408,14 +414,13 @@ impl Terre {
 
     /// La nuit en plein jour. Quelqu'un avait dit quelque chose, la veille, sans y penser.
     fn eclipser(&mut self) {
-        let mut d = self.cle("éclipse").pour(0);
+        let mut d = self.cle("éclipse").des();
         if self.malheurs.eclipse == 0 { self.malheurs.eclipse = self.date + d.entre(1, 40) * 12; }
         if self.date < self.malheurs.eclipse || self.gens < 20_000 { return; }
         // Le ciel a ses comptes : dix-huit ans, plus ou moins une poignée.
         self.malheurs.eclipse = self.date + d.entre(3, 7) * 18 * 12;
         let v: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant() && self.lieux[l].ames.len() > 1500).collect();
-        if v.is_empty() { return; }
-        let l = *d.choix(&v);
+        let Some(l) = self.au_sort(&v, &mut d) else { return };
         let e = self.arrive(Evt::new(Genre::Eclipse).a(l).n(0, 0));
         let date = self.date;
         let Some(q) = (0..40).map(|_| self.lieux[l].ames[d.n(self.lieux[l].ames.len() as u32) as usize]).filter(|a| a.age(date) > 15 && a.rang < 2).max_by_key(|a| (a.trait_(Trait::Folie) + a.trait_(Trait::Foi) / 2, a.id)) else { return };
@@ -429,11 +434,11 @@ impl Terre {
 
     /// Une île sort de l'eau. Deux rois la veulent.
     fn iles(&mut self) {
-        let mut d = self.cle("île").pour(0);
+        let mut d = self.cle("île").des();
         if self.malheurs.ile.is_some() || !d.sur(match self.taille { super::Taille::Royaume => 1, _ => 3 }, 700) { return; }
         let rois: Vec<Fid> = self.souverains().filter(|&f| self.fiefs[f].titre >= Titre::Duc && self.fiefs[f].lieux.iter().any(|&l| self.lieux[l as usize].port)).collect();
         if rois.len() < 2 { return; }
-        let a = *d.choix(&rois);
+        let Some(a) = tirer(&rois, &mut d, |f| self.cle_fief(f)) else { return };
         let ici = self.lieux[self.fiefs[a].siege as usize].case as usize;
         let Some(&b) = rois.iter().filter(|&&b| b != a).min_by_key(|&&b| (self.carte.distance(ici, self.lieux[self.fiefs[b].siege as usize].case as usize), b)) else { return };
         let l = self.arbre(a).into_iter().flat_map(|f| self.fiefs[f].lieux.clone()).find(|&l| self.lieux[l as usize].port && self.carte.cases[self.lieux[l as usize].case as usize].cote);
@@ -451,10 +456,11 @@ impl Terre {
     }
 
     /// Ce qu'il y a sous la terre, et ce que cela fait à ceux d'au-dessus.
-    fn mines(&mut self, mut d: Des) {
-        let date = self.date;
+    fn mines(&mut self) {
+        let (date, cle) = (self.date, self.cle("mines"));
         for k in 0..self.lieux.len() {
             if self.lieux[k].ames.len() < 1300 || !self.lieux[k].cases.iter().any(|&i| self.carte.cases[i as usize].mine == Sous::Houille) { continue; }
+            let mut d = cle.pour(self.cle_lieu(k));
             if d.sur(1, 700) { let dans = d.entre(1, 20); self.annoncer(Quoi::Mine, k, dans, 0, None, &mut d); }
         }
         // L'argent de tous les jours : de petites mines dans les collines, que personne ne raconte.
@@ -463,16 +469,16 @@ impl Terre {
             if veines > 0 { let n = self.lieux[k].ames.len().min(700) as i64 * veines.min(3) * 4 / 3; self.frapper(k, n); }
         }
         if self.malheurs.gisements.is_empty() { self.malheurs.gisements = (0..self.carte.cases.len()).filter(|&i| self.carte.cases[i].mine == Sous::Or).map(|i| i as u32).collect(); }
-        for i in self.malheurs.gisements.clone() { self.chercher_l_or(i as usize, &mut d); }
+        for i in self.malheurs.gisements.clone() { self.chercher_l_or(i as usize, &mut cle.pour2(i as u64, 1u64)); }
         for (i, f) in self.malheurs.filons.clone() {
             let k = f.lieu as usize;
             if !self.lieux[k].vivant() { continue; }
-            if f.fin > date { let bras = self.lieux[k].ames.len().min(900) as i64; self.frapper(k, f.par_an as i64 * (60 + d.n(80) as i64) / 100 * bras / 400); }
+            if f.fin > date { let bras = self.lieux[k].ames.len().min(900) as i64; self.frapper(k, f.par_an as i64 * (60 + cle.pour2(i as u64, 2u64).n(80) as i64) / 100 * bras / 400); }
             // Il n'y a plus rien. Ceux qui vivent autour ne le savent pas encore.
-            else if f.fin > date - 12 { let e = self.arrive(Evt::new(Genre::FilonEpuise).a(k).n((date - self.evts[f.evt as usize].date) / 12, self.lieux[k].ames.len() as i32).car(f.evt)); self.lieux[k].plaie = e; let _ = i; }
+            else if f.fin > date - 12 { let e = self.arrive(Evt::new(Genre::FilonEpuise).a(k).n((date - self.evts[f.evt as usize].date) / 12, self.lieux[k].ames.len() as i32).car(f.evt)); self.lieux[k].plaie = e; }
         }
         // Un lac au pied d'un volcan, et des gens au bord.
-        let nv = self.carte.relief.volcans.len();
+        let (nv, mut d) = (self.carte.relief.volcans.len(), cle.des());
         if nv > 0 && d.sur(1, 260) {
             let v = &self.carte.relief.volcans[d.n(nv as u32) as usize];
             let case = (v.y as usize / PAS).min(self.carte.h - 1) * self.carte.l + (v.x as usize / PAS).min(self.carte.l - 1);
@@ -490,7 +496,7 @@ impl Terre {
         let par_an = d.entre(4000, 16000) * if d.pct(16) { 12 } else { 1 };
         let mut gens = vec![];
         for (km, l) in self.autour_de(i, 150) {
-            let (mut des, part) = (self.cle("ruée").pour(l as u64), 60 - km / 4);
+            let (mut des, part) = (self.cle("ruée").pour(self.cle_lieu(l)), 60 - km / 4);
             let v: Vec<Ame> = self.lieux[l].ames.iter().filter(|a| a.conjoint == 0 && a.rang < 2 && !a.a(ATTEND) && (16..38).contains(&a.age(date)) && des.pct(if a.femme() { part / 3 } else { part })).take(9).copied().collect();
             if gens.len() > 260 { break; }
             self.lieux[l].ames.retain(|a| !v.iter().any(|b| b.id == a.id));

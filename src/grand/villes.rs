@@ -50,7 +50,7 @@ impl Terre {
         for l in 0..self.lieux.len() {
             let n = self.lieux[l].ames.len();
             if n < 3500 || self.lieux[l].assiette >= 80 || self.lieux[l].siege || !self.lieux[l].vivant() { continue; }
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l));
             if !d.pct((84 - self.lieux[l].assiette).min(40)) { continue; }
             let date = self.date;
             let Some(q) = self.lieux[l].ames.iter().filter(|a| a.femme() && (22..60).contains(&a.age(date)) && a.enfants > 1 && a.rang < 2).nth(d.n((n / 12) as u32) as usize).map(|a| a.id) else { continue };
@@ -78,7 +78,7 @@ impl Terre {
         for l in 0..self.lieux.len() {
             let n = self.lieux[l].ames.len();
             if n < 4200 || self.lieux[l].fief == PERSONNE || self.lieux[l].siege || self.chantiers.iter().any(|c| c.lieu as usize == l && (c.fini.is_none() || date - c.fini.unwrap() < 160 * 12)) { continue; }
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l));
             let f = self.lieux[l].fief as Fid;
             if !d.sur(1 + (self.fiefs[f].or > n as i64 / 8) as u32 * 2, 120) || self.fiefs[f].las > 30 { continue; }
             let c = &self.carte.cases[self.lieux[l].case as usize];
@@ -98,7 +98,7 @@ impl Terre {
             if self.chantiers[k].fini.is_some() { continue; }
             let l = self.chantiers[k].lieu as usize;
             if !self.lieux[l].vivant() { self.chantiers[k].fini = Some(date); continue; }
-            let mut d = cle.pour2(k as u64, 1);
+            let mut d = cle.pour2(self.cle_evt(self.chantiers[k].evt), 1u64);
             let f = self.lieux[l].fief;
             let guerre = f != PERSONNE && self.fiefs[self.fiefs[f as Fid].tete as Fid].las > 34;
             let plaie = self.lieux[l].plaie;
@@ -147,7 +147,7 @@ impl Terre {
             let f = f as Fid;
             if self.fiefs[f].commune || self.fiefs[f].seigneur == 0 || self.fiefs[f].lieux.len() < 2 { continue; }
             let t = self.fiefs[f].tete as Fid;
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l));
             // Il lui faut de l'or tout de suite, et elle en a.
             let or = self.lieux[l].or * 6 / 10;
             if or < n as i64 / 14 || or < self.fiefs[f].or || self.fiefs[t].las < 16 || !d.pct(2) { continue; }
@@ -178,8 +178,8 @@ impl Terre {
             let x = &self.fiefs[f];
             if !x.vit() || !x.commune || x.seigneur == 0 || x.villages < 6 || date - x.depuis < 6 * 12 { continue; }
             let (p, l) = (x.seigneur, x.siege as usize);
-            let envie = caractere(p, Trait::Ambition) - 62 + (x.villages as i32 / 12).min(12);
-            if envie < 1 || !cle.pour(f as u64).sur(envie as u32, 420) { continue; }
+            let envie = self.trait_de(p, Trait::Ambition) - 62 + (x.villages as i32 / 12).min(12);
+            if envie < 1 || !cle.pour(self.cle_fief(f)).sur(envie as u32, 420) { continue; }
             let e = self.arrive(Evt::new(Genre::Prince).a(l).qui(p).trone(f).n(self.fiefs[f].gens as i32, 0).car(self.fiefs[f].evt).pese(20 + (self.fiefs[f].gens / 6000).max(1).ilog2() as i32 * 7));
             self.fiefs[f].commune = false;
             self.fiefs[f].evt = e;
@@ -205,7 +205,7 @@ impl Terre {
         for l in 0..self.lieux.len() {
             let n = self.lieux[l].ames.len();
             if n < 5200 || !self.ville_sait(l, CHANGE) || self.lieux[l].or < n as i64 / 9 || self.banques.iter().any(|b| b.lieu as usize == l && b.morte.is_none_or(|m| date - m < 60 * 12)) { continue; }
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l));
             if !d.pct(3 + self.fiefs.get(self.lieux[l].fief as usize).is_some_and(|f| f.commune) as i32 * 9) { continue; }
             let Some(q) = self.lieux[l].ames.iter().filter(|a| a.metier == Metier::Marchand && (28..64).contains(&a.age(date)) && a.rang < 2).max_by_key(|a| (a.trait_(Trait::Ruse) + a.trait_(Trait::Ambition), a.id)).map(|a| a.id) else { continue };
             let e = self.arrive(Evt::new(Genre::Banque).a(l).qui(q).n(n as i32, 0).car(self.savoirs.trouves.get(CHANGE).copied().flatten().map(|x| x.0)));
@@ -215,14 +215,14 @@ impl Terre {
         for k in 0..self.banques.len() {
             if self.banques[k].morte.is_some() { continue; }
             let l = self.banques[k].lieu as usize;
-            let mut d = cle.pour2(k as u64, 1);
+            let mut d = cle.pour2(self.cle_evt(self.banques[k].evt), 1u64);
             if !self.lieux[l].vivant() { self.banques[k].morte = Some(date); continue; }
             // Les intérêts, une fois l'an.
             let mut ruine = None;
             for i in 0..self.banques[k].prets.len() {
                 let (f, reste, retard, _) = self.banques[k].prets[i];
                 let vit = self.fiefs[f as Fid].vit();
-                let honnete = vit && (self.fiefs[f as Fid].seigneur == 0 || caractere(self.fiefs[f as Fid].seigneur, Trait::Parole) > 26);
+                let honnete = vit && (self.fiefs[f as Fid].seigneur == 0 || self.trait_de(self.fiefs[f as Fid].seigneur, Trait::Parole) > 26);
                 let paye = if honnete { self.payer(Bourse::Fief(f), Bourse::Lieu(l as u16), reste / 7 + 1) } else { 0 };
                 let p = &mut self.banques[k].prets[i];
                 if paye * 9 > reste { p.1 -= paye * 7 / 10; p.2 = 0; } else { p.2 += 1; }

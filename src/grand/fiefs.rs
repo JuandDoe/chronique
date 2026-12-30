@@ -3,7 +3,7 @@
 //! Repères : `Fief` est une terre tenue par quelqu'un ; `suzerain` dit à qui il a juré, `tete` qui est tout en haut. Un royaume est un arbre de fiefs, vu depuis sa tête. `annee_des_fiefs()` lève l'impôt, le fait monter, et voit naître des chefs ; `heriter()` règle une succession ; `jurer()` et `rompre()` font et défont l'arbre.
 
 use super::ames::*;
-use super::des::Des;
+use super::des::{brasser, Des};
 use super::bourses::Bourse;
 use super::evts::{Eid, Evt, Genre, NULLE_PART};
 use super::registre::Fin;
@@ -310,9 +310,10 @@ impl Terre {
             if !x.vit() || x.seigneur == 0 { continue; }
             let p = x.seigneur;
             let guerre = self.fiefs[x.tete as Fid].las.min(40) / 6;
-            let vise = (8 + (caractere(p, Trait::Ambition) - caractere(p, Trait::Compassion)) / 9 + guerre).clamp(4, 24);
+            let vise = (8 + (self.trait_de(p, Trait::Ambition) - self.trait_de(p, Trait::Compassion)) / 9 + guerre).clamp(4, 24);
+            let tenace = self.etoile(p).0 % 3 == 0;
             let i = &mut self.fiefs[f].impot;
-            *i += if *i < vise { 1 + (vise - *i) / 5 } else if *i > vise && p % 3 != 0 { -1 } else { 0 };
+            *i += if *i < vise { 1 + (vise - *i) / 5 } else if *i > vise && !tenace { -1 } else { 0 };
         }
     }
 
@@ -378,7 +379,7 @@ impl Terre {
             let (Some(lui), Some(haut)) = (self.ame_de(v), self.ame_de(s)) else { continue };
             let km = self.carte.distance(self.lieux[self.fiefs[v].siege as usize].case as usize, self.lieux[self.fiefs[s].siege as usize].case as usize);
             let (gv, gt) = (self.fiefs[v].gens.max(1), self.fiefs[t].gens);
-            let mut d = cle.pour(v as u64);
+            let mut d = cle.pour(self.cle_fief(v));
             let mut cible = 62 + self.fiefs[t].prestige / 3 - km / 11 - (lui.trait_(Trait::Ambition) - 50) / 2 + (haut.trait_(Trait::Parole) - 50) / 5;
             if self.fiefs[v].maison == self.fiefs[s].maison { cible += 14; }
             cible += if self.peuple_de(v) == self.peuple_de(t) { 6 } else { -14 };
@@ -407,7 +408,7 @@ impl Terre {
         for k in 0..self.lieux.len() {
             let l = &self.lieux[k];
             if l.fief != PERSONNE || !l.vivant() || l.ames.len() < 200 { continue; }
-            let mut d = cle.pour(k as u64);
+            let mut d = cle.pour(self.cle_lieu(k));
             // Un village entouré de seigneurs en a vite un ; un village au bout du monde attend longtemps.
             let menace = l.voisins.iter().filter(|v| self.lieux[v.0 as usize].fief != PERSONNE).count() as u32;
             let serre = (l.plein > self.date) as u32 + (l.assiette < 100) as u32;
@@ -426,7 +427,7 @@ impl Terre {
         for f in 0..self.fiefs.len() {
             if !self.fiefs[f].vit() || self.fiefs[f].seigneur == 0 || self.fiefs[f].regence > self.date { continue; }
             let Some(a) = self.ame_de(f) else { continue };
-            let mut d = cle.pour(f as u64);
+            let mut d = cle.pour(self.cle_fief(f));
             if self.fiefs[f].lieux.len() as i32 >= 7 + a.trait_(Trait::Parole) / 12 || !d.pct((a.trait_(Trait::Ambition) - 22) / 2) { continue; }
             let siege = self.lieux[self.fiefs[f].siege as usize].case as usize;
             let libre = self.fiefs[f].lieux.iter().flat_map(|&l| self.lieux[l as usize].voisins.iter().map(|v| v.0 as usize)).filter(|&l| self.lieux[l].fief == PERSONNE && self.lieux[l].vivant()).min_by_key(|&l| (self.carte.distance(siege, self.lieux[l].case as usize), l));
@@ -450,7 +451,9 @@ impl Terre {
     /// Fait mourir des gens d'un lieu, pris au hasard parmi ceux qui conviennent. Rend combien.
     pub fn faucher(&mut self, l: usize, n: usize, d: &mut Des, qui: impl Fn(&Ame, Date) -> bool, fin: Fin, evt: Option<Eid>) -> usize {
         let date = self.date;
-        let mut v: Vec<(u32, Aid)> = self.lieux[l].ames.iter().filter(|a| qui(a, date)).map(|a| (d.n(u32::MAX), a.id)).collect();
+        // Un seul dé pour tous, mêlé à l'étoile de chacun : quelqu'un de plus dans le village ne change pas le sort des autres.
+        let sel = d.brut();
+        let mut v: Vec<(u64, Aid)> = self.lieux[l].ames.iter().filter(|a| qui(a, date)).map(|a| (brasser(sel ^ u64::from(a.etoile)), a.id)).collect();
         v.sort_unstable();
         v.truncate(n);
         let mut morts: Vec<Aid> = v.into_iter().map(|x| x.1).collect();
@@ -531,7 +534,7 @@ impl Terre {
             if coutume == Coutume::Partage && choix.len() > 1 { self.partager(f, enfants.get(1..).unwrap_or_default(), e); }
             self.ebranler(f, h, e);
             // Ceux qui commandaient sous lui se partagent la carte avant l'enterrement.
-            if tete && conquete && self.cle("généraux").pour(f as u64).pct(26 + (50 - h.trait_(Trait::Parole)) / 2 + if h.age(d) < 20 { 24 } else { 0 }) { self.eclater(f, e); return; }
+            if tete && conquete && self.cle("généraux").pour(self.cle_fief(f)).pct(26 + (50 - h.trait_(Trait::Parole)) / 2 + if h.age(d) < 20 { 24 } else { 0 }) { self.eclater(f, e); return; }
             // Celui qui ne règne pas, et qui y avait pensé.
             if tete && self.fiefs[f].titre >= Titre::Comte {
                 let jaloux = choix[1..].iter().filter(|a| a.age(d) >= 18 && a.trait_(Trait::Ambition) > 62).max_by_key(|a| (a.trait_(Trait::Ambition), a.id)).copied();
@@ -547,7 +550,7 @@ impl Terre {
             self.fiefs[f].evt = e;
         }
         let e = self.fiefs[f].evt;
-        if tete && self.branches[f].len() >= 2 && self.cle("éclater").pour(f as u64).pct(34 + self.fiefs[f].titre as i32 * 7) { self.eclater(f, e); }
+        if tete && self.branches[f].len() >= 2 && self.cle("éclater").pour(self.cle_fief(f)).pct(34 + self.fiefs[f].titre as i32 * 7) { self.eclater(f, e); }
         // Le plus fort de ceux qui restent là se sert.
         let Some(a) = self.lieux[siege].ames.iter().filter(|a| (20..58).contains(&a.age(d)) && a.metier != Metier::Captif && self.regne(a.id).is_none()).max_by_key(|a| ((a.metier == Metier::Soldat) as i32 * 30 + a.rang as i32 * 25 + a.trait_(Trait::Ambition) + a.trait_(Trait::Courage), a.id)).copied() else { self.dissoudre(f); return };
         let e = self.arrive(Evt::new(Genre::Usurpation).a(siege).qui(a.id).qui(mort.id).n(f as i32, 0).trone(f).car(e).pese(12 + self.fiefs[f].titre as i32 * 10));
@@ -655,8 +658,7 @@ impl Terre {
         let cle = self.cle("noces des grands");
         let mut prises = vec![false; femmes.len()];
         for (f, a) in hommes {
-            let mut des = cle.pour(a.id as u64);
-            if !des.pct(38) { continue; }
+            if !cle.pour(a.etoile).pct(38) { continue; }
             let (siege, regne) = (self.fiefs[f].siege, self.fiefs[f].seigneur == a.id);
             let mieux = (0..femmes.len()).filter(|&i| !prises[i] && femmes[i].0 != f && !self.parents(a.id, femmes[i].1.id)).filter_map(|i| {
                 let (g, b) = femmes[i];
@@ -665,7 +667,7 @@ impl Terre {
                 let km = self.carte.distance(self.lieux[siege as usize].case as usize, self.lieux[self.fiefs[g].siege as usize].case as usize);
                 let ecart = (a.age(d) - b.age(d) - 4).abs();
                 let rang = (self.fiefs[f].titre as i32 - self.fiefs[g].titre as i32).abs();
-                Some((400 - km - ecart * 9 - rang * 45 + if self.peuple_de(f) == self.peuple_de(g) { 60 } else { 0 } + des.entre(0, 90), i))
+                Some((400 - km - ecart * 9 - rang * 45 + if self.peuple_de(f) == self.peuple_de(g) { 60 } else { 0 } + cle.pour2(a.etoile, b.etoile).entre(0, 90), i))
             }).max();
             let siege = siege as usize;
             if let Some((_, i)) = mieux.filter(|m| m.0 > 60) {

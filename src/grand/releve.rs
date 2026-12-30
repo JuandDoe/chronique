@@ -54,7 +54,7 @@ impl Releve {
                 let q = (k * SEAU + i) as Aid;
                 if q == 0 { continue; }
                 *p.prenoms.entry(v.prenom).or_default() += 1;
-                if v.vit() { p.vivants += 1; p.tires.push((brasser(q as u64 ^ t.graine ^ 0x5EC7), q)); if p.tires.len() > 4000 { p.tires.sort_unstable(); p.tires.truncate(63); } continue; }
+                if v.vit() { p.vivants += 1; p.tires.push((brasser(u64::from(v.etoile) ^ t.graine ^ 0x5EC7), q)); if p.tires.len() > 4000 { p.tires.sort_unstable(); p.tires.truncate(63); } continue; }
                 let siecle = ((an(v.mort as Date) - 1).max(0) / 100) as usize;
                 if let Some(f) = p.fins.get_mut(siecle) { f[v.fin as usize] += 1; }
                 for m in [v.mere, v.pere] { if m != 0 && v.mort <= mort_en[m as usize] { let x = &enterres[m as usize]; if x.load(Relaxed) < 255 { x.fetch_add(1, Relaxed); } } }

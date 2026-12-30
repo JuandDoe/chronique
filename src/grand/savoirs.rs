@@ -3,7 +3,7 @@
 //! Repères : `SAVOIRS` est la liste, dans l'ordre où l'on peut les trouver ; `Lieu::sait` dit, bit par bit, ce qu'une ville sait. `apprendre_des_autres()` les trouve et les fait passer une fois l'an, `oublier()` les perd avec une ville, `sait()` répond pour un peuple.
 
 use super::ames::*;
-use super::des::Des;
+use super::des::{brasser, Des};
 use super::evts::{Eid, Evt, Genre};
 use super::Terre;
 
@@ -78,10 +78,10 @@ impl Terre {
         let villes: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant() && self.lieux[l].ames.len() >= 900).collect();
         for &l in &villes {
             let n = self.lieux[l].ames.len() as u32;
-            let mut d = cle.pour(l as u64);
+            let mut d = cle.pour(self.cle_lieu(l));
             // Un marchand revient avec un dessin, de la plus proche de trois villes.
             let ici = self.lieux[l].case as usize;
-            let (km, autre) = (0..3).map(|_| { let v = *d.choix(&villes); (self.carte.distance(ici, self.lieux[v].case as usize), v) }).min().unwrap_or((0, l));
+            let (km, autre) = (0..3).filter_map(|_| self.au_sort(&villes, &mut d)).map(|v| (self.carte.distance(ici, self.lieux[v].case as usize), v)).min().unwrap_or((0, l));
             let neuf = self.lieux[autre].sait & !self.lieux[l].sait;
             if neuf != 0 && d.pct(if km < 320 { 11 } else { 4 }) { let quoi = neuf.trailing_zeros(); self.lieux[l].sait |= 1 << quoi; }
             // Une idée. Il en faut beaucoup de mauvaises.
@@ -98,8 +98,10 @@ impl Terre {
         self.lieux[l].sait |= 1 << quoi;
         // Ailleurs, on le sait depuis longtemps.
         if self.savoirs.villes.get(quoi).is_some_and(|&n| n > 0) { return; }
-        let v: Vec<Aid> = self.lieux[l].ames.iter().filter(|a| a.metier == SAVOIRS[quoi].metier && (19..66).contains(&a.age(date)) && a.rang < 2).map(|a| a.id).collect();
-        let q = if v.is_empty() { self.lieux[l].ames[0].id } else { *v.iter().step_by(1 + v.len() / 40).max_by_key(|&&a| (caractere(a, Trait::Ruse), a)).unwrap_or(d.choix(&v)) };
+        // Le plus malin de quarante, pas de toute la ville : une idée passe où elle veut.
+        let v: Vec<Ame> = self.lieux[l].ames.iter().filter(|a| a.metier == SAVOIRS[quoi].metier && (19..66).contains(&a.age(date)) && a.rang < 2).copied().collect();
+        let sel = d.brut();
+        let q = v.iter().filter(|a| v.len() < 40 || brasser(sel ^ u64::from(a.etoile)) % (v.len() as u64) < 40).max_by_key(|a| (a.trait_(Trait::Ruse), a.id)).or(v.first()).map_or(self.lieux[l].ames[0].id, |a| a.id);
         let avant = self.savoirs.trouves[quoi];
         let e = self.arrive(Evt::new(Genre::Savoir).a(l).qui(q).n(quoi as i32, avant.map_or(0, |x| (date - x.1) / 12)).car(avant.map(|x| x.0)));
         self.savoirs.trouves[quoi] = Some((e, date));
@@ -145,7 +147,7 @@ impl Terre {
     /// Une ville qui brûle, c'est aussi ce qu'elle savait. `part` : sur cent, ce qui en a péri.
     pub(super) fn oublier(&mut self, l: usize, part: i32, e: Eid) {
         if self.lieux[l].sait == 0 || part < 18 { return; }
-        let mut d = self.cle("oublier").pour2(l as u64, e as u64);
+        let mut d = self.cle("oublier").pour2(self.cle_lieu(l), self.cle_evt(e));
         let part = if self.ville_sait(l, PLOMB) { part / 3 } else { part };
         for s in 0..SAVOIRS.len() { if self.ville_sait(l, s) && d.pct(part) { self.lieux[l].sait &= !(1 << s); } }
     }

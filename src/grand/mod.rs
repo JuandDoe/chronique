@@ -15,6 +15,7 @@ pub mod des;
 pub mod dits;
 pub mod eaux;
 pub mod etincelles;
+pub mod etoiles;
 pub mod evts;
 pub mod explorer;
 pub mod fiefs;
@@ -232,14 +233,15 @@ impl Terre {
             let famille = noms::surnommer(0, &mut d);
             // Le don est venu avec eux : cinq ou six personnes le portent, sans le savoir.
             let sang = |d: &mut Des| d.sur(1, 58) as u8;
-            let mut lui = Ame { ne: (self.date - age(&mut d)) as u16, prenom: noms::donner(0, false, &mut d), famille, sang: sang(&mut d), ..Ame::default() };
-            let mut elle = Ame { ne: (self.date - age(&mut d) + 24) as u16, prenom: noms::donner(0, true, &mut d), famille: noms::surnommer(0, &mut d), etat: FEMME, sang: sang(&mut d), ..Ame::default() };
+            let mut lui = Ame { etoile: Etoile(d.brut() as u32), ne: (self.date - age(&mut d)) as u16, prenom: noms::donner(0, false, &mut d), famille, sang: sang(&mut d), ..Ame::default() };
+            let mut elle = Ame { etoile: Etoile(d.brut() as u32), ne: (self.date - age(&mut d) + 24) as u16, prenom: noms::donner(0, true, &mut d), famille: noms::surnommer(0, &mut d), etat: FEMME, sang: sang(&mut d), ..Ame::default() };
             self.registre.naitre(&mut lui, 0);
             self.registre.naitre(&mut elle, 0);
             (lui.conjoint, elle.conjoint) = (elle.id, lui.id);
             let age_d_elle = elle.age(self.date);
-            for _ in 0..d.n((age_d_elle as u32 - 16) / 5 + 1) {
-                let mut e = lieux::naitre(&elle, &lui, self.date, 0, &[], &mut d);
+            for rang in 0..d.n((age_d_elle as u32 - 16) / 5 + 1) as i32 {
+                // Des frères et sœurs : à chacun son étoile, même s'ils débarquent le même jour.
+                let mut e = lieux::naitre(&elle, &lui, rang - 9, 0, &[], &mut d);
                 e.ne = (self.date - d.entre(1, ((age_d_elle - 17) * 12).max(2))) as u16;
                 self.registre.naitre(&mut e, 0);
                 elle.enfants += 1; lui.enfants += 1;
@@ -251,7 +253,7 @@ impl Terre {
         let chef = gens.iter().filter(|a| a.age(self.date) > 25).max_by_key(|a| (a.trait_(Trait::Ambition) + a.trait_(Trait::Courage), a.id)).unwrap().id;
         let n = gens.len();
         let e = self.arrive(Evt::new(Genre::Debarquement).a(0).qui(chef).n(n as i32, 0));
-        self.peuples.push(Peuple { nom: String::new(), style: 0, parent: None, ne: self.date, berceau: 0, evt: e, accent: [0.0; 3], modes: vec![], coutume: Coutume::au_hasard(&mut cle.pour(1 << 40)), egaux: cle.pour(1 << 41).pct(30) });
+        self.peuples.push(Peuple { nom: String::new(), style: 0, parent: None, ne: self.date, berceau: 0, evt: e, accent: [0.0; 3], modes: vec![], coutume: Coutume::au_hasard(&mut cle.pour(1u64 << 40)), egaux: cle.pour(1u64 << 41).pct(30) });
         self.fonder(gens, ici, NULLE_PART as usize, 0, [0.0; 3], Pourquoi::Terrain, e);
         self.lieux[0].grain = n as i64 * 200;
         self.peuples[0].nom = peuples::gentile(&self.lieux[0].nom, 0);
@@ -507,7 +509,7 @@ impl Terre {
     fn voyager(&mut self, fiancees: Vec<(usize, Ame)>, partants: Vec<(usize, Ame)>) {
         let cle = self.cle("route");
         for (noce, (k, a)) in fiancees.into_iter().map(|x| (true, x)).chain(partants.into_iter().map(|x| (false, x))) {
-            let mut d = cle.pour(a.id as u64);
+            let mut d = cle.pour(a.etoile);
             let v = &self.lieux[k].voisins;
             let vers = if noce { v[d.n(v.len() as u32) as usize].0 as usize } else {
                 // Là où l'on mange, et de préférence là où il y a du monde : la ville où l'on vendait son grain, une fois sur deux.
@@ -523,7 +525,7 @@ impl Terre {
         let cle = self.cle("essaim");
         for k in v {
             if self.lieux.len() >= NULLE_PART as usize - 1 { return; }
-            let mut d = cle.pour(k as u64);
+            let mut d = cle.pour(self.cle_lieu(k));
             // D'abord les terres d'à côté, s'il en reste.
             if self.lieux[k].terre < 620 && self.defricher(k, 620) { continue; }
             let Some(case) = self.chercher_une_terre(k, &mut d) else { self.lieux[k].plein = self.date + 12 * d.entre(9, 26); continue };

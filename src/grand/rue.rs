@@ -142,12 +142,12 @@ impl Loupe {
         let ici = t.point(l);
         let plein = t.annales.cliches.iter().filter_map(|c| c.gens.get(l)).map(|&g| maisons(g)).max().unwrap_or(0).clamp(2, 14_000);
         let cle = Cle::new(t.graine, "rue", 0);
-        let mut d = cle.pour(l as u64);
+        let mut d = cle.pour(t.cle_lieu(l));
         let r = &t.carte.relief;
         let mer = |p: P| { let (x, y) = (ici.0 as f32 + p[0] / 1000.0 - 0.5, ici.1 as f32 + p[1] / 1000.0 - 0.5); let (x, y) = (x.clamp(0.0, r.l as f32 - 1.001), y.clamp(0.0, r.h as f32 - 1.001)); let (a, b) = (x as usize, y as usize); let (u, w) = (x - a as f32, y - b as f32); (r.a(a, b) * (1.0 - u) + r.a(a + 1, b) * u) * (1.0 - w) + (r.a(a, b + 1) * (1.0 - u) + r.a(a + 1, b + 1) * u) * w <= 0.0 };
         let grand = 8.6 * (plein as f32).sqrt() + 26.0;
         let place = if plein > 1200 { 42.0 } else if plein > 260 { 30.0 } else if plein > 70 { 17.0 } else { 7.0 };
-        let mut c = Chantier { b: Bati::default(), rues: vec![], file: BinaryHeap::new(), suites: vec![], d: cle.pour2(l as u64, 1), mer: &mer };
+        let mut c = Chantier { b: Bati::default(), rues: vec![], file: BinaryHeap::new(), suites: vec![], d: cle.pour2(t.cle_lieu(l), 1u64), mer: &mer };
         for v in traces.eau_autour(ici) { for w in v.windows(2) { let n = (long(moins([w[1][0], w[1][1]], [w[0][0], w[0][1]])) / 9.0).ceil().max(1.0); for k in 0..n as usize { let q = k as f32 / n; let p = [w[0][0] + (w[1][0] - w[0][0]) * q, w[0][1] + (w[1][1] - w[0][1]) * q]; if long(p) < grand * 2.2 + 400.0 { c.b.rond(p, w[0][2] + 5.0, EAU); } } } }
         // Les grandes routes entrent, et deviennent des rues.
         let mut entrees: Vec<Vec<P>> = vec![];

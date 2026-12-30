@@ -3,6 +3,7 @@
 //! Repères : `etincelles()` fait vivre la frontière ; ce qui s'y passe s'ajoute à la `Tension` entre deux terres, comme des grains sur un tas de sable. `conseils()` décide des guerres : la tension, l'ambition, la faim et le calcul y entrent, et chaque guerre cite l'affaire qui l'a allumée.
 
 use super::ames::*;
+use super::des::brasser;
 use super::evts::{Eid, Evt, Genre, RIEN};
 use super::fiefs::{Fid, Titre, PERSONNE};
 use super::guerre::But;
@@ -66,12 +67,13 @@ impl Terre {
     pub(super) fn etincelles(&mut self, mois: i32) {
         let cle = self.cle("frontière");
         let bords = std::mem::take(&mut self.bords);
-        for &(k, j, a, b) in bords.iter().filter(|x| (x.0 + x.1 * 7) % 12 == mois as usize) {
+        for &(k, j, a, b) in &bords {
+            if brasser(self.cle_lieu(k) << 32 | self.cle_lieu(j)) % 12 != mois as u64 { continue; }
             // Le monde a changé depuis janvier.
             if self.tete_de(k) != Some(a) || self.tete_de(j) != Some(b) || !self.lieux[k].vivant() || !self.lieux[j].vivant() { continue; }
             if self.affaires.get(&(a.min(b) as u16, a.max(b) as u16)).is_some_and(|&n| n >= 2) { continue; }
             let charge = self.tension(a, b).charge;
-            let mut d = cle.pour2(k as u64, j as u64);
+            let mut d = cle.pour2(self.cle_lieu(k), self.cle_lieu(j));
             if self.en_guerre(a, b) || d.n(1000) >= 11 + charge as u32 / 14 { continue; }
             let date = self.date;
             let adulte = |v: &[Ame], d: &mut super::des::Des| (0..12).map(|_| v[d.n(v.len() as u32) as usize]).find(|a| (17..60).contains(&a.age(date)) && a.rang < 2);
@@ -130,7 +132,7 @@ impl Terre {
             let t = self.tension(a, b);
             if t.treve > self.date || self.en_guerre(a, b) || self.guerres_de(a) > 1 { continue; }
             let Some(moi) = self.ame_de(a) else { continue };
-            let mut d = cle.pour2(x as u64, y as u64);
+            let mut d = cle.pour2(self.cle_fief(a), self.cle_fief(b));
             // Ce qu'on croit de l'autre. Un homme rusé se trompe moins.
             let flou = 46 - moi.trait_(Trait::Ruse) / 3;
             let (nous, eux) = (force(x).max(1), (force(y) * (100 + d.entre(-flou, flou)) as i64 / 100).max(1));
@@ -178,7 +180,6 @@ impl Terre {
             let t = x as Fid;
             let gloire = self.fiefs[t].prestige;
             if !self.fiefs[t].souverain() || gloire < 40 || self.fiefs[t].victoires < 3 || self.fiefs[t].regence > self.date { continue; }
-            let mut d = cle.pour(x as u64);
             let mut combien = 0;
             for y in bords.range((x, 0)..=(x, u16::MAX)).map(|b| b.0.1) {
                 let u = y as Fid;
@@ -186,7 +187,7 @@ impl Terre {
                 if !self.fiefs[u].souverain() || self.en_guerre(t, u) || eux * 4 > n || combien > 3 { continue; }
                 let Some(lui) = self.ame_de(u) else { continue };
                 let peur = gloire / 2 + (n / eux).min(18) as i32 * 2 - lui.trait_(Trait::Courage) / 2 - self.grief(self.fiefs[t].maison, self.fiefs[u].maison) / 4 - self.haine(self.peuple_de(t) as u16, self.peuple_de(u) as u16) / 5;
-                if !d.pct(peur.clamp(0, 64)) { continue; }
+                if !cle.pour2(self.cle_fief(t), self.cle_fief(u)).pct(peur.clamp(0, 64)) { continue; }
                 combien += 1;
                 let h = self.arrive(Evt::new(Genre::Hommage).a(self.fiefs[u].siege as usize).vers(self.fiefs[t].siege as usize).qui(lui.id).qui(self.fiefs[t].seigneur).trone(u).trone(t).n(self.fiefs[u].gens as i32, 1).car(self.fiefs[t].evt).pese(4 + self.fiefs[u].titre as i32 * 12));
                 self.jurer(u, t);
@@ -215,7 +216,7 @@ impl Terre {
             let second = pres.iter().map(|&y| force(y)).max().unwrap_or(0);
             if n * 100 < autres * 42 || n * 10 < second * 14 { continue; }
             // La peur met des années à passer d'une cour à l'autre.
-            let mut d = cle.pour(x as u64);
+            let mut d = cle.pour(self.cle_fief(t));
             let part = (n * 100 / (n + autres)) as i32;
             if !d.pct((part - 22 + self.fiefs[t].prestige / 5).clamp(2, 34)) { continue; }
             let mut qui = vec![];
@@ -224,7 +225,7 @@ impl Terre {
                 if !self.fiefs[u].souverain() || self.fiefs[u].titre < Titre::Comte || self.fiefs[u].regence > self.date || self.guerres_de(u) > 0 || self.allies(t, u) || self.fiefs[u].las > 50 { continue; }
                 let Some(lui) = self.ame_de(u) else { continue };
                 let peur = 34 + (n * 6 / force(y).max(1)).min(34) as i32 + (lui.trait_(Trait::Ruse) - 50) / 3 + self.tension(t, u).charge / 12 + self.haine(self.peuple_de(t) as u16, self.peuple_de(u) as u16) / 6;
-                if d.pct(peur) { qui.push(y); }
+                if cle.pour2(self.cle_fief(t), self.cle_fief(u)).pct(peur) { qui.push(y); }
             }
             let ensemble: i64 = qui.iter().map(|&y| force(y)).sum();
             if qui.len() < 3 || ensemble * 100 < n * 72 { continue; }
@@ -244,7 +245,7 @@ impl Terre {
             let x = &self.fiefs[v];
             if !x.vit() || x.suzerain == PERSONNE || x.loyal >= 19 || x.regence > self.date { continue; }
             let t = x.tete as Fid;
-            let mut d = cle.pour(v as u64);
+            let mut d = cle.pour(self.cle_fief(v));
             let (Some(lui), force, haut) = (self.ame_de(v), self.force(v), self.force(t)) else { continue };
             // On compte ceux qui viendraient.
             let amis: Vec<Fid> = self.branches[t].iter().map(|&w| w as Fid).filter(|&w| w != v && self.fiefs[w].loyal < 34 && self.fiefs[w].regence <= self.date).collect();

@@ -63,7 +63,7 @@ fn etaler(l: usize, h: usize, v: &[f32], fois: usize) -> Vec<f32> {
 impl Ciel {
     pub fn lever(graine: u64, t: Taille, r: &Relief) -> Ciel {
         let (l, h) = (r.l / PAS, r.h / PAS);
-        let g = super::des::Cle::new(graine, "ciel", 0).pour(0).brut();
+        let g = super::des::Cle::new(graine, "ciel", 0).des().brut();
         let z = grille(l, h, |x, y| { let mut s = 0.0; for b in 0..PAS { for a in 0..PAS { s += r.a(x * PAS + a, y * PAS + b); } } s / (PAS * PAS) as f32 });
         let (nord, sud) = match t { Taille::Royaume => (3.5, 12.5), Taille::Continent => (-1.5, 21.0), Taille::Monde => (-12.0, 27.0) };
         let mer = grille(l, h, |x, y| nord + (sud - nord) * (y as f32 / h as f32) + 1.6 * etages(g, x as f32 / 60.0, y as f32 / 60.0, 3));

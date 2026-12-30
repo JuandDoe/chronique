@@ -29,9 +29,11 @@ pub struct Cle(u64);
 impl Cle {
     pub fn new(graine: u64, regle: &str, quand: i64) -> Cle { Cle(brasser(brasser(graine.wrapping_add(PHI)) ^ nom(regle) ^ (quand as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93))) }
     #[inline]
-    pub fn pour(self, qui: u64) -> Des { Des(brasser(self.0 ^ qui.wrapping_mul(0xC2B2_AE3D_27D4_EB4F))) }
+    pub fn pour(self, qui: impl Into<u64>) -> Des { Des(brasser(self.0 ^ qui.into().wrapping_mul(0xC2B2_AE3D_27D4_EB4F))) }
+    /// Les dés de la règle elle-même, quand elle n'arrive à personne en particulier.
+    pub fn des(self) -> Des { self.pour(0u64) }
     /// Les dés d'une rencontre : l'ordre des deux compte.
-    pub fn pour2(self, a: u64, b: u64) -> Des { self.pour(brasser(a.wrapping_add(PHI)) ^ b) }
+    pub fn pour2(self, a: impl Into<u64>, b: impl Into<u64>) -> Des { self.pour(brasser(a.into().wrapping_add(PHI)) ^ b.into()) }
 }
 
 /// Les dés de quelqu'un, pour une règle et un moment.
@@ -137,9 +139,9 @@ mod essais {
     #[test]
     fn chacun_tire_a_son_tour_sans_rien_devoir_aux_autres() {
         let c = Cle::new(3, "mourir", 120);
-        assert_eq!(c.pour(7).brut(), Cle::new(3, "mourir", 120).pour(7).brut());
-        assert_ne!(c.pour(7).brut(), c.pour(8).brut());
-        assert_ne!(c.pour(7).brut(), Cle::new(3, "naître", 120).pour(7).brut());
+        assert_eq!(c.pour(7u64).brut(), Cle::new(3, "mourir", 120).pour(7u64).brut());
+        assert_ne!(c.pour(7u64).brut(), c.pour(8u64).brut());
+        assert_ne!(c.pour(7u64).brut(), Cle::new(3, "naître", 120).pour(7u64).brut());
         // Une chance sur dix, pour cent mille personnes de suite : ni leurs numéros ni leur nombre n'y changent rien.
         let n = (0..100_000u64).filter(|&q| c.pour(q).sur(1, 10)).count();
         assert!((9_700..10_300).contains(&n), "{n}");

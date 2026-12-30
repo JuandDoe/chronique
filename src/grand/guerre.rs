@@ -167,21 +167,22 @@ impl Terre {
         self.guerres.push(Guerre { camps: [vec![a as u16], vec![b as u16]], ennemi: b as u16, but, evt: e, derniere: e, debut: self.date, fin: None, morts: [0; 2], civils: 0, batailles: 0, score: 0 });
         self.actives.push(g);
         self.refaire_les_camps();
-        let mut d = self.cle("alliés").pour(g as u64);
+        let cle = self.cle("alliés");
         for z in self.souverains().collect::<Vec<_>>() {
             if z == a || z == b || self.guerres_de(z) > 0 || self.fiefs[z].regence > self.date { continue; }
             let (pour_a, pour_b) = (self.allies(z, a), self.allies(z, b));
             if pour_a == pour_b { continue; }
             let Some(lui) = self.ame_de(z) else { continue };
             // Une parole vaut ce que vaut celui qui l'a donnée.
-            if d.pct(lui.trait_(Trait::Parole) + if pour_b { 8 } else { -22 }) { self.rejoindre(g, pour_b as usize, z, e, false); }
+            if cle.pour2(self.cle_evt(e), self.cle_fief(z)).pct(lui.trait_(Trait::Parole) + if pour_b { 8 } else { -22 }) { self.rejoindre(g, pour_b as usize, z, e, false); }
         }
-        self.second_cercle(g, e, &mut d);
+        self.second_cercle(g, e);
         Some(g)
     }
     /// Ceux qui ont juré à ceux qui ont juré, et ceux qui attendaient une occasion. C'est ainsi qu'une affaire de vache prend tout un continent.
-    fn second_cercle(&mut self, g: Gid, e: Eid, d: &mut Des) {
-        for _ in 0..2 {
+    fn second_cercle(&mut self, g: Gid, e: Eid) {
+        for tour in 0..2u64 {
+            let cle = self.cle("second cercle");
             let camps = self.guerres[g].camps.clone();
             if camps.iter().map(|c| c.len()).sum::<usize>() < 3 || !camps.iter().flatten().any(|&t| self.fiefs[t as Fid].titre >= Titre::Duc) { return; }
             for z in self.souverains().collect::<Vec<_>>() {
@@ -191,7 +192,7 @@ impl Terre {
                 // Un ami d'un côté et personne de l'autre ; ou bien un vieux compte, et ce jour-là pour le régler.
                 let (camp, parole) = match (amis[0], amis[1]) { (1.., 0) => (0, true), (0, 1..) => (1, true), (0, 0) if torts[0].max(torts[1]) > 150 => ((torts[0] > torts[1]) as usize, false), _ => continue };
                 let Some(lui) = self.ame_de(z) else { continue };
-                if d.pct(if parole { lui.trait_(Trait::Parole) - 26 } else { lui.trait_(Trait::Ambition) - 40 }) { self.rejoindre(g, camp, z, e, !parole); }
+                if cle.pour2(self.cle_evt(e).wrapping_add(tour), self.cle_fief(z)).pct(if parole { lui.trait_(Trait::Parole) - 26 } else { lui.trait_(Trait::Ambition) - 40 }) { self.rejoindre(g, camp, z, e, !parole); }
             }
         }
     }
@@ -248,7 +249,7 @@ impl Terre {
                 let age = a.age(d);
                 if a.femme() || !(16..52).contains(&age) || a.metier == Metier::Captif || a.a(ESTROPIE) { return true; }
                 let metier = a.metier == Metier::Soldat || a.rang >= 2;
-                let mut des = cle.pour(a.id as u64);
+                let mut des = cle.pour(a.etoile);
                 // Le dernier fils de la maison reste à la maison.
                 if !des.sur(if a.rang >= 2 { 62 } else if metier { 90 } else { part }, 100) { return true; }
                 let arme = match a.metier {
@@ -273,7 +274,7 @@ impl Terre {
         let n = hommes.len();
         // Une poudre noire, dans les pays qui savent. Une compagnie sur dix, puis une sur trois.
         let feu = self.savoir_du_feu(t);
-        if feu > 0 { let mut des = cle.pour(1 << 50 | t as u64); for h in hommes.iter_mut().filter(|h| matches!(h.arme, Arme::Arc | Arme::Arbalete | Arme::Epee)) { if des.pct(feu) { h.arme = Arme::Poudre; } } }
+        if feu > 0 { let mut des = cle.pour2(self.cle_fief(t), 1u64); for h in hommes.iter_mut().filter(|h| matches!(h.arme, Arme::Arc | Arme::Arbalete | Arme::Epee)) { if des.pct(feu) { h.arme = Arme::Poudre; } } }
         let siege = self.fiefs[t].siege;
         let e = self.arrive(Evt::new(Genre::Levee).a(siege as usize).qui(self.fiefs[t].seigneur).n(n as i32, partis.len() as i32).trone(t).car(self.guerres[g].derniere).pese(2 + (n as u32 / 40).max(1).ilog2() as i32 * 4));
         let vivres = self.fiefs[t].grain.min(n as i64 * 26).max(0);
@@ -291,9 +292,9 @@ impl Terre {
         let d = self.date;
         let maitre = self.fiefs[a.tete as Fid].seigneur;
         let lui = a.hommes.binary_search_by_key(&maitre, |h| h.ame.id).ok().map(|k| a.hommes[k].ame).filter(|x| x.age(d) >= 17 && x.trait_(Trait::Courage) > 30);
-        let meilleur = a.hommes.iter().filter(|h| h.ame.rang >= 2 || h.ame.metier == Metier::Soldat || h.ame.a(CONNU)).max_by_key(|h| (h.ame.rang.min(3) as i32 * 60 + h.ame.trait_(Trait::Guerre) + if h.ame.a(CONNU) { genie(h.ame.id) / 3 } else { 0 }, Reverse(h.ame.id))).or(a.hommes.first()).map(|h| h.ame);
+        let meilleur = a.hommes.iter().filter(|h| h.ame.rang >= 2 || h.ame.metier == Metier::Soldat || h.ame.a(CONNU)).max_by_key(|h| (h.ame.rang.min(3) as i32 * 60 + h.ame.trait_(Trait::Guerre) + if h.ame.a(CONNU) { h.ame.genie() / 3 } else { 0 }, Reverse(h.ame.id))).or(a.hommes.first()).map(|h| h.ame);
         let Some(x) = lui.or(meilleur) else { return };
-        (a.chef, a.genie) = (x.id, (genie(x.id) + x.trait_(Trait::Guerre) * 2).min(999));
+        (a.chef, a.genie) = (x.id, (x.genie() + x.trait_(Trait::Guerre) * 2).min(999));
         if let Ok(k) = a.hommes.binary_search_by_key(&x.id, |h| h.ame.id) { a.hommes[k].ame.etat |= CONNU; let e = a.evt; self.retenir(&x, e); }
     }
 
@@ -330,7 +331,7 @@ impl Terre {
         if a.troupe != NULLE_PART { self.rendre_la_compagnie(a); return; }
         if self.guerres[a.guerre as usize].fin.is_some() { self.garder_une_compagnie(&mut a); }
         let d = self.date;
-        let mut des = self.cle("retour").pour(a.evt as u64);
+        let mut des = self.cle("retour").pour(self.cle_evt(a.evt));
         for l in a.partis.keys() { self.lieux[*l as usize].ranger(); }
         let mut revenus: BTreeMap<u16, u32> = BTreeMap::new();
         for h in &a.hommes { *revenus.entry(h.lieu).or_default() += 1; }
@@ -548,7 +549,7 @@ impl Terre {
     fn proie(&self, a: usize, g: Gid, camp: usize, nous: i64) -> Option<(Eid, usize)> {
         if nous < 1200 || self.armees[a].moral < -20 { return None; }
         let ici = self.lieux[self.armees[a].ou as usize].case as usize;
-        let cran = (caractere(self.armees[a].chef, Trait::Courage) - 50) as i64 / 3;
+        let cran = (self.trait_de(self.armees[a].chef, Trait::Courage) - 50) as i64 / 3;
         self.armees.iter().filter(|b| b.guerre as usize == g && b.camp as usize != camp && b.ordre != Ordre::Rentrer).filter_map(|b| {
             let (m, km) = (b.hommes.len() as i64, self.carte.distance(ici, self.lieux[b.ou as usize].case as usize));
             let assis = b.siege.is_some();
@@ -601,7 +602,8 @@ impl Terre {
         } else { ar.vivres = ar.vivres.min(n * 30); ar.moral += (ar.moral < 0) as i32; }
         if ar.moral <= -34 {
             // La nuit, par deux ou trois, ils s'en vont.
-            let mut d = self.cle("déserter").pour(a as u64 ^ (n as u64) << 20);
+            let cle = self.cle("déserter");
+            let mut d = cle.pour2(self.cle_evt(self.armees[a].evt), n as u64);
             let ar = &mut self.armees[a];
             let (mut partis, chef) = (vec![], ar.chef);
             ar.hommes.retain(|h| if h.ame.id != chef && h.ame.rang < 2 && d.n(1000) < 38 { partis.push(*h); false } else { true });
@@ -612,6 +614,7 @@ impl Terre {
     /// La fièvre des camps tue plus que l'ennemi. Elle vient de l'eau, et personne ne le sait.
     fn fievre(&mut self, a: usize, mois: i32, pas: i32) {
         let bouillie = self.sait(self.peuple_de(self.armees[a].tete as Fid), EAU_BOUILLIE);
+        let (cle, moi) = (self.cle("fièvre"), self.cle_evt(self.armees[a].evt));
         let ar = &mut self.armees[a];
         let n = ar.hommes.len() as i32;
         let assis = ar.siege.is_some();
@@ -620,7 +623,7 @@ impl Terre {
         ar.mal = ar.mal.clamp(3, 190);
         let mal = ar.mal as u32 * if bouillie { 6 } else { 10 } / 10;
         if n < 40 { return; }
-        let mut d = Des::semer(self.graine ^ (self.date as u64) << 24 ^ (a as u64) << 8 ^ pas as u64 ^ 0xF1E5);
+        let mut d = cle.pour2(moi, pas as u64);
         // Pour une grande armée, on compte d'abord combien, puis qui.
         let mut morts = vec![];
         let combien = (n as u32 * mal / 10_000) as usize + d.sur(n as u32 * mal % 10_000, 10_000) as usize;
@@ -661,7 +664,7 @@ impl Terre {
         let ou = self.armees[a].ou as usize;
         if self.carte.cases[self.lieux[ou].case as usize].chaud > 10 || self.carte.cases[self.lieux[vers as usize].case as usize].chaud > 10 { return false; }
         if self.armees[a].hommes.len() < 400 || self.armees[a].reste * 2 > 100 { return true; }
-        let mut d = self.cle("glace").pour2(self.armees[a].evt as u64, vers as u64);
+        let mut d = self.cle("glace").pour2(self.cle_evt(self.armees[a].evt), self.cle_lieu(vers as usize));
         if !d.pct(34) { return true; }
         let n = self.armees[a].hommes.len();
         let e = self.evts.len() as Eid;
@@ -673,7 +676,7 @@ impl Terre {
 
     /// La mer. On ne la passe pas toujours.
     fn tempete(&mut self, a: usize, mois: i32, pas: i32) -> bool {
-        let mut d = Des::semer(self.graine ^ (self.date as u64) << 24 ^ (a as u64) << 8 ^ pas as u64 ^ 0x5EA);
+        let mut d = self.cle("tempête").pour2(self.cle_evt(self.armees[a].evt), pas as u64);
         let mut vent = if mois >= 9 { 60 } else { 14 };
         if self.sait(self.peuple_de(self.armees[a].tete as Fid), GOUVERNAIL) { vent = vent * 6 / 10; }
         if !d.sur(vent, 1000) { return false; }
@@ -702,8 +705,8 @@ impl Terre {
         if !self.armees[a].pilles.insert(l as u16) || self.lieux[l].siege { return; }
         let ar = &self.armees[a];
         let (t, g, chef, evt) = (ar.tete as Fid, ar.guerre as usize, ar.chef, ar.evt);
-        let mut d = self.cle("piller").pour2(l as u64, evt as u64);
-        let dur = 60 - caractere(chef, Trait::Compassion) + self.haine(self.lieux[l].peuple, self.peuple_de(t) as u16) / 2;
+        let mut d = self.cle("piller").pour2(self.cle_lieu(l), self.cle_evt(evt));
+        let dur = 60 - self.trait_de(chef, Trait::Compassion) + self.haine(self.lieux[l].peuple, self.peuple_de(t) as u16) / 2;
         let part = (6 + dur.max(0) / 2 + d.entre(0, 14)).min(260);
         let n = self.lieux[l].ames.len();
         let combien = (n as i32 * part / 1000).min(ar.hommes.len() as i32 / 2) as usize;
@@ -732,15 +735,15 @@ impl Terre {
         let Some(vers) = (m < self.lieux.len() && self.lieux[m].vivant() && !self.lieux[m].siege).then_some(m).or(vers) else { return };
         if vers == l || self.lieux[l].ames.len() < 24 { return; }
         let s = d.brut();
-        self.emmener(l, vers, usize::MAX, |a| a.rang < 2 && famille_de(a, s) < part as u64, |_| {});
+        self.emmener(l, vers, usize::MAX, |a, toit| a.rang < 2 && famille_de(toit, s) < part as u64, |_| {});
     }
 
     /// Des gens changent de lieu, avec les leurs : personne ne laisse sa femme derrière. Rend combien.
-    pub(super) fn emmener(&mut self, de: usize, vers: usize, au_plus: usize, qui: impl Fn(&Ame) -> bool, change: impl Fn(&mut Ame)) -> usize {
+    pub(super) fn emmener(&mut self, de: usize, vers: usize, au_plus: usize, qui: impl Fn(&Ame, Etoile) -> bool, change: impl Fn(&mut Ame)) -> usize {
         self.lieux[de].ranger();
-        let mut v: Vec<Ame> = self.lieux[de].ames.iter().filter(|a| qui(a)).take(au_plus).copied().collect();
-        let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
         let li = &self.lieux[de];
+        let mut v: Vec<Ame> = li.ames.iter().filter(|a| qui(a, li.foyer(a))).take(au_plus).copied().collect();
+        let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
         v.retain(|a| a.conjoint == 0 || ids.binary_search(&a.conjoint).is_ok() || !li.trouver(a.conjoint).is_some_and(|k| li.ames[k].conjoint == a.id));
         if v.is_empty() || v.len() + 9 > self.lieux[de].ames.len() { return 0; }
         let ids: Vec<Aid> = v.iter().map(|a| a.id).collect();
@@ -765,7 +768,7 @@ impl Terre {
             if w.score >= 80 { self.faire_la_paix(g, Some(0)); }
             else if w.score <= -70 { self.faire_la_paix(g, Some(1)); }
             else if mois >= 10 {
-                let mut d = self.cle("peser").pour(g as u64);
+                let mut d = self.cle("peser").pour(self.cle_evt(self.guerres[g].evt));
                 let lasse = 6 + ans * 9 + las / 2 + if w.batailles == 0 { 34 } else { 0 };
                 if self.armees.iter().any(|x| x.guerre as usize == g && x.siege.is_some()) { continue; }
                 if d.pct(lasse) { let v = if w.score > 38 { Some(0) } else if w.score < -38 { Some(1) } else { None }; self.faire_la_paix(g, v); }
@@ -784,7 +787,7 @@ impl Terre {
         let siege = self.fiefs[perd].siege as usize;
         let haut = self.fiefs[a].titre.max(self.fiefs[b].titre) as i32;
         let e = self.arrive(Evt::new(Genre::Paix).a(siege).vers(self.fiefs[gagne].siege as usize).qui(self.fiefs[gagne].seigneur).qui(self.fiefs[perd].seigneur).trone(gagne).trone(perd).n(vainqueur.map_or(-1, |_| but.code()), morts as i32).car(derniere).car(self.guerres[g].evt).pese(6 + haut * 7 + (morts / 100).max(1).ilog2() as i32 * 4));
-        let mut d = self.cle("paix").pour(g as u64);
+        let mut d = self.cle("paix").pour(self.cle_evt(self.guerres[g].evt));
         let durete = d.entre(20, 70) + if vainqueur.is_some() { 40 } else { 0 };
         if vainqueur.is_some() {
             let grace = self.ame_de(gagne).map_or(50, |x| x.trait_(Trait::Compassion));
@@ -911,7 +914,7 @@ impl Terre {
     /// Celui qui n'a pas hérité, et qui a des amis.
     pub(super) fn pretendre(&mut self, f: Fid, a: Ame, cause: Eid) {
         if !self.fiefs[f].souverain() || self.guerres_de(f) > 1 { return; }
-        let mut d = self.cle("prétendre").pour(a.id as u64);
+        let mut d = self.cle("prétendre").pour(a.etoile);
         let vassaux: Vec<Fid> = self.branches[f].iter().map(|&x| x as Fid).collect();
         let amis: Vec<Fid> = vassaux.iter().copied().filter(|&v| d.pct(64 - self.fiefs[v].loyal / 2 + (a.trait_(Trait::Parole) - 50) / 2)).collect();
         let pour: i64 = amis.iter().map(|&v| self.force(v)).sum();
@@ -952,7 +955,7 @@ impl Terre {
             let c = &self.prison[k];
             let guerre = self.fiefs[c.fief as Fid].vit() && self.fiefs[c.chez as Fid].vit() && self.en_guerre(self.fiefs[c.fief as Fid].tete as Fid, self.fiefs[c.chez as Fid].tete as Fid);
             if !guerre { let (a, b) = (c.fief as Fid, c.chez as Fid); let n = self.prison.len(); self.vider_les_prisons(a, b); if self.prison.len() == n { k += 1; } else { k = 0; } continue; }
-            if cle.pour(c.ame.id as u64).pct(6) { let c = self.prison.remove(k); let l = self.fiefs[c.chez as Fid].siege as usize; self.mourir(&c.ame, l, Fin::Maladie, Some(c.evt)); } else { k += 1; }
+            if cle.pour(c.ame.etoile).pct(6) { let c = self.prison.remove(k); let l = self.fiefs[c.chez as Fid].siege as usize; self.mourir(&c.ame, l, Fin::Maladie, Some(c.evt)); } else { k += 1; }
         }
     }
 
@@ -972,6 +975,6 @@ impl Terre {
 fn grace_de(t: &Terre, f: Fid) -> i32 { t.ame_de(f).map_or(50, |x| x.trait_(Trait::Compassion)) }
 
 /// Ceux d'un même lit, ceux d'une même mère : un nombre qu'ils ont en commun, de 0 à 99.
-pub(super) fn famille_de(a: &Ame, sel: u64) -> u64 { super::des::brasser(sel ^ if a.conjoint != 0 { a.id.min(a.conjoint) } else if a.mere != 0 { a.mere } else { a.id } as u64) % 100 }
+pub(super) fn famille_de(toit: Etoile, sel: u64) -> u64 { super::des::brasser(sel ^ u64::from(toit)) % 100 }
 
 const _: () = assert!(PERSONNE == u16::MAX);

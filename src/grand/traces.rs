@@ -51,9 +51,9 @@ impl Traces {
             v.iter().enumerate().map(|(n, &i)| { let [x, y] = tremble(i as usize, n == 0 || n + 1 == v.len(), 0.55, &mut d); [x, y, c.eaux.debit[v[n.max(1)] as usize].min(60_000.0)] }).collect()
         }).collect();
         let mut paires = t.chemins();
-        let pas: Vec<Vec<[f32; 2]>> = ensemble(paires.len() * 400, &mut paires, |k, &mut (a, b)| {
+        let pas: Vec<Vec<[f32; 2]>> = ensemble(paires.len() * 400, &mut paires, |_, &mut (a, b)| {
             let v = c.frayer(t.point(a as usize), t.point(b as usize));
-            let mut d = cle.pour2(1, k as u64);
+            let mut d = cle.pour2(t.cle_lieu(a as usize), t.cle_lieu(b as usize) + 1);
             // Les deux bouts sont au milieu du village.
             v.iter().enumerate().map(|(n, &i)| if n == 0 || n + 1 == v.len() { [(i as usize % r.l) as f32, (i as usize / r.l) as f32] } else { tremble(i as usize, false, 0.7, &mut d) }).collect()
         });

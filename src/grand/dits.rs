@@ -104,7 +104,7 @@ impl Terre {
     /// Ce qui est arrivé, en une phrase ou deux.
     pub fn dire(&self, e: Eid) -> String {
         let Some(x) = self.evts.get(e as usize) else { return String::new() };
-        let k = |n: u32| (super::des::brasser(e as u64 ^ self.graine) % n as u64) as usize;
+        let k = |n: u32| (super::des::brasser(self.cle_evt(e) ^ self.graine) % n as u64) as usize;
         let (p, q) = (x.qui[0], x.qui[1]);
         let jf = |f: u16| self.jf_en(f, x.date);
         let (a, b) = (x.n[0], x.n[1]);

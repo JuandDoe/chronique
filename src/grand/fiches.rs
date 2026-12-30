@@ -140,7 +140,8 @@ impl Loupe {
     pub fn morts_de_ce_jour(&self, e: Eid, combien: usize) -> Vec<String> {
         let t = &self.t;
         let d = t.evts[e as usize].date;
-        let mut v = self.relire(t.seaux_nes_entre(d - 96 * 12, d), |p, v, r| if v.evt == e + 1 && !v.vit() { r.push((super::des::brasser(p as u64 ^ (e as u64) << 32), p, v.age(d), v.metier, v.femme(), v.lieu_ne)); });
+        let sel = t.cle_evt(e);
+        let mut v = self.relire(t.seaux_nes_entre(d - 96 * 12, d), |p, v, r| if v.evt == e + 1 && !v.vit() { r.push((super::des::brasser(u64::from(v.etoile) ^ sel), p, v.age(d), v.metier, v.femme(), v.lieu_ne)); });
         v.sort_unstable_by_key(|x| x.0);
         v.into_iter().take(combien).map(|(_, p, age, metier, femme, ne)| if age < 12 { format!("{}, {}, {}", t.jp(p), if age == 0 { "moins d'un an".into() } else { ans(age) }, t.de_l(ne)) } else { format!("{}, {}, {} {}", t.jp(p), metier.nom(femme), ans(age), t.de_l(ne)) }).collect()
     }
@@ -380,7 +381,7 @@ impl Loupe {
         f.dire(match x.parent { Some(p) => format!("Avant, c'étaient des {}.", self.ju(p)), None => "Ils sont là depuis le premier jour.".into() });
         use super::fiefs::Coutume;
         f.dire(format!("{} {}", match x.coutume { Coutume::Aine => "Chez eux, l'aîné prend tout.", Coutume::Partage => "Chez eux, on partage entre les enfants, et l'on se bat ensuite.", Coutume::Frere => "Chez eux, c'est le frère qui hérite, puis le fils du frère.", Coutume::Election => "Chez eux, on choisit celui qui suivra, et l'on s'en veut longtemps." }, if x.egaux { "Une fille vaut un fils." } else { "Les filles passent après." }));
-        let mut d = super::des::Cle::new(t.graine, "parler", u as i64).pour(0);
+        let mut d = super::des::Cle::new(t.graine, "parler", u as i64).des();
         let g = |f: bool, d: &mut super::des::Des| (0..5).map(|_| noms::prenom(noms::donner(x.style, f, d)).to_string()).collect::<std::collections::BTreeSet<_>>().into_iter().collect::<Vec<_>>();
         f.faits(vec![("On s'y appelle", enumerer(&g(false, &mut d))), ("Ou bien", enumerer(&g(true, &mut d))), ("On habite", enumerer(&(0..4).map(|_| noms::lieu(x.style, &mut d)).collect::<Vec<_>>()))]);
         let mut v: Vec<usize> = (0..t.lieux.len()).filter(|&l| t.lieux[l].vivant() && t.lieux[l].peuple as usize == u).collect();
