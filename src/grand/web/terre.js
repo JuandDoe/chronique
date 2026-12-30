@@ -432,7 +432,7 @@ class Peintre {
   peindre(vue, r) {
     const g = this.g, L = this.toile.width, H = this.toile.height, px = 1 / (vue.e * vue.ratio);
     // Tant que rien de tout cela ne change, la terre ne se repeint pas : on la garde en image, et les gens marchent dessus.
-    const cle = [vue.x, vue.y, vue.e, L, H, r.hiver, r.pays, r.vieux, r.choisi, r.points, r.date, r.couve, Braises.d, E.change, Villes.arrivees, r.taches, Croire.vue ? [Croire.x, Croire.q.change, Calques.pays] : ""].join();
+    const cle = [vue.x, vue.y, vue.e, L, H, r.hiver, r.pays, r.vieux, r.choisi, r.points, r.date, r.couve, Braises.d, E.change, Villes.arrivees, Malheur.ici ? Malheur.ici.evt + "/" + Malheur.ici.pret : "", r.taches, Croire.vue ? [Croire.x, Croire.q.change, Calques.pays] : ""].join();
     if (cle === this.cle && this.garde) { this.reposer(); this.vivants(vue, px); return; }
     const encore = cle === this.cle; this.cle = cle; this.garde = false;
     const kx = Math.floor(vue.x), ky = Math.floor(vue.y);
@@ -460,7 +460,7 @@ class Peintre {
   /// Sous un parchemin, on ne peint pas la terre.
   couper(L, H) { const g = this.g; if (!Croire.vue) return; g.enable(g.SCISSOR_TEST); g.scissor(0, 0, Math.round(Croire.x * L), H); }
   /// Ceux qui bougent : les gens dans la rue, ou une armée dans un pré.
-  vivants(vue, px) { const g = this.g; this.couper(this.toile.width, this.toile.height); g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); if (Scene) Scene.peindre?.(this, vue, px); else { Armees.peindre(this, vue, px); Gens.peindre(this, vue, px); } g.bindVertexArray(null); g.disable(g.SCISSOR_TEST); }
+  vivants(vue, px) { const g = this.g; this.couper(this.toile.width, this.toile.height); g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); if (Scene) Scene.peindre?.(this, vue, px); else { Malheur.dessous(this, vue, px); Armees.peindre(this, vue, px); Gens.peindre(this, vue, px); Malheur.dessus(this, vue, px); } g.bindVertexArray(null); g.disable(g.SCISSOR_TEST); }
   garder(L, H) {
     const g = this.g; g.activeTexture(g.TEXTURE0);
     if (!this.image || this.imageL !== L || this.imageH !== H) { if (this.image) g.deleteTexture(this.image); this.image = this.texture(L, H, g.RGB8, g.RGB, g.UNSIGNED_BYTE, null); [this.imageL, this.imageH] = [L, H]; }

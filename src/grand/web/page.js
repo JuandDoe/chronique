@@ -19,7 +19,7 @@ function retenir() { if (DOUBLE) return; clearTimeout(memoire); memoire = setTim
 function mettreAJour(net) {
   const d = Temps.date;
   if (E.aller(d) || net) {
-    sieges = new Set(); for (let i = apres(M.e_date, d - 4), h = apres(M.e_date, d); i < h; i++) { const g = M.genres[M.e_genre[i]]; if (g === "Siege" || g === "Assaut") sieges.add(M.e_lieu[i]); }
+    sieges = new Set(); for (let i = apres(M.g_de, d) - 1; i >= 0 && d - M.g_de[i] < 48; i--) if (d < M.g_a[i] + 1) sieges.add(M.g_lieu[i]);
     peintre.mettre(E, sieges);
     if (!Scene) direOu(d);
     $("#frise").setAttribute("aria-valuenow", an(d));
@@ -53,9 +53,10 @@ function image(t) {
   if (noms.bougent || Croire.vue && Croire.q.noms.bougent) sale = true;
 }
 function dessinerTout(net) {
+  Malheur.suivre(V, Temps.date); const [dx, dy] = Malheur.trembler(); V.x += dx / V.e; V.y += dy / V.e;
   mettreAJour(net); Armees.relever(Temps.date); if (Seance || Scene || V.e > 380) direOu(Temps.date); else if (loinDuSol !== true) direOu(Temps.date); loinDuSol = V.e <= 380;
   peintre.peindre(V, { date: Temps.date, hiver, couve: Scene ? 0 : Calques.poudre ? 1 : .5, pays: Calques.pays ? borner(1.15 - (V.e - 16) / 60, .0, 1) : 0, choisi, taches: taches(Temps.date), points: Scene ? 0 : borner(1 - (V.e - 34) / 30, 0, 1) });
-  dessiner(Temps.date, net);
+  dessiner(Temps.date, net); V.x -= dx / V.e; V.y -= dy / V.e;
   if (DOUBLE) return;
   Frise.dessiner(Temps.date); Autre.mener();
 }

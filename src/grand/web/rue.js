@@ -1,6 +1,6 @@
 // La rue : chaque maison de chaque ville, posée sur la carte quand on s'approche.
 //
-// Repères : `Villes.peindre()` demande le plan des lieux qu'on voit (`rue.rs`) et le dessine. Une maison porte un numéro : elle est debout s'il y a assez de foyers ce jour-là. `Villes.toits(l)` dit combien il y en a, `Villes.ruines(l)` combien il y en a eu il n'y a pas si longtemps, `Villes.brule(l)` quelle part a brûlé.
+// Repères : `Villes.peindre()` demande le plan des lieux qu'on voit (`rue.rs`) et le dessine. Une maison porte un numéro : elle est debout s'il y a assez de foyers ce jour-là. `Villes.toits(l)` dit combien il y en a, `Villes.ruines(l)` combien il y en a eu il n'y a pas si longtemps, `Villes.plaie(l)` ce qu'un malheur en a pris (`malheur.js` dit lesquelles).
 
 const PLACER_ICI = `uniform vec2 uLieu; vec4 poser(vec2 km) { vec2 e = (uLieu + km) / uPx; return vec4(e.x * 2. / uEcran.x, -e.y * 2. / uEcran.y, 0., 1.); }
 `;
@@ -12,11 +12,11 @@ const RUE_F = COMMUN + `uniform vec4 uTeinte; uniform float uFoyers, uAnciens; i
 // Trois passes : la terre battue autour de la maison, son ombre, et le toit.
 const MAISON_V = COMMUN + PLACER_ICI + SOL + TERRAIN + `
 uniform float uFoyers, uAnciens, uDate, uSiege, uVille; uniform int uPasse; uniform vec2 uOu;
-layout(location=0) in vec2 aC; layout(location=1) in vec4 aP; layout(location=2) in vec4 aT; layout(location=3) in vec3 aR;
-out vec2 vC, vM, vF; flat out vec2 vH, vU; flat out float vToit, vGraine, vVoir, vRuine;
+layout(location=0) in vec2 aC; layout(location=1) in vec4 aP; layout(location=2) in vec4 aT; layout(location=3) in vec3 aR; layout(location=4) in vec2 aMal;
+out vec2 vC, vM, vF; flat out vec2 vH, vU, vMal; flat out float vToit, vGraine, vVoir, vRuine;
 const float HAUT[19] = float[19](4.5, 6.5, 8., 4.5, 7., 15., 34., 15., 8., 6., 9., 1.5, 13., 10., 34., 11., 11., 0., 5.);
 void main() {
-  gl_Position = vec4(9.); vC = aC; vToit = aT.z; vGraine = aT.w; vRuine = 0.; if (aT.z == 17. && uPasse > 0 || (aT.z == 18. || aT.z == 16.) && uPasse == 0) return;
+  gl_Position = vec4(9.); vC = aC; vMal = aMal; vToit = aT.z; vGraine = aT.w; vRuine = 0.; if (aT.z == 17. && uPasse > 0 || (aT.z == 18. || aT.z == 16.) && uPasse == 0) return;
   if (aR.z > uDate || aR.y < uFoyers || (aT.z == 7. && uSiege < .5)) return;
   if (aR.x >= uFoyers) { if (aR.x >= uAnciens || uPasse == 1) return; vRuine = 1.; }
   vH = aT.xy * .2; vU = aP.zw;
@@ -30,8 +30,8 @@ void main() {
   gl_Position = poser(km); vF = uOu - vec2(uKm) + km;
 }`;
 const MAISON_F = COMMUN + SOL + `
-uniform int uPasse; uniform float uNeige, uBrule, uVille;
-in vec2 vC, vM, vF; flat in vec2 vH, vU; flat in float vToit, vGraine, vVoir, vRuine; out vec4 sortie;
+uniform int uPasse, uReste; uniform float uNeige, uPart, uQuand, uVille;
+in vec2 vC, vM, vF; flat in vec2 vH, vU, vMal; flat in float vToit, vGraine, vVoir, vRuine; out vec4 sortie;
 float de(float k) { return fract(sin(vGraine * 91.7 + k * 37.3) * 4375.5); }
 void main() {
   float m = uPx * 1000.; vec2 q = vM / vH; int t = int(vToit);
@@ -77,9 +77,14 @@ void main() {
   if (uPasse == 1) { sortie = vec4(.05, .05, .08, plein * .36 * smoothstep(1.6, .7, m)); return; }
   c *= jour;
   c = mix(c, vec3(.90, .92, .95) * (.62 + .42 * jour), uNeige * (t == 18 ? .6 : .92));
-  if (t < 4 && de(5.) < uBrule) { c = mix(vec3(.09, .08, .08), vec3(.20, .16, .13), de(floor(vM.x * 1.3) + floor(vM.y * 1.3) * 7.)); }
+  // Ce qu'un malheur a pris : des poutres noires, un tas de pierres, ou un rectangle de boue.
+  if (t < 4 && vMal.x < uPart && vMal.y <= uQuand) {
+    float k = de(floor(vM.x * 1.3) + floor(vM.y * 1.3) * 7.), r = min(vH.x - abs(vM.x), vH.y - abs(vM.y));
+    c = uReste == 0 ? mix(vec3(.09, .08, .08), vec3(.20, .16, .13), k) : uReste == 1 ? mix(vec3(.44, .41, .36), vec3(.66, .62, .54), k) * (r < .8 + k ? 1.1 : .82) : r < .6 ? vec3(.40, .36, .29) : mix(vec3(.35, .30, .22), vec3(.42, .37, .27), k);
+    if (uReste == 1 && m < 1.) plein *= smoothstep(-.4, .5, r - 1.3 * de(floor(vM.x * .8) * 3. + floor(vM.y * .8) * 11.) + .3); c = mix(c, vec3(.80, .82, .85), uNeige * .35);
+  }
   float voir = 1.;
-  if (vRuine > .5 && t != 18) { float r = min(vH.x - abs(vM.x), vH.y - abs(vM.y)); c = r < .9 ? vec3(.50, .48, .42) * (.85 + .3 * de(floor(vM.x) + floor(vM.y) * 9.)) : vec3(.40, .44, .26); voir = .72; }
+  if (vRuine > .5 && t != 18) { float r = min(vH.x - abs(vM.x), vH.y - abs(vM.y)); c = r < .9 ? vec3(.50, .48, .42) * (.85 + .3 * de(floor(vM.x) + floor(vM.y) * 9.)) : vec3(.40, .44, .26); c = mix(c, vec3(.82, .84, .87), uNeige * .75); voir = .72; }
   // Un trait sombre au bord du toit : sans lui, une rue serrée ne serait qu'une tache.
   if (m < .9 && t != 7 && t != 18 && vRuine < .5) c *= 1. - .34 * smoothstep(.34 + m, .0, min(vH.x - abs(vM.x), vH.y - abs(vM.y))) * smoothstep(.9, .4, m);
   sortie = vec4(c, plein * vVoir * voir);
@@ -93,12 +98,23 @@ const Villes = {
   toits(l) { return E.vit[l] ? Math.ceil(E.gens[l] / 4.6) : 0; },
   /// Le plus qu'il y en ait eu depuis soixante-dix ans : il en reste des murs.
   ruines(l) { const n = E.n, d = E.d; let m = 0; for (let k = 0; k < M.c_date.length; k++) if (M.c_date[k] <= d && M.c_date[k] > d - 840) m = Math.max(m, M.c_gens[k * n + l]); return Math.ceil(m / 4.6); },
-  /// Ce qui a brûlé ou s'est écroulé ces dernières années, et qu'on n'a pas encore rebâti.
-  brule(l, d) {
-    let b = 0;
+  /// Combien il y en avait à cette date.
+  toitsEn(l, d) { const [a, b, t] = E.entreComptes(d); return Math.ceil(entre(M.c_gens[a * E.n + l], M.c_gens[b * E.n + l], t) / 4.6); },
+  /// Jusqu'où elle va ce jour-là dans chaque direction, en kilomètres : une fonction de l'angle. Sa dernière porte, ou son rempart ; les moulins (10) sont au vent, bien plus loin.
+  tour(l, d) {
+    const f = this.toitsEn(l, d), t = this.faites.get(l); if (!t) return () => .1 + Math.sqrt(f) * .0092; const N = 72, p = new Float32Array(N).fill(.05), { mx, my, de, a, quand, toit, w_n, w_x, w_y, w_date } = t.o;
+    const voir = (x, y) => { const k = Math.floor((Math.atan2(y, x) / 6.28319 + 1) * N) % N; p[k] = Math.max(p[k], Math.hypot(x, y) / 1e4); };
+    for (let i = 0; i < mx.length; i++) if (toit[i] !== 10 && de[i] < f && a[i] >= f && quand[i] <= d) voir(mx[i], my[i]); for (let i = 0, k = 0; i < w_n.length; i++) for (let j = 0; j < w_n[i]; j++, k++) if (w_date[i] <= d) voir(w_x[k], w_y[k]);
+    // On contourne un faubourg, on n'épouse pas chaque ruelle : le plus loin des voisins, puis leur moyenne.
+    const large = p.map((_, i) => { let m = 0; for (let k = -2; k <= 2; k++) m = Math.max(m, p[(i + k + N) % N]); return m; }), doux = large.map((_, i) => { let s = 0; for (let k = -3; k <= 3; k++) s += large[(i + k + N) % N]; return s / 7; });
+    return w => { const u = ((w / 6.28319 % 1) + 1) % 1 * N - .5, i = Math.floor(u), q = u - i; return entre(doux[(i + N) % N], doux[(i + 1) % N], q); };
+  },
+  /// Ce qui a brûlé ou s'est écroulé ces dernières années, et qu'on n'a pas encore rebâti : l'événement, la part, et ce qu'il en reste.
+  plaie(l, d) {
+    let b = null;
     for (let i = apres(M.e_date, d) - 1; i >= 0 && M.e_date[i] > d - 72; i--) {
-      if (M.e_lieu[i] !== l) continue; const g = M.genres[M.e_genre[i]], part = { Sac: .75, Incendie: .6, Eruption: .8, Tremblement: .5, Raid: .4 }[g]; if (!part) continue;
-      b = Math.max(b, Math.min(part, .12 + 3 * M.e_morts[i] / Math.max(E.gens[l], 60)) * (1 - (d - M.e_date[i]) / 72));
+      if (M.e_lieu[i] !== l) continue; const q = DEGATS[M.genres[M.e_genre[i]]]; if (!q) continue;
+      const part = Math.min(q[0], .12 + 3 * M.e_morts[i] / Math.max(E.gens[l], 60)) * (1 - (d - M.e_date[i]) / 72); if (!b || part > b.part) b = { e: M.e_id[i], part, reste: q[1] };
     }
     return b;
   },
@@ -118,9 +134,10 @@ const Villes = {
     peintre.tampon([-1, -1, 1, -1, -1, 1, 1, 1], 0, 2);
     const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW);
     for (const [i, t, q] of [[1, 4, 0], [2, 4, 16], [3, 3, 32]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, t, g.FLOAT, false, 44, q); g.vertexAttribDivisor(i, 1); }
+    const mal = new Float32Array((n + w) * 2).fill(2), malB = peintre.tampon(mal, 4, 2, g.DYNAMIC_DRAW); g.vertexAttribDivisor(4, 1);
     g.bindVertexArray(null);
     const rues = this.rues(o);
-    return { l: o.lieu, o, vao, n: n + w, rues: peintre.rubans(rues, 0), murs, loin: Math.max(.1, ...o.mx.map((x, i) => Math.hypot(x, o.my[i]) / 1e4)) };
+    return { l: o.lieu, o, vao, mal, malB, n: n + w, rues: peintre.rubans(rues, 0), murs, loin: Math.max(.1, ...o.mx.map((x, i) => Math.hypot(x, o.my[i]) / 1e4)) };
   },
   /// Les rues, et à chaque pas combien de foyers il faut pour qu'on ait besoin d'aller jusque-là : la première porte, ou la première ruelle, qui soit plus loin.
   rues(o) {
@@ -146,23 +163,29 @@ const Villes = {
     for (let l = 0; l < E.n; l++) if (Math.abs(M.lx[l] - vue.x) < L && Math.abs(M.ly[l] - vue.y) < H && M.fonde[l] <= E.d) v.push(l);
     return v.sort((a, b) => Math.hypot(M.lx[a] - vue.x, M.ly[a] - vue.y) - Math.hypot(M.lx[b] - vue.x, M.ly[b] - vue.y));
   },
+  /// Ce que chaque passe doit savoir : où l'on regarde, et quelle ville.
+  commun(p, vue, px, u, t) { const g = p.g, kx = Math.floor(vue.x), ky = Math.floor(vue.y); g.uniform2i(u.uKm, kx, ky); g.uniform2f(u.uFr, vue.x - kx, vue.y - ky); g.uniform2f(u.uEcran, p.toile.width, p.toile.height); g.uniform1f(u.uPx, px); g.uniform2f(u.uLieu, M.lx[t.l] - vue.x, M.ly[t.l] - vue.y); g.uniform1f(u.uFoyers, t.foyers); g.uniform1f(u.uAnciens, t.anciens); },
+  /// Le sol (0), les ombres (1) ou les toits (2) de quelques villes. `quand` : où en est le malheur, de 0 à 1 ; après, tout ce qui devait tomber est tombé.
+  maisons(p, vue, px, r, v, passe, quand = 9) {
+    const g = p.g, u = p.p.maison.u; g.useProgram(p.p.maison.p);
+    [["uZ", p.tZ], ["uLac", p.tLac]].forEach(([n, t], i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(u[n], i); }); g.uniform1i(u.uLod, 0); g.uniform1i(u.uPasse, passe); g.uniform1f(u.uDate, r.date); g.uniform1f(u.uQuand, quand);
+    for (const t of v) { this.commun(p, vue, px, u, t); g.uniform2f(u.uOu, M.lx[t.l], M.ly[t.l]); g.uniform1f(u.uSiege, this.seigneurs.has(t.l) ? 1 : 0); g.uniform1f(u.uNeige, t.neige); g.uniform1f(u.uPart, t.plaie ? t.plaie.part : 0); g.uniform1i(u.uReste, t.plaie ? t.plaie.reste : 0); g.uniform1f(u.uVille, borner((t.foyers - 60) / 400, 0, 1)); g.bindVertexArray(t.vao); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, t.n); }
+  },
   peindre(p, vue, r, px) {
     if (vue.e < E_RUE || r.vieux > .5) return;
     const g = p.g, ici = this.visibles(vue), v = [];
     for (const l of ici) { const t = this.faites.get(l); if (t) v.push(t); else if (t === undefined && this.encours < 6) this.demander(l); }
     if (this.faites.size > 400) for (const [l, t] of this.faites) if (t && !ici.includes(l)) { g.deleteVertexArray(t.vao); this.faites.delete(l); if (this.faites.size < 300) break; }
     if (!v.length) return;
-    const kx = Math.floor(vue.x), ky = Math.floor(vue.y), L = p.toile.width, H = p.toile.height, seigneurs = new Set(); for (let k = 0; k < M.siege.length; k++) if (E.pIci[k] >= E.pDebut[k]) seigneurs.add(M.siege[k]);
-    const voir = borner((vue.e - E_RUE) / 20, 0, 1);
-    for (const t of v) Object.assign(t, { foyers: this.toits(t.l), anciens: this.ruines(t.l), feu: this.brule(t.l, r.date), neige: this.neige(t.l, r.hiver) });
-    const commun = (u, t) => { g.uniform2i(u.uKm, kx, ky); g.uniform2f(u.uFr, vue.x - kx, vue.y - ky); g.uniform2f(u.uEcran, L, H); g.uniform1f(u.uPx, px); g.uniform2f(u.uLieu, M.lx[t.l] - vue.x, M.ly[t.l] - vue.y); g.uniform1f(u.uFoyers, t.foyers); g.uniform1f(u.uAnciens, t.anciens); };
-    const maisons = passe => {
-      g.useProgram(p.p.maison.p); const u = p.p.maison.u;
-      [["uZ", p.tZ], ["uLac", p.tLac]].forEach(([n, t], i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(u[n], i); }); g.uniform1i(u.uLod, 0); g.uniform1i(u.uPasse, passe); g.uniform1f(u.uDate, r.date);
-      for (const t of v) { commun(u, t); g.uniform2f(u.uOu, M.lx[t.l], M.ly[t.l]); g.uniform1f(u.uSiege, seigneurs.has(t.l) ? 1 : 0); g.uniform1f(u.uNeige, t.neige); g.uniform1f(u.uBrule, t.feu); g.uniform1f(u.uVille, borner((t.foyers - 60) / 400, 0, 1)); g.bindVertexArray(t.vao); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, t.n); }
-    };
+    const voir = borner((vue.e - E_RUE) / 20, 0, 1), m = Malheur.ici; this.r = r;
+    this.seigneurs = new Set(); for (let k = 0; k < M.siege.length; k++) if (E.pIci[k] >= E.pDebut[k]) this.seigneurs.add(M.siege[k]);
+    for (const t of v) {
+      Object.assign(t, { foyers: this.toits(t.l), anciens: this.ruines(t.l), neige: this.neige(t.l, r.hiver), plaie: m?.pret && m.lieu === t.l ? { e: m.evt, part: m.part, reste: m.reste } : this.plaie(t.l, r.date) });
+      if (t.plaie) Malheur.ranger(t, t.plaie.e, m?.lieu === t.l ? m.quoi : null);
+    }
+    const maisons = passe => this.maisons(p, vue, px, r, v, passe);
     maisons(0);
-    const rubans = (quoi, teinte) => { g.useProgram(p.p.rue.p); const u = p.p.rue.u; g.uniform4f(u.uTeinte, ...teinte); for (const t of v) { commun(u, t); for (const [vao, n] of quoi(t)) { g.bindVertexArray(vao); g.drawArrays(g.TRIANGLE_STRIP, 0, n); } } };
+    const rubans = (quoi, teinte) => { g.useProgram(p.p.rue.p); const u = p.p.rue.u; g.uniform4f(u.uTeinte, ...teinte); for (const t of v) { this.commun(p, vue, px, u, t); for (const [vao, n] of quoi(t)) { g.bindVertexArray(vao); g.drawArrays(g.TRIANGLE_STRIP, 0, n); } } };
     rubans(t => [t.rues], [.64, .58, .47, .95 * voir]);
     maisons(1);
     rubans(t => t.murs.filter(m => m.date <= r.date).map(m => m.ruban), [.63, .60, .53, voir]);

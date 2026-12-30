@@ -31,8 +31,10 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] la carte qu'on croit : le monde tel qu'on se le raconte dans un village, sur un parchemin qu'on déroule par-dessus le vrai (`croire.rs`, `web/parchemin.js`, `web/croire.js`)
   - [x] ce qui couve : les frontières où l'on s'en veut rougeoient, celles où l'on se bat brûlent, et chaque affaire s'écrit là où elle a tué (`couve.rs`, `web/couve.js`)
   - [x] le film : mille ans en quinze minutes, vus par une seule famille, de mère en fils (`film.rs`, `montage.rs`, `web/film.js`)
-  - [ ] le malheur vu dans la rue : le feu qui gagne, l'eau qui monte, la terre qui tremble (`web/malheur.js`)
-  - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
+  - [x] le malheur vu dans la rue : le feu qui gagne, l'eau qui monte, la terre qui tremble (`web/malheur.js`)
+  - [x] la ville assiégée : le tour de palissade, les tentes, les trébuchets qui tirent, la sape (`web/armees.js`)
+  - [ ] le feuilleton, la création comme spectacle, la ligne de commande et les tailles
+  - [ ] l'affiche, le dossier Obsidian, le concours, les mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
@@ -242,7 +244,25 @@ Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans 
 
 Soixante images par seconde, même à quatre fois la vitesse.
 
+## Le malheur vu dans la rue
+
+`Malheur.suivre()` prend ce que le film annonce, ou ce qui tombe ce mois-là sur la ville qu'on regarde de près. Le registre dit combien sont morts et de quoi ; il ne dit pas par quelle maison le feu a commencé. Cela, la page l'invente, toujours pareil (`des(numéro de l'événement)`) :
+
+- `ranger()` donne à chaque maison son rang et son moment, et les envoie à la carte graphique. Le feu passe de toit en toit, plus vite sous le vent (`gagner()`) ; l'eau vient de la rivière, la vague de la mer. Six ans durant, il en reste des poutres noires, des pierres ou de la boue, et l'on rebâtit le quartier qui a brûlé, pas des toits au hasard (`Villes.plaie()`).
+- `chauffer()` verse les toits en feu dans une image de 128 points : la lueur et la fumée en sortent, et les gens la fuient (`pousser()`).
+
+**Les sièges.** `Terre::sieges()` dit de quel mois à quel mois chaque ville a été fermée (2 535 fois sur le royaume 1), et l'armée se note dès qu'elle s'installe, même à trente. `cerner()` suit la forme de la ville (`Villes.tour()`) : fossé, palissade, tentes en rangs, chevaux à la corde, compagnies face au mur, machines derrière leurs abris, et une sape en zigzag qui avance chaque mois. Les pierres volent pour de vrai (`Machines`), et les habitants ne vont plus aux champs. À voir : 78 000 hommes devant Montfaucon, `#d=838.7&x=253.4&y=126.2&e=1300`.
+
+Soixante images par seconde pendant un sac.
+
 ## Pièges rencontrés
+
+- **Rien ne brûlait** : dans la page, l'indice d'un événement n'est pas son numéro. Elle ne reçoit que ceux qui comptent ; `M.e_id[i]` donne le numéro.
+- **Ni lueur ni fumée** : `generateMipmap` refuse les images à virgule (`RGBA16F`) sans une extension, et ne le dit pas. Les réductions se font à la main (`verser()`).
+- **Tous les scripts de la page partagent leurs noms** : deux `LUEUR_F`, et rien ne s'affiche. `atelier/lire_js.sh` lit la page d'un bloc.
+- **L'eau avançait par taches** : un front se dessine avec un bruit large, sinon il se détache en îles.
+- **Personne devant un siège sur deux** : on ne suivait une armée qu'à partir de trois cents hommes. Et une fois vue, on ne la quitte plus : elle sautait d'un bout du pays à l'autre le jour où elle se dispersait.
+- **Le camp était à un kilomètre des murs** : les six moulins à vent comptaient pour la ville.
 
 - **Une reine suivait son mari.** Marier ou déplacer quelqu'un emmène son conjoint : si ce conjoint règne, sa terre n'a plus personne. `deplacer()` ne prend jamais celle qui règne.
 - **Un enfant roi suivait sa mère remariée.** Les enfants d'une maison restent dans la maison.

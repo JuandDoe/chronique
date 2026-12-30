@@ -18,7 +18,7 @@ const Gens = {
   suivre(vue) {
     if (vue.e <= E_GENS || Temps.joue || this.encours) return;
     let mieux = -1, d = 1e9; for (const [l, t] of Villes.faites) if (t && t.foyers > 0) { const q = Math.hypot(M.lx[l] - vue.x, M.ly[l] - vue.y) - t.loin; if (q < d) { d = q; mieux = l; } }
-    if (mieux < 0 || d > .5 || mieux === this.l && Math.abs(this.d - E.d) < 6) return;
+    if (mieux < 0 || d > .5 || mieux === this.l && Math.abs(this.d - E.d) < 6) { if (mieux >= 0 && this.clos !== sieges.has(this.l) && this.foyers.length && Villes.faites.get(this.l)) this.ranger(Villes.faites.get(this.l)); return; }
     this.chercher(mieux, E.d);
   },
   async chercher(l, d) {
@@ -31,7 +31,8 @@ const Gens = {
   ranger(t) {
     const o = t.o, porte = new Map(); for (let i = 0; i < o.mx.length; i++) if (o.m_rue[i] !== NUL && o.toit[i] < 3) porte.set(o.de[i], i);
     if (!t.fils) { let k = 0; t.fils = Array.from(o.s_n, n => { const v = [], c = [0]; for (let i = 0; i < n; i++, k++) { v.push([o.s_x[k] / 1e4, o.s_y[k] / 1e4]); if (i) c.push(c[i - 1] + Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1])); } return { v, c }; }); }
-    this.portes = new Map(); this.tous = [];
+    // Une ville assiégée a fermé ses portes : personne ne va plus aux champs.
+    this.portes = new Map(); this.tous = []; const clos = this.clos = sieges.has(this.l);
     const special = q => { for (let i = 0; i < o.toit.length; i++) if (q.includes(o.toit[i]) && o.de[i] < t.foyers && (o.a[i] === NUL || o.a[i] >= t.foyers)) return [o.mx[i] / 1e4, o.my[i] / 1e4]; return null; };
     const eglise = special([6, 5, 4]), chateau = special([7]), place = .001 * (o.toit.includes(17) ? .85 * o.ma[o.toit.indexOf(17)] / 5 : 6);
     // Jusqu'où va chaque rue ce jour-là : sa dernière porte, ou sa dernière ruelle.
@@ -46,7 +47,7 @@ const Gens = {
         const d = des(p[0]), q = { p, la, seuil, d1: d(), d2: d(), d3: d(), d4: d(), drap: p[4] === 12 ? [.62, .18, .17] : p[4] === 9 ? [.86, .84, .78] : p[4] === 13 ? [.40, .62, .70] : DRAPS[Math.floor(d() * DRAPS.length)] };
         const age = p[2], m = p[4];
         // Où l'on va le jour : aux champs, au marché, à l'église, au château, ou nulle part.
-        const but = age < 5 ? "porte" : age < 13 ? "rue" : m === 12 || m === 11 ? "chateau" : m === 9 ? "eglise" : m === 14 ? "eglise" : m === 7 || m === 10 ? "marche" : m < 3 || m === 6 || m === 15 ? (p[3] && q.d1 < .45 ? "marche" : "champs") : q.d1 < .4 ? "marche" : "porte";
+        const but = age < 5 ? "porte" : age < 13 ? "rue" : m === 12 || m === 11 ? "chateau" : m === 9 ? "eglise" : m === 14 ? "eglise" : m === 7 || m === 10 ? "marche" : m < 3 || m === 6 || m === 15 ? (p[3] && q.d1 < .45 ? "marche" : !clos ? "champs" : q.d1 < .7 ? "rue" : "porte") : q.d1 < .4 ? "marche" : "porte";
         q.but = but; Object.assign(q, this.chemin(t, q, rue, s, but, { eglise, chateau, place, fin })); this.tous.push(q);
       }
     }
@@ -86,7 +87,7 @@ const Gens = {
     if (!this.actif(vue)) return;
     const g = p.g, t = performance.now() / 1000, a = this.places; let n = 0;
     const L = vue.l / vue.e / 2 + .05, H = vue.h / vue.e / 2 + .05, x0 = vue.x - M.lx[this.l], y0 = vue.y - M.ly[this.l];
-    for (const q of this.tous) { const o = q.vu = this.ou(q, t); if (!o || Math.abs(o[0] - x0) > L || Math.abs(o[1] - y0) > H) { q.vu = null; continue; } a[n * 6] = o[0]; a[n * 6 + 1] = o[1]; a[n * 6 + 2] = q.p[2] < 13 ? .75 + q.p[2] * .03 : 1.15; a.set(q.drap, n * 6 + 3); n++; }
+    for (const q of this.tous) { let o = this.ou(q, t); if (o) o = Malheur.pousser(q, o); q.vu = o; if (!o || Math.abs(o[0] - x0) > L || Math.abs(o[1] - y0) > H) { q.vu = null; continue; } a[n * 6] = o[0]; a[n * 6 + 1] = o[1]; a[n * 6 + 2] = q.p[2] < 13 ? .75 + q.p[2] * .03 : 1.15; a.set(q.drap, n * 6 + 3); n++; }
     if (!this.prog) { this.prog = p.programme(GENS_V, GENS_F); this.vao = g.createVertexArray(); g.bindVertexArray(this.vao); this.buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, this.buf); for (const [i, q] of [[0, 0], [1, 12]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 3, g.FLOAT, false, 24, q); } }
     const u = this.prog.u; g.useProgram(this.prog.p); g.uniform2f(u.uEcran, p.toile.width, p.toile.height); g.uniform1f(u.uPx, px); g.uniform1f(u.uRatio, vue.ratio); g.uniform2f(u.uLieu, M.lx[this.l] - vue.x, M.ly[this.l] - vue.y);
     g.bindVertexArray(this.vao); g.bindBuffer(g.ARRAY_BUFFER, this.buf); g.bufferData(g.ARRAY_BUFFER, a.subarray(0, n * 6), g.STREAM_DRAW); g.drawArrays(g.POINTS, 0, n);

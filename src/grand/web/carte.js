@@ -241,7 +241,7 @@ function dessiner(d, net) {
   if (!$("#dit").hidden) { const r = $("#dit p").getBoundingClientRect(); boites.push([r.x + r.width / 2, r.y + r.height / 2, r.width + 24, r.height + 12]); }
   if (Scene?.boites) boites.push(...Scene.boites());
   if (Seance) { Seance.suivreLeFil(); boites.push(...Seance.boites()); }
-  Armees.dessiner(libre); Braises.dessiner(d, prendreLaPlace);
+  Machines.dessiner(); Armees.dessiner(libre); Braises.dessiner(d, prendreLaPlace);
   if (Calques.noms) {
     // Les pays d'abord, du plus grand au plus petit ; de près, ils s'effacent devant les villages.
     const pres = borner(1 - (V.e - 9) / 14, 0, 1);

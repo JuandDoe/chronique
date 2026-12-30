@@ -3,7 +3,8 @@
 // Repères : `new Hommes(p)` prépare les programmes ; `verser(ou, v, n)` range `n` hommes de quatre nombres : x et y en mètres autour du lieu, l'angle vers lequel il regarde, et un `code()` (arme, état, drap, hasard) ; `dessiner(ou, n, …)` les pose. Un mort ne bouge plus : on ne verse les morts qu'une fois.
 
 /// Ce que chacun est en train de faire.
-const DEBOUT = 0, COUCHE = 1, FRAPPE = 2, COURT = 3, SANS_ARME = 4, NOYE = 5, TENTE = 6, CHARIOT = 7, BETE = 8, PISTE = 9;
+const DEBOUT = 0, COUCHE = 1, FRAPPE = 2, COURT = 3, SANS_ARME = 4, NOYE = 5, TENTE = 6, CHARIOT = 7, BETE = 8, PISTE = 9, ENGIN = 10;
+/// Pour un engin de siège, `arme` dit lequel : 0 un trébuchet, 1 un abri roulant, 2 six mètres de palissade, 3 une tour.
 /// Pour une tente, `arme` dit sa forme : 0 en toile, 1 ronde et en feutre. Pour une bête : 0 un mouton, 1 un bœuf, 2 un cheval que personne ne monte. Une piste est de l'herbe foulée : `hasard` mètres de long, `drap` fois deux de large, ronde si `sait`.
 const code = (arme, etat, drap, sait, hasard) => arme | (etat & 7) << 3 | drap << 6 | sait << 11 | hasard << 12 | (etat >> 3) << 20;
 
@@ -13,7 +14,7 @@ uniform int uPasse; uniform float uGros, uClair; uniform vec3 uDraps[32];
 out vec2 vM; flat out ivec4 vQ; flat out float vH, vP; flat out vec3 vD;
 void main() {
   int c = int(aP.w); vQ = ivec4(c & 7, (c >> 3) & 7 | (c >> 17) & 8, (c >> 11) & 1, (c >> 6) & 31); vH = float((c >> 12) & 255) / 255.; vD = uDraps[vQ.w];
-  vec2 av = vec2(cos(aP.z), sin(aP.z)), co = vec2(-av.y, av.x), demi, mil = vec2(0.); int arme = vQ.x, etat = vQ.y; bool couche = etat == 1 || etat == 5, tente = etat == 6, char = etat == 7, bete = etat == 8, gros = bete && arme > 0; vP = 1.;
+  vec2 av = vec2(cos(aP.z), sin(aP.z)), co = vec2(-av.y, av.x), demi, mil = vec2(0.); int arme = vQ.x, etat = vQ.y; bool couche = etat == 1 || etat == 5, tente = etat == 6, engin = etat == 10, char = etat == 7, bete = etat == 8, gros = bete && arme > 0; vP = 1.;
   gl_Position = vec4(9.);
   if (etat == 9) {
     float k = uPx * 1000.; if (uPasse != (k < .30 ? 0 : 3)) return;
@@ -22,7 +23,7 @@ void main() {
   // De loin, une colonne garde son grain : on en saute, plutôt que de tout fondre en un trait gris.
   if (uClair > 0. && uPx * 1000. > .8 && fract(vH * 13.7 + aP.x * .37) > .9 / (uPx * 1000.)) return;
   if (uPasse == 0) { // l'ombre d'un homme, ou le sang sous un mort
-    if (etat == 5) return; if (bete) { demi = gros ? vec2(1.4, .7) : vec2(.75, .5); mil = vec2(0.); } else if (tente || char) { demi = tente ? vec2(arme == 1 ? 3.6 : 2.5, arme == 1 ? 3.6 : 2.1) : vec2(1.9, 1.1); mil = vec2(0.); } else { demi = couche ? vec2(1.15, .95) : arme == 6 ? vec2(1.5, .75) : vec2(.46, .5); mil = couche ? vec2(.1, 0.) : vec2(0.); }
+    if (etat == 5) return; if (engin) { demi = arme == 0 ? vec2(8.5, 4.2) : arme == 1 ? vec2(1.1, 2.2) : arme == 2 ? vec2(1.3, 3.2) : vec2(6., 6.); mil = vec2(arme == 3 ? 1.5 : .5, 0.); } else if (bete) { demi = gros ? vec2(1.4, .7) : vec2(.75, .5); mil = vec2(0.); } else if (tente || char) { demi = tente ? vec2(arme == 1 ? 3.6 : 2.5, arme == 1 ? 3.6 : 2.1) : vec2(1.9, 1.1); mil = vec2(0.); } else { demi = couche ? vec2(1.15, .95) : arme == 6 ? vec2(1.5, .75) : vec2(.46, .5); mil = couche ? vec2(.1, 0.) : vec2(0.); }
   } else if (uPasse == 1) { // le cheval
     if (!(arme == 6 || char || bete && arme == 2) || etat == 4 || etat == 5 || couche && vH > .4 || tente) return; demi = vec2(1.75, .8); mil = couche ? vec2(-.15, 1.1) : char ? vec2(3.1, 0.) : vec2(.25, 0.);
   } else if (uPasse == 2) { // l'arme
@@ -31,15 +32,15 @@ void main() {
     // Avant le choc on la porte droite : vue d'en haut, une pique n'est qu'un point.
     if (etat != 2 && !couche && arme != 4 && arme != 5) l *= .34;
     demi = arme == 4 || arme == 5 ? vec2(.55, .75) : vec2(l * .5, .17); mil = arme == 4 || arme == 5 ? vec2(.32, 0.) : couche ? vec2(.3, .8) : vec2(l * .5 - (arme == 3 ? 0. : l * .22), .33);
-  } else demi = tente ? (arme == 1 ? vec2(3., 3.) : vec2(2., 1.65)) : bete ? (gros ? vec2(1.35, .55) : vec2(.72, .42)) : char ? vec2(1.5, .95) : couche ? vec2(1.02, .5) : vec2(.34, .42);
+  } else demi = engin ? (arme == 0 ? vec2(8., 3.) : arme == 1 ? vec2(.7, 1.7) : arme == 2 ? vec2(.6, 3.1) : vec2(4.6, 3.4)) : tente ? (arme == 1 ? vec2(3., 3.) : vec2(2., 1.65)) : bete ? (gros ? vec2(1.35, .55) : vec2(.72, .42)) : char ? vec2(1.5, .95) : couche ? vec2(1.02, .5) : vec2(.34, .42);
   float m = uPx * 1000.;
   // De mi-hauteur, on force un peu le trait ; trop petit pour être vu, il garde un point d'écran, et pâlit.
-  float fort = 1. + .55 * smoothstep(.07, .26, m); if (m > .30) fort = 1.; if (uPasse == 3 && bete && arme == 2 && m < .30) return; if (uPasse == 3 && (tente || char)) { float g = max(uGros * m, 1.2); demi = max(demi, vec2(g)); vP = min(1., 1.9 / g); } else if (uPasse == 3 && !couche) { float g = max(uGros * m, .34); demi = m > .30 && arme == 6 && !bete ? max(vec2(1.25, .5), vec2(g)) : max(demi, vec2(g)); vP = max(uClair * .9, min(1., .40 / g * 1.25)); } else if (uPasse == 3) { float g = max(uGros * m * .8, .5); demi = max(demi, vec2(g)); vP = min(1., .6 / g); }
+  float fort = 1. + .55 * smoothstep(.07, .26, m); if (m > .30) fort = 1.; if (uPasse == 3 && bete && arme == 2 && m < .30) return; if (uPasse == 3 && engin) { float g = max(uGros * m * .5, .5); demi = max(demi, vec2(g)); vP = min(1., 1.4 / g); } else if (uPasse == 3 && (tente || char)) { float g = max(uGros * m, 1.2); demi = max(demi, vec2(g)); vP = min(1., 1.9 / g); } else if (uPasse == 3 && !couche) { float g = max(uGros * m, .34); demi = m > .30 && arme == 6 && !bete ? max(vec2(1.25, .5), vec2(g)) : max(demi, vec2(g)); vP = max(uClair * .9, min(1., .40 / g * 1.25)); } else if (uPasse == 3) { float g = max(uGros * m * .8, .5); demi = max(demi, vec2(g)); vP = min(1., .6 / g); }
   demi += m * .8; vM = mil + aC * demi;
   gl_Position = poser((aP.xy + (av * vM.x + co * vM.y) * fort) * .001);
 }`;
 const HOMMES_F = COMMUN + `
-uniform int uPasse; uniform float uGros, uNuit; uniform vec4 uTrempe;
+uniform int uPasse; uniform float uGros, uNuit, uT; uniform vec4 uTrempe;
 in vec2 vM; flat in ivec4 vQ; flat in float vH, vP; flat in vec3 vD; out vec4 sortie;
 float m;
 float rond(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; float d = length(q); return clamp((1. - d) * min(r.x, r.y) / m + .5, 0., 1.); }
@@ -50,6 +51,22 @@ void main() {
   m = uPx * 1000.; vec2 p = vM; vec4 s = vec4(0.); int arme = vQ.x, etat = vQ.y; bool sait = vQ.z == 1, couche = etat == 1 || etat == 5;
   vec3 bois = vec3(.40, .29, .19), fer = vec3(.74, .77, .80), peau = mix(vec3(.82, .63, .48), vec3(.70, .50, .37), de(1.));
   if (etat == 9) { float bord = vQ.z == 1 ? 1. - length(p / vec2(vP * .5, vH)) : 1. - abs(p.y) / vH; sortie = vec4(.31, .24, .16, .66 * smoothstep(0., .6, bord)); return; }
+  if (etat == 10) {
+    // Tout est en bois neuf, coupé la semaine d'avant dans le premier bois venu.
+    vec3 neuf = mix(vec3(.62, .47, .29), vec3(.50, .37, .23), de(2.)); float o = uPasse == 0 ? 1. : 0.;
+    if (arme == 0) {
+      // La verge attend couchée vers l'arrière, une huche pleine de terre à l'autre bout. On lâche : elle passe par-dessus et la pierre part. Le reste du temps, on la ramène à la corde.
+      float T = 9. + 5. * de(8.), x = mod(uT + vH * 40., T), a = x < .5 ? mix(.3, 2.3, smoothstep(0., .5, x)) : x < 2. ? mix(2.3, 1.75, smoothstep(.5, 2., x)) : mix(1.75, .3, smoothstep(2.6, T - 1.4, x));
+      vec2 b = vec2(-cos(a) * 7., 0.), h = vec2(cos(a) * 1.7, 0.), l = o * sin(a) * vec2(1.6), q = p - o * vec2(.5);
+      if (o < .5) { mettre(s, neuf * .8, trait(q, vec2(-3.2, 1.5), vec2(3.2, 1.5), .17)); mettre(s, neuf * .8, trait(q, vec2(-3.2, -1.5), vec2(3.2, -1.5), .17)); for (int k = -1; k < 2; k++) mettre(s, neuf * .72, trait(q, vec2(float(k) * 2.8, -2.2), vec2(float(k) * 2.8, 2.2), .15)); mettre(s, neuf * 1.05, trait(q, vec2(-2., 1.5), vec2(0., .75), .15)); mettre(s, neuf * 1.05, trait(q, vec2(2., 1.5), vec2(0., .75), .15)); mettre(s, neuf * .95, trait(q, vec2(-2., -1.5), vec2(0., -.75), .15)); mettre(s, neuf * .95, trait(q, vec2(2., -1.5), vec2(0., -.75), .15)); }
+      else mettre(s, vec3(.05, .05, .04), .5 * max(trait(q, vec2(-3.2, 1.5), vec2(3.2, 1.5), .4), max(trait(q, vec2(-3.2, -1.5), vec2(3.2, -1.5), .4), trait(q, vec2(0., -1.6), vec2(0., 1.6), .5))));
+      vec3 c = o > .5 ? vec3(.05, .05, .04) : neuf * 1.18; mettre(s, c, trait(p - l, h, b, .16 + .10 * sin(a)) * (1. - .55 * o));
+      if (o < .5) { mettre(s, neuf * .9, trait(p, vec2(0., -.95), vec2(0., .95), .14)); vec2 r = abs(p - h) - vec2(.62, .72); mettre(s, mix(vec3(.34, .27, .20), neuf * .7, step(-.14, max(r.x, r.y))), clamp(-max(r.x, r.y) / m + .5, 0., 1.)); }
+    } else if (arme == 1) { vec2 r = abs(p - o * vec2(.35)) - vec2(.22, 1.5); float a = clamp(-max(r.x, r.y) / m + .5, 0., 1.); mettre(s, o > .5 ? vec3(.05, .05, .04) : neuf * (.86 + .2 * step(.5, fract(p.y * 1.7))), a * (1. - .5 * o)); }
+    else if (arme == 2) { float k = p.y * 2.2, d = length(vec2(p.x - o * .55, (fract(k) - .5) / 2.2 - o * .1)); mettre(s, o > .5 ? vec3(.05, .05, .04) : neuf * (.8 + .4 * de(9. + floor(k))), m > .16 ? clamp((.34 - abs(p.x - o * .6)) / m + .5, 0., 1.) * (o > .5 ? .4 : .85) : clamp((.23 - d) / m + .5, 0., 1.) * (1. - .5 * o)); }
+    else { vec2 r = abs(p - o * vec2(2.2)) - vec2(2.3); float a = clamp(-max(r.x, r.y) / m + .5, 0., 1.), k = max(abs(p.x), abs(p.y)); if (o > .5) mettre(s, vec3(.05, .05, .04), a * .5); else { mettre(s, neuf * .75, trait(p, vec2(2.2, .8), vec2(4.3, .8), .6)); mettre(s, neuf * .75, trait(p, vec2(2.2, -.8), vec2(4.3, -.8), .6)); mettre(s, neuf * (.82 + .16 * step(.5, fract(p.y * 1.4))) * (1. - .3 * smoothstep(2.0, 2.3, k)), a); mettre(s, vec3(.12, .09, .07), clamp((.55 - max(abs(p.x + .9), abs(p.y))) / m + .5, 0., 1.)); mettre(s, vD, trait(p, vec2(-2.1, 2.1), vec2(-3.1, 2.6), .28)); } }
+    s.a *= vP; sortie = s; return;
+  }
   if (uPasse == 0) {
     if (etat == 8) { float d = length(p / (arme > 0 ? vec2(1.2, .55) : vec2(.62, .40))); sortie = vec4(.05, .05, .04, .42 * smoothstep(1.1, .5, d)); return; }
     if (etat == 6 && arme == 1) { sortie = vec4(.05, .05, .04, .5 * smoothstep(3.5, 2.5, length(p + vec2(-.3)))); return; }
@@ -160,7 +177,7 @@ class Hommes {
   }
   /// `draps` : jusqu'à trente-deux couleurs. `gros` : le rayon du plus petit point, en points d'écran. `clair` : 1 si l'on peut en sauter, de loin.
   dessiner(ou, n, vue, px, lieu, draps, gros, clair = 0) {
-    if (!n) return; const g = this.g, u = this.prog.u, m = px * 1000; g.useProgram(this.prog.p); this.regler(u, vue, px, lieu); g.uniform3fv(u["uDraps[0]"], draps); g.uniform1f(u.uGros, gros); g.uniform1f(u.uClair, clair);
+    if (!n) return; const g = this.g, u = this.prog.u, m = px * 1000; g.useProgram(this.prog.p); this.regler(u, vue, px, lieu); g.uniform3fv(u["uDraps[0]"], draps); g.uniform1f(u.uGros, gros); g.uniform1f(u.uClair, clair); if (u.uT) g.uniform1f(u.uT, Machines.temps());
     g.bindVertexArray(this.lots[ou].vao);
     for (const passe of m < .30 ? [0, 1, 2, 3] : [3]) { g.uniform1i(u.uPasse, passe); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); }
     g.bindVertexArray(null);

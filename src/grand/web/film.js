@@ -75,6 +75,8 @@ class Film {
     }
     if (this.joue || this.saute || this.retour || this.k < 0) this.poser(dt);
   }
+  /// Ce qui tombe sur la ville en ce moment, et depuis combien de secondes.
+  effet() { const p = this.plan(), s = this.t - p?.u, x = p?.effets?.find(x => s >= x[0] && s < x[1]); return x ? { evt: p.evt, quoi: x[2], lieu: x[3], t: s - x[0], duree: x[1] - x[0] } : null; }
   rang(t) { let k = 0; while (k < this.plans.length - 1 && t >= this.plans[k + 1].u) k++; return k; }
 
   // ---------- Se préparer ----------

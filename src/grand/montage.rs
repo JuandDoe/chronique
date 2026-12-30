@@ -546,8 +546,10 @@ impl Table<'_> {
         p.dure = fin;
         p.temps = vec![(0.0, d as f32 - 0.8), (choc - 0.3, d as f32 - 0.02), (choc, d as f32 + 0.01), (choc + (fin - choc) * 0.6, d as f32 + 0.3), (fin, d as f32 + 1.0)];
         let suivre = if qui != 0 { Cible::Suivre(l, qui) } else { cible };
-        p.vues = vec![(0.0, Cible::Lieu(l), 5.0), (2.6, cible, 0.5), (choc - 0.2, suivre, 0.22), (choc + 2.8, Cible::Lieu(l), 1.7)];
-        if s.qui.is_empty() { self.prendre_de_la_hauteur(&mut p, s.e, loin, 3.4); } else { p.vues.push((choc + (fin - choc) * 0.62, Cible::Lieu(l), 3.4)); p.vues.push((fin, Cible::Lieu(l), 16.0)); }
+        // Ensuite la ville remplit l'image : 8,6 mètres par racine de maison, comme dans `rue.rs`.
+        let ville = ((8.6 * (t.gens_en(l as usize, d - 60) as f32 / 4.6).sqrt() + 26.0) * 0.0046).clamp(0.6, 3.2);
+        p.vues = vec![(0.0, Cible::Lieu(l), 5.0), (2.6, cible, 0.5), (choc - 0.2, suivre, 0.22), (choc + 3.0, Cible::Lieu(l), ville)];
+        if s.qui.is_empty() { self.prendre_de_la_hauteur(&mut p, s.e, loin, ville * 1.7); } else { p.vues.push((choc + (fin - choc) * 0.74, Cible::Lieu(l), ville * 1.7)); p.vues.push((fin, Cible::Lieu(l), 16.0)); }
         let quoi = match x.genre { Genre::Sac | Genre::Incendie | Genre::Raid => "feu", Genre::DigueRompue => "eau", Genre::Vague => "vague", Genre::Tremblement => "secousse", Genre::Eruption => "cendre", Genre::DernierSort => "sort", _ => "souffle" };
         p.effets.push((choc, fin, quoi, l));
         self.poser(p);

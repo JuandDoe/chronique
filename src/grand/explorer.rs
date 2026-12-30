@@ -20,12 +20,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 const PAGE: &str = include_str!("web/page.html");
 const STYLE: &str = include_str!("web/style.css");
 /// Les morceaux de la page, dans l'ordre où ils se lisent.
-const SCRIPTS: [&str; 18] = [
+const SCRIPTS: [&str; 19] = [
     include_str!("web/monde.js"), include_str!("web/terre.js"), include_str!("web/rue.js"), include_str!("web/carte.js"),
     include_str!("web/frise.js"), include_str!("web/fiches.js"), include_str!("web/gens.js"), include_str!("web/hommes.js"),
     include_str!("web/armees.js"), include_str!("web/scene.js"), include_str!("web/bataille.js"), include_str!("web/nouvelle.js"),
     include_str!("web/etsi.js"), include_str!("web/parchemin.js"), include_str!("web/croire.js"), include_str!("web/couve.js"),
-    include_str!("web/film.js"), include_str!("web/page.js"),
+    include_str!("web/malheur.js"), include_str!("web/film.js"), include_str!("web/page.js"),
 ];
 
 pub struct Explorateur {

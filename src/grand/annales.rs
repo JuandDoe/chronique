@@ -3,7 +3,7 @@
 //! Repères : `noter_le_mois()` tient le journal des terres, `noter_l_annee()` celui des pays et des gens ; `terres_en()` et `nom_alors()` le relisent.
 
 use super::ames::{Aid, Date};
-use super::evts::{Eid, NULLE_PART};
+use super::evts::{Eid, Genre, NULLE_PART};
 use super::fiefs::{Fid, Titre};
 use super::guerre::Armee;
 use super::{Terre, PAS};
@@ -43,8 +43,10 @@ pub struct Annales {
     pub par_terre: Vec<Vec<u32>>,
 }
 
-/// À partir de combien d'hommes on suit une armée des yeux.
+/// À partir de combien d'hommes on suit une armée des yeux. Devant un mur, trente se remarquent aussi : le siège se voit de chaque fenêtre.
 const VISIBLE: usize = 300;
+/// Combien de mois dure, au plus, un siège dont personne n'a noté la fin.
+const SANS_FIN: Date = 36;
 /// À partir de combien de rancune un bord se remarque : deux morts, ou un hiver de mauvais voisins.
 pub const COUVE: i32 = 40;
 
@@ -92,8 +94,12 @@ impl Terre {
     pub(super) fn noter_les_marches(&mut self, pas: i32) {
         let quand = (self.date * 6 + pas) as u32;
         self.annales.pas = quand;
-        for a in &self.armees { if a.hommes.len() >= VISIBLE && a.vue != a.ou { self.annales.marches.push(Marche { evt: a.evt, quand, ou: a.ou, hommes: (a.hommes.len() + a.suite.len()) as u32 }); } }
-        for a in &mut self.armees { if a.hommes.len() >= VISIBLE { a.vue = a.ou; } }
+        for a in &mut self.armees {
+            // Une fois qu'on l'a vue, on ne la quitte plus : sinon elle sauterait d'un bout à l'autre du pays le jour où elle se disperse.
+            if a.vue == a.ou || a.hommes.len() < VISIBLE && a.siege.is_none() && a.vue == NULLE_PART { continue; }
+            a.vue = a.ou;
+            self.annales.marches.push(Marche { evt: a.evt, quand, ou: a.ou, hommes: (a.hommes.len() + a.suite.len()) as u32 });
+        }
     }
     /// Une armée n'est plus là : dispersée, rentrée chez elle, ou fondue dans une autre. Zéro homme : c'est fini.
     pub(super) fn congedier(&mut self, k: usize) -> Armee {
@@ -104,6 +110,21 @@ impl Terre {
     pub(super) fn toucher(&mut self, evt: Eid, lieu: usize, morts: usize) { let date = self.date; self.annales.touches.push(Touche { evt, date, lieu: lieu as u16, morts: morts as u32 }); }
 
     // ---------- Relire ----------
+
+    /// Chaque ville fermée : l'événement, le lieu, du jour où l'on ferme les portes au jour où elles s'ouvrent. Une fin qu'on n'a pas notée est celle de l'armée, partie sans un mot.
+    pub fn sieges(&self) -> Vec<(Eid, u16, Date, Date)> {
+        let mut v: Vec<(Eid, u16, Date, Date)> = vec![];
+        let mut ici: Vec<Option<usize>> = vec![None; self.lieux.len()];
+        for (e, x) in self.evts.iter().enumerate() {
+            let l = x.lieu as usize;
+            match x.genre {
+                Genre::Siege => { ici[l] = Some(v.len()); v.push((e as Eid, x.lieu, x.date, x.date + SANS_FIN)); }
+                Genre::Chute | Genre::SiegeLeve => if let Some(k) = ici[l].take() { v[k].3 = v[k].3.min(x.date); },
+                _ => {}
+            }
+        }
+        v
+    }
 
     /// Qui tenait chaque lieu à cette date.
     pub fn terres_en(&self, d: Date) -> Vec<u16> {
