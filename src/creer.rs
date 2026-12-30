@@ -59,13 +59,22 @@ pub fn explorer(dossier: &Path) {
     montrer(&t, &x.w, dossier, explorer::servir(x.clone()), None);
 }
 
-/// Écrit un coffre indépendant. Un monde prolongé n'effacera donc jamais les notes du lecteur.
-pub fn raconter(dossier: &Path, sortie: Option<PathBuf>) {
-    let mut nom = dossier.as_os_str().to_owned();
-    nom.push("-chronique");
-    let chemin = sortie.unwrap_or_else(|| PathBuf::from(nom));
+/// Écrit un coffre indépendant ou son affiche seule. Un monde prolongé n'efface jamais les notes du lecteur.
+pub fn emporter(dossier: &Path, sortie: Option<PathBuf>, affiche: bool) {
+    let chemin = sortie.unwrap_or_else(|| {
+        let mut nom = dossier.file_name().unwrap_or_else(|| std::ffi::OsStr::new("monde")).to_owned();
+        nom.push(if affiche { "-affiche.svg" } else { "-chronique" });
+        dossier.with_file_name(nom)
+    });
     if chemin.exists() { super::stop(format!("« {} » existe déjà. Rien n'a été touché. Choisis un autre --sortie.", chemin.display())); }
     let w = ouvrir(dossier);
+    if affiche {
+        use std::io::Write;
+        let svg = w.affiche();
+        if let Err(e) = std::fs::File::create_new(&chemin).and_then(|mut f| f.write_all(svg.as_bytes())) { super::stop(format!("Écriture impossible dans « {} ». {e}", chemin.display())); }
+        println!("Affiche à ouvrir dans le navigateur ou à imprimer, « {} ».", chemin.display());
+        return;
+    }
     println!("On relit les annales…");
     let n = w.coffre(&chemin).unwrap_or_else(|e| super::stop(format!("Écriture impossible dans « {} ». {e}", chemin.display())));
     println!("{} notes. Ouvre « {} » dans Obsidian, puis Accueil.md.", milliers(n as i64), chemin.display());

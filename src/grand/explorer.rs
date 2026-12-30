@@ -37,6 +37,7 @@ pub struct Explorateur {
     traces: OnceLock<Traces>,
     /// Le film, tout monté (`montage.rs`).
     film: OnceLock<String>,
+    affiche: OnceLock<String>,
     /// Le même monde sans un jour, s'il a été demandé (`etsi.rs`).
     autre: Mutex<Option<Arc<Autre>>>,
     /// Ce qu'un lieu croit du monde : le dernier qu'on ait demandé (`croire.rs`).
@@ -65,7 +66,7 @@ fn json(s: String) -> Option<Envoi> { Some(("application/json; charset=utf-8", s
 
 impl Explorateur {
     pub fn new(w: Loupe) -> Explorateur {
-        Explorateur { w, vue: OnceLock::new(), fond: OnceLock::new(), index: OnceLock::new(), traces: OnceLock::new(), film: OnceLock::new(), autre: Mutex::default(), croyance: Mutex::default() }
+        Explorateur { w, vue: OnceLock::new(), fond: OnceLock::new(), index: OnceLock::new(), traces: OnceLock::new(), film: OnceLock::new(), affiche: OnceLock::new(), autre: Mutex::default(), croyance: Mutex::default() }
     }
     fn vue(&self) -> &[u8] { self.vue.get_or_init(|| serrer(&self.w.vue())) }
     fn fond(&self) -> &[u8] { self.fond.get_or_init(|| serrer(&self.w.fond(self.traces()))) }
@@ -113,6 +114,7 @@ impl Explorateur {
         match quoi {
             "" => Some(("text/html; charset=utf-8", self.page().into_bytes())),
             "monde" => donnees(self.vue()),
+            "affiche.svg" => Some(("image/svg+xml; charset=utf-8", self.affiche.get_or_init(|| self.w.affiche()).as_bytes().to_vec())),
             "fond" => donnees(self.fond()),
             "fiche" => {
                 let j = reste.first()?;

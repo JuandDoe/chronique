@@ -44,6 +44,14 @@ Dans Obsidian, ouvre le dossier `monde-1-royaume-chronique`, puis **Accueil.md**
 
 Le coffre se lit même après l'arrêt de Chronique. Tu peux y écrire. Pour garder aussi une édition plus tardive du même monde, donne un autre nom avec `--sortie chronique-prolongee`. La commande refuse de remplacer un dossier existant.
 
+L'affiche se tire aussi seule, pour imprimer ou pour garder :
+
+```sh
+cargo run --release -- affiche monde-1-royaume
+```
+
+Cela écrit `monde-1-royaume-affiche.svg`, une feuille A2 qui se suffit à elle-même : la carte y est une image, tout le reste est du texte. On y trouve le titre et les comptes du monde, la carte de la fin avec les noms des villes, la courbe des habitants, quelques épisodes du feuilleton, et ceux qui vivent encore. Le bouton « Ouvrir l'affiche à imprimer » de l'accueil la sert pareil dans le navigateur, et le coffre Obsidian l'emporte avec lui (`Affiche.svg`).
+
 # Ce qui n'est pas là
 
 On ne joue pas dans un grand monde : pour cela, il y a [le jeu](crate::wiki::jouer). Et la page ne vit que tant que le programme tourne : rien ne quitte ta machine.

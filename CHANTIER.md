@@ -36,7 +36,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] la création comme spectacle, la ligne de commande et les tailles (`creer.rs`, `naissance.rs`, `web/naissance.js`)
   - [x] le feuilleton, un épisode par génération et un signet pour y revenir (`feuilleton.rs`, `web/fiches.js`)
   - [x] le dossier Obsidian (`coffre.rs`, `rendre.rs`)
-  - [ ] l'affiche, le concours, les mondes empilés
+  - [x] l'affiche à imprimer (`affiche.rs`, `chronique affiche`, `/affiche.svg`)
+  - [ ] le concours, les mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
@@ -75,7 +76,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [x] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -276,6 +277,12 @@ Essai dans Chromium sur le royaume 28 de 360 ans, du premier au deuxième épiso
 `cargo run --release -- raconter monde-1-royaume` donne un dossier indépendant. Un fichier reste une partie du jeu, un dossier désigne un grand monde. On écrit toutes les fiches liées depuis le feuilleton, puis les vingt-quatre plus citées par genre dans les tables. Les autres noms se lisent sans lien. Chaque chemin porte un numéro pour distinguer les homonymes.
 
 `Releve` range les figures par lieu de naissance pendant la lecture du registre. On remonte les mères de toute une édition en une seule passe, et l'on cherche ensemble les enfants. Le royaume 1 sur mille ans donne 40 épisodes et 610 notes. L'essai vérifie les liens et le refus d'écraser les notes du lecteur.
+
+## L'affiche
+
+`cargo run --release -- affiche monde-1-royaume` écrit `monde-1-royaume-affiche.svg`, une feuille A2 à imprimer ; le bouton « Ouvrir l'affiche à imprimer » de l'accueil sert la même (`/affiche.svg`), et le coffre Obsidian l'emporte (`Affiche.svg`, lié depuis Accueil.md). Le fichier se suffit à lui-même : la carte y est une image PNG, tout le reste est du texte qui se lit à n'importe quelle échelle.
+
+`Loupe::affiche()` compose la feuille : le titre et les comptes (vies, lieux fondés, guerres), la carte de fin — `carte_de_fin()` pose les noms des villes habitées sans les superposer, et la première ville garde son losange même s'il n'en reste plus une pierre —, la courbe des habitants relevés (`peuplement()`), jusqu'à six épisodes du feuilleton (`dates()`), et ceux qui vivent encore. L'essai `une_affiche_tient_sur_une_feuille_des_la_premiere_annee` la vérifie dès le premier an, sans « NaN » hors de l'image encodée.
 
 ## Pièges rencontrés
 

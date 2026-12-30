@@ -79,6 +79,7 @@ impl Loupe {
     pub fn coffre(&self, dossier: &Path) -> io::Result<usize> {
         fs::create_dir(dossier)?;
         let pages = self.choisir();
+        File::create_new(dossier.join("Affiche.svg"))?.write_all(self.affiche().as_bytes())?;
         let noms: BTreeMap<_, _> = pages.iter().map(|(&j, f)| (j, chemin(j, f))).collect();
         let lien = |c, n, s: &str| match noms.get(&(c, n)) {
             Some(ou) => format!("[[{ou}|{s}]]"),
@@ -91,6 +92,7 @@ impl Loupe {
             if let Some(parent) = chemin.parent() { fs::create_dir_all(parent)?; }
             let mut fichier = File::create_new(chemin)?;
             fichier.write_all(f.markdown(lien).as_bytes())?;
+            if j == accueil { writeln!(fichier, "## L’affiche\n\n![[Affiche.svg]]")?; }
             if j != accueil && j.0 != 'h' { writeln!(fichier, "---\n\n[[Accueil]] · [[Le feuilleton]]")?; }
         }
         Ok(pages.len())
@@ -115,15 +117,18 @@ mod essais {
         let n = w.coffre(&d).unwrap();
         let accueil = fs::read_to_string(d.join("Accueil.md")).unwrap();
         assert!(accueil.contains("Lire le feuilleton") && accueil.contains("[[Le feuilleton|"));
+        assert!(accueil.contains("![[Affiche.svg]]") && d.join("Affiche.svg").is_file());
         assert_eq!(fs::read_dir(d.join("Feuilleton")).unwrap().count(), w.episodes().len());
         let mut fichiers = vec![d.clone()];
         let mut lus = 0;
         while let Some(p) = fichiers.pop() {
             if p.is_dir() { fichiers.extend(fs::read_dir(p).unwrap().map(|x| x.unwrap().path())); continue; }
+            if p == d.join("Affiche.svg") { continue; }
             let s = fs::read_to_string(&p).unwrap();
             assert!(!s.contains(['⟦', '⟧']), "{p:?}");
             for lien in s.split("[[").skip(1) {
                 let cible = lien.split_once("]]").unwrap().0.split('|').next().unwrap();
+                if cible == "Affiche.svg" { continue; }
                 assert!(d.join(format!("{cible}.md")).is_file(), "{p:?} → {cible}");
             }
             lus += 1;

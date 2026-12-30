@@ -20,6 +20,7 @@ Installer Rust : https://rustup.rs (sur Windows, accepter les « Visual Studio B
 | regarder naître un monde de millions d'habitants | `cargo run --release -- creer --graine 1` |
 | rouvrir ce royaume | `cargo run --release -- explorer monde-1-royaume` |
 | en faire un coffre Obsidian | `cargo run --release -- raconter monde-1-royaume` |
+| en tirer l'affiche à imprimer | `cargo run --release -- affiche monde-1-royaume` |
 | jouer | `cd jeu && cargo run --release` |
 
 La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier comme coffre », puis `Accueil.md`.

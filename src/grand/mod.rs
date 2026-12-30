@@ -2,6 +2,7 @@
 //!
 //! Repères : `Terre::creer()` puis `passer_un_an()`. `Taille` dit la grandeur du monde ; `relief.rs`, `climat.rs`, `eaux.rs` et `carte.rs` font la terre ; `ames.rs`, `lieux.rs` et `registre.rs` les gens ; `des.rs` donne à chacun ses dés. Un événement s'inscrit par `arrive()`, une mort par `mourir()`, un village par `fonder()`.
 
+pub mod affiche;
 pub mod ames;
 pub mod annales;
 pub mod bandes;

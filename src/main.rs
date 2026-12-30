@@ -21,6 +21,7 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
         chronique observer [options] une page web autonome : la carte rejoue toute une histoire
         chronique raconter PARTIE    écrit une partie du jeu en dossier Obsidian, avec sa carte
         chronique raconter DOSSIER   écrit le feuilleton et les fiches d'un grand monde pour Obsidian
+        chronique affiche DOSSIER    écrit l'affiche d'un grand monde au format SVG
         chronique creer [options]    un grand monde, où tout le monde existe : on le regarde naître
         chronique explorer DOSSIER   rouvre un grand monde
 
@@ -33,7 +34,7 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
   --recits N        affiche N récits dans le terminal
   --taille T        pour « creer » : village, royaume, continent ou monde (défaut : royaume)
 
-« vivre » n'accepte que --graine, --population et --sortie ; « observer » accepte aussi --annees, « raconter » seulement --sortie.
+« vivre » accepte --graine, --population et --sortie. « observer » accepte aussi --annees. « raconter » et « affiche » acceptent seulement --sortie.
 « creer » accepte --graine, --taille, --annees (défaut : 1000) et --sortie. S'il s'arrête en route, la même commande le reprend.";
 
 const TOUCHES: &str = "Tape une commande, puis Entrée :
@@ -279,11 +280,10 @@ fn main() {
     let mut population = None;
     let mut donnees = vec![];
     let mut a = std::env::args().skip(1).peekable();
-    let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer"].contains(&x.as_str())).unwrap_or_default();
+    let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer", "affiche"].contains(&x.as_str())).unwrap_or_default();
     if commande == "creer" { cfg.annees = 1000; }
     let mut taille = Some(Taille::Royaume);
-    let monde = if commande == "explorer" { a.next_if(|x| !x.starts_with('-')).map(PathBuf::from) } else { None };
-    let partie = if commande == "raconter" { a.next_if(|x| !x.starts_with('-')).map(PathBuf::from) } else { None };
+    let source = if matches!(commande.as_str(), "explorer" | "raconter" | "affiche") { a.next_if(|x| !x.starts_with('-')).map(PathBuf::from) } else { None };
     while let Some(x) = a.next() {
         let mut val = || a.next().unwrap_or_else(|| erreur(&format!("Il manque une valeur après {x}.")));
         fn nb<T: std::str::FromStr>(s: String) -> T {
@@ -309,12 +309,14 @@ fn main() {
         "observer" => &["--graine", "--population", "--annees", "--sortie"],
         "creer" => &["--graine", "--taille", "--annees", "--sortie"],
         "explorer" => &[],
-        "raconter" => &["--sortie"],
+        "raconter" | "affiche" => &["--sortie"],
         _ => &["--graine", "--population", "--annees", "--sortie", "--sans-fichiers", "--recits"],
     };
     if let Some(x) = donnees.iter().find(|x| !permis.contains(&x.as_str())) { erreur(&format!("{x} n'a pas de sens avec « chronique {commande} ».")); }
-    if commande == "explorer" {
-        return creer::explorer(&monde.unwrap_or_else(|| erreur("Quel monde ? Donne son dossier : chronique explorer monde-1-royaume")));
+    if matches!(commande.as_str(), "explorer" | "affiche") {
+        let monde = source.unwrap_or_else(|| erreur(&format!("Quel monde ? Donne son dossier : chronique {commande} monde-1-royaume")));
+        if commande == "affiche" { return creer::emporter(&monde, sortie, true); }
+        return creer::explorer(&monde);
     }
     if commande == "creer" {
         // Le village, c'est l'autre moteur : mille personnes, et une page qui les montre toutes.
@@ -324,8 +326,8 @@ fn main() {
     }
     if commande == "observer" { return observer(cfg, sortie); }
     if commande == "raconter" {
-        let f = partie.unwrap_or_else(|| erreur("Donne le fichier d'une partie ou le dossier d'un grand monde."));
-        if f.is_dir() { return creer::raconter(&f, sortie); }
+        let f = source.unwrap_or_else(|| erreur("Donne le fichier d'une partie ou le dossier d'un grand monde."));
+        if f.is_dir() { return creer::emporter(&f, sortie, false); }
         return raconter(&f, sortie);
     }
     if commande == "vivre" {

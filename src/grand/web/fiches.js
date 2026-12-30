@@ -66,7 +66,15 @@ function rendre(f, j) {
     else if (b[0] === "C") article.append(courbe(b[1], b[2]));
     else if (b[0] === "G" && b[1] === "feuilleton" && !deLa) {
       const n = Signet.lire(b[2]), g = fabriquer("button", "geste", n > 1 ? "Reprendre le feuilleton · épisode " + n : b[3]);
-      g.addEventListener("click", () => lire("h" + n, true)); article.append(g);
+      g.addEventListener("click", () => {
+        if (Seance) return Seance.sortir("h" + n);
+        Scene?.sortir(); lire("h" + n, true);
+      });
+      article.append(g);
+    }
+    else if (b[0] === "G" && b[1] === "affiche") {
+      const a = fabriquer("a", "geste", b[3]);
+      a.href = (deLa ? Autre.la : ICI) + "/affiche.svg"; a.target = "_blank"; a.rel = "noopener"; article.append(a);
     }
     else if (b[0] === "G" && Gestes[b[1]] && !(deLa && !["cousins", "premiers"].includes(b[1]))) { const g = fabriquer("button", "geste", b[3]); g.addEventListener("click", () => Gestes[b[1]](b[2], j)); article.append(g); }
   }
@@ -85,8 +93,10 @@ function montrerFiche(f, j, bouger) {
   const ou = bouger && !Scene && !Seance && f.lieu !== null ? (j[0] === "*" ? Autre.monde?.ou(f.lieu) : f.lieu < M.lx.length ? [M.lx[f.lieu], M.ly[f.lieu]] : null) : null;
   if (bouger && !Scene && !Seance && f.date !== null && (ou || j[0] === "h")) { Temps.arreter(); Temps.aller(f.date); }
   if (ou) {
-    const large = panneau.offsetWidth, e = Math.max(V.e, j[0] === "f" || j[0] === "g" ? 2.4 : 5);
-    voler(ou[0] + large / 2 / e, ou[1], e, 1100); if (j[0] === "*" && Autre.x > .6) Autre.tirer(.5, 900);
+    // Sur un téléphone la fiche est sous la carte. Garder le lieu au-dessus de la frise.
+    const large = pris(), bas = large ? 0 : panneau.offsetHeight + $("footer").offsetHeight;
+    const e = Math.max(V.e, j[0] === "f" || j[0] === "g" ? 2.4 : 5);
+    voler(ou[0] + large / 2 / e, ou[1] + bas / 2 / e, e, 1100); if (j[0] === "*" && Autre.x > .6) Autre.tirer(.5, 900);
   }
   retenir();
 }
