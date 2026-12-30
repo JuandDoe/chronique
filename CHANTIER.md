@@ -23,7 +23,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] vingt genres d'événements s'effacent pour voir le monde sans eux (`Terre::sans`, `interdits`)
   - [x] la page : carte jusqu'au mètre (relief, saisons, pays, champs, routes, armées, Verre), frise, fiches, recherche dans le registre entier (`explorer.rs`, `fond.rs`, `rendre.rs`, `chercher.rs`, `web/`)
   - [x] la rue : le plan de chaque ville, une famille derrière chaque porte, et des gens qui marchent (`traces.rs`, `rue.rs`, `foyers.rs`, `web/rue.js`, `web/gens.js`)
-  - [ ] la nouvelle qui marche, « Et si », la bataille rejouée, l'armée en colonne, la carte qu'on croit, le film
+  - [x] la bataille rejouée : jusqu'à 78 000 hommes dans le vrai pré, qu'on suit un par un (`journee.rs`, `web/hommes.js`, `web/bataille.js`)
+  - [ ] la nouvelle qui marche, « Et si », l'armée en colonne, la carte qu'on croit, le film
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -63,7 +64,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [ ] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [ ] 76 et si · [ ] 77 ils ne le savent pas encore · [ ] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -126,6 +127,18 @@ Deux inconnus du continent sont cousins à treize ou vingt-trois générations (
 
 Pour retoucher sans recompiler : un petit relais (Node) qui lit `web/` sur le disque et passe le reste au serveur Rust. Pour voir : Chromium sans fenêtre, piloté par son port de débogage.
 
+## La bataille rejouée
+
+`Loupe::journee(e)` refait la bataille (0,15 s pour soixante mille hommes) et envoie la place de chaque compagnie toutes les deux minutes, et le sort de chacun : la minute, la façon, et de quelle main. `Loupe::pre()` choisit le pré sur la vraie carte, avec la rivière derrière celui qui s'y noiera. La page en déduit où est chaque homme à la seconde près, en avant comme en arrière :
+
+- tant qu'il tient son rang, `dansLeRang()` : vingt de front ; quand un homme tombe, le dernier prend sa place et on le voit y aller ;
+- quand sa compagnie lâche, `fuir()` puis `chemin()` : au plus huit étapes. Le vaincu court, s'arrête à la rive, se noie ; `rattraper()` raccourcit la course de celui qu'on a tué jusqu'à ce que son meurtrier ait pu y être ;
+- après, les vainqueurs cherchent les leurs parmi les morts de leur compagnie, et les prisonniers rentrent avec celui qui les a pris.
+
+`Scene` est ce qui prend la main sur le temps et la carte (`horloge()` rend `Scene` ou `Temps`) : elle a `jouer, arreter, regler, aller, avancer`, et si elle veut `peindre, ecrire, survoler, cliquer, frise, titre, viser`. L'adresse garde la bataille : `#b=44457&t=30`.
+
+La terre ne se repeint que si la vue ou la date change (`Peintre.garder()`) : sans cela, chaque pas d'un homme refaisait le relief. Soixante images par seconde avec cinquante mille hommes sur une RTX 4070 de portable.
+
 ## La rue
 
 Un seul plan par lieu vaut à toutes les dates : la maison `k` est debout quand il y a plus de `k` foyers (`ceil(gens / 4,6)`, la même formule des deux côtés). Au-delà, il n'en reste que les murs : une ville qui a perdu la moitié de ses gens a la moitié de ses maisons en ruine, à leur place. Les grandes rues sont les routes du monde ; `Chantier` ouvre des ruelles de part et d'autre et pose les maisons sans jamais en mettre une dans l'autre (un essai le vérifie). Un plan prend de 2 à 7 ms.
@@ -160,4 +173,7 @@ Qui habitait là en 412 ? Personne ne l'a noté. `residents()` le retrouve dans 
 - **Le même dé servait deux fois** (le moment de la journée et la place dans la foule) : le marché dessinait un anneau. Un tirage, un usage.
 - **Aucune bataille ne dépassait 5 000 contre 5 000** alors que tout le reste était grand : les royaumes étaient trop petits et chaque allié marchait seul. Ce n'était pas la bataille qu'il fallait changer, mais la densité des villages (`SERRE`), le rendez-vous et la ligue.
 - **Quelqu'un héritait d'un siège mort en septembre** : l'héritier était logé ailleurs, personne ne le marquait `CONNU`, et sa mort ne libérait jamais la terre. On change de siège avant d'hériter, et une loi le vérifie. Vu seulement sur les plus grands mondes : essayer chaque règle sur les trois tailles.
+- **Le pré est un miroir de la carte** : `x` va le long de la ligne et `y` vers l'autre camp, mais sur la carte `y` descend. Un angle s'y retourne (`tour - angle`) ; au premier essai, tout le monde tournait le dos à l'ennemi.
+- **La rive donnée est le milieu de la rivière** : le bord est une demi-largeur plus près, sinon les fuyards attendent dans l'eau.
+- **Un arbre coupé net** : la densité se lisait au point peint, pas au pied de l'arbre. La pente (`dFdx`) suffit pour la deviner au pied.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.

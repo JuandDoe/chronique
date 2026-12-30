@@ -6,8 +6,8 @@ const terre = $("#terre"), carte = $("#carte"), plume = carte.getContext("2d");
 const V = { x: 0, y: 0, e: 1, l: 0, h: 0, ratio: 1 };
 const Calques = { pays: true, noms: true, armees: true, poudre: false };
 const RECIT = '"Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L",P052,Georgia,serif', OUTIL = 'system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif';
-/// Le plus près qu'on puisse voir : six points d'écran par mètre.
-const PRES = 6000;
+/// Le plus près qu'on puisse voir : six points d'écran par mètre dans la rue, quarante-cinq dans un pré où l'on se bat.
+const lePlusPres = () => Scene ? 45000 : 6000;
 let peintre = null, sale = true, choisi = -1, vol = null;
 
 const versX = x => (x - V.x) * V.e + V.l / 2, versY = y => (y - V.y) * V.e + V.h / 2;
@@ -18,7 +18,7 @@ function tailler() {
   for (const c of [terre, carte]) { c.width = Math.round(V.l * V.ratio); c.height = Math.round(V.h * V.ratio); }
   sale = true;
 }
-function tenir() { V.e = borner(V.e, eTout() * .8, PRES); V.x = borner(V.x, 0, F.l); V.y = borner(V.y, 0, F.h); sale = true; }
+function tenir() { V.e = borner(V.e, eTout() * .8, lePlusPres()); V.x = borner(V.x, 0, F.l); V.y = borner(V.y, 0, F.h); sale = true; }
 /// Tout le monde à l'écran, au-dessus de la frise et à gauche de la page ouverte.
 function toutVoir(duree = 900) { const cote = pris(), e = Math.min((V.l - cote) / F.l, (V.h - 96) / F.h) * 1.02; return voler(F.l / 2 + cote / 2 / e, F.h / 2 + 48 / e, e, duree); }
 /// La largeur que la page ouverte prend à la carte.
@@ -28,7 +28,7 @@ const pris = () => panneau.hidden || V.l <= 860 ? 0 : panneau.offsetWidth;
 
 /// Va quelque part en prenant de la hauteur en chemin, comme un oiseau (van Wijk et Nuij, 2003).
 function voler(x, y, e, duree) {
-  e = borner(e, eTout() * .8, PRES);
+  e = borner(e, eTout() * .8, lePlusPres());
   if (!duree) { vol = null; V.x = x; V.y = y; V.e = e; tenir(); return Promise.resolve(); }
   const w0 = V.l / V.e, w1 = V.l / e, d = Math.hypot(x - V.x, y - V.y), x0 = V.x, y0 = V.y, r = 1.35;
   let S, w, u;
@@ -45,14 +45,14 @@ function avancerLeVol(t) { if (!vol) return; const k = Math.min((t - vol.debut) 
 
 function ecouter() {
   let prise = null, bouge = false; const doigts = new Map();
-  const zoomer = (px, py, k) => { const [x, y] = monde(px, py); V.e = borner(V.e * k, eTout() * .8, PRES); V.x = x - (px - V.l / 2) / V.e; V.y = y - (py - V.h / 2) / V.e; vol = null; tenir(); };
+  const zoomer = (px, py, k) => { const [x, y] = monde(px, py); V.e = borner(V.e * k, eTout() * .8, lePlusPres()); V.x = x - (px - V.l / 2) / V.e; V.y = y - (py - V.h / 2) / V.e; vol = null; tenir(); };
   carte.addEventListener("pointerdown", e => { carte.setPointerCapture(e.pointerId); doigts.set(e.pointerId, [e.clientX, e.clientY]); prise = [e.clientX, e.clientY]; bouge = false; vol = null; carte.focus({ preventScroll: true }); });
   carte.addEventListener("pointermove", e => {
     if (!doigts.has(e.pointerId)) { survoler(e.clientX, e.clientY); return; }
     const avant = doigts.get(e.pointerId); doigts.set(e.pointerId, [e.clientX, e.clientY]);
     if (doigts.size === 2) { const [a, b] = [...doigts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (prise.d) zoomer((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / prise.d); prise.d = d; bouge = true; return; }
     if (Math.hypot(e.clientX - prise[0], e.clientY - prise[1]) > 4) bouge = true;
-    if (bouge) { V.x -= (e.clientX - avant[0]) / V.e; V.y -= (e.clientY - avant[1]) / V.e; tenir(); carte.classList.add("tire"); $("#bulle").hidden = true; }
+    if (bouge) { if (Scene) Scene.lacher?.(); V.x -= (e.clientX - avant[0]) / V.e; V.y -= (e.clientY - avant[1]) / V.e; tenir(); carte.classList.add("tire"); $("#bulle").hidden = true; }
   });
   const lacher = e => { doigts.delete(e.pointerId); carte.classList.remove("tire"); if (!bouge && e.type === "pointerup") cliquer(e.clientX, e.clientY); };
   carte.addEventListener("pointerup", lacher); carte.addEventListener("pointercancel", lacher);
@@ -76,7 +76,9 @@ function sous(px, py) {
 }
 let vise = null;
 function survoler(px, py) {
-  const b = $("#bulle"), g = Gens.sous(px, py);
+  const b = $("#bulle"), scene = Scene?.survoler?.(px, py), g = Scene ? null : Gens.sous(px, py);
+  if (scene) { const [t, ...u] = scene, a = document.createElement("strong"); a.textContent = t; b.replaceChildren(a, ...u.filter(Boolean).map(s => { const c = document.createElement("span"); c.textContent = s; return c; })); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
+  if (Scene?.survoler) { b.hidden = true; carte.classList.remove("vise"); return; }
   if (g) { const [t, u] = Gens.dire(g), a = document.createElement("strong"), c = document.createElement("span"); a.textContent = t; c.textContent = u; b.replaceChildren(a, c); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
   const s = sous(px, py);
   carte.classList.toggle("vise", !!s);
@@ -94,6 +96,7 @@ function survoler(px, py) {
 }
 function poserLaBulle(px, py) { const b = $("#bulle"); b.hidden = false; const l = b.offsetWidth; b.style.transform = `translate(${Math.min(px + 14, V.l - l - 8)}px, ${py + 16 + b.offsetHeight > V.h ? py - b.offsetHeight - 10 : py + 16}px)`; }
 function cliquer(px, py) {
+  if (Scene?.cliquer) { Scene.cliquer(px, py); return; }
   const g = Gens.sous(px, py);
   if (g) { if (g.qui) { Gens.choisi = g.qui.p[0]; lire("p" + g.qui.p[0]); } else Gens.page(g.chez); return; }
   // Un éclat d'abord : c'est petit, et cela ne dure pas.
@@ -106,7 +109,7 @@ function cliquer(px, py) {
 // ---------- Ce qui se passe ----------
 
 /// Ce que chaque genre d'événement laisse voir. Rien : on ne dessine pas.
-const VUS = { Bataille: "choc", Sac: "feu", Incendie: "feu", Raid: "feu", Eruption: "volcan", Tremblement: "onde", Vague: "vague", DigueRompue: "vague", LacSouffle: "onde", DernierSort: "sort", Sortilege: "sort", Danse: "onde", Couronne: "or", Empire: "or", ChantierFini: "or", Savoir: "or", Gueux: "feu", RoiDesGueux: "feu", Croisade: "or", Schisme: "onde", Dragon: "volcan", DragonTue: "or", Verre: "sort", Oubli: "onde", Horde: "feu", Peste: "peste", Ile: "vague", FinDuMonde: "onde", Emeute: "feu", Glace: "vague", Creux: "sort", Ressortis: "sort", Hantise: "sort" };
+const VUS = { Bataille: "choc", Sac: "feu", Incendie: "feu", Raid: "feu", Eruption: "volcan", Tremblement: "onde", Vague: "vague", DigueRompue: "vague", LacSouffle: "onde", DernierSort: "sort", Sortilege: "sort", Danse: "onde", Couronne: "or", Empire: "or", ChantierFini: "or", Savoir: "or", Gueux: "feu", RoiDesGueux: "feu", Croisade: "or", Schisme: "onde", Dragon: "volcan", DragonTue: "or", Verre: "sort", Oubli: "onde", Horde: "feu", Peste: "peste", Ile: "vague", FinDuMonde: "onde", Emeute: "feu", Glace: "vague", Creux: "sort", Ressortis: "sort", Hantise: "sort", Ligue: "or" };
 const COULEUR = { choc: [255, 122, 82], feu: [255, 142, 60], volcan: [255, 88, 40], onde: [222, 208, 180], vague: [120, 190, 214], sort: [150, 226, 232], or: [233, 196, 106], peste: [150, 170, 90] };
 /// Combien de mois un éclat reste, selon son poids et la vitesse.
 let duree = 10;
@@ -231,14 +234,14 @@ const court = s => s.replace(/^(le |la |l')/, "").replace(/^(royaume|empire|duch
 
 function dessiner(d) {
   plume.setTransform(V.ratio, 0, 0, V.ratio, 0, 0); plume.clearRect(0, 0, V.l, V.h);
-  if (Calques.poudre) dessinerLaPoudre(d);
-  if (Calques.armees) dessinerLesArmees(d);
+  if (Calques.poudre && !Scene) dessinerLaPoudre(d);
+  if (Calques.armees && !Scene) dessinerLesArmees(d);
   // Rien ne s'écrit sur autre chose : on essaie des boîtes (milieu, largeur, hauteur), et on les prend toutes ou aucune.
   const boites = [], prendreLaPlace = v => { for (const [x, y, l, h] of v) for (const p of boites) if (Math.abs(x - p[0]) < (l + p[2]) / 2 && Math.abs(y - p[1]) < (h + p[3]) / 2) return false; boites.push(...v); return true; }, libre = (...b) => prendreLaPlace([b]);
   if (Calques.noms) {
     // Les pays d'abord, du plus grand au plus petit ; de près, ils s'effacent devant les villages.
     const pres = borner(1 - (V.e - 9) / 14, 0, 1);
-    if (pres > 0 && Calques.pays) for (const [t, e] of [...etiquettes].sort((a, b) => b[1].n - a[1].n)) {
+    if (pres > 0 && Calques.pays && !Scene) for (const [t, e] of [...etiquettes].sort((a, b) => b[1].n - a[1].n)) {
       const x = versX(e.x), y = versY(e.y), nom = court(E.nomPays(t)); if (!nom || x < -300 || y < -200 || x > V.l + 300 || y > V.h + 200) continue;
       const long = Math.min(e.long * V.e, 760), sur = nom.length * .66;
       for (const k of [1, .72]) {
@@ -254,6 +257,7 @@ function dessiner(d) {
     v.sort((a, b) => b[0] - a[0]);
     for (const [g, l, x, y] of v.slice(0, 220)) { const t = borner(10.5 + Math.log2(Math.max(g, 100) / 400) * .95, 10.5, 19), nom = M.noms_lieux[l]; plume.font = `400 ${t}px ${RECIT}`; const w = plume.measureText(nom).width, r = 5 + t * .55; if (V.e > 420 && Math.hypot(x - V.l / 2, y - V.h / 2) < V.e * 1.5) continue; if (libre(x, y - r, w + 6, t * 1.12)) ecrire(nom, x, y - r, t, { police: RECIT, gras: g > 12000 ? 600 : 400 }); }
   }
+  if (Scene) { Scene.ecrire?.(); return; }
   Gens.ecrire();
   // Ce qui vient d'arriver, dit en deux mots.
   for (const e of eclats) { e.px = versX(e.x); e.py = versY(e.y); if (e.poids >= 34 && e.age < .8 && M.e_morts[e.i] > 60) { const s = milliers(M.e_morts[e.i]) + " morts", y = e.py + 16 + e.poids * .1; if (libre(e.px, y, s.length * 7.5, 15)) ecrire(s, e.px, y, 12.5, { gras: 600, coul: "#ffb08c", voir: borner((1 - e.age) * 2.2, 0, 1) }); } }

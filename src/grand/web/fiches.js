@@ -56,7 +56,7 @@ function montrerFiche(f, j, bouger) {
   Pages.ici = { f, j }; $("#retour").hidden = !Pages.pile.length;
   rendre(f, j); panneau.hidden = false; document.body.classList.add("lit"); Frise.l = 0;
   choisi = j[0] === "f" ? +j.slice(1) : -1; sale = true;
-  if (bouger && f.lieu !== null && f.lieu < M.lx.length) {
+  if (bouger && !Scene && f.lieu !== null && f.lieu < M.lx.length) {
     if (f.date !== null) { Temps.arreter(); Temps.aller(f.date); }
     const large = panneau.offsetWidth, e = Math.max(V.e, j[0] === "f" || j[0] === "g" ? 2.4 : 5);
     voler(M.lx[f.lieu] + large / 2 / e, M.ly[f.lieu], e, 1100);
@@ -75,7 +75,7 @@ Gestes.cousins = async (n, j) => { const f = await demander(`/cousins/${j.slice(
 Gestes.premiers = async n => { const f = await demander("/premiers/" + n); if (f) montrerFiche(f, "premiers-" + n); };
 
 function preparerLesFiches() {
-  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j; lire(j, "lefgpu".includes(j[0])); });
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j, ici = !!Scene?.viser?.(j); if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpu".includes(j[0])); });
   $("#fermer").addEventListener("click", fermer);
   $("#retour").addEventListener("click", () => { const p = Pages.pile.pop(); if (!p) return; Pages.ici = null; montrerFiche(p.f, p.j); });
   const champ = $("#cherche input"), liste = $("#trouves"); let attend = 0, tour = 0;

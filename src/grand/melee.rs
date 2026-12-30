@@ -426,7 +426,14 @@ fn fuir(perd: usize, c: &mut [Compagnie], osts: [&Ost; 2], champ: &Champ, sorts:
     forts.push(Fort { quoi: Moment::Deroute, minute, camp: perd as u8, qui: 0, par: 0, n: n as u32, lieu: 0 });
     // Ceux d'un même village, qui ne sont pas partis.
     let carre = (0..c.len()).filter(|&k| c[k].camp == perd && !c[k].rompue && c[k].debout.len() > 12).max_by_key(|&k| (c[k].coeur, k));
-    let chasseurs: Vec<Aid> = c.iter().filter(|q| q.camp == gagne && !q.rompue).flat_map(|q| q.debout.iter().map(|&h| (q.cheval, osts[gagne].hommes[h as usize].id))).filter(|&(cheval, id)| cheval || id % 3 == 0).map(|x| x.1).collect();
+    // On court après celui qu'on avait en face, pas après quelqu'un à l'autre bout du champ : les chasseurs sont rangés le long de la ligne.
+    let mut chasseurs: Vec<(i32, Aid)> = c.iter().filter(|q| q.camp == gagne && !q.rompue).flat_map(|q| q.debout.iter().map(|&h| (q.x as i32, q.cheval, osts[gagne].hommes[h as usize].id))).filter(|&(_, cheval, id)| cheval || id % 3 == 0).map(|x| (x.0, x.2)).collect();
+    chasseurs.sort_unstable();
+    let chasseur = |x: f32, d: &mut Des| -> Aid {
+        if chasseurs.is_empty() { return 0; }
+        let debut = chasseurs.partition_point(|q| q.0 < x as i32).saturating_sub(120).min(chasseurs.len().saturating_sub(240));
+        d.choix(&chasseurs[debut..(debut + 240).min(chasseurs.len())]).1
+    };
     let cavaliers = c.iter().filter(|q| q.camp == gagne && q.cheval && !q.rompue).map(|q| q.debout.len()).sum::<usize>();
     // Plus ils ont de chevaux, et moins il y a de bois, plus la fuite est longue.
     let acharnes = (90 + (cavaliers * 900 / n.max(1)).min(230) + if champ.haine { 120 } else { 0 } - if champ.bois { 70 } else { 0 }).max(30) as u32;
@@ -438,7 +445,7 @@ fn fuir(perd: usize, c: &mut [Compagnie], osts: [&Ost; 2], champ: &Champ, sorts:
         if carre == Some(k) {
             let lieu = osts[perd].hommes[q.debout[0] as usize].lieu;
             forts.push(Fort { quoi: Moment::DernierCarre, minute: minute + 20, camp: perd as u8, qui: osts[perd].hommes[q.debout[0] as usize].id, par: 0, n: q.debout.len() as u32, lieu });
-            for i in (0..q.debout.len()).rev() { if d.pct(93) { let par = if chasseurs.is_empty() { 0 } else { *d.choix(&chasseurs) }; let m = minute + d.entre(2, 40) as u16; tomber(q, i, &mut sorts[perd], Sort::Tue, m, par); } }
+            for i in (0..q.debout.len()).rev() { if d.pct(93) { let par = chasseur(q.x, d); let m = minute + d.entre(2, 40) as u16; tomber(q, i, &mut sorts[perd], Sort::Tue, m, par); } }
             continue;
         }
         q.rompue = true;
@@ -449,7 +456,7 @@ fn fuir(perd: usize, c: &mut [Compagnie], osts: [&Ost; 2], champ: &Champ, sorts:
             if eau && d.n(1000) < 120 + if champ.boue { 90 } else { 0 } { tomber(q, i, &mut sorts[perd], Sort::Noye, m, 0); continue; }
             if presse && d.n(1000) < 60 { tomber(q, i, &mut sorts[perd], Sort::Etouffe, m, 0); continue; }
             if d.n(1000) < acharnes * lent / 100 * if coince { 2 } else { 1 } {
-                let par = if chasseurs.is_empty() { 0 } else { *d.choix(&chasseurs) };
+                let par = chasseur(q.x, d);
                 if !champ.haine && d.pct(if h.sait { 52 } else { 24 }) { tomber(q, i, &mut sorts[perd], Sort::Pris, m, par); } else { tomber(q, i, &mut sorts[perd], Sort::TueEnFuyant, m, par); }
             }
         }

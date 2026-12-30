@@ -85,7 +85,7 @@ void main() {
 /// À partir de là, on voit les maisons.
 const E_RUE = 34;
 const Villes = {
-  faites: new Map(), encours: 0,
+  faites: new Map(), encours: 0, arrivees: 0,
   /// Combien de foyers il y a là aujourd'hui : `PAR_MAISON` dans `rue.rs`.
   toits(l) { return E.vit[l] ? Math.ceil(E.gens[l] / 4.6) : 0; },
   /// Le plus qu'il y en ait eu depuis soixante-dix ans : il en reste des murs.
@@ -102,7 +102,7 @@ const Villes = {
   async demander(l) {
     this.faites.set(l, null); this.encours++;
     try { this.faites.set(l, this.batir(await prendre("/plan/" + l))); } catch (e) { console.error(e); }
-    this.encours--; sale = true;
+    this.encours--; this.arrivees++; sale = true;
   },
   /// Du plan aux tampons de la carte graphique.
   batir(o) {
@@ -147,7 +147,6 @@ const Villes = {
     rubans(t => t.murs.filter(m => m.date <= r.date).map(m => m.ruban), [.63, .60, .53, voir]);
     maisons(2);
     g.activeTexture(g.TEXTURE0);
-    Gens.peindre(p, vue, px);
   },
   neige(l, hiver) { const c = Math.floor(M.ly[l] / F.pas) * (F.l / F.pas) + Math.floor(M.lx[l] / F.pas), t = F.chaud[c] / 3 - 40 - Math.max(F.z[M.ly[l] * F.l + M.lx[l]] / 4, 0) * .006, x = borner((t + 1 - hiver * 9 - 1.5) / -4, 0, 1); return x * x * (3 - 2 * x); },
 };

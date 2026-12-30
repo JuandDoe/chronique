@@ -68,12 +68,18 @@ footer > * { pointer-events: auto; }
 #calques { display: flex; gap: 14px; margin-left: auto; } #calques button[aria-pressed="true"] { color: var(--encre); } #calques button[aria-pressed="false"] { text-decoration: line-through; text-decoration-color: var(--sourd); }
 body.lit footer { right: min(430px, 100vw); }
 
+#sortir { display: none; margin-left: auto; }
+.scene #sortir { display: inline; } .scene #calques, .scene #cherche { display: none; }
+#dit { position: fixed; left: 0; right: 0; bottom: calc(var(--frise) + 26px); padding: 0 24px; text-align: center; pointer-events: none; }
+#dit p { display: inline-block; margin: 0; max-width: 44ch; font: 25px/1.32 var(--recit); text-wrap: balance; text-shadow: 0 1px 12px rgba(8, 12, 18, .95), 0 0 4px rgba(8, 12, 18, .9), 0 0 2px rgba(8, 12, 18, .9); }
+body.lit #dit { right: min(430px, 100vw); }
+
 #attente { position: fixed; inset: 0; display: grid; place-items: center; background: var(--mer); font: 24px/1.4 var(--recit); }
 
 @media (max-width: 860px) {
   #date { left: 16px; top: 10px; } #date strong { font-size: 48px; }
   #cherche { left: auto; right: 14px; top: 14px; width: 46vw; }
   #fiche { top: auto; left: 0; width: 100vw; height: 48vh; } body.lit footer { right: 0; bottom: 48vh; }
-  #vitesse, #calques { display: none; } #tout { margin-left: auto; }
+  #vitesse, #calques { display: none; } #tout { margin-left: auto; } #dit p { font-size: 19px; } body.lit #dit { right: 0; bottom: calc(48vh + var(--frise)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

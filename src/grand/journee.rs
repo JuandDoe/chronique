@@ -146,6 +146,8 @@ impl Loupe {
         p.octets("c_aile", lots.iter().map(|c| c.1).collect());
         p.octets("c_cheval", lots.iter().map(|c| c.2 as u8).collect());
         p.courts("c_n", lots.iter().map(|c| c.3.len() as u16).collect());
+        // Sous quelle bannière elle marche : celle de son pays, même chez un allié.
+        p.courts("c_fief", lots.iter().map(|c| { let f = b.camps[c.0 as usize].liste[c.3[0] as usize].fief; t.etat_en(f, date).map_or(f, |e| e.tete) }).collect());
         p.courts("minutes", minutes);
         p.signes("v_x", x);
         p.signes("v_y", y);

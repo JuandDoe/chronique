@@ -62,6 +62,8 @@ float rive(vec2 p) {
 `;
 const FOND_V = `#version 300 es
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+const IMAGE_F = `#version 300 es
+precision highp float; uniform sampler2D uImage; out vec4 sortie; void main() { sortie = vec4(texelFetch(uImage, ivec2(gl_FragCoord.xy), 0).rgb, 1.); }`;
 const FOND_F = COMMUN + `
 uniform sampler2D uSol, uLieux, uPays; uniform usampler2D uCand, uVerre;
 uniform vec2 uTaille; uniform float uDate, uHiver, uPays_, uVieux; uniform float uChoisi;
@@ -157,7 +159,9 @@ void main() {
       col = mix(col, ble, champ * mix(.30, .92, smoothstep(.8, .07, uPx))); foret *= 1. - champ;
     }
     // Un arbre de loin en loin dans les prés, et davantage dans les haies.
-    float seuls = uPx < .012 ? (champ > .5 ? smoothstep(.012, .004, haie) * .55 : .05) * smoothstep(-2., 4., chaud) * smoothstep(180., 420., mm) : 0.;
+    float doux_ = smoothstep(-2., 4., chaud) * smoothstep(180., 420., mm), seuls = uPx < .012 ? (champ > .5 ? smoothstep(.022, .010, haie) * .55 : .05) * doux_ : 0.;
+    // Un arbre pousse dans la haie si son pied y est, pas si une de ses feuilles y touche.
+    vec2 penche = vec2(dFdx(haie), -dFdy(haie)) / uPx, lisiere = vec2(dFdx(foret), -dFdy(foret)) / uPx;
     // Les arbres, d'abord une laine, puis chacun le sien.
     if (foret > .02 || seuls > .01) {
       float laine = 0.; float a = .5;
@@ -165,9 +169,9 @@ void main() {
       col *= 1. + foret * clamp(laine, -1., 1.) * .26;
       if (uPx < .012) {
         ivec2 i; vec2 u; maille(f, 6, i, u); float t = 0., om = 0.;
-        for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) { ivec2 j = i + ivec2(a, b); float r = .30 + .32 * alea(j, 62); vec2 v = vec2(float(a), float(b)) + .1 + .8 * vec2(alea(j, 63), alea(j, 64)) - u; if (alea(j, 65) < max(foret * .92, seuls)) { float d = length(v) / r; t = max(t, smoothstep(1., .75, d) * (1. + dot(v, vec2(.7, .7)) / r * .35) * (.8 + .4 * alea(j, 66))); om = max(om, smoothstep(1.15, .6, length(v - vec2(.16, .16)) / r)); } }
+        for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) { ivec2 j = i + ivec2(a, b); float r = .30 + .32 * alea(j, 62); vec2 v = vec2(float(a), float(b)) + .1 + .8 * vec2(alea(j, 63), alea(j, 64)) - u; float pied = champ > .5 ? smoothstep(.012, .004, abs(haie + dot(penche, v) / 64.)) * .55 * doux_ : seuls; if (alea(j, 65) < max((foret + dot(lisiere, v) / 64.) * .92, pied)) { float d = length(v) / r; if (uPx < .0009) d += .13 * grain(f, 9, 67).x + .08 * grain(f, 10, 68).x; t = max(t, smoothstep(1., .75, d) * (1. + dot(v, vec2(.7, .7)) / r * .35) * (.8 + .4 * alea(j, 66))); om = max(om, smoothstep(1.15, .6, length(v - vec2(.16, .16)) / r)); } }
         float pres = smoothstep(.012, .005, uPx);
-        col = mix(col, col * (1. - .45 * om), pres); col = mix(col, vec3(.24, .35, .17) * t, pres * min(t, 1.) * .95);
+        col = mix(col, col * (1. - .45 * om), pres); if (uPx < .0009) t *= 1. + .26 * grain(f, 10, 69).x + .22 * grain(f, 11, 70).x + (uPx < .0002 ? .3 * grain(f, 13, 72).x : 0.); col = mix(col, vec3(.24, .35, .17) * t, pres * clamp(t * 1.6, 0., 1.) * .96);
       }
     }
     // L'ombre : le soleil vient d'en haut à gauche, et plus on est loin, plus on exagère.
@@ -192,6 +196,8 @@ void main() {
         col = mix(col, t * .26, smoothstep(1.3, .4, abs(q.w / uPx - .3)) * dedans * uPays_ * .8);
       }
     }
+    // Tout près, la terre a des mottes et l'herbe des brins.
+    if (uPx < .0009) { float k = smoothstep(.0009, .0003, uPx); col *= 1. + k * (.10 * grain(f, 9, 101).x + .09 * grain(f, 11, 102).x); if (uPx < .00022) col *= 1. + smoothstep(.00022, .00007, uPx) * (.13 * grain(f, 13, 103).x + .10 * grain(f + vec2(grain(f, 11, 105).x) * .0002, 14, 104).x); }
     if (lac > .5) { col = mix(vec3(.17, .28, .34), vec3(.80, .86, .90), smoothstep(.8, 1., uHiver) * smoothstep(6., 2., chaud)) * (.92 + .16 * smoothstep(.5, .62, lac)); }
     if (uVieux > 0.) {
       vec3 v = vec3(.80, .73, .58) * (.80 + .24 * jour) * (1. - .10 * foret);
@@ -208,10 +214,21 @@ void main() {
   sortie = vec4(col, 1.);
 }`;
 
-const EAU_V = COMMUN + PLACER + `layout(location=0) in vec2 aP; layout(location=1) in vec2 aN; layout(location=2) in float aD; out float vA; out float vB;
-void main() { float km = .012 + sqrt(aD) * .0052, px = max(km / uPx, clamp(.35 + log2(max(aD, 9.) / 9.) * .20, .45, 1.9)); vB = aN.x == 0. && aN.y == 0. ? 0. : 1.;
+// Un sommet sur deux est sur l'autre rive : `vB` va de l'une à l'autre, `vL` dit la demi-largeur en kilomètres. De près, le ruban déborde, et le bruit y découpe la berge.
+const EAU_V = COMMUN + PLACER + `layout(location=0) in vec2 aP; layout(location=1) in vec2 aN; layout(location=2) in float aD; out float vA; out float vB; out float vL; out vec2 vF;
+void main() { float km = .012 + sqrt(aD) * .0052, pres = smoothstep(.003, .001, uPx); vL = km; km += .010 * pres; float px = max(km / uPx, clamp(.35 + log2(max(aD, 9.) / 9.) * .20, .45, 1.9)); vB = (float(gl_VertexID & 1) * 2. - 1.) * km; vF = aP - vec2(uKm) + aN * km;
   vA = clamp(px, .0, 1.) * smoothstep(3.2, 1.1, uPx / (.25 + log2(max(aD, 9.) / 9.) * .22)); vec4 e = placer(aP); gl_Position = e + vec4(aN.x * px / uEcran.x, -aN.y * px / uEcran.y, 0., 0.) * (px < 1. ? 1. / px : 1.); }`;
-const EAU_F = COMMUN + `uniform vec3 uTeinte; in float vA; in float vB; out vec4 sortie; void main() { sortie = vec4(uTeinte, vA); }`;
+const EAU_F = COMMUN + SOL + `uniform vec3 uTeinte; in float vA; in float vB; in float vL; in vec2 vF; out vec4 sortie;
+void main() {
+  if (uPx > .003) { sortie = vec4(uTeinte, vA); return; }
+  float g = grain(vF, 5, 141).x * .55 + grain(vF, 7, 142).x * .3 + (uPx < .0006 ? grain(vF, 9, 143).x * .14 : 0.), d = (vL - abs(vB)) * 1000. + g * 7., pres = smoothstep(.003, .001, uPx), m = uPx * 1000.;
+  // Du sable, puis l'eau peu profonde, puis le courant.
+  float eau = smoothstep(-m, m, d), sable = smoothstep(-5. - m, -3., d + g * 3.);
+  float onde = grain(vF, 6, 144).x * .5 + (uPx < .0012 ? grain(vF + vec2(grain(vF, 6, 145).x) * .006, 9, 146).x * .5 : 0.) + (uPx < .0002 ? grain(vF, 12, 147).x * .35 : 0.);
+  vec3 c = mix(uTeinte * vec3(1.30, 1.22, 1.02), uTeinte * vec3(.78, .84, .92), smoothstep(0., 16., d)) * (1. + .16 * onde); c += .10 * smoothstep(1.8 + m, .2, abs(d - .6)) * (1. + g);
+  sortie = mix(vec4(uTeinte, vA), vec4(mix(vec3(.55, .50, .35) * (1. + .2 * g), c, eau), max(eau, sable * .8) * vA), pres);
+}`;
+const TRAIT_F = COMMUN + `uniform vec3 uTeinte; in float vA; in float vB; out vec4 sortie; void main() { sortie = vec4(uTeinte, vA); }`;
 
 // Une route ne se voit que si ses deux bouts vivent, et d'autant plus qu'ils sont gros.
 const ROUTE_V = COMMUN + PLACER + `uniform sampler2D uLieux; layout(location=0) in vec2 aP; layout(location=1) in vec2 aN; layout(location=2) in vec2 aL; out float vA; out float vB;
@@ -269,7 +286,7 @@ class Peintre {
     const g = this.g = toile.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
     if (!g) throw new Error("Ce navigateur n'a pas WebGL 2.");
     this.toile = toile;
-    this.p = { fond: this.programme(FOND_V, FOND_F), eau: this.programme(EAU_V, EAU_F), route: this.programme(ROUTE_V, EAU_F), point: this.programme(POINT_V, POINT_F), tache: this.programme(TACHE_V, TACHE_F), rue: this.programme(RUE_V, RUE_F), maison: this.programme(MAISON_V, MAISON_F) };
+    this.p = { fond: this.programme(FOND_V, FOND_F), eau: this.programme(EAU_V, EAU_F), route: this.programme(ROUTE_V, TRAIT_F), point: this.programme(POINT_V, POINT_F), tache: this.programme(TACHE_V, TACHE_F), rue: this.programme(RUE_V, RUE_F), maison: this.programme(MAISON_V, MAISON_F), image: this.programme(FOND_V, IMAGE_F) };
     this.vide = g.createVertexArray();
     g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
     this.terre(); this.fleuves(); this.routes(); this.villages();
@@ -373,6 +390,10 @@ class Peintre {
   /// `vue` : le milieu (km), l'échelle (points d'écran par km) et la taille ; `r` : la date, la saison, les taches, et ce qu'on montre.
   peindre(vue, r) {
     const g = this.g, L = this.toile.width, H = this.toile.height, px = 1 / (vue.e * vue.ratio);
+    // Tant que rien de tout cela ne change, la terre ne se repeint pas : on la garde en image, et les gens marchent dessus.
+    const cle = [vue.x, vue.y, vue.e, L, H, r.hiver, r.pays, r.vieux, r.choisi, r.points, r.date, E.change, Villes.arrivees, r.taches].join();
+    if (cle === this.cle && this.garde) { this.reposer(); this.vivants(vue, px); return; }
+    const encore = cle === this.cle; this.cle = cle; this.garde = false;
     const kx = Math.floor(vue.x), ky = Math.floor(vue.y);
     g.viewport(0, 0, L, H);
     const prendre = p => { g.useProgram(p.p); g.uniform2i(p.u.uKm, kx, ky); g.uniform2f(p.u.uFr, vue.x - kx, vue.y - ky); if (p.u.uEcran) g.uniform2f(p.u.uEcran, L, H); if (p.u.uPx) g.uniform1f(p.u.uPx, px); return p.u; };
@@ -391,7 +412,17 @@ class Peintre {
     Villes.peindre(this, vue, r, px);
     if (r.points > 0) { u = prendre(this.p.point); g.uniform1f(u.uRatio, vue.ratio); g.uniform1f(u.uFondu, r.points); g.bindVertexArray(this.points); g.drawArrays(g.POINTS, 0, M.lx.length); }
     g.bindVertexArray(null);
+    if (encore) this.garder(L, H);
+    this.vivants(vue, px);
   }
+  /// Ceux qui bougent : les gens dans la rue, ou une armée dans un pré.
+  vivants(vue, px) { const g = this.g; g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); if (Scene) Scene.peindre?.(this, vue, px); else Gens.peindre(this, vue, px); g.bindVertexArray(null); }
+  garder(L, H) {
+    const g = this.g; g.activeTexture(g.TEXTURE0);
+    if (!this.image || this.imageL !== L || this.imageH !== H) { if (this.image) g.deleteTexture(this.image); this.image = this.texture(L, H, g.RGB8, g.RGB, g.UNSIGNED_BYTE, null); [this.imageL, this.imageH] = [L, H]; }
+    g.bindTexture(g.TEXTURE_2D, this.image); g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, L, H); this.garde = true;
+  }
+  reposer() { const g = this.g; g.disable(g.BLEND); g.viewport(0, 0, this.imageL, this.imageH); g.useProgram(this.p.image.p); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.image); g.uniform1i(this.p.image.u.uImage, 0); g.bindVertexArray(this.vide); g.drawArrays(g.TRIANGLES, 0, 3); }
   /// Des ronds : x, y, rayon (km), forme, puis rouge, vert, bleu, force.
   tacher(v, prendre) {
     if (!v || !v.length) return;
