@@ -37,7 +37,18 @@ function courbe(titre, v) {
   s.addEventListener("click", e => { const r = s.getBoundingClientRect(); Temps.arreter(); Temps.aller(v[0][0] + (e.clientX - r.left) / r.width * (v[v.length - 1][0] - v[0][0])); });
   return f;
 }
+// Le signet appartient au lecteur. Sans stockage local, on garde au moins la place dans cet onglet.
+const Signet = {
+  n: 1,
+  cle() { return "chronique/feuilleton/" + M.carnet; },
+  lire(total) {
+    try { this.n = Number(localStorage.getItem(this.cle())) || this.n; } catch {}
+    return Number.isInteger(this.n) && this.n > 0 && this.n <= total ? this.n : 1;
+  },
+  noter(n) { this.n = n; try { localStorage.setItem(this.cle(), String(n)); } catch {} },
+};
 function rendre(f, j) {
+  if (/^h[1-9]\d*$/.test(j)) Signet.noter(+j.slice(1));
   article.textContent = ""; deLa = j[0] === "*"; panneau.classList.toggle("la-bas", deLa);
   if (deLa) article.append(fabriquer("p", "ou", "Dans l'autre monde"));
   article.append(phrase(fabriquer("h1"), f.titre));
@@ -53,6 +64,10 @@ function rendre(f, j) {
     else if (b[0] === "2") { const t = fabriquer("table"), h = t.insertRow(); for (const s of ["", "Ici", "Là-bas"]) h.append(fabriquer("th", "", s)); for (const x of b[1]) { const r = t.insertRow(); for (const s of x) phrase(r.insertCell(), s); } article.append(t); }
     else if (b[0] === "B") { const u = fabriquer("ul", "braises"); for (const [q, n, s] of b[1]) { const li = fabriquer("li"), j = fabriquer("i"); j.style.setProperty("--c", borner(n / 1000, .03, 1).toFixed(3)); li.append(phrase(fabriquer("strong"), q), j, phrase(fabriquer("span"), s)); u.append(li); } article.append(u); }
     else if (b[0] === "C") article.append(courbe(b[1], b[2]));
+    else if (b[0] === "G" && b[1] === "feuilleton" && !deLa) {
+      const n = Signet.lire(b[2]), g = fabriquer("button", "geste", n > 1 ? "Reprendre le feuilleton · épisode " + n : b[3]);
+      g.addEventListener("click", () => lire("h" + n, true)); article.append(g);
+    }
     else if (b[0] === "G" && Gestes[b[1]] && !(deLa && !["cousins", "premiers"].includes(b[1]))) { const g = fabriquer("button", "geste", b[3]); g.addEventListener("click", () => Gestes[b[1]](b[2], j)); article.append(g); }
   }
   // On ne visite pas une maison de l'autre monde depuis celui-ci : on y passe.
@@ -68,8 +83,8 @@ function montrerFiche(f, j, bouger) {
   rendre(f, j); panneau.hidden = false; document.body.classList.add("lit"); Frise.l = 0;
   choisi = j[0] === "f" ? +j.slice(1) : -1; sale = true;
   const ou = bouger && !Scene && !Seance && f.lieu !== null ? (j[0] === "*" ? Autre.monde?.ou(f.lieu) : f.lieu < M.lx.length ? [M.lx[f.lieu], M.ly[f.lieu]] : null) : null;
+  if (bouger && !Scene && !Seance && f.date !== null && (ou || j[0] === "h")) { Temps.arreter(); Temps.aller(f.date); }
   if (ou) {
-    if (f.date !== null) { Temps.arreter(); Temps.aller(f.date); }
     const large = panneau.offsetWidth, e = Math.max(V.e, j[0] === "f" || j[0] === "g" ? 2.4 : 5);
     voler(ou[0] + large / 2 / e, ou[1], e, 1100); if (j[0] === "*" && Autre.x > .6) Autre.tirer(.5, 900);
   }
@@ -88,9 +103,9 @@ Gestes.cousins = async (n, j) => { const e = j[0] === "*" ? "*" : "", p = j.slic
 Gestes.premiers = async (n, j) => { const e = j[0] === "*" ? "*" : "", f = await demander("/premiers/" + n, !!e); if (f) montrerFiche(f, `${e}premiers-${n}`); };
 
 function preparerLesFiches() {
-  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j; if (Seance) { Seance.arreter(); lire(j); return; } const ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpuk".includes(j.replace("*", "")[0])); });
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j; if (Seance) { Seance.arreter(); lire(j); return; } const ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefgh".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpukh".includes(j.replace("*", "")[0])); });
   $("#fermer").addEventListener("click", fermer);
-  $("#retour").addEventListener("click", () => { const p = Pages.pile.pop(); if (!p) return; Pages.ici = null; montrerFiche(p.f, p.j); });
+  $("#retour").addEventListener("click", () => { const p = Pages.pile.pop(); if (!p) return; Pages.ici = null; montrerFiche(p.f, p.j, p.j[0] === "h"); });
   const champ = $("#cherche input"), liste = $("#trouves"); let attend = 0, tour = 0;
   const vider = () => { liste.hidden = true; liste.textContent = ""; };
   champ.addEventListener("input", () => { clearTimeout(attend); const q = champ.value.trim(); if (q.length < 2) return vider(); attend = setTimeout(async () => {

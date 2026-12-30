@@ -1,6 +1,6 @@
 //! Les fiches : la page de n'importe qui, d'un lieu, d'un pays, d'une guerre ou d'une journée. Une seule façon de les écrire, pour le navigateur et pour Obsidian.
 //!
-//! Repères : une `Fiche` est une suite de `Bloc`, dont les textes portent des jetons (`dits.rs`) : `p` une personne, `l` un lieu, `f` un pays, `e` un événement, `g` une guerre, `m` une maison, `u` un peuple, `c` un culte, `k` deux pays voisins, `x` une page à part. `Loupe::fiche()` choisit la bonne. Celle d'une personne est dans `vies.rs`, celle d'un lieu dans `cites.rs`, les pages à part dans `tables.rs`.
+//! Repères : une `Fiche` est une suite de `Bloc`, dont les textes portent des jetons (`dits.rs`) : `p` une personne, `l` un lieu, `f` un pays, `e` un événement, `g` une guerre, `m` une maison, `u` un peuple, `c` un culte, `k` deux pays voisins, `h` un épisode du feuilleton, `x` une page à part. `Loupe::fiche()` choisit la bonne. Celle d'une personne est dans `vies.rs`, celle d'un lieu dans `cites.rs`, les pages à part dans `tables.rs`.
 
 use super::ames::*;
 use super::dits::*;
@@ -79,6 +79,7 @@ impl Loupe {
             'u' if (n as usize) < t.peuples.len() => Some(self.fiche_du_peuple(n as usize)),
             'c' if (n as usize) < t.foi.cultes.len() => Some(self.fiche_du_culte(n as usize)),
             'k' => self.fiche_de_deux_pays(n),
+            'h' => self.episode(n),
             'x' => self.page_a_part(PAGES.get(n as usize)?.0),
             _ => None,
         }
@@ -218,6 +219,13 @@ impl Loupe {
         match x.genre {
             Genre::Querelle => AFFAIRES[x.n[0] as usize % AFFAIRES.len()].into(),
             Genre::Debarquement => "le débarquement".into(),
+            Genre::Fondation => format!("la fondation {}", clair(&t.de_l(x.lieu))),
+            Genre::Abandon => format!("la dernière porte {}", clair(&t.de_l(x.lieu))),
+            Genre::Chef => format!("{} prend la parole", s(x.qui[0])),
+            Genre::Heritage => format!("l'héritage {}", de(&s(x.qui[0]))),
+            Genre::Regence => format!("un enfant règne {al}"),
+            Genre::Digue => format!("à l'abri de la digue {al}"),
+            Genre::Noyee => format!("l'enfant dans les roseaux {al}"),
             Genre::Guerre => t.guerres.iter().find(|w| w.evt == e).map_or(format!("la guerre de {a}"), |w| self.nom_de_guerre(w)),
             Genre::Couronne => format!("{} couronné{}", s(x.qui[0]), if self.vie(x.qui[0]).is_some_and(|v| v.femme()) { "e" } else { "" }),
             Genre::Siege | Genre::Chute | Genre::SiegeLeve | Genre::Assaut => format!("le siège {}", clair(&t.de_l(x.lieu))),

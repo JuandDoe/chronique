@@ -25,6 +25,7 @@ Mesuré sur 24 cœurs. Avec moins, c'est plus long, mais c'est le même monde.
 La carte va du continent jusqu'à la rue : molette pour s'approcher, glisser pour bouger. Dans une ville, chaque maison abrite une vraie famille de l'année affichée ; on clique sur une porte, ou sur quelqu'un qui passe.
 
 - **Le film** : « Regarder les mille ans », sur la page d'accueil. Quinze minutes, vues par une seule famille, de mère en fils, depuis le bateau. Prendre la carte en main l'arrête.
+- **Le feuilleton** raconte une génération à la fois, depuis le débarquement. Chaque épisode montre sur la carte une journée, ce qui l'a provoquée et ce qui en a découlé. « Tous les épisodes » ouvre le sommaire. Si tu reviens avec le même navigateur à la même adresse, l'accueil te propose de reprendre au dernier épisode lu.
 - **La frise**, en bas : les vivants au fil du temps, et les malheurs. Espace lit et met en pause, `+` et `-` changent la vitesse, les flèches avancent d'un an (de dix avec Maj), `/` cherche un nom, `0` montre tout.
 - **La page de n'importe qui** : ses parents, ses enfants, ce qui lui est arrivé, de quoi on est mort. La recherche lit le registre entier.
 - **Rejouer une bataille** : dans le vrai pré, homme par homme. On peut en suivre un.

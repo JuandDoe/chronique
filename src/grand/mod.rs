@@ -22,6 +22,7 @@ pub mod etoiles;
 pub mod etsi;
 pub mod evts;
 pub mod explorer;
+pub mod feuilleton;
 pub mod fiefs;
 pub mod fiches;
 pub mod film;

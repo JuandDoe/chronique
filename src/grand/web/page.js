@@ -99,7 +99,7 @@ async function commencer() {
     else if (o.b) { const j = await Gestes.bataille(+o.b, "", true); if (o.x) voler(+o.x, +o.y, +o.e); else j.toutVoir(0); j.aller(+(o.t || 0)); if (o.j) await lire(o.j); if (o.q) j.choisir(+o.q); }
     else if (o.n) { const n = await Gestes.nouvelle(+o.n, "", true); if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+(o.t || 0)); }
     else if (o.o) { const n = await Gestes.onde(0, "", true); if (n) { if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+o.o); } }
-    else if (o.j === "ecart") { const f = await demander("/ecart"); if (f) montrerFiche(f, "ecart"); } else if (o.j) await lire(o.j); else if (!location.hash.slice(1)) { await lire("x0"); toutVoir(0); }
+    else if (o.j === "ecart") { const f = await demander("/ecart"); if (f) montrerFiche(f, "ecart"); } else if (o.j) await lire(o.j, !o.d && o.j[0] === "h"); else if (!location.hash.slice(1)) { await lire("x0"); toutVoir(0); }
     if (o.c) { await Gestes.croire(+o.c, "", true); Croire.rideau?.poser(+(o.r || 0)); if (!o.x) await Croire.regarder(0); }
     else if (o.r && Autre.cadre) { Autre.rideau.poser(+o.r); for (let k = 0; k < 200 && !Autre.monde; k++) await new Promise(r => setTimeout(r, 50)); }
     for (let k = 0; k < 2; k++) dessinerTout(true);

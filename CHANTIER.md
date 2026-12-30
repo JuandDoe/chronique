@@ -34,7 +34,7 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] le malheur vu dans la rue : le feu qui gagne, l'eau qui monte, la terre qui tremble (`web/malheur.js`)
   - [x] la ville assiégée : le tour de palissade, les tentes, les trébuchets qui tirent, la sape (`web/armees.js`)
   - [x] la création comme spectacle, la ligne de commande et les tailles (`creer.rs`, `naissance.rs`, `web/naissance.js`)
-  - [ ] le feuilleton
+  - [x] le feuilleton, un épisode par génération et un signet pour y revenir (`feuilleton.rs`, `web/fiches.js`)
   - [ ] l'affiche, le dossier Obsidian, le concours, les mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -74,7 +74,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -261,6 +261,14 @@ Soixante images par seconde pendant un sac.
 `cargo run --release -- creer --graine 1 --taille royaume` donne tout de suite une adresse. Les 61 ébauches viennent des tours d'érosion. Le terminal et le navigateur regardent les mêmes années, chacun à son rythme. Une fois la terre faite, la même adresse ouvre la carte, et `explorer monde-1-royaume` la rouvre plus tard.
 
 `--annees` fixe la dernière année. On peut continuer ce qui a été gardé dans le même dossier. Le verrou du carnet se libère même quand on tue le programme. L'essai `regarder_et_reprendre_ne_changent_rien` compare l'état et le registre octet par octet. Le nombre de règnes par prénom se déduit des figures à la réouverture et se vérifie dans les lois.
+
+## Le feuilleton
+
+Sur l'accueil, « Lire le feuilleton » ouvre le débarquement. `h0` donne la table, `h1` le premier épisode. Chaque tranche de vingt-cinq ans où il se passe quelque chose donne une page. Les causes peuvent venir de loin, les conséquences s'arrêtent à la fin de la tranche. Deux échos d'autres genres complètent la page quand les annales le permettent.
+
+`Loupe::episodes()` fait le choix une seule fois. La carte va au lieu et au mois du récit. Le navigateur garde le dernier épisode lu pour cette taille, cette graine et ces jours effacés, à la même adresse. Une disette peut durer trois ans mot pour mot. On ne la raconte qu'une fois.
+
+Essai dans Chromium sur le royaume 28 de 360 ans, du premier au deuxième épisode, puis par la table au quinzième, retrouvé après rechargement.
 
 ## Pièges rencontrés
 

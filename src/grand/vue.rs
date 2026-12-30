@@ -123,6 +123,8 @@ impl Terre {
         let (c, a) = (&self.carte, &self.annales);
         p.dire("graine", self.graine.to_string());
         p.dire("taille", js(self.taille.nom()));
+        // La graine peut dépasser les entiers exacts du navigateur. Les jours effacés distinguent deux mondes de même graine.
+        p.dire("carnet", js(&format!("{}-{}-{:?}", self.taille.nom(), self.graine, self.interdits)));
         p.dire("l", c.relief.l.to_string());
         p.dire("h", c.relief.h.to_string());
         p.dire("pas", PAS.to_string());
