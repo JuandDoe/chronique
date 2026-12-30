@@ -2,7 +2,7 @@
 
 use crate::{accueil::{accueillir, Reglages}, Options, Partie as Jeu};
 use bevy::prelude::*;
-use chronique::{bulle::{partie::*, Bulle}, export::Plume, modele::Monde, sim::destins::Destin};
+use chronique::{bulle::{partie::*, Bulle, JOUR}, export::Plume, modele::Monde, sim::destins::Destin};
 use std::{path::{Path, PathBuf}, sync::{atomic::{AtomicU64, Ordering}, Mutex}};
 
 /// Secondes entre deux sauvegardes automatiques.
@@ -109,6 +109,19 @@ static REJOUEES: AtomicU64 = AtomicU64::new(0);
 pub fn rejouees() -> u64 { REJOUEES.load(Ordering::Relaxed) }
 fn progres(jours: u64) { REJOUEES.store(jours, Ordering::Relaxed); if jours.is_multiple_of(50) { eprintln!("  {jours} journées rejouées…"); } }
 
+/// Combien de fois l'attente jusqu'à cette heure franchit 3 h, où une bulle simule un mois.
+fn mois_franchis_en_attendant(heure: u64) -> i32 {
+    debug_assert!(heure < 24);
+    let l_heure = |tic: u64| tic % JOUR * 1440 / JOUR / 60;
+    let trois_heures = 3 * (JOUR / 24);
+    let (mut tic, mut n) = (Bulle::OUVERTURE, 0);
+    while l_heure(tic) != heure {
+        tic += 1;
+        if tic % JOUR == trois_heures { n += 1; }
+    }
+    n
+}
+
 pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     let dossier = dossier_des_parties(o);
     let auto = !o.sans_auto && !dossier.join("sans-auto").exists();
@@ -121,6 +134,33 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
         Ok(Depart { graine, annees, lieu: qui.map_or_else(|| lieu_de(&w, &o.lieu), |q| Ok(w.personnes[q].lieu))?, qui, temoin: o.temoin })
     };
     let patienter = |b: &mut Bulle| if let Some(h) = o.heure { while b.heure().0 != h { b.tic(); } };
+    // Un instantané est relu et traduit à chaque ouverture : il n'y a aucune partie à reprendre ni à écrire.
+    if let Some(f) = &o.instantane {
+        eprintln!("Traduction de {}…", f.display());
+        let maximum = o.maximum.unwrap_or(chronique::traduire::MAXIMUM_DEFAUT);
+        let mut t = chronique::traduire::lire_et_traduire(f, maximum)
+            .map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
+        eprintln!("{}", t.resume());
+        if let Some(m) = o.mois {
+            // Comme pour une photo ordinaire, --mois désigne le mois affiché (date + 1), pas le dernier mois simulé.
+            // L'attente jusqu'à une heure matinale peut elle-même franchir 3 h et simuler un mois : on le retranche d'avance.
+            let franchis = o.heure.map_or(0, mois_franchis_en_attendant);
+            let mois = (t.monde.date + 1).rem_euclid(12);
+            t.monde.avancer((m as i32 - 1 - franchis - mois).rem_euclid(12));
+        }
+        let fautes = t.monde.lois(0);
+        if !fautes.is_empty() { return Err(format!("Le monde traduit n'est pas valide : {}", fautes.join(" | "))); }
+        let mut b = Bulle::regarder(t.monde, t.lieu)
+            .ok_or_else(|| format!("« {} » n'a pas de mort sans maison pour servir de témoin.", f.display()))?;
+        patienter(&mut b);
+        if let Some(m) = o.mois {
+            let (voulu, obtenu) = ((m as i32 - 1).rem_euclid(12), (b.w.date + 1).rem_euclid(12));
+            if obtenu != voulu { return Err(format!("Le mois demandé n'a pas tenu après l'attente : mois {} au lieu de {}.", obtenu + 1, voulu + 1)); }
+        }
+        let fautes = b.w.lois(0);
+        if !fautes.is_empty() { return Err(format!("Le monde traduit n'est plus valide après l'attente : {}", fautes.join(" | "))); }
+        return Ok((b, coffre(None)));
+    }
     // Une image de démonstration ne laisse pas de partie derrière elle.
     if o.photo.is_some() && o.reprendre.is_none() {
         let mut w = Depart::monde(o.graine.unwrap_or(1), o.annees.unwrap_or(50));
@@ -315,6 +355,58 @@ mod tests {
         std::fs::remove_file(d.join(format!("vieille.{EXTENSION}"))).unwrap();
         se_garder(&d, &moi).unwrap();
         assert!(!copie(&d, "0.3-7").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    fn instantane_de_essai(d: &Path) -> PathBuf {
+        use chronique::grand::{ames::DEBARQUEMENT, descendre::{FoyerVu, Instantane, PersonneVu}, noms, registre::Vie, Taille};
+        std::fs::create_dir_all(d).unwrap();
+        let vie = Vie { ne: (DEBARQUEMENT - 30 * 12) as u16, prenom: noms::code(0, false, 1), ..Default::default() };
+        let personne = PersonneVu { id: 1, nom: "Bertrand Test".into(), vie, age: 30 };
+        let x = Instantane { lieu: 0, nom: "Bourg-test".into(), date: DEBARQUEMENT, graine: 4, taille: Taille::Royaume,
+            plan: Default::default(), foyers: vec![FoyerVu { porte: 7, gens: vec![personne], croix: vec![] }] };
+        let f = d.join("lieu.chr");
+        x.ecrire_fichier(&f).unwrap();
+        f
+    }
+
+    #[test]
+    fn l_attente_ne_franchit_un_mois_qu_en_passant_par_trois_heures() {
+        for (heure, mois) in [(0, 0), (2, 0), (3, 1), (5, 1), (7, 1), (8, 0), (15, 0), (22, 0)] {
+            assert_eq!(mois_franchis_en_attendant(heure), mois, "{heure} h");
+        }
+    }
+
+    #[test]
+    fn un_instantane_s_ouvre_en_spectateur_sans_ecrire_une_partie() {
+        use chronique::grand::noms;
+        let d = std::env::temp_dir().join(format!("chronique-instantane-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let f = instantane_de_essai(&d);
+        let parties = d.join("parties");
+        let o = Options { instantane: Some(f), maximum: Some(1), temoin: true, parties: Some(parties.clone()), mois: Some(1), heure: Some(5), ..Default::default() };
+        let (b, mut c) = ouvrir(&o).unwrap();
+        assert!(b.temoin && b.w.joueur.is_none());
+        assert_eq!(b.w.lieux[b.lieu].nom, "Bourg-test");
+        let prenom = noms::prenom(noms::code(0, false, 1));
+        assert!(b.w.personnes.iter().any(|p| p.prenom == prenom), "l'habitant du fichier doit etre dans le monde ouvert");
+        assert_eq!((b.w.date + 1).rem_euclid(12), 0, "--mois 1 affiche janvier, meme apres le passage de 3 h");
+        assert_eq!(b.heure().0, 5, "--heure regle l'heure avant l'image");
+        assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
+        assert!(c.partie.is_none() && c.sauver(&b), "un instantane ne devient pas une partie");
+        assert!(!parties.exists(), "ni la partie ni son dossier ne doivent etre crees");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn un_instantane_illisible_dit_quel_fichier_est_refuse() {
+        let d = std::env::temp_dir().join(format!("chronique-instantane-illisible-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("mauvais.chr");
+        std::fs::write(&f, "rien a voir").unwrap();
+        let Err(e) = ouvrir(&Options { instantane: Some(f), ..Default::default() }) else { panic!("ce fichier doit etre refuse") };
+        assert!(e.contains("Impossible d'ouvrir") && e.contains("instantané Chronique lisible"), "{e}");
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

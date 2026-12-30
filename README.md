@@ -23,6 +23,7 @@ Installer Rust : https://rustup.rs (sur Windows, accepter les « Visual Studio B
 | en tirer l'affiche à imprimer | `cargo run --release -- affiche monde-1-royaume` |
 | exporter un lieu d'un grand monde | `cargo run --release -- descendre monde-1-royaume Montfaucon --sortie /tmp/montfaucon.chr` |
 | traduire cet instantané en petit monde | `cargo run --release -- traduire /tmp/montfaucon.chr --maximum 40` |
+| regarder cet instantané dans le jeu pixel | `cd jeu && cargo run --release -- --instantane /tmp/montfaucon.chr --rendu pixel` |
 | jouer | `cd jeu && cargo run --release` |
 
 La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier comme coffre », puis `Accueil.md`.
@@ -36,13 +37,15 @@ La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier com
 | `--recits N` | affiche N récits dans le terminal |
 | `--sans-fichiers` | simule sans rien écrire |
 | `--taille T` | pour `creer` : `village`, `royaume` (par défaut), `continent` ou `monde` |
-| `--maximum N` | pour `traduire` : personnes au maximum (120 par défaut, 500 au maximum) |
+| `--maximum N` | pour `traduire`, ou pour `--instantane` dans `jeu/` : personnes au maximum (120 par défaut, 500 au maximum) |
 
 ## Jouer
 
 Tu arrives à pied dans un village, inconnu, avec cinq pièces. Personne ne t'attend, et rien ne t'explique quoi faire. Ou bien tu reprends la vie d'un habitant, avec ses dettes et ses ennemis (`--destin mage`, par exemple). Ou bien tu ne joues personne, et tu regardes (`--regarder`). Travailler, voler, soigner, commercer, servir un seigneur ou lui tenir tête, fonder un hameau, mourir et continuer avec ton héritier : les habitants font tout cela aussi, sans toi.
 
 `F1` montre ce que tu peux faire. La partie se sauvegarde toute seule, et `F9` ouvre la liste.
+
+Un lieu exporté par `descendre` s'ouvre avec `--instantane FICHIER` : le mode spectateur est implicite et aucune partie n'est écrite. Le jeu traduit au plus 120 personnes par défaut (`--maximum N`, jusqu'à 500) dans un monde d'accueil technique ; il ne copie pas le plan physique du grand monde.
 
 La première compilation prend quelques minutes, à cause du moteur graphique Bevy. Sous Debian ou Ubuntu, il lui faut `libudev-dev`, `libwayland-dev` et `libxkbcommon-dev`.
 

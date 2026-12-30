@@ -12,8 +12,8 @@
 //! l'horloge d'accueil, sauf pour les vies marquées par le brouillard, dont l'âge vécu est préservé.
 //! Les liens vers des personnes hors sélection sont abandonnés, jamais remplacés par des inconnus.
 //! `cfg` décrit seulement la création du socle technique : il ne suffit pas à rouvrir une traduction.
-//! Aucun fichier de partie n'est écrit ; une future ouverture relira l'instantané et reconstruira
-//! ce monde de façon déterministe.
+//! Aucun fichier de partie n'est écrit ; le jeu relit l'instantané à chaque ouverture avec
+//! `--instantane` et reconstruit ce monde de façon déterministe.
 
 use crate::grand::ames::{self, Aid, Date as DateGrand, Metier as MetierGrand, Trait, MAGE};
 use crate::grand::descendre::{Instantane, PersonneVu};

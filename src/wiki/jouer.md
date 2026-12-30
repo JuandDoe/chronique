@@ -90,10 +90,18 @@ Personne ne te voit et tu ne touches à rien. Un clic droit suit quelqu'un des y
 
 ### Traduire un instantané du grand monde
 
-`cargo run --release -- traduire /tmp/montfaucon.chr --maximum 40` construit et vérifie un petit `Monde` depuis un fichier produit par `chronique descendre`.
-La commande ne l'ouvre pas encore dans Bevy et n'écrit aucune sauvegarde : elle montre les personnes, les liens et les limites de la traduction.
-Le monde d'accueil est technique et borné ; le plan physique, l'or et les maisons nobles du grand monde ne sont pas copiés.
-L'ouverture en spectateur dans le jeu est le jalon suivant, « regarder ».
+`cargo run --release -- traduire /tmp/montfaucon.chr --maximum 40` construit et vérifie un petit `Monde` depuis un fichier produit par `chronique descendre`, sans écrire de partie.
+Pour le regarder dans Bevy :
+
+```sh
+cd jeu
+cargo run --release -- --instantane /tmp/montfaucon.chr --rendu pixel
+```
+
+`--instantane` implique le mode spectateur ; `--regarder` peut aussi être écrit explicitement. Le fichier est relu et traduit à chaque ouverture, avec une limite de 120 personnes par défaut (`--maximum N`, jusqu'à 500), et aucun fichier `.partie` n'est créé.
+`--rendu simple` montre le même monde à plat ; `--photo`, `--heure` et `--mois` permettent d'en prendre une image.
+Le monde d'accueil est technique et borné : le plan affiché est dérivé du petit `Monde`, pas copié depuis la rue du grand monde. Le plan physique, l'or et les maisons nobles du grand monde ne sont pas traduits.
+Comme pour tout témoin, `R` peut entrer dans une vie, mais cette session reste sans sauvegarde. Choisir parmi tout le lieu et en faire une partie durable est le jalon « jouer ».
 
 ## Survivre
 

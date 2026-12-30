@@ -84,7 +84,7 @@ pub fn descendre(dossier: &Path, lieu: &str, annee: Option<i32>, sortie: Option<
 pub fn traduire(chemin: &Path, maximum: usize) {
     let t = chronique::traduire::lire_et_traduire(chemin, maximum).unwrap_or_else(|e| super::stop(e));
     println!("{}", t.resume());
-    println!("Aucun fichier écrit : le jalon « regarder » reste à faire pour ouvrir ce monde dans le jeu.");
+    println!("Aucun fichier écrit. Pour le regarder : `cd jeu && cargo run --release -- --instantane {} --rendu pixel`.", chemin.display());
 }
 
 /// Écrit un coffre indépendant ou son affiche seule. Un monde prolongé n'efface jamais les notes du lecteur.

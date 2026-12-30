@@ -41,7 +41,7 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer. Jalons, dans l'ordre :
   - [x] **lire** : `chronique descendre DOSSIER LIEU [--an N] [--sortie F]` exporte un vrai lieu — son plan (`rue.rs`), ses foyers et leurs vies (`foyers.rs`, retrouvées dans le registre) — dans un fichier versionné (`descendre.rs`, mécanique `Garde` de `garder.rs`). Rien n'est inventé : l'essai vérifie que chaque vie est celle que la loupe sait, et que le fichier se relit octet par octet.
   - [x] **traduire** : construire un `Monde` du petit moteur valide depuis un instantané, dans un monde d'accueil technique borné (personnes, familles, liens, index) — les invariants de `src/modele.rs` et `src/sim/` sont vérifiés par `lois(0)` et par l'ouverture en spectateur.
-  - [ ] **regarder** : le jeu ouvre un instantané traduit et le montre en rendu pixel, en spectateur (`--regarder`).
+  - [x] **regarder** : `cd jeu && cargo run --release -- --instantane FICHIER --rendu pixel` ouvre le fichier en spectateur, sans écrire de `.partie` ; `--maximum N` borne la traduction (120 par défaut, 500 max).
   - [ ] **jouer** (idée D) : choisir une personne parmi des millions et jouer sa vie dans le petit monde.
   - [ ] idées 90-93 : un homme dans la ligne, marcher avec l'armée, chercher les siens, vivre la catastrophe.
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
@@ -312,7 +312,7 @@ La traduction est bornée : 120 personnes par défaut, 500 au maximum, sans coup
 Les liens vers des personnes non sélectionnées sont comptés et écartés. Le plan physique, l'or, les maisons nobles, les dettes et les autres états absents du fichier ne sont **pas** traduits ; le plan de la bulle reste dérivé du petit `Monde`.
 Les dates importées sont bornées entre zéro et la date d'accueil : un fichier forgé ne peut pas créer de naissance négative qui déborderait pendant les mois suivants.
 Les noms titrés restent dans la table `Aid -> Pid`, les familles sont distinguées par `(code, sexe)`, les seize métiers sont rabattus sur les six du petit moteur, les mages reçoivent `Don::Cache`, l'avidité reste neutre à 50 et `raison` est déduite de la folie.
-`cfg.population` reste le paramètre de création du socle technique : il ne faut pas le modifier pour gonfler artificiellement le monde importé. Aucune partie `.partie` n'est écrite et `REGLES = 46` ne change pas ; une future ouverture relira le `.chr` pour reconstruire le monde.
+`cfg.population` reste le paramètre de création du socle technique : il ne faut pas le modifier pour gonfler artificiellement le monde importé. Aucune partie `.partie` n'est écrite et `REGLES = 46` ne change pas ; le jeu relit le `.chr` à chaque ouverture pour reconstruire le monde.
 
 Preuve exécutée sur un fichier neuf :
 ```sh
@@ -326,8 +326,31 @@ Monde d'accueil : graine 11400714819323198486, an 320, lieu 24 « Montfaucon »,
 Lois du petit monde : aucune faute
 Limites : plan physique, or, maisons nobles et états absents du fichier non traduits.
 Premiers noms : Bertrand Delesnay (vivant), Robin Faroux (vivant), Edwige Closillon (vivant), Gauvain Fonault (vivant).
-Aucun fichier écrit : le jalon « regarder » reste à faire pour ouvrir ce monde dans le jeu.
+Aucun fichier écrit. Pour le regarder : `cd jeu && cargo run --release -- --instantane /tmp/chronique-traduire-final2.chr --rendu pixel`.
 ```
+
+## Regarder (jalon « regarder » de la section 10)
+
+Dans `jeu/`, `cargo run --release -- --instantane FICHIER --rendu pixel` relit le `.chr`, le traduit puis appelle `Bulle::regarder`.
+`--instantane` implique le spectateur ; `--regarder` peut être ajouté explicitement. Les options qui désignent une autre source de partie sont refusées au lieu d'être ignorées.
+La limite est de 120 personnes par défaut ; `--maximum N` la règle entre 1 et 500. Le coffre reste sans partie : aucune sauvegarde `.partie` n'est créée et `REGLES = 46` ne change pas.
+Le village affiché est le monde d'accueil technique dont le plan est dérivé du petit `Monde`, pas le `grand::rue::Plan` exporté. Seules les personnes, leurs foyers et les liens traduits viennent du fichier.
+`--rendu simple` montre le même monde. `--heure` et `--mois` règlent l'ouverture ou la photo ; les mois franchis en attendant une heure matinale sont compensés, et `lois(0)` est revérifié après l'attente.
+Comme pour tout témoin, `R` peut entrer dans une vie, mais cette session reste sans sauvegarde. Choisir parmi tout le lieu et en faire une partie durable reste le jalon « jouer ».
+
+Depuis la racine du dépôt, preuves exécutées avec le binaire release sur le Montfaucon du jalon précédent :
+```sh
+J=jeu/target/release/jeu
+$J --instantane /tmp/chronique-traduire-final2.chr --regarder --rendu pixel \
+  --parties /tmp/chronique-final3-parties-jour --photo /tmp/chronique-regarder-pixel-final3.png --heure 15 --mois 7 --apres 3
+$J --instantane /tmp/chronique-traduire-final2.chr --regarder --rendu pixel --maximum 40 \
+  --parties /tmp/chronique-final3-parties-nuit --photo /tmp/chronique-regarder-nuit-final3.png --heure 5 --mois 1 --apres 2
+$J --instantane /tmp/chronique-traduire-final2.chr --regarder --rendu simple \
+  --parties /tmp/chronique-final3-parties-simple --photo /tmp/chronique-regarder-simple-final3.png --heure 15 --mois 7 --apres 3
+```
+Les trois commandes sortent avec zéro. La première traduit 120 personnes (118 vivantes, 2 mortes) dans 23 foyers, la deuxième 40 personnes dans 9 foyers ; les lois ne signalent aucune faute.
+Les images ont été regardées : place et habitants en juillet à 15 h dans les deux rendus, neige, brouillard et lampes lisibles en janvier à 5 h. Les deux photos pixel disent `Charte : palette tenue, grille de 2 tenue`.
+Aucun `.partie` n'apparaît dans les trois dossiers isolés. Les essais du jeu donnent 32 réussites et 2 planches manuelles ignorées ; les cinq cibles du moteur donnent 243 réussites. Clippy `--all-targets -- -D warnings` passe dans les deux workspaces.
 
 ## Pièges rencontrés
 

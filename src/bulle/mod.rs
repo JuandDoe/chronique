@@ -452,6 +452,9 @@ pub struct Bulle {
 }
 
 impl Bulle {
+    /// Le tic où une bulle neuve ouvre les yeux : huit heures.
+    pub const OUVERTURE: u64 = 8 * HEURE;
+
     /// Fait entrer un inconnu dans ce monde, par la première route de ce lieu.
     pub fn new(mut w: Monde, lieu: Lid) -> Bulle {
         let moi = w.incarner(lieu);
@@ -474,7 +477,7 @@ impl Bulle {
             plan,
             corps: vec![],
             moi,
-            tic: 8 * HEURE,
+            tic: Self::OUVERTURE,
             journal: vec![],
             parole: None,
             ordres: vec![],

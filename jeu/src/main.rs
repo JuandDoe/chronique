@@ -57,6 +57,8 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --destin D   reprend une vie déjà commencée : forcat, ruine, veuf, mage, deserteur, orphelin, traque
   --qui NOM    reprend la vie de cette personne-là
   --regarder   sans personnage : aller d'un village à l'autre, suivre qui l'on veut
+  --instantane F  ouvre un lieu exporté par `chronique descendre`, en spectateur et sans sauvegarde
+  --maximum N     avec --instantane : personnes au maximum (120 par défaut, 500 au maximum)
   --reprendre F  reprend cette partie-là
   --exporter F   copie la partie dans ce fichier, puis quitte
   --importer F   ajoute cette partie aux tiennes, et la reprend
@@ -65,20 +67,36 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --rendu R    pixel (défaut) ou simple : le même jeu, en volume et en gros pixels, ou à plat, pour toutes les machines
   --photo F    prend une image une seconde après le lever du rideau (ou --apres N), dit combien il en a dessinées par seconde, puis quitte
   --heure N    laisse passer les heures avant de commencer
-  --mois N     avec --photo, le mois de l'image (défaut : 4, avril)
+  --mois N     avec --photo ou --instantane, le mois affiché (1 = janvier ; défaut : 4 pour une photo)
   --cadre X,Y,Z  avec --photo, regarde la case X,Y du plan (de 0 à 120), Z fois plus près
   --nu         avec --photo, sans les panneaux
   --fond       avec --photo, une vue pour l'écran de départ : sans panneaux ni fumées, le haut des cheminées marqué
   --page P     avec --photo, ouvre cette page : aide, sac, tiens, carte, vie, monde (avec --regarder), parties ; ou l'écran de départ : accueil, neuve, reglages";
 
 #[derive(Default)]
-struct Options { destin: Option<String>, qui: Option<String>, temoin: bool,
+struct Options { destin: Option<String>, qui: Option<String>, temoin: bool, instantane: Option<PathBuf>, maximum: Option<usize>,
     graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
     mois: Option<u64>, pixel: Option<bool>, pose: Pose }
 impl Options {
     /// Rien ne dit quelle partie ouvrir : on passe par l'écran de départ.
     fn accueil(&self) -> bool {
-        self.pose.salle.is_some() || !self.nouvelle && self.graine.is_none() && self.annees.is_none() && self.reprendre.is_none() && self.exporter.is_none() && self.importer.is_none() && self.lieu.is_none() && self.photo.is_none() && self.heure.is_none() && self.mois.is_none()
+        self.pose.salle.is_some() || !self.nouvelle && self.graine.is_none() && self.annees.is_none() && self.instantane.is_none() && self.maximum.is_none()
+            && self.reprendre.is_none() && self.exporter.is_none() && self.importer.is_none() && self.lieu.is_none() && self.photo.is_none() && self.heure.is_none() && self.mois.is_none()
+    }
+
+    /// Un instantané est une autre source de monde : les options qui choisissent une partie ne doivent pas être ignorées.
+    fn verifier(&self) -> Result<(), String> {
+        if self.instantane.is_none() {
+            return if self.maximum.is_some() { Err("--maximum demande --instantane FICHIER.".into()) } else { Ok(()) };
+        }
+        let conflits = [
+            (self.nouvelle, "--nouvelle"), (self.graine.is_some(), "--graine"), (self.annees.is_some(), "--annees"),
+            (self.destin.is_some(), "--destin"), (self.qui.is_some(), "--qui"), (self.lieu.is_some(), "--lieu"),
+            (self.reprendre.is_some(), "--reprendre"), (self.importer.is_some(), "--importer"), (self.exporter.is_some(), "--exporter"),
+            (self.pose.salle.is_some(), "--page accueil, neuve ou reglages"), (self.pose.fond, "--fond"),
+        ];
+        let noms: Vec<&str> = conflits.into_iter().filter_map(|(oui, nom)| oui.then_some(nom)).collect();
+        if noms.is_empty() { Ok(()) } else { Err(format!("--instantane ne se combine pas avec {}.", noms.join(", "))) }
     }
 }
 
@@ -86,9 +104,10 @@ impl Options {
 #[derive(Resource, Default, Clone, Copy)]
 struct Pose { cadre: Option<Vec3>, nu: bool, fond: bool, page: Option<KeyCode>, salle: Option<accueil::Salle> }
 
-fn options() -> Result<Options, String> {
+fn options() -> Result<Options, String> { analyser(std::env::args().skip(1)) }
+
+fn analyser(mut a: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut o = Options { apres: 1, ..default() };
-    let mut a = std::env::args().skip(1);
     while let Some(k) = a.next() {
         let mut suite = || a.next().ok_or(format!("Il manque une valeur après {k}."));
         let nombre = |v: String| v.parse::<u64>().map_err(|_| format!("« {v} » n'est pas un nombre."));
@@ -100,13 +119,15 @@ fn options() -> Result<Options, String> {
             "--reprendre" => o.reprendre = Some(suite()?.into()),
             "--exporter" => o.exporter = Some(suite()?.into()),
             "--importer" => o.importer = Some(suite()?.into()),
+            "--instantane" => { o.instantane = Some(suite()?.into()); o.temoin = true; }
+            "--maximum" => o.maximum = Some(usize::try_from(nombre(suite()?)?).map_err(|_| "Le maximum est trop grand.".to_string())?),
             "--parties" => o.parties = Some(suite()?.into()),
             "--heure" => o.heure = Some(nombre(suite()?)? % 24),
             "--mois" => o.mois = Some(nombre(suite()?)?.clamp(1, 12)),
             "--lieu" => o.lieu = Some(suite()?),
-            "--regarder" => (o.temoin, o.nouvelle) = (true, true),
-            "--destin" => (o.destin, o.nouvelle) = (Some(suite()?), true),
-            "--qui" => (o.qui, o.nouvelle) = (Some(suite()?), true),
+            "--regarder" => o.temoin = true,
+            "--destin" => o.destin = Some(suite()?),
+            "--qui" => o.qui = Some(suite()?),
             "--rendu" => o.pixel = match suite()?.as_str() { "pixel" => Some(true), "simple" => Some(false), r => return Err(format!("Rendu inconnu : {r}. Il y a : simple, pixel.")) },
             "--apres" => o.apres = nombre(suite()?)?,
             "--photo" => o.photo = Some(suite()?),
@@ -126,6 +147,9 @@ fn options() -> Result<Options, String> {
             _ => return Err(format!("Option inconnue : {k}")),
         }
     }
+    o.verifier()?;
+    // Regarder ou reprendre un destin commence un monde neuf, sauf quand l'instantané est déjà cette source.
+    if o.instantane.is_none() && (o.temoin || o.destin.is_some() || o.qui.is_some()) { o.nouvelle = true; }
     Ok(o)
 }
 
@@ -594,4 +618,47 @@ fn photographier(mut c: Commands, mut photo: ResMut<accueil::Photo>, p: Option<R
         *prise = true;
     }
     *n += 1;
+}
+
+#[cfg(test)]
+mod tests_options {
+    use super::*;
+
+    fn parse(mots: &[&str]) -> Result<Options, String> { analyser(mots.iter().map(|s| (*s).to_string())) }
+
+    #[test]
+    fn un_instantane_impose_le_spectateur_et_evite_l_accueil() {
+        let o = parse(&["--instantane", "lieu.chr", "--rendu", "pixel"]).unwrap();
+        assert_eq!(o.instantane.as_deref(), Some(std::path::Path::new("lieu.chr")));
+        assert!(o.temoin && !o.nouvelle && !o.accueil() && o.pixel == Some(true));
+        let o = parse(&["--regarder", "--instantane", "lieu.chr"]).unwrap();
+        assert!(o.temoin && !o.nouvelle, "--regarder reste accepte sans changer la source");
+        let o = parse(&["--instantane", "lieu.chr", "--maximum", "40"]).unwrap();
+        assert_eq!(o.maximum, Some(40));
+        assert!(parse(&["--maximum", "40"]).is_err(), "le maximum sans instantane ne doit pas etre ignore");
+        assert!(AIDE.contains("--instantane F") && AIDE.contains("--maximum N"));
+    }
+
+    #[test]
+    fn un_instantane_refuse_les_options_d_une_autre_partie() {
+        for mots in [
+            vec!["--instantane", "lieu.chr", "--nouvelle"],
+            vec!["--instantane", "lieu.chr", "--graine", "4"],
+            vec!["--instantane", "lieu.chr", "--reprendre", "vie.partie"],
+            vec!["--instantane", "lieu.chr", "--qui", "Bertrand"],
+            vec!["--instantane", "lieu.chr", "--exporter", "copie.partie"],
+            vec!["--instantane", "lieu.chr", "--page", "accueil"],
+        ] {
+            let Err(e) = parse(&mots) else { panic!("cette combinaison doit etre refusee") };
+            assert!(e.contains("--instantane") && e.contains(mots[2]), "{e}");
+        }
+    }
+
+    #[test]
+    fn regarder_et_les_destins_commencent_toujours_un_monde_neuf() {
+        for mots in [vec!["--regarder"], vec!["--destin", "mage"], vec!["--qui", "Bertrand"]] {
+            let o = parse(&mots).unwrap();
+            assert!(o.nouvelle && !o.accueil(), "{mots:?}");
+        }
+    }
 }
