@@ -40,7 +40,7 @@ impl Terre {
     }
 
     /// Les lieux qui se touchent, et dont les maîtres ne sont pas les mêmes.
-    fn frontieres(&self) -> Vec<(usize, usize, Fid, Fid)> {
+    pub(super) fn frontieres(&self) -> Vec<(usize, usize, Fid, Fid)> {
         let mut v = vec![];
         for (k, l) in self.lieux.iter().enumerate() {
             if l.fief == PERSONNE || !l.vivant() { continue; }

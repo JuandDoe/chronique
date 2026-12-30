@@ -35,6 +35,8 @@ const Frise = {
     const g = Autre.gens; if (g.length > 1) { p.beginPath(); for (const [d, n] of g) p.lineTo(this.x(Math.min(d, M.fin)), Math.max(y(n), 1)); p.strokeStyle = "#7fd6e4"; p.lineWidth = 1.6; p.stroke(); }
     // Ce qu'un lieu a su du monde : tout en haut, il en connaîtrait tous les villages.
     const q = Croire.q; if (q) { p.beginPath(); for (const [d, n] of q.part) p.lineTo(this.x(d), sol - n * haut); p.strokeStyle = "#e0bd7c"; p.lineWidth = 1.8; p.stroke(); }
+    // Ce que le monde a sur le cœur : quand on cherche ce qui couve, on voit venir les mauvaises années.
+    if (Calques.poudre) { const v = Braises.annees(), m = Math.sqrt(Math.max(1, ...v.map(x => x[1]))); let avant = 0; p.beginPath(); for (const [d, n] of v) { if (d - avant > 12) p.moveTo(this.x(d), sol); p.lineTo(this.x(d), sol - Math.sqrt(n) / m * haut); avant = d; } p.strokeStyle = "#ff7a2e"; p.lineWidth = 1.4; p.stroke(); }
     // Les morts de chaque année, à la même échelle que les vivants : on voit ce qu'une peste enlève.
     p.fillStyle = "#ff8a5c"; const w = Math.max((l - 24) / M.morts_an.length, 1);
     for (let a = 1; a < M.morts_an.length; a++) { const n = M.morts_an[a]; if (n < 20) continue; const t = Math.sqrt(n) / max * haut; p.globalAlpha = borner(.35 + n / 40000, .35, 1); p.fillRect(this.x(DEBUT + (a - 1) * 12), sol - t, w, t); }
@@ -50,7 +52,7 @@ const Frise = {
     p.fillStyle = "rgba(15,23,32,.55)"; p.fillRect(x, 0, this.x(M.fin) - x, sol);
     p.fillStyle = "#e9c46a"; p.fillRect(x - .75, 0, 1.5, sol); p.beginPath(); p.arc(x, sol, 4.5, 0, 7); p.fill();
     const montre = this.survol; if (montre !== null) {
-      const a = an(montre), i = this.pire(a), su = Croire.vue ? Croire.q.part.findLast(x => x[0] <= montre) : null, s = su ? `${a} · on connaît ${Math.round(su[1] * 100)} villages sur cent ${Croire.q.a}` : i < 0 ? `${a}` : `${a} · ${milliers(M.e_morts[i])} morts ${M.e_lieu[i] === NUL ? "" : "autour de " + M.noms_lieux[M.e_lieu[i]]}`; p.font = `600 12px ${OUTIL}`; const w = p.measureText(s).width + 14, q = borner(this.x(montre), w / 2 + 4, l - w / 2 - 4);
+      const a = an(montre), i = this.pire(a), su = Croire.vue ? Croire.q.part.findLast(x => x[0] <= montre) : null, feu = Calques.poudre ? Braises.annees().find(x => x[0] > montre - 12 && x[0] <= montre) : null, s = feu ? `${a} · ${feu[2]} frontière${feu[2] > 1 ? "s" : ""} où l'on s'en veut` : su ? `${a} · on connaît ${Math.round(su[1] * 100)} villages sur cent ${Croire.q.a}` : i < 0 ? `${a}` : `${a} · ${milliers(M.e_morts[i])} morts ${M.e_lieu[i] === NUL ? "" : "autour de " + M.noms_lieux[M.e_lieu[i]]}`; p.font = `600 12px ${OUTIL}`; const w = p.measureText(s).width + 14, q = borner(this.x(montre), w / 2 + 4, l - w / 2 - 4);
       p.fillStyle = "#e8e4da"; p.fillRect(this.x(montre) - .5, 0, 1, sol); p.fillStyle = "#1e2a38"; p.fillRect(q - w / 2, 0, w, 19); p.fillStyle = "#e8e4da"; p.textAlign = "center"; p.textBaseline = "middle"; p.fillText(s, q, 10);
     }
   },

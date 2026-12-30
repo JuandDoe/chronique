@@ -9,9 +9,11 @@ const Gestes = {};
 /// La page qu'on lit est-elle celle de l'autre monde ? Ses noms y mènent tous.
 let deLa = false;
 const fabriquer = (nom, classe, texte) => { const e = document.createElement(nom); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
+/// Un signe double ne commence jamais une ligne.
+const serrer = s => s.replace(/ ([:;?!»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
 /// Un texte à jetons devient du texte et des liens.
 function phrase(ou, s) {
-  let r = s;
+  let r = serrer(s);
   for (;;) {
     const i = r.indexOf("⟦"); if (i < 0) break;
     const j = r.indexOf("⟧", i), [tete, nom] = r.slice(i + 1, j).split("|");
@@ -49,6 +51,7 @@ function rendre(f, j) {
     else if (b[0] === "T") { const o = fabriquer("ol", "fil"); let avant = null; for (const [d, s, p] of b[1]) { const li = fabriquer("li", p >= 60 ? "gros" : ""), t = fabriquer("button", "", an(d) === avant ? "" : an(d)); t.title = MOIS[((d % 12) + 12) % 12] + " " + an(d); t.addEventListener("click", () => { Temps.arreter(); Temps.aller(d); }); avant = an(d); li.append(t, phrase(fabriquer("span"), s)); o.append(li); } article.append(o); }
     else if (b[0] === "A") article.append(phrase(fabriquer("p", "double"), b[1]));
     else if (b[0] === "2") { const t = fabriquer("table"), h = t.insertRow(); for (const s of ["", "Ici", "Là-bas"]) h.append(fabriquer("th", "", s)); for (const x of b[1]) { const r = t.insertRow(); for (const s of x) phrase(r.insertCell(), s); } article.append(t); }
+    else if (b[0] === "B") { const u = fabriquer("ul", "braises"); for (const [q, n, s] of b[1]) { const li = fabriquer("li"), j = fabriquer("i"); j.style.setProperty("--c", borner(n / 1000, .03, 1).toFixed(3)); li.append(phrase(fabriquer("strong"), q), j, phrase(fabriquer("span"), s)); u.append(li); } article.append(u); }
     else if (b[0] === "C") article.append(courbe(b[1], b[2]));
     else if (b[0] === "G" && Gestes[b[1]] && !(deLa && !["cousins", "premiers"].includes(b[1]))) { const g = fabriquer("button", "geste", b[3]); g.addEventListener("click", () => Gestes[b[1]](b[2], j)); article.append(g); }
   }
@@ -85,7 +88,7 @@ Gestes.cousins = async (n, j) => { const e = j[0] === "*" ? "*" : "", p = j.slic
 Gestes.premiers = async (n, j) => { const e = j[0] === "*" ? "*" : "", f = await demander("/premiers/" + n, !!e); if (f) montrerFiche(f, `${e}premiers-${n}`); };
 
 function preparerLesFiches() {
-  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j, ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpu".includes(j.replace("*", "")[0])); });
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); $("#trouves").hidden = true; const j = a.dataset.j, ici = !!Scene?.viser?.(j); if (j[0] === "j") return; if (Scene && !ici && "lefg".includes(j[0])) Scene.sortir(); lire(j, !ici && "lefgpuk".includes(j.replace("*", "")[0])); });
   $("#fermer").addEventListener("click", fermer);
   $("#retour").addEventListener("click", () => { const p = Pages.pile.pop(); if (!p) return; Pages.ici = null; montrerFiche(p.f, p.j); });
   const champ = $("#cherche input"), liste = $("#trouves"); let attend = 0, tour = 0;

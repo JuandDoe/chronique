@@ -65,8 +65,8 @@ void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
 const IMAGE_F = `#version 300 es
 precision highp float; uniform sampler2D uImage; out vec4 sortie; void main() { sortie = vec4(texelFetch(uImage, ivec2(gl_FragCoord.xy), 0).rgb, 1.); }`;
 const FOND_F = COMMUN + `
-uniform sampler2D uSol, uLieux, uPays; uniform usampler2D uCand, uVerre;
-uniform vec2 uTaille; uniform float uDate, uHiver, uPays_, uVieux; uniform float uChoisi;
+uniform sampler2D uSol, uLieux, uPays; uniform usampler2D uCand, uVerre, uBraises;
+uniform vec2 uTaille; uniform float uDate, uHiver, uPays_, uVieux; uniform float uChoisi, uCouve, uFeu;
 out vec4 sortie;
 ` + SOL + TERRAIN + `
 vec3 aquarelle(float t) { int k = int(t); return texelFetch(uPays, ivec2(k & 1023, k >> 10), 0).rgb; }
@@ -84,6 +84,8 @@ float lisere(vec2 f) {
   for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) { ivec2 j = i + ivec2(a, b); vec2 v = vec2(float(a), float(b)) + .15 + .7 * vec2(alea(j, 53), alea(j, 54)) - u; float d = dot(v, v); if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d); }
   return (sqrt(d2) - sqrt(d1)) * .25;
 }
+// Le pays d'en face, de l'autre côté de la frontière la plus proche : partage() le pose.
+float face_ = -1.;
 // À qui est ce point : la tête du pays, à combien de kilomètres est le village, combien ils y sont, et à combien est la frontière. Et de combien de kilomètres on est entré dans les champs de quelqu'un.
 vec4 partage(vec2 f, out float laboure) {
   vec2 q = f + vec2(grain(f, -3, 21).x * 3. + grain(f, -1, 23).x * .8, grain(f, -3, 22).x * 3. + grain(f, -1, 24).x * .8);
@@ -102,8 +104,25 @@ vec4 partage(vec2 f, out float laboure) {
     if (d < d1) { d1 = d; t1 = v.z; g1 = v.w; }
   }
   float bord = 60.;
-  for (int k = 0; k < n; k++) if (tt[k] != t1) bord = min(bord, (dd[k] - d1) * .5);
+  face_ = -1.; for (int k = 0; k < n; k++) if (tt[k] != t1) { float b = (dd[k] - d1) * .5; if (b < bord) { bord = b; face_ = tt[k]; } }
   return vec4(t1, d1, g1, bord);
+}
+// Ce que deux pays ont sur le cœur, de zéro à un. Deux : ils se battent. La table est faite dans couve.js.
+float rancune(float a, float b) {
+  uint x = uint(min(a, b)), y = uint(max(a, b)), h = (x * 40503u ^ y * 30011u) & 4095u;
+  for (uint k = 0u; k < 6u; k++) { uint i = (h + k) & 4095u; uvec4 v = texelFetch(uBraises, ivec2(i & 63u, i >> 6), 0); if (v.a == 0u) return 0.; if (v.r == x && v.g == y) return float(v.b) * .001; }
+  return 0.;
+}
+// Des braises le long de la frontière : elles respirent, et chaque flamme laisse la place à la suivante. d dit à combien de points d'écran elle est.
+vec3 braises(vec3 col, vec2 f, float d, float c) {
+  bool guerre = c > 1.5; float feu = guerre ? 1. : smoothstep(.02, .60, c), large = guerre ? 3.2 + 3.4 * uCouve : 1.7 + 3.6 * feu;
+  if (d > large * 7.) return col;
+  float k = -log2(uPx * 9.), o = floor(k), m = smoothstep(0., 1., k - o), t = floor(uFeu), v = smoothstep(0., 1., uFeu - t); int g = 91 + int(mod(t, 512.)), q = int(clamp(o, -4., 11.));
+  float n = mix(mix(grain(f, q, g).x, grain(f, q, g + 1).x, v), mix(grain(f, q + 1, g).x, grain(f, q + 1, g + 1).x, v), m);
+  float e = exp(-d / large) * (.82 + (guerre ? .95 : .7) * n) * mix(.55, 1.12, feu), fort = guerre ? mix(.62, 1., uCouve) : uCouve;
+  col = mix(col, col * vec3(.34, .24, .22), exp(-d / (large * 2.4)) * feu * .75 * fort);
+  vec3 b = mix(vec3(.45, .05, .02), vec3(1., .36, .07), smoothstep(.16, .62, e)); b = mix(b, vec3(1., .84, .46), smoothstep(.66, 1.12, e));
+  return mix(col, b, smoothstep(.05, .5, e) * fort);
 }
 // Le verre se casse en facettes à toutes les échelles : d'aussi près qu'on regarde, il y en a de plus petites.
 float facettes(vec2 f) {
@@ -200,6 +219,8 @@ void main() {
     // La neige descend en hiver et remonte au printemps.
     float neige = smoothstep(1.5, -2.5, chaud - 2. + uHiver * -9. + 3.);
     col = mix(col, vec3(.90, .92, .94) * clamp(.55 + jour * .60, .5, 1.05), clamp(neige, 0., 1.) * (1. - .35 * foret));
+    // La nuit tombe sur la carte quand on cherche ce qui couve.
+    if (uCouve > .5) col = mix(col, (col * .68 + dot(col, vec3(.3, .55, .15)) * .32) * .50, uPays_);
     // Les pays.
     if (q.x >= 0. && uPays_ > 0.) {
       float loin = 8. + min(sqrt(q.z) * .16, 9.), dedans = smoothstep(loin + 3., loin - 1., q.y);
@@ -212,6 +233,7 @@ void main() {
         if (uChoisi >= 0.) fort = q.x == uChoisi ? fort + .22 : fort * .35;
         col = mix(col, lave, clamp(fort, 0., 1.) * dedans * uPays_);
         col = mix(col, t * .26, smoothstep(1.3, .4, abs(q.w / uPx - .3)) * dedans * uPays_ * .8);
+        if (uCouve > 0. && face_ >= 0. && face_ < 65535.) { float c = rancune(q.x, face_); if (c > 0.) col = mix(col, braises(col, f, max(q.w, 0.) / uPx, c), dedans * uPays_); }
       }
     }
     // Tout près, la terre a des mottes et l'herbe des brins.
@@ -410,7 +432,7 @@ class Peintre {
   peindre(vue, r) {
     const g = this.g, L = this.toile.width, H = this.toile.height, px = 1 / (vue.e * vue.ratio);
     // Tant que rien de tout cela ne change, la terre ne se repeint pas : on la garde en image, et les gens marchent dessus.
-    const cle = [vue.x, vue.y, vue.e, L, H, r.hiver, r.pays, r.vieux, r.choisi, r.points, r.date, E.change, Villes.arrivees, r.taches, Croire.vue ? [Croire.x, Croire.q.change, Calques.pays] : ""].join();
+    const cle = [vue.x, vue.y, vue.e, L, H, r.hiver, r.pays, r.vieux, r.choisi, r.points, r.date, r.couve, Braises.d, E.change, Villes.arrivees, r.taches, Croire.vue ? [Croire.x, Croire.q.change, Calques.pays] : ""].join();
     if (cle === this.cle && this.garde) { this.reposer(); this.vivants(vue, px); return; }
     const encore = cle === this.cle; this.cle = cle; this.garde = false;
     const kx = Math.floor(vue.x), ky = Math.floor(vue.y);
@@ -418,9 +440,9 @@ class Peintre {
     const prendre = p => { g.useProgram(p.p); g.uniform2i(p.u.uKm, kx, ky); g.uniform2f(p.u.uFr, vue.x - kx, vue.y - ky); if (p.u.uEcran) g.uniform2f(p.u.uEcran, L, H); if (p.u.uPx) g.uniform1f(p.u.uPx, px); return p.u; };
     g.disable(g.BLEND);
     let u = prendre(this.p.fond);
-    [["uZ", this.tZ], ["uSol", this.tSol], ["uLac", this.tLac], ["uLieux", this.tLieux], ["uPays", this.tPays], ["uCand", this.tCand], ["uVerre", this.tVerre]].forEach(([n, t], i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(u[n], i); });
+    [["uZ", this.tZ], ["uSol", this.tSol], ["uLac", this.tLac], ["uLieux", this.tLieux], ["uPays", this.tPays], ["uCand", this.tCand], ["uVerre", this.tVerre], ["uBraises", Braises.poser(this)]].forEach(([n, t], i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(u[n], i); });
     g.activeTexture(g.TEXTURE0);
-    g.uniform2f(u.uTaille, F.l, F.h); g.uniform1f(u.uDate, r.date); g.uniform1f(u.uHiver, r.hiver); g.uniform1f(u.uPays_, r.pays); g.uniform1f(u.uVieux, r.vieux || 0); g.uniform1f(u.uChoisi, r.choisi ?? -1);
+    g.uniform2f(u.uTaille, F.l, F.h); g.uniform1f(u.uDate, r.date); g.uniform1f(u.uHiver, r.hiver); g.uniform1f(u.uPays_, r.pays); g.uniform1f(u.uVieux, r.vieux || 0); g.uniform1f(u.uChoisi, r.choisi ?? -1); g.uniform1f(u.uCouve, r.couve || 0); g.uniform1f(u.uFeu, Braises.feu);
     g.uniform1i(u.uLod, borner(Math.floor(Math.log2(px) + .6), 0, 3));
     g.bindVertexArray(this.vide); g.drawArrays(g.TRIANGLES, 0, 3);
     g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);

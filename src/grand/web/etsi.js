@@ -62,7 +62,7 @@ const Autre = {
   /// L'autre page se redessine dans la foulée de la nôtre : même date, même regard.
   mener() {
     const m = this.monde; if (this.cadre) this.cadre.hidden = this.rideau.r.hidden = this.cache; if (!m || this.cache || this.x >= .999) return;
-    if (m.suivre({ x: V.x, y: V.y, e: V.e, date: Temps.date, joue: Temps.joue, vitesse: Temps.vitesse, hiver, calques: { ...Calques } })) sale = true;
+    if (m.suivre({ x: V.x, y: V.y, e: V.e, date: Temps.date, joue: Temps.joue, vitesse: Temps.vitesse, hiver, feu: Braises.feu, calques: { ...Calques } })) sale = true;
   },
   /// Combien vivaient là-bas à cette date : le compte de l'autre page, ou ce qu'on a reçu pendant le calcul.
   population(d) { const g = this.gens; if (!g.length || d < g[0][0] || d > g[g.length - 1][0]) return null; let i = 1; while (i < g.length && g[i][0] < d) i++; if (i >= g.length) return g[g.length - 1][1]; const [a, x] = g[i - 1], [b, y] = g[i]; return entre(x, y, (d - a) / (b - a)); },
@@ -76,7 +76,7 @@ function passer() { const j = Pages.ici?.j || ""; location.href = `${Autre.la}/#
 
 window.Monde = {
   pret: () => document.body.dataset.pret === "1",
-  suivre(o) { vol = null; Object.assign(V, { x: o.x, y: o.y, e: o.e }); Object.assign(Calques, o.calques); Temps.date = borner(o.date, M.debut, M.fin - .01); Temps.joue = o.joue; if (Temps.vitesse !== o.vitesse) { Temps.vitesse = o.vitesse; Temps.dire(); } hiver = o.hiver; sale = false; dessinerTout(); return sale || noms.bougent; },
+  suivre(o) { vol = null; Object.assign(V, { x: o.x, y: o.y, e: o.e }); Object.assign(Calques, o.calques); Braises.feu = o.feu; Temps.date = borner(o.date, M.debut, M.fin - .01); Temps.joue = o.joue; if (Temps.vitesse !== o.vitesse) { Temps.vitesse = o.vitesse; Temps.dire(); } hiver = o.hiver; sale = false; dessinerTout(); return sale || noms.bougent; },
   survoler: (x, y) => survoler(x, y), quitter: () => { $("#bulle").hidden = true; }, cliquer: (x, y) => cliquer(x, y),
   /// La page du cadre est prête : la nôtre se redessine, et l'emmène. Le compte de ses gens va sur la frise.
   reveiller: () => { sale = true; loinDuSol = false; if (Autre.monde) { Autre.gens = Autre.monde.comptes(); Frise.fond = null; } },

@@ -29,7 +29,7 @@ pub struct Annales {
     /// Chaque terre, quand son nom, son titre ou son maître change.
     pub pays: Vec<Etat>,
     pub cliches: Vec<Cliche>,
-    /// Ce qui couvait le plus : la date, les deux têtes, la charge.
+    /// Ce qui couvait à la fin de chaque année : la date, les deux têtes, la charge.
     pub poudre: Vec<(Date, u16, u16, i32)>,
     pub marches: Vec<Marche>,
     /// Le dernier pas noté.
@@ -45,6 +45,8 @@ pub struct Annales {
 
 /// À partir de combien d'hommes on suit une armée des yeux.
 const VISIBLE: usize = 300;
+/// À partir de combien de rancune un bord se remarque : deux morts, ou un hiver de mauvais voisins.
+pub const COUVE: i32 = 40;
 
 impl Annales {
     fn nommer(&mut self, n: String) -> u32 {
@@ -78,11 +80,10 @@ impl Terre {
             self.annales.pays.push(Etat { nom, ..e });
         }
         if self.an() % 10 == 0 { self.lever_la_carte(); }
-        if self.an() % 5 == 0 {
-            let mut v: Vec<(i32, (u16, u16))> = self.tensions.iter().filter(|(k, t)| t.charge > 90 && self.fiefs[k.0 as Fid].souverain() && self.fiefs[k.1 as Fid].souverain() && !self.en_guerre(k.0 as Fid, k.1 as Fid)).map(|(k, t)| (-t.charge, *k)).collect();
-            v.sort_unstable();
-            for (c, (a, b)) in v.into_iter().take(6) { self.annales.poudre.push((self.date, a, b, -c)); }
-        }
+        // Chaque bord où l'on s'en veut assez pour que cela se voie.
+        let d = self.date;
+        let v: Vec<(Date, u16, u16, i32)> = self.tensions.iter().filter(|(k, t)| t.charge >= COUVE && self.fiefs[k.0 as Fid].souverain() && self.fiefs[k.1 as Fid].souverain()).map(|(k, t)| (d, k.0, k.1, t.charge)).collect();
+        self.annales.poudre.extend(v);
     }
     /// On compte tout le monde, lieu par lieu.
     pub fn lever_la_carte(&mut self) { self.annales.cliches.push(Cliche { date: self.date, gens: self.lieux.iter().map(|l| l.ames.len() as u32).collect() }); }

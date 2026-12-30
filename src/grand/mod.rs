@@ -14,6 +14,7 @@ pub mod climat;
 pub mod des;
 pub mod dits;
 pub mod eaux;
+pub mod couve;
 pub mod croire;
 pub mod ecart;
 pub mod etincelles;

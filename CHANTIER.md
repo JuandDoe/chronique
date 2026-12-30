@@ -29,6 +29,7 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
   - [x] les étoiles : un jour effacé change le monde de proche en proche, et non partout à la fois (`etoiles.rs`)
   - [x] « Et si » : l'autre monde refait en entier, posé sur le nôtre derrière un rideau, et le changement qu'on voit gagner la carte (`etsi.rs`, `ecart.rs`, `web/etsi.js`)
   - [x] la carte qu'on croit : le monde tel qu'on se le raconte dans un village, sur un parchemin qu'on déroule par-dessus le vrai (`croire.rs`, `web/parchemin.js`, `web/croire.js`)
+  - [x] ce qui couve : les frontières où l'on s'en veut rougeoient, celles où l'on se bat brûlent, et chaque affaire s'écrit là où elle a tué (`couve.rs`, `web/couve.js`)
   - [ ] le film
   - [ ] ligne de commande, dossier Obsidian, affiche, feuilleton, concours, mondes empilés
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer
@@ -69,7 +70,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Civilisations** : [x] 69 une ville comme une personne · [x] 70 le grand chantier · [x] 71 savoirs perdus · [x] 72 le schisme · [x] 73 la ville sans roi · [x] 74 la banque
 
-**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [ ] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
+**Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [ ] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [ ] 85 affiche des mille ans · [ ] 86 feuilleton · [x] 87 records · [ ] 88 concours des mondes · [x] 89 générique de fin
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
@@ -208,6 +209,14 @@ Personne ne voit la carte. Un village ne connaît que le marché d'à côté, et
 | Clos-Jehanne, 115 habitants, an 700 | 86 sur 4 352 | 9 personnes | un couloir de 240 km |
 | Montfaucon, capitale, an 500 | 633 sur 1 820 | 52 personnes | |
 | Grandaulne-la-Forêt, continent, an 900 | 6 971 sur 17 987 | 1 472 personnes | 27 ms par image quand le temps passe |
+
+## Ce qui couve
+
+Une guerre ne commence pas en février : elle commence par une vache, onze ans plus tôt. Les annales notent en décembre chaque frontière où l'on a plus de `COUVE` sur le cœur ; `couve.rs` en fait des accès de rancune (3 500 en mille ans sur le royaume 1, dont 2 017 finissent en guerre), une page par date (`/couve/DATE`), une par paire de voisins (jeton `k` : les deux numéros l'un derrière l'autre), et la liste des pires. Nous savons la suite, eux non : la page le dit (« Dans 2 ans : la vengeance des Montfauconois, 8 821 morts »).
+
+- `partage()` connaît le pays d'en face (`face_`) ; `rancune()` lit une petite table à adresse calculée, refaite chaque mois par `Braises.relever()`. Sans le calque, seuls les fronts des guerres brûlent, plus fins. Coût : rien de mesurable (8 ms par image).
+- La souris retrouve la frontière avec le même bruit que la carte graphique (`Braises.sous()`).
+- L'adresse : `#d=760.5&poudre=1`.
 
 ## La rue
 

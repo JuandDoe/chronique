@@ -1,6 +1,6 @@
 //! Les fiches : la page de n'importe qui, d'un lieu, d'un pays, d'une guerre ou d'une journée. Une seule façon de les écrire, pour le navigateur et pour Obsidian.
 //!
-//! Repères : une `Fiche` est une suite de `Bloc`, dont les textes portent des jetons (`dits.rs`) : `p` une personne, `l` un lieu, `f` un pays, `e` un événement, `g` une guerre, `m` une maison, `u` un peuple, `c` un culte, `x` une page à part. `Loupe::fiche()` choisit la bonne. Celle d'une personne est dans `vies.rs`, celle d'un lieu dans `cites.rs`, les pages à part dans `tables.rs`.
+//! Repères : une `Fiche` est une suite de `Bloc`, dont les textes portent des jetons (`dits.rs`) : `p` une personne, `l` un lieu, `f` un pays, `e` un événement, `g` une guerre, `m` une maison, `u` un peuple, `c` un culte, `k` deux pays voisins, `x` une page à part. `Loupe::fiche()` choisit la bonne. Celle d'une personne est dans `vies.rs`, celle d'un lieu dans `cites.rs`, les pages à part dans `tables.rs`.
 
 use super::ames::*;
 use super::dits::*;
@@ -27,6 +27,8 @@ pub enum Bloc {
     Deux(Vec<[String; 3]>),
     /// Une courbe : ce qu'elle montre, et ses points.
     Courbe(String, Vec<(Date, i64)>),
+    /// Ce qui chauffe : entre qui et qui, combien (sur mille), et ce qu'on en dit.
+    Braises(Vec<(String, i32, String)>),
     /// Ce que la page peut faire de plus : une action, son numéro, et ce qu'on lit dessus. Obsidian n'en montre rien.
     Geste(&'static str, u32, String),
 }
@@ -47,6 +49,8 @@ impl Fiche {
 /// « 3 ans », « 1 an ».
 pub fn ans(n: i32) -> String { format!("{} an{}", milliers(n as i64), if n > 1 { "s" } else { "" }) }
 pub fn combien(n: i64, un: &str, des: &str) -> String { if n == 1 { format!("1 {un}") } else { format!("{} {des}", milliers(n)) } }
+/// « 3 541 morts », « un mort », « pas un mort ».
+pub fn des_morts(n: i64) -> String { match n { 0 => "pas un mort".into(), 1 => "un mort".into(), n => format!("{} morts", milliers(n)) } }
 /// « 0,3 », comme on l'écrit ici.
 pub fn virgule(x: f64) -> String { format!("{x:.1}").replace('.', ",") }
 /// « en 922 », « 922 – 925 », « depuis 966 ».
@@ -55,8 +59,8 @@ pub fn de_a(a: Date, b: Option<Date>) -> String { match b { None => format!("dep
 pub fn enumerer(v: &[String]) -> String { match v { [] => String::new(), [a] => a.clone(), [t @ .., d] => format!("{} et {d}", t.join(", ")) } }
 
 /// Les pages à part, et leur numéro.
-pub const PAGES: [(&str, &str); 14] = [
-    ("accueil", "Le monde"), ("records", "Records"), ("temoin", "Celle qui a tout vu"), ("journees", "Les pires journées"), ("guerres", "Les guerres"), ("batailles", "Les batailles"), ("pays", "Les pays"), ("villes", "Les villes"),
+pub const PAGES: [(&str, &str); 15] = [
+    ("accueil", "Le monde"), ("records", "Records"), ("temoin", "Celle qui a tout vu"), ("journees", "Les pires journées"), ("guerres", "Les guerres"), ("batailles", "Les batailles"), ("voisins", "Les pires voisins"), ("pays", "Les pays"), ("villes", "Les villes"),
     ("folies", "Ce qui n'aurait pas dû arriver"), ("savoirs", "Ce qu'on a su, et oublié"), ("cultes", "Ce qu'on a cru"), ("premiers", "Les premiers"), ("masque", "La réponse"), ("generique", "Générique"),
 ];
 pub fn page(nom: &str) -> String { let k = PAGES.iter().position(|p| p.0 == nom).unwrap_or(0); format!("⟦x{k}|{}⟧", PAGES[k].1) }
@@ -74,13 +78,14 @@ impl Loupe {
             'm' if (n as usize) < t.maisons.len() => Some(self.fiche_de_la_maison(n as usize)),
             'u' if (n as usize) < t.peuples.len() => Some(self.fiche_du_peuple(n as usize)),
             'c' if (n as usize) < t.foi.cultes.len() => Some(self.fiche_du_culte(n as usize)),
+            'k' => self.fiche_de_deux_pays(n),
             'x' => self.page_a_part(PAGES.get(n as usize)?.0),
             _ => None,
         }
     }
     pub fn page_a_part(&self, nom: &str) -> Option<Fiche> {
         Some(match nom {
-            "accueil" => self.accueil(), "records" => self.records(), "temoin" => self.temoin()?, "journees" => self.pires_journees(), "guerres" => self.les_guerres(), "batailles" => self.les_batailles(),
+            "accueil" => self.accueil(), "records" => self.records(), "temoin" => self.temoin()?, "journees" => self.pires_journees(), "guerres" => self.les_guerres(), "batailles" => self.les_batailles(), "voisins" => self.les_voisins(),
             "pays" => self.les_pays(), "villes" => self.les_villes(), "folies" => self.les_folies(), "savoirs" => self.les_savoirs(), "cultes" => self.les_cultes(), "premiers" => self.les_premiers(), "masque" => self.la_reponse()?, "generique" => self.generique(),
             _ => return None,
         })
@@ -345,7 +350,7 @@ impl Loupe {
         let n = g.len();
         g.sort_by_key(|&g| { let w = &t.guerres[g]; std::cmp::Reverse((w.morts[0] + w.morts[1] + w.civils, g)) });
         g.truncate(12);
-        f.liste(&format!("Ses guerres, {n} en tout"), g.into_iter().map(|g| { let w = &t.guerres[g]; format!("{} : {}, {} morts", de_a(w.debut, w.fin), self.jg(g as u16), milliers((w.morts[0] + w.morts[1] + w.civils) as i64)) }).collect());
+        f.liste(&format!("Ses guerres, {n} en tout"), g.into_iter().map(|g| { let w = &t.guerres[g]; format!("{} : {}, {}", de_a(w.debut, w.fin), self.jg(g as u16), des_morts((w.morts[0] + w.morts[1] + w.civils) as i64)) }).collect());
         let mut v: Vec<Eid> = t.evts.iter().enumerate().filter(|(_, e)| e.trones.contains(&(k as u16)) && e.poids >= 26 && !matches!(e.genre, Genre::Guerre | Genre::Famine)).map(|(e, _)| e as Eid).collect();
         v.sort_by_key(|&e| (std::cmp::Reverse(t.evts[e as usize].poids), e));
         v.truncate(30);

@@ -20,6 +20,8 @@ pub struct Loupe {
     par_qui: Vec<(Aid, Eid)>,
     par_lieu: Vec<Vec<Eid>>,
     releve: OnceLock<Releve>,
+    /// Les accès de rancune entre deux pays (`couve.rs`).
+    pub(super) couve: OnceLock<Vec<super::couve::Rancune>>,
 }
 
 /// Quelqu'un dont deux personnes descendent.
@@ -41,7 +43,7 @@ impl Loupe {
         }
         par_qui.sort_unstable();
         par_qui.dedup();
-        Loupe { t, vivants, par_qui, par_lieu, releve: OnceLock::new() }
+        Loupe { t, vivants, par_qui, par_lieu, releve: OnceLock::new(), couve: OnceLock::new() }
     }
     /// Le relevé du registre entier : fait la première fois qu'on le demande.
     pub fn releve(&self) -> &Releve { self.releve.get_or_init(|| Releve::faire(self)) }

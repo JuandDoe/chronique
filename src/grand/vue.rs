@@ -174,6 +174,23 @@ impl Terre {
         p.courts("q_a", a.poudre.iter().map(|v| v.1).collect());
         p.courts("q_b", a.poudre.iter().map(|v| v.2).collect());
         p.courts("q_charge", a.poudre.iter().map(|v| v.3 as u16).collect());
+        // Les étincelles : un mort au bord d'un champ, puis des granges la nuit. Et qui se bat contre qui.
+        let o: Vec<(usize, &super::evts::Evt)> = self.evts.iter().enumerate().filter(|(_, x)| matches!(x.genre, Genre::Querelle | Genre::Represailles)).collect();
+        p.dire("affaires", liste(super::etincelles::AFFAIRES, |a| js(a)));
+        p.longs("o_evt", o.iter().map(|x| x.0 as u32).collect());
+        p.courts("o_date", o.iter().map(|x| x.1.date as u16).collect());
+        p.courts("o_lieu", o.iter().map(|x| x.1.lieu).collect());
+        p.courts("o_autre", o.iter().map(|x| x.1.autre).collect());
+        p.courts("o_a", o.iter().map(|x| x.1.trones[0]).collect());
+        p.courts("o_b", o.iter().map(|x| x.1.trones[1]).collect());
+        p.octets("o_quoi", o.iter().map(|x| if x.1.genre == Genre::Querelle { x.1.n[0] } else { x.1.n[1] } as u8).collect());
+        p.octets("o_morts", o.iter().map(|x| if x.1.genre == Genre::Querelle { 0 } else { x.1.n[0].min(255) as u8 }).collect());
+        let w = self.fronts();
+        p.courts("w_guerre", w.iter().map(|x| x.guerre).collect());
+        p.courts("w_a", w.iter().map(|x| x.qui.0).collect());
+        p.courts("w_b", w.iter().map(|x| x.qui.1).collect());
+        p.courts("w_debut", w.iter().map(|x| x.debut as u16).collect());
+        p.courts("w_fin", w.iter().map(|x| x.fin.min(u16::MAX as i32) as u16).collect());
         // Ce qui arrive : tout ce qui se verrait de loin.
         let gros: Vec<u32> = (0..self.evts.len() as u32).filter(|&e| { let x = &self.evts[e as usize]; x.poids >= 20 || self.morts_de(e) >= 40 || matches!(x.genre, Genre::Levee | Genre::Guerre) && x.n[0] >= 300 }).collect();
         let e = |f: &dyn Fn(&super::evts::Evt) -> u16| gros.iter().map(|&e| f(&self.evts[e as usize])).collect::<Vec<u16>>();

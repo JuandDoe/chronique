@@ -20,11 +20,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 const PAGE: &str = include_str!("web/page.html");
 const STYLE: &str = include_str!("web/style.css");
 /// Les morceaux de la page, dans l'ordre où ils se lisent.
-const SCRIPTS: [&str; 16] = [
+const SCRIPTS: [&str; 17] = [
     include_str!("web/monde.js"), include_str!("web/terre.js"), include_str!("web/rue.js"), include_str!("web/carte.js"),
     include_str!("web/frise.js"), include_str!("web/fiches.js"), include_str!("web/gens.js"), include_str!("web/hommes.js"),
     include_str!("web/armees.js"), include_str!("web/scene.js"), include_str!("web/bataille.js"), include_str!("web/nouvelle.js"),
-    include_str!("web/etsi.js"), include_str!("web/parchemin.js"), include_str!("web/croire.js"), include_str!("web/page.js"),
+    include_str!("web/etsi.js"), include_str!("web/parchemin.js"), include_str!("web/croire.js"), include_str!("web/couve.js"), include_str!("web/page.js"),
 ];
 
 pub struct Explorateur {
@@ -117,6 +117,7 @@ impl Explorateur {
             "nouvelle" => json(self.nouvelle(n(0)?)?),
             "journee" => donnees(&serrer(&self.w.journee(self.traces(), n(0)?)?)),
             "rangs" => fiche(self.w.rangs(n(0)?)),
+            "couve" => json(self.w.ce_qui_couve((n(0)? as Date).min(self.w.date - 1)).json()),
             "croire" => donnees(&serrer(&self.w.croyance_en_colonnes(&*self.croyance(n(0)? as usize)?))),
             "croit" => { let q = self.croyance(n(0)? as usize)?; json(self.w.ce_qu_on_croit(&q, (n(1)? as Date).min(self.w.date - 1)).json()) }
             "temoin" => json(js(&self.w.selon(n(0)?, n(1)?, n(2)? as Date)?)),

@@ -14,7 +14,7 @@ const Temps = {
 let loinDuSol = false, hiver = .2, sieges = new Set(), avantImage = 0, memoire = 0;
 
 /// L'adresse garde l'année, l'endroit et la page : on peut recharger, ou l'envoyer à soi-même.
-function retenir() { if (DOUBLE) return; clearTimeout(memoire); memoire = setTimeout(() => { const o = [`d=${an(Temps.date)}.${Math.floor(Temps.date % 12)}`, `x=${V.x.toFixed(1)}`, `y=${V.y.toFixed(1)}`, `e=${V.e.toPrecision(4)}`]; if (Scene?.adresse) o.push(Scene.adresse()); if (Pages.ici && /^(\*?[a-z]\d+|ecart)$/.test(Pages.ici.j)) o.push("j=" + Pages.ici.j); if (Croire.q) o.push(`c=${Croire.q.lieu}`, `r=${Croire.x.toFixed(2)}`); else if (Autre.cadre && Autre.x < .97) o.push("r=" + Autre.x.toFixed(2)); history.replaceState(null, "", "#" + o.join("&")); }, 250); }
+function retenir() { if (DOUBLE) return; clearTimeout(memoire); memoire = setTimeout(() => { const o = [`d=${an(Temps.date)}.${Math.floor(Temps.date % 12)}`, `x=${V.x.toFixed(1)}`, `y=${V.y.toFixed(1)}`, `e=${V.e.toPrecision(4)}`]; if (Scene?.adresse) o.push(Scene.adresse()); if (Pages.ici && /^(\*?[a-z]\d+|ecart)$/.test(Pages.ici.j)) o.push("j=" + Pages.ici.j); if (Calques.poudre) o.push("poudre=1"); if (Croire.q) o.push(`c=${Croire.q.lieu}`, `r=${Croire.x.toFixed(2)}`); else if (Autre.cadre && Autre.x < .97) o.push("r=" + Autre.x.toFixed(2)); history.replaceState(null, "", "#" + o.join("&")); }, 250); }
 
 function mettreAJour(net) {
   const d = Temps.date;
@@ -25,6 +25,7 @@ function mettreAJour(net) {
     $("#frise").setAttribute("aria-valuenow", an(d));
   }
   if (Scene) { eclats = []; return; }
+  Braises.relever(d); Braises.suivre();
   Croire.suivre(d); if (Croire.x > .001) noms.placer(net); releverLesEclats(d, Temps.joue ? duree : 12);
 }
 /// Sous l'année : combien vivent dans le monde, ou dans la ville au-dessus de laquelle on est.
@@ -42,7 +43,7 @@ function image(t) {
   requestAnimationFrame(image);
   const dt = Math.min((t - avantImage) / 1000, .1); avantImage = t;
   avancerLeVol(t);
-  if (Scene) Scene.avancer(dt); else if (Temps.joue) { Temps.date += dt * Temps.vitesse; if (Temps.date >= M.fin - .01) { Temps.date = M.fin - .01; Temps.arreter(); } sale = true; }
+  if (Scene) Scene.avancer(dt); else if (Temps.joue) { Temps.date += dt * Temps.vitesse; if (Temps.date >= M.fin - .01) { Temps.date = M.fin - .01; Temps.arreter(); } Braises.feu += dt * 2.2; sale = true; }
   // Quand les années filent, la neige ne clignote pas.
   const lent = Temps.joue ? borner(1.4 - Temps.vitesse / 14, 0, 1) : 1, but = entre(.22, .5 + .5 * Math.cos(2 * Math.PI * (Temps.date % 12 - .5) / 12), lent);
   if (Math.abs(but - hiver) > .004) { hiver += (but - hiver) * Math.min(1, dt * 5); sale = true; }
@@ -53,17 +54,20 @@ function image(t) {
 }
 function dessinerTout(net) {
   mettreAJour(net); Armees.relever(Temps.date); if (Scene || V.e > 380) direOu(Temps.date); else if (loinDuSol !== true) direOu(Temps.date); loinDuSol = V.e <= 380;
-  peintre.peindre(V, { date: Temps.date, hiver, pays: Calques.pays ? borner(1.15 - (V.e - 16) / 60, .0, 1) : 0, choisi, taches: taches(Temps.date), points: Scene ? 0 : borner(1 - (V.e - 34) / 30, 0, 1) });
+  peintre.peindre(V, { date: Temps.date, hiver, couve: Scene ? 0 : Calques.poudre ? 1 : .5, pays: Calques.pays ? borner(1.15 - (V.e - 16) / 60, .0, 1) : 0, choisi, taches: taches(Temps.date), points: Scene ? 0 : borner(1 - (V.e - 34) / 30, 0, 1) });
   dessiner(Temps.date, net);
   if (DOUBLE) return;
   Frise.dessiner(Temps.date); Autre.mener();
 }
 
+/// Un calque peut aussi venir de l'adresse ou d'une page : les boutons disent ce qui est.
+function direLesCalques() { for (const b of document.querySelectorAll("#calques button")) b.setAttribute("aria-pressed", !!Calques[b.dataset.k]); sale = true; }
 function preparerLesCommandes() {
   const basculer = () => { const h = horloge(); h.joue ? h.arreter() : h.jouer(); }, tout = () => Scene?.toutVoir ? Scene.toutVoir(900) : toutVoir();
   $("#jouer").addEventListener("click", basculer); $("#sortir").addEventListener("click", () => Scene?.sortir()); $("#ranger").addEventListener("click", () => Croire.fermer());
   $("#lent").addEventListener("click", () => horloge().regler(-1)); $("#vite").addEventListener("click", () => horloge().regler(1)); $("#tout").addEventListener("click", tout);
-  for (const [k, nom] of [["pays", "Pays"], ["noms", "Noms"], ["armees", "Armées"], ["poudre", "Poudrières"]]) { const b = fabriquer("button", "", nom); b.setAttribute("aria-pressed", Calques[k]); b.addEventListener("click", () => { Calques[k] = !Calques[k]; b.setAttribute("aria-pressed", Calques[k]); sale = true; }); $("#calques").append(b); }
+  for (const [k, nom] of [["pays", "Pays"], ["noms", "Noms"], ["armees", "Armées"], ["poudre", "Poudrières"]]) { const b = fabriquer("button", "", nom); b.dataset.k = k; b.addEventListener("click", () => { Calques[k] = !Calques[k]; direLesCalques(); if (k === "poudre") Braises.basculer(); }); $("#calques").append(b); }
+  direLesCalques();
   if (ICI) { const b = fabriquer("button", "", "Revenir au monde d'avant"); b.id = "remonter"; b.addEventListener("click", () => { Autre.haut = true; passer(); }); $("#calques").before(b); document.body.classList.add("refaite"); }
   addEventListener("keydown", e => {
     if (e.target.matches("input") || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -88,7 +92,7 @@ async function commencer() {
     if (o.d) { const [a, m] = o.d.split("."); Temps.aller(DEBUT + (+a - 1) * 12 + (+m || 0)); }
     if (o.x) voler(+o.x, +o.y, +o.e);
     if (o.v) { Temps.vitesse = VITESSES.reduce((a, b) => Math.abs(b - o.v) < Math.abs(a - o.v) ? b : a); Temps.dire(); }
-    if (o.poudre) Calques.poudre = true;
+    if (o.poudre) { Calques.poudre = true; direLesCalques(); }
     hiver = .5 + .5 * Math.cos(2 * Math.PI * (Temps.date % 12 - .5) / 12);
     if (o.b) { const j = await Gestes.bataille(+o.b, "", true); if (o.x) voler(+o.x, +o.y, +o.e); else j.toutVoir(0); j.aller(+(o.t || 0)); if (o.j) await lire(o.j); if (o.q) j.choisir(+o.q); }
     else if (o.n) { const n = await Gestes.nouvelle(+o.n, "", true); if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+(o.t || 0)); }

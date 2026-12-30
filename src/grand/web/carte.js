@@ -84,6 +84,8 @@ function survoler(px, py) {
   if (g) { const [t, u] = Gens.dire(g), a = document.createElement("strong"), c = document.createElement("span"); a.textContent = t; c.textContent = u; b.replaceChildren(a, c); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
   const u = Scene ? null : Armees.sous(px, py);
   if (u) { const [t, w] = Armees.dire(u), a = document.createElement("strong"), c = document.createElement("span"); a.textContent = t; c.textContent = w; b.replaceChildren(a, c); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
+  const f = Scene || !Calques.poudre ? null : Braises.etincelle(px, py), q = f === null || f >= 0 ? null : Braises.sous(px, py);
+  if (f >= 0 && f !== null || q) { const [t, ...u] = q ? Braises.dire(q) : [M.affaires[M.o_quoi[f]].replace(/^./, c => c.toUpperCase()), `${M.o_morts[f] ? M.o_morts[f] + " morts" : "Un mort"}, ${M.noms_lieux[M.o_lieu[f]]}, ${an(M.o_date[f])}`], a = document.createElement("strong"); a.textContent = t; b.replaceChildren(a, ...u.filter(Boolean).map(s => { const c = document.createElement("span"); c.textContent = s; return c; })); vise = null; carte.classList.add("vise"); poserLaBulle(px, py); return; }
   const s = sous(px, py);
   carte.classList.toggle("vise", !!s);
   if (!s || s.loin > 26) { b.hidden = true; return; }
@@ -108,6 +110,7 @@ function cliquer(px, py) {
   // Un éclat d'abord : c'est petit, et cela ne dure pas.
   for (const x of eclats) if (x.px && Math.hypot(x.px - px, x.py - py) < 13) { lire("e" + M.e_id[x.i]); return; }
   const u = Armees.sous(px, py); if (u) { lire("e" + u.evt); return; }
+  if (Calques.poudre && !Scene) { const i = Braises.etincelle(px, py), q = i < 0 ? Braises.sous(px, py) : null; if (i >= 0) { lire("e" + M.o_evt[i]); return; } if (q) { Braises.page(q); return; } }
   const s = sous(px, py);
   if (!s || s.loin > 26) { fermer(); return; }
   if (s.pres || s.pays === NUL) lire("l" + s.lieu); else lire("f" + s.pays);
@@ -228,7 +231,6 @@ function dessiner(d, net) {
   // Un parchemin posé dessus : ce qui est ne s'écrit qu'à gauche du rideau.
   const papier = Croire.vue; if (papier && Croire.x < .001) { const boites = [[V.l / 2, V.h - 50, V.l, 100], [215, 84, 430, 168]]; Croire.dessiner(boites, reserver(boites), net); return; }
   if (papier) { plume.save(); plume.beginPath(); plume.rect(0, 0, Croire.x * V.l, V.h); plume.clip(); }
-  if (Calques.poudre && !Scene) dessinerLaPoudre(d);
   // Rien ne s'écrit sur autre chose : on essaie des boîtes (milieu, largeur, hauteur), et on les prend toutes ou aucune.
   const boites = [], prendreLaPlace = reserver(boites), libre = (...b) => prendreLaPlace([b]);
   // Rien ne passe sous l'année ni sous les commandes. Une page posée sur l'autre leur laisse la même place.
@@ -236,7 +238,7 @@ function dessiner(d, net) {
   // Le sous-titre d'abord : aucun nom ne passe dessous.
   if (Scene && !$("#dit").hidden) { const r = $("#dit p").getBoundingClientRect(); boites.push([r.x + r.width / 2, r.y + r.height / 2, r.width + 24, r.height + 12]); }
   if (Scene?.boites) boites.push(...Scene.boites());
-  Armees.dessiner(libre);
+  Armees.dessiner(libre); Braises.dessiner(d, prendreLaPlace);
   if (Calques.noms) {
     // Les pays d'abord, du plus grand au plus petit ; de près, ils s'effacent devant les villages.
     const pres = borner(1 - (V.e - 9) / 14, 0, 1);
@@ -252,13 +254,4 @@ function dessiner(d, net) {
   // Ce qui vient d'arriver, dit en deux mots.
   for (const e of eclats) { e.px = versX(e.x); e.py = versY(e.y); if (e.poids >= 34 && e.age < .8 && M.e_morts[e.i] > 60) { const s = milliers(M.e_morts[e.i]) + " morts", y = e.py + 16 + e.poids * .1; if (libre(e.px, y, s.length * 7.5, 15)) ecrire(s, e.px, y, 12.5, { gras: 600, coul: "#ffb08c", voir: borner((1 - e.age) * 2.2, 0, 1) }); } }
   if (papier) { plume.restore(); boites.length = 1; boites.push([215, 84, 430, 168]); Croire.dessiner(boites, prendreLaPlace, net); }
-}
-/// Les poudrières : ce qui couve entre deux capitales.
-function dessinerLaPoudre(d) {
-  const bas = apres(M.q_date, d - 60), haut = apres(M.q_date, d);
-  for (let i = bas; i < haut; i++) {
-    const a = M.siege[M.q_a[i]], b = M.siege[M.q_b[i]], c = M.q_charge[i], age = (d - M.q_date[i]) / 60;
-    const x = versX(M.lx[a]), y = versY(M.ly[a]), u = versX(M.lx[b]), v = versY(M.ly[b]), k = borner((c - 80) / 140, .1, 1), mx = (x + u) / 2 - (v - y) * .14, my = (y + v) / 2 + (u - x) * .14;
-    plume.beginPath(); plume.moveTo(x, y); plume.quadraticCurveTo(mx, my, u, v); plume.setLineDash([7, 5]); plume.strokeStyle = `rgba(255,${Math.round(150 - 90 * k)},70,${(1 - age) * (.4 + .6 * k)})`; plume.lineWidth = 1.5 + 4 * k; plume.stroke(); plume.setLineDash([]);
-  }
 }
