@@ -138,8 +138,10 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     if let Some(f) = &o.instantane {
         eprintln!("Traduction de {}…", f.display());
         let maximum = o.maximum.unwrap_or(chronique::traduire::MAXIMUM_DEFAUT);
-        let mut t = chronique::traduire::lire_et_traduire(f, maximum)
-            .map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
+        let (mut t, pid) = match &o.qui {
+            Some(qui) => chronique::traduire::lire_et_traduire_pour_jouer(f, maximum, qui).map(|(t, pid)| (t, Some(pid))),
+            None => chronique::traduire::lire_et_traduire(f, maximum).map(|t| (t, None)),
+        }.map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
         eprintln!("{}", t.resume());
         if let Some(m) = o.mois {
             // Comme pour une photo ordinaire, --mois désigne le mois affiché (date + 1), pas le dernier mois simulé.
@@ -150,8 +152,22 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
         }
         let fautes = t.monde.lois(0);
         if !fautes.is_empty() { return Err(format!("Le monde traduit n'est pas valide : {}", fautes.join(" | "))); }
-        let mut b = Bulle::regarder(t.monde, t.lieu)
-            .ok_or_else(|| format!("« {} » n'a pas de mort sans maison pour servir de témoin.", f.display()))?;
+        if let Some(pid) = pid {
+            if !t.monde.vivant(pid) {
+                return Err(format!("La personne choisie dans {} est morte pendant le réglage du mois : choisis une autre personne ou un autre mois.", f.display()));
+            }
+            if !t.monde.vie_libre(pid) {
+                return Err(format!("La vie choisie dans {} n'est plus libre après le réglage du mois : choisis une autre personne ou un autre mois.", f.display()));
+            }
+        }
+        if let Some(pid) = pid && let Some(p) = t.personnes.iter().find(|p| p.pid == pid) {
+            eprintln!("Vie choisie : {} (#{}), {} ans, porte {}. Session sans sauvegarde.", p.nom, p.aid, t.monde.age(pid), p.porte);
+        }
+        let mut b = match pid {
+            Some(pid) => Bulle::dans_la_peau(t.monde, pid),
+            None => Bulle::regarder(t.monde, t.lieu)
+                .ok_or_else(|| format!("« {} » n'a pas de mort sans maison pour servir de témoin.", f.display()))?,
+        };
         patienter(&mut b);
         if let Some(m) = o.mois {
             let (voulu, obtenu) = ((m as i32 - 1).rem_euclid(12), (b.w.date + 1).rem_euclid(12));
@@ -395,6 +411,28 @@ mod tests {
         assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
         assert!(c.partie.is_none() && c.sauver(&b), "un instantane ne devient pas une partie");
         assert!(!parties.exists(), "ni la partie ni son dossier ne doivent etre crees");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn un_instantane_peut_etre_habite_sans_ecrire_une_partie() {
+        use chronique::grand::noms;
+        let d = std::env::temp_dir().join(format!("chronique-instantane-jouer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let f = instantane_de_essai(&d);
+        let parties = d.join("parties");
+        let o = Options { instantane: Some(f), maximum: Some(1), qui: Some("bertrand test".into()), parties: Some(parties.clone()), mois: Some(1), heure: Some(5), ..Default::default() };
+        let (b, mut c) = ouvrir(&o).unwrap();
+        let pid = b.moi;
+        assert!(!b.temoin && b.w.joue(pid) && b.w.vivant(pid) && b.w.adulte(pid));
+        let prenom = noms::prenom(noms::code(0, false, 1));
+        assert_eq!(b.w.personnes[pid].prenom, prenom, "c'est bien la personne du fichier qui est jouée");
+        assert!(b.corps.iter().any(|corps| corps.qui == pid));
+        assert_eq!((b.w.date + 1).rem_euclid(12), 0, "--mois fonctionne aussi dans une vie importée");
+        assert_eq!(b.heure().0, 5);
+        assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
+        assert!(c.partie.is_none() && c.sauver(&b), "jouer un instantané ne devient pas une partie");
+        assert!(!parties.exists(), "ni la partie ni son dossier ne doivent être créés");
         std::fs::remove_dir_all(&d).unwrap();
     }
 

@@ -55,9 +55,9 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --annees N   ce que le monde a vécu avant ton arrivée (défaut : 50)
   --lieu NOM   où tu arrives (défaut : le lieu le plus peuplé)
   --destin D   reprend une vie déjà commencée : forcat, ruine, veuf, mage, deserteur, orphelin, traque
-  --qui NOM    reprend la vie de cette personne-là
+  --qui NOM    reprend la vie de cette personne-là ; avec --instantane : nom entier ou #Aid
   --regarder   sans personnage : aller d'un village à l'autre, suivre qui l'on veut
-  --instantane F  ouvre un lieu exporté par `chronique descendre`, en spectateur et sans sauvegarde
+  --instantane F  ouvre un lieu exporté par `chronique descendre`, en spectateur ou avec --qui, sans sauvegarde
   --maximum N     avec --instantane : personnes au maximum (120 par défaut, 500 au maximum)
   --reprendre F  reprend cette partie-là
   --exporter F   copie la partie dans ce fichier, puis quitte
@@ -86,12 +86,13 @@ impl Options {
 
     /// Un instantané est une autre source de monde : les options qui choisissent une partie ne doivent pas être ignorées.
     fn verifier(&self) -> Result<(), String> {
+        if self.temoin && self.qui.is_some() { return Err("--regarder et --qui ne se combinent pas.".into()); }
         if self.instantane.is_none() {
             return if self.maximum.is_some() { Err("--maximum demande --instantane FICHIER.".into()) } else { Ok(()) };
         }
         let conflits = [
             (self.nouvelle, "--nouvelle"), (self.graine.is_some(), "--graine"), (self.annees.is_some(), "--annees"),
-            (self.destin.is_some(), "--destin"), (self.qui.is_some(), "--qui"), (self.lieu.is_some(), "--lieu"),
+            (self.destin.is_some(), "--destin"), (self.lieu.is_some(), "--lieu"),
             (self.reprendre.is_some(), "--reprendre"), (self.importer.is_some(), "--importer"), (self.exporter.is_some(), "--exporter"),
             (self.pose.salle.is_some(), "--page accueil, neuve ou reglages"), (self.pose.fond, "--fond"),
         ];
@@ -119,7 +120,7 @@ fn analyser(mut a: impl Iterator<Item = String>) -> Result<Options, String> {
             "--reprendre" => o.reprendre = Some(suite()?.into()),
             "--exporter" => o.exporter = Some(suite()?.into()),
             "--importer" => o.importer = Some(suite()?.into()),
-            "--instantane" => { o.instantane = Some(suite()?.into()); o.temoin = true; }
+            "--instantane" => o.instantane = Some(suite()?.into()),
             "--maximum" => o.maximum = Some(usize::try_from(nombre(suite()?)?).map_err(|_| "Le maximum est trop grand.".to_string())?),
             "--parties" => o.parties = Some(suite()?.into()),
             "--heure" => o.heure = Some(nombre(suite()?)? % 24),
@@ -148,6 +149,8 @@ fn analyser(mut a: impl Iterator<Item = String>) -> Result<Options, String> {
         }
     }
     o.verifier()?;
+    // Sans personne choisie, l'instantané s'ouvre en spectateur, quel que soit l'ordre des options.
+    if o.instantane.is_some() && o.qui.is_none() { o.temoin = true; }
     // Regarder ou reprendre un destin commence un monde neuf, sauf quand l'instantané est déjà cette source.
     if o.instantane.is_none() && (o.temoin || o.destin.is_some() || o.qui.is_some()) { o.nouvelle = true; }
     Ok(o)
@@ -627,16 +630,24 @@ mod tests_options {
     fn parse(mots: &[&str]) -> Result<Options, String> { analyser(mots.iter().map(|s| (*s).to_string())) }
 
     #[test]
-    fn un_instantane_impose_le_spectateur_et_evite_l_accueil() {
+    fn un_instantane_ouvre_en_spectateur_ou_dans_une_vie() {
         let o = parse(&["--instantane", "lieu.chr", "--rendu", "pixel"]).unwrap();
         assert_eq!(o.instantane.as_deref(), Some(std::path::Path::new("lieu.chr")));
         assert!(o.temoin && !o.nouvelle && !o.accueil() && o.pixel == Some(true));
         let o = parse(&["--regarder", "--instantane", "lieu.chr"]).unwrap();
         assert!(o.temoin && !o.nouvelle, "--regarder reste accepte sans changer la source");
+        for mots in [
+            vec!["--instantane", "lieu.chr", "--qui", "Bertrand Test"],
+            vec!["--qui", "Bertrand Test", "--instantane", "lieu.chr"],
+        ] {
+            let o = parse(&mots).unwrap();
+            assert!(o.qui.is_some() && !o.temoin && !o.nouvelle && !o.accueil(), "{mots:?}");
+        }
+        assert!(parse(&["--instantane", "lieu.chr", "--regarder", "--qui", "Bertrand Test"]).is_err());
         let o = parse(&["--instantane", "lieu.chr", "--maximum", "40"]).unwrap();
         assert_eq!(o.maximum, Some(40));
         assert!(parse(&["--maximum", "40"]).is_err(), "le maximum sans instantane ne doit pas etre ignore");
-        assert!(AIDE.contains("--instantane F") && AIDE.contains("--maximum N"));
+        assert!(AIDE.contains("--instantane F") && AIDE.contains("--maximum N") && AIDE.contains("#Aid"));
     }
 
     #[test]
@@ -645,7 +656,6 @@ mod tests_options {
             vec!["--instantane", "lieu.chr", "--nouvelle"],
             vec!["--instantane", "lieu.chr", "--graine", "4"],
             vec!["--instantane", "lieu.chr", "--reprendre", "vie.partie"],
-            vec!["--instantane", "lieu.chr", "--qui", "Bertrand"],
             vec!["--instantane", "lieu.chr", "--exporter", "copie.partie"],
             vec!["--instantane", "lieu.chr", "--page", "accueil"],
         ] {
@@ -660,5 +670,6 @@ mod tests_options {
             let o = parse(&mots).unwrap();
             assert!(o.nouvelle && !o.accueil(), "{mots:?}");
         }
+        assert!(parse(&["--regarder", "--qui", "Bertrand"]).is_err(), "le témoin ne doit pas ignorer silencieusement --qui");
     }
 }

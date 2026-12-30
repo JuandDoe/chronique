@@ -7,7 +7,8 @@
 //! petit moteur utilisable : ils ne sont pas une copie du continent, de son plan ou de sa population.
 //! Le plan de la bulle reste dérivé du petit `Monde` par `bulle::plan::Plan::new`.
 //!
-//! Repères : `traduire()` fait la sélection et l'injection ; `Traduction` garde la correspondance
+//! Repères : `traduire()` fait la sélection et l'injection ; `traduire_pour_jouer()` impose en plus
+//! le foyer d'une personne désignée par son nom ou son `Aid`. `Traduction` garde la correspondance
 //! `Aid -> Pid`, les noms titrés et ce qui n'a pas pu être traduit. Les dates sont décalées sur
 //! l'horloge d'accueil, sauf pour les vies marquées par le brouillard, dont l'âge vécu est préservé.
 //! Les liens vers des personnes hors sélection sont abandonnés, jamais remplacés par des inconnus.
@@ -111,6 +112,16 @@ pub fn lire_et_traduire(chemin: &Path, maximum: usize) -> Result<Traduction, Str
     traduire(&x, maximum)
 }
 
+/// Lit un instantané et traduit le foyer de la personne demandée, pour jouer sa vie.
+pub fn lire_et_traduire_pour_jouer(chemin: &Path, maximum: usize, qui: &str) -> Result<(Traduction, Pid), String> {
+    let x = Instantane::lire_fichier(chemin).ok_or_else(|| format!("« {} » n'est pas un instantané Chronique lisible.", chemin.display()))?;
+    traduire_pour_jouer(&x, maximum, qui)
+}
+
+fn verifier_maximum(maximum: usize) -> Result<(), String> {
+    if maximum == 0 || maximum > MAXIMUM_ABSOLU { Err(format!("Le maximum doit être entre 1 et {MAXIMUM_ABSOLU} personnes.")) } else { Ok(()) }
+}
+
 /// Traduit au plus `maximum` personnes, en ne coupant jamais un foyer.
 ///
 /// Les foyers sont pris dans l'ordre de leurs portes. Un foyer qui ne rentre pas dans le budget est
@@ -119,8 +130,24 @@ pub fn lire_et_traduire(chemin: &Path, maximum: usize) -> Result<Traduction, Str
 /// moteur (or, dettes, rumeurs, projets, maisons nobles) restent ceux du monde d'accueil : l'instantané
 /// ne les contient pas et il serait faux de les inventer.
 pub fn traduire(x: &Instantane, maximum: usize) -> Result<Traduction, String> {
-    if maximum == 0 || maximum > MAXIMUM_ABSOLU { return Err(format!("Le maximum doit être entre 1 et {MAXIMUM_ABSOLU} personnes.")); }
-    let (choisis, total) = choisir_foyers(x, maximum)?;
+    verifier_maximum(maximum)?;
+    traduire_selection(x, maximum, None)
+}
+
+/// Traduit une vie jouable désignée par son nom entier ou par `#Aid`, et rend son `Pid`.
+/// Son foyer est imposé dans la sélection, puis les autres foyers remplissent le budget comme d'habitude.
+pub fn traduire_pour_jouer(x: &Instantane, maximum: usize, qui: &str) -> Result<(Traduction, Pid), String> {
+    verifier_maximum(maximum)?;
+    let (foyer, aid) = choisir_personne(x, qui)?;
+    let a = traduire_selection(x, maximum, Some(foyer))?;
+    let pid = a.personnes.iter().find(|p| p.aid == aid).map(|p| p.pid)
+        .ok_or_else(|| format!("La personne #{} n'a pas été installée dans le monde traduit.", aid))?;
+    verifier_vie_jouable(&a, pid)?;
+    Ok((a, pid))
+}
+
+fn traduire_selection(x: &Instantane, maximum: usize, impose: Option<usize>) -> Result<Traduction, String> {
+    let (choisis, total) = choisir_foyers(x, maximum, impose)?;
     let mut a: Vec<ATraduitre> = vec![];
     for &i in &choisis {
         let f = &x.foyers[i];
@@ -263,7 +290,53 @@ pub fn traduire(x: &Instantane, maximum: usize) -> Result<Traduction, String> {
     })
 }
 
-fn choisir_foyers(x: &Instantane, maximum: usize) -> Result<(Vec<usize>, usize), String> {
+/// Retrouve une personne dans tous les foyers, vivants et morts compris, sans la limiter à la sélection traduite.
+fn choisir_personne(x: &Instantane, qui: &str) -> Result<(usize, Aid), String> {
+    let recherche = qui.trim();
+    if recherche.is_empty() { return Err("Le nom de la personne à jouer est vide. Donne son nom entier, ou #Aid.".into()); }
+    let id = match recherche.strip_prefix('#') {
+        Some(n) => Some(n.parse::<Aid>().map_err(|_| format!("« {recherche} » n'est pas un identifiant : écris # suivi d'un numéro, par exemple #12."))?),
+        None => None,
+    };
+    if id == Some(0) { return Err("L'identifiant #0 est réservé à « personne » : choisis un autre #Aid.".into()); }
+    let nom = id.is_none().then(|| recherche.to_lowercase());
+    let mut trouves = vec![];
+    for (i, f) in x.foyers.iter().enumerate() {
+        for (p, vivant) in f.gens.iter().map(|p| (p, true)).chain(f.croix.iter().map(|p| (p, false))) {
+            let correspond = id.map_or_else(|| nom.as_ref().is_some_and(|n| p.nom.to_lowercase() == *n), |aid| p.id == aid);
+            if correspond { trouves.push((i, p, vivant)); }
+        }
+    }
+    if trouves.len() > 1 {
+        let liste = trouves.iter().take(8).map(|(i, p, vivant)| {
+            format!("{} (#{}, porte {}, {})", p.nom, p.id, x.foyers[*i].porte, if *vivant { "vivant" } else { "mort" })
+        }).collect::<Vec<_>>().join(", ");
+        let suite = if trouves.len() > 8 { "…" } else { "" };
+        return Err(format!("« {recherche} » désigne {} personnes : {liste}{suite}. Utilise #Aid, par exemple #12, pour lever l'ambiguïté.", trouves.len()));
+    }
+    let Some(&(i, p, vivant)) = trouves.first() else {
+        return Err(if let Some(aid) = id {
+            format!("Aucune personne ne porte l'identifiant #{aid} dans cet instantané.")
+        } else {
+            format!("Aucune personne ne s'appelle « {recherche} » dans cet instantané. Donne le nom entier, ou #Aid, par exemple #12.")
+        });
+    };
+    if !vivant { return Err(format!("{} (#{}) est mort à la date de cet instantané : on ne peut pas jouer sa vie.", p.nom, p.id)); }
+    if (0..18).contains(&p.age) { return Err(format!("{} (#{}) n'a que {} ans : on ne peut jouer qu'une personne de 18 ans ou plus.", p.nom, p.id, p.age)); }
+    Ok((i, p.id))
+}
+
+fn verifier_vie_jouable(a: &Traduction, pid: Pid) -> Result<(), String> {
+    let p = a.personnes.iter().find(|p| p.pid == pid).ok_or_else(|| format!("La personne {pid} n'appartient pas à cette traduction."))?;
+    if !a.monde.vivant(pid) { return Err(format!("{} (#{}) est mort dans le monde traduit.", p.nom, p.aid)); }
+    if !a.monde.adulte(pid) { return Err(format!("{} (#{}) n'a pas 18 ans dans le monde traduit.", p.nom, p.aid)); }
+    if !a.monde.vie_libre(pid) {
+        return Err(format!("La vie de {} (#{}) n'est pas libre dans le petit monde : en route, malade, tenue par quelqu'un, ou retenue par une autre règle. Choisis une autre personne.", p.nom, p.aid));
+    }
+    Ok(())
+}
+
+fn choisir_foyers(x: &Instantane, maximum: usize, impose: Option<usize>) -> Result<(Vec<usize>, usize), String> {
     let mut ordre: Vec<usize> = (0..x.foyers.len()).collect();
     ordre.sort_by_key(|&i| {
         let f = &x.foyers[i];
@@ -271,7 +344,18 @@ fn choisir_foyers(x: &Instantane, maximum: usize) -> Result<(Vec<usize>, usize),
     });
     let mut choisis = vec![];
     let mut total = 0;
+    if let Some(i) = impose {
+        let f = &x.foyers[i];
+        let n = f.gens.len() + f.croix.len();
+        if n > maximum {
+            let conseil = if maximum < MAXIMUM_ABSOLU { format!("Augmente --maximum, sans dépasser {MAXIMUM_ABSOLU}") } else { format!("La limite absolue est {MAXIMUM_ABSOLU} : ce foyer ne peut pas être traduit entier") };
+            return Err(format!("Le foyer de la personne choisie compte {n} personnes, morts compris : il ne rentre pas dans le budget de {maximum}. {conseil}."));
+        }
+        choisis.push(i);
+        total = n;
+    }
     for i in ordre {
+        if impose == Some(i) { continue; }
         let f = &x.foyers[i];
         let n = f.gens.len() + f.croix.len();
         if n == 0 { continue; }
@@ -621,5 +705,73 @@ mod essais {
         date_forgee.date = i32::MAX;
         let erreur = traduire(&date_forgee, 1).err().unwrap();
         assert!(erreur.contains("Dates impossibles après translation"), "{erreur}");
+    }
+
+    #[test]
+    fn jouer_impose_le_foyer_de_la_personne_sans_changer_la_selection_par_defaut() {
+        let d = ames::DEBARQUEMENT;
+        let vivant = |id| personne(id, d - 30 * 12, 30, false);
+        let mort = personne_morte(5, d - 30 * 12, d - 1, 29);
+        let mut x = instantane_avec(vec![], vec![]);
+        x.foyers = vec![
+            FoyerVu { porte: 1, gens: vec![vivant(1), vivant(2)], croix: vec![] },
+            FoyerVu { porte: 2, gens: vec![vivant(3), vivant(4)], croix: vec![mort] },
+            FoyerVu { porte: 3, gens: vec![vivant(6)], croix: vec![] },
+        ];
+        let aids = |a: &Traduction| a.personnes.iter().map(|p| p.aid).collect::<Vec<_>>();
+        // Sans choix, les portes 1 et 3 remplissent le budget ; le foyer de trois de la porte 2 est sauté.
+        assert_eq!(aids(&traduire(&x, 3).unwrap()), vec![1, 2, 6]);
+
+        let (mut a, pid) = traduire_pour_jouer(&x, 3, "#4").unwrap();
+        assert_eq!(aids(&a), vec![3, 4, 5], "le foyer choisi est pris entier, morte comprise");
+        assert_eq!((a.foyers, a.foyers_ignores, a.personnes_ignorees, a.vivants(), a.morts()), (1, 2, 3, 2, 1));
+        assert_eq!(a.personnes.iter().find(|p| p.pid == pid).unwrap().aid, 4);
+        assert!(a.monde.vie_libre(pid));
+        assert!(a.fautes().is_empty(), "{}", a.fautes().join("\n"));
+        let (b, autre_pid) = traduire_pour_jouer(&x, 3, "#4").unwrap();
+        assert_eq!((pid, a.personnes.clone()), (autre_pid, b.personnes.clone()));
+        assert_eq!(empreinte(&a.monde), empreinte(&b.monde));
+
+        let erreur = traduire_pour_jouer(&x, 2, "#4").err().unwrap();
+        assert!(erreur.contains("foyer") && erreur.contains('3') && erreur.contains("--maximum"), "{erreur}");
+        a.monde.suite.push(pid);
+        let erreur = verifier_vie_jouable(&a, pid).err().unwrap();
+        assert!(erreur.contains("#4") && erreur.contains("pas libre"), "{erreur}");
+    }
+
+    #[test]
+    fn jouer_refuse_les_homonymes_les_morts_les_enfants_et_les_noms_absents() {
+        let x = scene_liens();
+        let mort = x.foyers[0].croix[0].nom.clone();
+        let erreur = traduire_pour_jouer(&x, 6, &mort).err().unwrap();
+        assert!(erreur.contains("mort") && erreur.contains("#6"), "{erreur}");
+        let enfant = x.foyers[0].gens[2].nom.clone();
+        let erreur = traduire_pour_jouer(&x, 6, &enfant).err().unwrap();
+        assert!(erreur.contains("18 ans") && erreur.contains("#3"), "{erreur}");
+        let erreur = traduire_pour_jouer(&x, 6, "Personne Absente").err().unwrap();
+        assert!(erreur.contains("nom entier") && erreur.contains("#Aid"), "{erreur}");
+        assert!(traduire_pour_jouer(&x, 6, "#invalide").err().unwrap().contains("#"));
+
+        let d = ames::DEBARQUEMENT;
+        let (mut premier, mut second) = (personne(10, d - 30 * 12, 30, false), personne(11, d - 30 * 12, 30, true));
+        premier.nom = "Jean Homonyme".into();
+        second.nom = "jean homonyme".into();
+        let mut x = instantane_avec(vec![premier], vec![]);
+        x.foyers.push(FoyerVu { porte: 8, gens: vec![second], croix: vec![] });
+        let erreur = traduire_pour_jouer(&x, 2, "JEAN HOMONYME").err().unwrap();
+        assert!(erreur.contains("#10") && erreur.contains("#11") && erreur.contains("#Aid"), "{erreur}");
+    }
+
+    #[test]
+    fn une_personne_traduite_peut_vivre_dans_la_bulle() {
+        let x = scene_liens();
+        let nom = x.foyers[0].gens[3].nom.clone();
+        let (a, pid) = traduire_pour_jouer(&x, 6, &nom.to_uppercase()).unwrap();
+        assert_eq!(a.personnes.iter().find(|p| p.pid == pid).unwrap().aid, 4);
+        let mut b = Bulle::dans_la_peau(a.monde, pid);
+        assert!(!b.temoin && b.moi == pid && b.w.joue(pid));
+        assert!(b.corps.iter().any(|c| c.qui == pid), "le joueur importé doit avoir un corps");
+        for _ in 0..crate::bulle::JOUR { b.tic(); }
+        assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
     }
 }

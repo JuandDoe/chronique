@@ -98,10 +98,22 @@ cd jeu
 cargo run --release -- --instantane /tmp/montfaucon.chr --rendu pixel
 ```
 
-`--instantane` implique le mode spectateur ; `--regarder` peut aussi être écrit explicitement. Le fichier est relu et traduit à chaque ouverture, avec une limite de 120 personnes par défaut (`--maximum N`, jusqu'à 500), et aucun fichier `.partie` n'est créé.
-`--rendu simple` montre le même monde à plat ; `--photo`, `--heure` et `--mois` permettent d'en prendre une image.
+Sans `--qui`, `--instantane` implique le mode spectateur ; `--regarder` peut aussi être écrit explicitement. Pour jouer une personne du fichier :
+
+```sh
+cd jeu
+cargo run --release -- --instantane /tmp/montfaucon.chr --qui "Nom Entier" --rendu pixel
+cargo run --release -- --instantane /tmp/montfaucon.chr --qui '#14884' --rendu pixel
+```
+
+Le nom entier ne dépend pas de la casse. `#Aid` désigne l'identifiant du registre du grand monde et lève les homonymes ; des guillemets protègent le `#` dans le shell.
+La recherche parcourt tous les foyers, pas seulement ceux qui rentrent dans la traduction par défaut.
+Le foyer entier de la personne, morts comprises, est imposé, puis les autres foyers complètent `--maximum N` (120 par défaut, 500 au maximum).
+Une homonymie, une personne morte, un enfant ou une vie non libre sont refusés avec un message explicite.
+Le fichier est relu et traduit à chaque ouverture. `--rendu simple` montre le même monde à plat ; `--photo`, `--heure` et `--mois` permettent d'en prendre une image. Après le réglage du mois, `vie_libre` est revérifié avant `Bulle::dans_la_peau`.
 Le monde d'accueil est technique et borné : le plan affiché est dérivé du petit `Monde`, pas copié depuis la rue du grand monde. Le plan physique, l'or et les maisons nobles du grand monde ne sont pas traduits.
-Comme pour tout témoin, `R` peut entrer dans une vie, mais cette session reste sans sauvegarde. Choisir parmi tout le lieu et en faire une partie durable est le jalon « jouer ».
+Aucun fichier `.partie` n'est créé, en spectateur comme dans une vie choisie. `R` peut aussi entrer dans une vie depuis le mode spectateur, sans sauvegarde.
+Le format de partie actuel ne contient pas la traduction : fermer cette session importée la perd, et la rouvrir durablement reste un travail à part.
 
 ## Survivre
 

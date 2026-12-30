@@ -41,8 +41,8 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
 - [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer. Jalons, dans l'ordre :
   - [x] **lire** : `chronique descendre DOSSIER LIEU [--an N] [--sortie F]` exporte un vrai lieu — son plan (`rue.rs`), ses foyers et leurs vies (`foyers.rs`, retrouvées dans le registre) — dans un fichier versionné (`descendre.rs`, mécanique `Garde` de `garder.rs`). Rien n'est inventé : l'essai vérifie que chaque vie est celle que la loupe sait, et que le fichier se relit octet par octet.
   - [x] **traduire** : construire un `Monde` du petit moteur valide depuis un instantané, dans un monde d'accueil technique borné (personnes, familles, liens, index) — les invariants de `src/modele.rs` et `src/sim/` sont vérifiés par `lois(0)` et par l'ouverture en spectateur.
-  - [x] **regarder** : `cd jeu && cargo run --release -- --instantane FICHIER --rendu pixel` ouvre le fichier en spectateur, sans écrire de `.partie` ; `--maximum N` borne la traduction (120 par défaut, 500 max).
-  - [ ] **jouer** (idée D) : choisir une personne parmi des millions et jouer sa vie dans le petit monde.
+  - [x] **regarder** : `cd jeu && cargo run --release -- --instantane FICHIER --rendu pixel` ouvre le fichier en spectateur sans `--qui`, sans écrire de `.partie` ; `--maximum N` borne la traduction (120 par défaut, 500 max).
+  - [x] **jouer** (idée D, à l'échelle d'un instantané) : `--instantane FICHIER --qui NOM` ou `--qui '#Aid'` choisit une personne dans tout le fichier, impose son foyer entier et joue sa vie dans le petit monde, sans `.partie`.
   - [ ] idées 90-93 : un homme dans la ligne, marcher avec l'armée, chercher les siens, vivre la catastrophe.
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
@@ -85,7 +85,11 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
-**Venues en route** : [x] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué · [x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur · [x] C les noms de lieux disent vrai : Champ-Rouge est là où l'on s'est battu, Montdor là où l'on a creusé · [ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde · [x] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
+**Venues en route** : [x] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué ·
+[x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur ·
+[x] C les noms de lieux disent vrai : Champ-Rouge est là où l'on s'est battu, Montdor là où l'on a creusé ·
+[ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde (le choix dans tout un instantané est fait ; l'échelle de millions reste à faire) ·
+[x] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
 
 ## L'année, dans l'ordre
 
@@ -331,12 +335,12 @@ Aucun fichier écrit. Pour le regarder : `cd jeu && cargo run --release -- --ins
 
 ## Regarder (jalon « regarder » de la section 10)
 
-Dans `jeu/`, `cargo run --release -- --instantane FICHIER --rendu pixel` relit le `.chr`, le traduit puis appelle `Bulle::regarder`.
-`--instantane` implique le spectateur ; `--regarder` peut être ajouté explicitement. Les options qui désignent une autre source de partie sont refusées au lieu d'être ignorées.
+Sans `--qui`, `cargo run --release -- --instantane FICHIER --rendu pixel` relit le `.chr`, le traduit puis appelle `Bulle::regarder` dans `jeu/`.
+`--instantane` implique alors le spectateur ; `--regarder` peut être ajouté explicitement. Les options qui désignent une autre source de partie sont refusées au lieu d'être ignorées.
 La limite est de 120 personnes par défaut ; `--maximum N` la règle entre 1 et 500. Le coffre reste sans partie : aucune sauvegarde `.partie` n'est créée et `REGLES = 46` ne change pas.
 Le village affiché est le monde d'accueil technique dont le plan est dérivé du petit `Monde`, pas le `grand::rue::Plan` exporté. Seules les personnes, leurs foyers et les liens traduits viennent du fichier.
 `--rendu simple` montre le même monde. `--heure` et `--mois` règlent l'ouverture ou la photo ; les mois franchis en attendant une heure matinale sont compensés, et `lois(0)` est revérifié après l'attente.
-Comme pour tout témoin, `R` peut entrer dans une vie, mais cette session reste sans sauvegarde. Choisir parmi tout le lieu et en faire une partie durable reste le jalon « jouer ».
+Comme pour tout témoin, `R` peut entrer dans une vie, mais cette session reste sans sauvegarde. Le choix direct d'une personne est documenté au jalon « jouer » ci-dessous.
 
 Depuis la racine du dépôt, preuves exécutées avec le binaire release sur le Montfaucon du jalon précédent :
 ```sh
@@ -351,6 +355,35 @@ $J --instantane /tmp/chronique-traduire-final2.chr --regarder --rendu simple \
 Les trois commandes sortent avec zéro. La première traduit 120 personnes (118 vivantes, 2 mortes) dans 23 foyers, la deuxième 40 personnes dans 9 foyers ; les lois ne signalent aucune faute.
 Les images ont été regardées : place et habitants en juillet à 15 h dans les deux rendus, neige, brouillard et lampes lisibles en janvier à 5 h. Les deux photos pixel disent `Charte : palette tenue, grille de 2 tenue`.
 Aucun `.partie` n'apparaît dans les trois dossiers isolés. Les essais du jeu donnent 32 réussites et 2 planches manuelles ignorées ; les cinq cibles du moteur donnent 243 réussites. Clippy `--all-targets -- -D warnings` passe dans les deux workspaces.
+
+## Jouer (jalon « jouer » de la section 10)
+
+Dans `jeu/`, la vie se choisit par son nom entier ou par son identifiant du grand monde :
+```sh
+cargo run --release -- --instantane FICHIER --qui "Nom Entier" --rendu pixel
+cargo run --release -- --instantane FICHIER --qui '#14884' --rendu pixel
+```
+`traduire_pour_jouer()` dans `src/traduire.rs` recherche dans tous les foyers, pas seulement dans les 120 personnes traduites par défaut.
+Le nom ignore la casse ; `#Aid` lève une homonymie, qui sinon est refusée avec les identifiants et les portes.
+Les morts, les moins de 18 ans et les vies non libres sont refusés explicitement.
+Le foyer entier de la personne, morts comprises, est imposé dans le budget, puis les autres foyers le complètent dans le même ordre déterministe.
+Sans personne imposée, `traduire()` garde sa sélection d'avant.
+`vie_libre` est vérifié avant `Bulle::dans_la_peau`, puis une seconde fois après le réglage de `--mois`.
+Limite assumée : la session importée n'est pas durable. `Depart` ne contient que graine, années, lieu, personne et témoin, et régénère un monde ordinaire ; il ne sait pas rouvrir une traduction. Le format `.partie` et `REGLES = 46` n'ont pas changé.
+
+Depuis la racine du dépôt, preuves exécutées avec le binaire release sur le Montfaucon du jalon précédent.
+La personne choisie est Josselin Maureron (`#14884`), absente des 120 personnes de la sélection par défaut :
+```sh
+J=jeu/target/release/jeu
+$J --instantane /tmp/chronique-traduire-final2.chr --qui '#14884' --rendu pixel \
+  --parties /tmp/chronique-jouer-parties-pixel --photo /tmp/chronique-jouer-pixel.png --heure 15 --mois 7 --apres 2
+$J --instantane /tmp/chronique-traduire-final2.chr --qui '#14884' --rendu simple \
+  --parties /tmp/chronique-jouer-parties-simple --photo /tmp/chronique-jouer-simple.png --heure 15 --mois 7 --apres 2
+```
+Les deux commandes sortent avec zéro. Elles traduisent 120 personnes (117 vivantes, 3 mortes) dans 24 foyers, contre 23 sans choix, et le journal dit `Vie choisie : Josselin Maureron (#14884), 47 ans, porte 330. Session sans sauvegarde.` Les lois ne signalent aucune faute.
+Les images ont été regardées : dans les deux rendus, Josselin est nommé dans la même maison ouverte et au même endroit du village, avec son journal « Tu es Josselin Maureron » et sa fiche d'artisan.
+La photo pixel dit `Charte : palette tenue, grille de 2 tenue`. Aucun `.partie` n'apparaît dans les dossiers isolés.
+Les cinq cibles du moteur donnent 246 réussites ; le jeu donne 33 réussites et 2 planches manuelles ignorées. Clippy `--all-targets -- -D warnings` passe dans les deux workspaces.
 
 ## Pièges rencontrés
 
