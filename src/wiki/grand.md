@@ -71,6 +71,56 @@ On y trouve le titre et les comptes du monde, la carte de la fin avec les noms d
 la courbe des habitants, quelques épisodes du feuilleton, et ceux qui vivent encore.
 Le bouton « Ouvrir l'affiche à imprimer » de l'accueil la sert pareil dans le navigateur, et le coffre Obsidian l'emporte avec lui (`Affiche.svg`).
 
+# Incarner : jouer dans le grand monde
+
+Depuis la version 0.45, on peut posséder une âme du grand monde et y agir directement — sans export, sans traduction, sans monde d'accueil appauvri.
+
+```sh
+cargo run --release -- incarner --graine 1 --taille royaume --annees 50
+```
+
+Le terminal vous demande qui vous êtes. Vous possédez une âme adulte du monde, avec son nom, son métier, sa famille, ses liens. Chaque ordre que vous donnez modifie le `Terre` réel et s'inscrit dans son registre comme un événement, avec ses causes.
+
+## Les commandes
+
+| Commande | Effet | Événement inscrit |
+|---|---|---|
+| `regarder` | Voir qui partage le lieu | — |
+| `parler #Aid` | Parler à quelqu'un | `Querelle` |
+| `aller N` | Prendre le N-ième chemin voisin | `Fondation` |
+| `attendre` | Laisser passer un an | — (le monde avance) |
+| `travailler` | Exercer son métier | `Chantier` |
+| `manger` | Prendre sa ration au grenier | — |
+| `epouser #Aid` | Prendre pour conjoint | `Noces` |
+| `fonder` | Quitter avec des siens et bâtir un hameau | `Fondation` |
+| `combattre #Aid` | En venir aux mains | `Querelle` |
+| `sauvegarde F` | Garder la session dans le fichier F | — |
+| `aide` | Rappeler les commandes | — |
+| `quitter` | Sortir (le monde continue sans vous) | — |
+
+## Sauvegarder et reprendre
+
+```sh
+# En cours de partie :
+> sauvegarde ma-partie.sav
+
+# Plus tard, pour reprendre :
+cargo run --release -- incarner --reprendre ma-partie.sav
+```
+
+La session garde la graine du monde, l'âme possédée, les ordres donnés et la date. À la reprise, le monde est reconstruit à l'identique depuis la graine, avancé jusqu'à la date sauvegardée, et les ordres sont rejoués.
+
+## Ce qui reste à faire
+
+Le prototype est textuel et tour par tour. Les chantiers ouverts :
+
+- **Rendu graphique** : brancher `jeu/` sur `Incarnation` au lieu de `Bulle`. Le rendu existant attend un `Monde` à grille 120×120 ; le grand monde a une géométrie continue.
+- **Naissances** : l'action `Enfanter` n'est pas encore là. La logique de `Lieu::passer_l_an()` (fertilité, risque de couches) doit être répliquée pour une action individuelle.
+- **Direction** : devenir chef de lieu demande de brancher le système de `Fief`, `Titre` et successions.
+- **Temps réel** : le grand monde avance par années ; le jeu temps-réel attend des tics à 20/s. Un mécanisme de sous-pas est à concevoir.
+
+Le code est dans [`src/incarnation.rs`](crate::incarnation). Les fondations du pont bidirectionnel sont dans [`src/correspondance.rs`](crate::correspondance) (table `Aid ↔ Pid` persistante) et [`src/retour.rs`](crate::retour) (événements du petit monde vers le grand registre).
+
 # Ce qui n'est pas là
 
-On ne joue pas dans un grand monde : pour cela, il y a [le jeu](crate::wiki::jouer). Et la page ne vit que tant que le programme tourne : rien ne quitte ta machine.
+Le rendu graphique dans le grand monde n'existe pas encore : pour jouer avec une image, il y a [le jeu](crate::wiki::jouer) dans le petit monde. Et la page web ne vit que tant que le programme tourne : rien ne quitte ta machine.
