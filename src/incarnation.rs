@@ -13,12 +13,15 @@
 //!
 //! Ce prototype est textuel. Le rendu graphique (réutiliser `jeu/`) est le chantier
 //! suivant. Les actions sont volontairement simples : regarder, parler, aller, attendre,
-//! travailler. Chacune est un premier pas ; la liste s'allongera.
+//! travailler, manger, épouser, fonder, combattre, enfanter. Chacune est un premier pas ;
+//! la liste s'allongera.
 
-use crate::grand::ames::{Ame, Aid, Date};
+use crate::grand::ames::{durete, glisser, risque, ventre, Ame, Aid, Date, FEMME, VEUF};
 use crate::grand::evts::{Evt, Genre};
 use crate::grand::garder::Garde;
+use crate::grand::lieux::naitre;
 use crate::grand::noms;
+use crate::grand::registre::Fin;
 use crate::grand::{Ou, Taille, Terre};
 use std::path::Path;
 
@@ -43,6 +46,8 @@ pub enum OrdreGrand {
     Fonder,
     /// Combattre quelqu'un dans le même lieu.
     Combattre(Aid),
+    /// Mettre au monde un enfant avec son conjoint, selon la règle du monde.
+    Enfanter,
 }
 
 // L'ordre se written et se relit pour la sauvegarde de session.
@@ -58,6 +63,7 @@ impl Garde for OrdreGrand {
             OrdreGrand::Epouser(a) => { o.push(6); a.ecrire(o); }
             OrdreGrand::Fonder => o.push(7),
             OrdreGrand::Combattre(a) => { o.push(8); a.ecrire(o); }
+            OrdreGrand::Enfanter => o.push(9),
         }
     }
     fn lire(r: &mut &[u8]) -> Option<Self> {
@@ -71,6 +77,7 @@ impl Garde for OrdreGrand {
             6 => Some(OrdreGrand::Epouser(Aid::lire(r)?)),
             7 => Some(OrdreGrand::Fonder),
             8 => Some(OrdreGrand::Combattre(Aid::lire(r)?)),
+            9 => Some(OrdreGrand::Enfanter),
             _ => None,
         }
     }
@@ -169,10 +176,15 @@ impl Incarnation {
         self.moi
     }
 
-    /// Le nom de l'âme possédée.
+    /// Le nom de l'âme possédée, vivante ou morte : le registre garde le sien.
     pub fn nom(&self) -> String {
-        let (_, ame) = self.terre.trouver(self.moi).expect("l'âme possédée existe toujours");
-        nom_complet(&ame)
+        if let Some((_, ame)) = self.terre.trouver(self.moi) {
+            return nom_complet(&ame);
+        }
+        self.terre.registre.vie(self.moi).map_or_else(
+            || format!("#{}", self.moi),
+            |v| format!("{} {}", noms::prenom(v.prenom), noms::famille(v.famille, v.etat & FEMME != 0)),
+        )
     }
 
     /// Donne un ordre à son âme et raconte ce qui s'est passé.
@@ -190,6 +202,7 @@ impl Incarnation {
             OrdreGrand::Epouser(autre) => self.epouser(*autre),
             OrdreGrand::Fonder => self.fonder(),
             OrdreGrand::Combattre(autre) => self.combattre(*autre),
+            OrdreGrand::Enfanter => self.enfanter(),
         }?;
         self.ordres.push(ordre);
         Ok(resultat)
@@ -277,8 +290,8 @@ impl Incarnation {
                 .ok_or_else(|| "L'âme n'est plus dans ce lieu.".to_string())?;
             lieu.ames.remove(index)
         };
-        // On l'ajoute au lieu d'arrivée.
-        self.terre.lieux[destination].ames.push(ame);
+        // On l'ajoute au lieu d'arrivée, qui garde sa liste en ordre.
+        self.terre.lieux[destination].accueillir(ame);
         self.ou = Ou::Lieu(destination);
 
         // Le voyage s'inscrit dans le registre.
@@ -552,6 +565,114 @@ impl Incarnation {
         }
     }
 
+    /// Met au monde un enfant avec son conjoint.
+    ///
+    /// Réplique pour une action individuelle la règle de `Lieu::passer_l_an()` :
+    /// le ventre selon l'âge, multiplié par ce que l'assiette permet, le risque
+    /// du berceau, les couches. Les dés sont ceux du monde, à la date courante,
+    /// sur l'étoile de la mère : à date égale le même tirage, une année de plus
+    /// un autre. La mère est l'âme possédée si c'est une femme, sinon sa conjointe,
+    /// et le conjoint doit être là. Comme dans le grand monde, la naissance ne
+    /// fait pas d'événement : elle inscrit une vie au registre.
+    fn enfanter(&mut self) -> Result<String, String> {
+        let Ou::Lieu(l) = self.ou else {
+            return Err("On n'enfante que dans un lieu.".into());
+        };
+        let d = self.terre.date;
+        // Les deux conjoints, et qui est la mère.
+        let (moi, conjoint) = {
+            let lieu = &self.terre.lieux[l];
+            let m = lieu
+                .ames
+                .iter()
+                .find(|a| a.id == self.moi)
+                .ok_or_else(|| "Vous n'êtes plus dans ce lieu.".to_string())?;
+            (*m, m.conjoint)
+        };
+        if conjoint == 0 {
+            return Err("On n'enfante que marié : prenez d'abord un conjoint (epouser #Aid).".into());
+        }
+        let autre = {
+            let lieu = &self.terre.lieux[l];
+            match lieu.ames.iter().find(|a| a.id == conjoint) {
+                Some(a) => *a,
+                None => {
+                    let nom = self.terre.trouver(conjoint).map(|(_, a)| nom_complet(&a)).unwrap_or_else(|| format!("#{}", conjoint));
+                    return Err(format!("{} n'est pas ici : on n'enfante que lorsque les deux sont ensemble.", nom));
+                }
+            }
+        };
+        let (mere, pere) = if moi.femme() { (moi, autre) } else { (autre, moi) };
+        if !mere.femme() {
+            return Err("Ce couple ne peut pas avoir d'enfant.".into());
+        }
+        let age = mere.age(d);
+        if !(18..47).contains(&age) {
+            return Err(format!("{} a {} ans : on ne met au monde qu'entre 18 et 46 ans.", nom_complet(&mere), age));
+        }
+        // Ce que le lieu et le peuple donnent à la règle.
+        let (assiette, n, style, modes, freres) = {
+            let lieu = &self.terre.lieux[l];
+            let peuple = &self.terre.peuples[lieu.peuple as usize];
+            let modes: Vec<(u16, u16)> = peuple.modes.iter().filter(|m| m.2 > d).map(|m| (m.0, m.1)).collect();
+            let mut freres: Vec<(Aid, u16)> = lieu.ames.iter().filter(|a| a.mere != 0 && a.age(d) < 29).map(|a| (a.mere, a.prenom)).collect();
+            freres.sort_unstable();
+            (lieu.assiette, lieu.ames.len(), peuple.style, modes, freres)
+        };
+        // Le ventre, comme dans le monde.
+        let feconde = glisser(&[(50, 60), (60, 160), (70, 320), (80, 540), (90, 760), (100, 920), (112, 1000)], assiette);
+        let mut des = self.terre.cle("vivre").pour(mere.etoile);
+        if des.n(1_000_000) >= ventre(age) * feconde {
+            return Ok(format!("Rien cette fois pour {} et {}.", nom_complet(&mere), nom_complet(&pere)));
+        }
+        let mut sien = self.terre.cle("berceau").pour(mere.etoile);
+        let mut petit = naitre(&mere, &pere, d, style, &modes, &mut sien);
+        // On reprend le prénom d'un enfant mort, jamais celui d'un vivant.
+        for _ in 0..4 {
+            if freres.binary_search(&(mere.id, petit.prenom)).is_err() {
+                break;
+            }
+            petit.prenom = noms::donner(style, petit.femme(), &mut sien);
+        }
+        let dur = durete(assiette) + if n > 3000 { (n as u32 / 60).min(700) } else { 0 };
+        let vecu = des.n(100_000) >= risque(0, dur);
+        // Les parents comptent l'enfant, puis la vie s'inscrit au registre.
+        {
+            let lieu = &mut self.terre.lieux[l];
+            for a in lieu.ames.iter_mut() {
+                if a.id == mere.id || a.id == pere.id {
+                    a.enfants = a.enfants.saturating_add(1);
+                }
+            }
+        }
+        let nom_lieu = self.terre.lieux[l].nom.clone();
+        self.terre.registre.naitre(&mut petit, l);
+        let nom_petit = nom_complet(&petit);
+        let sexe = if petit.femme() { "Une fille" } else { "Un fils" };
+        let mut dite = if vecu {
+            self.terre.lieux[l].accueillir(petit);
+            format!("{} naît à {} : {}, de {} et {}.", sexe, nom_lieu, nom_petit, nom_complet(&mere), nom_complet(&pere))
+        } else {
+            self.terre.registre.mourir(&petit, d, l, Fin::Berceau, None);
+            format!("{} naît à {} : {}, qui n'a pas passé le berceau.", sexe, nom_lieu, nom_petit)
+        };
+        // Les couches, comme dans le monde : neuf fois sur mille.
+        if des.n(1000) < 9 {
+            let mere_a_jour = self.terre.lieux[l].ames.iter().find(|a| a.id == mere.id).copied();
+            if let Some(m) = mere_a_jour {
+                self.terre.lieux[l].ames.retain(|a| a.id != mere.id);
+                // Le conjoint redevient libre et veuf, si le lien était réciproque.
+                if let Some(j) = self.terre.lieux[l].ames.iter_mut().find(|a| a.id == m.conjoint && a.conjoint == m.id) {
+                    j.conjoint = 0;
+                    j.etat |= VEUF;
+                }
+                self.terre.mourir(&m, l, Fin::Couches, None);
+                dite.push_str(&format!("\n{} n'y survit pas : {}.", nom_complet(&m), Fin::Couches.dire(true)));
+            }
+        }
+        Ok(dite)
+    }
+
     /// Sauvegarde la session dans un fichier.
     ///
     /// Le fichier contient la graine, la taille du monde, l'âme possédée,
@@ -573,31 +694,41 @@ impl Incarnation {
 
     /// Reprend une session sauvegardée.
     ///
-    /// Reconstruit le monde depuis la graine, le fait avancer jusqu'à la date
-    /// sauvegardée, puis rejoue les ordres. Renvoie l'incarnation prête à continuer.
+    /// Reconstruit le monde depuis la graine, l'avance jusqu'à la date où l'âme a
+    /// été possédée, puis rejoue les ordres **dans l'ordre** : chaque « Attendre »
+    /// y fait passer un an, comme à l'original. Depuis la possession, le monde
+    /// n'a avancé que par ces « Attendre »-là : la date de possession est donc la
+    /// date sauvée moins ces années. La date d'arrivée doit être celle de la
+    /// sauvegarde ; sinon la session ne se rejeue pas, et on le dit au lieu de
+    /// rendre un monde faux.
     pub fn reprendre(chemin: &Path) -> Result<Self, String> {
         let octets = std::fs::read(chemin)
             .map_err(|e| format!("Impossible de lire {:?} : {}", chemin, e))?;
         let session = SessionIncarnation::lire(&mut octets.as_slice())
             .ok_or_else(|| format!("{:?} n'est pas une session d'incarnation valide.", chemin))?;
 
-        // Reconstruit le monde.
+        let ans = session.ordres.iter().filter(|o| matches!(o, OrdreGrand::Attendre)).count() as i32;
+        let debut = session.date - 12 * ans;
+
+        // Reconstruit le monde et l'avance jusqu'à la possession.
         let mut terre = Terre::creer(session.graine, session.taille, None)
             .map_err(|e| format!("Impossible de recréer le monde : {}", e))?;
-
-        // Fait avancer le monde jusqu'à la date sauvegardée.
-        while terre.date < session.date {
+        while terre.date < debut {
             terre.passer_un_an();
         }
 
-        // Possède l'âme (prend possession du Terre).
+        // Possède l'âme, puis rejoue les ordres dans l'ordre où ils ont été donnés.
         let mut inc = Incarnation::posseder(terre, session.moi)?;
-
-        // Rejoue les ordres.
         for ordre in &session.ordres {
-            let _ = inc.ordonner(ordre.clone());
+            inc.ordonner(ordre.clone())
+                .map_err(|e| format!("L'ordre {:?} ne se rejoue pas : {}", ordre, e))?;
         }
-
+        if inc.terre.date != session.date {
+            return Err(format!(
+                "Cette session ne se rejeue pas fidèlement : le monde arrive en {}, pas en {}.",
+                inc.terre.date, session.date
+            ));
+        }
         Ok(inc)
     }
 }
@@ -617,13 +748,12 @@ impl Incarnation {
 /// epouser #Aid        prendre pour conjoint
 /// fonder              quitter avec des siens et bâtir ailleurs
 /// combattre #Aid      en venir aux mains
+/// enfanter            mettre au monde un enfant (il faut être marié)
 /// sauvegarde F        garder la session dans F
 /// aide                rappeler les commandes
 /// quitter             s'arrêter (la session n'est pas sauvée automatiquement)
 /// ```
 pub fn jouer_cli(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, sauvegarde: Option<&Path>) -> Result<(), String> {
-    use std::io::BufRead;
-
     // Crée le monde et le fait vivre.
     let mut terre = Terre::creer(graine, taille, None)
         .map_err(|e| format!("Impossible de créer le monde : {}", e))?;
@@ -644,10 +774,21 @@ pub fn jouer_cli(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, sau
         }
     };
 
-    let mut inc = Incarnation::posseder(terre, aid)?;
+    boucle(Incarnation::posseder(terre, aid)?, sauvegarde)
+}
+
+/// Reprend une session sauvegardée et continue la partie dans le terminal.
+pub fn reprendre_cli(chemin: &Path, sauvegarde: Option<&Path>) -> Result<(), String> {
+    boucle(Incarnation::reprendre(chemin)?, sauvegarde)
+}
+
+/// La boucle interactive, commune à une partie nouvelle et à une reprise.
+fn boucle(mut inc: Incarnation, sauvegarde: Option<&Path>) -> Result<(), String> {
+    use std::io::BufRead;
+
     println!("Vous êtes {}, {} ans, dans un monde de taille {}.",
         inc.nom(),
-        inc.terre.trouver(aid).map(|(_, a)| a.age(inc.terre.date)).unwrap_or(0),
+        inc.terre.trouver(inc.moi()).map(|(_, a)| a.age(inc.terre.date)).unwrap_or(0),
         inc.terre.taille.nom(),
     );
     println!("Tapez « aide » pour les commandes, « quitter » pour sortir.");
@@ -706,6 +847,7 @@ pub fn jouer_cli(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, sau
                 }
             }
             "fonder" | "f" => inc.ordonner(OrdreGrand::Fonder),
+            "enfanter" | "n" => inc.ordonner(OrdreGrand::Enfanter),
             "combattre" | "c" => {
                 let Some(arg) = argument else {
                     println!("Usage : combattre #Aid");
@@ -737,6 +879,7 @@ pub fn jouer_cli(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, sau
                 println!("  manger              prendre sa ration");
                 println!("  epouser #Aid        prendre pour conjoint");
                 println!("  fonder              bâtir un hameau");
+                println!("  enfanter            mettre au monde un enfant (marié)");
                 println!("  combattre #Aid      en venir aux mains");
                 println!("  sauvegarde F        garder la session");
                 println!("  quitter             sortir");
@@ -1097,6 +1240,7 @@ mod essais {
                 OrdreGrand::Aller(3),
                 OrdreGrand::Epouser(89),
                 OrdreGrand::Combattre(100),
+                OrdreGrand::Enfanter,
             ],
             date: 1500,
         };
@@ -1104,5 +1248,220 @@ mod essais {
         session.ecrire(&mut octets);
         let relue = SessionIncarnation::lire(&mut octets.as_slice()).unwrap();
         assert_eq!(session, relue);
+    }
+
+    /// Un couple marié dont les deux sont dans le même lieu : (lieu, mère, père).
+    fn couple_mari(t: &Terre) -> Option<(usize, Aid, Aid)> {
+        for (l, lieu) in t.lieux.iter().enumerate() {
+            for a in &lieu.ames {
+                if !a.femme() || a.conjoint == 0 {
+                    continue;
+                }
+                if let Some(p) = lieu.ames.iter().find(|q| q.id == a.conjoint) {
+                    return Some((l, a.id, p.id));
+                }
+            }
+        }
+        None
+    }
+
+    /// Un couple marié dont le premier tirage de la règle dit oui (`veut`) ou non.
+    /// L'assiette doit avoir été posée à 120 avant l'appel : la scène est choisie
+    /// d'après les dés publics, pas attendue.
+    fn couple_selon_la_regle(t: &Terre, veut: bool) -> Option<(usize, Aid, Aid)> {
+        let feconde = glisser(&[(50, 60), (60, 160), (70, 320), (80, 540), (90, 760), (100, 920), (112, 1000)], 120);
+        for (l, lieu) in t.lieux.iter().enumerate() {
+            for a in &lieu.ames {
+                if !a.femme() || a.conjoint == 0 || !(18..47).contains(&a.age(t.date)) {
+                    continue;
+                }
+                let Some(p) = lieu.ames.iter().find(|q| q.id == a.conjoint) else { continue };
+                if p.age(t.date) < 18 {
+                    continue;
+                }
+                let mut des = t.cle("vivre").pour(a.etoile);
+                if (des.n(1_000_000) < ventre(a.age(t.date)) * feconde) == veut {
+                    return Some((l, a.id, p.id));
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn enfanter_sans_conjoint_echoue() {
+        let t = terre_avec_gens();
+        let seule = t.lieux.iter().flat_map(|l| l.ames.iter()).find(|a| a.age(t.date) >= 18 && a.conjoint == 0).map(|a| a.id);
+        let Some(aid) = seule else { return };
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        let e = inc.ordonner(OrdreGrand::Enfanter).unwrap_err();
+        assert!(e.contains("marié"), "{}", e);
+    }
+
+    #[test]
+    fn enfanter_hors_age_echoue() {
+        let mut t = terre_avec_gens();
+        let (l, mere, _) = couple_mari(&t).expect("un couple marié");
+        // La scène est posée : on vieillit la mère de force, on ne l'attend pas.
+        let ne = (t.date - 50 * 12) as u16;
+        t.lieux[l].ames.iter_mut().find(|a| a.id == mere).unwrap().ne = ne;
+        let mut inc = Incarnation::posseder(t, mere).unwrap();
+        let e = inc.ordonner(OrdreGrand::Enfanter).unwrap_err();
+        assert!(e.contains("ans"), "{}", e);
+    }
+
+    #[test]
+    fn enfanter_quand_la_regle_veut_une_vie_s_inscrit() {
+        let mut t = terre_avec_gens();
+        // L'assiette pleine : la scène est posée pour que la règle morde franchement.
+        for lieu in &mut t.lieux {
+            lieu.assiette = 120;
+        }
+        let (l, mere, pere) = couple_selon_la_regle(&t, true).expect("un couple que la règle veut, dans ce monde");
+        // Les tirages de la règle, dans l'ordre où enfanter les fait, pour savoir ce qui doit arriver.
+        let mere_ame = *t.lieux[l].ames.iter().find(|a| a.id == mere).unwrap();
+        let pere_ame = *t.lieux[l].ames.iter().find(|a| a.id == pere).unwrap();
+        let mut des = t.cle("vivre").pour(mere_ame.etoile);
+        let _ = des.n(1_000_000); // le ventre : déjà vu par le choix du couple
+        let berceau = des.n(100_000);
+        let couches = des.n(1000);
+        let n = t.lieux[l].ames.len();
+        let dur = durete(120) + if n > 3000 { (n as u32 / 60).min(700) } else { 0 };
+        let vecu = berceau >= risque(0, dur);
+        let mere_meurt = couches < 9;
+        let (avant_vie, avant_evts) = (t.registre.suivant(), t.evts.len());
+        let (enfants_mere, enfants_pere) = (mere_ame.enfants, pere_ame.enfants);
+
+        let mut inc = Incarnation::posseder(t, mere).unwrap();
+        let dite = inc.ordonner(OrdreGrand::Enfanter).unwrap();
+        assert!(dite.contains("naît"), "{}", dite);
+
+        // Une vie s'est inscrite, et pas d'événement : comme dans le grand monde.
+        assert_eq!(inc.terre.registre.suivant(), avant_vie + 1, "une vie de plus au registre");
+        assert_eq!(inc.terre.evts.len(), avant_evts, "une naissance ne fait pas d'événement");
+        let enfant = avant_vie;
+        let vie = inc.terre.registre.vie(enfant).expect("l'enfant est au registre");
+        assert_eq!((vie.mere, vie.pere, vie.lieu_ne), (mere, pere, l as u16), "ses parents et son lieu");
+        if vecu {
+            assert!(matches!(inc.terre.trouver(enfant), Some((Ou::Lieu(k), _)) if k == l), "l'enfant vit au lieu");
+            assert_eq!(vie.fin, Fin::Vivant);
+        } else {
+            assert_eq!(vie.fin, Fin::Berceau);
+            assert!(inc.terre.trouver(enfant).is_none(), "qui ne passe pas le berceau n'entre pas dans le lieu");
+        }
+        // Les parents comptent l'enfant.
+        if mere_meurt {
+            assert!(inc.terre.trouver(mere).is_none(), "les couches emportent la mère");
+            let v = inc.terre.registre.vie(mere).unwrap();
+            assert_eq!(v.fin, Fin::Couches);
+            assert_eq!(v.enfants, enfants_mere.saturating_add(1));
+            let (_, p) = inc.terre.trouver(pere).expect("le père vit");
+            assert_eq!(p.conjoint, 0, "le lien est défait");
+            assert_ne!(p.etat & VEUF, 0, "le père est veuf");
+        } else {
+            let (_, m) = inc.terre.trouver(mere).expect("la mère vit");
+            let (_, p) = inc.terre.trouver(pere).expect("le père vit");
+            assert_eq!(m.enfants, enfants_mere.saturating_add(1));
+            assert_eq!(p.enfants, enfants_pere.saturating_add(1));
+        }
+    }
+
+    #[test]
+    fn enfanter_quand_la_regle_ne_veut_rien() {
+        let mut t = terre_avec_gens();
+        for lieu in &mut t.lieux {
+            lieu.assiette = 120;
+        }
+        let (l, mere, _) = couple_selon_la_regle(&t, false).expect("un couple que la règle ne veut pas");
+        let (avant_vie, avant_evts, avant_gens) = (t.registre.suivant(), t.evts.len(), t.lieux[l].ames.len());
+        let avant_enfants = t.lieux[l].ames.iter().find(|a| a.id == mere).unwrap().enfants;
+
+        let mut inc = Incarnation::posseder(t, mere).unwrap();
+        let dite = inc.ordonner(OrdreGrand::Enfanter).unwrap();
+        assert!(dite.contains("Rien cette fois"), "{}", dite);
+        assert_eq!(inc.terre.registre.suivant(), avant_vie, "aucune vie inscrite");
+        assert_eq!(inc.terre.evts.len(), avant_evts);
+        assert_eq!(inc.terre.lieux[l].ames.len(), avant_gens);
+        assert_eq!(inc.terre.lieux[l].ames.iter().find(|a| a.id == mere).unwrap().enfants, avant_enfants);
+    }
+
+    #[test]
+    fn enfanter_par_le_pere_fait_naitre_sa_femme() {
+        let mut t = terre_avec_gens();
+        for lieu in &mut t.lieux {
+            lieu.assiette = 120;
+        }
+        let (_, mere, pere) = couple_selon_la_regle(&t, true).expect("un couple que la règle veut");
+        let avant_vie = t.registre.suivant();
+        // On possède le père : c'est sa femme qui met au monde, sur son étoile à elle.
+        let mut inc = Incarnation::posseder(t, pere).unwrap();
+        let dite = inc.ordonner(OrdreGrand::Enfanter).unwrap();
+        assert!(dite.contains("naît"), "{}", dite);
+        assert_eq!(inc.terre.registre.suivant(), avant_vie + 1);
+        let vie = inc.terre.registre.vie(avant_vie).unwrap();
+        assert_eq!((vie.mere, vie.pere), (mere, pere));
+    }
+
+    /// Une incarnation dont l'âme a déjà passé une année entière. La scène est
+    /// choisie : on essaie les adultes l'un après l'autre jusqu'à ce que l'un
+    /// survive, au lieu d'ajouter des graines jusqu'à ce que cela arrive.
+    fn incarnation_qui_vit() -> Incarnation {
+        for k in 0..10 {
+            let t = terre_avec_gens();
+            let adultes: Vec<Aid> = t.lieux.iter().flat_map(|l| l.ames.iter()).filter(|a| a.age(t.date) >= 18).map(|a| a.id).collect();
+            let Some(&aid) = adultes.get(k) else { break };
+            let mut inc = Incarnation::posseder(t, aid).unwrap();
+            if inc.ordonner(OrdreGrand::Attendre).is_ok() {
+                return inc;
+            }
+        }
+        panic!("dix âmes de suite n'ont pas passé l'année : le monde est cassé");
+    }
+
+    #[test]
+    fn une_session_avec_attendre_se_rejoue_pareille() {
+        let mut inc = incarnation_qui_vit();
+        inc.ordonner(OrdreGrand::Regarder).unwrap();
+        inc.ordonner(OrdreGrand::Travailler).unwrap();
+        let chemin = std::env::temp_dir().join(format!("chronique-incarnation-attendre-{}.sav", std::process::id()));
+        let _ = std::fs::remove_file(&chemin);
+        inc.sauvegarder(&chemin).unwrap();
+        let (date, gens, evts, vies, ordres) =
+            (inc.terre.date, inc.terre.population(), inc.terre.evts.len(), inc.terre.registre.suivant(), inc.ordres.clone());
+
+        let reprise = Incarnation::reprendre(&chemin).unwrap();
+        assert_eq!(reprise.terre.date, date, "la date d'arrivée est celle de la sauvegarde");
+        assert_eq!(reprise.ordres, ordres);
+        assert_eq!(reprise.terre.population(), gens, "le même monde, au même nombre de gens");
+        assert_eq!(reprise.terre.evts.len(), evts);
+        assert_eq!(reprise.terre.registre.suivant(), vies);
+        let _ = std::fs::remove_file(&chemin);
+    }
+
+    #[test]
+    fn une_session_avec_enfanter_se_rejoue_pareille() {
+        let mut t = terre_avec_gens();
+        for lieu in &mut t.lieux {
+            lieu.assiette = 120;
+        }
+        let (_, mere, _) = couple_selon_la_regle(&t, true).expect("un couple que la règle veut");
+        let mut inc = Incarnation::posseder(t, mere).unwrap();
+        inc.ordonner(OrdreGrand::Enfanter).unwrap();
+        inc.ordonner(OrdreGrand::Regarder).unwrap();
+        let chemin = std::env::temp_dir().join(format!("chronique-incarnation-enfanter-{}.sav", std::process::id()));
+        let _ = std::fs::remove_file(&chemin);
+        inc.sauvegarder(&chemin).unwrap();
+        let (date, gens, vies, ordres) = (inc.terre.date, inc.terre.population(), inc.terre.registre.suivant(), inc.ordres.clone());
+        let enfant = vies - 1;
+        let v1 = inc.terre.registre.vie(enfant).expect("l'enfant est au registre");
+
+        let reprise = Incarnation::reprendre(&chemin).unwrap();
+        assert_eq!(reprise.terre.date, date);
+        assert_eq!(reprise.ordres, ordres);
+        assert_eq!(reprise.terre.population(), gens, "l'enfant est né deux fois pareille");
+        assert_eq!(reprise.terre.registre.suivant(), vies);
+        let v2 = reprise.terre.registre.vie(enfant).expect("l'enfant y est encore");
+        assert_eq!((v1.mere, v1.pere, v1.etoile, v1.prenom, v1.ne), (v2.mere, v2.pere, v2.etoile, v2.prenom, v2.ne), "le même enfant, né des mêmes dés");
+        let _ = std::fs::remove_file(&chemin);
     }
 }

@@ -94,9 +94,16 @@ Le terminal vous demande qui vous êtes. Vous possédez une âme adulte du monde
 | `epouser #Aid` | Prendre pour conjoint | `Noces` |
 | `fonder` | Quitter avec des siens et bâtir un hameau | `Fondation` |
 | `combattre #Aid` | En venir aux mains | `Querelle` |
+| `enfanter` | Mettre au monde un enfant avec son conjoint | — (une vie au registre) |
 | `sauvegarde F` | Garder la session dans le fichier F | — |
 | `aide` | Rappeler les commandes | — |
 | `quitter` | Sortir (le monde continue sans vous) | — |
+
+`enfanter` réplique pour une action individuelle la règle de `Lieu::passer_l_an()` : le ventre selon l'âge de la mère,
+multiplié par ce que l'assiette du lieu permet, le risque du berceau, et les couches (neuf fois sur mille). Les dés sont
+ceux du monde, à la date courante, sur l'étoile de la mère : à date égale le même tirage, une année de plus un autre.
+La mère est l'âme possédée si c'est une femme, sinon sa conjointe, et le conjoint doit être dans le lieu. Comme dans le
+grand monde, une naissance ne fait pas d'événement : elle inscrit une vie au registre, et les parents comptent l'enfant.
 
 ## Sauvegarder et reprendre
 
@@ -108,14 +115,17 @@ Le terminal vous demande qui vous êtes. Vous possédez une âme adulte du monde
 cargo run --release -- incarner --reprendre ma-partie.sav
 ```
 
-La session garde la graine du monde, l'âme possédée, les ordres donnés et la date. À la reprise, le monde est reconstruit à l'identique depuis la graine, avancé jusqu'à la date sauvegardée, et les ordres sont rejoués.
+La session garde la graine du monde, l'âme possédée, les ordres donnés et la date. À la reprise, le monde est reconstruit
+à l'identique depuis la graine, avancé jusqu'à la date où l'âme a été possédée, puis les ordres sont rejoués **dans
+l'ordre** : chaque `attendre` y fait passer un an, comme à l'original. Si le rejeu n'arrive pas à la date sauvée, la
+session est refusée au lieu de rendre un monde faux. `--graine`, `--taille`, `--annees` et `--qui` n'ont pas de sens
+avec `--reprendre` : c'est la session qui les porte.
 
 ## Ce qui reste à faire
 
 Le prototype est textuel et tour par tour. Les chantiers ouverts :
 
 - **Rendu graphique** : brancher `jeu/` sur `Incarnation` au lieu de `Bulle`. Le rendu existant attend un `Monde` à grille 120×120 ; le grand monde a une géométrie continue.
-- **Naissances** : l'action `Enfanter` n'est pas encore là. La logique de `Lieu::passer_l_an()` (fertilité, risque de couches) doit être répliquée pour une action individuelle.
 - **Direction** : devenir chef de lieu demande de brancher le système de `Fief`, `Titre` et successions.
 - **Temps réel** : le grand monde avance par années ; le jeu temps-réel attend des tics à 20/s. Un mécanisme de sous-pas est à concevoir.
 

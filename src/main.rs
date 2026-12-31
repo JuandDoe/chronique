@@ -41,6 +41,7 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
   --taille T        pour « creer » : village, royaume, continent ou monde (défaut : royaume)
   --an N            pour « descendre » ou « siens » : l'année regardée (défaut : la dernière)
   --qui QUI         pour « descendre » ou « siens » : nom entier ou #Aid dans tout le registre
+  --reprendre F     pour « incarner » : reprend une session sauvée par « sauvegarde F »
   --maximum N       pour « traduire » : personnes au maximum (défaut : 120, maximum : 500)
 
 « vivre » accepte --graine, --population et --sortie. « observer » accepte aussi --annees. « raconter » et « affiche » acceptent seulement --sortie. « descendre » accepte --an, --qui et --sortie ; « siens » accepte --an et --qui.
@@ -289,6 +290,7 @@ fn main() {
     let mut population = None;
     let mut maximum = None;
     let mut qui = None;
+    let mut reprendre = None;
     let mut donnees = vec![];
     let mut a = std::env::args().skip(1).peekable();
     let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer", "affiche", "descendre", "siens", "traduire", "incarner"].contains(&x.as_str())).unwrap_or_default();
@@ -316,6 +318,7 @@ fn main() {
             "--an" => annee = Some(nb(val())),
             "--maximum" => maximum = Some(nb(val())),
             "--qui" => qui = Some(val()),
+            "--reprendre" => reprendre = Some(PathBuf::from(val())),
             "--sans-fichiers" => ecrire = false,
             "-h" | "--help" | "--aide" => { println!("{}", aide(&Terminal::detecter())); return; }
             _ => erreur(&format!("Option inconnue : {x}")),
@@ -332,7 +335,7 @@ fn main() {
         "descendre" => &["--an", "--sortie", "--qui"],
         "siens" => &["--an", "--qui"],
         "traduire" => &["--maximum"],
-        "incarner" => &["--graine", "--taille", "--annees", "--qui", "--sortie"],
+        "incarner" => &["--graine", "--taille", "--annees", "--qui", "--sortie", "--reprendre"],
         _ => &["--graine", "--population", "--annees", "--sortie", "--sans-fichiers", "--recits"],
     };
     if let Some(x) = donnees.iter().find(|x| !permis.contains(&x.as_str())) { erreur(&format!("{x} n'a pas de sens avec « chronique {commande} ».")); }
@@ -363,6 +366,15 @@ fn main() {
         return creer::creer(&dossier, cfg.graine, t, cfg.annees);
     }
     if commande == "incarner" {
+        if let Some(f) = reprendre {
+            if qui.is_some() || donnees.iter().any(|x| ["--graine", "--taille", "--annees"].contains(&x.as_str())) {
+                erreur("--reprendre relit une session sauvée : --graine, --taille, --annees et --qui n'y ont pas de sens.");
+            }
+            if let Err(e) = chronique::incarnation::reprendre_cli(&f, sortie.as_deref()) {
+                erreur(&e);
+            }
+            return;
+        }
         let t = taille.unwrap_or(Taille::Royaume);
         let qui_aid = qui.as_deref().and_then(|q| q.strip_prefix('#')).and_then(|n| n.parse::<u32>().ok());
         if qui.is_some() && qui_aid.is_none() {
