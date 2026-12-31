@@ -7,6 +7,7 @@ pub mod bulle;
 pub mod correspondance;
 pub mod export;
 pub mod grand;
+pub mod incarnation;
 pub mod modele;
 pub mod noms;
 pub mod observatoire;
