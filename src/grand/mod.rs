@@ -267,7 +267,9 @@ impl Terre {
         let ici = (0..c.cases.len()).max_by_key(|&i| (bon(i), std::cmp::Reverse(i))).unwrap();
         let cle = self.cle("premiers");
         let mut gens: Vec<Ame> = vec![];
-        for k in 0..190u64 {
+        // Autant de couples que la taille du monde le demande : un royaume se remplit de cent quatre-vingt-dix, un monde de près de cinq cents.
+        let couples = (self.taille.mesure() / 95).max(190) as u64;
+        for k in 0..couples {
             let mut d = cle.pour(k);
             let age = |d: &mut Des| d.entre(19, 38) * 12 + d.entre(0, 11);
             let famille = noms::surnommer(0, &mut d);
@@ -381,7 +383,8 @@ impl Terre {
         let ici = l.case as usize;
         let c = &self.carte;
         let vaut_pour = |i: usize| -> i32 { self.alentour(i, 2).filter(|&j| self.tenu[j] == 0).map(|j| c.cases[j].nourrit as i32).sum::<i32>().min(700) + (c.cases[i].fleuve as i32).min(150) / 2 + if c.cases[i].cote { 30 } else { 0 } };
-        let r = 12;
+        // Le rayon grandit avec la carte : sur un monde, on entend parler d'une vallée plus loin que sur un royaume.
+        let r = ((12 * self.carte.l / 768).max(12)) as i32;
         let mut mieux: Option<(i32, usize)> = None;
         for i in self.alentour(ici, r) {
             let x = &c.cases[i];
@@ -399,8 +402,10 @@ impl Terre {
         let c = &self.carte;
         let (x, y) = c.ou(ici);
         let mut mieux: Option<(i32, usize)> = None;
+        // La portée des nouvelles lointaines grandit avec la carte, comme la voix qui porte.
+        let portee = ((80 * self.carte.l / 768).max(80)) as i32;
         for _ in 0..70 {
-            let (a, b) = (x + d.entre(-80, 80), y + d.entre(-80, 80));
+            let (a, b) = (x + d.entre(-portee, portee), y + d.entre(-portee, portee));
             if a < 1 || b < 1 || a + 1 >= c.l as i32 || b + 1 >= c.h as i32 { continue; }
             let i = b as usize * c.l + a as usize;
             if !c.cases[i].terre() || c.ile[i] != c.ile[ici] || self.tenu[i] != 0 || (c.cases[i].nourrit as f32) < MAIGRE { continue; }
