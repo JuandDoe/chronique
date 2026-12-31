@@ -3,8 +3,8 @@
 //! C'est le début du chantier « jouer dans le grand monde ». Aujourd'hui, on exporte
 //! un lieu du grand monde (`descendre`), on le traduit dans un petit monde d'accueil
 //! borné (`traduire`), et on joue là-bas — dans une copie appauvrie, déconnectée du
-//! fleuve de l'histoire. Ici, on possède une [`Ame`](crate::grand::ames::Ame) *dans*
-//! le [`Terre`](crate::grand::Terre) lui-même. Chaque ordre modifie l'état du grand
+//! fleuve de l'histoire. Ici, on possède une [`Ame`] *dans*
+//! le [`Terre`] lui-même. Chaque ordre modifie l'état du grand
 //! monde et s'inscrit dans son registre par [`Terre::arrive()`](crate::grand::Terre::arrive).
 //!
 //! Repères : [`Incarnation::posseder()`] prend une âme existante ; [`Incarnation::ordonner()`]

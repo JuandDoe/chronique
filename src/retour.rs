@@ -3,7 +3,7 @@
 //! Quand une traduction a été faite (`traduire.rs`), chaque personne du petit monde a son `Aid`
 //! dans le grand registre, gardé par la [`Correspondance`](crate::correspondance). Ce module
 //! emprunte ce chemin en sens inverse : un événement du petit monde (meurtre, guerre, incendie)
-//! est traduit en [`Evt`](crate::grand::evts::Evt) du grand monde, puis inscrit par
+//! est traduit en [`Evt`] du grand monde, puis inscrit par
 //! [`Terre::arrive()`](crate::grand::Terre::arrive).
 //!
 //! Repères : [`Retour`] tient la correspondance des événements déjà traduits, pour que les
