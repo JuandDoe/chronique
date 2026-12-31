@@ -65,6 +65,8 @@ impl Terre {
 
     /// Une fois par génération, on s'aperçoit qu'on ne comprend plus ceux d'en face.
     pub(super) fn se_separer(&mut self) {
+        // Sur un grand monde, les accents dérivent plus loin avant qu'on ne se comprenne plus : l'écart se mesure à la taille.
+        let ecart = ECART * (18000.0 / self.taille.mesure() as f32).sqrt();
         for p in 0..self.peuples.len() {
             let gens: Vec<usize> = (0..self.lieux.len()).filter(|&k| self.lieux[k].vivant() && self.lieux[k].peuple as usize == p).collect();
             if gens.is_empty() { continue; }
@@ -76,7 +78,7 @@ impl Terre {
             let centre = self.peuples[p].accent;
             let germe = *gens.iter().max_by(|&&a, &&b| loin(&self.lieux[a].accent, &centre).total_cmp(&loin(&self.lieux[b].accent, &centre)).then(b.cmp(&a))).unwrap();
             let la = self.lieux[germe].accent;
-            if loin(&la, &centre) < ECART { continue; }
+            if loin(&la, &centre) < ecart { continue; }
             let eux: Vec<usize> = gens.iter().copied().filter(|&k| loin(&self.lieux[k].accent, &la) < loin(&self.lieux[k].accent, &centre) * 0.8).collect();
             if eux.len() < 24 || eux.len() * 3 > gens.len() * 2 { continue; }
             // Ils prennent le nom du plus gros de leurs villages.

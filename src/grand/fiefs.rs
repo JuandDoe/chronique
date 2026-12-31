@@ -422,9 +422,11 @@ impl Terre {
     /// Là où l'on se serre, quelqu'un finit par parler plus fort que les autres.
     fn chefs_nouveaux(&mut self) {
         let cle = self.cle("chef");
+        // Le seuil descend avec la taille du monde : sur un monde, un gros village suffit à faire naître un chef.
+        let seuil = (200 * 18000 / self.taille.mesure()).max(50) as usize;
         for k in 0..self.lieux.len() {
             let l = &self.lieux[k];
-            if l.fief != PERSONNE || !l.vivant() || l.ames.len() < 200 { continue; }
+            if l.fief != PERSONNE || !l.vivant() || l.ames.len() < seuil { continue; }
             let mut d = cle.pour(self.cle_lieu(k));
             // Un village entouré de seigneurs en a vite un ; un village au bout du monde attend longtemps.
             let menace = l.voisins.iter().filter(|v| self.lieux[v.0 as usize].fief != PERSONNE).count() as u32;
