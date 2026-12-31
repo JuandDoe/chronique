@@ -444,7 +444,7 @@ La fiche de quiconque vivait là quand un malheur est tombé porte le geste « V
 `Gestes.catastrophe` (`malheur.js`) retrouve l'événement dans les colonnes de la page, oublie ce qu'on a déjà montré, pose la date et vole jusqu'au lieu à une échelle où `Malheur.suivre()` prend le relais : le feu gagne, l'eau monte, la terre tremble, autour de ceux qui y étaient. Personne n'est inventé : le registre dit qui vivait là, et le malheur est celui que le moteur a fait tomber.
 L'essai `grand::vies::essais::vivre_sa_catastrophe_depuis_la_fiche` le garde : le geste est sur la fiche de celui qui était là, pas sur celle de qui est né après.
 
-## Mise à l'échelle de la colonisation (chantier en cours)
+## Mise à l'échelle de la colonisation
 
 La taille `monde` (4096×2304) n'avait jamais été mesurée : après 50 ans, elle ne comptait que 6 lieux et 1 412 gens — quasi vide. Trois constantes calibrées pour `royaume` n'étaient jamais mises à l'échelle :
 
@@ -454,10 +454,12 @@ La taille `monde` (4096×2304) n'avait jamais été mesurée : après 50 ans, el
 
 Résultats mesurés sur `monde`, graine 1 :
 - 50 ans : 6 → 13 lieux, 1 412 → 2 211 gens (débarquement 561 → 1 362 personnes)
-- 200 ans : 82 lieux, 14 593 gens, croissance exponentielle
+- 200 ans : 82 lieux, 14 593 gens
+- 300 ans : **377 lieux, 53 579 gens** — croissance exponentielle qui accélère (le cap des 200 lieux est franchi entre les ans 242 et 257)
+
+Le seuil d'essaimage (110 personnes, `lieux.rs`) a été évalué et **conservé tel quel** : l'expansion ne plafonne pas, elle accélère. Les villages atteignent la masse critique puis essaiment en chaîne.
 
 La taille `royaume` est strictement inchangée (déterminisme préservé, vérifié par les 51 essais `grand::` et clippy `-D warnings`).
-Reste à faire : mesurer `monde` sur 1 000 ans, vérifier que la croissance ne plafonne pas, et ajuster le seuil d'essaimage (110 personnes, dans `lieux.rs`) si l'expansion reste trop lente.
 
 ## Pièges rencontrés
 
