@@ -444,6 +444,21 @@ La fiche de quiconque vivait là quand un malheur est tombé porte le geste « V
 `Gestes.catastrophe` (`malheur.js`) retrouve l'événement dans les colonnes de la page, oublie ce qu'on a déjà montré, pose la date et vole jusqu'au lieu à une échelle où `Malheur.suivre()` prend le relais : le feu gagne, l'eau monte, la terre tremble, autour de ceux qui y étaient. Personne n'est inventé : le registre dit qui vivait là, et le malheur est celui que le moteur a fait tomber.
 L'essai `grand::vies::essais::vivre_sa_catastrophe_depuis_la_fiche` le garde : le geste est sur la fiche de celui qui était là, pas sur celle de qui est né après.
 
+## Mise à l'échelle de la colonisation (chantier en cours)
+
+La taille `monde` (4096×2304) n'avait jamais été mesurée : après 50 ans, elle ne comptait que 6 lieux et 1 412 gens — quasi vide. Trois constantes calibrées pour `royaume` n'étaient jamais mises à l'échelle :
+
+- **Débarquement initial** (`debarquer()`, `mod.rs`) : 190 couples fixes → `(taille.mesure() / 95).max(190)` couples. Royaume 190 (inchangé), continent 336, monde 473.
+- **Rayon de recherche de terre** (`chercher_une_terre()`, `mod.rs`) : 12 cases fixes → `(12 * carte.l / 768).max(12)`. Royaume 12 (inchangé), continent 32, monde 64.
+- **Portée des sauts lointains** (`partir_loin()`, `mod.rs`) : 80 cases fixes → `(80 * carte.l / 768).max(80)`. Royaume 80 (inchangé), continent 213, monde 426.
+
+Résultats mesurés sur `monde`, graine 1 :
+- 50 ans : 6 → 13 lieux, 1 412 → 2 211 gens (débarquement 561 → 1 362 personnes)
+- 200 ans : 82 lieux, 14 593 gens, croissance exponentielle
+
+La taille `royaume` est strictement inchangée (déterminisme préservé, vérifié par les 51 essais `grand::` et clippy `-D warnings`).
+Reste à faire : mesurer `monde` sur 1 000 ans, vérifier que la croissance ne plafonne pas, et ajuster le seuil d'essaimage (110 personnes, dans `lieux.rs`) si l'expansion reste trop lente.
+
 ## Pièges rencontrés
 
 - **Le registre brut n'est pas la vie vécue** : pour qui vit encore, `registre.vie()` rend l'état à la naissance (métier, enfants, maison) ; c'est `Loupe::vie()` qui y superpose l'état actuel. Tout ce qui exporte des vies passe par la loupe — l'essai de `descendre.rs` l'a trouvé en comparant au mauvais endroit.
