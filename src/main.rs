@@ -29,6 +29,7 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
                                       traduit un instantané en petit monde valide, sans l'ouvrir
         chronique creer [options]    un grand monde, où tout le monde existe : on le regarde naître
         chronique explorer DOSSIER   rouvre un grand monde
+        chronique incarner [options] possède une âme dans le grand monde et y joue (terminal)
 
   --graine N        même graine, même monde (défaut : 1)
   --annees N        durée de l'histoire (défaut : 200)
@@ -290,7 +291,7 @@ fn main() {
     let mut qui = None;
     let mut donnees = vec![];
     let mut a = std::env::args().skip(1).peekable();
-    let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer", "affiche", "descendre", "siens", "traduire"].contains(&x.as_str())).unwrap_or_default();
+    let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer", "affiche", "descendre", "siens", "traduire", "incarner"].contains(&x.as_str())).unwrap_or_default();
     if commande == "creer" { cfg.annees = 1000; }
     let mut taille = Some(Taille::Royaume);
     let mut annee = None;
@@ -331,6 +332,7 @@ fn main() {
         "descendre" => &["--an", "--sortie", "--qui"],
         "siens" => &["--an", "--qui"],
         "traduire" => &["--maximum"],
+        "incarner" => &["--graine", "--taille", "--annees", "--qui", "--sortie"],
         _ => &["--graine", "--population", "--annees", "--sortie", "--sans-fichiers", "--recits"],
     };
     if let Some(x) = donnees.iter().find(|x| !permis.contains(&x.as_str())) { erreur(&format!("{x} n'a pas de sens avec « chronique {commande} ».")); }
@@ -359,6 +361,17 @@ fn main() {
         let Some(t) = taille else { return observer(cfg, sortie); };
         let dossier = sortie.unwrap_or_else(|| PathBuf::from(format!("monde-{}-{}", cfg.graine, t.nom())));
         return creer::creer(&dossier, cfg.graine, t, cfg.annees);
+    }
+    if commande == "incarner" {
+        let t = taille.unwrap_or(Taille::Royaume);
+        let qui_aid = qui.as_deref().and_then(|q| q.strip_prefix('#')).and_then(|n| n.parse::<u32>().ok());
+        if qui.is_some() && qui_aid.is_none() {
+            erreur("--qui attend #Aid (ex: --qui #12) pour « incarner ».");
+        }
+        if let Err(e) = chronique::incarnation::jouer_cli(cfg.graine, t, cfg.annees, qui_aid, sortie.as_deref()) {
+            erreur(&e);
+        }
+        return;
     }
     if commande == "observer" { return observer(cfg, sortie); }
     if commande == "raconter" {

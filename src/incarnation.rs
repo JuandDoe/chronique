@@ -602,6 +602,171 @@ impl Incarnation {
     }
 }
 
+/// Joue une partie interactive dans le terminal.
+///
+/// Crée un grand monde, y possède une âme, et laisse le joueur agir par
+/// commandes textuelles. Les commandes :
+///
+/// ```text
+/// regarder            ce qui nous entoure
+/// parler #Aid         parler à quelqu'un
+/// aller N             prendre le N-ième chemin voisin
+/// attendre            laisser passer un an
+/// travailler          exercer son métier
+/// manger              prendre sa ration au grenier
+/// epouser #Aid        prendre pour conjoint
+/// fonder              quitter avec des siens et bâtir ailleurs
+/// combattre #Aid      en venir aux mains
+/// sauvegarde F        garder la session dans F
+/// aide                rappeler les commandes
+/// quitter             s'arrêter (la session n'est pas sauvée automatiquement)
+/// ```
+pub fn jouer_cli(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, sauvegarde: Option<&Path>) -> Result<(), String> {
+    use std::io::BufRead;
+
+    // Crée le monde et le fait vivre.
+    let mut terre = Terre::creer(graine, taille, None)
+        .map_err(|e| format!("Impossible de créer le monde : {}", e))?;
+    for _ in 0..annees {
+        terre.passer_un_an();
+    }
+
+    // Choisit une âme à posséder.
+    let aid = match qui {
+        Some(a) => a,
+        None => {
+            // Prend la première âme adulte d'un lieu peuplé.
+            terre.lieux.iter()
+                .flat_map(|l| l.ames.iter())
+                .find(|a| a.age(terre.date) >= 18)
+                .map(|a| a.id)
+                .ok_or_else(|| "Le monde est vide : personne à posséder.".to_string())?
+        }
+    };
+
+    let mut inc = Incarnation::posseder(terre, aid)?;
+    println!("Vous êtes {}, {} ans, dans un monde de taille {}.",
+        inc.nom(),
+        inc.terre.trouver(aid).map(|(_, a)| a.age(inc.terre.date)).unwrap_or(0),
+        inc.terre.taille.nom(),
+    );
+    println!("Tapez « aide » pour les commandes, « quitter » pour sortir.");
+
+    let stdin = std::io::stdin();
+    let mut lignes = stdin.lock().lines();
+
+    loop {
+        print!("\n> ");
+        use std::io::Write;
+        let _ = std::io::stdout().flush();
+
+        let Some(Ok(ligne)) = lignes.next() else { break; };
+        let ligne = ligne.trim();
+        if ligne.is_empty() {
+            continue;
+        }
+
+        let mut mots = ligne.split_whitespace();
+        let commande = mots.next().unwrap_or("");
+        let argument = mots.next();
+
+        let resultat = match commande {
+            "regarder" | "r" => inc.ordonner(OrdreGrand::Regarder),
+            "parler" | "p" => {
+                let Some(arg) = argument else {
+                    println!("Usage : parler #Aid");
+                    continue;
+                };
+                match arg.strip_prefix('#').and_then(|n| n.parse::<Aid>().ok()) {
+                    Some(a) => inc.ordonner(OrdreGrand::Parler(a)),
+                    None => { println!("Usage : parler #Aid (ex: parler #12)"); continue; }
+                }
+            }
+            "aller" | "a" => {
+                let Some(arg) = argument else {
+                    println!("Usage : aller N (N = numéro du voisin)");
+                    continue;
+                };
+                match arg.parse::<usize>() {
+                    Ok(n) => inc.ordonner(OrdreGrand::Aller(n)),
+                    Err(_) => { println!("Usage : aller N (ex: aller 0)"); continue; }
+                }
+            }
+            "attendre" | "att" => inc.ordonner(OrdreGrand::Attendre),
+            "travailler" | "t" => inc.ordonner(OrdreGrand::Travailler),
+            "manger" | "m" => inc.ordonner(OrdreGrand::Manger),
+            "epouser" | "e" => {
+                let Some(arg) = argument else {
+                    println!("Usage : epouser #Aid");
+                    continue;
+                };
+                match arg.strip_prefix('#').and_then(|n| n.parse::<Aid>().ok()) {
+                    Some(a) => inc.ordonner(OrdreGrand::Epouser(a)),
+                    None => { println!("Usage : epouser #Aid"); continue; }
+                }
+            }
+            "fonder" | "f" => inc.ordonner(OrdreGrand::Fonder),
+            "combattre" | "c" => {
+                let Some(arg) = argument else {
+                    println!("Usage : combattre #Aid");
+                    continue;
+                };
+                match arg.strip_prefix('#').and_then(|n| n.parse::<Aid>().ok()) {
+                    Some(a) => inc.ordonner(OrdreGrand::Combattre(a)),
+                    None => { println!("Usage : combattre #Aid"); continue; }
+                }
+            }
+            "sauvegarde" | "s" => {
+                let chemin = argument.map(Path::new).or(sauvegarde);
+                let Some(chemin) = chemin else {
+                    println!("Usage : sauvegarde FICHIER");
+                    continue;
+                };
+                match inc.sauvegarder(chemin) {
+                    Ok(()) => Ok(format!("Session sauvegardée dans {:?}.", chemin)),
+                    Err(e) => Err(format!("Impossible de sauvegarder : {}", e)),
+                }
+            }
+            "aide" | "h" | "?" => {
+                println!("Commandes :");
+                println!("  regarder            ce qui nous entoure");
+                println!("  parler #Aid         parler à quelqu'un");
+                println!("  aller N             prendre le N-ième chemin voisin");
+                println!("  attendre            laisser passer un an");
+                println!("  travailler          exercer son métier");
+                println!("  manger              prendre sa ration");
+                println!("  epouser #Aid        prendre pour conjoint");
+                println!("  fonder              bâtir un hameau");
+                println!("  combattre #Aid      en venir aux mains");
+                println!("  sauvegarde F        garder la session");
+                println!("  quitter             sortir");
+                continue;
+            }
+            "quitter" | "q" | "exit" => {
+                println!("Le monde continue sans vous.");
+                break;
+            }
+            _ => {
+                println!("Commande inconnue : « {} ». Tapez « aide ».", commande);
+                continue;
+            }
+        };
+
+        match resultat {
+            Ok(texte) => println!("{}", texte),
+            Err(erreur) => println!("— {}", erreur),
+        }
+
+        // Si l'âme est morte, la partie s'arrête.
+        if inc.terre.trouver(inc.moi()).is_none() {
+            println!("\n{} est mort. Le monde continue sans lui.", inc.nom());
+            break;
+        }
+    }
+
+    Ok(())
+}
+
 /// Le nom complet d'une âme : prénom et famille.
 fn nom_complet(ame: &Ame) -> String {
     format!(
