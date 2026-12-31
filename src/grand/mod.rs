@@ -221,6 +221,8 @@ impl Terre {
     }
 
     pub fn cle(&self, regle: &str) -> Cle { Cle::new(self.graine, regle, self.date as i64) }
+    /// Une distance pensée à l'échelle du royaume, mise à l'échelle de la carte : à largeur égale, identique.
+    pub fn portee(&self, km: i32) -> i32 { km * self.carte.l as i32 / 768 }
     pub fn an(&self) -> i32 { an(self.date) }
     pub fn population(&self) -> usize { self.lieux.iter().map(|l| l.ames.len()).sum::<usize>() + self.armees.iter().map(|a| a.hommes.len() + a.suite.len()).sum::<usize>() + self.troupes.iter().map(|t| t.hommes.len()).sum::<usize>() + self.prison.len() + self.folie.creux.iter().map(|c| c.hommes.len()).sum::<usize>() }
     /// Est-ce cela qu'on a effacé ?
@@ -520,12 +522,33 @@ impl Terre {
                 Some(k) => {
                     let elle = self.lieux[l].ames[k];
                     let depuis = if a.marque != 0 && (a.marque as usize) < self.evts.len() { (self.date - self.evts[a.marque as usize].date) / 12 } else { 0 };
-                    if elle.conjoint != 0 { let e = Some(a.marque).filter(|&m| m != 0 && (m as usize) < self.evts.len()); self.arrive(Evt::new(Genre::Revenant).a(l).qui(a.id).qui(elle.id).n(depuis, 0).car(e)); a.conjoint = 0; } else { self.lieux[l].ames[k].conjoint = a.id; }
+                    if elle.conjoint != 0 { let e = Some(a.marque).filter(|&m| m != 0 && (m as usize) < self.evts.len()); self.arrive(Evt::new(Genre::Revenant).a(l).qui(a.id).qui(elle.id).n(depuis, 0).car(e)); let conjoint = a.conjoint; a.conjoint = 0; self.couper_le_lien_restant(a.id, conjoint); } else { self.lieux[l].ames[k].conjoint = a.id; }
                 }
-                None => { a.conjoint = 0; a.etat |= VEUF; }
+                None => { let conjoint = a.conjoint; a.conjoint = 0; a.etat |= VEUF; self.couper_le_lien_restant(a.id, conjoint); }
             }
         }
         self.lieux[l].accueillir(a);
+    }
+
+    /// Le conjoint resté dans son lieu garde un lien pendant quand l'autre est coupé ailleurs :
+    /// on le coupe ici aussi, des deux côtés. `p` est celui dont le lien vient d'être coupé, `q` l'autre.
+    /// Recherche linéaire : on peut être en plein passage, avant que la liste ne soit rangée.
+    fn couper_le_lien_restant(&mut self, p: Aid, q: Aid) {
+        if q == 0 { return; }
+        if let Some((Ou::Lieu(l), _)) = self.trouver(q) {
+            if let Some(k) = self.lieux[l].ames.iter().position(|a| a.id == q) {
+                let x = &mut self.lieux[l].ames[k];
+                if x.conjoint == p { x.conjoint = 0; x.etat = x.etat & !ATTEND | VEUF; }
+            }
+        }
+    }
+
+    /// Quelqu'un part sans son conjoint (armée, prison, captivité) : celui qui reste attend, où qu'il soit.
+    fn faire_attendre(&mut self, q: Aid) {
+        if q == 0 { return; }
+        if let Some((Ou::Lieu(l), _)) = self.trouver(q) {
+            if let Some(k) = self.lieux[l].ames.iter().position(|a| a.id == q) { self.lieux[l].ames[k].etat |= ATTEND; }
+        }
     }
 
     /// Dans tout un pays, la même famine. On compte ses morts à mesure.
@@ -670,5 +693,76 @@ mod essais {
             assert_eq!(t.evts.iter().zip(&w.evts).position(|(a, b)| qui(a) != qui(b)), Some(e as usize), "{genre:?} : le premier écart est ce qu'on a effacé");
             assert_eq!(w.lois(), Vec::<String>::new());
         }
+    }
+
+    /// Un lien conjugal coupé d'un côté doit l'être de l'autre, où que soit le conjoint.
+    #[test]
+    fn un_lien_conjugal_ne_reste_pas_pendant() {
+        let mut t = Terre::creer(1, Taille::Royaume, None).unwrap();
+        for _ in 0..30 { t.passer_un_an(); }
+        // Un couple marié, dans le même lieu, lien réciproque.
+        let mut couple = None;
+        for (l, lieu) in t.lieux.iter().enumerate() {
+            for a in &lieu.ames {
+                if a.conjoint != 0 && lieu.ames.iter().any(|q| q.id == a.conjoint && q.conjoint == a.id) { couple = Some((l, a.id, a.conjoint)); break; }
+            }
+            if couple.is_some() { break; }
+        }
+        let Some((l, a, b)) = couple else { return };
+        // L'un part ailleurs, comme le fait une déportation, et son lien à lui est coupé au retour.
+        let vers = (0..t.lieux.len()).find(|&j| j != l && t.lieux[j].vivant()).unwrap();
+        let mut parti = { let lieu = &mut t.lieux[l]; let k = lieu.ames.iter().position(|x| x.id == a).unwrap(); lieu.ames.remove(k) };
+        parti.conjoint = 0;
+        parti.metier = Metier::Captif;
+        t.lieux[vers].accueillir(parti);
+        t.lieux[l].ranger();
+        t.lieux[vers].ranger();
+        // Couper le lien restant doit couper aussi celui de l'autre, où qu'il soit.
+        t.couper_le_lien_restant(a, b);
+        let Some((Ou::Lieu(lb), _)) = t.trouver(b) else { panic!("l'autre est dans un lieu") };
+        let restant = t.lieux[lb].ames.iter().find(|x| x.id == b).unwrap();
+        assert_eq!(restant.conjoint, 0, "le lien est coupé des deux côtés");
+        assert_ne!(restant.etat & VEUF, 0, "l'autre est veuf");
+        assert!(t.lois().is_empty(), "{:?}", t.lois());
+    }
+
+    /// Celui qui part sans son conjoint le fait attendre, où qu'il soit.
+    #[test]
+    fn celui_qui_part_fait_attendre_son_conjoint() {
+        let mut t = Terre::creer(1, Taille::Royaume, None).unwrap();
+        for _ in 0..30 { t.passer_un_an(); }
+        let mut couple = None;
+        for (l, lieu) in t.lieux.iter().enumerate() {
+            for a in &lieu.ames {
+                if a.conjoint != 0 && lieu.ames.iter().any(|q| q.id == a.conjoint) { couple = Some((l, a.id, a.conjoint)); break; }
+            }
+            if couple.is_some() { break; }
+        }
+        let Some((l, _, b)) = couple else { return };
+        t.faire_attendre(b);
+        let Some((Ou::Lieu(lb), _)) = t.trouver(b) else { panic!("le conjoint est dans un lieu") };
+        assert_ne!(t.lieux[lb].ames.iter().find(|x| x.id == b).unwrap().etat & ATTEND, 0, "il attend");
+        // Même changé de lieu, on le retrouve.
+        let vers = (0..t.lieux.len()).find(|&j| j != lb && t.lieux[j].vivant()).unwrap();
+        let demenage = { let lieu = &mut t.lieux[lb]; let k = lieu.ames.iter().position(|x| x.id == b).unwrap(); lieu.ames.remove(k) };
+        t.lieux[vers].accueillir(demenage);
+        t.lieux[lb].ranger();
+        t.lieux[vers].ranger();
+        { let lieu = &mut t.lieux[vers]; let k = lieu.ames.iter().position(|x| x.id == b).unwrap(); lieu.ames[k].etat &= !ATTEND; }
+        t.faire_attendre(b);
+        assert_ne!(t.lieux[vers].ames.iter().find(|x| x.id == b).unwrap().etat & ATTEND, 0, "on le retrouve ailleurs");
+        let _ = l;
+    }
+
+    /// Les lois tiennent année après année sur le plus grand monde : c'est là que les liens
+    /// pendants sont apparus (an 642, puis an 912), et nulle part ailleurs.
+    #[test]
+    fn les_lois_tiennent_sur_le_grand_monde() {
+        let mut t = Terre::creer(1, Taille::Monde, None).unwrap();
+        for an in 1..=700 {
+            t.passer_un_an();
+            if an % 10 == 0 { let f = t.lois(); assert!(f.is_empty(), "an {an} : {f:?}"); }
+        }
+        assert!(t.lois().is_empty(), "{:?}", t.lois());
     }
 }

@@ -310,7 +310,7 @@ impl Terre {
                 if a.conjoint == 0 { continue; }
                 match self.lieux[l].trouver(a.conjoint) {
                     Some(k) if self.lieux[l].ames[k].conjoint == a.id => self.lieux[l].ames[k].etat &= !ATTEND,
-                    _ => { a.conjoint = 0; a.etat |= VEUF; }
+                    _ => { let (moi, conjoint) = (a.id, a.conjoint); a.conjoint = 0; a.etat |= VEUF; self.couper_le_lien_restant(moi, conjoint); }
                 }
             }
             for h in g { self.lieux[l].accueillir(h.ame); }
@@ -941,7 +941,13 @@ impl Terre {
             let l = if self.fiefs[f].vit() && self.lieux[l].vivant() { l } else { self.autre_lieu(l) };
             if self.fiefs[f].titre >= Titre::Comte { self.arrive(Evt::new(Genre::Rancon).a(l).qui(c.ame.id).trone(f).trone(chez).n(or as i32, self.date - c.depuis).car(c.evt).pese(8 + self.fiefs[f].titre as i32 * 5)); }
             let mut x = c.ame;
-            if x.conjoint != 0 && !self.lieux[l].ames.iter().any(|q| q.id == x.conjoint) { x.conjoint = 0; x.etat |= VEUF; } else if x.conjoint != 0 { if let Some(q) = self.lieux[l].ames.iter_mut().find(|q| q.id == x.conjoint) { q.etat &= !ATTEND; } }
+            if x.conjoint != 0 {
+                let conjoint = x.conjoint;
+                match self.lieux[l].ames.iter().position(|a| a.id == conjoint) {
+                    Some(k) if self.lieux[l].ames[k].conjoint == x.id => { self.lieux[l].ames[k].etat &= !ATTEND; }
+                    _ => { let moi = x.id; x.conjoint = 0; x.etat |= VEUF; self.couper_le_lien_restant(moi, conjoint); }
+                }
+            }
             self.lieux[l].accueillir(x);
             self.lieux[l].ranger();
         }

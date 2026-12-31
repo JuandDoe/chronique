@@ -74,7 +74,8 @@ impl Terre {
     pub(super) fn apprendre_des_autres(&mut self) {
         self.savoirs.trouves.resize(SAVOIRS.len(), None);
         let cle = self.cle("idée");
-        let mesure = 720_000 * match self.taille { super::Taille::Royaume => 1, super::Taille::Continent => 4, _ => 9 };
+        // Une idée naît d'autant plus vite qu'il y a de gens : le taux suit la population, pas la taille de la carte.
+        let mesure = (720_000 * self.taille.mesure() / 18_000) as u32;
         let villes: Vec<usize> = (0..self.lieux.len()).filter(|&l| self.lieux[l].vivant() && self.lieux[l].ames.len() >= 900).collect();
         for &l in &villes {
             let n = self.lieux[l].ames.len() as u32;
@@ -83,7 +84,7 @@ impl Terre {
             let ici = self.lieux[l].case as usize;
             let (km, autre) = (0..3).filter_map(|_| self.au_sort(&villes, &mut d)).map(|v| (self.carte.distance(ici, self.lieux[v].case as usize), v)).min().unwrap_or((0, l));
             let neuf = self.lieux[autre].sait & !self.lieux[l].sait;
-            if neuf != 0 && d.pct(if km < 320 { 11 } else { 4 }) { let quoi = neuf.trailing_zeros(); self.lieux[l].sait |= 1 << quoi; }
+            if neuf != 0 && d.pct(if km < self.portee(320) { 11 } else { 4 }) { let quoi = neuf.trailing_zeros(); self.lieux[l].sait |= 1 << quoi; }
             // Une idée. Il en faut beaucoup de mauvaises.
             let su = self.lieux[l].sait;
             let marche = su.count_ones() as usize + 6;

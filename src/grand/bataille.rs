@@ -202,6 +202,8 @@ impl Terre {
             for (_, _, h, fin, pris) in sortis {
                 if !pris { self.mourir(&h.ame, l, fin, Some(e)); continue; }
                 let mut a = h.ame;
+                // Celui qui reste derrière attend, où qu'il soit.
+                self.faire_attendre(a.conjoint);
                 if a.rang >= 3 || self.regne(a.id).is_some() {
                     let f = self.regne(a.id).unwrap_or(h.fief as Fid);
                     let x = self.arrive(Evt::new(Genre::Pris).a(l).qui(a.id).trone(f).trone(autre).car(e).pese(14 + self.fiefs[f].titre as i32 * 13));

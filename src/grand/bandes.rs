@@ -335,7 +335,7 @@ impl Terre {
             let prix = (n as i64 * self.cours / 420).max(n as i64 / 30 + 1);
             if (2..=6).contains(&mois) {
                 let ici = self.lieux[self.troupes[t].ou as usize].case as usize;
-                let client = self.actives.iter().flat_map(|&g| (0..2).map(move |c| (g, c))).filter_map(|(g, c)| { let f = *self.guerres[g].camps[c].first()? as Fid; let km = self.carte.distance(ici, self.lieux[self.fiefs[f].siege as usize].case as usize); (self.fiefs[f].or >= prix / 2 && km < 380 && self.fiefs[f].las < 60).then_some((self.fiefs[f].or / prix.max(1) * 40 - km as i64, g, c, f)) }).max();
+                let client = self.actives.iter().flat_map(|&g| (0..2).map(move |c| (g, c))).filter_map(|(g, c)| { let f = *self.guerres[g].camps[c].first()? as Fid; let km = self.carte.distance(ici, self.lieux[self.fiefs[f].siege as usize].case as usize); (self.fiefs[f].or >= prix / 2 && km < self.portee(380) && self.fiefs[f].las < 60).then_some((self.fiefs[f].or / prix.max(1) * 40 - km as i64, g, c, f)) }).max();
                 if let Some((_, g, c, f)) = client.filter(|_| d.pct(45)) {
                     self.payer(Bourse::Fief(f as u16), Bourse::Troupe(t as u16), prix / 2);
                     self.troupes[t].du = Some((f as u16, prix / 2));

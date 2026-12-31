@@ -194,7 +194,7 @@ impl Terre {
                     self.retirer_les_morts(l, &[p], Fin::Supplice, Some(m));
                 } else if self.fiefs[f].titre >= Titre::Comte && self.fiefs[f].suzerain != u16::MAX {
                     self.lieux[l].ames.remove(k);
-                    if x.conjoint != 0 { if let Some(q) = self.lieux[l].trouver(x.conjoint) { self.lieux[l].ames[q].etat |= ATTEND; } }
+                    self.faire_attendre(x.conjoint);
                     self.prison.push(Captif { ame: x, fief: f as u16, chez: t as u16, evt: e, depuis: self.date });
                 }
             }
