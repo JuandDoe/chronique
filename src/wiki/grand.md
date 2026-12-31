@@ -37,6 +37,8 @@ La carte va du continent jusqu'à la rue : molette pour s'approcher, glisser pou
 - **Marcher avec l'armée** : la fiche d'un soldat ou d'un membre de la suite propose son voyage.
   La scène suit son `Aid` sur les vraies routes, avec toutes les entrées, les sorties et les armes enregistrées — jamais un échantillon.
   La place dans la colonne est reconstituée pour le dessin, et le texte le dit. Les mondes écrits avant la forme 6 n'ont pas ce journal ; on ne leur invente pas un passé.
+- **Vivre la catastrophe** : la fiche de quiconque vivait là quand le feu, l'eau ou la terre ont frappé propose de revivre ce jour-là.
+  La page pose la rue à cette date et le malheur se déchaîne autour de ceux qui y étaient — le feu gagne de toit en toit, l'eau monte, la terre tremble.
 - **La nouvelle qui court** : après une bataille, qui le sait déjà, et qui met encore une assiette de trop.
 - **Effacer un jour** : « Et si ce n'était pas arrivé ? » Le monde entier se refait sans lui, et se pose à côté du premier.
 - **Les mondes empilés** : sur l'accueil, ce bouton liste les mondes autour de celui-ci — ceux qu'on a refaits sans un jour, rangés dans `.monde/sans-NUMÉRO`, et les autres dossiers de mondes gardés à côté. Chacun y dit sa graine, ses ans, ses vivants et ce qu'il pèse ; un monde refait se rouvre d'un clic, en quelques secondes. Le serveur les ouvre un par un, et n'en garde qu'un en mémoire à la fois.
