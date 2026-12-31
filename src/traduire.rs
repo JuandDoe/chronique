@@ -30,7 +30,7 @@ use std::path::Path;
 /// Nombre de personnes (vivantes et mortes) au-delà duquel on ne traduit pas sans demande explicite.
 pub const MAXIMUM_DEFAUT: usize = 120;
 /// Limite de sécurité pour ne pas créer une bulle de plusieurs dizaines de milliers de corps.
-pub const MAXIMUM_ABSOLU: usize = 500;
+pub const MAXIMUM_ABSOLU: usize = 2000;
 /// Population du monde technique qui entoure le lieu traduit.
 const AMES_ACCUEIL: usize = 100;
 /// Âge du monde technique : vingt ans pour éprouver ses index et trouver une ombre de témoin.
@@ -646,8 +646,8 @@ mod essais {
         ], croix: vec![] });
         let a = traduire(&x, 2).unwrap();
         assert_eq!((a.personnes.len(), a.foyers, a.foyers_ignores, a.personnes_ignorees), (2, 1, 1, 3));
-        assert!(traduire(&x, 1).err().unwrap().contains("sans dépasser 500"));
-        let trop_grand = instantane_avec((1..=501).map(|id| personne(id, d - 30 * 12, 30, false)).collect(), vec![]);
+        assert!(traduire(&x, 1).err().unwrap().contains("sans dépasser 2000"));
+        let trop_grand = instantane_avec((1..=2001).map(|id| personne(id, d - 30 * 12, 30, false)).collect(), vec![]);
         let erreur = traduire(&trop_grand, MAXIMUM_ABSOLU).err().unwrap();
         assert!(erreur.contains("limite absolue") && !erreur.contains("augmente --maximum"));
     }
