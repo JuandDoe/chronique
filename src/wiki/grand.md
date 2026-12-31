@@ -34,6 +34,9 @@ La carte va du continent jusqu'à la rue : molette pour s'approcher, glisser pou
   date la chute de son monde en années avant l'arrivée des bateaux, et liste les sites qu'on voit encore — ruines, enceintes, tombeaux, voies.
   Elle ne prétend pas connaître toute cette civilisation. Ni âme ni événement n'y naît : les arrivants découvrent des ruines dont ils ne connaissent pas les noms.
 - **Rejouer une bataille** : dans le vrai pré, homme par homme. On peut en suivre un.
+- **Marcher avec l'armée** : la fiche d'un soldat ou d'un membre de la suite propose son voyage.
+  La scène suit son `Aid` sur les vraies routes, avec toutes les entrées, les sorties et les armes enregistrées — jamais un échantillon.
+  La place dans la colonne est reconstituée pour le dessin, et le texte le dit. Les mondes écrits avant la forme 6 n'ont pas ce journal ; on ne leur invente pas un passé.
 - **La nouvelle qui court** : après une bataille, qui le sait déjà, et qui met encore une assiette de trop.
 - **Effacer un jour** : « Et si ce n'était pas arrivé ? » Le monde entier se refait sans lui, et se pose à côté du premier.
 - **Les mondes empilés** : sur l'accueil, ce bouton liste les mondes autour de celui-ci — ceux qu'on a refaits sans un jour, rangés dans `.monde/sans-NUMÉRO`, et les autres dossiers de mondes gardés à côté. Chacun y dit sa graine, ses ans, ses vivants et ce qu'il pèse ; un monde refait se rouvre d'un clic, en quelques secondes. Le serveur les ouvre un par un, et n'en garde qu'un en mémoire à la fois.

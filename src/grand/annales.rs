@@ -6,7 +6,9 @@ use super::ames::{Aid, Date};
 use super::evts::{Eid, Genre, NULLE_PART};
 use super::fiefs::{Fid, Titre};
 use super::guerre::Armee;
+use super::melee::Arme;
 use super::{Terre, PAS};
+use std::collections::BTreeMap;
 
 /// Un compte de tous les gens, lieu par lieu.
 #[derive(Clone, Debug)]
@@ -20,6 +22,12 @@ pub struct Marche { pub evt: Eid, pub quand: u32, pub ou: u16, pub hommes: u32 }
 /// Un malheur est passé là ce mois-là.
 #[derive(Clone, Copy, Debug)]
 pub struct Touche { pub evt: Eid, pub date: Date, pub lieu: u16, pub morts: u32 }
+/// Quelqu'un qui entre dans une armée, avec l'arme qu'il porte vraiment. `None` : un membre de la suite, sans arme de soldat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Entree { pub id: Aid, pub arme: Option<Arme> }
+/// Une halte et les changements de membres depuis la précédente. Les appels vides gardent la route des petites armées.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Appel { pub evt: Eid, pub quand: u32, pub ou: u16, pub hommes: u32, pub entres: Vec<Entree>, pub sortis: Vec<Aid> }
 
 #[derive(Default)]
 pub struct Annales {
@@ -41,6 +49,10 @@ pub struct Annales {
     pub sous: Vec<u16>,
     /// Ce qu'on a noté de chaque terre, dans l'ordre : des rangs dans `pays`.
     pub par_terre: Vec<Vec<u32>>,
+    /// Toutes les haltes, avec les identités qui entrent et sortent. Écrit séparément depuis la forme 6.
+    pub appels: Vec<Appel>,
+    /// Les membres connus à la dernière halte de chaque armée, pour ne noter que les changements. Reconstruit des `appels` à la réouverture.
+    pub membres: BTreeMap<Eid, BTreeMap<Aid, Option<Arme>>>,
 }
 
 /// À partir de combien d'hommes on suit une armée des yeux. Devant un mur, trente se remarquent aussi : le siège se voit de chaque fenêtre.
@@ -56,6 +68,40 @@ impl Annales {
         if let Some(k) = self.noms.iter().rev().take(400).position(|x| *x == n) { return (self.noms.len() - 1 - k) as u32; }
         self.noms.push(n);
         self.noms.len() as u32 - 1
+    }
+
+    /// Les membres réels d'une armée, soldats et suite, avec ce qu'ils portent. Aucun dé n'intervient ici.
+    fn actuels(a: &Armee) -> BTreeMap<Aid, Option<Arme>> {
+        a.hommes.iter().map(|h| (h.ame.id, Some(h.arme))).chain(a.suite.iter().map(|(_, a)| (a.id, None))).collect()
+    }
+    /// Note une halte et seulement ce qui a changé depuis la précédente. Une arme qui change est une sortie suivie d'une entrée.
+    fn appeler(&mut self, a: &Armee, quand: u32) {
+        let actuels = Self::actuels(a);
+        let avant = self.membres.entry(a.evt).or_default();
+        let mut sortis: Vec<Aid> = avant.iter().filter(|(id, arme)| actuels.get(*id) != Some(*arme)).map(|(id, _)| *id).collect();
+        let mut entres: Vec<Entree> = actuels.iter().filter(|(id, arme)| avant.get(*id) != Some(*arme)).map(|(id, arme)| Entree { id: *id, arme: *arme }).collect();
+        sortis.sort_unstable(); entres.sort_unstable_by_key(|e| e.id);
+        self.appels.push(Appel { evt: a.evt, quand, ou: a.ou, hommes: actuels.len() as u32, entres, sortis });
+        *avant = actuels;
+    }
+    /// La dernière halte d'une armée qui n'existe plus. On note d'abord ses membres actuels, puis leur sortie : une armée brève n'a pas de trou.
+    fn congedier_appel(&mut self, a: &Armee, quand: u32) {
+        self.appeler(a, quand);
+        let avant = self.membres.entry(a.evt).or_default();
+        let mut sortis: Vec<Aid> = avant.keys().copied().collect();
+        sortis.sort_unstable();
+        self.appels.push(Appel { evt: a.evt, quand, ou: a.ou, hommes: 0, entres: vec![], sortis });
+        avant.clear();
+    }
+    /// Refait le cache des membres sans relire le registre ni changer les appels.
+    pub fn reconstruire_membres(&mut self) {
+        self.membres.clear();
+        let (appels, membres) = (&self.appels, &mut self.membres);
+        for a in appels {
+            let m = membres.entry(a.evt).or_default();
+            for &p in &a.sortis { m.remove(&p); }
+            for e in &a.entres { m.insert(e.id, e.arme); }
+        }
     }
 }
 
@@ -96,15 +142,20 @@ impl Terre {
         self.annales.pas = quand;
         for a in &mut self.armees {
             // Une fois qu'on l'a vue, on ne la quitte plus : sinon elle sauterait d'un bout à l'autre du pays le jour où elle se disperse.
-            if a.vue == a.ou || a.hommes.len() < VISIBLE && a.siege.is_none() && a.vue == NULLE_PART { continue; }
-            a.vue = a.ou;
-            self.annales.marches.push(Marche { evt: a.evt, quand, ou: a.ou, hommes: (a.hommes.len() + a.suite.len()) as u32 });
+            if a.vue != a.ou && (a.hommes.len() >= VISIBLE || a.siege.is_some() || a.vue != NULLE_PART) {
+                a.vue = a.ou;
+                self.annales.marches.push(Marche { evt: a.evt, quand, ou: a.ou, hommes: (a.hommes.len() + a.suite.len()) as u32 });
+            }
+            // Les identités sont notées pour toutes les armées, même celles que la carte ne montre pas encore.
+            self.annales.appeler(a, quand);
         }
     }
     /// Une armée n'est plus là : dispersée, rentrée chez elle, ou fondue dans une autre. Zéro homme : c'est fini.
     pub(super) fn congedier(&mut self, k: usize) -> Armee {
         let a = self.armees.remove(k);
-        if a.vue != NULLE_PART { let quand = self.annales.pas.max(self.date as u32 * 6); self.annales.marches.push(Marche { evt: a.evt, quand, ou: a.ou, hommes: 0 }); }
+        let quand = self.annales.pas.max(self.date as u32 * 6);
+        if a.vue != NULLE_PART { self.annales.marches.push(Marche { evt: a.evt, quand, ou: a.ou, hommes: 0 }); }
+        self.annales.congedier_appel(&a, quand);
         a
     }
     pub(super) fn toucher(&mut self, evt: Eid, lieu: usize, morts: usize) { let date = self.date; self.annales.touches.push(Touche { evt, date, lieu: lieu as u16, morts: morts as u32 }); }
@@ -144,4 +195,39 @@ impl Terre {
     pub fn gens_en(&self, l: usize, d: Date) -> u32 { self.annales.cliches.iter().min_by_key(|c| (c.date - d).abs()).and_then(|c| c.gens.get(l)).copied().unwrap_or(0) }
     /// Le milieu d'un lieu, en points de la carte : en kilomètres.
     pub fn point(&self, l: usize) -> (i32, i32) { let (x, y) = self.carte.ou(self.lieux[l].case as usize); (x * PAS as i32 + PAS as i32 / 2, y * PAS as i32 + PAS as i32 / 2) }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+    use crate::grand::Taille;
+
+    /// Chaque appel reconstruit exactement les membres de sa halte, et le cache final retrouve les armées qui existent encore.
+    #[test]
+    fn les_appels_reproduisent_les_vrais_membres_sans_echantillon() {
+        let mut w = Terre::creer(11, Taille::Royaume, None).unwrap();
+        for _ in 0..500 {
+            w.passer_un_an();
+            if !w.annales.appels.is_empty() && !w.armees.is_empty() { break; }
+        }
+        assert!(!w.annales.appels.is_empty() && !w.armees.is_empty(), "ce monde doit avoir une armée active");
+        let mut membres: BTreeMap<Eid, BTreeMap<Aid, Option<Arme>>> = BTreeMap::new();
+        for (i, a) in w.annales.appels.iter().enumerate() {
+            let m = membres.entry(a.evt).or_default();
+            for &p in &a.sortis { m.remove(&p); }
+            for e in &a.entres {
+                assert!(w.registre.vie(e.id).is_some(), "l'appel {i} cite #{}, qui n'existe pas", e.id);
+                m.insert(e.id, e.arme);
+            }
+            assert_eq!(m.len(), a.hommes as usize, "les membres de l'appel {i}");
+        }
+        for a in &w.armees {
+            let attendus = Annales::actuels(a);
+            assert_eq!(membres.get(&a.evt), Some(&attendus), "les membres de l'armée {}", a.evt);
+            assert!(w.annales.appels.iter().any(|x| x.evt == a.evt), "même une petite armée est notée");
+        }
+        w.annales.reconstruire_membres();
+        assert_eq!(w.annales.membres, membres, "le cache reconstruit est celui des appels");
+        assert!(w.lois().is_empty(), "{:?}", w.lois());
+    }
 }

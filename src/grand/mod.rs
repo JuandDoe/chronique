@@ -45,6 +45,7 @@ pub mod journee;
 pub mod lieux;
 pub mod loupe;
 pub mod malheurs;
+pub mod marche;
 pub mod memoire;
 pub mod melee;
 pub mod mondes;

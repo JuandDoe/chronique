@@ -48,7 +48,7 @@ Les personnes importées reçoivent leur `sceau` de leur `Etoile` du grand monde
   - [x] **traduire** : construire un `Monde` du petit moteur valide depuis un instantané, dans un monde d'accueil technique borné (personnes, familles, liens, index) — les invariants de `src/modele.rs` et `src/sim/` sont vérifiés par `lois(0)` et par l'ouverture en spectateur.
   - [x] **regarder** : `cd jeu && cargo run --release -- --instantane FICHIER --rendu pixel` ouvre le fichier en spectateur sans `--qui`, sans écrire de `.partie` ; `--maximum N` borne la traduction (120 par défaut, 500 max).
   - [x] **jouer** (idée D, à l'échelle d'un instantané) : `--instantane FICHIER --qui NOM` ou `--qui '#Aid'` choisit une personne dans tout le fichier, impose son foyer entier et joue sa vie dans le petit monde, sans `.partie`.
-  - [ ] idées 90-93 : un homme dans la ligne, marcher avec l'armée, chercher les siens, vivre la catastrophe.
+  - [ ] idée 93 : vivre la catastrophe (90, 91 et 92 sont faites).
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
 ## L'idée
@@ -91,7 +91,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [x] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [x] 88 concours des mondes · [x] 89 générique de fin
 
-**Dedans** : [x] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [x] 92 chercher les siens · [ ] 93 vivre la catastrophe
+**Dedans** : [x] 90 un homme dans la ligne · [x] 91 marcher avec l'armée · [x] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
 **Venues en route** : [x] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué ·
 [x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur ·
@@ -399,7 +399,7 @@ Les cinq cibles du moteur donnent 246 réussites ; le jeu donne 33 réussites et
 ## La terre d'avant (idée 6)
 
 `src/grand/avant.rs` dresse un peuple ancien, une chute antérieure au débarquement et des sites sur de vraies cases de terre, avec la règle de dés séparée `"avant"`.
-Le décor est persisté dans `Terre` : `FORME = 5` écrit `avant` après le registre ; la forme 4 reste lisible en le reconstruisant, et les octets surnuméraires sont refusés dans les deux formes.
+Le décor est persisté dans `Terre` depuis la forme 5, après le registre ; la forme 4 reste lisible en le reconstruisant. La forme 6 ajoute les appels des armées après `avant` ; les formes 4 et 5 restent lisibles et les octets surnuméraires sont refusés.
 La page à part `x15` et les croix de l'affiche le rendent visible. Les noms sont prêtés par la chronique : les arrivants ne connaissent ni ce peuple ni les noms des ruines. Aucune âme ni aucun événement antérieur n'est injecté dans la simulation.
 Preuves exécutées : les essais `grand::avant`, `grand::garder`, `grand::tables`, `grand::coffre` et `grand::affiche` passent, ainsi que les 46 essais `grand::` du jalon.
 `cargo run --quiet --locked -- affiche monde-1-royaume --sortie /tmp/chronique-avant-preuve.svg` a écrit 739 346 octets ; le groupe SVG `sites-d-avant` contient 15 croix et la légende est lisible.
@@ -427,6 +427,16 @@ La fiche de tout participant réel, vivant ou mort, porte le geste « Vivre … 
 Preuve navigateur sur `/tmp/chronique-monde-90`, bataille 45088 des Quatre-Vents-le-Lac (72 358 hommes) : depuis `p6614558`, le geste sélectionne `choisi = 0`,
 `aid = 6614558`, `suit = true`, nomme Cédric Maresnay et écrit `h=6614558` dans l'adresse. Une seconde ouverture directe de cette adresse montre l'homme entouré et son destin à l'image.
 L'essai `grand::vies::essais::vivre_sa_bataille_depuis_la_fiche` passe, et `node --check` valide les deux scripts modifiés.
+
+## Marcher avec l'armée (idée 91)
+
+`annales.appels` note chaque halte de chaque armée, y compris les petites : lieu, effectif, entrées avec leur vraie arme et sorties par `Aid`. Les fusions sortent d'un événement et entrent dans l'autre ; aucun dé n'est tiré et la carte garde son ancien filtrage.
+La forme 6 écrit ces appels après la terre d'avant. Les formes 4 et 5 restent lisibles avec un journal vide, sans inventer les membres du passé ; le cache des membres est reconstruit des appels à la réouverture.
+La fiche d'un membre porte « Marcher avec l'armée ». `/marche/Aid` ne sert que les armées de cette personne, en colonnes compressées ; `web/marche.js` rejoue les effectifs et suit l'Aid sur `Chemins.aller`, avec `#a=PAS&h=Aid`.
+La route, les membres et les armes sont enregistrés. La place dans la colonne est explicitement reconstituée à l'écran ; si la route connue est trop courte, seule la formation est prolongée, jamais la route dessinée.
+Preuves sur `/tmp/chronique-monde-91` : les 8 247 153 vies et 1 029 474 vivants sont identiques au monde sans journal, et la bataille 45088 est identique octet par octet.
+Pour Cédric Maresnay (`#6614558`), l'endpoint donne 5 armées, 48 haltes et 151 711 entrées. Chromium dessine 38 431 membres à la halte choisie, nomme et entoure Cédric, puis rouvre `a=63528.0&h=6614558` avec les mêmes 38 431 membres et aucune erreur JavaScript.
+Les essais `grand::annales`, `grand::marche` et `grand::garder` comparent les effectifs reconstitués, les armes, le cache et la continuation après réouverture. Un vrai monde en forme 5 a aussi été rouvert par `chronique affiche`.
 
 ## Pièges rencontrés
 

@@ -22,10 +22,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 const PAGE: &str = include_str!("web/page.html");
 const STYLE: &str = include_str!("web/style.css");
 /// Les morceaux de la page, dans l'ordre où ils se lisent.
-const SCRIPTS: [&str; 20] = [
+const SCRIPTS: [&str; 21] = [
     include_str!("web/monde.js"), include_str!("web/terre.js"), include_str!("web/rue.js"), include_str!("web/carte.js"),
     include_str!("web/frise.js"), include_str!("web/fiches.js"), include_str!("web/gens.js"), include_str!("web/hommes.js"),
-    include_str!("web/armees.js"), include_str!("web/scene.js"), include_str!("web/bataille.js"), include_str!("web/nouvelle.js"),
+    include_str!("web/armees.js"), include_str!("web/scene.js"), include_str!("web/marche.js"), include_str!("web/bataille.js"), include_str!("web/nouvelle.js"),
     include_str!("web/etsi.js"), include_str!("web/mondes.js"), include_str!("web/parchemin.js"), include_str!("web/croire.js"), include_str!("web/couve.js"),
     include_str!("web/malheur.js"), include_str!("web/film.js"), include_str!("web/page.js"),
 ];
@@ -134,6 +134,7 @@ impl Explorateur {
             "foyers" => { let l = n(0)? as usize; self.w.lieux.get(l)?; json(self.w.foyers_en_json(l, n(1)? as Date)) }
             "nouvelle" => json(self.nouvelle(n(0)?)?),
             "journee" => donnees(&serrer(&self.w.journee(self.traces(), n(0)?)?)),
+            "marche" => donnees(&serrer(&self.w.marche(n(0)?)?)),
             "rangs" => fiche(self.w.rangs(n(0)?)),
             "film" => json(self.film().to_string()),
             "couve" => json(self.w.ce_qui_couve((n(0)? as Date).min(self.w.date - 1)).json()),

@@ -22,6 +22,8 @@ pub struct Loupe {
     par_lieu: Vec<Vec<Eid>>,
     /// Les batailles mémorables où chacun était, indexées à la première demande.
     par_batailles: OnceLock<BTreeMap<Aid, Vec<Eid>>>,
+    /// Les armées dont chacun a été membre, indexées à la première demande (`marche.rs`).
+    par_marches: OnceLock<BTreeMap<Aid, Vec<Eid>>>,
     releve: OnceLock<Releve>,
     pub(super) feuilleton: OnceLock<Vec<super::feuilleton::Episode>>,
     /// Les accès de rancune entre deux pays (`couve.rs`).
@@ -51,7 +53,7 @@ impl Loupe {
         }
         par_qui.sort_unstable();
         par_qui.dedup();
-        Loupe { t, vivants, par_qui, par_lieu, par_batailles: OnceLock::new(), releve: OnceLock::new(), feuilleton: OnceLock::new(), couve: OnceLock::new() }
+        Loupe { t, vivants, par_qui, par_lieu, par_batailles: OnceLock::new(), par_marches: OnceLock::new(), releve: OnceLock::new(), feuilleton: OnceLock::new(), couve: OnceLock::new() }
     }
     /// Le relevé du registre entier : fait la première fois qu'on le demande.
     pub fn releve(&self) -> &Releve { self.releve.get_or_init(|| Releve::faire(self)) }
@@ -83,6 +85,19 @@ impl Loupe {
                     if v.last() != Some(&b.evt) { v.push(b.evt); }
                 }
             }
+            m
+        });
+        index.get(&p).map_or(&[], Vec::as_slice)
+    }
+    /// Les armées dont cette personne a été membre, sans parcourir tous les appels à chaque fiche.
+    pub fn marches_de(&self, p: Aid) -> &[Eid] {
+        let index = self.par_marches.get_or_init(|| {
+            let mut m = BTreeMap::<Aid, Vec<Eid>>::new();
+            for a in &self.t.annales.appels {
+                for e in &a.entres { m.entry(e.id).or_default().push(a.evt); }
+                for &q in &a.sortis { m.entry(q).or_default().push(a.evt); }
+            }
+            for v in m.values_mut() { v.sort_unstable(); v.dedup(); }
             m
         });
         index.get(&p).map_or(&[], Vec::as_slice)

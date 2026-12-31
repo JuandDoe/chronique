@@ -194,7 +194,23 @@ garde! {
     Etat { date fief nom titre tete seigneur gens }
     Marche { evt quand ou hommes }
     Touche { evt date lieu morts }
-    Annales { noms terres pays cliches poudre marches pas touches verre sous par_terre }
+    Entree { id arme }
+    Appel { evt quand ou hommes entres sortis }
+}
+
+/// Les annales gardent leur ancienne forme dans le flot principal. Les appels et le cache des membres sont écrits à part depuis la forme 6.
+impl Garde for Annales {
+    fn ecrire(&self, o: &mut Vec<u8>) {
+        self.noms.ecrire(o); self.terres.ecrire(o); self.pays.ecrire(o); self.cliches.ecrire(o); self.poudre.ecrire(o);
+        self.marches.ecrire(o); self.pas.ecrire(o); self.touches.ecrire(o); self.verre.ecrire(o); self.sous.ecrire(o); self.par_terre.ecrire(o);
+    }
+    fn lire(r: &mut &[u8]) -> Option<Annales> {
+        Some(Annales {
+            noms: Garde::lire(r)?, terres: Garde::lire(r)?, pays: Garde::lire(r)?, cliches: Garde::lire(r)?, poudre: Garde::lire(r)?,
+            marches: Garde::lire(r)?, pas: Garde::lire(r)?, touches: Garde::lire(r)?, verre: Garde::lire(r)?, sous: Garde::lire(r)?, par_terre: Garde::lire(r)?,
+            ..Default::default()
+        })
+    }
 }
 
 /// Les soldats d'une bataille se suivent par numéro : l'écart suffit, et trois mille batailles tiennent sur une clé.
@@ -265,7 +281,9 @@ pub fn ouvrir_tout(mut r: &[u8]) -> Option<Vec<u8>> {
 
 /// Ce que ce fichier sait lire. À augmenter dès qu'une structure change : un vieux monde se refuse poliment, il ne se lit pas de travers.
 /// La forme 4 se rouvre encore : elle n'écrivait pas la terre d'avant, qu'on redresse alors à la lecture, des mêmes dés.
-const FORME: u32 = 5;
+/// La forme 5 ne connaissait pas les appels des armées ; on la lit avec un journal vide, sans inventer les membres du passé.
+const FORME: u32 = 6;
+const FORME_AVANT: u32 = 5;
 const FORME_SANS_AVANT: u32 = 4;
 const ENTETE: &[u8; 16] = b"CHRONIQUE-TERRE\n";
 
@@ -307,8 +325,14 @@ fn mal(m: &str) -> Error { Error::new(ErrorKind::InvalidData, m.to_string()) }
 impl Terre {
     /// Tout ce qu'il faut pour continuer. Les vies finies sont déjà dans leur registre.
     fn tasser(&self) -> Vec<u8> {
+        let mut o = self.tasser_forme_cinq();
+        // Depuis la forme 6, les identités qui marchent s'écrivent après la terre d'avant. Le cache, lui, se reconstruit.
+        self.annales.appels.ecrire(&mut o);
+        o
+    }
+    /// Ce que la forme 5 écrivait : tout le monde et la terre d'avant, sans les appels des armées.
+    fn tasser_forme_cinq(&self) -> Vec<u8> {
         let mut o = self.tasser_sans_l_avant();
-        // La terre d'avant s'écrit à la fin, après le registre : c'est le seul changement depuis la forme 4.
         self.avant.ecrire(&mut o);
         o
     }
@@ -335,9 +359,16 @@ impl Terre {
         carte.cases = Garde::lire(r)?;
         let evts = Colonnes::lire(r)?.0;
         let registre = Registre::lire(r, vies)?;
-        // La terre d'avant : écrite après le registre depuis la forme 5, et refusée si des octets traînent ou ne veulent rien dire.
-        // En forme 4, elle n'y était pas : on la redresse des mêmes dés, sur la carte telle qu'on vient de la lire.
-        let avant = if forme == FORME { let a = Avant::lire(r)?; if !r.is_empty() { return None; } a } else { if !r.is_empty() { return None; } Avant::dresser(graine, &carte) };
+        // La terre d'avant est écrite depuis la forme 5, les appels depuis la forme 6. Dans les anciennes formes, on ne les invente pas.
+        let (avant, appels) = match forme {
+            FORME => { let a = Avant::lire(r)?; let v = Vec::<Appel>::lire(r)?; if !r.is_empty() { return None; } (a, v) }
+            FORME_AVANT => { let a = Avant::lire(r)?; if !r.is_empty() { return None; } (a, vec![]) }
+            FORME_SANS_AVANT => { if !r.is_empty() { return None; } (Avant::dresser(graine, &carte), vec![]) }
+            _ => return None,
+        };
+        let mut annales: Annales = annales;
+        annales.appels = appels;
+        annales.reconstruire_membres();
         Some(Terre {
             graine, taille, carte, avant, date, lieux, gens, tenu, registre, peuples, outils, evts,
             noms_pris, cendres, fiefs, branches, maisons, regnes: compter_les_regnes(&figures), figures,
@@ -364,7 +395,7 @@ impl Terre {
     pub fn rouvrir(c: &Carnet) -> Result<Terre> {
         let v = std::fs::read(c.etat())?;
         let mut r = v.strip_prefix(ENTETE).ok_or_else(|| mal("ce n'est pas un monde de Chronique"))?;
-        let forme = match u32::lire(&mut r) { Some(f) if f == FORME || f == FORME_SANS_AVANT => f, _ => return Err(mal("ce monde a été écrit par une autre version de Chronique : relance la même graine")) };
+        let forme = match u32::lire(&mut r) { Some(f) if f == FORME || f == FORME_AVANT || f == FORME_SANS_AVANT => f, _ => return Err(mal("ce monde a été écrit par une autre version de Chronique : relance la même graine")) };
         let v = ouvrir_tout(r).ok_or_else(|| mal("ce monde est abîmé"))?;
         Terre::detasser(&v, Some(&c.vies()), forme).ok_or_else(|| mal("ce monde est abîmé"))
     }
@@ -393,11 +424,14 @@ mod essais {
         let mut v = Terre::rouvrir(&c).unwrap();
         assert_eq!(empreinte(&w), empreinte(&v), "le même monde, juste après");
         assert_eq!(w.avant, v.avant, "la terre d'avant, juste après");
+        assert_eq!(w.annales.appels, v.annales.appels, "les appels, juste après");
+        assert_eq!(w.annales.membres, v.annales.membres, "le cache reconstruit, juste après");
         assert_eq!(w.registre.vie(1234), v.registre.vie(1234));
         let e = |w: &mut Terre| { for _ in 0..60 { w.passer_un_an(); } empreinte(w) };
         // Chacun son registre : l'original d'abord, en mémoire, puis l'autre depuis le fichier.
         let attendu = e(&mut w);
         assert_eq!(e(&mut v), attendu, "soixante ans plus tard");
+        assert_eq!(w.annales.appels, v.annales.appels, "les mêmes appels après soixante ans");
         assert!(v.lois().is_empty(), "{:?}", v.lois());
         std::fs::remove_dir_all(&c.0).unwrap();
     }
@@ -422,9 +456,24 @@ mod essais {
         assert!(!v.avant.sites.is_empty());
         let e = |w: &mut Terre| { for _ in 0..30 { w.passer_un_an(); } empreinte(w) };
         let attendu = e(&mut w);
-        assert_eq!(e(&mut v), attendu, "trente ans plus tard, comme si le fichier avait toujours été en forme 5");
+        assert_eq!(e(&mut v), attendu, "trente ans plus tard, comme si le fichier avait toujours été en forme 4");
         assert!(v.lois().is_empty(), "{:?}", v.lois());
         std::fs::remove_dir_all(&c.0).unwrap();
+    }
+
+    /// La forme 5 reste lisible : elle n'a pas d'appels, et on ne lui en invente pas.
+    #[test]
+    fn un_monde_de_la_forme_5_s_ouvre_sans_inventer_ses_appels() {
+        let mut w = Terre::creer(11, Taille::Royaume, None).unwrap();
+        for _ in 0..42 { w.passer_un_an(); }
+        let o = w.tasser_forme_cinq();
+        let v = Terre::detasser(&o, None, FORME_AVANT).unwrap();
+        assert_eq!(empreinte(&w), empreinte(&v));
+        assert_eq!(v.avant, w.avant);
+        assert!(v.annales.appels.is_empty() && v.annales.membres.is_empty());
+        let mut de_trop = o;
+        de_trop.push(0);
+        assert!(Terre::detasser(&de_trop, None, FORME_AVANT).is_none(), "un octet de trop après la forme 5");
     }
 
     /// Ce qui ne veut rien dire se refuse : une terre d'avant coupée, ou des octets de trop après elle.

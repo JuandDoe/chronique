@@ -107,6 +107,8 @@ impl Loupe {
             if d < v.ne as Date || d > fin { continue; }
             f.blocs.push(Bloc::Geste("ligne", b.evt, format!("Vivre {} dans la ligne", clair(&t.appeler(b.evt)))));
         }
+        // Marcher avec les armées dont il a été membre : toutes les haltes et tous les membres sont dans les appels, sans échantillon.
+        if !self.marches_de(p).is_empty() { f.blocs.push(Bloc::Geste("marche", p, "Marcher avec l’armée".into())); }
         f.liste(if miens.len() == 1 { "Son enfant" } else { "Ses enfants" }, miens.iter().map(|&q| bref(q)).collect());
         if fratrie.len() > 1 { f.liste("Du même ventre", fratrie.iter().filter(|&&q| q != p).map(|&q| bref(q)).collect()); }
         // De mère en mère, jusqu'au bateau.

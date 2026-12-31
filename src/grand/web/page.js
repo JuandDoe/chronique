@@ -104,6 +104,12 @@ async function commencer() {
       if (o.q) j.choisir(+o.q);
       if (o.h) j.viser("p" + o.h);
     }
+    else if (o.a && o.h) {
+      const m = await Gestes.marche(+o.h, "", true);
+      m.aller(+(o.a || m.debut));
+      if (o.x) voler(+o.x, +o.y, +o.e); else await m.toutVoir(0);
+      if (o.j) await lire(o.j);
+    }
     else if (o.n) { const n = await Gestes.nouvelle(+o.n, "", true); if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+(o.t || 0)); }
     else if (o.o) { const n = await Gestes.onde(0, "", true); if (n) { if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+o.o); } }
     else if (o.j === "ecart") { const f = await demander("/ecart"); if (f) montrerFiche(f, "ecart"); } else if (o.j) await lire(o.j, !o.d && o.j[0] === "h"); else if (!location.hash.slice(1)) { await lire("x0"); toutVoir(0); }
