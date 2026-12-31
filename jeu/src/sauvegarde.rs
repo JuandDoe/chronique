@@ -3,7 +3,7 @@
 
 use crate::{accueil::{accueillir, Reglages}, Options, Partie as Jeu};
 use bevy::prelude::*;
-use chronique::{bulle::{partie::*, session, session::{bulle_initiale, Session, Source}, Bulle, Ordre}, export::Plume, modele::Monde, sim::destins::Destin};
+use chronique::{bulle::{partie::*, session, session::{bulle_initiale, Session, Source}, Bulle}, export::Plume, modele::Monde, sim::destins::Destin};
 use std::{path::{Path, PathBuf}, sync::{atomic::{AtomicU64, Ordering}, Mutex}};
 
 /// Secondes entre deux sauvegardes automatiques.
@@ -410,6 +410,7 @@ pub fn relancer() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chronique::bulle::Ordre;
 
     /// Une version se garde une fois, et ne garde des autres que celles dont une partie ou une session a encore besoin.
     #[test]
