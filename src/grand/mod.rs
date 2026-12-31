@@ -471,7 +471,33 @@ impl Terre {
         self.noter_le_mois();
         self.noter_l_annee();
         let _ = self.registre.ranger();
+        self.recoudre_les_liens();
         self.date = debut + 12;
+    }
+
+    /// Les liens conjugaux ne restent pas pendants : à la fin de l'année, comme les terres
+    /// sans maître sont pourvues à la fin du mois, tout lien dont un côté est coupé ou parti
+    /// sans l'autre est coupé des deux côtés. Les conjoints qui attendent (ATTEND) et les
+    /// captifs sont exemptés, comme la loi les exempte. Sans dés : même graine, même monde.
+    fn recoudre_les_liens(&mut self) {
+        for l in &mut self.lieux { l.ranger(); }
+        let mut coupures: Vec<(Aid, Aid)> = vec![];
+        for l in &self.lieux {
+            if l.mort.is_some() { continue; }
+            for a in &l.ames {
+                if a.conjoint == 0 || a.a(ATTEND) || a.metier == Metier::Captif { continue; }
+                if !l.trouver(a.conjoint).is_some_and(|j| l.ames[j].conjoint == a.id) { coupures.push((a.id, a.conjoint)); }
+            }
+        }
+        for (p, q) in coupures {
+            if let Some((Ou::Lieu(l), _)) = self.trouver(p) {
+                if let Some(k) = self.lieux[l].ames.iter().position(|a| a.id == p) {
+                    let x = &mut self.lieux[l].ames[k];
+                    if x.conjoint == q { x.conjoint = 0; x.etat = x.etat & !ATTEND | VEUF; }
+                }
+            }
+            self.couper_le_lien_restant(p, q);
+        }
     }
 
     /// La moisson, les morts, les berceaux, les noces : l'année de tout le monde.
