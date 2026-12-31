@@ -942,7 +942,7 @@ mod essais {
 
     #[test]
     fn posseder_une_ame_existante() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         let inc = Incarnation::posseder(t, aid).unwrap();
         assert_eq!(inc.moi(), aid);
@@ -951,13 +951,13 @@ mod essais {
 
     #[test]
     fn posseder_une_ame_inexistante_echoue() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         assert!(Incarnation::posseder(t, 999_999).is_err());
     }
 
     #[test]
     fn posseder_un_enfant_echoue() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let enfant = t
             .lieux
             .iter()
@@ -971,7 +971,7 @@ mod essais {
 
     #[test]
     fn regarder_dit_qui_est_la() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         let mut inc = Incarnation::posseder(t, aid).unwrap();
         let vue = inc.ordonner(OrdreGrand::Regarder).unwrap();
@@ -981,7 +981,7 @@ mod essais {
 
     #[test]
     fn parler_inscrit_un_evenement() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         // Trouve quelqu'un d'autre dans le même lieu.
         let Ou::Lieu(l) = t.trouver(aid).unwrap().0 else {
@@ -1003,7 +1003,7 @@ mod essais {
 
     #[test]
     fn aller_deplace_l_ame_et_inscrit_le_voyage() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         // Trouve une âme dans un lieu qui a des voisins.
         let mut trouve = None;
         for (l_idx, lieu) in t.lieux.iter().enumerate() {
@@ -1028,7 +1028,7 @@ mod essais {
 
     #[test]
     fn attendre_fait_avancer_le_monde() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         let an_avant = t.an();
         let mut inc = Incarnation::posseder(t, aid).unwrap();
@@ -1038,7 +1038,7 @@ mod essais {
 
     #[test]
     fn travailler_remplit_le_grenier_pour_les_nourriciers() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let nourricier = t
             .lieux
             .iter()
@@ -1059,7 +1059,7 @@ mod essais {
 
     #[test]
     fn les_ordres_sont_memorises() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         let mut inc = Incarnation::posseder(t, aid).unwrap();
         inc.ordonner(OrdreGrand::Regarder).unwrap();
@@ -1099,7 +1099,7 @@ mod essais {
 
     #[test]
     fn epouser_lie_les_deux_ames() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         // Trouve deux adultes célibataires dans le même lieu.
         let mut couple = None;
         for lieu in &t.lieux {
@@ -1132,14 +1132,14 @@ mod essais {
 
     #[test]
     fn epouser_un_deja_marie_echoue() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         // Trouve quelqu'un de déjà marié.
         let marie = t.lieux.iter()
             .flat_map(|l| l.ames.iter())
             .find(|a| a.conjoint != 0 && a.age(t.date) >= 18)
             .map(|a| (a.id, a.conjoint));
         if let Some((a, conjoint)) = marie {
-            let mut inc = Incarnation::posseder(t, a).unwrap();
+            let inc = Incarnation::posseder(t, a).unwrap();
             // Épouser son propre conjoint ne devrait pas poser problème,
             // mais épouser quelqu'un d'autre si.
             // Ici on teste juste que l'action est refusée si déjà marié.
@@ -1151,7 +1151,7 @@ mod essais {
 
     #[test]
     fn combattre_produit_un_resultat() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         let Ou::Lieu(l) = t.trouver(aid).unwrap().0 else {
             panic!("devrait être dans un lieu");
@@ -1170,7 +1170,7 @@ mod essais {
 
     #[test]
     fn fonder_cree_un_nouveau_lieu() {
-        let mut t = terre_avec_gens();
+        let t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         let lieux_avant = t.lieux.len();
         let mut inc = Incarnation::posseder(t, aid).unwrap();
