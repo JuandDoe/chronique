@@ -461,6 +461,22 @@ Le seuil d'essaimage (110 personnes, `lieux.rs`) a été évalué et **conservé
 
 La taille `royaume` est strictement inchangée (déterminisme préservé, vérifié par les 51 essais `grand::` et clippy `-D warnings`).
 
+## Mise à l'échelle de l'émergence politique et culturelle
+
+Après le chantier de colonisation, la taille `monde` se remplissait de villages mais restait **sans politique** : à 200 ans, 0 fief, 1 seul peuple. Deux seuils calibrés pour `royaume` n'étaient jamais mis à l'échelle :
+
+- **Seuil d'émergence d'un chef** (`chefs_nouveaux()`, `fiefs.rs`) : 200 personnes fixes → `(200 * 18000 / mesure()).max(50)`. Royaume 200 (inchangé), continent 112, monde 80. Sur `monde`, la taille moyenne d'un lieu est de 142 personnes : avec le seuil à 200, presque aucun village n'y accédait.
+- **Écart linguistique** (`se_separer()`, `peuples.rs`) : `ECART = 2.1` fixe → `ECART * sqrt(18000 / mesure())`. Royaume 2.1 (inchangé), continent 1.58, monde 1.33. La dérive des accents est un marche aléatoire : plus le monde est grand, plus il faut de temps pour atteindre l'écart de rupture.
+
+Résultats mesurés sur `monde`, graine 1, 200 ans (avant : 0 fief, 1 peuple) :
+- **8 fiefs, 4 pays** formés (plus grand : pays d'Aiguelouve, 11 194 gens, 33 lieux)
+- **8 chefs, 8 guerres, 8 batailles, 7 sièges, 42 soumissions**, 9 héritages, 7 paix
+- Batailles nommées avec héros et tactiques : « bataille de Neuve-Aiguelouve en 184 : 71 contre 168, 21 morts en 83 min, héros 2 coups »
+
+La diversification culturelle (peuples) n'a pas encore éclos à 200 ans — l'écart linguistique scaled aide mais la dérive reste lente. À surveiller sur des tests plus longs.
+
+La taille `royaume` est strictement inchangée (déterminisme préservé, 51 essais `grand::`, clippy `-D warnings`).
+
 ## Pièges rencontrés
 
 - **Le registre brut n'est pas la vie vécue** : pour qui vit encore, `registre.vie()` rend l'état à la naissance (métier, enfants, maison) ; c'est `Loupe::vie()` qui y superpose l'état actuel. Tout ce qui exporte des vies passe par la loupe — l'essai de `descendre.rs` l'a trouvé en comparant au mauvais endroit.
