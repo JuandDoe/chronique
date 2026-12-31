@@ -109,6 +109,10 @@ impl Loupe {
         }
         // Marcher avec les armées dont il a été membre : toutes les haltes et tous les membres sont dans les appels, sans échantillon.
         if !self.marches_de(p).is_empty() { f.blocs.push(Bloc::Geste("marche", p, "Marcher avec l’armée".into())); }
+        // Vivre la catastrophe : celles qui sont tombées sur un lieu où il vivait, dans les années où il y était. La page pose la rue à cette date et le malheur se déchaîne (`malheur.js`).
+        for e in self.catastrophes_de(p, &v, fin) {
+            f.blocs.push(Bloc::Geste("catastrophe", e, format!("Vivre {}", clair(&t.appeler(e)))));
+        }
         f.liste(if miens.len() == 1 { "Son enfant" } else { "Ses enfants" }, miens.iter().map(|&q| bref(q)).collect());
         if fratrie.len() > 1 { f.liste("Du même ventre", fratrie.iter().filter(|&&q| q != p).map(|&q| bref(q)).collect()); }
         // De mère en mère, jusqu'au bateau.
@@ -130,6 +134,29 @@ impl Loupe {
         if maitre != NULLE_PART { if let Some(s) = t.etat_en(maitre, fin).map(|e| e.seigneur).filter(|&s| s != 0 && s != p) { f.blocs.push(Bloc::Geste("cousins", s, format!("Ce que {} et {} ont en commun", t.nom(p), t.nom(s)))); } }
         if noble.is_some() || self.traces(p).next().is_some() { f.blocs.push(Bloc::Geste("premiers", p, "De qui descend-on, mille ans après ?".into())); }
         f
+    }
+
+    /// Les catastrophes qui sont tombées sur un lieu où cette personne vivait, dans les années où elle y était.
+    /// Seules celles que la page sait montrer dans la rue (`FLEAUX` de `malheur.js`) : le feu, l'eau, la vague, la secousse, la cendre, le souffle.
+    fn catastrophes_de(&self, p: Aid, v: &Vie, fin: Date) -> Vec<Eid> {
+        let t = &self.t;
+        let ne = v.ne as Date;
+        // Les genres que `malheur.js` sait dessiner dans la rue, et qui passent le filtre « gros » de `vue.rs`.
+        const FLEAUX: &[Genre] = &[Genre::Incendie, Genre::Sac, Genre::Raid, Genre::DigueRompue, Genre::Vague, Genre::Tremblement, Genre::Eruption, Genre::LacSouffle, Genre::DernierSort];
+        let mut r = vec![];
+        let depart = if v.lieu_mort != v.lieu_ne { (ne + 20 * 12).min(fin) } else { fin };
+        for (l, de, a_) in [(v.lieu_ne, ne, depart), (v.lieu_mort, depart, fin)] {
+            if l as usize >= t.lieux.len() || de >= a_ { continue; }
+            for &e in self.ici(l as usize) {
+                let x = &t.evts[e as usize];
+                if x.lieu != l || !FLEAUX.contains(&x.genre) || !(de..=a_).contains(&x.date) || x.qui.contains(&p) { continue; }
+                // Il faut que l'événement soit dans les colonnes que la page reçoit (`gros` dans `vue.rs`).
+                if x.poids < 20 && t.morts_de(e) < 40 { continue; }
+                if !r.contains(&e) { r.push(e); }
+            }
+        }
+        r.sort_unstable();
+        r
     }
 
     /// Tout, dans l'ordre, avec l'âge qu'on avait.
@@ -289,5 +316,46 @@ mod essais {
         // Le rejeu reste celui du moteur : rejoué, il rend les mêmes morts que ceux qu'on a enterrés.
         let issue = b.rejouer(None).unwrap();
         for (c, camp) in b.camps.iter().enumerate() { assert_eq!(issue.compter(c, Sort::mort) as u32, camp.tues + camp.fuyards + camp.noyes, "camp {c}"); }
+    }
+
+    /// Le geste « Vivre ... » est sur la fiche de ceux qui vivaient là quand le malheur est tombé, et pas sur celle d'un autre.
+    #[test]
+    fn vivre_sa_catastrophe_depuis_la_fiche() {
+        let mut t = Terre::creer(1, Taille::Royaume, None).unwrap();
+        // Les genres que la page sait montrer dans la rue.
+        const FLEAUX: &[Genre] = &[Genre::Incendie, Genre::Sac, Genre::Raid, Genre::DigueRompue, Genre::Vague, Genre::Tremblement, Genre::Eruption, Genre::LacSouffle, Genre::DernierSort];
+        let mut trouve = None;
+        for _ in 0..800 {
+            t.passer_un_an();
+            for (e, x) in t.evts.iter().enumerate() {
+                if !FLEAUX.contains(&x.genre) || x.lieu as usize >= t.lieux.len() || x.poids < 20 && t.morts_de(e as Eid) < 40 { continue; }
+                // Quelqu'un qui vivait là à cette date, et qui n'est pas nommé dans l'événement.
+                let d = x.date;
+                for a in &t.lieux[x.lieu as usize].ames {
+                    let v = t.registre.vie(a.id).unwrap();
+                    if v.ne as Date <= d && (v.vit() || v.mort as Date >= d) && !x.qui.contains(&a.id) { trouve = Some((a.id, e as Eid, x.lieu)); break; }
+                }
+                if trouve.is_some() { break; }
+            }
+            if trouve.is_some() { break; }
+        }
+        let (p, evt, lieu) = trouve.expect("aucun malheur avec un témoin en huit cents ans");
+        let w = Loupe::new(t);
+        let v = w.vie(p).unwrap();
+        let fin = if v.vit() { w.t.date } else { v.mort as Date };
+        // La catastrophe est bien trouvée pour cette personne.
+        let siennes = w.catastrophes_de(p, &v, fin);
+        assert!(siennes.contains(&evt), "personne {p}, malheur {evt} au lieu {lieu} non trouvé dans {:?}", siennes);
+        // Le geste est sur sa fiche.
+        let geste = w.fiche_de_quelqu_un(p).is_some_and(|f| f.blocs.iter().any(|x| matches!(x, Bloc::Geste("catastrophe", e, s) if *e == evt && s.contains("Vivre"))));
+        assert!(geste, "personne {p}, malheur {evt} : pas de geste sur sa fiche");
+        // Quelqu'un de né après le malheur, au même lieu, ne l'a pas.
+        let x = &w.t.evts[evt as usize];
+        let trop_tard = w.t.lieux[lieu as usize].ames.iter().find(|a| { let v = w.t.registre.vie(a.id).unwrap(); v.ne as Date > x.date }).map(|a| a.id);
+        if let Some(q) = trop_tard {
+            let vq = w.vie(q).unwrap();
+            let finq = if vq.vit() { w.t.date } else { vq.mort as Date };
+            assert!(!w.catastrophes_de(q, &vq, finq).contains(&evt), "personne {q}, née après le malheur {evt}, l'a quand même");
+        }
     }
 }

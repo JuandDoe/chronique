@@ -20,7 +20,7 @@ Les personnes importées reçoivent leur `sceau` de leur `Etoile` du grand monde
 - [x] **7. Les civilisations** : foi (`foi.rs`), savoirs (`savoirs.rs`), chantiers, villes libres, émeutes et banques (`villes.rs`)
 - [x] **7 bis. Après la guerre** : armes qui changent, trois versions, le lendemain, la pierre, les os, la mémoire, les surnoms (`memoire.rs`)
 - [x] **8. La folie** : `folie.rs` (hantise, creux, dragon, années volées, roi de verre, procès du mort, charrette de poisson, celui qui ne meurt pas, oubli) et `verre.rs` (mages, leur ville, dernier sort, Verre, mur)
-- [ ] **9. Suivre** (en cours)
+- [x] **9. Suivre**
   - [x] garder un monde sur le disque, le rouvrir et le continuer (`garder.rs`, `annales.rs`)
   - [x] la loupe et les fiches : la page de n'importe qui, d'un lieu, d'un pays, d'une guerre, d'une bataille, d'un peuple, d'un culte,
     et seize pages à part (`loupe.rs`, `fiches.rs`, `vies.rs`, `cites.rs`, `releve.rs`, `tables.rs`)
@@ -43,12 +43,12 @@ Les personnes importées reçoivent leur `sceau` de leur `Etoile` du grand monde
   - [x] le dossier Obsidian (`coffre.rs`, `rendre.rs`)
   - [x] l'affiche à imprimer (`affiche.rs`, `chronique affiche`, `/affiche.svg`)
   - [x] les mondes empilés et le concours (`mondes.rs`, `web/mondes.js`, boutons de l'accueil)
-- [ ] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer. Jalons, dans l'ordre :
+- [x] **10. Dedans** : descendre du continent jusqu'à la rue, et y jouer. Jalons, dans l'ordre :
   - [x] **lire** : `chronique descendre DOSSIER LIEU [--an N] [--sortie F]` exporte un vrai lieu — son plan (`rue.rs`), ses foyers et leurs vies (`foyers.rs`, retrouvées dans le registre) — dans un fichier versionné (`descendre.rs`, mécanique `Garde` de `garder.rs`). Rien n'est inventé : l'essai vérifie que chaque vie est celle que la loupe sait, et que le fichier se relit octet par octet.
   - [x] **traduire** : construire un `Monde` du petit moteur valide depuis un instantané, dans un monde d'accueil technique borné (personnes, familles, liens, index) — les invariants de `src/modele.rs` et `src/sim/` sont vérifiés par `lois(0)` et par l'ouverture en spectateur.
   - [x] **regarder** : `cd jeu && cargo run --release -- --instantane FICHIER --rendu pixel` ouvre le fichier en spectateur sans `--qui`, sans écrire de `.partie` ; `--maximum N` borne la traduction (120 par défaut, 500 max).
   - [x] **jouer** (idée D, à l'échelle d'un instantané) : `--instantane FICHIER --qui NOM` ou `--qui '#Aid'` choisit une personne dans tout le fichier, impose son foyer entier et joue sa vie dans le petit monde, sans `.partie`.
-  - [ ] idée 93 : vivre la catastrophe (90, 91 et 92 sont faites).
+  - [x] idée 93 : vivre la catastrophe (90, 91, 92 et 93 sont faites).
 - [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
 ## L'idée
@@ -91,7 +91,7 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [x] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [x] 88 concours des mondes · [x] 89 générique de fin
 
-**Dedans** : [x] 90 un homme dans la ligne · [x] 91 marcher avec l'armée · [x] 92 chercher les siens · [ ] 93 vivre la catastrophe
+**Dedans** : [x] 90 un homme dans la ligne · [x] 91 marcher avec l'armée · [x] 92 chercher les siens · [x] 93 vivre la catastrophe
 
 **Venues en route** : [x] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué ·
 [x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur ·
@@ -437,6 +437,12 @@ La route, les membres et les armes sont enregistrés. La place dans la colonne e
 Preuves sur `/tmp/chronique-monde-91` : les 8 247 153 vies et 1 029 474 vivants sont identiques au monde sans journal, et la bataille 45088 est identique octet par octet.
 Pour Cédric Maresnay (`#6614558`), l'endpoint donne 5 armées, 48 haltes et 151 711 entrées. Chromium dessine 38 431 membres à la halte choisie, nomme et entoure Cédric, puis rouvre `a=63528.0&h=6614558` avec les mêmes 38 431 membres et aucune erreur JavaScript.
 Les essais `grand::annales`, `grand::marche` et `grand::garder` comparent les effectifs reconstitués, les armes, le cache et la continuation après réouverture. Un vrai monde en forme 5 a aussi été rouvert par `chronique affiche`.
+
+## Vivre la catastrophe (idée 93)
+
+La fiche de quiconque vivait là quand un malheur est tombé porte le geste « Vivre … ». `Loupe::catastrophes_de()` (`vies.rs`) retrouve ces jours-là : les genres que `malheur.js` sait dessiner dans la rue (feu, sac, raid, digue rompue, vague, tremblement, éruption, souffle du lac, dernier sort), sur le lieu de naissance ou de mort de la personne, dans les années où elle y était, et qui passent le filtre « gros » de `vue.rs` (poids ≥ 20 ou 40 morts).
+`Gestes.catastrophe` (`malheur.js`) retrouve l'événement dans les colonnes de la page, oublie ce qu'on a déjà montré, pose la date et vole jusqu'au lieu à une échelle où `Malheur.suivre()` prend le relais : le feu gagne, l'eau monte, la terre tremble, autour de ceux qui y étaient. Personne n'est inventé : le registre dit qui vivait là, et le malheur est celui que le moteur a fait tomber.
+L'essai `grand::vies::essais::vivre_sa_catastrophe_depuis_la_fiche` le garde : le geste est sur la fiche de celui qui était là, pas sur celle de qui est né après.
 
 ## Pièges rencontrés
 

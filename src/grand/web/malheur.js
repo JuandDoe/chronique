@@ -267,3 +267,19 @@ const Malheur = {
     const t = m.t * 47; return [k * (Math.sin(t) + .6 * Math.sin(t * 1.73 + 1)), k * (Math.sin(t * 1.31 + 2) + .5 * Math.sin(t * 2.17))];
   },
 };
+
+/// Depuis la fiche de quelqu'un qui était là (`vies.rs`) : poser la rue sur le lieu et le mois du malheur, et le laisser se déchaîner. `Malheur.suivre()` le prend dès qu'on y est, à la bonne date et assez près.
+Gestes.catastrophe = async (e, j) => {
+  // Retrouver l'événement dans les colonnes que la page a reçues.
+  let a = 0, b = M.e_id.length; while (a < b) { const m = (a + b) >> 1; if (M.e_id[m] < e) a = m + 1; else b = m; }
+  if (M.e_id[a] !== e) return;
+  const l = M.e_lieu[a], d = M.e_date[a];
+  if (l === NUL || l >= M.lx.length) return;
+  // Oublier ce qu'on a déjà montré : celui-ci doit se déchaîner.
+  Malheur.vu = null; Malheur.ici = null;
+  Temps.arreter(); Temps.aller(d);
+  if (!Villes.faites.get(l)) await Villes.demander(l);
+  // Assez près pour que `Malheur.suivre()` s'y mette (vue.e > 150), et centré sur la ville.
+  await voler(M.lx[l] + pris() / 2 / 200, M.ly[l], 200, 2200);
+  retenir();
+};
