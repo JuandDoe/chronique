@@ -195,6 +195,25 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
         garder_version(&dossier);
         return Ok((b, coffre(Some(Sauvegarde::Session(s)))));
     }
+    // Le grand monde : on possède une âme du Terre et on ouvre son lieu en bulle jouable, en pixel comme en simple.
+    if o.grand {
+        let graine = o.graine.unwrap_or(1);
+        let annees = o.annees.unwrap_or(50);
+        let taille = o.taille.unwrap_or(chronique::grand::Taille::Royaume);
+        let maximum = o.maximum.unwrap_or(chronique::traduire::MAXIMUM_DEFAUT);
+        let qui_aid = o.qui.as_deref().and_then(|q| q.strip_prefix('#')).and_then(|n| n.parse::<u32>().ok());
+        if o.qui.is_some() && qui_aid.is_none() {
+            return Err("--qui attend #Aid (ex: --qui #12) pour « --grand ».".into());
+        }
+        eprintln!("Le grand monde, graine {}, taille {}, {} ans…", graine, taille.nom(), annees);
+        let init = chronique::incarnation::ouvrir_le_lieu(graine, taille, annees, qui_aid, maximum, o.mois, o.heure)
+            .map_err(|e| format!("Impossible d'ouvrir le grand monde : {e}"))?;
+        eprintln!("{}", init.resume);
+        if let Some(c) = &init.choisi {
+            eprintln!("Vous êtes {} (#{}), {} ans. Fenêtre éphémère : le monde n'est pas gardé.", c.nom, c.aid, c.age);
+        }
+        return Ok((init.bulle, coffre(None)));
+    }
     // Un instantané est relu et traduit à chaque ouverture ; avec --session, ses octets sont embarqués dans un fichier durable.
     if let Some(f) = &o.instantane {
         let maximum = o.maximum.unwrap_or(chronique::traduire::MAXIMUM_DEFAUT);
@@ -478,6 +497,23 @@ mod tests {
         assert!(c.sauvegarde.is_none() && c.sauver(&b), "un instantane ne devient pas une partie");
         assert!(!doss.exists(), "ni la partie ni son dossier ne doivent etre crees");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn le_grand_monde_s_ouvre_sur_le_lieu_de_l_ame_possedee() {
+        let d = std::env::temp_dir().join(format!("chronique-grand-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let doss = d.join("parties");
+        let o = Options { grand: true, graine: Some(4), annees: Some(30), parties: Some(doss.clone()), ..Default::default() };
+        let (b, mut c) = ouvrir(&o).unwrap();
+        // On possède une âme du grand monde : ce n'est pas un témoin, elle est jouée, vivante, adulte.
+        let pid = b.moi;
+        assert!(!b.temoin && b.w.joue(pid) && b.w.vivant(pid) && b.w.adulte(pid));
+        assert!(b.corps.iter().any(|corps| corps.qui == pid), "l'âme possédée a un corps dans la bulle");
+        assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
+        assert!(c.sauvegarde.is_none() && c.sauver(&b), "une fenêtre éphémère ne devient pas une partie");
+        assert!(!doss.exists(), "ni la partie ni son dossier ne doivent etre crees");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

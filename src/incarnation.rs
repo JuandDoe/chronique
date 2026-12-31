@@ -16,6 +16,7 @@
 //! travailler, manger, épouser, fonder, combattre, enfanter. Chacune est un premier pas ;
 //! la liste s'allongera.
 
+use crate::bulle::session::{bulle_initiale, Initiale, Source};
 use crate::grand::ames::{durete, glisser, risque, ventre, Ame, Aid, Date, FEMME, VEUF};
 use crate::grand::evts::{Evt, Genre};
 use crate::grand::fiefs::PERSONNE;
@@ -849,6 +850,51 @@ impl Incarnation {
     }
 }
 
+/// Ouvre le lieu d'une âme du grand monde dans une bulle jouable — le premier pas du rendu graphique.
+///
+/// Crée le grand monde depuis la graine, le vieilli de `annees`, y possède une âme (celle demandée
+/// par `qui`, ou la première adulte d'un lieu peuplé), exporte son lieu courant par
+/// [`Loupe::instantane`] et le traduit en une [`crate::bulle::Bulle`] que `jeu/` sait rendre — en
+/// pixel comme en simple. C'est une fenêtre éphémère, comme `--instantane` : le monde n'est pas
+/// gardé, et la remontée des actes vers le registre est le chantier suivant. `mois` et `heure`
+/// règlent l'instant d'ouverture, comme pour un instantané.
+///
+/// Renvoie ce que [`bulle_initiale`] dit de l'ouverture : la bulle prête à jouer, la personne
+/// choisie, et le résumé pour le terminal.
+pub fn ouvrir_le_lieu(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, maximum: usize, mois: Option<u64>, heure: Option<u64>) -> Result<Initiale, String> {
+    let mut terre = Terre::creer(graine, taille, None)
+        .map_err(|e| format!("Impossible de créer le monde : {}", e))?;
+    for _ in 0..annees {
+        terre.passer_un_an();
+    }
+    // Choisit l'âme à posséder : celle demandée, ou la première adulte d'un lieu peuplé.
+    let aid = match qui {
+        Some(a) => a,
+        None => terre
+            .lieux
+            .iter()
+            .flat_map(|l| l.ames.iter())
+            .find(|a| a.age(terre.date) >= 18)
+            .map(|a| a.id)
+            .ok_or_else(|| "Le monde est vide : personne à posséder.".to_string())?,
+    };
+    let (ou, _) = terre
+        .trouver(aid)
+        .ok_or_else(|| format!("L'âme #{} n'existe pas ou est déjà morte.", aid))?;
+    let Ou::Lieu(l) = ou else {
+        return Err(format!("L'âme #{} n'est pas dans un lieu libre : on ne joue que depuis un lieu.", aid));
+    };
+    // Exporte le lieu courant, au dernier jour complet, et le traduit en bulle jouable.
+    let d = terre.date - 1;
+    let w = Loupe::new(terre);
+    let traces = Traces::faire(&w.t);
+    let x = w
+        .instantane(&traces, l, d)
+        .ok_or_else(|| "Impossible d'exporter ce lieu.".to_string())?;
+    let source = Source { chr: x.octets(), maximum, qui: Some(format!("#{}", aid)), mois, heure };
+    bulle_initiale(&source)
+}
+
 /// Joue une partie interactive dans le terminal.
 ///
 /// Crée un grand monde, y possède une âme, et laisse le joueur agir par
@@ -1084,6 +1130,22 @@ mod essais {
         let inc = Incarnation::posseder(t, aid).unwrap();
         assert_eq!(inc.moi(), aid);
         assert!(!inc.nom().is_empty());
+    }
+
+    #[test]
+    fn ouvrir_le_lieu_donne_une_bulle_jouable() {
+        let init = ouvrir_le_lieu(4, Taille::Royaume, 30, None, crate::traduire::MAXIMUM_DEFAUT, None, None).unwrap();
+        assert!(!init.resume.is_empty(), "le résumé dit ce qui a été ouvert");
+        let choisi = init.choisi.expect("une âme est possédée par défaut");
+        assert!(choisi.age >= 18, "on possède une adulte : {}", choisi.age);
+        assert!(!choisi.nom.is_empty());
+        // La bulle est un monde valide, prêt à jouer.
+        assert!(init.bulle.w.lois(0).is_empty(), "le monde traduit tient ses lois");
+    }
+
+    #[test]
+    fn ouvrir_le_lieu_refuse_une_ame_inconnue() {
+        assert!(ouvrir_le_lieu(4, Taille::Royaume, 30, Some(999_999), crate::traduire::MAXIMUM_DEFAUT, None, None).is_err());
     }
 
     #[test]

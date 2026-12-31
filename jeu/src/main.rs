@@ -30,7 +30,7 @@ mod sauvegarde;
 mod silhouettes;
 
 use bevy::{camera::ScalingMode, input::mouse::{AccumulatedMouseScroll, MouseScrollUnit}, prelude::*, render::view::screenshot::{save_to_disk, Screenshot}, sprite::Anchor, window::PrimaryWindow};
-use chronique::{bulle::{combat::*, plan::{Usage, COTE}, *}, export::couleurs, modele::*};
+use chronique::{bulle::{combat::*, plan::{Usage, COTE}, *}, export::couleurs, grand::Taille, modele::*};
 use accueil::{Lever, Reglages};
 use commandes::*;
 use manette::Manette;
@@ -51,6 +51,8 @@ Sans option, l'écran de départ : reprendre, commencer, choisir sa vie, régler
 Une de ces options y va droit, et reprend la dernière partie si rien ne s'y oppose.
 
   --graine N   même graine, même monde ; reprend la partie de ce monde s'il y en a une
+  --grand       possède une âme du grand monde et ouvre son lieu, en pixel ou en simple
+  --taille T    avec --grand : royaume (défaut), continent ou monde
   --nouvelle   recommence, sans toucher à l'ancienne partie
   --annees N   ce que le monde a vécu avant ton arrivée (défaut : 50)
   --lieu NOM   où tu arrives (défaut : le lieu le plus peuplé)
@@ -76,19 +78,31 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --page P     avec --photo, ouvre cette page : aide, sac, tiens, carte, vie, monde (avec --regarder), parties ; ou l'écran de départ : accueil, neuve, reglages";
 
 #[derive(Default)]
-struct Options { destin: Option<String>, qui: Option<String>, temoin: bool, instantane: Option<PathBuf>, maximum: Option<usize>, session: bool, session_de: Option<PathBuf>,
+struct Options { destin: Option<String>, qui: Option<String>, temoin: bool, grand: bool, taille: Option<Taille>, instantane: Option<PathBuf>, maximum: Option<usize>, session: bool, session_de: Option<PathBuf>,
     graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
     mois: Option<u64>, pixel: Option<bool>, pose: Pose }
 impl Options {
     /// Rien ne dit quelle partie ouvrir : on passe par l'écran de départ.
     fn accueil(&self) -> bool {
-        self.pose.salle.is_some() || !self.nouvelle && self.graine.is_none() && self.annees.is_none() && self.instantane.is_none() && self.session_de.is_none() && self.maximum.is_none()
+        self.pose.salle.is_some() || !self.nouvelle && !self.grand && self.taille.is_none() && self.graine.is_none() && self.annees.is_none() && self.instantane.is_none() && self.session_de.is_none() && self.maximum.is_none()
             && self.reprendre.is_none() && self.exporter.is_none() && self.importer.is_none() && self.lieu.is_none() && self.photo.is_none() && self.heure.is_none() && self.mois.is_none()
     }
 
     /// Un instantané est une autre source de monde : les options qui choisissent une partie ne doivent pas être ignorées.
     fn verifier(&self) -> Result<(), String> {
         if self.temoin && self.qui.is_some() { return Err("--regarder et --qui ne se combinent pas.".into()); }
+        if self.grand {
+            // Le grand monde est une autre source de monde : il ne se combine pas avec les autres.
+            let conflits = [
+                (self.instantane.is_some(), "--instantane"), (self.session, "--session"), (self.session_de.is_some(), "--session-de"),
+                (self.nouvelle, "--nouvelle"), (self.destin.is_some(), "--destin"), (self.lieu.is_some(), "--lieu"), (self.temoin, "--regarder"),
+                (self.reprendre.is_some(), "--reprendre"), (self.importer.is_some(), "--importer"), (self.exporter.is_some(), "--exporter"),
+                (self.pose.salle.is_some(), "--page accueil, neuve ou reglages"), (self.pose.fond, "--fond"),
+            ];
+            let noms: Vec<&str> = conflits.into_iter().filter_map(|(oui, nom)| oui.then_some(nom)).collect();
+            if !noms.is_empty() { return Err(format!("--grand ne se combine pas avec {}.", noms.join(", "))); }
+            return Ok(());
+        }
         if self.session && self.instantane.is_none() { return Err("--session demande --instantane FICHIER : c'est l'instantané que la session embarque.".into()); }
         if self.session_de.is_some() {
             // Une session neuve d'une source déjà embarquée : rien d'autre ne doit désigner la source ou la partie.
@@ -130,6 +144,8 @@ fn analyser(mut a: impl Iterator<Item = String>) -> Result<Options, String> {
         let nombre = |v: String| v.parse::<u64>().map_err(|_| format!("« {v} » n'est pas un nombre."));
         match k.as_str() {
             "--graine" => o.graine = Some(nombre(suite()?)?),
+            "--grand" => o.grand = true,
+            "--taille" => { let v = suite()?; o.taille = Some(Taille::TOUTES.into_iter().find(|t| t.nom() == v).ok_or_else(|| format!("« {} » n'est pas une taille : royaume, continent ou monde.", v))?); }
             "--annees" => o.annees = Some(nombre(suite()?)?.min(1000) as i32),
             "--nouvelle" => o.nouvelle = true,
             "--sans-auto" => o.sans_auto = true,
@@ -170,7 +186,7 @@ fn analyser(mut a: impl Iterator<Item = String>) -> Result<Options, String> {
     // Sans personne choisie, l'instantané s'ouvre en spectateur, quel que soit l'ordre des options.
     if o.instantane.is_some() && o.qui.is_none() { o.temoin = true; }
     // Regarder ou reprendre un destin commence un monde neuf, sauf quand l'instantané est déjà cette source.
-    if o.instantane.is_none() && (o.temoin || o.destin.is_some() || o.qui.is_some()) { o.nouvelle = true; }
+    if o.instantane.is_none() && !o.grand && (o.temoin || o.destin.is_some() || o.qui.is_some()) { o.nouvelle = true; }
     Ok(o)
 }
 
@@ -707,6 +723,32 @@ mod tests_options {
             assert!(parse(&mots).is_err(), "{mots:?} ne doit pas se combiner");
         }
         assert!(AIDE.contains("--session") && AIDE.contains("--instantane F") && AIDE.contains("--session-de"));
+    }
+
+    #[test]
+    fn le_grand_monde_se_demande_et_refuse_les_autres_sources() {
+        let o = parse(&["--grand"]).unwrap();
+        assert!(o.grand && !o.accueil() && !o.nouvelle && o.taille.is_none(), "--grand va droit au jeu");
+        let o = parse(&["--grand", "--graine", "4", "--taille", "monde", "--annees", "100", "--qui", "#12"]).unwrap();
+        assert!(o.grand && o.graine == Some(4) && o.annees == Some(100) && o.qui.is_some());
+        assert_eq!(o.taille, Some(Taille::Monde));
+        assert!(!o.nouvelle, "--grand --qui ne doit pas basculer en monde neuf");
+        assert_eq!(parse(&["--grand", "--taille", "royaume"]).unwrap().taille, Some(Taille::Royaume));
+        assert_eq!(parse(&["--grand", "--taille", "continent"]).unwrap().taille, Some(Taille::Continent));
+        assert!(parse(&["--grand", "--taille", "village"]).is_err(), "le village est le petit monde");
+        for mots in [
+            vec!["--grand", "--instantane", "lieu.chr"],
+            vec!["--grand", "--nouvelle"],
+            vec!["--grand", "--reprendre", "vie.partie"],
+            vec!["--grand", "--session", "--instantane", "lieu.chr"],
+            vec!["--grand", "--regarder"],
+            vec!["--grand", "--destin", "mage"],
+            vec!["--grand", "--lieu", "Montfaucon"],
+        ] {
+            let Err(e) = parse(&mots) else { panic!("{mots:?} doit etre refuse") };
+            assert!(e.contains("--grand"), "{e}");
+        }
+        assert!(AIDE.contains("--grand") && AIDE.contains("--taille"));
     }
 
     #[test]

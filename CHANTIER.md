@@ -427,6 +427,26 @@ Les images ont été regardées : dans les deux rendus, Josselin est nommé dans
 La photo pixel dit `Charte : palette tenue, grille de 2 tenue`. Aucun `.partie` n'apparaît dans les dossiers isolés.
 Les cinq cibles du moteur donnent 246 réussites ; le jeu donne 33 réussites et 2 planches manuelles ignorées. Clippy `--all-targets -- -D warnings` passe dans les deux workspaces.
 
+## Incarner en graphique (chantier G, jalon 1)
+
+Brancher les deux rendus de `jeu/` (pixel et simple) sur le grand monde, avec tout le gameplay temps réel — pas une simple vue. Architecture retenue : la **bulle vivante reliée au Terre**. Le grand monde reste authoritative et à l'année ; le lieu de l'âme possédée est instancié en `Bulle` (temps réel), que les deux rendus lisent tels quels. Descende : posseder → `Loupe::instantane` → `Source` en mémoire → `bulle_initiale`. La remontée des actes (`retour.rs`, construit mais jamais appelé) et la resynchronisation annuelle sont les jalons suivants.
+
+Jalon 1 — `jeu/ --grand` : possède une âme du grand monde et ouvre son lieu en bulle jouable, sans fichier intermédiaire.
+- `src/incarnation.rs` : `ouvrir_le_lieu(graine, taille, annees, qui, maximum, mois, heure) -> Result<Initiale, String>`. Crée le `Terre`, le vieillit, possède une âme (celle de `--qui #Aid`, ou la première adulte d'un lieu peuplé), exporte son lieu courant par `Loupe::instantane` au dernier jour complet, construit un `Source` en mémoire (`chr = x.octets()`) et appelle `bulle_initiale`. Fenêtre éphémère : le monde n'est pas gardé.
+- `jeu/src/main.rs` : options `--grand` et `--taille` (royaume/continent/monde) ; `--grand` refuse les autres sources (`--instantane`, `--session`, `--reprendre`, `--nouvelle`, `--regarder`…) ; garde-fou du post-traitement pour que `--grand --qui` ne bascule pas en monde neuf.
+- `jeu/src/sauvegarde.rs` : branche `o.grand` dans `ouvrir`, avant le cas `--instantane`.
+
+Preuves exécutées (binaire debug, `DISPLAY=:0`, GPU RTX 4070) :
+```sh
+J=jeu/target/debug/jeu
+$J --grand --graine 4 --annees 30 --rendu pixel  --photo /tmp/grand-pixel.png
+$J --grand --graine 4 --annees 30 --rendu simple --photo /tmp/grand-simple.png
+```
+Les deux sortent avec zéro. Le terminal dit `Vous êtes Baudouin Reneron (#3), 36 ans`. Les deux images ont été regardées : elles montrent le même lieu du grand monde (Clairefontaine, an 320) ; dans les deux rendus, Baudouin est nommé dans sa maison ouverte, avec sa fiche de paysan et ses jauges de membres. La photo pixel dit `Charte : palette tenue, grille de 2 tenue`.
+Essais : `ouvrir_le_lieu` donne une bulle dont les lois tiennent et refuse une âme inconnue (lib) ; `ouvrir(--grand)` possède une âme jouée, vivante, adulte, dotée d'un corps, sans écrire de partie (jeu) ; le parsing `--grand` accepte les trois tailles et refuse les autres sources. Clippy `--all-targets -- -D warnings` passe dans les deux workspaces.
+
+Limites de ce jalon : la mise en page est celle de `traduire` (re-dérivée par `Plan::new`), pas le plan réel de `rue.rs` ; le monde n'est pas gardé (éphémère) ; rien ne remonte encore au registre. Jalons suivants : projeter le plan réel de `rue.rs`, câbler la remontée (`retour.rs`), resynchroniser la bulle à chaque année écoulée, rendre la session durable.
+
 ## La terre d'avant (idée 6)
 
 `src/grand/avant.rs` dresse un peuple ancien, une chute antérieure au débarquement et des sites sur de vraies cases de terre, avec la règle de dés séparée `"avant"`.
