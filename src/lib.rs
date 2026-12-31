@@ -4,6 +4,7 @@ pub mod alea;
 #[cfg(feature = "sqlite")]
 pub mod base;
 pub mod bulle;
+pub mod correspondance;
 pub mod export;
 pub mod grand;
 pub mod modele;
