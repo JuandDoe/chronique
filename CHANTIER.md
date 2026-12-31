@@ -143,6 +143,7 @@ Puis `cargo run --release --example terre -- 1 royaume 1000 60`. `LOIS=1` vérif
 | royaume 1 | 1 000 | 14,8 M | 1,05 M de gens, 2 453 batailles dont 53 au-dessus de 8 000 hommes de chaque côté | 42 s |
 | continent 1 | 1 000 | 36,7 M | 3,3 M de gens, état 430 Mo, registre 123 Mo | 63 s, gardé en 5,9 s, rouvert en 9 s |
 | royaume 2 | 1 000 | 19,3 M | 1,33 M de gens ; an 864, la grande ligue : 36 557 contre 53 398 | 57 s |
+| **monde 1 (taille maximale, après correctifs)** | 1 000 | 23,8 M | 3,80 M de gens, 24 447 lieux, 22 peuples, 111 genres, lois tenues ; plus grande bataille 29 211 contre 31 287 | 516 s (machine partagée) |
 | **Avant** | | | | |
 | royaume 2 | 1 000 | 11,1 M | 755 000 gens, 52 États, 1 458 batailles | 27 s (machine chargée) |
 | royaume 1 | 900 | 8,3 M | 485 000 gens, 4 pestes (618 000 morts), 7 peuples | 21 s |
@@ -477,6 +478,36 @@ La diversification culturelle (peuples) n'a pas encore éclos à 200 ans — l'�
 
 La taille `royaume` est strictement inchangée (déterminisme préservé, 51 essais `grand::`, clippy `-D warnings`).
 
+## Mise à l'échelle du monde (taille maximale, 4096×2304)
+
+Méthode : mesurer 1000 ans sur les trois tailles avec `LOIS=1 SONDE=1 DITS=1` (l'exemple `terre`), et comparer les recensements — genres d'événements, savoirs, or, peuples, plus grand arbre. Ce que la mesure a trouvé sur `monde`, graine 1, avant correctifs :
+
+- **La mesure s'arrêtait en l'an 642 sur une faute de loi** : « a un conjoint qui n'est pas là ». Les chemins de retour (`rentrer`, `revenir`, `vider_les_prisons`) coupaient le lien du rentrant sans réparer celui du conjoint resté dans son propre lieu ; les captures ne faisaient pas attendre le conjoint resté derrière. Après correctifs chemin par chemin, une dernière faute en l'an 912 (un chemin de plus, `deplacer` entre autres).
+- **74 genres d'événements sur 120 au royaume** : l'or ne frappait jamais (0 pièce), les savoirs ne diffusent pas (77 bits contre 331 au royaume), la foi, les folies et le Verre n'émergeaient pas, pas de Ligue ni de Couronne.
+- Seuils fixes calibrés pour le royaume : diffusion des savoirs à `km < 320`, compagnies à `km < 380`, taux d'idées multiplié par 1/4/9 selon la taille au lieu de suivre la population.
+
+Correctifs :
+- **Liens conjugaux** : `couper_le_lien_restant()` coupe des deux côtés où que soit l'autre (recherche **linéaire** — en plein passage, avant `ranger()`, la recherche binaire de `Lieu::trouver` échoue en silence) ; `faire_attendre()` aux captures ; et surtout **`recoudre_les_liens()`, une passe de fin d'année** qui coupe des deux côtés tout lien pendant — l'analogue de `pourvoir()` pour les terres sans maître. ATTEND et captifs restent exemptés, comme la loi.
+- **`portee(km)`** : une distance pensée pour le royaume mise à l'échelle de la carte (identique à largeur 768). Savoirs (320 km) et compagnies (380 km) l'utilisent.
+- **Taux d'idées** proportionnel à la population (`720 000 * mesure / 18 000`) au lieu des multiplicateurs 1/4/9.
+
+Résultats sur `monde`, graine 1, 1000 ans, après correctifs — **la mesure va au bout pour la première fois** (« lois : tout tient ») :
+
+| | avant | après |
+|---|---|---|
+| lois | faute an 642, puis an 912 | tout tient, 1000 ans |
+| genres d'événements | 74 (arrêt an 642) | **111** (royaume : 120) |
+| peuples | 5 | **22** |
+| savoirs (villes qui savent, sommé) | 69 | **205** (royaume : 286) |
+| or frappé | 0 | **27,8 M** (cours 6 370) |
+| plus grand arbre | 156 728 gens (duc) | **480 829 gens (roi)**, 2 248 lieux |
+| plus grande bataille | ~5 300 contre 2 855 | **29 211 contre 31 287**, 18 350 morts |
+| gens au bout | — (arrêt) | **3 799 803**, 24 447 lieux, 23,8 M de vies |
+
+Toujours rare ou absent à 1000 ans, et pourquoi : le **dragon** (1/2600 par an après l'an 260 — rare partout, le royaume a eu de la chance), la **Banque** (exige le savoir CHANGE n° 13 dans un lieu de 5 200 âmes — les savoirs n'y sont pas encore rendus), l'**Empire** (il faut un arbre de ~1 M de gens ; le plus grand atteint 480 829), la **Tempête** (guerres navales). L'essai `les_lois_tiennent_sur_le_grand_monde` garde 700 ans de lois sur cette taille.
+
+La taille `royaume` est inchangée **par la passe annuelle** (elle ne coupe que ce que la loi aurait fauté, et il n'y en a pas aux fins d'année du royaume : mesure identique au près près). Les correctifs de chemins, eux, changent l'histoire partout — c'est le but : le royaume de la graine 1 donne 1 166 796 gens au lieu de 1 096 003.
+
 ## Pièges rencontrés
 
 - **Le registre brut n'est pas la vie vécue** : pour qui vit encore, `registre.vie()` rend l'état à la naissance (métier, enfants, maison) ; c'est `Loupe::vie()` qui y superpose l'état actuel. Tout ce qui exporte des vies passe par la loupe — l'essai de `descendre.rs` l'a trouvé en comparant au mauvais endroit.
@@ -534,3 +565,5 @@ La taille `royaume` est strictement inchangée (déterminisme préservé, 51 ess
 - **Rouvrir le registre pour un nom** coûte trente millisecondes au-delà de soixante seaux. Quand on a déjà la vie de quelqu'un en main : `nom_su()`.
 - **Dix routes partaient de Montfaucon en l'an 1**, vers des villages qui n'existaient pas : le plan d'une ville sert à toutes les dates, et ses grandes rues sont les futures routes. Une rue va maintenant jusqu'à sa dernière porte (`Villes.rues()`), et au-delà c'est la vraie route.
 - **La machine est partagée** avec d'autres sessions : une mesure de temps ne vaut que comparée à une autre, au même moment.
+- **La recherche binaire sur une liste pas encore rangée échoue en silence** : `Lieu::trouver` suppose la liste triée ; en plein passage annuel (avant `ranger()`), elle ne trouve pas et le lien pendant reste. Les passes et helpers qui tournent en plein passage cherchent linéairement (`iter().position`).
+- **Un binaire release périmé fait « passer » une mesure avec l'ancien code** : un build lancé dans une chaîne tuée laisse l'ancien binaire en place, et la mesure suivante reproduit à l'identique l'ancienne faute. Après tout build, vérifier l'horodatage de `target/release/examples/terre` contre celui des sources.
