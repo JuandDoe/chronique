@@ -374,7 +374,8 @@ class Journee extends Tableau {
     p.fillStyle = "#e9c46a"; p.fillRect(x(this.t) - .75, 0, 1.5, sol); p.beginPath(); p.arc(x(this.t), sol, 4.5, 0, 7); p.fill();
     if (Frise.survol !== null) { const t = Frise.survol, f = this.dits.find(f => f.quoi < 20 && Math.abs(x(f.t) - x(t)) < 7), s = f ? f.s : `${Math.max(0, Math.floor(t))}e minute`; p.font = `600 12px ${OUTIL}`; const w = p.measureText(s).width + 14, q = borner(x(t), w / 2 + 4, l - w / 2 - 4); p.fillStyle = "#e8e4da"; p.fillRect(x(t) - .5, 0, 1, sol); p.fillStyle = "#1e2a38"; p.fillRect(q - w / 2, 8, w, 19); p.fillStyle = "#e8e4da"; p.textBaseline = "middle"; p.fillText(s, q, 18); }
   }
-  adresse() { return `b=${this.d.evt}&t=${this.t.toFixed(1)}`; }
+  /// L'adresse garde celui qu'on suit par son Aid (`h=`), durable d'un rejeu à l'autre ; l'ancien `q` (sa place dans les colonnes) reste lu dans `page.js`. Suivre ne réécrit pas l'histoire : cela ne change ni les dés, ni l'issue, ni la simulation.
+  adresse() { const h = this.choisi >= 0 ? `&h=${this.d.h_id[this.choisi]}` : ""; return `b=${this.d.evt}&t=${this.t.toFixed(1)}${h}`; }
   /// Tout le pré à l'écran.
   toutVoir(duree) { const [a, b] = this.d.vers, L = this.large + 60, H = this.haut + 110, l = 2 * (Math.abs(b) * L + Math.abs(a) * H) / 1000, h = 2 * (Math.abs(a) * L + Math.abs(b) * H) / 1000, e = Math.min((V.l - pris()) / l, (V.h - 200) / h); this.lacher(); return voler(this.lieu[0] + pris() / 2 / e, this.lieu[1] + 10 / e, e, duree); }
 }
@@ -383,4 +384,14 @@ Gestes.bataille = async (e, _, vite) => {
   const p = $("#dit p"); p.textContent = "Chacun reprend sa place."; $("#dit").hidden = false;
   const [d, f] = await Promise.all([prendre("/journee/" + e), demander("/rangs/" + e)]); $("#dit").hidden = true;
   const j = new Journee(d); j.entrer(d.date, f, "rangs-" + e, "Quitter la bataille"); if (vite) return j; await j.toutVoir(2600); if (Scene === j) j.jouer(); return j;
+};
+
+/// Depuis la fiche de quelqu'un qui était dans la ligne (`vies.rs`) : ouvrir la bataille, puis choisir et suivre CETTE personne, retrouvée par son Aid dans `j` (« p12 »). Suivre ne réécrit pas l'histoire : le rejeu est celui du moteur, avec les mêmes dés et la même issue ; seule la caméra change.
+Gestes.ligne = async (e, j) => {
+  const j2 = await Gestes.bataille(e, j, true);
+  // Si la page d'où l'on vient n'est pas celle d'un homme de cette bataille, on montre tout le pré comme d'habitude.
+  if (!j || j[0] !== "p" || !j2.viser(j)) await j2.toutVoir(2600);
+  if (Scene === j2) j2.jouer();
+  retenir();
+  return j2;
 };

@@ -7,6 +7,7 @@ use super::dits::{clair, majuscule, milliers};
 use super::fiches::{ans, combien};
 use super::image::{base64, png};
 use super::loupe::Loupe;
+use super::PAS;
 use std::cmp::Reverse;
 use std::fmt::Write;
 
@@ -106,6 +107,14 @@ text {{font-family:"Liberation Serif",Georgia,serif;fill:#203438}}
             writeln!(o, r#"<circle cx="{x:.1}" cy="{y:.1}" r="{rayon:.1}"/>"#).unwrap();
         }
         o.push_str("</g>\n");
+        // Ce que la terre d'avant a laissé : une croix par site, plus discrète que les villes.
+        writeln!(o, r##"<g class="sites-d-avant" stroke="#6b4a2f" stroke-width="1.3" fill="none" opacity=".85">"##).unwrap();
+        for s in &self.avant.sites {
+            let (cx, cy) = self.carte.ou(s.case as usize);
+            let (x, y) = (GAUCHE + (cx * PAS as i32 + PAS as i32 / 2) as f32 * pas, HAUT + (cy * PAS as i32 + PAS as i32 / 2) as f32 * pas);
+            writeln!(o, r#"<path d="M{:.1} {:.1}L{:.1} {:.1}M{:.1} {:.1}L{:.1} {:.1}"/>"#, x - 3., y - 3., x + 3., y + 3., x - 3., y + 3., x + 3., y - 3.).unwrap();
+        }
+        o.push_str("</g>\n");
         let mut occupe = vec![(1028., HAUT, 1130., HAUT + 118.), (70., bas - 77., 280., bas)];
         for &k in villes.iter().take(120) {
             if occupe.len() >= 16 { break; }
@@ -133,6 +142,7 @@ text {{font-family:"Liberation Serif",Georgia,serif;fill:#203438}}
 <path stroke="#203438" stroke-width="6" d="M0 0h{barre}"/><path stroke="#ffefc9" stroke-width="3" d="M0 0h{barre}"/></g>"##, bas - 25.).unwrap();
         let ville = xml(&clair(&self.a_l(premier as u16)));
         writeln!(o, r#"<text x="70" y="{}" font-size="19">◆ Débarquement {ville}　 ·　 ● Villes et villages habités à la fin des annales</text>"#, bas + 34.).unwrap();
+        writeln!(o, r#"<text x="70" y="{}" font-size="19">Sites de la terre d'avant : une croix par site</text>"#, bas + 56.).unwrap();
         bas
     }
 
@@ -212,6 +222,11 @@ mod essais {
         let (image, apres) = fin.split_once('"').unwrap();
         assert!(image.starts_with("iVBOR") && !avant.contains("NaN") && !apres.contains("NaN"));
         assert!(!s.contains('⟦'));
+        // Les sites de la terre d'avant sont sur la carte : une croix chacun, et leur légende.
+        let (_, suite) = s.split_once(r#"<g class="sites-d-avant""#).unwrap();
+        let (croix, _) = suite.split_once("</g>").unwrap();
+        assert_eq!(croix.matches("<path").count(), w.avant.sites.len());
+        assert!(s.contains("Sites de la terre d'avant : une croix par site"));
         assert_eq!(xml("A & B < C > D"), "A &amp; B &lt; C &gt; D");
         assert_eq!(lignes("Il meurt. Il laisse trois enfants.", 6., 1), ["Il meurt."]);
     }

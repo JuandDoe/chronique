@@ -467,7 +467,7 @@ impl Table<'_> {
 
     // ---------- Montrer ----------
 
-    /// Un écran noir, une terre vide, quarante bateaux, et quelqu'un.
+    /// Un écran noir, les ruines d'un monde d'avant, quarante bateaux, et quelqu'un.
     fn ouvrir(&mut self, titre: &str) {
         let t = &self.w.t;
         let x = &t.evts[0];
@@ -479,7 +479,7 @@ impl Table<'_> {
         self.poser(p);
         // On descend du ciel.
         let mut p = self.plan(Quoi::Carte, "");
-        let bord = Self::ranger(&mut p, 1.0, vec![("Il n'y a encore personne.".into(), 0)]);
+        let bord = Self::ranger(&mut p, 1.0, vec![("Ils ne sont pas les premiers : d'autres sont passés avant eux.".into(), 0)]);
         p.dure = Self::ranger(&mut p, bord, phrases(&t.dire(0)).into_iter().map(|s| (s, 0)).collect()) + 0.6;
         let (l, h) = ((t.carte.l * PAS) as f32, (t.carte.h * PAS) as f32);
         p.temps = vec![(0.0, x.date as f32 - 0.5), (bord, x.date as f32), (p.dure, x.date as f32 + 1.0)];

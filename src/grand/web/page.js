@@ -96,7 +96,14 @@ async function commencer() {
     if (o.poudre) { Calques.poudre = true; direLesCalques(); }
     hiver = .5 + .5 * Math.cos(2 * Math.PI * (Temps.date % 12 - .5) / 12);
     if (o.f) await Gestes.film(+o.f, "", true);
-    else if (o.b) { const j = await Gestes.bataille(+o.b, "", true); if (o.x) voler(+o.x, +o.y, +o.e); else j.toutVoir(0); j.aller(+(o.t || 0)); if (o.j) await lire(o.j); if (o.q) j.choisir(+o.q); }
+    else if (o.b) {
+      const j = await Gestes.bataille(+o.b, "", true);
+      if (o.x) voler(+o.x, +o.y, +o.e); else j.toutVoir(0);
+      j.aller(+(o.t || 0));
+      if (o.j) await lire(o.j);
+      if (o.q) j.choisir(+o.q);
+      if (o.h) j.viser("p" + o.h);
+    }
     else if (o.n) { const n = await Gestes.nouvelle(+o.n, "", true); if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+(o.t || 0)); }
     else if (o.o) { const n = await Gestes.onde(0, "", true); if (n) { if (o.x) { n.lacher(); voler(+o.x, +o.y, +o.e); } n.aller(+o.o); } }
     else if (o.j === "ecart") { const f = await demander("/ecart"); if (f) montrerFiche(f, "ecart"); } else if (o.j) await lire(o.j, !o.d && o.j[0] === "h"); else if (!location.hash.slice(1)) { await lire("x0"); toutVoir(0); }

@@ -61,9 +61,10 @@ pub fn de_a(a: Date, b: Option<Date>) -> String { match b { None => format!("dep
 pub fn enumerer(v: &[String]) -> String { match v { [] => String::new(), [a] => a.clone(), [t @ .., d] => format!("{} et {d}", t.join(", ")) } }
 
 /// Les pages à part, et leur numéro.
-pub const PAGES: [(&str, &str); 15] = [
+pub const PAGES: [(&str, &str); 16] = [
     ("accueil", "Le monde"), ("records", "Records"), ("temoin", "Celle qui a tout vu"), ("journees", "Les pires journées"), ("guerres", "Les guerres"), ("batailles", "Les batailles"), ("voisins", "Les pires voisins"), ("pays", "Les pays"), ("villes", "Les villes"),
     ("folies", "Ce qui n'aurait pas dû arriver"), ("savoirs", "Ce qu'on a su, et oublié"), ("cultes", "Ce qu'on a cru"), ("premiers", "Les premiers"), ("masque", "La réponse"), ("generique", "Générique"),
+    ("avant", "La terre d'avant"),
 ];
 pub fn page(nom: &str) -> String { let k = PAGES.iter().position(|p| p.0 == nom).unwrap_or(0); format!("⟦x{k}|{}⟧", PAGES[k].1) }
 
@@ -90,6 +91,7 @@ impl Loupe {
         Some(match nom {
             "accueil" => self.accueil(), "records" => self.records(), "temoin" => self.temoin()?, "journees" => self.pires_journees(), "guerres" => self.les_guerres(), "batailles" => self.les_batailles(), "voisins" => self.les_voisins(),
             "pays" => self.les_pays(), "villes" => self.les_villes(), "folies" => self.les_folies(), "savoirs" => self.les_savoirs(), "cultes" => self.les_cultes(), "premiers" => self.les_premiers(), "masque" => self.la_reponse()?, "generique" => self.generique(),
+            "avant" => self.la_terre_d_avant(),
             _ => return None,
         })
     }

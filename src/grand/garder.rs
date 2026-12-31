@@ -3,6 +3,7 @@
 //! Repères : `Garde` écrit et relit une valeur ; `garde!` le fait pour une structure, `garde_choix!` pour un choix. Un champ oublié ne compile pas. `Terre::garder()` et `Terre::rouvrir()` ; les vies finies restent dans leur registre, à côté. `Carnet` dit où est quoi dans un dossier de monde.
 
 use super::ames::*;
+use super::avant::Avant;
 use super::bandes::{Horde, Troupe};
 use super::bataille::{Bataille, Camp};
 use super::carte::{Carte, Case, Sous};
@@ -263,7 +264,9 @@ pub fn ouvrir_tout(mut r: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Ce que ce fichier sait lire. À augmenter dès qu'une structure change : un vieux monde se refuse poliment, il ne se lit pas de travers.
-const FORME: u32 = 4;
+/// La forme 4 se rouvre encore : elle n'écrivait pas la terre d'avant, qu'on redresse alors à la lecture, des mêmes dés.
+const FORME: u32 = 5;
+const FORME_SANS_AVANT: u32 = 4;
 const ENTETE: &[u8; 16] = b"CHRONIQUE-TERRE\n";
 
 /// Où est quoi, dans le dossier d'un monde.
@@ -304,6 +307,13 @@ fn mal(m: &str) -> Error { Error::new(ErrorKind::InvalidData, m.to_string()) }
 impl Terre {
     /// Tout ce qu'il faut pour continuer. Les vies finies sont déjà dans leur registre.
     fn tasser(&self) -> Vec<u8> {
+        let mut o = self.tasser_sans_l_avant();
+        // La terre d'avant s'écrit à la fin, après le registre : c'est le seul changement depuis la forme 4.
+        self.avant.ecrire(&mut o);
+        o
+    }
+    /// Ce que la forme 4 écrivait : tout le monde, sauf la terre d'avant.
+    fn tasser_sans_l_avant(&self) -> Vec<u8> {
         let mut o = vec![];
         macro_rules! dire { ($($c:ident)*) => { $(self.$c.ecrire(&mut o);)* } }
         dire!(graine taille date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines griefs affaires);
@@ -314,7 +324,7 @@ impl Terre {
         self.registre.ecrire(&mut o);
         o
     }
-    fn detasser(mut r: &[u8], vies: Option<&Path>) -> Option<Terre> {
+    fn detasser(mut r: &[u8], vies: Option<&Path>, forme: u32) -> Option<Terre> {
         let r = &mut r;
         macro_rules! lire { ($($c:ident)*) => { $(let $c = Garde::lire(r)?;)* } }
         lire!(graine taille date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines griefs affaires);
@@ -325,7 +335,17 @@ impl Terre {
         carte.cases = Garde::lire(r)?;
         let evts = Colonnes::lire(r)?.0;
         let registre = Registre::lire(r, vies)?;
-        Some(Terre { graine, taille, carte, date, lieux, gens, tenu, registre, peuples, outils, evts, noms_pris, cendres, fiefs, branches, maisons, regnes: compter_les_regnes(&figures), figures, vacances, alliances, voies, cours, or_frappe, or_perdu, or_du_dragon, troupes, hordes, derniere_horde, tensions, haines, griefs, bords, affaires, guerres, actives, hostiles, armees, batailles, prison, attentes, malheurs, foi, savoirs, chantiers, banques, memoire, folie, annees, interdits, annales })
+        // La terre d'avant : écrite après le registre depuis la forme 5, et refusée si des octets traînent ou ne veulent rien dire.
+        // En forme 4, elle n'y était pas : on la redresse des mêmes dés, sur la carte telle qu'on vient de la lire.
+        let avant = if forme == FORME { let a = Avant::lire(r)?; if !r.is_empty() { return None; } a } else { if !r.is_empty() { return None; } Avant::dresser(graine, &carte) };
+        Some(Terre {
+            graine, taille, carte, avant, date, lieux, gens, tenu, registre, peuples, outils, evts,
+            noms_pris, cendres, fiefs, branches, maisons, regnes: compter_les_regnes(&figures), figures,
+            vacances, alliances, voies, cours, or_frappe, or_perdu, or_du_dragon, troupes, hordes,
+            derniere_horde, tensions, haines, griefs, bords, affaires, guerres, actives, hostiles,
+            armees, batailles, prison, attentes, malheurs, foi, savoirs, chantiers, banques,
+            memoire, folie, annees, interdits, annales,
+        })
     }
 
     /// Écrit le monde tel qu'il est. On peut le faire en chemin : si tout s'arrête, on repart de là.
@@ -344,9 +364,9 @@ impl Terre {
     pub fn rouvrir(c: &Carnet) -> Result<Terre> {
         let v = std::fs::read(c.etat())?;
         let mut r = v.strip_prefix(ENTETE).ok_or_else(|| mal("ce n'est pas un monde de Chronique"))?;
-        if u32::lire(&mut r) != Some(FORME) { return Err(mal("ce monde a été écrit par une autre version de Chronique : relance la même graine")); }
+        let forme = match u32::lire(&mut r) { Some(f) if f == FORME || f == FORME_SANS_AVANT => f, _ => return Err(mal("ce monde a été écrit par une autre version de Chronique : relance la même graine")) };
         let v = ouvrir_tout(r).ok_or_else(|| mal("ce monde est abîmé"))?;
-        Terre::detasser(&v, Some(&c.vies())).ok_or_else(|| mal("ce monde est abîmé"))
+        Terre::detasser(&v, Some(&c.vies()), forme).ok_or_else(|| mal("ce monde est abîmé"))
     }
 }
 
@@ -372,6 +392,7 @@ mod essais {
         w.garder(&c).unwrap();
         let mut v = Terre::rouvrir(&c).unwrap();
         assert_eq!(empreinte(&w), empreinte(&v), "le même monde, juste après");
+        assert_eq!(w.avant, v.avant, "la terre d'avant, juste après");
         assert_eq!(w.registre.vie(1234), v.registre.vie(1234));
         let e = |w: &mut Terre| { for _ in 0..60 { w.passer_un_an(); } empreinte(w) };
         // Chacun son registre : l'original d'abord, en mémoire, puis l'autre depuis le fichier.
@@ -379,6 +400,65 @@ mod essais {
         assert_eq!(e(&mut v), attendu, "soixante ans plus tard");
         assert!(v.lois().is_empty(), "{:?}", v.lois());
         std::fs::remove_dir_all(&c.0).unwrap();
+    }
+
+    /// Un monde écrit à l'ancienne, en forme 4, se rouvre : la terre d'avant y est redressée à la lecture, et l'histoire continue pareil.
+    #[test]
+    fn un_monde_de_la_forme_4_s_ouvre_avec_sa_terre_d_avant() {
+        let c = Carnet(std::env::temp_dir().join(format!("chronique-garder4-{}", std::process::id())));
+        std::fs::create_dir_all(c.cache()).unwrap();
+        let mut w = Terre::creer(11, Taille::Royaume, Some(&c.vies())).unwrap();
+        for _ in 0..42 { w.passer_un_an(); }
+        w.garder(&c).unwrap();
+        // On réécrit le même monde comme le faisait la forme 4 : sans la terre d'avant, qui s'écrit à la fin.
+        let mut o = ENTETE.to_vec();
+        FORME_SANS_AVANT.ecrire(&mut o);
+        o.extend(serrer_tout(&w.tasser_sans_l_avant()));
+        std::fs::write(c.etat(), &o).unwrap();
+        let mut v = Terre::rouvrir(&c).unwrap();
+        assert_eq!(empreinte(&w), empreinte(&v), "le même monde, juste après");
+        // La terre d'avant redressée est celle que les mêmes dés donnent sur la carte lue.
+        assert_eq!(v.avant, Avant::dresser(v.graine, &v.carte));
+        assert!(!v.avant.sites.is_empty());
+        let e = |w: &mut Terre| { for _ in 0..30 { w.passer_un_an(); } empreinte(w) };
+        let attendu = e(&mut w);
+        assert_eq!(e(&mut v), attendu, "trente ans plus tard, comme si le fichier avait toujours été en forme 5");
+        assert!(v.lois().is_empty(), "{:?}", v.lois());
+        std::fs::remove_dir_all(&c.0).unwrap();
+    }
+
+    /// Ce qui ne veut rien dire se refuse : une terre d'avant coupée, ou des octets de trop après elle.
+    #[test]
+    fn une_terre_d_avant_abimee_se_refuse() {
+        let w = Terre::creer(3, Taille::Royaume, None).unwrap();
+        let o = w.tasser();
+        assert!(Terre::detasser(&o, None, FORME).is_some());
+        assert!(Terre::detasser(&o[..o.len() - 1], None, FORME).is_none(), "un octet manquant à la fin");
+        let mut de_trop = o.clone();
+        de_trop.push(0);
+        assert!(Terre::detasser(&de_trop, None, FORME).is_none(), "un octet de trop après la terre d'avant");
+        // Le même monde en forme 4, sans le champ, se lit toujours ; des octets de trop se refusent aussi.
+        let ancien = w.tasser_sans_l_avant();
+        assert!(Terre::detasser(&ancien, None, FORME_SANS_AVANT).is_some());
+        let mut ancien_de_trop = ancien;
+        ancien_de_trop.push(0);
+        assert!(Terre::detasser(&ancien_de_trop, None, FORME_SANS_AVANT).is_none(), "un octet de trop après la forme 4");
+    }
+
+    /// Dresser la terre d'avant ne déplace aucun dé de l'histoire : à graine égale, le monde suit le même cours.
+    #[test]
+    fn redresser_la_terre_d_avant_ne_change_rien_a_l_histoire() {
+        let mut a = Terre::creer(11, Taille::Royaume, None).unwrap();
+        let mut b = Terre::creer(11, Taille::Royaume, None).unwrap();
+        assert_eq!(a.avant, b.avant);
+        assert_eq!(a.avant, Avant::dresser(11, &Carte::dresser(11, Taille::Royaume)));
+        for _ in 0..60 {
+            a.passer_un_an();
+            b.passer_un_an();
+            // Redresser le monde d'avant entre deux ans ne change rien à ce qui suit.
+            let _ = Avant::dresser(b.graine, &b.carte);
+        }
+        assert_eq!(empreinte(&a), empreinte(&b));
     }
 
     #[test]

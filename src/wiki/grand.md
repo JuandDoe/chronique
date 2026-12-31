@@ -1,6 +1,8 @@
 # Les grands mondes
 
 Dans un royaume de mille personnes, on suit chacun. Ici, on en suit des millions. Personne n'est une moyenne : chaque mort d'une bataille avait un nom, un métier, une mère, et tous descendent des quelques centaines de gens qui ont débarqué un matin.
+Ils ne sont pas arrivés sur une terre vide : avant eux, un autre peuple y a marché, son monde s'est éteint des années ou des siècles avant le débarquement, et il en reste des ruines.
+La page à part « La terre d'avant » raconte ce que la chronique sait de ce peuple et de sa chute, sans prétendre restituer toute sa civilisation ; les noms qu'elle prête aux ruines ne sont pas un savoir retrouvé chez les arrivants.
 
 ```sh
 cargo run --release -- creer --graine 1
@@ -28,6 +30,9 @@ La carte va du continent jusqu'à la rue : molette pour s'approcher, glisser pou
 - **Le feuilleton** raconte une génération à la fois, depuis le débarquement. Chaque épisode montre sur la carte une journée, ce qui l'a provoquée et ce qui en a découlé. « Tous les épisodes » ouvre le sommaire. Si tu reviens avec le même navigateur à la même adresse, l'accueil te propose de reprendre au dernier épisode lu.
 - **La frise**, en bas : les vivants au fil du temps, et les malheurs. Espace lit et met en pause, `+` et `-` changent la vitesse, les flèches avancent d'un an (de dix avec Maj), `/` cherche un nom, `0` montre tout.
 - **La page de n'importe qui** : ses parents, ses enfants, ce qui lui est arrivé, de quoi on est mort. La recherche lit le registre entier.
+- **La terre d'avant** : une page à part, au sommaire de l'accueil. Elle donne le nom que la chronique prête au peuple d'avant le débarquement,
+  date la chute de son monde en années avant l'arrivée des bateaux, et liste les sites qu'on voit encore — ruines, enceintes, tombeaux, voies.
+  Elle ne prétend pas connaître toute cette civilisation. Ni âme ni événement n'y naît : les arrivants découvrent des ruines dont ils ne connaissent pas les noms.
 - **Rejouer une bataille** : dans le vrai pré, homme par homme. On peut en suivre un.
 - **La nouvelle qui court** : après une bataille, qui le sait déjà, et qui met encore une assiette de trop.
 - **Effacer un jour** : « Et si ce n'était pas arrivé ? » Le monde entier se refait sans lui, et se pose à côté du premier.
@@ -56,7 +61,10 @@ L'affiche se tire aussi seule, pour imprimer ou pour garder :
 cargo run --release -- affiche monde-1-royaume
 ```
 
-Cela écrit `monde-1-royaume-affiche.svg`, une feuille A2 qui se suffit à elle-même : la carte y est une image, tout le reste est du texte. On y trouve le titre et les comptes du monde, la carte de la fin avec les noms des villes, la courbe des habitants, quelques épisodes du feuilleton, et ceux qui vivent encore. Le bouton « Ouvrir l'affiche à imprimer » de l'accueil la sert pareil dans le navigateur, et le coffre Obsidian l'emporte avec lui (`Affiche.svg`).
+Cela écrit `monde-1-royaume-affiche.svg`, une feuille A2 qui se suffit à elle-même : la carte y est une image, tout le reste est du texte.
+On y trouve le titre et les comptes du monde, la carte de la fin avec les noms des villes et une croix pour chaque site de la terre d'avant,
+la courbe des habitants, quelques épisodes du feuilleton, et ceux qui vivent encore.
+Le bouton « Ouvrir l'affiche à imprimer » de l'accueil la sert pareil dans le navigateur, et le coffre Obsidian l'emporte avec lui (`Affiche.svg`).
 
 # Ce qui n'est pas là
 

@@ -57,9 +57,11 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --destin D   reprend une vie déjà commencée : forcat, ruine, veuf, mage, deserteur, orphelin, traque
   --qui NOM    reprend la vie de cette personne-là ; avec --instantane : nom entier ou #Aid
   --regarder   sans personnage : aller d'un village à l'autre, suivre qui l'on veut
-  --instantane F  ouvre un lieu exporté par `chronique descendre`, en spectateur ou avec --qui, sans sauvegarde
+  --instantane F  ouvre un lieu exporté par `chronique descendre`, en spectateur ou avec --qui, sans sauvegarde, sauf avec --session
+  --session      avec --instantane : garde la session dans un fichier .session, pour la reprendre plus tard
+  --session-de F  recommence une session neuve de la source embarquée dans cette session .session
   --maximum N     avec --instantane : personnes au maximum (120 par défaut, 500 au maximum)
-  --reprendre F  reprend cette partie-là
+  --reprendre F  reprend cette partie ou cette session-là
   --exporter F   copie la partie dans ce fichier, puis quitte
   --importer F   ajoute cette partie aux tiennes, et la reprend
   --sans-auto    pas de sauvegarde automatique cette fois-ci
@@ -74,19 +76,33 @@ Une de ces options y va droit, et reprend la dernière partie si rien ne s'y opp
   --page P     avec --photo, ouvre cette page : aide, sac, tiens, carte, vie, monde (avec --regarder), parties ; ou l'écran de départ : accueil, neuve, reglages";
 
 #[derive(Default)]
-struct Options { destin: Option<String>, qui: Option<String>, temoin: bool, instantane: Option<PathBuf>, maximum: Option<usize>,
+struct Options { destin: Option<String>, qui: Option<String>, temoin: bool, instantane: Option<PathBuf>, maximum: Option<usize>, session: bool, session_de: Option<PathBuf>,
     graine: Option<u64>, annees: Option<i32>, nouvelle: bool, reprendre: Option<PathBuf>, exporter: Option<PathBuf>, importer: Option<PathBuf>, sans_auto: bool, parties: Option<PathBuf>, lieu: Option<String>, photo: Option<String>, apres: u64, heure: Option<u64>,
     mois: Option<u64>, pixel: Option<bool>, pose: Pose }
 impl Options {
     /// Rien ne dit quelle partie ouvrir : on passe par l'écran de départ.
     fn accueil(&self) -> bool {
-        self.pose.salle.is_some() || !self.nouvelle && self.graine.is_none() && self.annees.is_none() && self.instantane.is_none() && self.maximum.is_none()
+        self.pose.salle.is_some() || !self.nouvelle && self.graine.is_none() && self.annees.is_none() && self.instantane.is_none() && self.session_de.is_none() && self.maximum.is_none()
             && self.reprendre.is_none() && self.exporter.is_none() && self.importer.is_none() && self.lieu.is_none() && self.photo.is_none() && self.heure.is_none() && self.mois.is_none()
     }
 
     /// Un instantané est une autre source de monde : les options qui choisissent une partie ne doivent pas être ignorées.
     fn verifier(&self) -> Result<(), String> {
         if self.temoin && self.qui.is_some() { return Err("--regarder et --qui ne se combinent pas.".into()); }
+        if self.session && self.instantane.is_none() { return Err("--session demande --instantane FICHIER : c'est l'instantané que la session embarque.".into()); }
+        if self.session_de.is_some() {
+            // Une session neuve d'une source déjà embarquée : rien d'autre ne doit désigner la source ou la partie.
+            let conflits = [
+                (self.instantane.is_some(), "--instantane"), (self.session, "--session"), (self.nouvelle, "--nouvelle"), (self.graine.is_some(), "--graine"),
+                (self.annees.is_some(), "--annees"), (self.destin.is_some(), "--destin"), (self.lieu.is_some(), "--lieu"), (self.qui.is_some(), "--qui"),
+                (self.temoin, "--regarder"), (self.maximum.is_some(), "--maximum"), (self.mois.is_some(), "--mois"), (self.heure.is_some(), "--heure"),
+                (self.reprendre.is_some(), "--reprendre"), (self.importer.is_some(), "--importer"), (self.exporter.is_some(), "--exporter"),
+                (self.pose.salle.is_some(), "--page accueil, neuve ou reglages"), (self.pose.fond, "--fond"),
+            ];
+            let noms: Vec<&str> = conflits.into_iter().filter_map(|(oui, nom)| oui.then_some(nom)).collect();
+            if !noms.is_empty() { return Err(format!("--session-de ne se combine pas avec {}.", noms.join(", "))); }
+            return Ok(());
+        }
         if self.instantane.is_none() {
             return if self.maximum.is_some() { Err("--maximum demande --instantane FICHIER.".into()) } else { Ok(()) };
         }
@@ -121,6 +137,8 @@ fn analyser(mut a: impl Iterator<Item = String>) -> Result<Options, String> {
             "--exporter" => o.exporter = Some(suite()?.into()),
             "--importer" => o.importer = Some(suite()?.into()),
             "--instantane" => o.instantane = Some(suite()?.into()),
+            "--session" => o.session = true,
+            "--session-de" => o.session_de = Some(suite()?.into()),
             "--maximum" => o.maximum = Some(usize::try_from(nombre(suite()?)?).map_err(|_| "Le maximum est trop grand.".to_string())?),
             "--parties" => o.parties = Some(suite()?.into()),
             "--heure" => o.heure = Some(nombre(suite()?)? % 24),
@@ -662,6 +680,33 @@ mod tests_options {
             let Err(e) = parse(&mots) else { panic!("cette combinaison doit etre refusee") };
             assert!(e.contains("--instantane") && e.contains(mots[2]), "{e}");
         }
+    }
+
+    #[test]
+    fn une_session_se_demande_avec_un_instantane() {
+        let o = parse(&["--instantane", "lieu.chr", "--session", "--qui", "#1"]).unwrap();
+        assert!(o.session && o.instantane.is_some() && !o.accueil(), "--session va droit à la partie");
+        let o = parse(&["--session", "--instantane", "lieu.chr"]).unwrap();
+        assert!(o.session && o.temoin, "sans --qui, la session s'ouvre en spectateur");
+        assert!(parse(&["--session"]).is_err(), "--session sans instantane ne doit pas etre ignore");
+        assert!(parse(&["--session", "--reprendre", "vie.session"]).is_err());
+        assert!(parse(&["--instantane", "lieu.chr", "--session", "--nouvelle"]).is_err());
+        let o = parse(&["--reprendre", "vie.session"]).unwrap();
+        assert_eq!(o.reprendre.as_deref(), Some(std::path::Path::new("vie.session")), "--reprendre ouvre une session par son extension");
+        assert!(!o.session && !o.accueil());
+        let o = parse(&["--session-de", "vie.session"]).unwrap();
+        assert_eq!(o.session_de.as_deref(), Some(std::path::Path::new("vie.session")));
+        assert!(!o.accueil());
+        for mots in [
+            vec!["--session-de", "vie.session", "--instantane", "lieu.chr"],
+            vec!["--session-de", "vie.session", "--session"],
+            vec!["--session-de", "vie.session", "--qui", "#1"],
+            vec!["--session-de", "vie.session", "--reprendre", "autre.session"],
+            vec!["--session-de", "vie.session", "--mois", "3"],
+        ] {
+            assert!(parse(&mots).is_err(), "{mots:?} ne doit pas se combiner");
+        }
+        assert!(AIDE.contains("--session") && AIDE.contains("--instantane F") && AIDE.contains("--session-de"));
     }
 
     #[test]

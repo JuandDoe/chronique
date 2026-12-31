@@ -22,7 +22,7 @@ macro_rules! genres {
     };
 }
 genres! {
-    /// Quelques centaines de gens posent le pied sur une terre vide.
+    /// Quelques centaines de gens posent le pied sur une terre où d'autres sont passés avant eux.
     Debarquement 100,
     /// Des familles partent faire un village ailleurs.
     Fondation 12,

@@ -1,8 +1,9 @@
 //! Les pages à part : l'accueil, les records, les listes, celle qui a tout vu, les premiers, le générique, et la réponse, qu'il ne faut pas lire trop tôt.
 //!
-//! Repères : `accueil()`, `records()`, `temoin()`, `pires_journees()`, `les_folies()`, `les_premiers()`, `la_reponse()`, `generique()` ; `FOLIES` dit ce qui n'aurait pas dû arriver.
+//! Repères : `accueil()`, `records()`, `temoin()`, `pires_journees()`, `les_folies()`, `les_premiers()`, `la_reponse()`, `generique()`, `la_terre_d_avant()` ; `FOLIES` dit ce qui n'aurait pas dû arriver.
 
 use super::ames::*;
+use super::avant::SorteAvant;
 use super::dits::*;
 use super::evts::{Eid, Genre, NULLE_PART};
 use super::fiches::{ans, combien, page, Bloc, Fiche, PAGES};
@@ -283,6 +284,23 @@ impl Loupe {
         f.dire(format!("Le reste est vrai. Relancez la graine {}, et ils recommenceront.", t.graine));
         f
     }
+
+    // ---------- La terre d'avant ----------
+
+    /// Le peuple qui marchait ici avant le débarquement, le jour où son monde s'est éteint, et ce qu'on voit encore de lui.
+    pub(super) fn la_terre_d_avant(&self) -> Fiche {
+        let a = &self.t.avant;
+        let chute = (DEBARQUEMENT - a.chute) / 12;
+        let mut f = Fiche::new("La terre d'avant", format!("un monde éteint {} avant le débarquement", ans(chute)));
+        f.fort(format!("Avant que les bateaux n'arrivent, {} marchaient sur cette terre. La chronique date la fin de leur monde à {} avant le débarquement.", a.peuple, ans(chute)));
+        f.dire(format!(
+            "Les arrivants ne savaient ni qui ils étaient ni comment appeler ces ruines. La chronique ne connaît pas toute leur civilisation : elle leur prête un nom, date leur chute et nomme les {} ci-dessous ; ces noms ne sont pas un savoir retrouvé chez les arrivants.",
+            combien(a.sites.len() as i64, "site", "sites"),
+        ));
+        let sorte = |s: SorteAvant| match s { SorteAvant::Ruine => "des ruines", SorteAvant::Enceinte => "une enceinte", SorteAvant::Tombeau => "un tombeau", SorteAvant::Voie => "une voie" };
+        f.liste("Ce qu'on voit encore", a.sites.iter().map(|s| format!("{} : {}", s.nom, sorte(s.sorte))).collect());
+        f
+    }
 }
 
 /// « de faim », « à la guerre ».
@@ -290,5 +308,37 @@ fn de_quoi(f: Fin) -> &'static str {
     match f {
         Fin::Faim => "de faim", Fin::Froid => "de froid", Fin::Guerre | Fin::Fuite => "à la guerre", Fin::Noye => "noyés", Fin::Siege => "pendant un siège", Fin::Sac => "dans un sac", Fin::Peste => "de la peste", Fin::Feu => "dans le feu", Fin::Eau => "dans les crues", Fin::Terre => "sous les décombres",
         Fin::Cendre => "sous la cendre", Fin::Meurtre => "assassinés", Fin::Supplice => "sur l'échafaud", Fin::Soif => "de soif", Fin::Danse => "d'avoir dansé", Fin::Souffle => "dans leur sommeil", Fin::Magie => "d'un sort", Fin::Dragon => "brûlés par le dragon", Fin::Route => "sur la route", Fin::Mine => "au fond", Fin::Disparu => "on ne sait où", _ => "autrement",
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+    use crate::grand::{Taille, Terre};
+
+    /// La page de la terre d'avant : la dernière des pages à part, sans décaler les autres, au sommaire, et ce qu'elle dit.
+    #[test]
+    fn la_terre_d_avant_a_sa_page_au_sommaire() {
+        let mut t = Terre::creer(9, Taille::Royaume, None).unwrap();
+        for _ in 0..12 { t.passer_un_an(); }
+        let w = Loupe::new(t);
+        assert_eq!(PAGES.len(), 16);
+        assert_eq!(PAGES[15], ("avant", "La terre d'avant"));
+        assert_eq!(PAGES[14].0, "generique");
+        assert_eq!(page("avant"), "⟦x15|La terre d'avant⟧");
+        // Sa branche répond, comme le navigateur et le coffre le demandent.
+        let f = w.page_a_part("avant").unwrap();
+        assert_eq!(f.titre, "La terre d'avant");
+        assert_eq!(w.fiche('x', 15).unwrap().titre, "La terre d'avant");
+        // Elle est au sommaire de l'accueil.
+        assert!(w.sommaire().contains(&page("avant")));
+        // Elle nomme le peuple, date la chute en années avant le débarquement, et liste les sites.
+        let a = &w.t.avant;
+        assert!(a.chute < DEBARQUEMENT);
+        let j = f.json();
+        assert!(j.contains(&a.peuple), "{}", a.peuple);
+        assert!(j.contains(&ans((DEBARQUEMENT - a.chute) / 12)));
+        assert!(!a.sites.is_empty());
+        for s in &a.sites { assert!(j.contains(&s.nom), "{}", s.nom); }
     }
 }

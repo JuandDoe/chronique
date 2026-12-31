@@ -122,7 +122,10 @@ impl Terre {
         let e_ = |p: Aid| if fem(p) { "e" } else { "" };
         let il = |p: Aid| if fem(p) { "elle" } else { "il" };
         let s = match x.genre {
-            Genre::Debarquement => format!("{} personnes descendent de quarante bateaux et mettent le pied sur une terre vide. {} marche devant. Ils appellent l'endroit {l}. D'où ils venaient, ils ne l'ont dit à personne.", m(a), self.jp(p)),
+            Genre::Debarquement => format!(
+                "{} personnes descendent de quarante bateaux et mettent le pied sur une terre où d'autres ont vécu avant eux : il en reste des ruines, et les arrivants ne savent pas les nommer. {} marche devant. Ils appellent l'endroit {l}. D'où ils venaient, ils ne l'ont dit à personne.",
+                m(a), self.jp(p),
+            ),
             Genre::Fondation => match self.lieux.get(x.lieu as usize).map(|l| l.pourquoi) {
                 Some(super::lieux::Pourquoi::Neuf(m)) => format!("{} familles {} s'arrêtent là. Elles donnent à l'endroit le nom de chez elles.", lettres((a / 5).max(2)), self.de_l(m)),
                 Some(super::lieux::Pourquoi::Fondateur(_)) => format!("{} emmène {} personnes {}. On donnera son nom à l'endroit : {l}.", self.jp(p), lettres(a), loin_de(self, x)),

@@ -2,8 +2,9 @@
 //! et les vraies familles qui y vivaient — de quoi le rendre ailleurs, dans le jeu demain.
 //!
 //! Repères : `Loupe::instantane(l, d)` rassemble le plan (`rue.rs`), les foyers et leurs gens (`foyers.rs`,
-//! retrouvés dans le registre) ; `Instantane::ecrire_fichier` et `Instantane::lire_fichier` le mettent dans
-//! un fichier versionné, avec la même mécanique `Garde` que `garder.rs`. Rien n'est inventé : chaque maison
+//! retrouvés dans le registre) ; `Instantane::octets` et `Instantane::lire_octets` le mettent en octets et le
+//! relisent, `ecrire_fichier` et `lire_fichier` le font dans un fichier versionné, avec la même mécanique
+//! `Garde` que `garder.rs`. Rien n'est inventé : chaque maison
 //! vient du plan, chaque personne du registre, avec sa vie entière. Les `Garde` des types de `rue.rs` et de
 //! `Vie` sont implémentés ici, pour ce format.
 
@@ -89,20 +90,27 @@ impl Loupe {
 }
 
 impl Instantane {
-    /// Écrit l'instantané dans un fichier neuf : on refuse d'écraser ce qui existe.
-    pub fn ecrire_fichier(&self, chemin: &Path) -> std::io::Result<()> {
+    /// Les octets exacts de l'instantané, tels que `ecrire_fichier` les écrit : de quoi l'embarquer dans un autre fichier.
+    pub fn octets(&self) -> Vec<u8> {
         let mut o = ENTETE.to_vec();
         FORME.ecrire(&mut o);
         self.ecrire(&mut o);
-        std::fs::File::create_new(chemin)?.write_all(&o)
+        o
     }
-    /// Relit un instantané. `None` si ce n'en est pas un, ou d'une autre version.
-    pub fn lire_fichier(chemin: &Path) -> Option<Instantane> {
-        let o = std::fs::read(chemin).ok()?;
+    /// Relit un instantané depuis ses octets. `None` si ce n'en est pas un, ou d'une autre version.
+    pub fn lire_octets(o: &[u8]) -> Option<Instantane> {
         let mut r = o.strip_prefix(ENTETE)?;
         if u32::lire(&mut r)? != FORME { return None; }
         let x = Instantane::lire(&mut r)?;
         r.is_empty().then_some(x)
+    }
+    /// Écrit l'instantané dans un fichier neuf : on refuse d'écraser ce qui existe.
+    pub fn ecrire_fichier(&self, chemin: &Path) -> std::io::Result<()> {
+        std::fs::File::create_new(chemin)?.write_all(&self.octets())
+    }
+    /// Relit un instantané. `None` si ce n'en est pas un, ou d'une autre version.
+    pub fn lire_fichier(chemin: &Path) -> Option<Instantane> {
+        Self::lire_octets(&std::fs::read(chemin).ok()?)
     }
     /// Ce qu'on en dit dans le terminal.
     pub fn resume(&self) -> String {

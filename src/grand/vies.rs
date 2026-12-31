@@ -100,6 +100,13 @@ impl Loupe {
         f.fil("Après", apres);
         if !v.vit() && v.evt > 0 && t.morts_de(v.evt - 1) > 60 { f.dire(format!("{} personnes sont mortes avec {} : {}.", milliers(t.morts_de(v.evt - 1) - 1), if femme { "elle" } else { "lui" }, t.appeler(v.evt - 1))); }
         if !v.vit() && v.fin == Fin::Guerre && self.bataille(v.evt - 1).is_some_and(|b| b.camps.iter().all(|c| !c.liste.is_empty())) { f.blocs.push(Bloc::Geste("bataille", v.evt - 1, "Revoir ce jour-là".into())); }
+        // Dans la ligne : quiconque y était, vivant ou mort, peut revivre la bataille à sa place, choisi et suivi par son Aid. Suivre quelqu'un ne réécrit pas l'histoire : le rejeu garde ses dés, son issue et sa simulation.
+        for &e in self.batailles_de(p) {
+            let Some(b) = self.bataille(e) else { continue };
+            let d = t.evts[b.evt as usize].date;
+            if d < v.ne as Date || d > fin { continue; }
+            f.blocs.push(Bloc::Geste("ligne", b.evt, format!("Vivre {} dans la ligne", clair(&t.appeler(b.evt)))));
+        }
         f.liste(if miens.len() == 1 { "Son enfant" } else { "Ses enfants" }, miens.iter().map(|&q| bref(q)).collect());
         if fratrie.len() > 1 { f.liste("Du même ventre", fratrie.iter().filter(|&&q| q != p).map(|&q| bref(q)).collect()); }
         // De mère en mère, jusqu'au bateau.
@@ -248,3 +255,37 @@ impl Loupe {
 }
 
 impl Vie { fn a_ete_veuf(&self) -> bool { self.etat & VEUF != 0 } }
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+    use crate::grand::melee::Sort;
+    use crate::grand::{Taille, Terre};
+
+    /// Le geste « Vivre ... dans la ligne » est sur la fiche de chacun de ceux qui étaient là, mort ou vivant, et pas sur celle d'un étranger à la bataille.
+    #[test]
+    fn vivre_sa_bataille_depuis_la_fiche() {
+        let mut t = Terre::creer(1, Taille::Royaume, None).unwrap();
+        while t.batailles.iter().all(|b| b.camps[0].liste.is_empty()) { t.passer_un_an(); assert!(t.an() < 760, "personne ne s'est battu"); }
+        let w = Loupe::new(t);
+        let b = w.batailles.iter().find(|b| b.camps.iter().all(|c| !c.liste.is_empty())).unwrap();
+        let evt = b.evt;
+        let dans_la_ligne = |p: Aid| b.camps.iter().any(|c| c.liste.binary_search_by_key(&p, |h| h.id).is_ok());
+        let geste = |p: Aid| w.fiche_de_quelqu_un(p).is_some_and(|f| f.blocs.iter().any(|x| matches!(x, Bloc::Geste("ligne", e, s) if *e == evt && s.contains("dans la ligne"))));
+        // Un mort et un vivant de la ligne : tous deux ont le geste, qui les désigne par leur Aid.
+        let (mut mort, mut vivant) = (None, None);
+        for h in b.camps.iter().flat_map(|c| c.liste.iter()) {
+            let v = w.vie(h.id).unwrap();
+            if v.vit() && vivant.is_none() { vivant = Some(h.id); }
+            if !v.vit() && mort.is_none() { mort = Some(h.id); }
+        }
+        for p in [mort, vivant].into_iter().flatten() { assert!(dans_la_ligne(p) && geste(p), "personne {p}, de la bataille {evt}, sans le geste"); }
+        assert!(mort.is_some() && vivant.is_some(), "la bataille {evt} n'a ni mort ni vivant dans ses listes");
+        // Quelqu'un qui n'y était pas ne l'a pas.
+        let autre = (1..).find(|&p| w.vie(p).is_some() && !dans_la_ligne(p)).unwrap();
+        assert!(!geste(autre), "personne {autre}, étrangère à la bataille {evt}, a le geste");
+        // Le rejeu reste celui du moteur : rejoué, il rend les mêmes morts que ceux qu'on a enterrés.
+        let issue = b.rejouer(None).unwrap();
+        for (c, camp) in b.camps.iter().enumerate() { assert_eq!(issue.compter(c, Sort::mort) as u32, camp.tues + camp.fuyards + camp.noyes, "camp {c}"); }
+    }
+}

@@ -2,7 +2,7 @@
 //!
 //! Repères : `creer()` fait le monde dans un fil à part et montre où il en est ; `explorer()` rouvre un dossier. Les deux finissent par `montrer()` : la page reste ouverte tant qu'on ne ferme pas.
 
-use chronique::grand::{ames::{an, DEBARQUEMENT}, dits::milliers, explorer, garder::Carnet, loupe::Loupe, naissance::Naissance, traces::Traces, Taille, Terre};
+use chronique::grand::{ames::{an, DEBARQUEMENT}, dits::milliers, explorer, garder::Carnet, loupe::Loupe, naissance::Naissance, siens::{OuVu, ProcheVu}, traces::Traces, Taille, Terre};
 use chronique::terminal::{self, Terminal};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -59,25 +59,88 @@ pub fn explorer(dossier: &Path) {
     montrer(&t, &x.w, dossier, explorer::servir(x.clone()), None);
 }
 
-/// Exporte un lieu d'un grand monde — sa rue, ses familles, à une date — dans un fichier que le jeu lira demain.
-/// `lieu` est son numéro ou son nom ; `annee` la date regardée (défaut : le dernier jour complet).
-pub fn descendre(dossier: &Path, lieu: &str, annee: Option<i32>, sortie: Option<PathBuf>) {
-    let w = ouvrir(dossier);
-    let l = lieu.parse::<usize>().ok().filter(|&l| l < w.lieux.len())
-        .or_else(|| w.lieux.iter().position(|x| x.nom == lieu))
-        .unwrap_or_else(|| super::stop(format!("« {lieu} » n'est ni un numéro ni le nom d'un lieu de ce monde.")));
+/// La date demandée, bornée comme dans les exports de rue : du débarquement au dernier jour complet.
+fn date_regard(w: &Loupe, annee: Option<i32>) -> i32 {
     let premier = w.evts.first().map_or(DEBARQUEMENT, |e| e.date);
-    let d = annee.map_or(w.date - 1, |a| DEBARQUEMENT + (a - 1) * 12).clamp(premier, (w.date - 1).max(premier));
+    annee.map_or(w.date - 1, |a| DEBARQUEMENT + (a - 1) * 12).clamp(premier, (w.date - 1).max(premier))
+}
+
+/// Exporte un lieu, ou le vrai lieu d'une personne trouvée dans tout le registre.
+/// Exactement l'une des deux formes `lieu` et `qui` doit être donnée.
+pub fn descendre(dossier: &Path, lieu: Option<&str>, qui: Option<&str>, annee: Option<i32>, sortie: Option<PathBuf>) {
+    if lieu.is_some() == qui.is_some() { super::stop("Donne soit un lieu, soit --qui avec une personne : les deux formes ne se combinent pas.".into()); }
+    let w = ouvrir(dossier);
+    let d = date_regard(&w, annee);
+    let traces = Traces::faire(&w.t);
     println!("{}", Terminal::detecter().italique("On déplie la rue et on relit le registre…"));
-    let x = w.instantane(&Traces::faire(&w.t), l, d).unwrap_or_else(|| super::stop("Ce lieu ne s'exporte pas.".into()));
+    let (x, repere, personne) = match (lieu, qui) {
+        (Some(lieu), None) => {
+            let l = lieu.parse::<usize>().ok().filter(|&l| l < w.lieux.len())
+                .or_else(|| w.lieux.iter().position(|x| x.nom == lieu))
+                .unwrap_or_else(|| super::stop(format!("« {lieu} » n'est ni un numéro ni le nom d'un lieu de ce monde.")));
+            let x = w.instantane(&traces, l, d).unwrap_or_else(|| super::stop("Ce lieu ne s'exporte pas.".into()));
+            (x, format!("lieu{l}"), None)
+        }
+        (None, Some(q)) => {
+            let p = w.choisir_quelqu_un(q).unwrap_or_else(|e| super::stop(e));
+            let x = w.instantane_de(&traces, p, d).unwrap_or_else(|e| super::stop(e));
+            (x, format!("personne{p}"), Some(p))
+        }
+        _ => unreachable!(),
+    };
     let chemin = sortie.unwrap_or_else(|| {
         let mut nom = dossier.file_name().unwrap_or_else(|| std::ffi::OsStr::new("monde")).to_owned();
-        nom.push(format!("-lieu{}-an{}.chr", l, an(d)));
+        nom.push(format!("-{repere}-an{}.chr", an(d)));
         dossier.with_file_name(nom)
     });
     if let Err(e) = x.ecrire_fichier(&chemin) { super::stop(format!("Écriture impossible dans « {} ». {e}", chemin.display())); }
     println!("{}", x.resume());
     println!("Écrit dans « {} » ({} octets). Traduis-le avec `chronique traduire FICHIER --maximum 40`.", chemin.display(), milliers(std::fs::metadata(&chemin).map_or(0, |m| m.len()) as i64));
+    if let Some(p) = personne {
+        println!("Pour jouer sa vie : `cd jeu && cargo run --release -- --instantane {} --qui '#{}' --rendu pixel`.", chemin.display(), p);
+    } else {
+        println!("Pour le regarder : `cd jeu && cargo run --release -- --instantane {} --rendu pixel`.", chemin.display());
+    }
+}
+
+/// Le lieu ou l'état d'un proche, sans lui prêter une adresse que le registre ne donne pas.
+fn ou_dit(ou: &OuVu) -> String {
+    match ou {
+        OuVu::PasNe => "pas encore né à cette date".into(),
+        OuVu::Mort(Some(l)) => format!("lieu de la mort : {}", l.nom),
+        OuVu::Mort(None) => "lieu de la mort inconnu".into(),
+        OuVu::Lieu(l) => format!("à {}", l.nom),
+        OuVu::Armee(k) => format!("avec l'armée n°{k}"),
+        OuVu::Troupe(k) => format!("avec la troupe n°{k}"),
+        OuVu::Prison(f, nom) => format!("prisonnier de {nom} (fief n°{f})"),
+        OuVu::Creux(k) => format!("dans le creux n°{k}"),
+        OuVu::Inconnu => "lieu inconnu à cette date".into(),
+    }
+}
+
+fn proche_dit(label: &str, p: &ProcheVu) -> String {
+    let etat = match &p.ou { OuVu::PasNe => "pas encore né", _ if p.vivant => "vivant", _ => "mort" };
+    let age = if matches!(&p.ou, OuVu::PasNe) { String::new() } else { format!(", {} ans", p.age) };
+    format!("{label} : {} (#{}) — {etat}{age} ; {}", p.nom, p.id, ou_dit(&p.ou))
+}
+
+/// Montre les vrais proches de quelqu'un, avec leur propre lieu ou état à la date demandée.
+pub fn siens(dossier: &Path, qui: &str, annee: Option<i32>) {
+    let w = ouvrir(dossier);
+    let p = w.choisir_quelqu_un(qui).unwrap_or_else(|e| super::stop(e));
+    let d = date_regard(&w, annee);
+    let s = w.les_siens(p, d).unwrap_or_else(|| super::stop(format!("Personne ne porte le numéro #{p} dans ce registre.")));
+    let v = w.vie(p).unwrap_or_else(|| super::stop(format!("La vie de #{p} ne se lit pas.")));
+    println!("Les siens de {} (#{}) — an {}.", w.t.nom_su(p, &v), p, an(d));
+    if d < w.date - 1 { println!("Les liens sont ceux du registre à la fin du monde ; seuls l'état et le lieu sont datés. Le conjoint n'est pas daté par les noces."); }
+    for (label, proche) in [("Père", s.pere.as_ref()), ("Mère", s.mere.as_ref()), ("Conjoint", s.conjoint.as_ref())] {
+        println!("{}", proche.map_or_else(|| format!("{label} : inconnu dans le registre."), |p| proche_dit(label, p)));
+    }
+    for (label, proches) in [("Enfants", &s.enfants), ("Fratrie", &s.fratrie)] {
+        println!("{label} :");
+        if proches.is_empty() { println!("  aucun dans le registre."); }
+        for p in proches { println!("  {}", proche_dit(label.trim_end_matches('s'), p)); }
+    }
 }
 
 /// Traduit un instantané exporté en petit monde, sans écrire de partie.

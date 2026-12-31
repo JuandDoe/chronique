@@ -135,6 +135,9 @@ mod essais {
         }
         assert_eq!(n, lus);
         let pages = w.choisir();
+        // La terre d'avant entre dans le coffre comme les autres pages à part.
+        let k = PAGES.iter().position(|p| p.0 == "avant").unwrap() as u32;
+        assert!(pages.contains_key(&('x', k)));
         let p = w.evts[0].qui[0];
         assert_eq!(pages[&('p', p)].json(), w.fiche('p', p).unwrap().json());
         fs::write(d.join("Accueil.md"), "mes notes").unwrap();

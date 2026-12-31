@@ -1,8 +1,9 @@
-//! Les parties, vues du jeu : laquelle ouvrir, quand sauver, et le menu. Le format est dans `chronique::bulle::partie`.
+//! Les parties et les sessions, vues du jeu : laquelle ouvrir, quand sauver, et le menu.
+//! Le format des parties est dans `chronique::bulle::partie`, celui des sessions importées dans `chronique::bulle::session`.
 
 use crate::{accueil::{accueillir, Reglages}, Options, Partie as Jeu};
 use bevy::prelude::*;
-use chronique::{bulle::{partie::*, Bulle, JOUR}, export::Plume, modele::Monde, sim::destins::Destin};
+use chronique::{bulle::{partie::*, session, session::{bulle_initiale, Session, Source}, Bulle, Ordre}, export::Plume, modele::Monde, sim::destins::Destin};
 use std::{path::{Path, PathBuf}, sync::{atomic::{AtomicU64, Ordering}, Mutex}};
 
 /// Secondes entre deux sauvegardes automatiques.
@@ -10,16 +11,43 @@ const RYTHME: f32 = 10.0;
 /// La partie à ouvrir une fois la fenêtre fermée.
 static SUITE: Mutex<Option<(Option<PathBuf>, Vec<String>)>> = Mutex::new(None);
 
+/// Ce qui se sauvegarde : une partie du petit monde, ou une session importée d'un instantané.
+pub enum Sauvegarde {
+    Partie(Partie),
+    Session(Session),
+}
+
+impl Sauvegarde {
+    fn chemin(&self) -> &Path { match self { Sauvegarde::Partie(p) => &p.chemin, Sauvegarde::Session(s) => &s.chemin } }
+    fn genre(&self) -> &'static str { match self { Sauvegarde::Partie(_) => "Partie", Sauvegarde::Session(_) => "Session" } }
+    fn extension(&self) -> &'static str { match self { Sauvegarde::Partie(_) => EXTENSION, Sauvegarde::Session(_) => session::EXTENSION } }
+    fn en_retard(&self, b: &Bulle) -> bool { match self { Sauvegarde::Partie(p) => p.en_retard(b), Sauvegarde::Session(s) => s.en_retard(b) } }
+    fn sauver(&mut self, b: &Bulle) -> Result<bool, String> { match self { Sauvegarde::Partie(p) => p.sauver(b), Sauvegarde::Session(s) => s.sauver(b) } }
+    fn exporter_vers(&self, vers: &Path) -> Result<(), String> { match self { Sauvegarde::Partie(p) => exporter(&p.chemin, vers), Sauvegarde::Session(s) => session::exporter_session(&s.chemin, vers) } }
+    /// Le monde d'où vient une partie, pour les commandes qui en dépendent (V, les vies du menu). Une session n'a pas de `Depart`.
+    fn depart(&self) -> Option<&Depart> { match self { Sauvegarde::Partie(p) => Some(&p.depart), Sauvegarde::Session(_) => None } }
+    /// Les arguments pour recommencer : une nouvelle partie dans le même monde, ou une nouvelle session de la même source.
+    fn recommencer(&self, b: &Bulle) -> Result<Vec<String>, String> {
+        match self {
+            Sauvegarde::Partie(p) => Ok(monde(&p.depart, ["--lieu".into(), b.w.lieux[p.depart.lieu].nom.clone()])),
+            Sauvegarde::Session(s) => {
+                // La source est dans le fichier : une session neuve de la même source, sans fichier temporaire.
+                Ok(vec!["--session-de".into(), s.chemin.to_string_lossy().into_owned()])
+            }
+        }
+    }
+}
+
 #[derive(Resource)]
 pub struct Coffre {
     dossier: PathBuf,
-    partie: Option<Partie>,
+    sauvegarde: Option<Sauvegarde>,
     auto: bool,
     attente: f32,
     /// Un mot à l'écran, et le temps qu'il lui reste.
     avis: Option<(String, f32)>,
     pub menu: Option<String>,
-    /// Les parties du menu, et le programme qui les ouvre quand ce n'est pas celui-ci.
+    /// Les sauvegardes du menu, et le programme qui les ouvre quand ce n'est pas celui-ci.
     choix: Vec<(PathBuf, Option<PathBuf>)>,
     /// Les vies à reprendre, quand le menu les montre : le nom, et ce qu'on en dit.
     vies: Vec<(String, String)>,
@@ -38,13 +66,18 @@ pub fn dossier_des_parties(o: &Options) -> PathBuf { o.parties.clone().unwrap_or
 /// Toutes celles qu'on peut ouvrir, les nôtres d'abord, et le programme qui ouvre chacune des autres.
 pub fn toutes(dossier: &Path) -> Vec<(PathBuf, Option<PathBuf>)> {
     let avant = anciennes(dossier).into_iter().filter_map(|(f, r)| moteur_de(dossier, &r).map(|m| (f, Some(m))));
-    parties(dossier).into_iter().map(|x| (x.0, None)).chain(avant).take(9).collect()
+    let sessions_d_avant = session::anciennes_sessions(dossier).into_iter().filter_map(|(f, r)| moteur_de(dossier, &r).map(|m| (f, Some(m))));
+    parties(dossier).into_iter().map(|x| (x.0, None))
+        .chain(session::sessions(dossier).into_iter().map(|(f, _)| (f, None)))
+        .chain(avant).chain(sessions_d_avant).take(9).collect()
 }
-/// Le nom d'une partie, et la version qui l'ouvre si ce n'est pas la nôtre.
+/// Le nom d'une sauvegarde, et la version qui l'ouvre si ce n'est pas la nôtre.
 pub fn etiquette(f: &Path, ancienne: bool) -> String {
     let nom = f.file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned());
-    let version = regles_de(f).filter(|_| ancienne).map_or(String::new(), |r| format!("   (version {})", r.split('-').next().unwrap_or_default()));
-    nom + &version
+    let regles = regles_de(f).or_else(|| session::regles_de_session(f));
+    let version = regles.filter(|_| ancienne).map_or(String::new(), |r| format!("   (version {})", r.split('-').next().unwrap_or_default()));
+    let instantane = if f.extension().is_some_and(|e| e == session::EXTENSION) { "   (instantané)" } else { "" };
+    nom + &version + instantane
 }
 /// Ceux dont on peut prendre la vie : leur nom, et ce qu'on en dit.
 pub fn vies_a_prendre(w: &Monde) -> Vec<(String, String)> {
@@ -52,28 +85,33 @@ pub fn vies_a_prendre(w: &Monde) -> Vec<(String, String)> {
     w.sorts().into_iter().map(|s| (w.nom(s.qui), format!("{}, {}\n{}", w.nom(s.qui), s.destin.nom(w.femme(s.qui)).to_lowercase(), pl.texte(&w.conter(s), false)))).collect()
 }
 
-// ---------- Les parties d'avant ----------
+// ---------- Les sauvegardes d'avant ----------
 
-/// Une partie se rejoue ordre par ordre : elle a besoin des règles qui l'ont vue naître. Chaque version laisse donc une copie d'elle-même à côté des parties, et c'est elle qui rouvre les siennes.
+/// Une sauvegarde se rejoue ordre par ordre : elle a besoin des règles qui l'ont vue naître. Chaque version laisse donc une copie d'elle-même à côté des parties, et c'est elle qui rouvre les siennes.
 fn versions(dossier: &Path) -> PathBuf { dossier.join("versions") }
 /// Le nom d'une copie : `jeu-0.19-23`, et `.exe` là où il le faut.
 fn copie(dossier: &Path, regles: &str) -> PathBuf { versions(dossier).join(format!("jeu-{regles}{}", std::env::consts::EXE_SUFFIX)) }
-/// Le programme qui sait ouvrir cette partie, si ce n'est pas nous et s'il est là.
-fn moteur_de(dossier: &Path, regles: &str) -> Option<PathBuf> { Some(copie(dossier, regles)).filter(|c| regles != nos_regles() && c.is_file()) }
+/// Le programme qui sait ouvrir cette sauvegarde, si ce n'est pas nous et s'il est là.
+fn moteur_de(dossier: &Path, regles: &str) -> Option<PathBuf> { Some(copie(dossier, regles)).filter(|c| regles != nos_regles() && regles != session::nos_regles_session() && c.is_file()) }
 
-/// Se copie dans le dossier, et retire les copies dont plus aucune partie n'a besoin.
+/// Se copie dans le dossier — sous la clé des parties et sous celle des sessions —, et retire les copies dont plus aucune sauvegarde n'a besoin.
 fn se_garder(dossier: &Path, moi: &Path) -> std::io::Result<()> {
-    let (la, ici) = (versions(dossier), copie(dossier, &nos_regles()));
+    let la = versions(dossier);
     std::fs::create_dir_all(&la)?;
     let taille = |f: &Path| std::fs::metadata(f).map(|m| m.len()).ok();
-    if moi.canonicalize()? != ici.canonicalize().unwrap_or_default() && taille(moi) != taille(&ici) {
-        // Une copie interrompue ne doit pas passer pour un programme.
-        let essai = la.join(format!("en-cours-{}", std::process::id()));
-        let r = std::fs::copy(moi, &essai).and_then(|_| std::fs::rename(&essai, &ici));
-        if r.is_err() { let _ = std::fs::remove_file(&essai); }
-        r?;
+    for cle in [nos_regles(), session::nos_regles_session()] {
+        let ici = copie(dossier, &cle);
+        if moi.canonicalize()? != ici.canonicalize().unwrap_or_default() && taille(moi) != taille(&ici) {
+            // Une copie interrompue ne doit pas passer pour un programme.
+            let essai = la.join(format!("en-cours-{}", std::process::id()));
+            let r = std::fs::copy(moi, &essai).and_then(|_| std::fs::rename(&essai, &ici));
+            if r.is_err() { let _ = std::fs::remove_file(&essai); }
+            r?;
+        }
     }
-    let utiles: Vec<PathBuf> = anciennes(dossier).iter().map(|(_, r)| copie(dossier, r)).chain([ici]).collect();
+    let utiles: Vec<PathBuf> = anciennes(dossier).iter().map(|(_, r)| copie(dossier, r))
+        .chain(session::anciennes_sessions(dossier).iter().map(|(_, r)| copie(dossier, r)))
+        .chain([copie(dossier, &nos_regles()), copie(dossier, &session::nos_regles_session())]).collect();
     for f in std::fs::read_dir(&la)?.flatten().map(|f| f.path()) {
         let copie = f.file_name().is_some_and(|n| n.to_string_lossy().starts_with("jeu-"));
         if copie && !utiles.contains(&f) { std::fs::remove_file(f)?; }
@@ -109,23 +147,34 @@ static REJOUEES: AtomicU64 = AtomicU64::new(0);
 pub fn rejouees() -> u64 { REJOUEES.load(Ordering::Relaxed) }
 fn progres(jours: u64) { REJOUEES.store(jours, Ordering::Relaxed); if jours.is_multiple_of(50) { eprintln!("  {jours} journées rejouées…"); } }
 
-/// Combien de fois l'attente jusqu'à cette heure franchit 3 h, où une bulle simule un mois.
-fn mois_franchis_en_attendant(heure: u64) -> i32 {
-    debug_assert!(heure < 24);
-    let l_heure = |tic: u64| tic % JOUR * 1440 / JOUR / 60;
-    let trois_heures = 3 * (JOUR / 24);
-    let (mut tic, mut n) = (Bulle::OUVERTURE, 0);
-    while l_heure(tic) != heure {
-        tic += 1;
-        if tic % JOUR == trois_heures { n += 1; }
+/// Les arguments d'une nouvelle partie dans le même monde.
+fn monde(d: &Depart, v: [String; 2]) -> Vec<String> {
+    [vec!["--nouvelle".to_string(), "--graine".into(), d.graine.to_string(), "--annees".into(), d.annees.to_string()], v.to_vec()].concat()
+}
+
+/// Importe une partie ou une session, selon l'extension du fichier.
+fn importer_sauvegarde(depuis: &Path, dossier: &Path, avance: &mut dyn FnMut(u64)) -> Result<PathBuf, String> {
+    if depuis.extension().is_some_and(|e| e == session::EXTENSION) { session::importer_session(depuis, dossier, avance) } else { importer(depuis, dossier, avance) }
+}
+
+/// Exporte une partie ou une session, selon l'extension du fichier.
+fn exporter_sauvegarde(de: &Path, vers: &Path) -> Result<(), String> {
+    if de.extension().is_some_and(|e| e == session::EXTENSION) { session::exporter_session(de, vers) } else { exporter(de, vers) }
+}
+
+/// Garde une copie du programme pour rouvrir plus tard les sauvegardes d'autres versions.
+/// Pas pendant qu'on développe : le programme y pèse dix fois plus, et change toutes les heures.
+fn garder_version(dossier: &Path) {
+    if !cfg!(debug_assertions) {
+        let dossier = dossier.to_path_buf();
+        std::thread::spawn(move || if let Err(e) = std::env::current_exe().and_then(|moi| se_garder(&dossier, &moi)) { eprintln!("Cette version n'a pas pu se garder pour plus tard : {e}"); });
     }
-    n
 }
 
 pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     let dossier = dossier_des_parties(o);
     let auto = !o.sans_auto && !dossier.join("sans-auto").exists();
-    let coffre = |partie| Coffre { dossier: dossier.clone(), partie, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vies: vec![], vient_de_fermer: false };
+    let coffre = |sauvegarde| Coffre { dossier: dossier.clone(), sauvegarde, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vies: vec![], vient_de_fermer: false };
     // Sans précision, le monde 1 après cinquante ans.
     let depart = || -> Result<Depart, String> {
         let (graine, annees) = (o.graine.unwrap_or(1), o.annees.unwrap_or(50));
@@ -134,48 +183,36 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
         Ok(Depart { graine, annees, lieu: qui.map_or_else(|| lieu_de(&w, &o.lieu), |q| Ok(w.personnes[q].lieu))?, qui, temoin: o.temoin })
     };
     let patienter = |b: &mut Bulle| if let Some(h) = o.heure { while b.heure().0 != h { b.tic(); } };
-    // Un instantané est relu et traduit à chaque ouverture : il n'y a aucune partie à reprendre ni à écrire.
+    if o.session && o.instantane.is_none() { return Err("--session demande --instantane FICHIER.".into()); }
+    if o.session_de.is_some() && o.instantane.is_some() { return Err("--session-de ne se combine pas avec --instantane.".into()); }
+    // Une session neuve de la source embarquée dans une autre session : c'est ce que demande N dans le menu, sans fichier temporaire.
+    if let Some(f) = &o.session_de {
+        let source = session::source_de_session(f).map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
+        let (s, b) = Session::commencer(&dossier, source).map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
+        eprintln!("{}", s.resume);
+        if let Some(c) = &s.choisi { eprintln!("Vie choisie : {} (#{}), {} ans, porte {}.", c.nom, c.aid, c.age, c.porte); }
+        eprintln!("Session : {}", s.chemin.display());
+        garder_version(&dossier);
+        return Ok((b, coffre(Some(Sauvegarde::Session(s)))));
+    }
+    // Un instantané est relu et traduit à chaque ouverture ; avec --session, ses octets sont embarqués dans un fichier durable.
     if let Some(f) = &o.instantane {
-        eprintln!("Traduction de {}…", f.display());
         let maximum = o.maximum.unwrap_or(chronique::traduire::MAXIMUM_DEFAUT);
-        let (mut t, pid) = match &o.qui {
-            Some(qui) => chronique::traduire::lire_et_traduire_pour_jouer(f, maximum, qui).map(|(t, pid)| (t, Some(pid))),
-            None => chronique::traduire::lire_et_traduire(f, maximum).map(|t| (t, None)),
-        }.map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
-        eprintln!("{}", t.resume());
-        if let Some(m) = o.mois {
-            // Comme pour une photo ordinaire, --mois désigne le mois affiché (date + 1), pas le dernier mois simulé.
-            // L'attente jusqu'à une heure matinale peut elle-même franchir 3 h et simuler un mois : on le retranche d'avance.
-            let franchis = o.heure.map_or(0, mois_franchis_en_attendant);
-            let mois = (t.monde.date + 1).rem_euclid(12);
-            t.monde.avancer((m as i32 - 1 - franchis - mois).rem_euclid(12));
+        let source = Source::lire(f, maximum, o.qui.clone(), o.mois, o.heure).map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
+        eprintln!("Traduction de {}…", f.display());
+        if o.session {
+            let (s, b) = Session::commencer(&dossier, source).map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
+            eprintln!("{}", s.resume);
+            if let Some(c) = &s.choisi { eprintln!("Vie choisie : {} (#{}), {} ans, porte {}.", c.nom, c.aid, c.age, c.porte); }
+            eprintln!("Session : {}", s.chemin.display());
+            garder_version(&dossier);
+            return Ok((b, coffre(Some(Sauvegarde::Session(s)))));
         }
-        let fautes = t.monde.lois(0);
-        if !fautes.is_empty() { return Err(format!("Le monde traduit n'est pas valide : {}", fautes.join(" | "))); }
-        if let Some(pid) = pid {
-            if !t.monde.vivant(pid) {
-                return Err(format!("La personne choisie dans {} est morte pendant le réglage du mois : choisis une autre personne ou un autre mois.", f.display()));
-            }
-            if !t.monde.vie_libre(pid) {
-                return Err(format!("La vie choisie dans {} n'est plus libre après le réglage du mois : choisis une autre personne ou un autre mois.", f.display()));
-            }
-        }
-        if let Some(pid) = pid && let Some(p) = t.personnes.iter().find(|p| p.pid == pid) {
-            eprintln!("Vie choisie : {} (#{}), {} ans, porte {}. Session sans sauvegarde.", p.nom, p.aid, t.monde.age(pid), p.porte);
-        }
-        let mut b = match pid {
-            Some(pid) => Bulle::dans_la_peau(t.monde, pid),
-            None => Bulle::regarder(t.monde, t.lieu)
-                .ok_or_else(|| format!("« {} » n'a pas de mort sans maison pour servir de témoin.", f.display()))?,
-        };
-        patienter(&mut b);
-        if let Some(m) = o.mois {
-            let (voulu, obtenu) = ((m as i32 - 1).rem_euclid(12), (b.w.date + 1).rem_euclid(12));
-            if obtenu != voulu { return Err(format!("Le mois demandé n'a pas tenu après l'attente : mois {} au lieu de {}.", obtenu + 1, voulu + 1)); }
-        }
-        let fautes = b.w.lois(0);
-        if !fautes.is_empty() { return Err(format!("Le monde traduit n'est plus valide après l'attente : {}", fautes.join(" | "))); }
-        return Ok((b, coffre(None)));
+        // Sans --session, rien n'est écrit : le mode éphémère est inchangé.
+        let init = bulle_initiale(&source).map_err(|e| format!("Impossible d'ouvrir {} : {e}", f.display()))?;
+        eprintln!("{}", init.resume);
+        if let Some(c) = &init.choisi { eprintln!("Vie choisie : {} (#{}), {} ans, porte {}. Session sans sauvegarde.", c.nom, c.aid, c.age, c.porte); }
+        return Ok((init.bulle, coffre(None)));
     }
     // Une image de démonstration ne laisse pas de partie derrière elle.
     if o.photo.is_some() && o.reprendre.is_none() {
@@ -187,7 +224,7 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     }
     let connue = if let Some(f) = &o.importer {
         eprintln!("Import de {}…", f.display());
-        Some(importer(f, &dossier, &mut progres)?)
+        Some(importer_sauvegarde(f, &dossier, &mut progres)?)
     } else if o.reprendre.is_some() { o.reprendre.clone() } else if o.nouvelle { None } else {
         let v = parties(&dossier);
         let la = std::fs::read_dir(&dossier).map_or(0, |d| d.flatten().filter(|f| f.path().extension().is_some_and(|e| e == EXTENSION)).count());
@@ -198,68 +235,79 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     };
     if let Some(vers) = &o.exporter {
         let de = connue.ok_or("Il n'y a pas encore de partie à exporter.")?;
-        exporter(&de, vers)?;
+        exporter_sauvegarde(&de, vers)?;
         println!("{} copiée dans {}.", de.display(), vers.display());
         std::process::exit(0);
     }
-    let (partie, b) = match connue {
+    let (sauvegarde, b) = match connue {
         Some(f) => {
-            if let Some(e) = regles_de(&f).and_then(|r| moteur_de(&dossier, &r)) {
-                eprintln!("Cette partie s'ouvre avec la version qui l'a faite…");
+            let est_session = f.extension().is_some_and(|e| e == session::EXTENSION);
+            let regles = if est_session { session::regles_de_session(&f) } else { regles_de(&f) };
+            if let Some(e) = regles.and_then(|r| moteur_de(&dossier, &r)) {
+                eprintln!("Cette sauvegarde s'ouvre avec la version qui l'a faite…");
                 let r = std::process::Command::new(&e).args(std::env::args_os().skip(1)).status().map_err(|x| format!("Impossible de lancer {} : {x}", e.display()))?;
                 std::process::exit(r.code().unwrap_or(1));
             }
             eprintln!("Reprise de {}…", f.display());
-            let (p, mut b) = Partie::reprendre(&f, &mut progres).map_err(|e| format!("{e}\n--nouvelle recommence, sans toucher à cette partie."))?;
-            // Pour une image, on attend l'heure voulue ; la partie n'en saura rien.
-            if o.photo.is_some() { patienter(&mut b); return Ok((b, coffre(None))); }
-            (p, b)
+            if est_session {
+                let (s, mut b) = Session::reprendre(&f, &mut progres).map_err(|e| format!("{e}\n--nouvelle recommence, sans toucher à cette session."))?;
+                // Pour une image, on attend l'heure voulue ; la session n'en saura rien.
+                if o.photo.is_some() { patienter(&mut b); return Ok((b, coffre(None))); }
+                (Sauvegarde::Session(s), b)
+            } else {
+                let (p, mut b) = Partie::reprendre(&f, &mut progres).map_err(|e| format!("{e}\n--nouvelle recommence, sans toucher à cette partie."))?;
+                // Pour une image, on attend l'heure voulue ; la partie n'en saura rien.
+                if o.photo.is_some() { patienter(&mut b); return Ok((b, coffre(None))); }
+                (Sauvegarde::Partie(p), b)
+            }
         }
-        None => { let (p, mut b) = Partie::commencer(&dossier, depart()?)?; patienter(&mut b); (p, b) }
+        None => { let (p, mut b) = Partie::commencer(&dossier, depart()?)?; patienter(&mut b); (Sauvegarde::Partie(p), b) }
     };
-    eprintln!("Partie : {}", partie.chemin.display());
-    // Pas pendant qu'on développe : le programme y pèse dix fois plus, et change toutes les heures.
-    if !cfg!(debug_assertions) {
-        let dossier = dossier.clone();
-        std::thread::spawn(move || if let Err(e) = std::env::current_exe().and_then(|moi| se_garder(&dossier, &moi)) { eprintln!("Cette version n'a pas pu se garder pour plus tard : {e}"); });
-    }
-    Ok((b, coffre(Some(partie))))
+    eprintln!("{} : {}", sauvegarde.genre(), sauvegarde.chemin().display());
+    garder_version(&dossier);
+    Ok((b, coffre(Some(sauvegarde))))
 }
 
 impl Coffre {
     pub fn dire(&mut self, t: String) { self.avis = Some((t, 5.0)); }
 
     fn sauver(&mut self, b: &Bulle) -> bool {
-        let Some(p) = &mut self.partie else { return true };
-        match p.sauver(b) { Ok(_) => true, Err(e) => { self.dire(e); false } }
+        let Some(s) = &mut self.sauvegarde else { return true };
+        match s.sauver(b) { Ok(_) => true, Err(e) => { self.dire(e); false } }
     }
 
     /// Ce que le coin de l'écran dit de la sauvegarde.
     pub fn etat(&self, b: &Bulle) -> String {
         if let Some((t, _)) = &self.avis { return format!("\n{t}"); }
-        match &self.partie { Some(p) if !self.auto => format!("\nSauvegarde auto coupée{}", if p.en_retard(b) { " — F5 : sauver" } else { "" }), _ => String::new() }
+        match &self.sauvegarde { Some(s) if !self.auto => format!("\nSauvegarde auto coupée{}", if s.en_retard(b) { " — F5 : sauver" } else { "" }), _ => String::new() }
     }
 
-    /// Combien de chiffres répondent dans le menu, et si ce sont des vies plutôt que des parties.
+    /// Combien de chiffres répondent dans le menu, et si ce sont des vies plutôt que des sauvegardes.
     pub fn nombre(&self) -> (usize, bool) { if self.vies.is_empty() { (self.choix.len(), false) } else { (self.vies.len(), true) } }
 
     fn ecrire_menu(&mut self) {
-        let ici = self.partie.as_ref().map(|p| p.chemin.clone());
+        let ici = self.sauvegarde.as_ref().map(|s| s.chemin().to_path_buf());
         let mut t = String::from("PARTIES\n\n");
         self.choix = toutes(&self.dossier);
         for (i, (f, m)) in self.choix.iter().enumerate() {
             t += &format!("{} : {}{}\n", i + 1, etiquette(f, m.is_some()), if Some(f) == ici.as_ref() { "   (en cours)" } else { "" });
         }
-        t += &format!("\nN : nouvelle partie, dans le même monde\nV : reprendre la vie de quelqu'un de ce monde\nF5 : sauver maintenant\nF6 : exporter la partie en cours\nF8 : sauvegarde automatique, {}\nF10 : changer de rendu\nF7 : l'écran de départ\nF9 ou Échap : revenir au jeu\n\n", if self.auto { "active" } else { "coupée" });
-        t += &format!("Pour importer une partie, dépose son fichier .{EXTENSION} dans\n{}", self.dossier.display());
+        t += &format!(concat!(
+            "\nN : nouvelle partie ou session, même monde ou même source\n",
+            "V : reprendre la vie de quelqu'un (une partie seulement)\n",
+            "F5 : sauver maintenant\nF6 : exporter la sauvegarde en cours\n",
+            "F8 : sauvegarde automatique, {}\nF10 : changer de rendu\n",
+            "F7 : l'écran de départ\nF9 ou Échap : revenir au jeu\n\n",
+        ), if self.auto { "active" } else { "coupée" });
+        t += &format!("Pour importer une partie ou une session, dépose son fichier .{EXTENSION} ou .{}\ndans {}", session::EXTENSION, self.dossier.display());
         if let Some((a, _)) = &self.avis { t += &format!("\n\n{a}"); }
         self.vies.clear();
         self.menu = Some(t);
     }
 
-    /// Ceux dont on peut reprendre la vie, au jour où commence la partie.
+    /// Ceux dont on peut reprendre la vie, au jour où commence la partie. Une session importée ne prête pas ses vies.
     fn ecrire_vies(&mut self) {
-        let Some(d) = self.partie.as_ref().map(|p| &p.depart) else { return };
+        let Some(d) = self.sauvegarde.as_ref().and_then(|s| s.depart()) else { return };
         let w = Depart::monde(d.graine, d.annees);
         let mut t = String::from("LA VIE D'UN AUTRE\n\n");
         self.vies = vies_a_prendre(&w);
@@ -273,14 +321,19 @@ impl Coffre {
 pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, veille: Option<Res<crate::accueil::Veille>>, t: Res<ButtonInput<KeyCode>>, mut fin: MessageWriter<AppExit>) {
     c.vient_de_fermer = false;
     // Sur une photo, il n'y a pas de fichier : on ne fait que regarder le menu.
-    if c.partie.is_none() { if t.just_pressed(KeyCode::F9) { c.ecrire_menu(); } return; }
+    if c.sauvegarde.is_none() { if t.just_pressed(KeyCode::F9) { c.ecrire_menu(); } return; }
     let mut change = false;
-    if t.just_pressed(KeyCode::F5) && c.sauver(&p.b) { c.dire("Partie sauvegardée.".into()); change = true; }
+    if t.just_pressed(KeyCode::F5) && c.sauver(&p.b) {
+        let genre = c.sauvegarde.as_ref().unwrap().genre();
+        c.dire(if genre == "Session" { "Session sauvegardée.".into() } else { "Partie sauvegardée.".into() });
+        change = true;
+    }
     if t.just_pressed(KeyCode::F6) && c.sauver(&p.b) {
-        let de = c.partie.as_ref().unwrap().chemin.clone();
+        let s = c.sauvegarde.as_ref().unwrap();
+        let de = s.chemin().to_path_buf();
         let dossier = c.dossier.join("exports");
-        let vers = dossier.join(format!("{}-{}.{EXTENSION}", de.file_stem().unwrap_or_default().to_string_lossy(), p.b.tic));
-        let r = std::fs::create_dir_all(&dossier).map_err(|e| e.to_string()).and_then(|()| exporter(&de, &vers));
+        let vers = dossier.join(format!("{}-{}.{}", de.file_stem().unwrap_or_default().to_string_lossy(), p.b.tic, s.extension()));
+        let r = std::fs::create_dir_all(&dossier).map_err(|e| e.to_string()).and_then(|()| s.exporter_vers(&vers));
         c.dire(match r { Ok(()) => format!("Exportée dans\n{}", vers.display()), Err(e) => e });
         change = true;
     }
@@ -293,13 +346,13 @@ pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, veille: Option<Res<crate::acc
         c.dire(r.map_or_else(|e| format!("Réglage non retenu : {e}"), |()| mot.into()));
         change = true;
     }
-    // Le rendu et l'écran de départ se prennent dans une fenêtre neuve ; la partie, elle, ne bouge pas.
+    // Le rendu et l'écran de départ se prennent dans une fenêtre neuve ; la sauvegarde, elle, ne bouge pas.
     let (rendu, accueil) = (t.just_pressed(KeyCode::F10), c.menu.is_some() && t.just_pressed(KeyCode::F7));
     if rendu || accueil {
-        if !c.auto && c.partie.as_ref().is_some_and(|q| q.en_retard(&p.b)) { c.dire("Cette partie n'est pas sauvegardée : F5 d'abord.".into()); if c.menu.is_some() { c.ecrire_menu(); } return; }
+        if !c.auto && c.sauvegarde.as_ref().is_some_and(|s| s.en_retard(&p.b)) { c.dire("Sauvegarde pas à jour : F5 d'abord.".into()); if c.menu.is_some() { c.ecrire_menu(); } return; }
         if accueil { accueillir(&c.dossier, false); } else {
             Reglages::de(&Options { parties: Some(c.dossier.clone()), ..default() }).retenir_le_rendu(veille.is_none());
-            suivre(None, ["--reprendre".into(), c.partie.as_ref().unwrap().chemin.to_string_lossy().into_owned(), "--parties".into(), c.dossier.to_string_lossy().into_owned()].to_vec());
+            suivre(None, ["--reprendre".into(), c.sauvegarde.as_ref().unwrap().chemin().to_string_lossy().into_owned(), "--parties".into(), c.dossier.to_string_lossy().into_owned()].to_vec());
         }
         fin.write(AppExit::Success);
         return;
@@ -307,18 +360,28 @@ pub fn choisir(mut c: ResMut<Coffre>, p: Res<Jeu>, veille: Option<Res<crate::acc
     if c.menu.is_none() { if t.just_pressed(KeyCode::F9) { c.ecrire_menu(); } return; }
     if t.just_pressed(KeyCode::F9) || t.just_pressed(KeyCode::Escape) { c.menu = None; c.vient_de_fermer = true; return; }
     let touches = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9];
-    if t.just_pressed(KeyCode::KeyV) { c.ecrire_vies(); return; }
-    let ici = c.partie.as_ref().unwrap();
-    let monde = |v: [String; 2]| [vec!["--nouvelle".to_string(), "--graine".into(), ici.depart.graine.to_string(), "--annees".into(), ici.depart.annees.to_string()], v.to_vec()].concat();
+    if t.just_pressed(KeyCode::KeyV) {
+        let a_des_vies = c.sauvegarde.as_ref().and_then(|s| s.depart()).is_some();
+        if a_des_vies { c.ecrire_vies(); } else { c.dire("Une session importée ne prête pas ses vies : V ne s'y applique pas.".into()); }
+        return;
+    }
+    let ici = c.sauvegarde.as_ref().unwrap();
     let chiffre = touches.into_iter().position(|k| t.just_pressed(k));
-    let autre = if !c.vies.is_empty() { chiffre.and_then(|i| c.vies.get(i)).map(|v| (None, monde(["--qui".into(), v.0.clone()]))) }
-        else { chiffre.and_then(|i| c.choix.get(i)).filter(|f| f.0 != ici.chemin).map(|(f, m)| (m.clone(), vec!["--reprendre".to_string(), f.to_string_lossy().into_owned()])) };
-    let neuve = t.just_pressed(KeyCode::KeyN).then(|| (None, monde(["--lieu".into(), p.b.w.lieux[ici.depart.lieu].nom.clone()])));
-    if let Some((moteur, mut args)) = autre.or(neuve) {
-        if !c.auto && ici.en_retard(&p.b) { c.dire("Cette partie n'est pas sauvegardée : F5 d'abord.".into()); c.ecrire_menu(); return; }
+    let autre = if !c.vies.is_empty() { chiffre.and_then(|i| c.vies.get(i)).and_then(|v| ici.depart().map(|d| (None, monde(d, ["--qui".into(), v.0.clone()])))) }
+        else { chiffre.and_then(|i| c.choix.get(i)).filter(|f| f.0 != ici.chemin()).map(|(f, m)| (m.clone(), vec!["--reprendre".to_string(), f.to_string_lossy().into_owned()])) };
+    if let Some((moteur, mut args)) = autre {
+        if !c.auto && ici.en_retard(&p.b) { c.dire("Sauvegarde pas à jour : F5 d'abord.".into()); c.ecrire_menu(); return; }
         args.extend(["--parties".into(), c.dossier.to_string_lossy().into_owned()]);
         suivre(moteur, args);
         fin.write(AppExit::Success);
+        return;
+    }
+    if t.just_pressed(KeyCode::KeyN) {
+        if !c.auto && ici.en_retard(&p.b) { c.dire("Sauvegarde pas à jour : F5 d'abord.".into()); c.ecrire_menu(); return; }
+        match ici.recommencer(&p.b) {
+            Ok(mut args) => { args.extend(["--parties".into(), c.dossier.to_string_lossy().into_owned()]); suivre(None, args); fin.write(AppExit::Success); }
+            Err(e) => c.dire(e),
+        }
         return;
     }
     if change { c.ecrire_menu(); }
@@ -330,14 +393,14 @@ pub fn tenir_a_jour(mut c: ResMut<Coffre>, p: Res<Jeu>, temps: Res<Time>, mut fi
     let quitte = fin.read().next().is_some();
     c.attente -= temps.delta_secs();
     if c.auto && (quitte || c.attente <= 0.0) { c.attente = RYTHME; c.sauver(&p.b); }
-    // Le verrou se lève avec le fichier : la partie suivante peut être la même.
-    if quitte { if let Some((a, _)) = &c.avis { eprintln!("{a}"); } c.partie = None; }
+    // Le verrou se lève avec le fichier : la sauvegarde suivante peut être la même.
+    if quitte { if let Some((a, _)) = &c.avis { eprintln!("{a}"); } c.sauvegarde = None; }
 }
 
 /// Ce qu'on ouvrira une fois la fenêtre fermée.
 pub fn suivre(moteur: Option<PathBuf>, args: Vec<String>) { *SUITE.lock().unwrap() = Some((moteur, args)); }
 
-/// Ouvre la partie choisie dans le menu, dans une fenêtre neuve.
+/// Ouvre la sauvegarde choisie dans le menu, dans une fenêtre neuve.
 pub fn relancer() {
     let Some((moteur, args)) = SUITE.lock().unwrap().take() else { return };
     let r = moteur.map_or_else(std::env::current_exe, Ok).and_then(|e| std::process::Command::new(e).args(args).status());
@@ -348,7 +411,7 @@ pub fn relancer() {
 mod tests {
     use super::*;
 
-    /// Une version se garde une fois, et ne garde des autres que celles dont une partie a encore besoin.
+    /// Une version se garde une fois, et ne garde des autres que celles dont une partie ou une session a encore besoin.
     #[test]
     fn les_parties_gardent_leur_version() {
         let d = std::env::temp_dir().join(format!("chronique-versions-{}", std::process::id()));
@@ -357,20 +420,29 @@ mod tests {
         partie("vieille", "0.3.1 7");
         partie("perdue", "0.2.0 5");
         partie("louche", "../../x.1 7");
+        std::fs::write(d.join(format!("vieille-session.{}", session::EXTENSION)), "chronique session\nversion 0.3.1 7 1\nlieu Nulle part\n").unwrap();
         std::fs::write(copie(&d, "0.3-7"), "trois").unwrap();
+        std::fs::write(copie(&d, "0.3-7-1"), "trois-session").unwrap();
         std::fs::write(copie(&d, "0.1-2"), "inutile").unwrap();
         let moi = d.join("moi");
         std::fs::write(&moi, "moi-même").unwrap();
         for _ in 0..2 { se_garder(&d, &moi).unwrap(); }
         assert_eq!(std::fs::read_to_string(copie(&d, &nos_regles())).unwrap(), "moi-même");
+        assert_eq!(std::fs::read_to_string(copie(&d, &session::nos_regles_session())).unwrap(), "moi-même", "le programme se garde aussi pour ses sessions");
         assert_eq!(moteur_de(&d, "0.3-7"), Some(copie(&d, "0.3-7")));
-        assert!(moteur_de(&d, "0.2-5").is_none() && moteur_de(&d, &nos_regles()).is_none() && !copie(&d, "0.1-2").exists());
-        assert_eq!(std::fs::read_dir(versions(&d)).unwrap().count(), 2);
+        assert_eq!(moteur_de(&d, "0.3-7-1"), Some(copie(&d, "0.3-7-1")), "une vieille session retrouve son programme");
+        assert!(moteur_de(&d, "0.2-5").is_none() && moteur_de(&d, &nos_regles()).is_none() && moteur_de(&d, &session::nos_regles_session()).is_none() && !copie(&d, "0.1-2").exists());
+        assert_eq!(std::fs::read_dir(versions(&d)).unwrap().count(), 4);
         assert_eq!(anciennes(&d).len(), 2, "un nom qui sort du dossier ne se lit pas");
-        // La vieille partie effacée, sa version s'en va aussi.
+        assert_eq!(session::anciennes_sessions(&d).len(), 1);
+        // La vieille partie effacée, sa version s'en va aussi ; la vieille session garde la sienne.
         std::fs::remove_file(d.join(format!("vieille.{EXTENSION}"))).unwrap();
         se_garder(&d, &moi).unwrap();
         assert!(!copie(&d, "0.3-7").exists());
+        assert!(copie(&d, "0.3-7-1").exists(), "tant qu'une session en a besoin");
+        std::fs::remove_file(d.join(format!("vieille-session.{}", session::EXTENSION))).unwrap();
+        se_garder(&d, &moi).unwrap();
+        assert!(!copie(&d, "0.3-7-1").exists());
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -387,20 +459,13 @@ mod tests {
     }
 
     #[test]
-    fn l_attente_ne_franchit_un_mois_qu_en_passant_par_trois_heures() {
-        for (heure, mois) in [(0, 0), (2, 0), (3, 1), (5, 1), (7, 1), (8, 0), (15, 0), (22, 0)] {
-            assert_eq!(mois_franchis_en_attendant(heure), mois, "{heure} h");
-        }
-    }
-
-    #[test]
     fn un_instantane_s_ouvre_en_spectateur_sans_ecrire_une_partie() {
         use chronique::grand::noms;
         let d = std::env::temp_dir().join(format!("chronique-instantane-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let f = instantane_de_essai(&d);
-        let parties = d.join("parties");
-        let o = Options { instantane: Some(f), maximum: Some(1), temoin: true, parties: Some(parties.clone()), mois: Some(1), heure: Some(5), ..Default::default() };
+        let doss = d.join("parties");
+        let o = Options { instantane: Some(f), maximum: Some(1), temoin: true, parties: Some(doss.clone()), mois: Some(1), heure: Some(5), ..Default::default() };
         let (b, mut c) = ouvrir(&o).unwrap();
         assert!(b.temoin && b.w.joueur.is_none());
         assert_eq!(b.w.lieux[b.lieu].nom, "Bourg-test");
@@ -409,8 +474,8 @@ mod tests {
         assert_eq!((b.w.date + 1).rem_euclid(12), 0, "--mois 1 affiche janvier, meme apres le passage de 3 h");
         assert_eq!(b.heure().0, 5, "--heure regle l'heure avant l'image");
         assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
-        assert!(c.partie.is_none() && c.sauver(&b), "un instantane ne devient pas une partie");
-        assert!(!parties.exists(), "ni la partie ni son dossier ne doivent etre crees");
+        assert!(c.sauvegarde.is_none() && c.sauver(&b), "un instantane ne devient pas une partie");
+        assert!(!doss.exists(), "ni la partie ni son dossier ne doivent etre crees");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -420,8 +485,8 @@ mod tests {
         let d = std::env::temp_dir().join(format!("chronique-instantane-jouer-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let f = instantane_de_essai(&d);
-        let parties = d.join("parties");
-        let o = Options { instantane: Some(f), maximum: Some(1), qui: Some("bertrand test".into()), parties: Some(parties.clone()), mois: Some(1), heure: Some(5), ..Default::default() };
+        let doss = d.join("parties");
+        let o = Options { instantane: Some(f), maximum: Some(1), qui: Some("bertrand test".into()), parties: Some(doss.clone()), mois: Some(1), heure: Some(5), ..Default::default() };
         let (b, mut c) = ouvrir(&o).unwrap();
         let pid = b.moi;
         assert!(!b.temoin && b.w.joue(pid) && b.w.vivant(pid) && b.w.adulte(pid));
@@ -431,8 +496,33 @@ mod tests {
         assert_eq!((b.w.date + 1).rem_euclid(12), 0, "--mois fonctionne aussi dans une vie importée");
         assert_eq!(b.heure().0, 5);
         assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
-        assert!(c.partie.is_none() && c.sauver(&b), "jouer un instantané ne devient pas une partie");
-        assert!(!parties.exists(), "ni la partie ni son dossier ne doivent être créés");
+        assert!(c.sauvegarde.is_none() && c.sauver(&b), "jouer un instantané ne devient pas une partie");
+        assert!(!doss.exists(), "ni la partie ni son dossier ne doivent être créés");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn une_session_se_recommence_de_sa_propre_source_sans_fichier_temporaire() {
+        let d = std::env::temp_dir().join(format!("chronique-session-neuve-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let f = instantane_de_essai(&d);
+        let doss = d.join("parties");
+        let o = Options { instantane: Some(f), session: true, maximum: Some(1), qui: Some("#1".into()), parties: Some(doss.clone()), ..Default::default() };
+        let (b, c) = ouvrir(&o).unwrap();
+        let chemin = match &c.sauvegarde { Some(Sauvegarde::Session(s)) => s.chemin.clone(), _ => panic!("--session doit ouvrir une session durable") };
+        let empreinte = b.empreinte();
+        // N dans le menu : les arguments ne passent par aucun fichier temporaire.
+        let args = c.sauvegarde.as_ref().unwrap().recommencer(&b).unwrap();
+        assert_eq!(args, vec!["--session-de".to_string(), chemin.to_string_lossy().into_owned()]);
+        drop(c);
+        // Et ces arguments ouvrent une session neuve, à côté, sur le même monde de départ.
+        let o2 = Options { session_de: Some(chemin.clone()), parties: Some(doss.clone()), ..Default::default() };
+        let (b2, c2) = ouvrir(&o2).unwrap();
+        assert_eq!(b2.empreinte(), empreinte, "même source, même monde de départ");
+        match &c2.sauvegarde { Some(Sauvegarde::Session(s2)) => assert!(s2.chemin != chemin, "une session neuve, à côté de l'ancienne"), _ => panic!("--session-de doit ouvrir une session durable") }
+        drop(c2);
+        assert_eq!(session::sessions(&doss).len(), 2);
+        assert!(parties(&doss).is_empty());
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -445,6 +535,45 @@ mod tests {
         std::fs::write(&f, "rien a voir").unwrap();
         let Err(e) = ouvrir(&Options { instantane: Some(f), ..Default::default() }) else { panic!("ce fichier doit etre refuse") };
         assert!(e.contains("Impossible d'ouvrir") && e.contains("instantané Chronique lisible"), "{e}");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn une_session_durable_se_rouvre_meme_sans_le_chr_d_origine() {
+        let d = std::env::temp_dir().join(format!("chronique-session-durable-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let f = instantane_de_essai(&d);
+        let doss = d.join("parties");
+        let o = Options { instantane: Some(f.clone()), session: true, maximum: Some(1), qui: Some("bertrand test".into()), parties: Some(doss.clone()), ..Default::default() };
+        let (mut b, mut c) = ouvrir(&o).unwrap();
+        let chemin = match &c.sauvegarde { Some(Sauvegarde::Session(s)) => s.chemin.clone(), _ => panic!("--session doit ouvrir une session durable") };
+        assert!(chemin.extension().is_some_and(|e| e == session::EXTENSION));
+        assert!(!b.temoin && b.w.joue(b.moi));
+        // On joue, et la sauvegarde — celle que tenir_a_jour fait toutes les dix secondes et en quittant — ajoute au fichier.
+        b.ordonner(Ordre::Attendre);
+        for _ in 0..2000 { b.tic(); }
+        assert!(c.sauver(&b));
+        let (empreinte, taille) = (b.empreinte(), std::fs::metadata(&chemin).unwrap().len());
+        drop(c);
+        // Le .chr d'origine disparaît : la session l'embarque.
+        std::fs::remove_file(&f).unwrap();
+        let o2 = Options { reprendre: Some(chemin.clone()), parties: Some(doss.clone()), ..Default::default() };
+        let (b2, c2) = ouvrir(&o2).unwrap();
+        assert_eq!(b2.empreinte(), empreinte, "la session se rouvre à l'identique");
+        // Le verrou : une seconde ouverture pendant qu'elle est ouverte est refusée.
+        assert!(ouvrir(&o2).is_err_and(|e| e.contains("déjà ouverte")));
+        drop(c2);
+        // Rien n'a écrit de .partie, et le fichier n'a pas rétréci.
+        assert!(parties(&doss).is_empty());
+        assert!(std::fs::metadata(&chemin).unwrap().len() >= taille);
+        // Le mode éphémère, lui, n'écrit toujours rien.
+        let f2 = instantane_de_essai(&d);
+        let o3 = Options { instantane: Some(f2), maximum: Some(1), qui: Some("bertrand test".into()), parties: Some(doss.clone()), ..Default::default() };
+        let (_b3, c3) = ouvrir(&o3).unwrap();
+        assert!(c3.sauvegarde.is_none(), "sans --session, pas de fichier");
+        drop(c3);
+        let nb_sessions = std::fs::read_dir(&doss).unwrap().filter(|f| f.as_ref().map(|f| f.path().extension().is_some_and(|e| e == session::EXTENSION)).unwrap_or(false)).count();
+        assert_eq!(nb_sessions, 1, "seule la session demandée a été écrite");
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

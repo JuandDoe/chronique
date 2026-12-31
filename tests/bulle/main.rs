@@ -12,6 +12,7 @@ mod foyers;
 mod metiers;
 mod ombres;
 mod parties;
+mod sessions;
 mod temoin;
 
 use commun::{ailleurs, ensemble};

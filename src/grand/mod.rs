@@ -1,10 +1,14 @@
 //! Le grand monde : un continent où tout le monde existe, des premiers débarqués aux millions qui en descendent.
 //!
-//! Repères : `Terre::creer()` puis `passer_un_an()`. `Taille` dit la grandeur du monde ; `relief.rs`, `climat.rs`, `eaux.rs` et `carte.rs` font la terre ; `ames.rs`, `lieux.rs` et `registre.rs` les gens ; `des.rs` donne à chacun ses dés. Un événement s'inscrit par `arrive()`, une mort par `mourir()`, un village par `fonder()`.
+//! Repères : `Terre::creer()` puis `passer_un_an()`. `Taille` dit la grandeur du monde ;
+//! `relief.rs`, `climat.rs`, `eaux.rs` et `carte.rs` font la terre ; `avant.rs` dit ce qu'elle gardait avant nous ;
+//! `ames.rs`, `lieux.rs` et `registre.rs` les gens ; `des.rs` donne à chacun ses dés.
+//! Un événement s'inscrit par `arrive()`, une mort par `mourir()`, un village par `fonder()`.
 
 pub mod affiche;
 pub mod ames;
 pub mod annales;
+pub mod avant;
 pub mod bandes;
 pub mod bataille;
 pub mod bourses;
@@ -59,6 +63,7 @@ pub mod rue;
 pub mod saisons;
 pub mod savoirs;
 pub mod siege;
+pub mod siens;
 pub mod tables;
 pub mod traces;
 pub mod verre;
@@ -67,6 +72,7 @@ pub mod villes;
 pub mod vue;
 
 use ames::*;
+use avant::Avant;
 use bandes::{Horde, Troupe};
 use bataille::Bataille;
 use carte::{Carte, SERRE};
@@ -110,6 +116,8 @@ pub struct Terre {
     pub graine: u64,
     pub taille: Taille,
     pub carte: Carte,
+    /// Ce que la terre gardait avant le débarquement : le peuple d'avant, le jour de sa chute, et les sites qu'on voit encore (`avant.rs`).
+    pub avant: Avant,
     pub date: Date,
     pub lieux: Vec<Lieu>,
     /// Combien de gens y vivaient au dernier compte.
@@ -186,13 +194,27 @@ pub enum Ou { Lieu(usize), Armee(usize), Troupe(usize), Prison(u16), /// Nulle p
 pub struct Interdit { pub genre: Genre, pub date: Date, pub lieu: u16, pub qui: Aid }
 
 impl Terre {
-    /// Une terre vide, et quelques centaines de gens qui débarquent. `registre` : où écrire les vies finies.
+    /// Des ruines d'un monde parti avant nous, et quelques centaines de gens qui débarquent. `registre` : où écrire les vies finies.
     pub fn creer(graine: u64, taille: Taille, registre: Option<&Path>) -> std::io::Result<Terre> { Terre::sur(Carte::dresser(graine, taille), graine, registre) }
     /// Sur une carte déjà faite, le premier jour : des bateaux arrivent.
     pub fn sur(carte: Carte, graine: u64, registre: Option<&Path>) -> std::io::Result<Terre> {
         let taille = carte.taille;
         let tenu = vec![0; carte.cases.len()];
-        let mut t = Terre { graine, taille, carte, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu, registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![], noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![], figures: BTreeMap::new(), regnes: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(), voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0, troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(), haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(), guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![], prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(), savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], memoire: memoire::Memoire::default(), folie: folie::Folie::default(), annees: vec![], interdits: vec![], annales: annales::Annales::default() };
+        // La terre d'avant se dresse d'un coup, sur la carte, avec des dés à part : rien de l'histoire n'y entre, et elle n'y touche pas.
+        let avant = Avant::dresser(graine, &carte);
+        let mut t = Terre {
+            graine, taille, carte, avant, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu,
+            registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![],
+            noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![],
+            figures: BTreeMap::new(), regnes: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(),
+            voies: Voies::default(), cours: 1, or_frappe: 0, or_perdu: 0, or_du_dragon: 0,
+            troupes: vec![], hordes: vec![], derniere_horde: 0, tensions: BTreeMap::new(),
+            haines: BTreeMap::new(), griefs: BTreeMap::new(), bords: vec![], affaires: BTreeMap::new(),
+            guerres: vec![], actives: vec![], hostiles: BTreeSet::new(), armees: vec![], batailles: vec![],
+            prison: vec![], attentes: vec![], malheurs: Malheurs::default(), foi: Croyances::default(),
+            savoirs: Savoirs::default(), chantiers: vec![], banques: vec![], memoire: memoire::Memoire::default(),
+            folie: folie::Folie::default(), annees: vec![], interdits: vec![], annales: annales::Annales::default(),
+        };
         t.debarquer();
         Ok(t)
     }

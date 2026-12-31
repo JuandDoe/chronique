@@ -22,7 +22,8 @@ Les personnes importées reçoivent leur `sceau` de leur `Etoile` du grand monde
 - [x] **8. La folie** : `folie.rs` (hantise, creux, dragon, années volées, roi de verre, procès du mort, charrette de poisson, celui qui ne meurt pas, oubli) et `verre.rs` (mages, leur ville, dernier sort, Verre, mur)
 - [ ] **9. Suivre** (en cours)
   - [x] garder un monde sur le disque, le rouvrir et le continuer (`garder.rs`, `annales.rs`)
-  - [x] la loupe et les fiches : la page de n'importe qui, d'un lieu, d'un pays, d'une guerre, d'une bataille, d'un peuple, d'un culte, et quatorze pages à part (`loupe.rs`, `fiches.rs`, `vies.rs`, `cites.rs`, `releve.rs`, `tables.rs`)
+  - [x] la loupe et les fiches : la page de n'importe qui, d'un lieu, d'un pays, d'une guerre, d'une bataille, d'un peuple, d'un culte,
+    et seize pages à part (`loupe.rs`, `fiches.rs`, `vies.rs`, `cites.rs`, `releve.rs`, `tables.rs`)
   - [x] ce que la page reçoit pour dessiner mille ans (`vue.rs`), et de quoi lui répondre (`serveur::montrer`)
   - [x] vingt genres d'événements s'effacent pour voir le monde sans eux (`Terre::sans`, `interdits`)
   - [x] la page : carte jusqu'au mètre (relief, saisons, pays, champs, routes, armées, Verre), frise, fiches, recherche dans le registre entier (`explorer.rs`, `fond.rs`, `rendre.rs`, `chercher.rs`, `web/`)
@@ -52,7 +53,9 @@ Les personnes importées reçoivent leur `sceau` de leur `Etoile` du grand monde
 
 ## L'idée
 
-**Tout le monde existe.** Le grand monde ne compte pas une foule : il la vit. Chaque habitant du continent est quelqu'un, avec une mère, un père, un âge, un métier, un conjoint, un village et une mort. Une âme tient en quelques dizaines d'octets ; on en fait vivre des millions à la fois. L'histoire commence avec quelques centaines de gens qui débarquent sur une terre vide, et tous les autres en descendent. Quand une armée de vingt mille hommes se met en ligne, ce sont vingt mille personnes : celui qui tombe a une femme qui l'attend dans un village qui l'a compté au départ.
+**Tout le monde existe.** Le grand monde ne compte pas une foule : il la vit. Chaque habitant du continent est quelqu'un, avec une mère, un père, un âge, un métier, un conjoint, un village et une mort.
+Une âme tient en quelques dizaines d'octets ; on en fait vivre des millions à la fois. L'histoire commence avec quelques centaines de gens qui débarquent sur une terre où d'autres ont laissé des ruines, et tous les habitants qui suivent en descendent.
+Quand une armée de vingt mille hommes se met en ligne, ce sont vingt mille personnes : celui qui tombe a une femme qui l'attend dans un village qui l'a compté au départ.
 
 Les hécatombes, la génération creuse, les listes fausses, les villages morts n'ont alors pas besoin d'être écrits : ils arrivent.
 
@@ -73,7 +76,8 @@ Le grand monde vit dans `src/grand/`, à côté du petit (`src/sim/`), qui reste
 
 Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essayé, visible.
 
-**Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes · [ ] 6 le monde d'avant · [x] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [x] 10 quatre tailles · [x] 11 la création comme spectacle
+**Un monde immense** : [x] 1 tout le monde existe (mieux que « la foule comptée ») · [x] 2 un nom pour chacun · [x] 3 vrai continent · [x] 4 dix trônes · [x] 5 vraies villes ·
+[x] 6 le monde d'avant · [x] 7 les mondes s'empilent · [x] 8 climat qui bouge · [x] 9 grandes routes · [x] 10 quatre tailles · [x] 11 la création comme spectacle
 
 **La guerre** : [x] 12 levées village par village · [x] 13 bataille homme par homme · [x] 14 gens connus dans les rangs · [x] 15 l'ordre qui n'arrive pas · [x] 16 armées qui se ratent · [x] 17 campagnes · [x] 18 sièges de deux ans · [x] 19 guerre générale · [x] 20 guerre civile · [x] 21 la horde · [x] 22 trois cents voiles · [x] 23 croisade · [x] 24 soldats sans solde · [x] 25 roi des gueux · [x] 26 les armes changent · [x] 27 le génie du siècle
 
@@ -87,12 +91,12 @@ Les numéros sont ceux de la liste donnée à l'utilisateur. `[x]` : fait, essay
 
 **Suivre** : [x] 75 l'étincelle · [x] 76 et si · [x] 77 ils ne le savent pas encore · [x] 78 la carte qu'on croit · [x] 79 poudrières · [x] 80 le temps qui ralentit · [x] 81 la main cachée · [x] 82 celle qui a tout vu · [x] 83 bataille rejouée · [x] 84 carte vivante, jusqu'à la rue et aux gens · [x] 85 affiche des mille ans · [x] 86 feuilleton · [x] 87 records · [x] 88 concours des mondes · [x] 89 générique de fin
 
-**Dedans** : [ ] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [ ] 92 chercher les siens · [ ] 93 vivre la catastrophe
+**Dedans** : [x] 90 un homme dans la ligne · [ ] 91 marcher avec l'armée · [x] 92 chercher les siens · [ ] 93 vivre la catastrophe
 
 **Venues en route** : [x] A les premiers : tout le monde descend des mêmes débarqués, et on peut trouver l'ancêtre commun d'un roi et du mendiant qui l'a tué ·
 [x] B les prénoms à la mode : après une victoire, un garçon sur trois porte le nom du vainqueur ·
 [x] C les noms de lieux disent vrai : Champ-Rouge est là où l'on s'est battu, Montdor là où l'on a creusé ·
-[ ] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde (le choix dans tout un instantané est fait ; l'échelle de millions reste à faire) ·
+[x] D descendre : choisir une personne parmi des millions, et jouer sa vie dans le petit monde (preuve sur 8,2 millions de vies ; le petit monde d'accueil reste borné par `--maximum`) ·
 [x] E le tas de sable : les tensions s'accumulent, et une querelle de borne peut s'arrêter au village ou prendre tout le continent
 
 ## L'année, dans l'ordre
@@ -391,6 +395,38 @@ Les deux commandes sortent avec zéro. Elles traduisent 120 personnes (117 vivan
 Les images ont été regardées : dans les deux rendus, Josselin est nommé dans la même maison ouverte et au même endroit du village, avec son journal « Tu es Josselin Maureron » et sa fiche d'artisan.
 La photo pixel dit `Charte : palette tenue, grille de 2 tenue`. Aucun `.partie` n'apparaît dans les dossiers isolés.
 Les cinq cibles du moteur donnent 246 réussites ; le jeu donne 33 réussites et 2 planches manuelles ignorées. Clippy `--all-targets -- -D warnings` passe dans les deux workspaces.
+
+## La terre d'avant (idée 6)
+
+`src/grand/avant.rs` dresse un peuple ancien, une chute antérieure au débarquement et des sites sur de vraies cases de terre, avec la règle de dés séparée `"avant"`.
+Le décor est persisté dans `Terre` : `FORME = 5` écrit `avant` après le registre ; la forme 4 reste lisible en le reconstruisant, et les octets surnuméraires sont refusés dans les deux formes.
+La page à part `x15` et les croix de l'affiche le rendent visible. Les noms sont prêtés par la chronique : les arrivants ne connaissent ni ce peuple ni les noms des ruines. Aucune âme ni aucun événement antérieur n'est injecté dans la simulation.
+Preuves exécutées : les essais `grand::avant`, `grand::garder`, `grand::tables`, `grand::coffre` et `grand::affiche` passent, ainsi que les 46 essais `grand::` du jalon.
+`cargo run --quiet --locked -- affiche monde-1-royaume --sortie /tmp/chronique-avant-preuve.svg` a écrit 739 346 octets ; le groupe SVG `sites-d-avant` contient 15 croix et la légende est lisible.
+
+## Chercher les siens et descendre par personne (idées D et 92)
+
+`chronique siens DOSSIER QUI [--an N]` résout un nom entier ou `#Aid` dans tout le registre, puis affiche père, mère, conjoint, enfants et fratrie avec leur âge, leur état et leur vrai lieu ou état.
+À une date passée, le lieu est retrouvé par `residents()` quand le registre permet de le faire ; personne n'est déplacé artificiellement dans le village de la personne cherchée.
+Les liens sont ceux que le registre connaît à la fin du monde ; seuls l'état et le lieu sont datés. Le conjoint n'est pas présenté comme une reconstitution des noces, que le registre ne date pas.
+`chronique descendre DOSSIER --qui QUI [--an N] [--sortie F]` exporte le lieu réel de cette personne ; l'ancienne forme avec `LIEU` est conservée et les deux formes sont mutuellement exclusives.
+Preuve sur `monde-1-royaume` : `siens ... '#14884' --an 200` a trouvé Josselin Maureron, ses parents, son conjoint, cinq enfants et onze frères et sœurs, avec Montfaucon comme lieu réel lorsque le registre le permet.
+`descendre monde-1-royaume --qui '#14884' --an 200 --sortie /tmp/chronique-personne-14884.chr` a exporté Montfaucon, an 200, 2 959 personnes derrière 1 030 portes, dans 181 453 octets, et a donné la commande de jeu avec `#14884`.
+Les trois essais de `grand::siens` passent, y compris la parenté et le refus des morts, des absents et des soldats pour l'export de rue.
+La preuve de jeu sur ce fichier est aboutie : Josselin est choisi, sa maison et son journal sont visibles, la photo pixel respecte la charte et aucun `.partie` n'est créé.
+
+Preuve à l'échelle demandée par D sur `/tmp/chronique-monde-90` (8 247 153 vies) : `siens ... '#6600000'` trouve Raoul Gareau et ses proches ;
+`descendre ... --qui '#6600000'` exporte son vrai lieu, Noirepie-le-Haut, an 800, 191 personnes derrière 60 portes, dans 18 154 octets.
+Le jeu release ouvre ce fichier avec `--qui '#6600000'`, affiche « Tu es Raoul Gareau », 46 ans, porte 18, et produit une photo pixel conforme ; aucun `.partie` n'apparaît.
+Le choix parcourt bien tout le registre ; seule la traduction dans le petit monde d'accueil reste bornée par `--maximum`, comme documenté.
+
+## Un homme dans la ligne (idée 90)
+
+La fiche de tout participant réel, vivant ou mort, porte le geste « Vivre … dans la ligne ». `Gestes.ligne` ouvre la vraie bataille puis retrouve la personne par son `Aid` ;
+`l'adresse` conserve `h=Aid`, et l'ancien paramètre de position `q` reste lisible. Suivre quelqu'un ne change ni les dés, ni l'issue, ni la simulation.
+Preuve navigateur sur `/tmp/chronique-monde-90`, bataille 45088 des Quatre-Vents-le-Lac (72 358 hommes) : depuis `p6614558`, le geste sélectionne `choisi = 0`,
+`aid = 6614558`, `suit = true`, nomme Cédric Maresnay et écrit `h=6614558` dans l'adresse. Une seconde ouverture directe de cette adresse montre l'homme entouré et son destin à l'image.
+L'essai `grand::vies::essais::vivre_sa_bataille_depuis_la_fiche` passe, et `node --check` valide les deux scripts modifiés.
 
 ## Pièges rencontrés
 

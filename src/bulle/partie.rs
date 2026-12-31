@@ -53,7 +53,7 @@ impl Depart {
 pub struct Partie { pub chemin: PathBuf, pub depart: Depart, fichier: File, ordres: usize, tic: u64 }
 
 impl Ordre {
-    fn ecrire(self) -> String {
+    pub(crate) fn ecrire(self) -> String {
         match self {
             Ordre::Aller(x, y) => format!("aller {x} {y}"),
             Ordre::Parler(q) => format!("parler {q}"), Ordre::Detrousser(q) => format!("detrousser {q}"), Ordre::Attaquer(q) => format!("attaquer {q}"), Ordre::Traquer(b) => format!("traquer {b}"), Ordre::Panser(q) => format!("panser {q}"),
@@ -68,7 +68,7 @@ impl Ordre {
             Ordre::Arreter => "arreter".into(), Ordre::Payer => "payer".into(), Ordre::Attendre => "attendre".into(), Ordre::Renaitre => "renaitre".into(), Ordre::Voir(l) => format!("voir {l}"), Ordre::Suivre(q) => format!("suivre {q}"), Ordre::Incarner(q) => format!("incarner {q}"),
         }
     }
-    fn lire(m: &[&str]) -> Option<Ordre> {
+    pub(crate) fn lire(m: &[&str]) -> Option<Ordre> {
         let pid = |t: &str| t.parse::<Pid>().ok();
         Some(match m {
             ["aller", x, y] => Ordre::Aller(x.parse().ok()?, y.parse().ok()?),
@@ -105,7 +105,7 @@ impl Bulle {
     }
 }
 
-enum Ligne { Ordre(u64, Ordre), Repere(u64, u64) }
+pub(crate) enum Ligne { Ordre(u64, Ordre), Repere(u64, u64) }
 
 /// Lit l'en-tête, et vérifie que ce programme sait rejouer cette partie.
 fn entete(t: &str) -> Result<(Depart, usize), String> {
@@ -132,7 +132,7 @@ fn entete(t: &str) -> Result<(Depart, usize), String> {
 
 fn version() -> String { format!("{} {REGLES}", VERSION) }
 
-fn lire_ligne(t: &str) -> Option<Ligne> {
+pub(crate) fn lire_ligne(t: &str) -> Option<Ligne> {
     let m: Vec<&str> = t.split_whitespace().collect();
     match m.as_slice() {
         ["ordre", t, reste @ ..] => Some(Ligne::Ordre(t.parse().ok()?, Ordre::lire(reste)?)),
@@ -173,9 +173,9 @@ fn rejouer_en_regardant(t: &str, avance: &mut dyn FnMut(u64), voir: &mut dyn FnM
 }
 
 fn lire(chemin: &Path) -> Result<String, String> { fs::read_to_string(chemin).map_err(|e| format!("Impossible de lire {} : {e}", chemin.display())) }
-fn souci(chemin: &Path, e: std::io::Error) -> String { format!("Impossible d'écrire {} : {e}", chemin.display()) }
+pub(crate) fn souci(chemin: &Path, e: std::io::Error) -> String { format!("Impossible d'écrire {} : {e}", chemin.display()) }
 
-fn verrouiller(f: &File, chemin: &Path) -> Result<(), String> {
+pub(crate) fn verrouiller(f: &File, chemin: &Path) -> Result<(), String> {
     match f.try_lock() {
         Ok(()) => Ok(()),
         Err(TryLockError::WouldBlock) => Err(format!("{} est déjà ouverte dans un autre jeu.", chemin.display())),
@@ -183,12 +183,27 @@ fn verrouiller(f: &File, chemin: &Path) -> Result<(), String> {
     }
 }
 
+/// Écrit les ordres nouveaux puis un repère à la fin du fichier. En cas d'échec, ne laisse rien derrière nous.
+/// C'est le journal des parties et des sessions : les mêmes lignes `ordre` et `repere`.
+pub(crate) fn ecrire_journal(fichier: &mut File, chemin: &Path, ordres: &[(u64, Ordre)], tic: u64, empreinte: u64) -> Result<(), String> {
+    let mut t = String::new();
+    for (tic, o) in ordres { let _ = writeln!(t, "ordre {tic} {}", o.ecrire()); }
+    let _ = writeln!(t, "repere {tic} {:016x}", empreinte);
+    let avant = fichier.seek(SeekFrom::End(0)).map_err(|e| souci(chemin, e))?;
+    if let Err(e) = fichier.write_all(t.as_bytes()).and_then(|()| fichier.sync_data()) {
+        // Disque plein, par exemple : on ne laisse pas une moitié de sauvegarde derrière nous.
+        let _ = fichier.set_len(avant);
+        return Err(souci(chemin, e));
+    }
+    Ok(())
+}
+
 impl Partie {
     /// Commence une partie, dans un fichier neuf. N'écrase jamais rien.
     pub fn commencer(dossier: &Path, depart: Depart) -> Result<(Partie, Bulle), String> {
         let b = depart.bulle()?;
         let nom = depart.qui.map_or(b.w.lieux[depart.lieu].nom.clone(), |q| b.w.nom(q)).to_lowercase().replace([' ', '\''], "-") + &format!("-{}", depart.graine);
-        let (chemin, mut fichier) = creer(dossier, &nom)?;
+        let (chemin, mut fichier) = creer(dossier, &nom, EXTENSION)?;
         verrouiller(&fichier, &chemin)?;
         let qui = if depart.temoin { "temoin".into() } else { depart.qui.map_or("inconnu".into(), |q| q.to_string()) };
         let t = format!("{ENTETE}\nversion {}\ngraine {}\nannees {}\nlieu {}\nqui {qui}\n", version(), depart.graine, depart.annees, depart.lieu);
@@ -213,15 +228,7 @@ impl Partie {
     /// Ajoute ce qui s'est passé depuis la dernière fois. Rend faux s'il n'y avait rien de neuf.
     pub fn sauver(&mut self, b: &Bulle) -> Result<bool, String> {
         if !self.en_retard(b) { return Ok(false); }
-        let mut t = String::new();
-        for (tic, o) in &b.ordres[self.ordres..] { let _ = writeln!(t, "ordre {tic} {}", o.ecrire()); }
-        let _ = writeln!(t, "repere {} {:016x}", b.tic, b.empreinte());
-        let avant = self.fichier.seek(SeekFrom::End(0)).map_err(|e| souci(&self.chemin, e))?;
-        if let Err(e) = self.fichier.write_all(t.as_bytes()).and_then(|()| self.fichier.sync_data()) {
-            // Disque plein, par exemple : on ne laisse pas une moitié de sauvegarde derrière nous.
-            let _ = self.fichier.set_len(avant);
-            return Err(souci(&self.chemin, e));
-        }
+        ecrire_journal(&mut self.fichier, &self.chemin, &b.ordres[self.ordres..], b.tic, b.empreinte())?;
         (self.ordres, self.tic) = (b.ordres.len(), b.tic);
         Ok(true)
     }
@@ -229,10 +236,10 @@ impl Partie {
 }
 
 /// Un fichier neuf dans ce dossier, numéroté si le nom est pris.
-fn creer(dossier: &Path, nom: &str) -> Result<(PathBuf, File), String> {
+pub(crate) fn creer(dossier: &Path, nom: &str, extension: &str) -> Result<(PathBuf, File), String> {
     fs::create_dir_all(dossier).map_err(|e| souci(dossier, e))?;
     for i in 1.. {
-        let chemin = dossier.join(if i == 1 { format!("{nom}.{EXTENSION}") } else { format!("{nom}-{i}.{EXTENSION}") });
+        let chemin = dossier.join(if i == 1 { format!("{nom}.{extension}") } else { format!("{nom}-{i}.{extension}") });
         match OpenOptions::new().read(true).write(true).create_new(true).open(&chemin) {
             Ok(f) => return Ok((chemin, f)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
@@ -293,7 +300,7 @@ pub fn importer(depuis: &Path, dossier: &Path, avance: &mut dyn FnMut(u64)) -> R
     let t = lire(depuis)?;
     rejouer(&t, avance)?;
     let nom = depuis.file_stem().map_or("partie".into(), |n| n.to_string_lossy().into_owned());
-    let (chemin, mut f) = creer(dossier, &nom)?;
+    let (chemin, mut f) = creer(dossier, &nom, EXTENSION)?;
     f.write_all(t.as_bytes()).and_then(|()| f.sync_all()).map_err(|e| souci(&chemin, e))?;
     Ok(chemin)
 }

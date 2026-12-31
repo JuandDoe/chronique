@@ -66,6 +66,7 @@ pub mod siege;
 mod rescapes;
 mod seigneurie;
 mod serments;
+pub mod session;
 pub mod taches;
 mod temoin;
 pub mod tir;
