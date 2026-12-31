@@ -9,13 +9,17 @@
 //!
 //! Repères : `traduire()` fait la sélection et l'injection ; `traduire_pour_jouer()` impose en plus
 //! le foyer d'une personne désignée par son nom ou son `Aid`. `Traduction` garde la correspondance
-//! `Aid -> Pid`, les noms titrés et ce qui n'a pas pu être traduit. Les dates sont décalées sur
-//! l'horloge d'accueil, sauf pour les vies marquées par le brouillard, dont l'âge vécu est préservé.
-//! Les liens vers des personnes hors sélection sont abandonnés, jamais remplacés par des inconnus.
-//! `cfg` décrit seulement la création du socle technique : il ne suffit pas à rouvrir une traduction.
-//! Aucun fichier de partie n'est écrit ; le jeu relit l'instantané à chaque ouverture avec
-//! `--instantane` et reconstruit ce monde de façon déterministe.
+//! `Aid ↔ Pid` dans un module dédié ([`crate::correspondance`]), les noms titrés et ce qui n'a pas
+//! pu être traduit. Les dates sont décalées sur l'horloge d'accueil, sauf pour les vies marquées
+//! par le brouillard, dont l'âge vécu est préservé. Les liens vers des personnes hors sélection
+//! sont abandonnés, jamais remplacés par des inconnus. `cfg` décrit seulement la création du socle
+//! technique : il ne suffit pas à rouvrir une traduction. Aucun fichier de partie n'est écrit ;
+//! le jeu relit l'instantané à chaque ouverture avec `--instantane` et reconstruit ce monde de
+//! façon déterministe. La table de correspondance se sauvegarde à part (`ecrire_correspondance`),
+//! dans un fichier `.corr` à côté du `.chr` : c'est elle qui permettra, plus tard, de faire
+//! remonter les actes du joueur vers le grand registre.
 
+use crate::correspondance::Correspondance;
 use crate::grand::ames::{self, Aid, Date as DateGrand, Metier as MetierGrand, Trait, MAGE};
 use crate::grand::descendre::{Instantane, PersonneVu};
 use crate::grand::fiches::combien;
@@ -25,7 +29,8 @@ use crate::modele::{an as an_petit, Config, Date as DatePetit, Don, Famille, Lid
 use crate::modele::mettre;
 use crate::sim;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 /// Nombre de personnes (vivantes et mortes) au-delà duquel on ne traduit pas sans demande explicite.
 pub const MAXIMUM_DEFAUT: usize = 120;
@@ -55,6 +60,8 @@ pub struct Traduction {
     /// Le lieu neuf qui porte le nom du lieu exporté.
     pub lieu: Lid,
     pub personnes: Vec<PersonneTraduit>,
+    /// La table bidirectionnelle Aid ↔ Pid, persistante : le fondement du retour vers le grand monde.
+    pub correspondance: Correspondance,
     pub foyers: usize,
     pub foyers_ignores: usize,
     pub personnes_ignorees: usize,
@@ -74,6 +81,25 @@ impl Traduction {
     pub fn morts(&self) -> usize { self.personnes.len() - self.vivants() }
     /// Les fautes du petit monde, vides si la traduction est acceptable.
     pub fn fautes(&self) -> Vec<String> { self.monde.lois(0) }
+
+    /// Écrit la table de correspondance dans un fichier, à côté de l'instantané.
+    /// Le chemin est dérivé du `.chr` : `montfaucon.chr` donne `montfaucon.corr`.
+    pub fn ecrire_correspondance(&self, chemin_instantane: &Path) -> std::io::Result<PathBuf> {
+        use crate::grand::garder::Garde;
+        let chemin = chemin_instantane.with_extension("corr");
+        let mut octets = Vec::new();
+        self.correspondance.ecrire(&mut octets);
+        std::fs::File::create_new(&chemin)?.write_all(&octets)?;
+        Ok(chemin)
+    }
+
+    /// Relit une table de correspondance depuis son fichier `.corr`.
+    pub fn lire_correspondance(chemin_instantane: &Path) -> Option<Correspondance> {
+        use crate::grand::garder::Garde;
+        let chemin = chemin_instantane.with_extension("corr");
+        let octets = std::fs::read(&chemin).ok()?;
+        Correspondance::lire(&mut octets.as_slice())
+    }
     /// Ce qu'on en dit dans le terminal, sans prétendre que tout le lieu a été traduit.
     pub fn resume(&self) -> String {
         let premiers: Vec<String> = self.personnes.iter().take(4).map(|p| format!("{} ({})", p.nom, if p.vivant { "vivant" } else { "mort" })).collect();
@@ -85,16 +111,17 @@ impl Traduction {
         let ignorees = combien(self.personnes_ignorees as i64, "personne laissée de côté", "personnes laissées de côté");
         let foyers_ignores = combien(self.foyers_ignores as i64, "foyer laissé de côté", "foyers laissés de côté");
         let indexes = combien(self.monde.par_lieu[self.lieu].len() as i64, "vivant indexé", "vivants indexés");
+        let corresp = combien(self.correspondance.len() as i64, "correspondance Aid ↔ Pid", "correspondances Aid ↔ Pid");
         format!(
             concat!(
                 "{} — an {} du grand monde : {} ({}, {}) dans {} ; {} et {}.\n",
                 "Monde d'accueil : graine {}, an {}, lieu {} « {} », {}. Liens repris : {}, non repris : {}.\n",
                 "Lois du petit monde : {}\nLimites : plan physique, or, maisons nobles et états absents du fichier non traduits.\n",
-                "Premiers noms : {}.",
+                "Table de correspondance : {}.\nPremiers noms : {}.",
             ),
             self.nom_lieu, ames::an(self.date_source), traduites, vivantes, morts, foyers, ignorees, foyers_ignores,
             self.graine_accueil, an_petit(self.date_accueil), self.lieu, self.monde.lieux[self.lieu].nom, indexes,
-            self.liens_conserves, self.liens_ecartes, if lois.is_empty() { "aucune faute".into() } else { lois.join(" | ") }, premiers.join(", "),
+            self.liens_conserves, self.liens_ecartes, if lois.is_empty() { "aucune faute".into() } else { lois.join(" | ") }, corresp, premiers.join(", "),
         )
     }
 }
@@ -170,6 +197,9 @@ fn traduire_selection(x: &Instantane, maximum: usize, impose: Option<usize>) -> 
     let mut sources: BTreeMap<Aid, ATraduitre> = BTreeMap::new();
     let mut familles: BTreeMap<(u16, bool), usize> = BTreeMap::new();
     let mut traduits: Vec<PersonneTraduit> = vec![];
+    let mut correspondance = Correspondance::nouvelle(
+        x.graine, x.date, graine_accueil, w.date, lieu, x.nom.clone(),
+    );
 
     // Première passe : les identités et les dates. Les Pid suivent les Aid, donc les parents
     // (toujours plus anciens dans le grand registre) sont créés avant leurs enfants.
@@ -216,6 +246,7 @@ fn traduire_selection(x: &Instantane, maximum: usize, impose: Option<usize>) -> 
         }
         pids.insert(p.personne.id, pid);
         sources.insert(p.personne.id, *p);
+        correspondance.inscrire(p.personne.id, pid)?;
         traduits.push(PersonneTraduit { aid: p.personne.id, pid, nom: p.personne.nom.clone(), vivant: p.vivant, porte: p.porte });
     }
 
@@ -277,6 +308,7 @@ fn traduire_selection(x: &Instantane, maximum: usize, impose: Option<usize>) -> 
         monde: w,
         lieu,
         personnes: traduits,
+        correspondance,
         foyers: choisis.len(),
         foyers_ignores: x.foyers.len() - choisis.len(),
         personnes_ignorees: total_source - total,
@@ -773,5 +805,47 @@ mod essais {
         assert!(b.corps.iter().any(|c| c.qui == pid), "le joueur importé doit avoir un corps");
         for _ in 0..crate::bulle::JOUR { b.tic(); }
         assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
+    }
+
+    #[test]
+    fn la_correspondance_est_remplie_et_se_garde_a_cote_de_l_instantane() {
+        let x = scene_liens();
+        let a = traduire(&x, 6).unwrap();
+
+        // La table est remplie : chaque personne traduite y est, dans les deux sens.
+        assert_eq!(a.correspondance.len(), a.personnes.len());
+        for p in &a.personnes {
+            assert_eq!(a.correspondance.pid_de(p.aid), Some(p.pid), "Aid {} -> Pid {}", p.aid, p.pid);
+            assert_eq!(a.correspondance.aid_de(p.pid), Some(p.aid), "Pid {} -> Aid {}", p.pid, p.aid);
+        }
+        // Le contexte de la table est celui de la traduction.
+        assert_eq!(a.correspondance.graine_source, a.graine_source);
+        assert_eq!(a.correspondance.date_source, a.date_source);
+        assert_eq!(a.correspondance.graine_accueil, a.graine_accueil);
+        assert_eq!(a.correspondance.date_accueil, a.date_accueil);
+        assert_eq!(a.correspondance.lieu, a.lieu);
+        assert_eq!(a.correspondance.nom_lieu, a.nom_lieu);
+
+        // La table s'écrit à côté de l'instantané et se relit pareil.
+        let chemin = std::env::temp_dir().join(format!("chronique-traduire-corr-{}.chr", std::process::id()));
+        let _ = std::fs::remove_file(&chemin);
+        let _ = std::fs::remove_file(chemin.with_extension("corr"));
+        x.ecrire_fichier(&chemin).unwrap();
+        let chemin_corr = a.ecrire_correspondance(&chemin).unwrap();
+        assert!(chemin_corr.exists());
+        assert_eq!(chemin_corr.extension().unwrap(), "corr");
+
+        let relue = Traduction::lire_correspondance(&chemin).unwrap();
+        assert_eq!(relue, a.correspondance);
+        for p in &a.personnes {
+            assert_eq!(relue.pid_de(p.aid), Some(p.pid));
+            assert_eq!(relue.aid_de(p.pid), Some(p.aid));
+        }
+
+        // On ne réécrit pas par-dessus : le fichier existe déjà.
+        assert!(a.ecrire_correspondance(&chemin).is_err());
+
+        let _ = std::fs::remove_file(&chemin);
+        let _ = std::fs::remove_file(&chemin_corr);
     }
 }
