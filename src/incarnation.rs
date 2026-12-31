@@ -15,10 +15,12 @@
 //! suivant. Les actions sont volontairement simples : regarder, parler, aller, attendre,
 //! travailler. Chacune est un premier pas ; la liste s'allongera.
 
-use crate::grand::ames::{Ame, Aid};
+use crate::grand::ames::{Ame, Aid, Date};
 use crate::grand::evts::{Evt, Genre};
+use crate::grand::garder::Garde;
 use crate::grand::noms;
-use crate::grand::{Ou, Terre};
+use crate::grand::{Ou, Taille, Terre};
+use std::path::Path;
 
 /// Un ordre que le joueur donne à son âme dans le grand monde.
 #[derive(Clone, PartialEq, Debug)]
@@ -43,9 +45,81 @@ pub enum OrdreGrand {
     Combattre(Aid),
 }
 
+// L'ordre se written et se relit pour la sauvegarde de session.
+impl Garde for OrdreGrand {
+    fn ecrire(&self, o: &mut Vec<u8>) {
+        match self {
+            OrdreGrand::Regarder => o.push(0),
+            OrdreGrand::Parler(a) => { o.push(1); a.ecrire(o); }
+            OrdreGrand::Aller(n) => { o.push(2); n.ecrire(o); }
+            OrdreGrand::Attendre => o.push(3),
+            OrdreGrand::Travailler => o.push(4),
+            OrdreGrand::Manger => o.push(5),
+            OrdreGrand::Epouser(a) => { o.push(6); a.ecrire(o); }
+            OrdreGrand::Fonder => o.push(7),
+            OrdreGrand::Combattre(a) => { o.push(8); a.ecrire(o); }
+        }
+    }
+    fn lire(r: &mut &[u8]) -> Option<Self> {
+        match u8::lire(r)? {
+            0 => Some(OrdreGrand::Regarder),
+            1 => Some(OrdreGrand::Parler(Aid::lire(r)?)),
+            2 => Some(OrdreGrand::Aller(usize::lire(r)?)),
+            3 => Some(OrdreGrand::Attendre),
+            4 => Some(OrdreGrand::Travailler),
+            5 => Some(OrdreGrand::Manger),
+            6 => Some(OrdreGrand::Epouser(Aid::lire(r)?)),
+            7 => Some(OrdreGrand::Fonder),
+            8 => Some(OrdreGrand::Combattre(Aid::lire(r)?)),
+            _ => None,
+        }
+    }
+}
+
+/// L'état d'une session d'incarnation, tel qu'on le garde sur le disque.
+///
+/// Avec la graine et la taille, on reconstruit le monde à l'identique ;
+/// avec les ordres, on rejoue ce que le joueur a fait. La date permet
+/// de savoir jusqu'où le monde avait avancé.
+#[derive(Clone, PartialEq, Debug)]
+pub struct SessionIncarnation {
+    pub graine: u64,
+    pub taille: Taille,
+    /// L'âme possédée par le joueur.
+    pub moi: Aid,
+    /// Les ordres donnés, dans l'ordre.
+    pub ordres: Vec<OrdreGrand>,
+    /// La date du monde au moment de la sauvegarde.
+    pub date: Date,
+}
+
+impl Garde for SessionIncarnation {
+    fn ecrire(&self, o: &mut Vec<u8>) {
+        self.graine.ecrire(o);
+        self.taille.ecrire(o);
+        self.moi.ecrire(o);
+        self.ordres.ecrire(o);
+        self.date.ecrire(o);
+    }
+    fn lire(r: &mut &[u8]) -> Option<Self> {
+        Some(SessionIncarnation {
+            graine: u64::lire(r)?,
+            taille: Taille::lire(r)?,
+            moi: Aid::lire(r)?,
+            ordres: Vec::lire(r)?,
+            date: Date::lire(r)?,
+        })
+    }
+}
+
+
 /// Une âme du grand monde possédée par le joueur, et ce qu'elle a fait.
-pub struct Incarnation<'a> {
-    terre: &'a mut Terre,
+///
+/// L'incarnation possède le `Terre` : c'est elle qui porte le monde, pas l'inverse.
+/// Cela permet de la sauvegarder, de la transporter, de la retourner depuis une fonction.
+pub struct Incarnation {
+    /// Le grand monde, possédé par l'incarnation.
+    pub terre: Terre,
     /// L'âme possédée.
     moi: Aid,
     /// Où elle se trouve.
@@ -54,12 +128,13 @@ pub struct Incarnation<'a> {
     pub ordres: Vec<OrdreGrand>,
 }
 
-impl<'a> Incarnation<'a> {
+impl Incarnation {
     /// Possède une âme existante dans le grand monde.
     ///
+    /// Prend possession du `Terre` et d'une de ses âmes.
     /// Renvoie une erreur si l'âme n'existe pas, est morte, ou n'est pas dans un
     /// état où l'on peut la posséder (armée, prison, creux de la folie).
-    pub fn posseder(terre: &'a mut Terre, aid: Aid) -> Result<Self, String> {
+    pub fn posseder(terre: Terre, aid: Aid) -> Result<Self, String> {
         let (ou, ame) = terre
             .trouver(aid)
             .ok_or_else(|| format!("L'âme #{} n'existe pas ou est déjà morte.", aid))?;
@@ -476,6 +551,55 @@ impl<'a> Incarnation<'a> {
             ))
         }
     }
+
+    /// Sauvegarde la session dans un fichier.
+    ///
+    /// Le fichier contient la graine, la taille du monde, l'âme possédée,
+    /// les ordres donnés et la date courante. On refuse d'écraser un fichier
+    /// existant.
+    pub fn sauvegarder(&self, chemin: &Path) -> std::io::Result<()> {
+        use std::io::Write;
+        let session = SessionIncarnation {
+            graine: self.terre.graine,
+            taille: self.terre.taille,
+            moi: self.moi,
+            ordres: self.ordres.clone(),
+            date: self.terre.date,
+        };
+        let mut octets = Vec::new();
+        session.ecrire(&mut octets);
+        std::fs::File::create_new(chemin)?.write_all(&octets)
+    }
+
+    /// Reprend une session sauvegardée.
+    ///
+    /// Reconstruit le monde depuis la graine, le fait avancer jusqu'à la date
+    /// sauvegardée, puis rejoue les ordres. Renvoie l'incarnation prête à continuer.
+    pub fn reprendre(chemin: &Path) -> Result<Self, String> {
+        let octets = std::fs::read(chemin)
+            .map_err(|e| format!("Impossible de lire {:?} : {}", chemin, e))?;
+        let session = SessionIncarnation::lire(&mut octets.as_slice())
+            .ok_or_else(|| format!("{:?} n'est pas une session d'incarnation valide.", chemin))?;
+
+        // Reconstruit le monde.
+        let mut terre = Terre::creer(session.graine, session.taille, None)
+            .map_err(|e| format!("Impossible de recréer le monde : {}", e))?;
+
+        // Fait avancer le monde jusqu'à la date sauvegardée.
+        while terre.date < session.date {
+            terre.passer_un_an();
+        }
+
+        // Possède l'âme (prend possession du Terre).
+        let mut inc = Incarnation::posseder(terre, session.moi)?;
+
+        // Rejoue les ordres.
+        for ordre in &session.ordres {
+            let _ = inc.ordonner(ordre.clone());
+        }
+
+        Ok(inc)
+    }
 }
 
 /// Le nom complet d'une âme : prénom et famille.
@@ -512,7 +636,7 @@ mod essais {
     fn posseder_une_ame_existante() {
         let mut t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
-        let inc = Incarnation::posseder(&mut t, aid).unwrap();
+        let inc = Incarnation::posseder(t, aid).unwrap();
         assert_eq!(inc.moi(), aid);
         assert!(!inc.nom().is_empty());
     }
@@ -520,7 +644,7 @@ mod essais {
     #[test]
     fn posseder_une_ame_inexistante_echoue() {
         let mut t = terre_avec_gens();
-        assert!(Incarnation::posseder(&mut t, 999_999).is_err());
+        assert!(Incarnation::posseder(t, 999_999).is_err());
     }
 
     #[test]
@@ -533,7 +657,7 @@ mod essais {
             .find(|a| a.age(t.date) < 18)
             .map(|a| a.id);
         if let Some(aid) = enfant {
-            assert!(Incarnation::posseder(&mut t, aid).is_err());
+            assert!(Incarnation::posseder(t, aid).is_err());
         }
     }
 
@@ -541,7 +665,7 @@ mod essais {
     fn regarder_dit_qui_est_la() {
         let mut t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
-        let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
         let vue = inc.ordonner(OrdreGrand::Regarder).unwrap();
         assert!(vue.contains("À "), "la vue dit où l'on est : {}", vue);
         assert!(vue.contains("an"), "la vue dit l'année : {}", vue);
@@ -562,7 +686,7 @@ mod essais {
             .map(|a| a.id);
         if let Some(autre) = autre {
             let avant = t.evts.len();
-            let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+            let mut inc = Incarnation::posseder(t, aid).unwrap();
             let resultat = inc.ordonner(OrdreGrand::Parler(autre)).unwrap();
             assert!(resultat.contains("parle"));
             assert_eq!(inc.terre.evts.len(), avant + 1, "la parole s'inscrit dans le registre");
@@ -587,7 +711,7 @@ mod essais {
         };
         let pop_avant = t.lieux[l_depart].ames.len();
         let avant = t.evts.len();
-        let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
         let resultat = inc.ordonner(OrdreGrand::Aller(0)).unwrap();
         assert!(resultat.contains("quitte"));
         assert_eq!(inc.terre.evts.len(), avant + 1, "le voyage s'inscrit");
@@ -599,7 +723,7 @@ mod essais {
         let mut t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         let an_avant = t.an();
-        let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
         let _ = inc.ordonner(OrdreGrand::Attendre);
         assert!(inc.terre.an() >= an_avant);
     }
@@ -618,7 +742,7 @@ mod essais {
                 panic!("devrait être dans un lieu");
             };
             let grain_avant = t.lieux[l].grain;
-            let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+            let mut inc = Incarnation::posseder(t, aid).unwrap();
             let resultat = inc.ordonner(OrdreGrand::Travailler).unwrap();
             assert!(resultat.contains("travaille"));
             assert!(inc.terre.lieux[l].grain > grain_avant, "le grenier s'emplit");
@@ -629,7 +753,7 @@ mod essais {
     fn les_ordres_sont_memorises() {
         let mut t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
-        let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
         inc.ordonner(OrdreGrand::Regarder).unwrap();
         inc.ordonner(OrdreGrand::Travailler).unwrap();
         assert_eq!(inc.ordres.len(), 2);
@@ -647,7 +771,7 @@ mod essais {
         // S'assure qu'il y a du grain.
         t.lieux[l].grain = 100;
         let grain_avant = t.lieux[l].grain;
-        let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
         let resultat = inc.ordonner(OrdreGrand::Manger).unwrap();
         assert!(resultat.contains("mange"));
         assert_eq!(inc.terre.lieux[l].grain, grain_avant - 5);
@@ -661,7 +785,7 @@ mod essais {
             panic!("devrait être dans un lieu");
         };
         t.lieux[l].grain = 0;
-        let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
         assert!(inc.ordonner(OrdreGrand::Manger).is_err());
     }
 
@@ -684,7 +808,7 @@ mod essais {
             return; // Pas de couple disponible dans ce monde de test.
         };
         let avant = t.evts.len();
-        let mut inc = Incarnation::posseder(&mut t, a).unwrap();
+        let mut inc = Incarnation::posseder(t, a).unwrap();
         let resultat = inc.ordonner(OrdreGrand::Epouser(b)).unwrap();
         assert!(resultat.contains("épouse"));
         assert_eq!(inc.terre.evts.len(), avant + 1, "les noces s'inscrivent");
@@ -707,7 +831,7 @@ mod essais {
             .find(|a| a.conjoint != 0 && a.age(t.date) >= 18)
             .map(|a| (a.id, a.conjoint));
         if let Some((a, conjoint)) = marie {
-            let mut inc = Incarnation::posseder(&mut t, a).unwrap();
+            let mut inc = Incarnation::posseder(t, a).unwrap();
             // Épouser son propre conjoint ne devrait pas poser problème,
             // mais épouser quelqu'un d'autre si.
             // Ici on teste juste que l'action est refusée si déjà marié.
@@ -729,7 +853,7 @@ mod essais {
             .map(|a| a.id);
         if let Some(autre) = autre {
             let avant = t.evts.len();
-            let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+            let mut inc = Incarnation::posseder(t, aid).unwrap();
             let resultat = inc.ordonner(OrdreGrand::Combattre(autre)).unwrap();
             assert!(resultat.contains("combat"));
             assert_eq!(inc.terre.evts.len(), avant + 1, "le combat s'inscrit");
@@ -741,11 +865,79 @@ mod essais {
         let mut t = terre_avec_gens();
         let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
         let lieux_avant = t.lieux.len();
-        let mut inc = Incarnation::posseder(&mut t, aid).unwrap();
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
         // Fonder peut échouer s'il n'y a pas de terre libre : on accepte les deux.
         if let Ok(resultat) = inc.ordonner(OrdreGrand::Fonder) {
             assert!(resultat.contains("fonde"));
             assert_eq!(inc.terre.lieux.len(), lieux_avant + 1, "un nouveau lieu est créé");
         }
+    }
+
+    #[test]
+    fn sauvegarder_puis_reprendre_retrouve_le_meme_etat() {
+        let t = terre_avec_gens();
+        let aid = premiere_ame_adulte(&t).expect("il y a des adultes");
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        inc.ordonner(OrdreGrand::Regarder).unwrap();
+        inc.ordonner(OrdreGrand::Travailler).unwrap();
+        let date_avant = inc.terre.date;
+        let ordres_avant = inc.ordres.clone();
+        let nom_avant = inc.nom();
+
+        let chemin = std::env::temp_dir().join(format!("chronique-incarnation-{}.sav", std::process::id()));
+        let _ = std::fs::remove_file(&chemin);
+
+        // Sauvegarde.
+        inc.sauvegarder(&chemin).unwrap();
+        assert!(chemin.exists());
+
+        // On ne réécrit pas par-dessus.
+        assert!(inc.sauvegarder(&chemin).is_err());
+
+        // Reprise.
+        let reprise = Incarnation::reprendre(&chemin).unwrap();
+        assert_eq!(reprise.moi(), aid);
+        assert_eq!(reprise.nom(), nom_avant);
+        assert_eq!(reprise.terre.date, date_avant);
+        assert_eq!(reprise.ordres, ordres_avant);
+
+        let _ = std::fs::remove_file(&chemin);
+    }
+
+    #[test]
+    fn reprendre_un_fichier_inexistant_echoue() {
+        let chemin = std::env::temp_dir().join("chronique-inexistant-xyz.sav");
+        let _ = std::fs::remove_file(&chemin);
+        assert!(Incarnation::reprendre(&chemin).is_err());
+    }
+
+    #[test]
+    fn reprendre_un_fichier_corrompu_echoue() {
+        let chemin = std::env::temp_dir().join(format!("chronique-corrompu-{}.sav", std::process::id()));
+        std::fs::write(&chemin, b"ceci n'est pas une session").unwrap();
+        assert!(Incarnation::reprendre(&chemin).is_err());
+        let _ = std::fs::remove_file(&chemin);
+    }
+
+    #[test]
+    fn session_incarnation_se_relit_pareille() {
+        use crate::grand::garder::Garde;
+        let session = SessionIncarnation {
+            graine: 42,
+            taille: Taille::Monde,
+            moi: 12345,
+            ordres: vec![
+                OrdreGrand::Regarder,
+                OrdreGrand::Parler(67),
+                OrdreGrand::Aller(3),
+                OrdreGrand::Epouser(89),
+                OrdreGrand::Combattre(100),
+            ],
+            date: 1500,
+        };
+        let mut octets = Vec::new();
+        session.ecrire(&mut octets);
+        let relue = SessionIncarnation::lire(&mut octets.as_slice()).unwrap();
+        assert_eq!(session, relue);
     }
 }
