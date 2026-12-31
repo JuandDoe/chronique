@@ -23,9 +23,11 @@ pub struct Correspondance {
     direct: BTreeMap<Aid, Pid>,
     /// Du petit vers le grand : la réciproque, pour retrouver d'où vient une personne du jeu.
     inverse: BTreeMap<Pid, Aid>,
-    /// Le monde d'où vient la traduction : sa graine et la date de l'instantané exporté.
+    /// Le monde d'où vient la traduction : sa graine, la date de l'instantané exporté, et le lieu.
     pub graine_source: u64,
     pub date_source: DateGrand,
+    /// L'index du lieu dans le grand monde (`Instantane.lieu`), pour y réinscrire des événements.
+    pub lieu_source: u32,
     /// Le monde d'accueil technique qui reçoit la traduction.
     pub graine_accueil: u64,
     pub date_accueil: DatePetit,
@@ -39,6 +41,7 @@ impl Correspondance {
     pub fn nouvelle(
         graine_source: u64,
         date_source: DateGrand,
+        lieu_source: u32,
         graine_accueil: u64,
         date_accueil: DatePetit,
         lieu: Lid,
@@ -49,6 +52,7 @@ impl Correspondance {
             inverse: BTreeMap::new(),
             graine_source,
             date_source,
+            lieu_source,
             graine_accueil,
             date_accueil,
             lieu,
@@ -110,6 +114,7 @@ impl Correspondance {
         let mut c = Correspondance::nouvelle(
             t.graine_source,
             t.date_source,
+            t.correspondance.lieu_source,
             t.graine_accueil,
             t.date_accueil,
             t.lieu,
@@ -135,6 +140,7 @@ impl Garde for Correspondance {
         self.inverse.ecrire(o);
         self.graine_source.ecrire(o);
         self.date_source.ecrire(o);
+        self.lieu_source.ecrire(o);
         self.graine_accueil.ecrire(o);
         self.date_accueil.ecrire(o);
         self.lieu.ecrire(o);
@@ -157,6 +163,7 @@ impl Garde for Correspondance {
             inverse,
             graine_source: u64::lire(r)?,
             date_source: DateGrand::lire(r)?,
+            lieu_source: u32::lire(r)?,
             graine_accueil: u64::lire(r)?,
             date_accueil: DatePetit::lire(r)?,
             lieu: Lid::lire(r)?,
@@ -170,7 +177,7 @@ mod essais {
     use super::*;
 
     fn table_vide() -> Correspondance {
-        Correspondance::nouvelle(42, 1200, 99, 300, 3, "Montfaucon".into())
+        Correspondance::nouvelle(42, 1200, 5, 99, 300, 3, "Montfaucon".into())
     }
 
     #[test]

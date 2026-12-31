@@ -10,6 +10,7 @@ pub mod grand;
 pub mod modele;
 pub mod noms;
 pub mod observatoire;
+pub mod retour;
 pub mod serveur;
 pub mod sim;
 pub mod terminal;

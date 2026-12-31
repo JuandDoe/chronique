@@ -198,7 +198,7 @@ fn traduire_selection(x: &Instantane, maximum: usize, impose: Option<usize>) -> 
     let mut familles: BTreeMap<(u16, bool), usize> = BTreeMap::new();
     let mut traduits: Vec<PersonneTraduit> = vec![];
     let mut correspondance = Correspondance::nouvelle(
-        x.graine, x.date, graine_accueil, w.date, lieu, x.nom.clone(),
+        x.graine, x.date, x.lieu, graine_accueil, w.date, lieu, x.nom.clone(),
     );
 
     // Première passe : les identités et les dates. Les Pid suivent les Aid, donc les parents
