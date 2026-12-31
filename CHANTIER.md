@@ -2,7 +2,7 @@
 
 Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : des commits réguliers, et ce fichier tenu à jour pour pouvoir reprendre.
 
-**Pour reprendre** : lire « Où j'en suis », puis « Comment c'est fait ». Tout se passe sur la branche `gigantesque`, dans la copie de travail `../chronique-gigantesque`. Rien n'entre dans `main` et rien ne part sur GitHub sans l'accord de l'utilisateur. La branche `organique` est à une autre session : ne pas y toucher. Fusionnée dans `main` le 30/12/2026 (v0.43.2) avec l'accord de l'utilisateur : `main` a maintenant les grands mondes, et la suite (10, 11) se continue ici.
+**Pour reprendre** : lire « Où j'en suis », puis « Comment c'est fait ». Tout se passe sur la branche `gigantesque`, dans la copie de travail `../chronique-gigantesque`. Rien n'entre dans `main` et rien ne part sur GitHub sans l'accord de l'utilisateur. La branche `organique` est à une autre session : ne pas y toucher. Fusionnée dans `main` le 30/12/2026 (v0.43.2) puis le 31/12/2026 (v0.44.0) avec l'accord de l'utilisateur : `main` a maintenant les grands mondes, les 93 idées et la section « Dedans » complète.
 
 **Réconciliation** : `origin/main` est fusionné dans `gigantesque` pour récupérer le petit moteur organique et la version 0.43.2.
 Son apport porte `REGLES` de 46 à 47 ; ce n'est pas un changement du futur format de session.
@@ -49,7 +49,7 @@ Les personnes importées reçoivent leur `sceau` de leur `Etoile` du grand monde
   - [x] **regarder** : `cd jeu && cargo run --release -- --instantane FICHIER --rendu pixel` ouvre le fichier en spectateur sans `--qui`, sans écrire de `.partie` ; `--maximum N` borne la traduction (120 par défaut, 500 max).
   - [x] **jouer** (idée D, à l'échelle d'un instantané) : `--instantane FICHIER --qui NOM` ou `--qui '#Aid'` choisit une personne dans tout le fichier, impose son foyer entier et joue sa vie dans le petit monde, sans `.partie`.
   - [x] idée 93 : vivre la catastrophe (90, 91, 92 et 93 sont faites).
-- [ ] **11. Finir** : essais, lois, wiki, `./verifier`, version
+- [x] **11. Finir** : essais, lois, wiki, `./verifier`, version
 
 ## L'idée
 
