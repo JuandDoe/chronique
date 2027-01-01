@@ -1,6 +1,7 @@
 # Les grands mondes
 
 Dans un royaume de mille personnes, on suit chacun. Ici, on en suit des millions. Personne n'est une moyenne : chaque mort d'une bataille avait un nom, un métier, une mère, et tous descendent des quelques centaines de gens qui ont débarqué un matin.
+Le grand monde suit [les règles organiques](crate::wiki::organique) du petit : un village ne se soulève que si un voisin a faim (« se taire »), et un village qui doute de l'impôt cesse de payer et garde son grain, le refus gagnant de proche en proche par les chemins (« obéir »).
 Ils ne sont pas arrivés sur une terre vide : avant eux, un autre peuple y a marché, son monde s'est éteint des années ou des siècles avant le débarquement, et il en reste des ruines.
 La page à part « La terre d'avant » raconte ce que la chronique sait de ce peuple et de sa chute, sans prétendre restituer toute sa civilisation ; les noms qu'elle prête aux ruines ne sont pas un savoir retrouvé chez les arrivants.
 

@@ -28,7 +28,8 @@ Fait dans ce chantier :
 - [x] Format de garde 7 (taille en deux `u32` et rythme) ; les formes 4, 5 et 6 se relisent encore.
 - [x] `examples/mesures.rs` : ce que pèse un grand monde gardé (vivants, vies, temps, mémoire, disque).
 
-- [ ] Les règles organiques portées dans le grand monde : **se taire** (une émeute attend qu'un voisin affamé soit déjà debout, `villes.rs`) et **obéir** (un village qui doute de l'impôt, ou qui voit son voisin refuser, cesse de payer et garde son grain, `fiefs.rs`) — à mesurer sur mille ans.
+- [x] Les règles organiques portées dans le grand monde : **se taire** (une émeute attend qu'un voisin affamé soit déjà debout, `villes.rs`) et **obéir** (un village qui doute de l'impôt, ou qui voit son voisin refuser, cesse de payer et garde son grain, `fiefs.rs`). Mesuré sur le royaume 1, mille ans : 11 émeutes avant, 4 après, 1 166 796 vivants avant, 1 072 662 après, les lois tiennent (`lois : tout tient`).
+- [x] Les tailles libres n'usent ni de `powf` ni de `log2` (refusés par clippy, ils dépendent de la machine) : `racine_puissance` et `log2_approche` dans `mod.rs`, par racines carrées et bits.
 
 ## Où j'en suis
 

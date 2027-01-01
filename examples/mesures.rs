@@ -3,6 +3,7 @@
 //! Pour juger une taille, la mémoire que prend un monde déjà fait se mesure avec `/usr/bin/time -v` autour de cette commande.
 //! `Taille::auto()` s'appuie sur ces mesures : c'est ce que ce repère garde.
 
+use chronique::grand::evts::Genre;
 use chronique::grand::garder::Carnet;
 use chronique::grand::Terre;
 
@@ -25,4 +26,7 @@ fn main() {
     eprintln!("  vies : {} au registre, {} Mo ; {} événements ; {} années comptées",
         w.registre.suivant() - 1, w.registre.ecrits() / 1_000_000, w.evts.len(), w.annees.len());
     eprintln!("  carte : {} cases, {} de terre", w.carte.cases.len(), w.carte.nourrit());
+    let n = |g: Genre| w.evts.iter().filter(|e| e.genre == g).count();
+    eprintln!("  événements : {} émeutes, {} soumissions, {} famines, {} pestes, {} fondations",
+        n(Genre::Emeute), n(Genre::Soumission), n(Genre::Famine), n(Genre::Peste), n(Genre::Fondation));
 }
