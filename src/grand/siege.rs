@@ -242,7 +242,7 @@ impl Terre {
         li.plaie = e;
         let (p, q) = (self.lieux[l].peuple, self.peuple_de(t) as u16);
         self.hair(p, q, 12 + (morts / 90).min(80) as i32, e);
-        if let Some(f) = self.tete_de(l) { let (m, n) = (self.fiefs[f].maison, self.fiefs[t].maison); self.en_vouloir(m, n, 40, e); }
+        if let Some(f) = self.tete_de(l) { let (m, n) = (self.fiefs[f].maison, self.fiefs[t].maison); self.en_vouloir(m, n, 40, e); self.se_donner_raison(n, m, 40, e); }
         self.fuir_le_pays(l, 22, d);
         // Ceux qu'on emmène.
         if dur > 30 && gens > 300 { self.deporter(a, l, 6 + dur / 8, e, d); }

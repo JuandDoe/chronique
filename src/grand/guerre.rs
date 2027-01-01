@@ -830,7 +830,10 @@ impl Terre {
         let _ = debut;
         self.fiefs[a].evt = e; self.fiefs[b].evt = e;
         let (m, n) = (self.fiefs[a].maison, self.fiefs[b].maison);
-        self.en_vouloir(m, n, 18 + (morts / 800).min(60) as i32, e);
+        let grief = 18 + (morts / 800).min(60) as i32;
+        self.en_vouloir(m, n, grief, e);
+        // On a tué les siens : chacun s'en prend à l'autre pour ne pas s'en vouloir.
+        self.se_donner_raison(m, n, grief, e); self.se_donner_raison(n, m, grief, e);
         self.clore(g, vainqueur);
         self.recompter(gagne); self.recompter(perd);
     }

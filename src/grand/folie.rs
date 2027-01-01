@@ -333,7 +333,7 @@ impl Terre {
             let (p, mort) = (x.seigneur, x.avant);
             if !x.vit() || x.titre < Titre::Duc || p == 0 || mort == 0 || date - x.depuis > 36 || x.regence > date { continue; }
             let (Some(a), Some(b)) = (self.figures.get(&p), self.figures.get(&mort)) else { continue };
-            let haine = self.grief(a.maison, b.maison) / 3 + (self.trait_de(p, Trait::Folie) - 60).max(0) + (45 - self.trait_de(p, Trait::Compassion)).max(0) / 2 + if a.maison != b.maison { 14 } else { 0 };
+            let haine = self.grief_mutuel(a.maison, b.maison) / 3 + (self.trait_de(p, Trait::Folie) - 60).max(0) + (45 - self.trait_de(p, Trait::Compassion)).max(0) / 2 + if a.maison != b.maison { 14 } else { 0 };
             let Some(quand) = b.mort else { continue };
             let mut d = cle.pour(self.etoile(p));
             if haine < 34 || !d.pct(haine / 9) { continue; }

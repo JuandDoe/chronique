@@ -9,7 +9,7 @@ use super::bataille::{Bataille, Camp};
 use super::carte::{Carte, Case, Sous};
 use super::climat::Biome;
 use super::etincelles::Tension;
-use super::evts::{Evt, Genre};
+use super::evts::{Eid, Evt, Genre};
 use super::fiefs::{compter_les_regnes, Coutume, Fief, Figure, Maison, Surnom, Titre};
 use super::foi::{Croyances, Culte, Legende};
 use super::folie::{Creux, Dragon, Folie, Hantise, Immortel, Masque};
@@ -286,7 +286,10 @@ pub fn ouvrir_tout(mut r: &[u8]) -> Option<Vec<u8>> {
 /// Ce que ce fichier sait lire. À augmenter dès qu'une structure change : un vieux monde se refuse poliment, il ne se lit pas de travers.
 /// La forme 4 se rouvre encore : elle n'écrivait pas la terre d'avant, qu'on redresse alors à la lecture, des mêmes dés.
 /// La forme 5 ne connaissait pas les appels des armées ; on la lit avec un journal vide, sans inventer les membres du passé.
-const FORME: u32 = 7;
+const FORME: u32 = 8;
+/// La forme 7 n'écrivait pas dans quel sens une maison en voulait à une autre : les deux s'en voulaient également.
+/// On la lit en donnant à chaque rancune ses deux sens.
+const FORME_RANCUNE_EGALE: u32 = 7;
 /// La forme 6 écrivait déjà la terre d'avant et les appels, mais la taille d'un seul octet : son rang.
 const FORME_TAILLE_COURTE: u32 = 6;
 const FORME_AVANT: u32 = 5;
@@ -373,7 +376,16 @@ impl Terre {
             self.rythme.ecrire(o);
         }
         macro_rules! dire { ($($c:ident)*) => { $(self.$c.ecrire(o);)* } }
-        dire!(date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines griefs affaires);
+        dire!(date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines);
+        if taille_courte {
+            // Un monde d'avant ne distinguait pas qui en voulait à qui : on écrit la rancune la plus forte, des deux côtés.
+            let mut g: BTreeMap<(u16, u16), (i32, Eid)> = BTreeMap::new();
+            for (&(a, b), &(x, e)) in &self.griefs { let k = (a.min(b), a.max(b)); let x = g.get(&k).map_or(x, |h| h.0.max(x)); g.insert(k, (x, e)); }
+            g.ecrire(o);
+        } else {
+            self.griefs.ecrire(o);
+        }
+        dire!(affaires);
         dire!(guerres actives hostiles armees batailles prison attentes malheurs foi savoirs chantiers banques memoire folie annees interdits annales);
         self.bords.iter().map(|b| ((b.0, b.1), (b.2, b.3))).collect::<Vec<_>>().ecrire(o);
         self.carte.cases.ecrire(o);
@@ -385,10 +397,16 @@ impl Terre {
         macro_rules! lire { ($($c:ident)*) => { $(let $c = Garde::lire(r)?;)* } }
         lire!(graine);
         // Depuis la forme 7, la taille s'écrit en toutes lettres : largeur et hauteur. Avant, c'était le rang d'un nom.
-        let taille = if forme >= FORME { Taille::lire(r)? } else { let n = u8::lire(r)? as usize; *Taille::TOUTES.get(n)? };
+        let taille = if forme >= FORME_RANCUNE_EGALE { Taille::lire(r)? } else { let n = u8::lire(r)? as usize; *Taille::TOUTES.get(n)? };
         // Le rythme s'écrit depuis la forme 7. Les mondes d'avant se rouvrent au rythme de toujours.
-        let rythme = if forme >= FORME { f32::lire(r)? } else { RYTHME_DEFAUT };
+        let rythme = if forme >= FORME_RANCUNE_EGALE { f32::lire(r)? } else { RYTHME_DEFAUT };
         lire!(date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines griefs affaires);
+        // Avant la forme 8, une rancune n'avait pas de sens : les deux maisons s'en voulaient autant l'une que l'autre.
+        let griefs: BTreeMap<(u16, u16), (i32, Eid)> = if forme >= FORME { griefs } else {
+            let mut v = BTreeMap::new();
+            for (&(a, b), &(x, e)) in &griefs { v.insert((a, b), (x, e)); if a != b { v.insert((b, a), (x, e)); } }
+            v
+        };
         lire!(guerres actives hostiles armees batailles prison attentes malheurs foi savoirs chantiers banques memoire folie annees interdits annales);
         let bords = Vec::<((usize, usize), (usize, usize))>::lire(r)?.into_iter().map(|(a, b)| (a.0, a.1, b.0, b.1)).collect();
         // Le relief se refait depuis la graine ; les fleuves détournés et le verre, non.
@@ -398,7 +416,7 @@ impl Terre {
         let registre = Registre::lire(r, vies)?;
         // La terre d'avant est écrite depuis la forme 5, les appels depuis la forme 6. Dans les anciennes formes, on ne les invente pas.
         let (avant, appels) = match forme {
-            FORME | FORME_TAILLE_COURTE => { let a = Avant::lire(r)?; let v = Vec::<Appel>::lire(r)?; if !r.is_empty() { return None; } (a, v) }
+            FORME | FORME_RANCUNE_EGALE | FORME_TAILLE_COURTE => { let a = Avant::lire(r)?; let v = Vec::<Appel>::lire(r)?; if !r.is_empty() { return None; } (a, v) }
             FORME_AVANT => { let a = Avant::lire(r)?; if !r.is_empty() { return None; } (a, vec![]) }
             FORME_SANS_AVANT => { if !r.is_empty() { return None; } (Avant::dresser(graine, &carte), vec![]) }
             _ => return None,
@@ -432,7 +450,7 @@ impl Terre {
     pub fn rouvrir(c: &Carnet) -> Result<Terre> {
         let v = std::fs::read(c.etat())?;
         let mut r = v.strip_prefix(ENTETE).ok_or_else(|| mal("ce n'est pas un monde de Chronique"))?;
-        let forme = match u32::lire(&mut r) { Some(f) if f == FORME || f == FORME_TAILLE_COURTE || f == FORME_AVANT || f == FORME_SANS_AVANT => f, _ => return Err(mal("ce monde a été écrit par une autre version de Chronique : relance la même graine")) };
+        let forme = match u32::lire(&mut r) { Some(f) if f == FORME || f == FORME_RANCUNE_EGALE || f == FORME_TAILLE_COURTE || f == FORME_AVANT || f == FORME_SANS_AVANT => f, _ => return Err(mal("ce monde a été écrit par une autre version de Chronique : relance la même graine")) };
         let v = ouvrir_tout(r).ok_or_else(|| mal("ce monde est abîmé"))?;
         Terre::detasser(&v, Some(&c.vies()), forme).ok_or_else(|| mal("ce monde est abîmé"))
     }

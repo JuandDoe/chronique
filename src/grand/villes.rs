@@ -142,6 +142,8 @@ impl Terre {
     /// Un comte ruiné, une ville riche, une table. À la fin de la nuit, il signe.
     fn chartes(&mut self) {
         let cle = self.cle("charte");
+        // Un rêve se prend chez un voisin qui a réussi : la liste des villes libres qui prospèrent se lit une fois l'an, pas à chaque ville.
+        let libres: Vec<usize> = self.fiefs.iter().filter(|x| x.vit() && x.commune && self.lieux[x.siege as usize].ames.len() >= 2000).map(|x| self.lieux[x.siege as usize].case as usize).collect();
         for l in 0..self.lieux.len() {
             let n = self.lieux[l].ames.len();
             let f = self.lieux[l].fief;
@@ -152,7 +154,10 @@ impl Terre {
             let mut d = cle.pour(self.cle_lieu(l));
             // Il lui faut de l'or tout de suite, et elle en a.
             let or = self.lieux[l].or * 6 / 10;
-            if or < n as i64 / 14 || or < self.fiefs[f].or || self.fiefs[t].las < 16 || !d.pct(2) { continue; }
+            if or < n as i64 / 14 || or < self.fiefs[f].or || self.fiefs[t].las < 16 { continue; }
+            let case = self.lieux[l].case as usize;
+            let exemple = libres.iter().any(|&c| self.carte.distance(case, c) < 180);
+            if !d.pct(if exemple { 7 } else { 2 }) { continue; }
             let date = self.date;
             let Some(maire) = self.lieux[l].ames.iter().filter(|a| a.metier == Metier::Marchand && (30..66).contains(&a.age(date)) && a.rang < 2 && !a.a(ATTEND)).max_by_key(|a| (a.trait_(Trait::Parole) + a.trait_(Trait::Ruse), a.id)).copied() else { continue };
             let lui = self.fiefs[f].seigneur;

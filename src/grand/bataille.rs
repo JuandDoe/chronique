@@ -171,7 +171,7 @@ impl Terre {
         let mut n: Vec<(u32, u16)> = n.into_iter().map(|(f, n)| (n, f)).collect();
         n.sort_unstable_by(|a, b| b.cmp(a));
         n.truncate(4);
-        n.iter().any(|x| n.iter().any(|y| x.1 < y.1 && self.grief(self.fiefs[x.1 as Fid].maison, self.fiefs[y.1 as Fid].maison) > 24))
+        n.iter().any(|x| n.iter().any(|y| x.1 < y.1 && self.grief_mutuel(self.fiefs[x.1 as Fid].maison, self.fiefs[y.1 as Fid].maison) > 24))
     }
 
     /// Chacun a son sort. Les morts au registre, les blessés sur la paille, les prisonniers sur la route.

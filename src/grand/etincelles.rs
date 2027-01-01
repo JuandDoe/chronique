@@ -107,8 +107,47 @@ impl Terre {
     /// Ce que deux peuples se sont fait, et n'ont pas oublié.
     pub fn haine(&self, a: u16, b: u16) -> i32 { if a == b { 0 } else { self.haines.get(&(a.min(b), a.max(b))).map_or(0, |h| h.0) } }
     pub fn hair(&mut self, a: u16, b: u16, combien: i32, evt: Eid) { if a != b { let poids = self.evts[evt as usize].poids; let h = self.haines.entry((a.min(b), a.max(b))).or_insert((0, evt)); h.0 = (h.0 + combien).min(200); if self.evts[h.1 as usize].poids <= poids || self.date - self.evts[h.1 as usize].date > 400 * 12 { h.1 = evt; } } }
-    pub fn grief(&self, m: u16, n: u16) -> i32 { if m == n { 0 } else { self.griefs.get(&(m.min(n), m.max(n))).map_or(0, |h| h.0) } }
-    pub fn en_vouloir(&mut self, m: u16, n: u16, combien: i32, evt: Eid) { if m != n && m != PERSONNE && n != PERSONNE { let h = self.griefs.entry((m.min(n), m.max(n))).or_insert((0, evt)); h.0 = (h.0 + combien).min(200); h.1 = evt; } }
+    pub fn grief(&self, m: u16, n: u16) -> i32 { if m == n { 0 } else { self.griefs.get(&(m, n)).map_or(0, |h| h.0) } }
+    /// Ce que deux maisons se veulent, dans un sens ou dans l'autre : pour savoir si elles se détestent.
+    pub fn grief_mutuel(&self, m: u16, n: u16) -> i32 { self.grief(m, n).max(self.grief(n, m)) }
+    pub fn en_vouloir(&mut self, m: u16, n: u16, combien: i32, evt: Eid) {
+        if m == n || m == PERSONNE || n == PERSONNE { return; }
+        // La victime en veut à l'autre ; l'autre aussi, par la même occasion.
+        for (a, b) in [(m, n), (n, m)] { let h = self.griefs.entry((a, b)).or_insert((0, evt)); h.0 = (h.0 + combien).min(200); h.1 = evt; }
+    }
+
+    /// Celui qui a fait du mal à quelqu'un lui en veut : sans cela, il faudrait s'en vouloir à soi. Les plus honnêtes y arrivent.
+    pub fn se_donner_raison(&mut self, fautif: u16, victime: u16, poids: i32, evt: Eid) {
+        if fautif == victime || fautif == PERSONNE || victime == PERSONNE || poids < 20 { return; }
+        let Some(a) = (0..self.fiefs.len()).filter(|&f| self.fiefs[f].vit() && self.fiefs[f].maison == fautif).max_by_key(|&f| (self.fiefs[f].titre as i32, self.fiefs[f].gens, f)).and_then(|f| self.ame_de(f as Fid)) else { return };
+        // La foi tient lieu d'honneur : plus on se croit droit, plus il faut que l'autre l'ait mérité.
+        let rancune = poids * (110 - a.trait_(Trait::Foi) - a.trait_(Trait::Compassion) / 4).max(0) / 160;
+        if rancune < 5 { return; }
+        let h = self.griefs.entry((fautif, victime)).or_insert((0, evt));
+        h.0 = (h.0 + rancune.min(38)).min(200);
+        h.1 = evt;
+    }
+
+    /// Pour chaque maison, celles qu'un mariage lui a unies et qui comptent encore. Fait une fois l'an, pour ne pas relire toutes les alliances à chaque bord.
+    fn alliances_par_maison(&self) -> BTreeMap<u16, Vec<u16>> {
+        let mut par: BTreeMap<u16, Vec<u16>> = BTreeMap::new();
+        for (&(a, b), &jusque) in &self.alliances { if jusque > self.date { par.entry(a).or_default().push(b); par.entry(b).or_default().push(a); } }
+        par
+    }
+    /// On juge une maison d'après celles qui lui sont attachées : ce que ses amies ont à dire de l'autre pèse dans ce qu'on en pense.
+    pub fn par_les_siens(&self, m: u16, n: u16) -> i32 { let par = self.alliances_par_maison(); self.par_les_siens_selon(&par, m, n) }
+    fn par_les_siens_selon(&self, par: &BTreeMap<u16, Vec<u16>>, m: u16, n: u16) -> i32 {
+        if m == n || m == PERSONNE || n == PERSONNE { return 0; }
+        let Some(amies) = par.get(&m) else { return 0 };
+        let mut s = 0;
+        for &autre in amies {
+            if autre == n || autre == PERSONNE { continue; }
+            s -= self.grief(autre, n) / 2;
+            if self.alliances.get(&(autre.min(n), autre.max(n))).is_some_and(|&jusque| jusque > self.date) { s += 24; }
+        }
+        // Une bonne parole pèse moins qu'une mauvaise.
+        (if s > 0 { s / 5 } else { s / 3 }).clamp(-25, 18)
+    }
 
     /// Combien d'hommes une terre peut mettre en ligne, si ses vassaux viennent.
     pub fn force(&self, t: Fid) -> i64 { self.arbre(t).into_iter().filter(|&x| x == t || self.fiefs[x].loyal >= 30).map(|x| self.fiefs[x].propres as i64).sum::<i64>() * 7 / 100 }
@@ -121,8 +160,9 @@ impl Terre {
         for k in 0..self.lieux.len() { if !self.lieux[k].port || self.voies.de.len() <= k { continue; } let Some(a) = self.tete_de(k) else { continue }; for v in &self.voies.de[k] { if v.eau && v.dixiemes < 40 { if let Some(b) = self.tete_de(v.vers as usize) { if a != b { *bords.entry((a as u16, b as u16)).or_default() += 1; } } } } }
         self.revoltes();
         let forces: BTreeMap<u16, i64> = self.souverains().collect::<Vec<_>>().into_iter().map(|f| (f as u16, self.force(f))).collect();
-        self.ouvrir_les_portes(&bords, &forces);
-        self.liguer(&bords, &forces);
+        let siens = self.alliances_par_maison();
+        self.ouvrir_les_portes(&bords, &forces, &siens);
+        self.liguer(&bords, &forces, &siens);
         let force = |f: u16| forces.get(&f).copied().unwrap_or(1);
         let cle = self.cle("conseil");
         let mut choix: Vec<(i32, u16, u16)> = vec![];
@@ -139,7 +179,7 @@ impl Terre {
             let ratio = (nous * 100 / eux).min(400) as i32;
             let (pa, pb) = (self.peuple_de(a) as u16, self.peuple_de(b) as u16);
             let faim = self.lieux[self.fiefs[a].siege as usize].assiette;
-            let mut envie = t.charge / 6 + (moi.trait_(Trait::Ambition) - 50) * 7 / 10 + (moi.trait_(Trait::Courage) - 50) / 4 + ((ratio - 110) / 4).clamp(-60, 30) + self.haine(pa, pb) / 5 + self.grief(self.fiefs[a].maison, self.fiefs[b].maison) / 4 + (n as i32).min(12);
+            let mut envie = t.charge / 6 + (moi.trait_(Trait::Ambition) - 50) * 7 / 10 + (moi.trait_(Trait::Courage) - 50) / 4 + ((ratio - 110) / 4).clamp(-60, 30) + self.haine(pa, pb) / 5 + self.grief(self.fiefs[a].maison, self.fiefs[b].maison) / 4 + self.grief(self.fiefs[b].maison, self.fiefs[a].maison) / 8 + self.par_les_siens_selon(&siens, self.fiefs[a].maison, self.fiefs[b].maison) + (n as i32).min(12);
             if faim < 88 { envie += 14; }
             if self.fiefs[b].regence > self.date { envie += 14; }
             if self.guerres_de(b) > 0 { envie += 10; }
@@ -158,6 +198,7 @@ impl Terre {
             if envie + d.entre(-22, 22) > 53 { choix.push((-envie, x, y)); }
         }
         choix.sort_unstable();
+        let mut convoite: BTreeMap<u16, Fid> = BTreeMap::new();
         for (_, x, y) in choix {
             let (a, b) = (x as Fid, y as Fid);
             if !self.fiefs[a].souverain() || !self.fiefs[b].souverain() || self.en_guerre(a, b) || self.guerres_de(a) > 1 { continue; }
@@ -169,12 +210,24 @@ impl Terre {
             let l = &self.lieux[self.fiefs[a].siege as usize];
             let faim = l.famine.filter(|&e| self.date - self.evts[e as usize].date < 30);
             let affaire = Some(t.evt).filter(|&e| e != RIEN);
-            self.declarer(a, b, but, if t.charge > 60 || faim.is_none() { affaire } else { faim });
+            if self.declarer(a, b, but, if t.charge > 60 || faim.is_none() { affaire } else { faim }).is_none() { continue; }
+            // Deux voisins convoitent la même terre : fussent-ils amis, ils ne le restent pas.
+            match convoite.get(&y) {
+                Some(&rival) if rival != a => {
+                    let (m, n) = (self.fiefs[a].maison, self.fiefs[rival].maison);
+                    if m != n && m != PERSONNE && n != PERSONNE && self.allies(a, rival) {
+                        self.alliances.remove(&(m.min(n), m.max(n)));
+                        self.en_vouloir(m, n, 12, t.evt);
+                    }
+                }
+                Some(_) => {}
+                None => { convoite.insert(y, a); }
+            }
         }
     }
 
     /// On ne se bat pas contre celui-là. On lui apporte les clés avant qu'il les ait demandées.
-    fn ouvrir_les_portes(&mut self, bords: &BTreeMap<(u16, u16), u32>, forces: &BTreeMap<u16, i64>) {
+    fn ouvrir_les_portes(&mut self, bords: &BTreeMap<(u16, u16), u32>, forces: &BTreeMap<u16, i64>, siens: &BTreeMap<u16, Vec<u16>>) {
         let cle = self.cle("ouvrir");
         for (&x, &n) in forces {
             let t = x as Fid;
@@ -186,7 +239,7 @@ impl Terre {
                 let eux = forces.get(&y).copied().unwrap_or(1).max(1);
                 if !self.fiefs[u].souverain() || self.en_guerre(t, u) || eux * 4 > n || combien > 3 { continue; }
                 let Some(lui) = self.ame_de(u) else { continue };
-                let peur = gloire / 2 + (n / eux).min(18) as i32 * 2 - lui.trait_(Trait::Courage) / 2 - self.grief(self.fiefs[t].maison, self.fiefs[u].maison) / 4 - self.haine(self.peuple_de(t) as u16, self.peuple_de(u) as u16) / 5;
+                let peur = gloire / 2 + (n / eux).min(18) as i32 * 2 - lui.trait_(Trait::Courage) / 2 - self.grief(self.fiefs[t].maison, self.fiefs[u].maison) / 4 - self.haine(self.peuple_de(t) as u16, self.peuple_de(u) as u16) / 5 + self.par_les_siens_selon(siens, self.fiefs[u].maison, self.fiefs[t].maison);
                 if !cle.pour2(self.cle_fief(t), self.cle_fief(u)).pct(peur.clamp(0, 64)) { continue; }
                 combien += 1;
                 let h = self.arrive(Evt::new(Genre::Hommage).a(self.fiefs[u].siege as usize).vers(self.fiefs[t].siege as usize).qui(lui.id).qui(self.fiefs[t].seigneur).trone(u).trone(t).n(self.fiefs[u].gens as i32, 1).car(self.fiefs[t].evt).pese(4 + self.fiefs[u].titre as i32 * 12));
@@ -198,7 +251,7 @@ impl Terre {
     }
 
     /// Quand l'un d'eux devient trop fort, les autres cessent un moment de se détester.
-    fn liguer(&mut self, bords: &BTreeMap<(u16, u16), u32>, forces: &BTreeMap<u16, i64>) {
+    fn liguer(&mut self, bords: &BTreeMap<(u16, u16), u32>, forces: &BTreeMap<u16, i64>, siens: &BTreeMap<u16, Vec<u16>>) {
         let force = |f: u16| forces.get(&f).copied().unwrap_or(0);
         let autour = |x: u16| bords.range((x, 0)..=(x, u16::MAX)).map(|b| b.0.1);
         let mut v: Vec<(i64, u16)> = forces.iter().map(|(&f, &n)| (n, f)).collect();
@@ -224,7 +277,7 @@ impl Terre {
                 let u = y as Fid;
                 if !self.fiefs[u].souverain() || self.fiefs[u].titre < Titre::Comte || self.fiefs[u].regence > self.date || self.guerres_de(u) > 0 || self.allies(t, u) || self.fiefs[u].las > 50 { continue; }
                 let Some(lui) = self.ame_de(u) else { continue };
-                let peur = 34 + (n * 6 / force(y).max(1)).min(34) as i32 + (lui.trait_(Trait::Ruse) - 50) / 3 + self.tension(t, u).charge / 12 + self.haine(self.peuple_de(t) as u16, self.peuple_de(u) as u16) / 6;
+                let peur = 34 + (n * 6 / force(y).max(1)).min(34) as i32 + (lui.trait_(Trait::Ruse) - 50) / 3 + self.tension(t, u).charge / 12 + self.haine(self.peuple_de(t) as u16, self.peuple_de(u) as u16) / 6 - self.par_les_siens_selon(siens, self.fiefs[u].maison, self.fiefs[t].maison);
                 if cle.pour2(self.cle_fief(t), self.cle_fief(u)).pct(peur) { qui.push(y); }
             }
             let ensemble: i64 = qui.iter().map(|&y| force(y)).sum();
@@ -260,5 +313,61 @@ impl Terre {
             if let Some(g) = g { for w in amis { self.rejoindre(g, 1, w, e, false); } }
             self.recompter(t);
         }
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+    use crate::grand::Taille;
+
+    /// Celui qui a fait du mal à quelqu'un lui en veut : sans cela, il faudrait s'en vouloir à soi. Les plus honnêtes y arrivent.
+    #[test]
+    fn se_donner_raison_n_a_qu_un_sens() {
+        let mut t = Terre::creer(1, Taille::Royaume, None).unwrap();
+        let a = t.lieux[0].ames.iter().copied().find(|a| a.age(t.date) >= 18 && 110 - a.trait_(Trait::Foi) - a.trait_(Trait::Compassion) / 4 >= 20).expect("un homme du commun qui se croit assez droit");
+        let e = 0 as Eid;
+        let m = t.fonder_une_maison(&a, 0, e);
+        let n = t.fonder_une_maison(&a, 0, e);
+        let f = t.fonder_un_fief(0, a, m, None, e);
+        assert!(t.ame_de(f).is_some(), "la maison a bien un seigneur");
+        // En vouloir va des deux côtés.
+        t.en_vouloir(n, m, 40, e);
+        assert_eq!(t.grief(m, n), 40);
+        assert_eq!(t.grief(n, m), 40);
+        // Celui qui a fait le mal ne s'en prend qu'à sa victime ; elle, n'a pas à se donner raison.
+        let (avant_m, avant_n) = (t.grief(m, n), t.grief(n, m));
+        t.se_donner_raison(m, n, 40, e);
+        assert!(t.grief(m, n) > avant_m, "le fautif en veut un peu plus à sa victime");
+        assert_eq!(t.grief(n, m), avant_n, "la victime n'a pas à se donner raison");
+        // Un petit mal ne se justifie pas.
+        let avant = t.grief(m, n);
+        t.se_donner_raison(m, n, 10, e);
+        assert_eq!(t.grief(m, n), avant, "sous vingt, on ne se donne pas raison");
+    }
+
+    /// On juge une maison d'après celles qui lui sont attachées, en bien comme en mal.
+    #[test]
+    fn on_juge_une_maison_par_les_siennes() {
+        let mut t = Terre::creer(1, Taille::Royaume, None).unwrap();
+        let (a, e) = (t.lieux[0].ames[0], 0 as Eid);
+        let (m, k, n) = (t.fonder_une_maison(&a, 0, e), t.fonder_une_maison(&a, 0, e), t.fonder_une_maison(&a, 0, e));
+        // M et K sont amies ; K en veut à N.
+        t.alliances.insert((m.min(k), m.max(k)), t.date + 120);
+        t.en_vouloir(k, n, 60, e);
+        let rancune = t.par_les_siens(m, n);
+        assert!(rancune < 0, "m juge n à travers son amie k qui lui en veut : {rancune}");
+        // K et N s'allient : m en pense du bien.
+        t.griefs.clear();
+        t.alliances.insert((k.min(n), k.max(n)), t.date + 120);
+        let amitie = t.par_les_siens(m, n);
+        assert!(amitie > 0, "l'amie de m aime n : m en pense du bien : {amitie}");
+        // Sans alliance, rien.
+        t.alliances.clear();
+        assert_eq!(t.par_les_siens(m, n), 0);
+        // Une alliance échue ne compte plus.
+        t.alliances.insert((m.min(k), m.max(k)), t.date - 1);
+        t.en_vouloir(k, n, 60, e);
+        assert_eq!(t.par_les_siens(m, n), 0);
     }
 }
