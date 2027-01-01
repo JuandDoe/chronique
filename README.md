@@ -38,7 +38,8 @@ La première commande crée `monde-10`. Dans Obsidian : « Ouvrir un dossier com
 | `--sortie CHEMIN` | où écrire ; le programme refuse d'écraser un dossier existant |
 | `--recits N` | affiche N récits dans le terminal |
 | `--sans-fichiers` | simule sans rien écrire |
-| `--taille T` | pour `creer` : `village`, `royaume` (par défaut), `continent` ou `monde` |
+| `--taille T` | pour `creer` : `village`, `royaume` (par défaut), `continent`, `monde`, `auto` (la plus grande que la machine porte) ou `LARGEURxHAUTEUR` (ex. `8192x4608`) |
+| `--rythme R` | pour `creer` : combien d'années du monde passent par seconde réelle quand on l'ouvre (défaut : 1) |
 | `--an N` | pour `descendre` ou `siens` : année regardée (dernière par défaut) |
 | `--qui QUI` | pour `descendre` ou `siens` : nom entier ou `#Aid` dans tout le registre |
 | `--maximum N` | pour `traduire`, ou pour `--instantane` dans `jeu/` : personnes au maximum (120 par défaut, 500 au maximum) |
