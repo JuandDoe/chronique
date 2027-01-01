@@ -13,14 +13,16 @@ Le terminal donne une adresse. En l'ouvrant tout de suite, on voit le monde naî
 
 | `--taille` | Étendue | Au bout de mille ans | Temps | Mémoire | Disque |
 |---|---|---|---|---|---|
-| `royaume` (par défaut) | 768 km sur 512 | 1,1 million de vivants, 16 millions de vies | 50 s | 1,2 Go | 0,3 Go |
-| `continent` | 2 048 km sur 1 280 | 4,6 millions de vivants, 40 millions de vies | 2 min 15 | 3 Go | 0,8 Go |
+| `royaume` (par défaut) | 768 km sur 512 | 1,1 million de vivants, 15 millions de vies | 3 min 11 | 1,3 Go | 0,37 Go |
+| `continent` | 2 048 km sur 1 280 | 3,6 millions de vivants, 31 millions de vies | 10 min 47 | 3,3 Go | 0,74 Go |
 | `monde` | 4 096 km sur 2 304 | selon la graine | | | |
 | `auto` | la plus grande que la machine porte, lue dans /proc/meminfo et df | | | | |
 | `LARGEURxHAUTEUR` | des kilomètres, sans plafond (ex. `16384x9216`) | | | | |
 | `village` | | l'autre moteur : mille personnes, dans une page à garder | 10 s | | |
 
-Mesuré sur 24 cœurs. Avec moins, c'est plus long, mais c'est le même monde : la taille change avec la machine, jamais l'histoire.
+Mesuré sur 24 cœurs (la boucle d'un an n'en occupe qu'un et un quart ; le reste aide à dresser la carte). Avec moins, c'est plus long, mais c'est le même monde : la taille change avec la machine, jamais l'histoire.
+
+- **Ce que `auto` demande** : 60 % de la mémoire libre (`MemAvailable`) et 80 % du disque libre. Ce qu'il faut prévoir suit la surface : 970 Mo + 882 octets par point en mémoire, 300 Mo + 170 octets par point sur le disque — la droite qui passe par les deux mesures du tableau (royaume 1 315 Mo et 366 Mo, continent 3 280 Mo et 744 Mo).
 
 - **Le rythme** : `--rythme R` dit combien d'années du monde passent par seconde réelle quand on ouvre le monde (défaut : 1). Il se garde avec le monde et la page le suit.
 

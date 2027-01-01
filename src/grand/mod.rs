@@ -163,11 +163,15 @@ impl Taille {
         let (l, h): (u32, u32) = (l.parse().ok()?, h.parse().ok()?);
         (l >= 256 && h >= 256 && l <= 65_536 && h <= 65_536).then_some(Taille { l, h })
     }
-    /// La plus grande taille que cette machine peut porter, selon ses cœurs, sa mémoire libre et son disque.
-    /// `part`: ce qu'on accepte de lui prendre, de sa mémoire disponible (0,6 par défaut).
+    /// La plus grande taille que cette machine peut porter, selon sa mémoire libre et son disque.
+    /// On ne lui prend que `PART_MEMOIRE` pour cent de l'une et `PART_DISQUE` pour cent de l'autre : le reste est à la machine.
     pub fn auto() -> Taille { Taille::auto_selon(Taille::memoire_libre(), Taille::disque_libre()) }
+    /// Ce qu'on accepte de prendre à la machine, en pour cent de ce qu'elle a de libre.
+    const PART_MEMOIRE: u64 = 60;
+    const PART_DISQUE: u64 = 80;
     /// Le choix, à partir de la mémoire libre et du disque libre, en octets. À part pour pouvoir l'essayer.
     pub fn auto_selon(memoire: u64, disque: u64) -> Taille {
+        let (memoire, disque) = (memoire / 100 * Taille::PART_MEMOIRE, disque / 100 * Taille::PART_DISQUE);
         let tient = |t: Taille| Taille::pendant(t) <= memoire && Taille::garde(t) <= disque;
         let mut choix = Taille::Royaume;
         for t in [Taille::Continent, Taille::Monde] { if tient(t) { choix = t; } }
@@ -180,14 +184,17 @@ impl Taille {
         choix
     }
     /// Combien de mémoire il faut, en octets, pour faire vivre ce monde : mesuré sur les tailles connues.
+    /// Mille ans, graine 1 : le royaume (768 × 512) a pris 1 315 Mo au plus haut, le continent (2 048 × 1 280) 3 280 Mo ;
+    /// la droite qui passe par ces deux mesures donne 970 Mo + 882 octets par point (elle les dépasse de 1 à 2 Mo).
     fn pendant(t: Taille) -> u64 {
         let points = t.l as u64 * t.h as u64;
-        300_000_000 + points * 260
+        970_000_000 + points * 882
     }
     /// Combien tient sur le disque un monde de cette taille, gardé au bout de mille ans : mesuré sur les tailles connues.
+    /// Royaume : 366 Mo (état 181, vies 184) ; continent : 744 Mo (état 467, vies 277) ; d'où 300 Mo + 170 octets par point.
     fn garde(t: Taille) -> u64 {
         let points = t.l as u64 * t.h as u64;
-        20_000_000 + points * 70
+        300_000_000 + points * 170
     }
     /// Ce que la machine a de libre, en octets : `/proc/meminfo` sur Linux, sinon rien de sûr.
     fn memoire_libre() -> u64 {
@@ -909,12 +916,15 @@ mod essais {
         assert_eq!(Taille::Monde.volcans(), 30);
         assert!(Taille::depuis_texte("16384x9216").unwrap().mesure() > Taille::Monde.mesure());
         assert!(Taille::depuis_texte("8192x4608").unwrap().mines() > Taille::Monde.mines());
-        // L'auto prend ce que la machine porte, et jamais plus.
-        let (memoire, disque) = (8u64 << 30, 100u64 << 30);
-        let t = Taille::auto_selon(memoire, disque);
-        assert!(Taille::pendant(t) <= memoire && Taille::garde(t) <= disque);
-        assert!(t.largeur() >= 4096, "8 Go suffisent pour un monde : {}", t.nom());
+        // L'auto prend ce que la machine porte, et jamais plus qu'à elle d'en donner.
+        let t = Taille::auto_selon(8u64 << 30, 100u64 << 30);
+        assert!(Taille::pendant(t) <= 8u64 << 30 && Taille::garde(t) <= 100u64 << 30);
+        assert_eq!(t, Taille::Continent, "8 Go : le continent, et pas le monde qui demande 9 Go");
+        assert_eq!(Taille::auto_selon(16u64 << 30, 100u64 << 30), Taille::Monde, "16 Go : le monde");
+        assert_eq!(Taille::auto_selon(128u64 << 30, 200u64 << 30), Taille::depuis_texte("8192x4608").unwrap(), "128 Go : le double du monde");
         assert_eq!(Taille::auto_selon(0, 0), Taille::Royaume, "sans rien savoir, le royaume");
+        // Le disque peut refuser tout seul, même avec de la mémoire à revendre.
+        assert_eq!(Taille::auto_selon(128u64 << 30, 2u64 << 30), Taille::Continent, "2 Go de disque : le monde n'y tient pas, le continent si");
     }
 
     /// Les lois tiennent année après année sur le plus grand monde : c'est là que les liens

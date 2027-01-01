@@ -30,6 +30,7 @@ Fait dans ce chantier :
 
 - [x] Les règles organiques portées dans le grand monde : **se taire** (une émeute attend qu'un voisin affamé soit déjà debout, `villes.rs`) et **obéir** (un village qui doute de l'impôt, ou qui voit son voisin refuser, cesse de payer et garde son grain, `fiefs.rs`). Mesuré sur le royaume 1, mille ans : 11 émeutes avant, 4 après, 1 166 796 vivants avant, 1 072 662 après, les lois tiennent (`lois : tout tient`).
 - [x] Les tailles libres n'usent ni de `powf` ni de `log2` (refusés par clippy, ils dépendent de la machine) : `racine_puissance` et `log2_approche` dans `mod.rs`, par racines carrées et bits.
+- [x] `--taille auto` recalibré sur des mesures réelles : royaume 1 000 ans = 1 315 Mo et 366 Mo sur disque (3 min 11), continent = 3 280 Mo et 744 Mo (10 min 47). Formules : 970 Mo + 882 octets par point en mémoire, 300 Mo + 170 octets par point sur le disque ; `auto` prend 60 % de `MemAvailable` et 80 % du disque libre. Essai `une_taille_s_ecrit_et_se_relit` refait (8 Go → continent, 16 Go → monde, 128 Go → 8192×4608, disque 2 Go → continent). Sur cette machine (31 Go, 20 Go disponibles) `auto` choisit désormais le monde 4 096 × 2 304 et non plus 8 192 × 4 608. Continent 1, mille ans, `LOIS=1` : 3 624 887 vivants, 30,6 M de vies, 11 émeutes, `lois : tout tient`.
 
 ## Où j'en suis
 
