@@ -103,6 +103,27 @@ const MAIGRE: f32 = 22.0 * SERRE;
 /// Ce n'est que le pas de celui qui regarde ; le monde, lui, ne s'en soucie pas.
 pub const RYTHME_DEFAUT: f32 = 12.0;
 
+/// `x` élevé à la puissance `num / 32`, par racines carrées et multiplications : `powf` dépendrait de la machine.
+fn racine_puissance(x: f32, num: u32) -> f32 {
+    let mut r = x;
+    for _ in 0..5 { r = r.sqrt(); }
+    let (mut haut, mut bas, mut n) = (1.0f32, r, num);
+    while n > 0 {
+        if n & 1 == 1 { haut *= bas; }
+        bas *= bas;
+        n >>= 1;
+    }
+    haut
+}
+
+/// Le logarithme en base deux, approché linéairement entre deux puissances de deux : assez pour une part de terre, et sans `log2`.
+fn log2_approche(x: f32) -> f32 {
+    let bits = x.to_bits();
+    let e = ((bits >> 23) & 0xff) as i32 - 127;
+    let m = f32::from_bits((bits & 0x007f_ffff) | 0x3f80_0000);
+    e as f32 + (m - 1.0)
+}
+
 /// La grandeur d'un monde. Le village, c'est le petit monde de [`crate::sim`], celui qu'on joue.
 ///
 /// Trois tailles ont un nom ; au-delà, un monde fait `LARGEURxHAUTEUR` kilomètres, et rien ne le plafonne.
@@ -130,10 +151,10 @@ impl Taille {
     pub fn hauteur(self) -> u32 { self.h }
     /// Combien de gens il faut pour faire figure de quelqu'un : un duc d'ici serait un comte là-bas.
     pub fn mesure(self) -> i64 {
-        match self { Taille::Royaume => 18_000, Taille::Continent => 32_000, Taille::Monde => 45_000, _ => (18_000.0 * (self.l as f32 / 768.0).powf(0.55)).round() as i64 }
+        match self { Taille::Royaume => 18_000, Taille::Continent => 32_000, Taille::Monde => 45_000, _ => (18_000.0 * racine_puissance(self.l as f32 / 768.0, 18)).round() as i64 }
     }
     fn part_de_terre(self) -> f32 {
-        match self { Taille::Royaume => 0.46, Taille::Continent => 0.44, Taille::Monde => 0.36, _ => (0.36 - 0.02 * (self.l as f32 / 4096.0).log2()).max(0.22) }
+        match self { Taille::Royaume => 0.46, Taille::Continent => 0.44, Taille::Monde => 0.36, _ => (0.36 - 0.02 * log2_approche(self.l as f32 / 4096.0)).max(0.22) }
     }
     /// Une taille écrite à la main : `royaume`, `continent`, `monde`, ou `LARGEURxHAUTEUR` (par exemple `8192x4608`).
     pub fn depuis_texte(s: &str) -> Option<Taille> {
@@ -183,23 +204,23 @@ impl Taille {
     }
     /// Combien de fois le royaume, pour les grandeurs qui suivent la surface : un fief de ce monde
     /// là où le royaume en a un.
-    pub fn fois(self) -> f32 { (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.9) }
+    pub fn fois(self) -> f32 { racine_puissance(self.l as f32 * self.h as f32 / (768.0 * 512.0), 29) }
     /// Les mines : combien de fois le royaume.
     pub fn mines(self) -> u32 { match self { Taille::Royaume => 1, Taille::Continent => 6, Taille::Monde => 18, _ => self.fois().round().max(1.0) as u32 } }
     /// Les degrés de latitude d'un bord à l'autre de la carte.
     pub fn latitudes(self) -> (f32, f32) { match self { Taille::Royaume => (3.5, 12.5), Taille::Continent => (-1.5, 21.0), Taille::Monde => (-12.0, 27.0), _ => { let s = self.h as f32 / 57.0; (8.0 - s / 2.0, 8.0 + s / 2.0) } } }
     /// Combien de lacs dans le monde.
-    pub fn lacs(self) -> usize { match self { Taille::Royaume => 7, Taille::Continent => 34, Taille::Monde => 90, _ => (7.0 * (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.82)).round().max(1.0) as usize } }
+    pub fn lacs(self) -> usize { match self { Taille::Royaume => 7, Taille::Continent => 34, Taille::Monde => 90, _ => (7.0 * racine_puissance(self.l as f32 * self.h as f32 / (768.0 * 512.0), 26)).round().max(1.0) as usize } }
     /// Les sites des royaumes d'avant : combien de mondes il faut pour faire celui-ci.
-    pub fn sites(self) -> usize { match self { Taille::Royaume => 9, Taille::Continent => 21, Taille::Monde => 39, _ => (9.0 * (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.465)).round().max(1.0) as usize } }
+    pub fn sites(self) -> usize { match self { Taille::Royaume => 9, Taille::Continent => 21, Taille::Monde => 39, _ => (9.0 * racine_puissance(self.l as f32 * self.h as f32 / (768.0 * 512.0), 15)).round().max(1.0) as usize } }
     /// Combien de fois le royaume pour les choses rares : fleuves qui bougent, bêtes, pestes.
-    pub fn rares(self) -> u32 { match self { Taille::Royaume => 1, Taille::Continent => 5, Taille::Monde => 14, _ => (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.835).round().max(1.0) as u32 } }
+    pub fn rares(self) -> u32 { match self { Taille::Royaume => 1, Taille::Continent => 5, Taille::Monde => 14, _ => racine_puissance(self.l as f32 * self.h as f32 / (768.0 * 512.0), 27).round().max(1.0) as u32 } }
     /// Combien de plaques sous la terre.
     pub fn plaques(self) -> usize { match self { Taille::Royaume => 5, Taille::Continent => 9, Taille::Monde => 20, _ => (5.0 * self.fois()).round().max(2.0) as usize } }
     /// Combien de volcans.
-    pub fn volcans(self) -> usize { match self { Taille::Royaume => 3, Taille::Continent => 11, Taille::Monde => 30, _ => (3.0 * (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.9)).round().max(1.0) as usize } }
+    pub fn volcans(self) -> usize { match self { Taille::Royaume => 3, Taille::Continent => 11, Taille::Monde => 30, _ => (3.0 * racine_puissance(self.l as f32 * self.h as f32 / (768.0 * 512.0), 29)).round().max(1.0) as usize } }
     /// La part de la largeur que fait un continent, quand on le voit de loin.
-    pub fn grand(self) -> f32 { match self { Taille::Royaume => 0.52, Taille::Continent => 0.40, Taille::Monde => 0.24, _ => 0.24 * (4096.0 / self.l as f32).powf(0.25) } }
+    pub fn grand(self) -> f32 { match self { Taille::Royaume => 0.52, Taille::Continent => 0.40, Taille::Monde => 0.24, _ => 0.24 * racine_puissance(4096.0 / self.l as f32, 8) } }
     /// La part de terre : plus le monde est grand, plus la mer y prend de place.
     pub fn terre(self) -> f32 { self.part_de_terre() }
 }
