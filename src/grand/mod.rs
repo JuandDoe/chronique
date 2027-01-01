@@ -110,6 +110,7 @@ pub const RYTHME_DEFAUT: f32 = 12.0;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Taille { l: u32, h: u32 }
 
+/// Les trois tailles nommées gardent leur nom propre (Royaume, Continent, Monde) pour qu'aucun appel ne change : ce sont des constantes, pas des variantes.
 #[allow(non_upper_case_globals)]
 impl Taille {
     pub const Royaume: Taille = Taille { l: 768, h: 512 };
