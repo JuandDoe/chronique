@@ -50,6 +50,8 @@ impl Terre {
         for l in 0..self.lieux.len() {
             let n = self.lieux[l].ames.len();
             if n < 3500 || self.lieux[l].assiette >= 80 || self.lieux[l].siege || !self.lieux[l].vivant() { continue; }
+            // Se taire : on attend, pour se lever, que d'autres soient déjà debout. Le même village, moins un voisin affamé, ne bouge pas.
+            if !self.voies.de.get(l).is_some_and(|v| v.iter().any(|e| { let q = &self.lieux[e.vers as usize]; q.vivant() && q.assiette < 80 })) { continue; }
             let mut d = cle.pour(self.cle_lieu(l));
             if !d.pct((84 - self.lieux[l].assiette).min(40)) { continue; }
             let date = self.date;

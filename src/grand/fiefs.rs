@@ -336,10 +336,28 @@ impl Terre {
 
     /// L'impôt monte : du champ au seigneur, du seigneur au suzerain. En route, les mulets en mangent. Ce qui reste nourrit la ville où il vit.
     fn lever_l_impot(&mut self) {
+        // Obéir : un village paie parce qu'il croit que les autres paieront. La faim fait douter ; un voisin qui refuse, et l'idée se défait de proche en proche.
+        let cle = self.cle("obeir");
+        let mut refuse = vec![false; self.lieux.len()];
+        for k in 0..self.lieux.len() {
+            let x = &self.lieux[k];
+            if x.fief == PERSONNE || !x.vivant() || x.impot == 0 { continue; }
+            let doute = (84 - x.assiette).clamp(0, 40) + (self.fiefs[x.fief as Fid].impot - 12).max(0) * 2;
+            if doute > 0 && cle.pour(self.cle_lieu(k)).pct(doute) { refuse[k] = true; }
+        }
+        for _ in 0..3 {
+            for k in 0..self.lieux.len() {
+                if refuse[k] || self.lieux[k].fief == PERSONNE || self.lieux[k].assiette >= 96 { continue; }
+                if !self.voies.de.get(k).is_some_and(|v| v.iter().any(|e| refuse[e.vers as usize] && !e.eau)) { continue; }
+                if cle.pour2(self.cle_lieu(k), 1u64).pct(60) { refuse[k] = true; }
+            }
+        }
         for k in 0..self.lieux.len() {
             let n = std::mem::take(&mut self.lieux[k].impot);
             let f = self.lieux[k].fief;
             if f == PERSONNE { continue; }
+            // Ce que le village ne donne pas, il le garde.
+            let n = if refuse[k] { self.lieux[k].grain += n; 0 } else { n };
             // Et un peu d'or, quand il y en a.
             let or = self.lieux[k].or * self.fiefs[f as Fid].impot as i64 / 200;
             self.payer(Bourse::Lieu(k as u16), Bourse::Fief(f), or);

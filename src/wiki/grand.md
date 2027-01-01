@@ -15,9 +15,13 @@ Le terminal donne une adresse. En l'ouvrant tout de suite, on voit le monde naî
 | `royaume` (par défaut) | 768 km sur 512 | 1,1 million de vivants, 16 millions de vies | 50 s | 1,2 Go | 0,3 Go |
 | `continent` | 2 048 km sur 1 280 | 4,6 millions de vivants, 40 millions de vies | 2 min 15 | 3 Go | 0,8 Go |
 | `monde` | 4 096 km sur 2 304 | selon la graine | | | |
+| `auto` | la plus grande que la machine porte, lue dans /proc/meminfo et df | | | | |
+| `LARGEURxHAUTEUR` | des kilomètres, sans plafond (ex. `16384x9216`) | | | | |
 | `village` | | l'autre moteur : mille personnes, dans une page à garder | 10 s | | |
 
-Mesuré sur 24 cœurs. Avec moins, c'est plus long, mais c'est le même monde.
+Mesuré sur 24 cœurs. Avec moins, c'est plus long, mais c'est le même monde : la taille change avec la machine, jamais l'histoire.
+
+- **Le rythme** : `--rythme R` dit combien d'années du monde passent par seconde réelle quand on ouvre le monde (défaut : 1). Il se garde avec le monde et la page le suit.
 
 - **Arrêter et reprendre** : le monde se garde en chemin, dans `monde-1-royaume`. La même commande reprend où il en était, et `--annees 2000` prolonge un monde déjà fini.
 - **Revenir plus tard** : `cargo run --release -- explorer monde-1-royaume`.

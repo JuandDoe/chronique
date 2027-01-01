@@ -8,6 +8,28 @@ Demande du 29/12/2026 : « Tu vas tout implémenter. À fond. » Deux règles : 
 Son apport porte `REGLES` de 46 à 47 ; ce n'est pas un changement du futur format de session.
 Les personnes importées reçoivent leur `sceau` de leur `Etoile` du grand monde, jamais de leur numéro d'inscription.
 
+## Chantier « Full world organic — scalable selon le matériel » (1er janvier 2027)
+
+Suite du chantier gigantesque, dans un autre arbre de travail. La demande du 1er janvier : un monde entier organique, qui grossit avec la machine sans plafond, sans jamais que le matériel change l'histoire.
+
+Ce que l'utilisateur a arrêté (sept questions, sept réponses) :
+
+- **Base** : étendre le grand monde (`src/grand`) en y portant les règles organiques du petit (`src/sim`, `wiki/organique.md`) ; le petit moteur reste tel quel.
+- **Échelle** : la taille du monde suit la machine (`--taille auto`, lue dans `/proc/meminfo` et `df`, paliers sans plafond : `32768x18432` et plus). La durée d'une partie, elle, ne change pas avec la machine : c'est l'utilisateur qui dit, au départ, combien une seconde réelle vaut d'années du monde (`--rythme R`).
+- **Déterminisme** : même graine et même taille donnent le même monde, quel que soit le nombre de cœurs. Le matériel choisit la taille, jamais l'histoire.
+- **Technologies** : tout est autorisé, mais tout reste en Rust ; la bibliothèque standard suffit pour la simulation.
+- **Surface** : la CLI et la simulation, la page web, les essais, les lois, `./verifier` et ce fichier.
+- **Livraison** : commits réguliers sur la branche, puis envoi et fusion dans `main` à la fin.
+
+Fait dans ce chantier :
+
+- [x] `Taille` n'est plus une liste de trois tailles mais un couple largeur×hauteur en km : les trois noms restent (`royaume` 768×512, `continent` 2 048×1 280, `monde` 4 096×2 304), au-delà `LARGEURxHAUTEUR` (ex. `16384x9216`), et `auto` prend la plus grande que la machine porte. Les sites qui dépendaient des tailles fixes (relief, climat, eaux, lacs, sites, failles, volcans) suivent.
+- [x] Le rythme est choisi à la naissance (`--rythme`, en années du monde par seconde réelle), se garde avec le monde, et la page web s'ouvre à ce pas (`Temps.vitesse`).
+- [x] Format de garde 7 (taille en deux `u32` et rythme) ; les formes 4, 5 et 6 se relisent encore.
+- [x] `examples/mesures.rs` : ce que pèse un grand monde gardé (vivants, vies, temps, mémoire, disque).
+
+- [ ] Les règles organiques portées dans le grand monde : **se taire** (une émeute attend qu'un voisin affamé soit déjà debout, `villes.rs`) et **obéir** (un village qui doute de l'impôt, ou qui voit son voisin refuser, cesse de payer et garde son grain, `fiefs.rs`) — à mesurer sur mille ans.
+
 ## Où j'en suis
 
 - [x] Copie de travail, branche, ce fichier
