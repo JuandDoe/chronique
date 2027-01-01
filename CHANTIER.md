@@ -19,7 +19,7 @@ Ce que l'utilisateur a arrêté (sept questions, sept réponses) :
 - **Déterminisme** : même graine et même taille donnent le même monde, quel que soit le nombre de cœurs. Le matériel choisit la taille, jamais l'histoire.
 - **Technologies** : tout est autorisé, mais tout reste en Rust ; la bibliothèque standard suffit pour la simulation.
 - **Surface** : la CLI et la simulation, la page web, les essais, les lois, `./verifier` et ce fichier.
-- **Livraison** : commits réguliers sur la branche, puis envoi et fusion dans `main` à la fin.
+- **Livraison** : commits réguliers sur la branche, puis envoi et fusion dans `main` à la fin. Faite le 1er janvier 2027 : `./verifier` vert sur 22ac88c, envoyé et fusionné dans `origin/main`.
 
 Fait dans ce chantier :
 
