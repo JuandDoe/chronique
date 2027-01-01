@@ -99,23 +99,115 @@ pub const PAS: usize = 4;
 /// En dessous, personne ne s'arrête : la toundra, le sable, la pierre.
 const MAIGRE: f32 = 22.0 * SERRE;
 
-/// La grandeur d'un monde. Le village, c'est le petit monde de [`crate::sim`], celui qu'on joue.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Taille { Royaume, Continent, Monde }
+/// Combien de mois du monde passent entre deux secondes réelles quand on le regarde vivre, au départ : un an par seconde.
+/// Ce n'est que le pas de celui qui regarde ; le monde, lui, ne s'en soucie pas.
+pub const RYTHME_DEFAUT: f32 = 12.0;
 
+/// La grandeur d'un monde. Le village, c'est le petit monde de [`crate::sim`], celui qu'on joue.
+///
+/// Trois tailles ont un nom ; au-delà, un monde fait `LARGEURxHAUTEUR` kilomètres, et rien ne le plafonne.
+/// `Taille::auto()` prend la plus grande que la machine peut porter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Taille { l: u32, h: u32 }
+
+#[allow(non_upper_case_globals)]
 impl Taille {
+    pub const Royaume: Taille = Taille { l: 768, h: 512 };
+    pub const Continent: Taille = Taille { l: 2048, h: 1280 };
+    pub const Monde: Taille = Taille { l: 4096, h: 2304 };
     pub const TOUTES: [Taille; 3] = [Taille::Royaume, Taille::Continent, Taille::Monde];
-    pub fn nom(self) -> &'static str { match self { Taille::Royaume => "royaume", Taille::Continent => "continent", Taille::Monde => "monde" } }
+    pub fn nom(self) -> String {
+        match self { Taille::Royaume => "royaume".into(), Taille::Continent => "continent".into(), Taille::Monde => "monde".into(), _ => format!("{}x{}", self.l, self.h) }
+    }
+    /// Le nom tel qu'on le lit dans une phrase : « Le royaume », « Le monde de 8192 × 4608 km ».
+    pub fn titre(self) -> String {
+        match self { Taille::Royaume => "Le royaume".into(), Taille::Continent => "Le continent".into(), Taille::Monde => "Le monde".into(), _ => format!("Le monde de {} × {} km", self.l, self.h) }
+    }
     /// Largeur et hauteur de la carte. Un point fait un kilomètre.
-    pub fn points(self) -> (usize, usize) { match self { Taille::Royaume => (768, 512), Taille::Continent => (2048, 1280), Taille::Monde => (4096, 2304) } }
+    pub fn points(self) -> (usize, usize) { (self.l as usize, self.h as usize) }
+    pub fn largeur(self) -> u32 { self.l }
+    pub fn hauteur(self) -> u32 { self.h }
     /// Combien de gens il faut pour faire figure de quelqu'un : un duc d'ici serait un comte là-bas.
-    pub fn mesure(self) -> i64 { match self { Taille::Royaume => 18_000, Taille::Continent => 32_000, Taille::Monde => 45_000 } }
-    fn part_de_terre(self) -> f32 { match self { Taille::Royaume => 0.46, Taille::Continent => 0.44, Taille::Monde => 0.36 } }
+    pub fn mesure(self) -> i64 {
+        match self { Taille::Royaume => 18_000, Taille::Continent => 32_000, Taille::Monde => 45_000, _ => (18_000.0 * (self.l as f32 / 768.0).powf(0.55)).round() as i64 }
+    }
+    fn part_de_terre(self) -> f32 {
+        match self { Taille::Royaume => 0.46, Taille::Continent => 0.44, Taille::Monde => 0.36, _ => (0.36 - 0.02 * (self.l as f32 / 4096.0).log2()).max(0.22) }
+    }
+    /// Une taille écrite à la main : `royaume`, `continent`, `monde`, ou `LARGEURxHAUTEUR` (par exemple `8192x4608`).
+    pub fn depuis_texte(s: &str) -> Option<Taille> {
+        if let Some(t) = Taille::TOUTES.into_iter().find(|t| t.nom() == s) { return Some(t); }
+        let (l, h) = s.split_once(['x', 'X', '×'])?;
+        let (l, h): (u32, u32) = (l.parse().ok()?, h.parse().ok()?);
+        (l >= 256 && h >= 256 && l <= 65_536 && h <= 65_536).then_some(Taille { l, h })
+    }
+    /// La plus grande taille que cette machine peut porter, selon ses cœurs, sa mémoire libre et son disque.
+    /// `part`: ce qu'on accepte de lui prendre, de sa mémoire disponible (0,6 par défaut).
+    pub fn auto() -> Taille { Taille::auto_selon(Taille::memoire_libre(), Taille::disque_libre()) }
+    /// Le choix, à partir de la mémoire libre et du disque libre, en octets. À part pour pouvoir l'essayer.
+    pub fn auto_selon(memoire: u64, disque: u64) -> Taille {
+        let tient = |t: Taille| Taille::pendant(t) <= memoire && Taille::garde(t) <= disque;
+        let mut choix = Taille::Royaume;
+        for t in [Taille::Continent, Taille::Monde] { if tient(t) { choix = t; } }
+        // Sans plafond fixe : tant que la machine suit, on double. Le garde-fou n'arrête que le débordement des nombres.
+        let mut t = Taille::Monde;
+        while t.l < 131_072 {
+            t = Taille { l: t.l * 2, h: t.h * 2 };
+            if tient(t) { choix = t; } else { break; }
+        }
+        choix
+    }
+    /// Combien de mémoire il faut, en octets, pour faire vivre ce monde : mesuré sur les tailles connues.
+    fn pendant(t: Taille) -> u64 {
+        let points = t.l as u64 * t.h as u64;
+        300_000_000 + points * 260
+    }
+    /// Combien tient sur le disque un monde de cette taille, gardé au bout de mille ans : mesuré sur les tailles connues.
+    fn garde(t: Taille) -> u64 {
+        let points = t.l as u64 * t.h as u64;
+        20_000_000 + points * 70
+    }
+    /// Ce que la machine a de libre, en octets : `/proc/meminfo` sur Linux, sinon rien de sûr.
+    fn memoire_libre() -> u64 {
+        let texte = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+        let kb = texte.lines().find_map(|l| l.strip_prefix("MemAvailable:")).and_then(|r| r.split_whitespace().next()).and_then(|n| n.parse::<u64>().ok());
+        kb.unwrap_or(0) * 1024
+    }
+    /// Ce que le disque qui porte le dossier a de libre, en octets. On demande à `df` ; sans lui, on suppose que non.
+    fn disque_libre() -> u64 {
+        let Ok(sortie) = std::process::Command::new("df").args(["-Pk", "."]).output() else { return 0 };
+        let texte = String::from_utf8_lossy(&sortie.stdout).into_owned();
+        // La dernière ligne : le point de montage, puis deux nombres en blocs de mille octets.
+        texte.lines().last().and_then(|l| l.split_whitespace().rev().nth(2)).and_then(|n| n.parse::<u64>().ok()).map_or(0, |kb| kb * 1000)
+    }
+    /// Combien de fois le royaume, pour les grandeurs qui suivent la surface : un fief de ce monde
+    /// là où le royaume en a un.
+    pub fn fois(self) -> f32 { (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.9) }
+    /// Les mines : combien de fois le royaume.
+    pub fn mines(self) -> u32 { match self { Taille::Royaume => 1, Taille::Continent => 6, Taille::Monde => 18, _ => self.fois().round().max(1.0) as u32 } }
+    /// Les degrés de latitude d'un bord à l'autre de la carte.
+    pub fn latitudes(self) -> (f32, f32) { match self { Taille::Royaume => (3.5, 12.5), Taille::Continent => (-1.5, 21.0), Taille::Monde => (-12.0, 27.0), _ => { let s = self.h as f32 / 57.0; (8.0 - s / 2.0, 8.0 + s / 2.0) } } }
+    /// Combien de lacs dans le monde.
+    pub fn lacs(self) -> usize { match self { Taille::Royaume => 7, Taille::Continent => 34, Taille::Monde => 90, _ => (7.0 * (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.82)).round().max(1.0) as usize } }
+    /// Les sites des royaumes d'avant : combien de mondes il faut pour faire celui-ci.
+    pub fn sites(self) -> usize { match self { Taille::Royaume => 9, Taille::Continent => 21, Taille::Monde => 39, _ => (9.0 * (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.465)).round().max(1.0) as usize } }
+    /// Combien de fois le royaume pour les choses rares : fleuves qui bougent, bêtes, pestes.
+    pub fn rares(self) -> u32 { match self { Taille::Royaume => 1, Taille::Continent => 5, Taille::Monde => 14, _ => (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.835).round().max(1.0) as u32 } }
+    /// Combien de plaques sous la terre.
+    pub fn plaques(self) -> usize { match self { Taille::Royaume => 5, Taille::Continent => 9, Taille::Monde => 20, _ => (5.0 * self.fois()).round().max(2.0) as usize } }
+    /// Combien de volcans.
+    pub fn volcans(self) -> usize { match self { Taille::Royaume => 3, Taille::Continent => 11, Taille::Monde => 30, _ => (3.0 * (self.l as f32 * self.h as f32 / (768.0 * 512.0)).powf(0.9)).round().max(1.0) as usize } }
+    /// La part de la largeur que fait un continent, quand on le voit de loin.
+    pub fn grand(self) -> f32 { match self { Taille::Royaume => 0.52, Taille::Continent => 0.40, Taille::Monde => 0.24, _ => 0.24 * (4096.0 / self.l as f32).powf(0.25) } }
+    /// La part de terre : plus le monde est grand, plus la mer y prend de place.
+    pub fn terre(self) -> f32 { self.part_de_terre() }
 }
 
 pub struct Terre {
     pub graine: u64,
     pub taille: Taille,
+    /// Combien de mois du monde sont une seconde réelle, choisi au départ : le pas de celui qui le regarde, pas une règle du monde.
+    pub rythme: f32,
     pub carte: Carte,
     /// Ce que la terre gardait avant le débarquement : le peuple d'avant, le jour de sa chute, et les sites qu'on voit encore (`avant.rs`).
     pub avant: Avant,
@@ -204,7 +296,7 @@ impl Terre {
         // La terre d'avant se dresse d'un coup, sur la carte, avec des dés à part : rien de l'histoire n'y entre, et elle n'y touche pas.
         let avant = Avant::dresser(graine, &carte);
         let mut t = Terre {
-            graine, taille, carte, avant, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu,
+            graine, taille, rythme: RYTHME_DEFAUT, carte, avant, date: DEBARQUEMENT, lieux: vec![], gens: 0, tenu,
             registre: Registre::new(registre)?, peuples: vec![], outils: vec![100], evts: vec![],
             noms_pris: BTreeSet::new(), cendres: 0, fiefs: vec![], branches: vec![], maisons: vec![],
             figures: BTreeMap::new(), regnes: BTreeMap::new(), vacances: vec![], alliances: BTreeMap::new(),
@@ -778,6 +870,29 @@ mod essais {
         t.faire_attendre(b);
         assert_ne!(t.lieux[vers].ames.iter().find(|x| x.id == b).unwrap().etat & ATTEND, 0, "on le retrouve ailleurs");
         let _ = l;
+    }
+
+    /// Une taille sans nom se lit en toutes lettres ; les trois tailles nommées gardent leur nom.
+    #[test]
+    fn une_taille_s_ecrit_et_se_relit() {
+        for s in ["royaume", "continent", "monde", "768x512", "8192x4608", "32768x18432"] {
+            let t = Taille::depuis_texte(s).unwrap();
+            assert_eq!(Taille::depuis_texte(&t.nom()), Some(t), "{s}");
+            assert_eq!(t.points(), (t.largeur() as usize, t.hauteur() as usize));
+        }
+        assert_eq!(Taille::depuis_texte("8192x4608").unwrap().nom(), "8192x4608");
+        assert_eq!(Taille::depuis_texte("12x12"), None, "trop petit");
+        assert_eq!(Taille::depuis_texte("n'importe quoi"), None);
+        // Les tailles nommées gardent leurs mesures ; plus loin, rien ne se contredit.
+        assert_eq!(Taille::Monde.volcans(), 30);
+        assert!(Taille::depuis_texte("16384x9216").unwrap().mesure() > Taille::Monde.mesure());
+        assert!(Taille::depuis_texte("8192x4608").unwrap().mines() > Taille::Monde.mines());
+        // L'auto prend ce que la machine porte, et jamais plus.
+        let (memoire, disque) = (8u64 << 30, 100u64 << 30);
+        let t = Taille::auto_selon(memoire, disque);
+        assert!(Taille::pendant(t) <= memoire && Taille::garde(t) <= disque);
+        assert!(t.largeur() >= 4096, "8 Go suffisent pour un monde : {}", t.nom());
+        assert_eq!(Taille::auto_selon(0, 0), Taille::Royaume, "sans rien savoir, le royaume");
     }
 
     /// Les lois tiennent année après année sur le plus grand monde : c'est là que les liens

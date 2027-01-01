@@ -42,7 +42,7 @@ impl Traces {
     pub fn faire(t: &Terre) -> Traces {
         let c = &t.carte;
         let r = &c.relief;
-        let seuil = match t.taille { Taille::Royaume => RUISSEAU, Taille::Continent => RUISSEAU * 1.7, Taille::Monde => RUISSEAU * 4.0 };
+        let seuil = match t.taille { Taille::Royaume => RUISSEAU, Taille::Continent => RUISSEAU * 1.7, Taille::Monde => RUISSEAU * 4.0, _ => RUISSEAU * (t.taille.largeur() as f32 * t.taille.hauteur() as f32 / (768.0 * 512.0)).powf(0.4) };
         // Un point au kilomètre n'est jamais tout à fait au milieu.
         let tremble = |i: usize, bout: bool, k: f32, d: &mut Des| { let mut f = || if bout { 0.0 } else { (d.f() - 0.5) * k }; [((i % r.l) as f32 + 0.5 + f()) * SEIZE, ((i / r.l) as f32 + 0.5 + f()) * SEIZE].map(|x| x.round() / SEIZE) };
         let cle = Cle::new(t.graine, "tracer", 0);

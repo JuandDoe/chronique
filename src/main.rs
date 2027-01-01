@@ -38,14 +38,15 @@ const AIDE: &str = "Usage : chronique [options]          raconte une histoire en
                     ou observatoire-<graine>.html)
   --sans-fichiers   simule sans rien écrire, pour mesurer la vitesse
   --recits N        affiche N récits dans le terminal
-  --taille T        pour « creer » : village, royaume, continent ou monde (défaut : royaume)
+  --taille T        pour « creer » : village, royaume, continent, monde, auto (la plus grande que la machine porte), ou LARGEURxHAUTEUR (défaut : royaume)
+  --rythme R        pour « creer » : combien d'années du monde passent par seconde réelle quand on l'ouvre (défaut : 1)
   --an N            pour « descendre » ou « siens » : l'année regardée (défaut : la dernière)
   --qui QUI         pour « descendre » ou « siens » : nom entier ou #Aid dans tout le registre
   --reprendre F     pour « incarner » : reprend une session sauvée par « sauvegarde F »
   --maximum N       pour « traduire » : personnes au maximum (défaut : 120, maximum : 500)
 
 « vivre » accepte --graine, --population et --sortie. « observer » accepte aussi --annees. « raconter » et « affiche » acceptent seulement --sortie. « descendre » accepte --an, --qui et --sortie ; « siens » accepte --an et --qui.
-« traduire » accepte seulement --maximum. « creer » accepte --graine, --taille, --annees (défaut : 1000) et --sortie. S'il s'arrête en route, la même commande le reprend.";
+« traduire » accepte seulement --maximum. « creer » accepte --graine, --taille, --annees (défaut : 1000), --rythme (défaut : 1 an par seconde) et --sortie. S'il s'arrête en route, la même commande le reprend.";
 
 const TOUCHES: &str = "Tape une commande, puis Entrée :
   (rien)  pause ou reprise
@@ -296,6 +297,7 @@ fn main() {
     let commande = a.next_if(|x| ["vivre", "observer", "raconter", "creer", "explorer", "affiche", "descendre", "siens", "traduire", "incarner"].contains(&x.as_str())).unwrap_or_default();
     if commande == "creer" { cfg.annees = 1000; }
     let mut taille = Some(Taille::Royaume);
+    let mut rythme: Option<f32> = None;
     let mut annee = None;
     let (source, second) = match commande.as_str() {
         "explorer" | "raconter" | "affiche" | "traduire" => (a.next_if(|x| !x.starts_with('-')).map(PathBuf::from), None),
@@ -311,7 +313,8 @@ fn main() {
         match x.as_str() {
             "--graine" => cfg.graine = nb(val()),
             "--annees" => cfg.annees = nb(val()),
-            "--taille" => { let v = val(); taille = Taille::TOUTES.into_iter().find(|t| t.nom() == v); if taille.is_none() && v != "village" { erreur(&format!("« {v} » n'est pas une taille : village, royaume, continent ou monde.")); } }
+            "--taille" => { let v = val(); taille = if v == "village" { None } else if v == "auto" { Some(Taille::auto()) } else { let t = Taille::depuis_texte(&v); if t.is_none() { erreur(&format!("« {v} » n'est pas une taille : village, royaume, continent, monde, auto, ou LARGEURxHAUTEUR (ex. 8192x4608).")); } t }; }
+            "--rythme" => { let v: f32 = nb(val()); if !(v > 0.0 && v <= 100_000.0) { erreur("--rythme attend combien d'années du monde passent par seconde réelle, au-dessus de zéro (ex. 1, 0.5, 12)."); } rythme = Some(v * 12.0); }
             "--population" => { cfg.population = nb(val()); population = Some(cfg.population); }
             "--recits" => recits = nb(val()),
             "--sortie" => sortie = Some(PathBuf::from(val())),
@@ -329,7 +332,7 @@ fn main() {
     let permis: &[&str] = match commande.as_str() {
         "vivre" => &["--graine", "--population", "--sortie"],
         "observer" => &["--graine", "--population", "--annees", "--sortie"],
-        "creer" => &["--graine", "--taille", "--annees", "--sortie"],
+        "creer" => &["--graine", "--taille", "--annees", "--rythme", "--sortie"],
         "explorer" => &[],
         "raconter" | "affiche" => &["--sortie"],
         "descendre" => &["--an", "--sortie", "--qui"],
@@ -363,7 +366,7 @@ fn main() {
         // Le village, c'est l'autre moteur : mille personnes, et une page qui les montre toutes.
         let Some(t) = taille else { return observer(cfg, sortie); };
         let dossier = sortie.unwrap_or_else(|| PathBuf::from(format!("monde-{}-{}", cfg.graine, t.nom())));
-        return creer::creer(&dossier, cfg.graine, t, cfg.annees);
+        return creer::creer(&dossier, cfg.graine, t, cfg.annees, rythme.unwrap_or(chronique::grand::RYTHME_DEFAUT));
     }
     if commande == "incarner" {
         if let Some(f) = reprendre {

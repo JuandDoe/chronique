@@ -95,7 +95,7 @@ impl Carte {
     /// Les mines : l'or et le cuivre dans la montagne, le fer dans les collines, la houille sous les plaines, le sel où la mer s'est retirée.
     fn enfouir(&mut self, graine: u64) {
         let cle = Cle::new(graine, "mines", 0);
-        let k = match self.taille { Taille::Royaume => 1, Taille::Continent => 6, Taille::Monde => 18 };
+        let k = self.taille.mines();
         for (n, (quoi, combien)) in [(Sous::Or, 3), (Sous::Fer, 9), (Sous::Sel, 5), (Sous::Houille, 4), (Sous::Cuivre, 5)].into_iter().enumerate() {
             let (mut poses, mut essai) = (0, 0u64);
             while poses < combien * k && essai < 400_000 {

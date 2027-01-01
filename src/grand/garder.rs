@@ -27,7 +27,7 @@ use super::savoirs::Savoirs;
 use super::siege::Siege;
 use super::verre::Verre;
 use super::villes::{Banque, Chantier};
-use super::{annales::*, des::ensemble, Interdit, Taille, Terre};
+use super::{annales::*, des::ensemble, Interdit, RYTHME_DEFAUT, Taille, Terre};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
@@ -132,8 +132,12 @@ trait Liste: Sized + 'static { const LISTE: &'static [Self]; }
 impl Liste for Metier { const LISTE: &'static [Metier] = &Metier::TOUS; }
 impl Liste for Fin { const LISTE: &'static [Fin] = &Fin::TOUTES; }
 impl Liste for Genre { const LISTE: &'static [Genre] = Genre::TOUS; }
-impl Liste for Taille { const LISTE: &'static [Taille] = &Taille::TOUTES; }
-garde_liste!(Metier Fin Genre Taille);
+garde_liste!(Metier Fin Genre);
+/// Une taille : largeur et hauteur, en kilomètres. Ce n'est plus un nom parmi trois.
+impl Garde for Taille {
+    fn ecrire(&self, o: &mut Vec<u8>) { self.largeur().ecrire(o); self.hauteur().ecrire(o); }
+    fn lire(r: &mut &[u8]) -> Option<Taille> { Some(Taille { l: u32::lire(r)?, h: u32::lire(r)? }) }
+}
 
 garde_choix! {
     Coutume { Aine Partage Frere Election }
@@ -282,7 +286,9 @@ pub fn ouvrir_tout(mut r: &[u8]) -> Option<Vec<u8>> {
 /// Ce que ce fichier sait lire. À augmenter dès qu'une structure change : un vieux monde se refuse poliment, il ne se lit pas de travers.
 /// La forme 4 se rouvre encore : elle n'écrivait pas la terre d'avant, qu'on redresse alors à la lecture, des mêmes dés.
 /// La forme 5 ne connaissait pas les appels des armées ; on la lit avec un journal vide, sans inventer les membres du passé.
-const FORME: u32 = 6;
+const FORME: u32 = 7;
+/// La forme 6 écrivait déjà la terre d'avant et les appels, mais la taille d'un seul octet : son rang.
+const FORME_TAILLE_COURTE: u32 = 6;
 const FORME_AVANT: u32 = 5;
 const FORME_SANS_AVANT: u32 = 4;
 const ENTETE: &[u8; 16] = b"CHRONIQUE-TERRE\n";
@@ -325,33 +331,64 @@ fn mal(m: &str) -> Error { Error::new(ErrorKind::InvalidData, m.to_string()) }
 impl Terre {
     /// Tout ce qu'il faut pour continuer. Les vies finies sont déjà dans leur registre.
     fn tasser(&self) -> Vec<u8> {
-        let mut o = self.tasser_forme_cinq();
+        let mut o = vec![];
+        self.tasser_sans_l_avant_dans(&mut o, false);
+        self.avant.ecrire(&mut o);
         // Depuis la forme 6, les identités qui marchent s'écrivent après la terre d'avant. Le cache, lui, se reconstruit.
         self.annales.appels.ecrire(&mut o);
         o
     }
     /// Ce que la forme 5 écrivait : tout le monde et la terre d'avant, sans les appels des armées.
+    #[cfg(test)]
     fn tasser_forme_cinq(&self) -> Vec<u8> {
-        let mut o = self.tasser_sans_l_avant();
+        let mut o = vec![];
+        self.tasser_sans_l_avant_dans(&mut o, true);
         self.avant.ecrire(&mut o);
         o
     }
+    /// Ce que la forme 6 écrivait : la taille d'un seul octet de rang, puis les appels.
+    #[cfg(test)]
+    fn tasser_forme_six(&self) -> Vec<u8> {
+        let mut o = vec![];
+        self.tasser_sans_l_avant_dans(&mut o, true);
+        self.avant.ecrire(&mut o);
+        self.annales.appels.ecrire(&mut o);
+        o
+    }
     /// Ce que la forme 4 écrivait : tout le monde, sauf la terre d'avant.
+    #[cfg(test)]
     fn tasser_sans_l_avant(&self) -> Vec<u8> {
         let mut o = vec![];
-        macro_rules! dire { ($($c:ident)*) => { $(self.$c.ecrire(&mut o);)* } }
-        dire!(graine taille date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines griefs affaires);
-        dire!(guerres actives hostiles armees batailles prison attentes malheurs foi savoirs chantiers banques memoire folie annees interdits annales);
-        self.bords.iter().map(|b| ((b.0, b.1), (b.2, b.3))).collect::<Vec<_>>().ecrire(&mut o);
-        self.carte.cases.ecrire(&mut o);
-        Colonnes(self.evts.clone()).ecrire(&mut o);
-        self.registre.ecrire(&mut o);
+        self.tasser_sans_l_avant_dans(&mut o, true);
         o
+    }
+    /// Les champs du monde, dans l'ordre. `taille_courte` : la taille d'alors, un seul octet de rang.
+    fn tasser_sans_l_avant_dans(&self, o: &mut Vec<u8>, taille_courte: bool) {
+        self.graine.ecrire(o);
+        if taille_courte {
+            let rang = Taille::TOUTES.iter().position(|t| *t == self.taille).unwrap_or(0);
+            (rang as u8).ecrire(o);
+        } else {
+            self.taille.ecrire(o);
+            self.rythme.ecrire(o);
+        }
+        macro_rules! dire { ($($c:ident)*) => { $(self.$c.ecrire(o);)* } }
+        dire!(date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines griefs affaires);
+        dire!(guerres actives hostiles armees batailles prison attentes malheurs foi savoirs chantiers banques memoire folie annees interdits annales);
+        self.bords.iter().map(|b| ((b.0, b.1), (b.2, b.3))).collect::<Vec<_>>().ecrire(o);
+        self.carte.cases.ecrire(o);
+        Colonnes(self.evts.clone()).ecrire(o);
+        self.registre.ecrire(o);
     }
     fn detasser(mut r: &[u8], vies: Option<&Path>, forme: u32) -> Option<Terre> {
         let r = &mut r;
         macro_rules! lire { ($($c:ident)*) => { $(let $c = Garde::lire(r)?;)* } }
-        lire!(graine taille date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines griefs affaires);
+        lire!(graine);
+        // Depuis la forme 7, la taille s'écrit en toutes lettres : largeur et hauteur. Avant, c'était le rang d'un nom.
+        let taille = if forme >= FORME { Taille::lire(r)? } else { let n = u8::lire(r)? as usize; *Taille::TOUTES.get(n)? };
+        // Le rythme s'écrit depuis la forme 7. Les mondes d'avant se rouvrent au rythme de toujours.
+        let rythme = if forme >= FORME { f32::lire(r)? } else { RYTHME_DEFAUT };
+        lire!(date lieux gens tenu peuples outils noms_pris cendres fiefs branches maisons figures vacances alliances voies cours or_frappe or_perdu or_du_dragon troupes hordes derniere_horde tensions haines griefs affaires);
         lire!(guerres actives hostiles armees batailles prison attentes malheurs foi savoirs chantiers banques memoire folie annees interdits annales);
         let bords = Vec::<((usize, usize), (usize, usize))>::lire(r)?.into_iter().map(|(a, b)| (a.0, a.1, b.0, b.1)).collect();
         // Le relief se refait depuis la graine ; les fleuves détournés et le verre, non.
@@ -361,7 +398,7 @@ impl Terre {
         let registre = Registre::lire(r, vies)?;
         // La terre d'avant est écrite depuis la forme 5, les appels depuis la forme 6. Dans les anciennes formes, on ne les invente pas.
         let (avant, appels) = match forme {
-            FORME => { let a = Avant::lire(r)?; let v = Vec::<Appel>::lire(r)?; if !r.is_empty() { return None; } (a, v) }
+            FORME | FORME_TAILLE_COURTE => { let a = Avant::lire(r)?; let v = Vec::<Appel>::lire(r)?; if !r.is_empty() { return None; } (a, v) }
             FORME_AVANT => { let a = Avant::lire(r)?; if !r.is_empty() { return None; } (a, vec![]) }
             FORME_SANS_AVANT => { if !r.is_empty() { return None; } (Avant::dresser(graine, &carte), vec![]) }
             _ => return None,
@@ -370,7 +407,7 @@ impl Terre {
         annales.appels = appels;
         annales.reconstruire_membres();
         Some(Terre {
-            graine, taille, carte, avant, date, lieux, gens, tenu, registre, peuples, outils, evts,
+            graine, taille, rythme, carte, avant, date, lieux, gens, tenu, registre, peuples, outils, evts,
             noms_pris, cendres, fiefs, branches, maisons, regnes: compter_les_regnes(&figures), figures,
             vacances, alliances, voies, cours, or_frappe, or_perdu, or_du_dragon, troupes, hordes,
             derniere_horde, tensions, haines, griefs, bords, affaires, guerres, actives, hostiles,
@@ -395,7 +432,7 @@ impl Terre {
     pub fn rouvrir(c: &Carnet) -> Result<Terre> {
         let v = std::fs::read(c.etat())?;
         let mut r = v.strip_prefix(ENTETE).ok_or_else(|| mal("ce n'est pas un monde de Chronique"))?;
-        let forme = match u32::lire(&mut r) { Some(f) if f == FORME || f == FORME_AVANT || f == FORME_SANS_AVANT => f, _ => return Err(mal("ce monde a été écrit par une autre version de Chronique : relance la même graine")) };
+        let forme = match u32::lire(&mut r) { Some(f) if f == FORME || f == FORME_TAILLE_COURTE || f == FORME_AVANT || f == FORME_SANS_AVANT => f, _ => return Err(mal("ce monde a été écrit par une autre version de Chronique : relance la même graine")) };
         let v = ouvrir_tout(r).ok_or_else(|| mal("ce monde est abîmé"))?;
         Terre::detasser(&v, Some(&c.vies()), forme).ok_or_else(|| mal("ce monde est abîmé"))
     }
@@ -458,6 +495,53 @@ mod essais {
         let attendu = e(&mut w);
         assert_eq!(e(&mut v), attendu, "trente ans plus tard, comme si le fichier avait toujours été en forme 4");
         assert!(v.lois().is_empty(), "{:?}", v.lois());
+        std::fs::remove_dir_all(&c.0).unwrap();
+    }
+
+    /// La forme 6, qui n'écrivait que le rang de la taille, se relit encore : c'est le même monde, et il continue pareil.
+    #[test]
+    fn un_monde_de_la_forme_6_s_ouvre_avec_sa_taille() {
+        let mut w = Terre::creer(11, Taille::Continent, None).unwrap();
+        for _ in 0..30 { w.passer_un_an(); }
+        let o = w.tasser_forme_six();
+        let mut v = Terre::detasser(&o, None, FORME_TAILLE_COURTE).unwrap();
+        assert_eq!(v.taille, Taille::Continent, "la taille d'un octet de rang se relit");
+        assert_eq!(empreinte(&w), empreinte(&v), "le même monde, juste après");
+        assert_eq!(v.avant, w.avant);
+        assert_eq!(v.annales.appels, w.annales.appels);
+        let e = |w: &mut Terre| { for _ in 0..20 { w.passer_un_an(); } empreinte(w) };
+        assert_eq!(e(&mut w), e(&mut v), "vingt ans plus tard");
+    }
+
+    /// Une taille sans nom, écrite LARGEURxHAUTEUR, se garde en toutes lettres et se rouvre telle quelle.
+    #[test]
+    fn une_taille_sans_nom_se_garde_et_se_rouvre() {
+        let c = Carnet(std::env::temp_dir().join(format!("chronique-garder-libre-{}", std::process::id())));
+        std::fs::create_dir_all(c.cache()).unwrap();
+        let t = Taille::depuis_texte("512x384").unwrap();
+        let mut w = Terre::creer(11, t, Some(&c.vies())).unwrap();
+        for _ in 0..30 { w.passer_un_an(); }
+        w.garder(&c).unwrap();
+        let v = Terre::rouvrir(&c).unwrap();
+        assert_eq!(v.taille, t, "la taille sans nom revient en entier");
+        assert_eq!(v.taille.nom(), "512x384");
+        assert_eq!(empreinte(&w), empreinte(&v), "le même monde, juste après");
+        assert_eq!(v.avant, w.avant);
+        std::fs::remove_dir_all(&c.0).unwrap();
+    }
+
+    /// Le rythme choisi à la naissance est gardé avec le monde : celui qui le rouvre retrouve son pas ; un monde d'avant retrouve le pas de toujours.
+    #[test]
+    fn le_rythme_choisi_se_garde_et_se_rouvre() {
+        let c = Carnet(std::env::temp_dir().join(format!("chronique-garder-rythme-{}", std::process::id())));
+        std::fs::create_dir_all(c.cache()).unwrap();
+        let mut w = Terre::creer(11, Taille::Royaume, Some(&c.vies())).unwrap();
+        w.rythme = 36.0;
+        for _ in 0..30 { w.passer_un_an(); }
+        w.garder(&c).unwrap();
+        assert_eq!(Terre::rouvrir(&c).unwrap().rythme, 36.0, "le pas choisi revient");
+        let o = w.tasser_forme_six();
+        assert_eq!(Terre::detasser(&o, None, FORME_TAILLE_COURTE).unwrap().rythme, RYTHME_DEFAUT, "un monde d'avant se rouvre au pas de toujours");
         std::fs::remove_dir_all(&c.0).unwrap();
     }
 

@@ -8,7 +8,7 @@ const Temps = {
   aller(d) { this.date = borner(d, M.debut, M.fin - .01); sale = true; },
   jouer() { if (this.date >= M.fin - 1) this.date = M.debut; this.joue = true; $("#jouer").textContent = "Arrêter"; sale = true; },
   arreter() { this.joue = false; $("#jouer").textContent = "Lire"; sale = true; retenir(); },
-  regler(k) { const i = borner(VITESSES.indexOf(this.vitesse) + k, 0, VITESSES.length - 1); this.vitesse = VITESSES[i]; this.dire(); },
+  regler(k) { const i = VITESSES.indexOf(this.vitesse), d = i >= 0 ? i : VITESSES.reduce((m, b, j) => Math.abs(b - this.vitesse) < Math.abs(VITESSES[m] - this.vitesse) ? j : m, 0), j = borner(d + k, 0, VITESSES.length - 1); this.vitesse = VITESSES[j]; this.dire(); },
   dire() { const v = this.vitesse; $("#vitesse").textContent = v < .01 ? "une heure par seconde" : v < .1 ? "un jour par seconde" : v < 1 ? "une semaine par seconde" : v === 1 ? "un mois par seconde" : v < 12 ? `${v} mois par seconde` : v === 12 ? "un an par seconde" : `${v / 12} ans par seconde`; duree = Math.max(3, v * 1.1); },
 };
 let loinDuSol = false, hiver = .2, sieges = new Set(), avantImage = 0, memoire = 0;
@@ -84,7 +84,7 @@ async function commencer() {
   try {
     [M, F] = await Promise.all([prendre("/monde"), prendre("/fond")]);
     E = new Epoque(); noms = new Noms(E, M.lx, M.ly); Armees.ranger(); rangerLesVoisins(); tailler(); peintre = new Peintre(terre);
-    Frise.preparer(); preparerLesFiches(); preparerLesCommandes(); ecouter(); Temps.dire();
+    Frise.preparer(); preparerLesFiches(); preparerLesCommandes(); ecouter(); if (+M.rythme > 0) Temps.vitesse = +M.rythme; Temps.dire();
     toutVoir(0); Temps.date = Math.max(M.debut, M.fin - 6);
     if (DOUBLE) { document.body.classList.add("suit"); for (let k = 0; k < 2; k++) dessinerTout(true); $("#attente").remove(); document.body.dataset.pret = "1"; addEventListener("resize", () => dessinerTout()); parent.Monde.reveiller(); return; }
     // Un autre monde attend peut-être déjà, ou se refait encore.

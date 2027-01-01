@@ -84,13 +84,13 @@ fn entre(l: usize, h: usize, v: &[f32], x: f32, y: f32) -> f32 {
 fn forme(g: u64, t: Taille, x: f32, y: f32) -> f32 {
     let (l, h) = t.points();
     let (l, h) = (l as f32, h as f32);
-    let grand = match t { Taille::Monde => l * 0.24, Taille::Continent => l * 0.40, _ => l * 0.52 };
+    let grand = l * t.grand();
     let (ox, oy) = (x + grand * 0.16 * etages(g ^ 0x11, x / grand * 2.1, y / grand * 2.1, 4), y + grand * 0.16 * etages(g ^ 0x12, x / grand * 2.1, y / grand * 2.1, 4));
     // La mer finit toujours par gagner, mais pas en suivant le cadre : le bord lui-même est un hasard.
     let (a, b) = ((x / l - 0.5) * 2.0, (y / h - 0.5) * 2.0);
     let loin = (a * a * a * a + b * b * b * b).sqrt().sqrt() + 0.30 * etages(g ^ 0x15, x / l * 3.1, y / l * 3.1, 4);
     let large = ((loin - 0.52) / 0.40).clamp(0.0, 1.0);
-    let centre = if t == Taille::Monde { 0.06 } else { 0.26 - 0.30 * (a * a + b * b) };
+    let centre = if t.largeur() >= 4096 { 0.06 } else { 0.26 - 0.30 * (a * a + b * b) };
     let cadre = ((0.055 + 0.03 * bruit(g ^ 0x16, x / l * 11.0, y / l * 11.0) - (x.min(l - x) / l).min(y.min(h - y) / h)) / 0.055).max(0.0);
     etages(g ^ 0x13, ox / grand, oy / grand, 6) * 1.45 + etages(g ^ 0x14, ox / grand * 3.7, oy / grand * 3.7, 7) * 0.46 + centre - large * large * (3.0 - 2.0 * large) * 0.95 - cadre * 6.0
 }
@@ -117,7 +117,7 @@ fn beaute(g: u64, t: Taille) -> (f32, f32) {
     iles.sort_unstable_by(|a, b| b.cmp(a));
     let cotes = (0..a * b).filter(|&i| terre[i] && autour(a, b, i).any(|(j, _)| !terre[j])).count();
     let premier = iles[0] as f32 / total as f32;
-    let voulu = match t { Taille::Monde => 0.42, _ => 0.84 };
+    let voulu = if t.largeur() >= 4096 { 0.42 } else { 0.84 };
     let moyennes = iles.iter().skip(1).filter(|&&n| n * 200 > total && n * 9 < total).count().min(6) as f32;
     let cadre = (0..a * b).filter(|&i| terre[i] && { let (x, y) = (i % a, i / a); x * 20 < a || y * 20 < b || (a - x) * 20 < a || (b - y) * 20 < b }).count() as f32 / total as f32;
     (cotes as f32 / (total as f32).sqrt() * 0.16 + moyennes * 0.16 - (premier - voulu).abs() * 4.0 - cadre * 30.0, niveau)
@@ -168,7 +168,7 @@ impl Relief {
         let k = (0..essais.len()).max_by(|&a, &b| notes[a].0.total_cmp(&notes[b].0).then(b.cmp(&a))).unwrap();
         let (g, niveau) = (essais[k], notes[k].1);
         let plaques = plaques(g, t, l as f32, h as f32);
-        let large = match t { Taille::Royaume => 70.0, Taille::Continent => 120.0, _ => 170.0 };
+        let large = match t { Taille::Royaume => 70.0, Taille::Continent => 120.0, Taille::Monde => 170.0, _ => 170.0 * (t.largeur() as f32 / 4096.0).sqrt() };
         // Ce que la poussée des plaques fait monter ici, en mètres par tour, et si cela serre.
         let pousse = |x: f32, y: f32| {
             let c = contact(&plaques, g, x, y);
@@ -258,7 +258,7 @@ fn fonds(l: usize, h: usize, g: u64, z: &mut [f32], terre: &[bool]) {
 }
 
 fn plaques(g: u64, t: Taille, l: f32, h: f32) -> Vec<Plaque> {
-    let n = match t { Taille::Royaume => 5, Taille::Continent => 9, _ => 20 };
+    let n = t.plaques();
     let cle = Cle::new(g, "plaques", 0);
     let mut v: Vec<Plaque> = vec![];
     let mut k = 0;
@@ -289,7 +289,7 @@ fn contact(v: &[Plaque], g: u64, x: f32, y: f32) -> Contact {
 
 /// Les volcans poussent là où une plaque plonge sous l'autre, un peu en arrière de la limite. Chacun est un cône, avec son cratère.
 fn volcans(g: u64, t: Taille, v: &[Plaque], l: usize, h: usize, z: &mut [f32], terre: &[bool], large: f32) -> Vec<Volcan> {
-    let n = match t { Taille::Royaume => 3, Taille::Continent => 11, _ => 30 };
+    let n = t.volcans();
     let (cle, mut o): (Cle, Vec<Volcan>) = (Cle::new(g, "volcans", 0), vec![]);
     for k in 0..6000u64 {
         if o.len() == n { break; }

@@ -9,7 +9,6 @@ use super::des::{Cle, Des};
 use super::garder::Garde;
 use super::noms;
 use super::peuples::gentile;
-use super::Taille;
 use std::collections::BTreeSet;
 
 /// Ce qu'il reste d'un monde parti avant nous : son peuple, le jour de sa chute, et les sites qu'on voit encore.
@@ -65,7 +64,7 @@ impl Avant {
         // Sa chute : de deux à trois cent vingt ans avant le débarquement, jamais après.
         let chute = DEBARQUEMENT - d.entre(24, 12 * 320);
         // Autant de sites que la taille du monde en comporte, un peu au hasard.
-        let vouloir: usize = (match carte.taille { Taille::Royaume => 9, Taille::Continent => 21, Taille::Monde => 39 }) + d.n(7) as usize;
+        let vouloir: usize = carte.taille.sites() + d.n(7) as usize;
         let mut pris: BTreeSet<u32> = BTreeSet::new();
         let mut noms_pris: BTreeSet<String> = BTreeSet::new();
         let mut sites: Vec<SiteAvant> = vec![];
@@ -109,6 +108,7 @@ fn nom_de_sorte(sorte: SorteAvant, style: u8, d: &mut Des, pris: &mut BTreeSet<S
 #[cfg(test)]
 mod essais {
     use super::*;
+    use crate::grand::Taille;
 
     /// Même graine, même carte : même monde d'avant, quel que soit le moment où on le dresse, et sans toucher aux dés des autres règles.
     #[test]

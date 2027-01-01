@@ -12,11 +12,11 @@ use std::time::{Duration, Instant};
 const PAS: Duration = Duration::from_millis(90);
 
 /// Fait un monde de mille ans, ou reprend celui de ce dossier.
-pub fn creer(dossier: &Path, graine: u64, taille: Taille, annees: i32) {
+pub fn creer(dossier: &Path, graine: u64, taille: Taille, annees: i32, rythme: f32) {
     let (t, c, debut) = (Terminal::detecter(), Carnet(dossier.to_path_buf()), Instant::now());
     let reprise = c.est_un_monde();
     if !reprise && !c.est_libre() { super::stop(format!("« {} » existe déjà, et ce n'est pas un grand monde. Rien n'a été touché : choisis un autre --sortie.", dossier.display())); }
-    let n = Arc::new(Naissance::new(graine, taille, annees));
+    let n = Arc::new(Naissance::new(graine, taille, annees, rythme));
     let port = explorer::naitre(n.clone());
     if let Some(p) = port { println!("{} {}", t.accent(if reprise { "On le reprend où il s'est arrêté. À regarder :" } else { "À regarder naître :" }), t.touche(&format!("http://localhost:{p}"))); }
     let (m, fil) = (n.clone(), Carnet(dossier.to_path_buf()));
@@ -185,7 +185,7 @@ fn montrer(t: &Terminal, w: &Loupe, dossier: &Path, port: Option<u16>, duree: Op
     lignes.push(String::new());
     lignes.push(format!("{} pour fermer. Pour le rouvrir :", t.touche("Entrée")));
     lignes.push(format!("  {}", t.touche(&format!("chronique explorer {}", dossier.display()))));
-    println!("{}", t.panneau(&format!("{} {} n° {}", t.symbole(), match w.taille { Taille::Royaume => "Le royaume", Taille::Continent => "Le continent", Taille::Monde => "Le monde" }, w.graine), &lignes));
+    println!("{}", t.panneau(&format!("{} {} n° {}", t.symbole(), w.taille.titre(), w.graine), &lignes));
     if port.is_some() { let _ = std::io::stdin().lines().next(); }
 }
 

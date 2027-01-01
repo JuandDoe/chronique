@@ -369,7 +369,7 @@ impl Terre {
     /// Un fleuve change de lit. La ville au bord n'est plus au bord de rien.
     fn fleuves_qui_bougent(&mut self) {
         let mut d = self.cle("lit").des();
-        let k = match self.taille { super::Taille::Royaume => 1, super::Taille::Continent => 5, _ => 14 };
+        let k = self.taille.rares();
         if !d.sur(k, 420) || self.carte.eaux.fleuves.is_empty() { return; }
         let (l, h) = (self.carte.l, self.carte.h);
         let v: Vec<usize> = (0..self.lieux.len()).filter(|&i| self.lieux[i].vivant() && self.lieux[i].ames.len() > 700 && { let c = &self.carte.cases[self.lieux[i].case as usize]; c.navigable() && !c.cote && !c.lac && c.z < 160 }).collect();

@@ -31,7 +31,7 @@ impl Loupe {
         let t = &self.t;
         let gens = t.population();
         let nes = t.registre.suivant() as i64 - 1;
-        let mut f = Fiche::new(match t.taille { super::Taille::Royaume => "Un royaume", super::Taille::Continent => "Un continent", super::Taille::Monde => "Un monde" }, format!("graine {}, {}", t.graine, ans(t.an() - 1)));
+        let mut f = Fiche::new(match t.taille { super::Taille::Royaume => "Un royaume".to_string(), super::Taille::Continent => "Un continent".into(), super::Taille::Monde => "Un monde".into(), _ => format!("Un monde de {} × {} km", t.taille.largeur(), t.taille.hauteur()) }, format!("graine {}, {}", t.graine, ans(t.an() - 1)));
         f.fort(t.dire(0));
         f.dire(format!("{} plus tard, {} personnes ont vécu ici. {}", ans(t.an() - 1), milliers(nes), if gens == 0 { "Il ne reste personne.".into() } else { format!("{} vivent encore, dans {} lieux, sous {} maîtres.", milliers(gens as i64), milliers(t.lieux.iter().filter(|l| l.vivant()).count() as i64), milliers(t.souverains().count() as i64)) }));
         f.blocs.push(Bloc::Geste("film", 0, if t.an() == 1001 { "Regarder les mille ans" } else { "Regarder le film" }.into()));

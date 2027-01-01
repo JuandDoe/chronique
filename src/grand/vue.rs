@@ -122,7 +122,9 @@ impl Terre {
         let mut p = Paquet::default();
         let (c, a) = (&self.carte, &self.annales);
         p.dire("graine", self.graine.to_string());
-        p.dire("taille", js(self.taille.nom()));
+        p.dire("taille", js(&self.taille.nom()));
+        // En mois par seconde : le pas initial de celui qui regarde, choisi à la naissance du monde.
+        p.dire("rythme", self.rythme.to_string());
         // La graine peut dépasser les entiers exacts du navigateur. Les jours effacés distinguent deux mondes de même graine.
         p.dire("carnet", js(&format!("{}-{}-{:?}", self.taille.nom(), self.graine, self.interdits)));
         p.dire("l", c.relief.l.to_string());

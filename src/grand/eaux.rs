@@ -60,7 +60,7 @@ impl Eaux {
 fn lacs(graine: u64, t: Taille, r: &Relief, debit: &[f32], aval: &[u32], terre: &[bool]) -> (Vec<u8>, usize) {
     let (l, h) = (r.l, r.h);
     let (mut lac, mut n) = (vec![0u8; l * h], 0usize);
-    let voulu = match t { Taille::Royaume => 7, Taille::Continent => 34, Taille::Monde => 90 };
+    let voulu = t.lacs();
     let cle = Cle::new(graine, "lacs", 0);
     for k in 0..200_000u64 {
         if n == voulu { break; }

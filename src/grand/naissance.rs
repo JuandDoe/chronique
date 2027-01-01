@@ -43,6 +43,8 @@ pub struct Naissance {
     taille: Taille,
     graine: u64,
     jusque: i32,
+    /// Le pas initial de celui qui regardera le monde : mois du monde par seconde réelle.
+    rythme: f32,
     terres: Mutex<Vec<Arc<Ebauche>>>,
     /// La carte finie : sa couleur au kilomètre, sa hauteur, et de quoi l'envoyer.
     peau: OnceLock<Peau>,
@@ -65,8 +67,8 @@ fn reduire(v: &[f32], l: usize, h: usize, n: usize, k: usize) -> Vec<f32> {
 fn court(z: f32) -> u16 { ((z + 4096.0) * 4.0).clamp(0.0, 65_535.0) as u16 }
 
 impl Naissance {
-    pub fn new(graine: u64, taille: Taille, jusque: i32) -> Naissance {
-        Naissance { taille, graine, jusque, terres: Mutex::default(), peau: OnceLock::new(), annees: Mutex::default(), main: Mutex::new(Main { dernier: Instant::now(), an: 0, evts: 0, touches: 0, marches: 0, teintes: BTreeMap::new() }), fini: OnceLock::new() }
+    pub fn new(graine: u64, taille: Taille, jusque: i32, rythme: f32) -> Naissance {
+        Naissance { taille, graine, jusque, rythme, terres: Mutex::default(), peau: OnceLock::new(), annees: Mutex::default(), main: Mutex::new(Main { dernier: Instant::now(), an: 0, evts: 0, touches: 0, marches: 0, teintes: BTreeMap::new() }), fini: OnceLock::new() }
     }
 
     /// Fait le monde, ou le reprend là où il s'est arrêté, et le garde dans ce dossier. Au retour, il est prêt à être exploré.
@@ -84,6 +86,7 @@ impl Naissance {
             let carte = Carte::dresser_devant(self.graine, self.taille, Some(&mut |e| self.ebaucher(e)));
             self.habiller(&carte);
             let mut t = Terre::sur(carte, self.graine, Some(&c.vies()))?;
+            t.rythme = self.rythme;
             t.garder(c)?;
             t
         };
@@ -187,7 +190,7 @@ impl Naissance {
             ("naissance", "etat") => {
                 let (t, an) = (self.terres.lock().ok()?, self.annees.lock().ok()?);
                 let (l, h) = self.taille.points();
-                let s = format!("{{\"taille\":{},\"graine\":{},\"l\":{l},\"h\":{h},\"debut\":{DEBARQUEMENT},\"jusque\":{},\"terres\":{},\"peau\":{},\"annees\":{},\"pret\":{}}}", js(self.taille.nom()), js(&self.graine.to_string()), self.jusque, t.len(), self.peau.get().is_some(), an.len(), self.fini.get().is_some());
+                let s = format!("{{\"taille\":{},\"graine\":{},\"l\":{l},\"h\":{h},\"debut\":{DEBARQUEMENT},\"jusque\":{},\"terres\":{},\"peau\":{},\"annees\":{},\"pret\":{}}}", js(&self.taille.nom()), js(&self.graine.to_string()), self.jusque, t.len(), self.peau.get().is_some(), an.len(), self.fini.get().is_some());
                 Some(("application/json; charset=utf-8", s.into_bytes()))
             }
             ("naissance", "terre") => {
@@ -281,6 +284,7 @@ fn couleur(g: Genre) -> u8 {
 #[cfg(test)]
 mod essais {
     use super::*;
+    use crate::grand::RYTHME_DEFAUT;
 
     /// Un monde fait devant témoins, coupé en route et repris, est à l'octet près celui qui s'est fait seul et d'une traite.
     #[test]
@@ -296,11 +300,11 @@ mod essais {
         assert!(vu.reserver().is_err());
         drop(verrou);
         std::fs::write(vu.vies(), "à conserver").unwrap();
-        assert!(Naissance::new(7, Taille::Royaume, 35).faire(&vu).is_err());
+        assert!(Naissance::new(7, Taille::Royaume, 35, RYTHME_DEFAUT).faire(&vu).is_err());
         assert_eq!(std::fs::read_to_string(vu.vies()).unwrap(), "à conserver");
         std::fs::remove_file(vu.vies()).unwrap();
         for jusque in [35, 90] {
-            let n = Naissance::new(7, Taille::Royaume, jusque);
+            let n = Naissance::new(7, Taille::Royaume, jusque, RYTHME_DEFAUT);
             n.faire(&vu).unwrap();
             let etat = String::from_utf8(n.repondre(&Adresse::lire("/naissance/etat")).unwrap().1).unwrap();
             assert!(etat.contains("\"pret\":true"), "{etat}");
@@ -309,7 +313,7 @@ mod essais {
             assert_eq!(n.annees.lock().unwrap().last().unwrap().an, jusque);
         }
         assert!(!vu.est_libre(), "un monde gardé n'est pas une place libre");
-        assert!(Naissance::new(8, Taille::Royaume, 90).faire(&vu).is_err(), "on ne prolonge pas un monde en croyant en faire un autre");
+        assert!(Naissance::new(8, Taille::Royaume, 90, RYTHME_DEFAUT).faire(&vu).is_err(), "on ne prolonge pas un monde en croyant en faire un autre");
         let lire = |c: &Carnet| (std::fs::read(c.etat()).unwrap(), std::fs::read(c.vies()).unwrap());
         assert!(lire(&seul) == lire(&vu), "le même monde, à l'octet près");
         std::fs::remove_dir_all(d).unwrap();
