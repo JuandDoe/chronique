@@ -203,7 +203,16 @@ impl Terre {
             Genre::Tremblement => format!("La terre bouge le temps de dire trois phrases. Autour {dl}, {} personnes n'ont pas fini la leur.", m(a)),
             Genre::Vague => format!("La mer se retire {al} plus loin que jamais. On envoie les enfants ramasser les poissons. Puis elle revient. {} morts dans {} port{}.", m(a), lettres(b), pluriel(b)),
             Genre::Incendie => format!("Le feu prend {al} et mange {b} maisons sur cent. {} morts.{}", if a > 0 { m(a) } else { "Pas de".into() }, if p != 0 { format!(" On cherche d'où c'est parti. Le four {} était chaud.", de(&self.jp(p))) } else { String::new() }),
-            Genre::Coupable => format!("On pend {} {al}, pour le feu. L'orage n'avait pas de cou.", self.jp(p)),
+            Genre::Coupable => {
+                let cause = x.causes.iter().copied().find(|&c| c != RIEN).and_then(|c| self.evts.get(c as usize)).map(|e| e.genre);
+                let quoi = match cause {
+                    Some(Genre::Famine | Genre::Secheresse | Genre::Sauterelles | Genre::Boeufs) => "pour la faim. Le ciel n'avait pas de cou.",
+                    Some(Genre::Peste) => "pour la peste. La mer n'avait pas de cou.",
+                    Some(Genre::Crue | Genre::Vague | Genre::DigueRompue) => "pour l'eau. Le fleuve n'avait pas de cou.",
+                    _ => "pour le feu. L'orage n'avait pas de cou.",
+                };
+                format!("On pend {} {al}, {quoi}", self.jp(p))
+            }
             Genre::GrandHiver => "La mer gèle. Des loups traversent les ports. On brûle les portes, puis les lits.".to_string(),
             Genre::Glace => if b > 0 { format!("{} hommes passent la mer à pied, sans parler. Près {dl}, la glace chante, puis s'ouvre. {} ne passent pas.", m(a), m(b)) } else { format!("{} hommes passent la mer à pied, sans parler, et arrivent {al} par où personne n'arrive jamais.", m(a)) },
             Genre::Secheresse => format!("Il ne pleut plus autour {dl}. Cela dure {} ans. {b} villages regardent le ciel.", lettres(a)),

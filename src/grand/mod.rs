@@ -183,18 +183,30 @@ impl Taille {
         }
         choix
     }
-    /// Combien de mémoire il faut, en octets, pour faire vivre ce monde : mesuré sur les tailles connues.
-    /// Mille ans, graine 1 : le royaume (768 × 512) a pris 1 315 Mo au plus haut, le continent (2 048 × 1 280) 3 280 Mo ;
-    /// la droite qui passe par ces deux mesures donne 970 Mo + 882 octets par point (elle les dépasse de 1 à 2 Mo).
+    /// La racine carrée entière d'un nombre, sans flottant : deux machines en donnent toujours le même chiffre.
+    fn racine_entiere(n: u64) -> u64 {
+        let (mut bas, mut haut) = (0u64, 1u64 << 32);
+        while bas + 1 < haut {
+            let m = bas + (haut - bas) / 2;
+            if m.saturating_mul(m) <= n { bas = m; } else { haut = m; }
+        }
+        bas
+    }
+    /// Combien de mémoire il faut, en octets, pour faire vivre ce monde : mesuré sur les trois tailles connues.
+    /// Mille ans, graine 1 : le royaume (768 × 512) a pris 1 315 Mo au plus haut, le continent (2 048 × 1 280) 3 280 Mo,
+    /// le monde (4 096 × 2 304) 5 823 Mo. Le besoin suit la racine de la surface — moins vite que les points —
+    /// et la droite qui passe au plus près de ces mesures donne 216 Mo + 1 837 kilooctets par racine de point.
+    /// On la majore de 40 % : une taille non mesurée (8 192 × 4 608, 16 384 × 9 216…) garde ainsi de quoi respirer.
     fn pendant(t: Taille) -> u64 {
         let points = t.l as u64 * t.h as u64;
-        970_000_000 + points * 882
+        1_400 * (216_000_000 + 1_837_000 * Taille::racine_entiere(points)) / 1000
     }
     /// Combien tient sur le disque un monde de cette taille, gardé au bout de mille ans : mesuré sur les tailles connues.
-    /// Royaume : 366 Mo (état 181, vies 184) ; continent : 744 Mo (état 467, vies 277) ; d'où 300 Mo + 170 octets par point.
+    /// Royaume : 366 Mo (état 181, vies 184) ; continent : 744 Mo (état 467, vies 277) ; monde : 959 Mo (état 639, vies 320).
+    /// D'où 120 Mo + 330 000 octets par racine de point, majorés de 15 %.
     fn garde(t: Taille) -> u64 {
         let points = t.l as u64 * t.h as u64;
-        300_000_000 + points * 170
+        1_150 * (120_000_000 + 330_000 * Taille::racine_entiere(points)) / 1000
     }
     /// Ce que la machine a de libre, en octets : `/proc/meminfo` sur Linux, sinon rien de sûr.
     fn memoire_libre() -> u64 {
@@ -714,6 +726,7 @@ impl Terre {
                 if tete < 1 << 20 { e = e.trone(tete); }
                 let e = self.arrive(e);
                 faims.insert(tete, e);
+                self.pendre_un_coupable(k, e);
                 e
             }
         };
@@ -921,10 +934,10 @@ mod essais {
         assert!(Taille::pendant(t) <= 8u64 << 30 && Taille::garde(t) <= 100u64 << 30);
         assert_eq!(t, Taille::Continent, "8 Go : le continent, et pas le monde qui demande 9 Go");
         assert_eq!(Taille::auto_selon(16u64 << 30, 100u64 << 30), Taille::Monde, "16 Go : le monde");
-        assert_eq!(Taille::auto_selon(128u64 << 30, 200u64 << 30), Taille::depuis_texte("8192x4608").unwrap(), "128 Go : le double du monde");
+        assert_eq!(Taille::auto_selon(128u64 << 30, 200u64 << 30), Taille::depuis_texte("32768x18432").unwrap(), "128 Go : quatre fois le monde");
         assert_eq!(Taille::auto_selon(0, 0), Taille::Royaume, "sans rien savoir, le royaume");
         // Le disque peut refuser tout seul, même avec de la mémoire à revendre.
-        assert_eq!(Taille::auto_selon(128u64 << 30, 2u64 << 30), Taille::Continent, "2 Go de disque : le monde n'y tient pas, le continent si");
+        assert_eq!(Taille::auto_selon(128u64 << 30, 1u64 << 30), Taille::Continent, "1 Go de disque : le monde n'y tient pas, le continent si");
     }
 
     /// Les lois tiennent année après année sur le plus grand monde : c'est là que les liens

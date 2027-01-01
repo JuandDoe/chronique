@@ -143,6 +143,32 @@ impl Terre {
         x.poids = (10 + (morts as u32 / 8).max(1).ilog2() * 6).min(100) as u8;
         if morts > 150 { let l = x.lieu as usize; self.se_souvenir(l, e); }
     }
+    /// À chaque malheur, son coupable : une famine, la peste, une crue, et quelqu'un montre quelqu'un du doigt.
+    /// L'étranger, le mage, celui qu'on n'aimait déjà pas ; et de temps en temps, c'est le bon.
+    pub(super) fn pendre_un_coupable(&mut self, l: usize, cause: Eid) {
+        let genre = self.evts[cause as usize].genre;
+        let chance = match genre { Genre::Famine => 60, Genre::Peste => 60, Genre::Crue => 45, _ => return };
+        let mut d = self.cle("coupable").pour2(self.cle_lieu(l), cause as u64);
+        if !d.pct(chance) { return; }
+        let date = self.date;
+        let seigneur = self.fiefs.get(self.lieux[l].fief as usize).map_or(0, |f| f.seigneur);
+        let mut choisi: Option<(i32, Aid)> = None;
+        for a in &self.lieux[l].ames {
+            if a.id == 0 || a.age(date) < 16 || a.metier == Metier::Captif { continue; }
+            // Celui qu'on n'aimait déjà pas : le mage, l'artisan, l'orgueilleux, le riche.
+            let mut s = -a.trait_(Trait::Compassion) / 2 + (a.trait_(Trait::Folie) - 50) / 2
+                + if a.a(MAGE) { 24 } else { 0 }
+                + if matches!(a.metier, Metier::Artisan | Metier::Marchand) { 12 } else { 0 }
+                + if a.rang >= 2 { 10 } else { 0 } + d.entre(0, 30);
+            // Parfois c'est le bon : le seigneur qui a laissé les greniers vides.
+            if genre == Genre::Famine && a.id == seigneur { s += 30; }
+            if choisi.is_none_or(|(b, _)| s > b) { choisi = Some((s, a.id)); }
+        }
+        let Some((_, id)) = choisi else { return };
+        let e = self.arrive(Evt::new(Genre::Coupable).a(l).qui(id).car(cause));
+        self.retirer_les_morts(l, &[id], Fin::Supplice, Some(e));
+        self.mettre_en_legende(id, l, e);
+    }
 
     fn eclater_(&mut self, m: Menace) {
         let l = m.lieu as usize;
@@ -356,6 +382,7 @@ impl Terre {
                     let morts = self.emporter(l, part, Fin::Eau, e, &mut d);
                     self.lieux[l].ravage = 70;
                     self.peser_le_malheur(e, morts, n as i32);
+                    self.pendre_un_coupable(l, e);
                 }
                 continue;
             }

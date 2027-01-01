@@ -42,6 +42,7 @@ impl Terre {
         let temoin = self.lieux[l].ames.iter().filter(|a| a.age(date) > 15).nth(d.n(400) as usize).map_or(0, |a| a.id);
         if self.interdit(Genre::Peste, l, temoin) { return; }
         let e = self.arrive(Evt::new(Genre::Peste).a(l).qui(temoin).n(0, navire).car(cause));
+        self.pendre_un_coupable(l, e);
         self.malheurs.derniere_peste = date;
         self.malheurs.epidemies.push(Epidemie { evt: e, mortelle: d.entre(330, 690) as u32, foyers: BTreeMap::from([(l as u16, (0, d.entre(4, 7) as u8))]), vus: BTreeSet::from([l as u16]), morts: 0 });
     }

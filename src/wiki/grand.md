@@ -1,7 +1,7 @@
 # Les grands mondes
 
 Dans un royaume de mille personnes, on suit chacun. Ici, on en suit des millions. Personne n'est une moyenne : chaque mort d'une bataille avait un nom, un métier, une mère, et tous descendent des quelques centaines de gens qui ont débarqué un matin.
-Le grand monde suit [les règles organiques](crate::wiki::organique) du petit : un village ne se soulève que si un voisin a faim (« se taire »), et un village qui doute de l'impôt cesse de payer et garde son grain, le refus gagnant de proche en proche par les chemins (« obéir »).
+Le grand monde suit [les règles organiques](crate::wiki::organique) du petit : un village ne se soulève que si un voisin a faim (« se taire »), un village qui doute de l'impôt cesse de payer et garde son grain, le refus gagnant de proche en proche par les chemins (« obéir »), et à chaque famine, peste ou crue on cherche quelqu'un à pendre — le mage, le riche, celui qu'on n'aimait déjà pas, parfois le seigneur (« un coupable »).
 Ils ne sont pas arrivés sur une terre vide : avant eux, un autre peuple y a marché, son monde s'est éteint des années ou des siècles avant le débarquement, et il en reste des ruines.
 La page à part « La terre d'avant » raconte ce que la chronique sait de ce peuple et de sa chute, sans prétendre restituer toute sa civilisation ; les noms qu'elle prête aux ruines ne sont pas un savoir retrouvé chez les arrivants.
 
@@ -15,14 +15,14 @@ Le terminal donne une adresse. En l'ouvrant tout de suite, on voit le monde naî
 |---|---|---|---|---|---|
 | `royaume` (par défaut) | 768 km sur 512 | 1,1 million de vivants, 15 millions de vies | 3 min 11 | 1,3 Go | 0,37 Go |
 | `continent` | 2 048 km sur 1 280 | 3,6 millions de vivants, 31 millions de vies | 10 min 47 | 3,3 Go | 0,74 Go |
-| `monde` | 4 096 km sur 2 304 | selon la graine | | | |
+| `monde` | 4 096 km sur 2 304 | 5,4 millions de vivants, 37 millions de vies | 20 min 29 | 5,8 Go | 0,96 Go |
 | `auto` | la plus grande que la machine porte, lue dans /proc/meminfo et df | | | | |
 | `LARGEURxHAUTEUR` | des kilomètres, sans plafond (ex. `16384x9216`) | | | | |
 | `village` | | l'autre moteur : mille personnes, dans une page à garder | 10 s | | |
 
 Mesuré sur 24 cœurs (la boucle d'un an n'en occupe qu'un et un quart ; le reste aide à dresser la carte). Avec moins, c'est plus long, mais c'est le même monde : la taille change avec la machine, jamais l'histoire.
 
-- **Ce que `auto` demande** : 60 % de la mémoire libre (`MemAvailable`) et 80 % du disque libre. Ce qu'il faut prévoir suit la surface : 970 Mo + 882 octets par point en mémoire, 300 Mo + 170 octets par point sur le disque — la droite qui passe par les deux mesures du tableau (royaume 1 315 Mo et 366 Mo, continent 3 280 Mo et 744 Mo).
+- **Ce que `auto` demande** : 60 % de la mémoire libre (`MemAvailable`) et 80 % du disque libre. Ce qu'il faut prévoir suit la racine de la surface : 216 Mo + 1 837 kilooctets par racine de point en mémoire (majorés de 40 %), 120 Mo + 330 000 octets par racine de point sur le disque (majorés de 15 %) — la droite qui passe au plus près des trois mesures du tableau (royaume 1 315 Mo et 366 Mo, continent 3 280 Mo et 744 Mo, monde 5 823 Mo et 959 Mo).
 
 - **Le rythme** : `--rythme R` dit combien d'années du monde passent par seconde réelle quand on ouvre le monde (défaut : 1). Il se garde avec le monde et la page le suit.
 
