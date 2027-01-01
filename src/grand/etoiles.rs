@@ -34,19 +34,24 @@ impl Terre {
 
 #[cfg(test)]
 mod essais {
+    use crate::grand::ames::an;
     use crate::grand::{evts::Genre, Interdit, Taille, Terre};
     use std::collections::BTreeMap;
 
     /// Le changement marche. Tant que les numéros décidaient des dés, un meurtre de moins refaisait tout le royaume en deux ans.
+    /// On regarde l'an qui suit le meurtre effacé, l'âge de l'écart, pas une fin du monde choisie d'avance : au bout de vingt-cinq
+    /// ans la même étincelle peut avoir gagné tout le royaume, et c'est la chaîne des causes qui l'a portée.
     #[test]
     fn un_meurtre_de_moins_ne_change_d_abord_que_les_environs() {
-        let monde = |sans: Vec<Interdit>| { let mut t = Terre::creer(1, Taille::Royaume, None).unwrap(); t.interdits = sans; while t.an() < 330 { t.passer_un_an(); } t };
-        let t = monde(vec![]);
+        let monde = |sans: Vec<Interdit>, jusqu_a: i32| { let mut t = Terre::creer(1, Taille::Royaume, None).unwrap(); t.interdits = sans; while t.an() < jusqu_a { t.passer_un_an(); } t };
+        let t = monde(vec![], 330);
         let e = (0..t.evts.len() as u32).rfind(|&e| { let x = &t.evts[e as usize]; x.genre == Genre::Querelle && t.peut_s_effacer(e) && t.date - x.date > 30 }).unwrap();
-        let w = monde(vec![t.sans(e)]);
+        let apres = an(t.evts[e as usize].date) + 1;
+        let t = monde(vec![], apres);
+        let w = monde(vec![t.sans(e)], apres);
         let ici = |t: &Terre| -> BTreeMap<u32, Vec<u32>> { t.lieux.iter().map(|l| (l.case, l.ames.iter().map(|a| a.etoile.0).collect())).collect() };
         let (a, b) = (ici(&t), ici(&w));
         let autres = a.iter().filter(|(k, v)| b.get(k) != Some(v)).count();
-        assert!((1..a.len() / 8).contains(&autres), "{autres} lieux sur {} ont changé en {} mois", a.len(), t.date - t.evts[e as usize].date);
+        assert!((1..a.len() / 8).contains(&autres), "{autres} lieux sur {} ont changé l'an {apres}, un an après le meurtre", a.len());
     }
 }
