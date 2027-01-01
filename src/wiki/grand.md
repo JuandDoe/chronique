@@ -99,10 +99,12 @@ Le terminal vous demande qui vous êtes. Vous possédez une âme adulte du monde
 | `travailler` | Exercer son métier | `Chantier` |
 | `manger` | Prendre sa ration au grenier | — |
 | `epouser #Aid` | Prendre pour conjoint | `Noces` |
-| `fonder` | Quitter avec des siens et bâtir un hameau | `Fondation` |
+| `fonder` | Quitter avec des siens et bâtir un hameau, dont on devient chef | `Fondation` |
+| `devenir` | Se faire chef du lieu où l'on vit (fief vacant ou terre libre) | `Titre` |
 | `combattre #Aid` | En venir aux mains | `Querelle` |
 | `enfanter` | Mettre au monde un enfant avec son conjoint | — (une vie au registre) |
 | `sauvegarde F` | Garder la session dans le fichier F | — |
+| `image F` | Écrire le lieu où l'on vit dans un instantané que le jeu ouvre | — |
 | `aide` | Rappeler les commandes | — |
 | `quitter` | Sortir (le monde continue sans vous) | — |
 
@@ -111,6 +113,13 @@ multiplié par ce que l'assiette du lieu permet, le risque du berceau, et les co
 ceux du monde, à la date courante, sur l'étoile de la mère : à date égale le même tirage, une année de plus un autre.
 La mère est l'âme possédée si c'est une femme, sinon sa conjointe, et le conjoint doit être dans le lieu. Comme dans le
 grand monde, une naissance ne fait pas d'événement : elle inscrit une vie au registre, et les parents comptent l'enfant.
+
+`devenir` installe chef sur le lieu où l'on vit : un fief vacant attend quelqu'un, ou la terre est libre et le fief naît avec vous.
+`regarder` dit ensuite ce que vous tenez (titre et gens sur ses terres). Le titre suit la fortune du lieu (`couronnes`) ; à votre
+mort, le message nomme qui vous succède à sa tête (`heriter`).
+
+`image F` écrit le lieu où vous vivez, au dernier jour complet, dans l'instantané `.chr` que `jeu --instantane F --rendu pixel`
+ouvre (et où `--qui '#Aid'` vous fait jouer) : mêmes maisons, rues, foyers, âges et morts de l'année que `chronique descendre`.
 
 ## Sauvegarder et reprendre
 
@@ -128,16 +137,14 @@ l'ordre** : chaque `attendre` y fait passer un an, comme à l'original. Si le re
 session est refusée au lieu de rendre un monde faux. `--graine`, `--taille`, `--annees` et `--qui` n'ont pas de sens
 avec `--reprendre` : c'est la session qui les porte.
 
-## Ce qui reste à faire
+## Ce qui est fait, et ce qui reste
 
-Le prototype est textuel et tour par tour. Les chantiers ouverts :
-
-- **Rendu graphique** : brancher `jeu/` sur `Incarnation` au lieu de `Bulle`. Le rendu existant attend un `Monde` à grille 120×120 ; le grand monde a une géométrie continue.
-- **Direction** : devenir chef de lieu demande de brancher le système de `Fief`, `Titre` et successions.
-- **Temps réel** : le grand monde avance par années ; le jeu temps-réel attend des tics à 20/s. Un mécanisme de sous-pas est à concevoir.
+- **Rendu graphique** : `image F` écrit le lieu où l'on vit dans un instantané que `jeu --instantane F --rendu pixel` ouvre déjà ; essayé par `image_ecrit_un_instantane_que_le_jeu_sait_relire`. Ce qui reste : jouer `Incarnation` dans le jeu lui-même, et dessiner la carte continue du grand monde (le rendu attend encore un `Monde` à grille 120×120).
+- **Direction** : `devenir` s'installe chef d'un fief vacant ou d'une terre libre, `fonder` crée un hameau dont on est chef ; le titre suit les gens (`couronnes`), `regarder` dit ce que l'on tient, et à la mort succède `heriter`. Essai `devenir_chef_donne_un_fief_et_un_titre`. Ce qui reste : gouverner depuis l'incarnation (lever l'impôt, nommer, bâtir) plutôt que de laisser le monde le faire seul.
+- **Temps réel** : `Incarnation::temps_reel(secondes)` traduit le temps réel en mois du monde selon `Terre.rythme`, garde le reste (`reste_mois`) et fait passer l'année quand le compte y est — vingt tics de 50 ms font un an à un an par seconde réelle. Essai `temps_reel_avance_par_sous_pas`. Ce qui reste : que la boucle du jeu appelle `temps_reel` au lieu de son propre pas.
 
 Le code est dans [`src/incarnation.rs`](crate::incarnation). Les fondations du pont bidirectionnel sont dans [`src/correspondance.rs`](crate::correspondance) (table `Aid ↔ Pid` persistante) et [`src/retour.rs`](crate::retour) (événements du petit monde vers le grand registre).
 
 # Ce qui n'est pas là
 
-Le rendu graphique dans le grand monde n'existe pas encore : pour jouer avec une image, il y a [le jeu](crate::wiki::jouer) dans le petit monde. Et la page web ne vit que tant que le programme tourne : rien ne quitte ta machine.
+On n'entre pas encore dans le jeu pour y vivre le grand monde : on en écrit une image (`image F`), que [le jeu](crate::wiki::jouer) ouvre dans le petit monde. Et la page web ne vit que tant que le programme tourne : rien ne quitte ta machine.

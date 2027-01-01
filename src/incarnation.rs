@@ -18,10 +18,13 @@
 
 use crate::grand::ames::{durete, glisser, risque, ventre, Ame, Aid, Date, FEMME, VEUF};
 use crate::grand::evts::{Evt, Genre};
-use crate::grand::garder::Garde;
+use crate::grand::fiefs::PERSONNE;
+use crate::grand::garder::{Carnet, Garde};
 use crate::grand::lieux::naitre;
+use crate::grand::loupe::Loupe;
 use crate::grand::noms;
 use crate::grand::registre::Fin;
+use crate::grand::traces::Traces;
 use crate::grand::{Ou, Taille, Terre};
 use std::path::Path;
 
@@ -48,6 +51,8 @@ pub enum OrdreGrand {
     Combattre(Aid),
     /// Mettre au monde un enfant avec son conjoint, selon la règle du monde.
     Enfanter,
+    /// Se faire chef du lieu où l'on vit : un fief sans maître attend quelqu'un, ou l'on en fonde un sur une terre libre.
+    DevenirChef,
 }
 
 // L'ordre se written et se relit pour la sauvegarde de session.
@@ -64,6 +69,7 @@ impl Garde for OrdreGrand {
             OrdreGrand::Fonder => o.push(7),
             OrdreGrand::Combattre(a) => { o.push(8); a.ecrire(o); }
             OrdreGrand::Enfanter => o.push(9),
+            OrdreGrand::DevenirChef => o.push(10),
         }
     }
     fn lire(r: &mut &[u8]) -> Option<Self> {
@@ -78,6 +84,7 @@ impl Garde for OrdreGrand {
             7 => Some(OrdreGrand::Fonder),
             8 => Some(OrdreGrand::Combattre(Aid::lire(r)?)),
             9 => Some(OrdreGrand::Enfanter),
+            10 => Some(OrdreGrand::DevenirChef),
             _ => None,
         }
     }
@@ -133,6 +140,8 @@ pub struct Incarnation {
     ou: Ou,
     /// Les ordres donnés, dans l'ordre. Avec la graine, cela suffit à rejouer.
     pub ordres: Vec<OrdreGrand>,
+    /// Les mois écoulés depuis le dernier an, en attente : un jeu temps-réel frappe plus vite que le monde ne change d'année.
+    reste: f32,
 }
 
 impl Incarnation {
@@ -168,6 +177,7 @@ impl Incarnation {
             moi: aid,
             ou,
             ordres: Vec::new(),
+            reste: 0.0,
         })
     }
 
@@ -203,6 +213,7 @@ impl Incarnation {
             OrdreGrand::Fonder => self.fonder(),
             OrdreGrand::Combattre(autre) => self.combattre(*autre),
             OrdreGrand::Enfanter => self.enfanter(),
+            OrdreGrand::DevenirChef => self.devenir_chef(),
         }?;
         self.ordres.push(ordre);
         Ok(resultat)
@@ -238,6 +249,15 @@ impl Incarnation {
         let total = lieu.ames.len();
         if total > 9 {
             lignes.push(format!("… et {} autres.", total - 9));
+        }
+        // Ce que l'on tient : un titre se lit dans le monde et se passe à ses héritiers.
+        if let Some(f) = self.terre.regne(self.moi) {
+            let x = &self.terre.fiefs[f];
+            let siege = &self.terre.lieux[x.siege as usize].nom;
+            let femme = lieu.ames.iter().find(|a| a.id == self.moi).is_some_and(|a| a.femme());
+            lignes.push(format!("Tu es {} de {} ; {} gens sur ses terres.", x.titre.dire(femme), siege, x.gens));
+        } else {
+            lignes.push("Tu ne tiens pas de terre : personne ne dépend de toi.".into());
         }
         Ok(lignes.join("\n"))
     }
@@ -314,6 +334,7 @@ impl Incarnation {
     /// Fait avancer le monde d'un an. Le temps passe pour tout le monde.
     fn attendre(&mut self) -> Result<String, String> {
         let an_avant = self.terre.an();
+        let terre_avant = self.terre.regne(self.moi);
         self.terre.passer_un_an();
         let an_apres = self.terre.an();
         // Vérifie que l'âme possédée est toujours vivante et au même endroit.
@@ -322,12 +343,73 @@ impl Incarnation {
                 self.ou = ou;
                 Ok(format!("L'an {} s'achève. Nous sommes en {}.", an_avant, an_apres))
             }
-            None => Err(format!(
-                "{} n'a pas survécu à l'an {}.",
-                self.nom(),
-                an_avant
-            )),
+            None => {
+                let nom = self.nom();
+                let suite = terre_avant.map(|f| {
+                    let x = &self.terre.fiefs[f];
+                    let nom_lieu = self.terre.lieux[x.siege as usize].nom.clone();
+                    if x.seigneur == 0 {
+                        return format!("La terre de {} reste sans maître.", nom_lieu);
+                    }
+                    let (heritier, femme) = match self.terre.trouver(x.seigneur) {
+                        Some((_, a)) => (nom_complet(&a), a.femme()),
+                        None => (format!("#{}", x.seigneur), false),
+                    };
+                    format!("{} lui succède à la tête de {} ({}).", heritier, nom_lieu, x.titre.dire(femme))
+                });
+                let quoi = suite.map_or_else(|| format!("{} n'a pas survécu à l'an {}.", nom, an_avant), |s| format!("{} n'a pas survécu à l'an {}. {}", nom, an_avant, s));
+                Err(quoi)
+            }
         }
+    }
+
+    /// Le monde avance par années entières ; un jeu temps-réel frappe à vingt tics par seconde.
+    /// Entre deux années on garde ce qui reste à vivre : au bout d'autant de temps réel que le rythme l'exige, une année passe.
+    pub fn temps_reel(&mut self, secondes: f32) -> Result<Option<String>, String> {
+        if secondes <= 0.0 { return Ok(None); }
+        self.reste += secondes * self.terre.rythme;
+        let annees = (self.reste / 12.0).floor() as u32;
+        self.reste -= annees as f32 * 12.0;
+        let mut dernier = None;
+        for _ in 0..annees.min(1_000) {
+            let an = self.attendre()?;
+            // Comme `attendre` par la boucle : chaque année vécue s'inscrit dans les ordres, pour que la session se rejoue.
+            self.ordres.push(OrdreGrand::Attendre);
+            dernier = Some(an);
+        }
+        Ok(dernier)
+    }
+
+    /// Les mois écoulés depuis la dernière année entière, pour que l'image puisse glisser entre deux ans.
+    pub fn reste_mois(&self) -> f32 { self.reste }
+
+    /// Écrit le lieu où l'on vit, au dernier jour complet, dans un instantané que `jeu/` sait ouvrir.
+    ///
+    /// C'est le pont graphique de l'incarnation : le monde est gardé dans un carnet de passage, relu,
+    /// puis le lieu de l'âme possédée part en `.chr` — comme `chronique descendre`, mais pris sur le vif.
+    /// On n'écrit rien que le jeu ne sache déjà lire : maisons, rues, familles, âges, morts de l'année.
+    pub fn image(&mut self, chemin: &Path) -> Result<String, String> {
+        let tmp = std::env::temp_dir().join(format!("chronique-incarnation-image-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let c = Carnet(tmp.clone());
+        let suite = (|| -> Result<String, String> {
+            let vies = self.terre.registre.chemin().map(Path::to_path_buf);
+            self.terre.garder(&c).map_err(|e| format!("Impossible de garder le monde pour l'image : {e}"))?;
+            // Les vies finies vivent dans le fichier du registre du monde : comme il est déjà ouvert et tenu à jour,
+            // on le copie tel quel à côté de l'état relu (et un monde tenu sans fichier en prend un vide).
+            match vies {
+                Some(src) => { std::fs::copy(&src, c.vies()).map_err(|e| format!("Impossible de copier le registre : {e}"))?; }
+                None => { std::fs::File::create(c.vies()).map_err(|e| format!("Impossible de préparer le registre : {e}"))?; }
+            }
+            let t = Terre::rouvrir(&c).map_err(|e| format!("Impossible de relire le monde : {e}"))?;
+            let w = Loupe::new(t);
+            let traces = Traces::faire(&w.t);
+            let x = w.instantane_de(&traces, self.moi, w.date)?;
+            x.ecrire_fichier(chemin).map_err(|e| format!("Écriture impossible dans « {} » : {e}", chemin.display()))?;
+            Ok(x.resume())
+        })();
+        let _ = std::fs::remove_dir_all(&tmp);
+        suite
     }
 
     /// Travaille selon son métier. Le travail nourrit son homme.
@@ -502,15 +584,49 @@ impl Incarnation {
             evt,
         );
         self.ou = Ou::Lieu(nouveau);
+        // Le hameau est à celui qui l'a fondé : un fief naît avec lui, et le titre suivra les gens.
+        let fondateur = self.terre.lieux[nouveau].ames.iter().find(|a| a.id == self.moi).copied().unwrap_or(moi_ame);
+        let maison = self.terre.figures.get(&self.moi).map(|x| x.maison).filter(|&m| m != 0).unwrap_or_else(|| self.terre.fonder_une_maison(&fondateur, nouveau, evt));
+        self.terre.fonder_un_fief(nouveau, fondateur, maison, None, evt);
         let nom_nouveau = self.terre.lieux[nouveau].nom.clone();
 
         Ok(format!(
-            "{} quitte {} avec {} âmes et fonde {}.",
+            "{} quitte {} avec {} âmes et fonde {}, dont il est le chef.",
             self.nom(),
             nom_source,
             self.terre.lieux[nouveau].ames.len(),
             nom_nouveau
         ))
+    }
+
+    /// Se faire chef du lieu où l'on vit : un fief vacant attend quelqu'un, ou l'on en fonde un sur un lieu sans seigneur.
+    /// Le titre monte ensuite tout seul avec les gens (`couronnes`), et `heriter` le passe aux siens à la mort.
+    fn devenir_chef(&mut self) -> Result<String, String> {
+        let Ou::Lieu(l) = self.ou else { return Err("On ne devient chef que dans un lieu.".into()); };
+        let (_, ame) = self.terre.trouver(self.moi).ok_or_else(|| "Vous n'êtes plus dans ce lieu.".to_string())?;
+        if ame.age(self.terre.date) < 18 { return Err("On ne devient chef qu'adulte.".into()); }
+        let nom_lieu = self.terre.lieux[l].nom.clone();
+        let ancien = self.terre.lieux[l].fief;
+        let f: u16 = if ancien != PERSONNE && self.terre.fiefs[ancien as usize].vit() {
+            let x = &self.terre.fiefs[ancien as usize];
+            if x.seigneur != 0 {
+                let seigneur = self.terre.trouver(x.seigneur).map(|(_, a)| nom_complet(&a)).unwrap_or_else(|| format!("#{}", x.seigneur));
+                return Err(format!("{} a déjà un seigneur : {} ({}). On n'y prend pas la place.", nom_lieu, seigneur, x.titre.dire(false)));
+            }
+            // Le siège est vacant : on s'y installe.
+            let e = Evt::new(Genre::Titre).a(l).qui(self.moi).n(ancien as i32, self.terre.lieux[l].ames.len() as i32).trone(ancien as usize).pese(16);
+            let e = self.terre.arrive(e);
+            self.terre.fiefs[ancien as usize].evt = e;
+            self.terre.investir(ancien as usize, ame, e);
+            ancien
+        } else {
+            let e = Evt::new(Genre::Titre).a(l).qui(self.moi).n(self.terre.fiefs.len() as i32, self.terre.lieux[l].ames.len() as i32).pese(12);
+            let e = self.terre.arrive(e);
+            let maison = self.terre.figures.get(&self.moi).map(|x| x.maison).filter(|&m| m != 0).unwrap_or_else(|| self.terre.fonder_une_maison(&ame, l, e));
+            self.terre.fonder_un_fief(l, ame, maison, None, e) as u16
+        };
+        let titre = self.terre.fiefs[f as usize].titre;
+        Ok(format!("{} se fait chef de {} ({}). Le titre suivra la fortune du lieu.", self.nom(), nom_lieu, titre.dire(ame.femme())))
     }
 
     /// Combat quelqu'un dans le même lieu. Issue incertaine : blessé, ou pire.
@@ -746,35 +862,43 @@ impl Incarnation {
 /// travailler          exercer son métier
 /// manger              prendre sa ration au grenier
 /// epouser #Aid        prendre pour conjoint
-/// fonder              quitter avec des siens et bâtir ailleurs
+/// fonder              quitter avec des siens et bâtir un hameau, dont on devient chef
+/// devenir             se faire chef du lieu où l'on vit (fief vacant ou sans seigneur)
 /// combattre #Aid      en venir aux mains
 /// enfanter            mettre au monde un enfant (il faut être marié)
 /// sauvegarde F        garder la session dans F
+/// image F             écrire le lieu où l'on vit dans un instantané que le jeu ouvre
 /// aide                rappeler les commandes
 /// quitter             s'arrêter (la session n'est pas sauvée automatiquement)
 /// ```
 pub fn jouer_cli(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, sauvegarde: Option<&Path>) -> Result<(), String> {
-    // Crée le monde et le fait vivre.
-    let mut terre = Terre::creer(graine, taille, None)
-        .map_err(|e| format!("Impossible de créer le monde : {}", e))?;
-    for _ in 0..annees {
-        terre.passer_un_an();
-    }
-
-    // Choisit une âme à posséder.
-    let aid = match qui {
-        Some(a) => a,
-        None => {
-            // Prend la première âme adulte d'un lieu peuplé.
-            terre.lieux.iter()
-                .flat_map(|l| l.ames.iter())
-                .find(|a| a.age(terre.date) >= 18)
-                .map(|a| a.id)
-                .ok_or_else(|| "Le monde est vide : personne à posséder.".to_string())?
+    // Le registre des vies finies vit dans un fichier de passage : un royaume de mille ans en oublierait, sinon.
+    let vies = std::env::temp_dir().join(format!("chronique-incarnation-{}-vies.bin", std::process::id()));
+    let resultat = (|| -> Result<(), String> {
+        // Crée le monde et le fait vivre.
+        let mut terre = Terre::creer(graine, taille, Some(&vies))
+            .map_err(|e| format!("Impossible de créer le monde : {}", e))?;
+        for _ in 0..annees {
+            terre.passer_un_an();
         }
-    };
 
-    boucle(Incarnation::posseder(terre, aid)?, sauvegarde)
+        // Choisit une âme à posséder.
+        let aid = match qui {
+            Some(a) => a,
+            None => {
+                // Prend la première âme adulte d'un lieu peuplé.
+                terre.lieux.iter()
+                    .flat_map(|l| l.ames.iter())
+                    .find(|a| a.age(terre.date) >= 18)
+                    .map(|a| a.id)
+                    .ok_or_else(|| "Le monde est vide : personne à posséder.".to_string())?
+            }
+        };
+
+        boucle(Incarnation::posseder(terre, aid)?, sauvegarde)
+    })();
+    let _ = std::fs::remove_file(&vies);
+    resultat
 }
 
 /// Reprend une session sauvegardée et continue la partie dans le terminal.
@@ -847,6 +971,7 @@ fn boucle(mut inc: Incarnation, sauvegarde: Option<&Path>) -> Result<(), String>
                 }
             }
             "fonder" | "f" => inc.ordonner(OrdreGrand::Fonder),
+            "devenir" | "chef" => inc.ordonner(OrdreGrand::DevenirChef),
             "enfanter" | "n" => inc.ordonner(OrdreGrand::Enfanter),
             "combattre" | "c" => {
                 let Some(arg) = argument else {
@@ -869,6 +994,16 @@ fn boucle(mut inc: Incarnation, sauvegarde: Option<&Path>) -> Result<(), String>
                     Err(e) => Err(format!("Impossible de sauvegarder : {}", e)),
                 }
             }
+            "image" | "i" => {
+                let Some(arg) = argument else {
+                    println!("Usage : image FICHIER (ex: image /tmp/moi.chr)");
+                    continue;
+                };
+                match inc.image(Path::new(arg)) {
+                    Ok(resume) => Ok(format!("{}\nPour le voir en image : cd jeu && cargo run --release -- --instantane {} --rendu pixel --qui '#{}'", resume, arg, inc.moi())),
+                    Err(e) => Err(e),
+                }
+            }
             "aide" | "h" | "?" => {
                 println!("Commandes :");
                 println!("  regarder            ce qui nous entoure");
@@ -878,10 +1013,12 @@ fn boucle(mut inc: Incarnation, sauvegarde: Option<&Path>) -> Result<(), String>
                 println!("  travailler          exercer son métier");
                 println!("  manger              prendre sa ration");
                 println!("  epouser #Aid        prendre pour conjoint");
-                println!("  fonder              bâtir un hameau");
+                println!("  fonder              bâtir un hameau, dont on devient chef");
+                println!("  devenir             se faire chef du lieu où l'on vit (fief vacant ou libre)");
                 println!("  enfanter            mettre au monde un enfant (marié)");
                 println!("  combattre #Aid      en venir aux mains");
                 println!("  sauvegarde F        garder la session");
+                println!("  image F             écrire le lieu où l'on vit pour que le jeu l'ouvre");
                 println!("  quitter             sortir");
                 continue;
             }
@@ -1463,5 +1600,72 @@ mod essais {
         let v2 = reprise.terre.registre.vie(enfant).expect("l'enfant y est encore");
         assert_eq!((v1.mere, v1.pere, v1.etoile, v1.prenom, v1.ne), (v2.mere, v2.pere, v2.etoile, v2.prenom, v2.ne), "le même enfant, né des mêmes dés");
         let _ = std::fs::remove_file(&chemin);
+    }
+
+    #[test]
+    fn devenir_chef_donne_un_fief_et_un_titre() {
+        use crate::grand::fiefs::Titre;
+        let t = Terre::creer(4, Taille::Royaume, None).unwrap();
+        let aid = premiere_ame_adulte(&t).expect("un adulte");
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        let res = inc.ordonner(OrdreGrand::DevenirChef).expect("un lieu sans seigneur se donne à qui le prend");
+        assert!(res.contains("se fait chef"), "{res}");
+        let f = inc.terre.regne(inc.moi()).expect("le joueur tient un fief");
+        assert_eq!(inc.terre.fiefs[f].titre, Titre::Chef);
+        assert_eq!(inc.terre.lieux[inc.terre.fiefs[f].siege as usize].fief as usize, f, "le lieu appartient au fief");
+        // (f est un Fid, déjà un usize ; le lieu dit un u16.)
+        assert!(inc.ordonner(OrdreGrand::DevenirChef).is_err(), "on ne prend pas la place d'un seigneur qui la tient");
+        let vu = inc.ordonner(OrdreGrand::Regarder).unwrap();
+        assert!(vu.contains("Tu es chef"), "{vu}");
+        // Le titre suit les gens : l'année passe et le fief reste au joueur.
+        inc.ordonner(OrdreGrand::Attendre).unwrap();
+        assert_eq!(inc.terre.regne(inc.moi()), Some(f));
+    }
+
+    #[test]
+    fn temps_reel_avance_par_sous_pas() {
+        let t = Terre::creer(4, Taille::Royaume, None).unwrap();
+        let aid = premiere_ame_adulte(&t).expect("un adulte");
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        inc.terre.rythme = 12.0; // un an par seconde réelle
+        let debut = inc.terre.date;
+        // Vingt tics par seconde : un tic de 50 ms fait 0,6 mois.
+        for _ in 0..19 { assert!(inc.temps_reel(0.05).unwrap().is_none()); }
+        assert_eq!(inc.terre.date, debut, "rien ne change avant l'année");
+        assert!((inc.reste_mois() - 11.4).abs() < 0.01, "on garde ce qui reste à vivre : {}", inc.reste_mois());
+        assert!(inc.temps_reel(0.05).unwrap().is_some(), "le vingtième tic achève l'an");
+        assert_eq!(inc.terre.date, debut + 12);
+        assert!(inc.reste_mois() < 0.01, "rien ne déborde");
+        assert_eq!(inc.ordres.iter().filter(|o| matches!(o, OrdreGrand::Attendre)).count(), 1, "l'année vécue en temps réel se rejoue comme un attendre");
+        // Deux ans par seconde : une année tous les dix tics.
+        inc.terre.rythme = 24.0;
+        let d2 = inc.terre.date;
+        for _ in 0..9 { inc.temps_reel(0.05).unwrap(); }
+        assert_eq!(inc.terre.date, d2);
+        assert!(inc.temps_reel(0.05).unwrap().is_some());
+        assert_eq!(inc.terre.date, d2 + 12);
+        assert_eq!(inc.ordres.iter().filter(|o| matches!(o, OrdreGrand::Attendre)).count(), 2);
+    }
+
+    #[test]
+    fn image_ecrit_un_instantane_que_le_jeu_sait_relire() {
+        use crate::grand::descendre::Instantane;
+        let mut t = Terre::creer(4, Taille::Royaume, None).unwrap();
+        for _ in 0..40 { t.passer_un_an(); }
+        let aid = premiere_ame_adulte(&t).expect("un adulte");
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        let Ou::Lieu(lieu) = inc.ou else { panic!("on possède quelqu'un chez lui") };
+        let nom = inc.terre.lieux[lieu].nom.clone();
+        let d = inc.terre.date - 1;
+        let chemin = std::env::temp_dir().join(format!("chronique-incarnation-image-{}.chr", std::process::id()));
+        let _ = std::fs::remove_file(&chemin);
+        let resume = inc.image(&chemin).expect("l'image s'écrit");
+        assert!(resume.contains(&nom), "le résumé nomme le lieu : {resume}");
+        let x = Instantane::lire_fichier(&chemin).expect("un instantané relisible");
+        assert_eq!((x.lieu as usize, x.nom.as_str(), x.date), (lieu, nom.as_str(), d));
+        assert!(x.foyers.iter().any(|f| f.gens.iter().any(|g| g.id == aid)), "l'âme possédée figure dans les foyers de son lieu");
+        // On n'écrase pas un instantané existant : comme `descendre`.
+        assert!(inc.image(&chemin).is_err());
+        std::fs::remove_file(&chemin).unwrap();
     }
 }
