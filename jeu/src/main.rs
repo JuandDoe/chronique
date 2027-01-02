@@ -512,12 +512,15 @@ fn planter_les_poteaux(c: &mut Commands, b: &Bulle, f: &Formes) {
     }
 }
 
-fn avancer(mut p: ResMut<Partie>, coffre: Res<Coffre>, rideau: Res<Rideau>, mut poids: ResMut<poids::Poids>, mut gens: Query<&mut Silhouette>) {
+fn avancer(mut p: ResMut<Partie>, mut coffre: ResMut<Coffre>, rideau: Res<Rideau>, mut poids: ResMut<poids::Poids>, mut gens: Query<&mut Silhouette>) {
     // Un coup lourd arrête tout, le temps qu'on le sente.
     let retenu = poids.retenir();
     // Et rien n'arrive derrière le rideau : on ne meurt pas sans le voir.
     poids.fige = retenu || p.pause || p.page.is_some() || coffre.menu.is_some() || rideau.ouvert() == 0.0;
     if poids.fige { for mut s in &mut gens { s.avant = s.apres; } return; }
+    // Le grand monde vit au temps réel : la boucle frappe à vingt tics par seconde, et `temps_reel`
+    // garde le reste entre deux tics ; quand une année s'achève, le mot le dit à l'écran.
+    if let Some(mot) = coffre.grand_temps_reel(1.0 / TICS_PAR_SECONDE as f32) { coffre.dire(mot); }
     for _ in 0..VITESSES[p.vitesse] {
         p.b.tic();
         // Un coup reçu ou une visite ramène à la vitesse normale : on ne meurt pas en accéléré.

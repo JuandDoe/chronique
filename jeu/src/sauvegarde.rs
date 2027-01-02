@@ -55,6 +55,8 @@ pub struct Coffre {
     pub vient_de_fermer: bool,
     /// Le pont vers le grand monde, pour `--grand` : ce qui arrive dans la bulle y remonte.
     pub pont: Option<chronique::retour::Pont>,
+    /// L'incarnation qui porte le grand monde, pour `--grand` : c'est elle que la boucle fait vivre au temps réel.
+    pub incarnation: Option<chronique::incarnation::Incarnation>,
 }
 
 /// Le dossier habituel des données, selon le système.
@@ -176,7 +178,7 @@ fn garder_version(dossier: &Path) {
 pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     let dossier = dossier_des_parties(o);
     let auto = !o.sans_auto && !dossier.join("sans-auto").exists();
-    let coffre = |sauvegarde| Coffre { dossier: dossier.clone(), sauvegarde, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vies: vec![], vient_de_fermer: false, pont: None };
+    let coffre = |sauvegarde| Coffre { dossier: dossier.clone(), sauvegarde, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vies: vec![], vient_de_fermer: false, pont: None, incarnation: None };
     // Sans précision, le monde 1 après cinquante ans.
     let depart = || -> Result<Depart, String> {
         let (graine, annees) = (o.graine.unwrap_or(1), o.annees.unwrap_or(50));
@@ -208,14 +210,16 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
             return Err("--qui attend #Aid (ex: --qui #12) pour « --grand ».".into());
         }
         eprintln!("Le grand monde, graine {}, taille {}, {} ans…", graine, taille.nom(), annees);
-        let (init, pont) = chronique::incarnation::ouvrir_le_lieu(graine, taille, annees, qui_aid, maximum, o.mois, o.heure)
+        let (init, inc, pont) = chronique::incarnation::ouvrir_le_lieu(graine, taille, annees, qui_aid, maximum, o.mois, o.heure)
             .map_err(|e| format!("Impossible d'ouvrir le grand monde : {e}"))?;
         eprintln!("{}", init.resume);
         if let Some(c) = &init.choisi {
             eprintln!("Vous êtes {} (#{}), {} ans. Fenêtre éphémère : le monde n'est pas gardé.", c.nom, c.aid, c.age);
         }
-        // Le grand monde reste ouvert à côté de la bulle : ce qu'on y fait remonte à son registre.
+        // Le grand monde reste ouvert à côté de la bulle : l'incarnation le fait vivre au temps réel,
+        // et ce qu'on fait dans la bulle remonte à son registre.
         let mut c = coffre(None);
+        c.incarnation = Some(inc);
         c.pont = Some(pont);
         return Ok((init.bulle, c));
     }
@@ -298,7 +302,24 @@ impl Coffre {
     /// Fait remonter au grand registre ce qui est arrivé dans la bulle depuis le dernier passage.
     /// Sans pont (`--grand` seulement), il n'y a rien à remonter.
     pub fn remonter(&mut self, b: &Bulle) -> Option<chronique::retour::Remontee> {
-        self.pont.as_mut().map(|p| p.remonter(&b.w.evts))
+        let inc = self.incarnation.as_mut()?;
+        let pont = self.pont.as_mut()?;
+        Some(pont.remonter(&mut inc.terre, &b.w.evts))
+    }
+
+    /// Fait vivre le grand monde au temps réel : la boucle du jeu l'appelle à chaque tic fixe (1/20 s).
+    ///
+    /// Rien tant qu'une année n'est pas achevée ; quand elle s'achève, rend le mot qui la dit.
+    /// Si l'âme possédée n'a pas survécu à l'année, le mot le dit et le grand monde cesse de vivre :
+    /// elle n'est plus dans le `Terre`, donc les tics suivants ne diront plus rien.
+    pub fn grand_temps_reel(&mut self, secondes: f32) -> Option<String> {
+        let inc = self.incarnation.as_mut()?;
+        // Sans âme vivante dans le Terre, le monde cesse de vivre : les tics suivants ne disent plus rien.
+        inc.terre.trouver(inc.moi())?;
+        match inc.temps_reel(secondes) {
+            Ok(mot) => mot,
+            Err(mot) => Some(mot),
+        }
     }
 
     fn sauver(&mut self, b: &Bulle) -> bool {
@@ -547,15 +568,43 @@ mod tests {
         for _ in 0..2000 { b.tic(); }
         let evts = b.w.evts.len();
         assert!(evts > 0, "une année de vie doit produire des événements");
-        let avant = c.pont.as_ref().unwrap().terre.evts.len();
+        let avant = c.incarnation.as_ref().unwrap().terre.evts.len();
         let r = c.remonter(&b).unwrap();
         assert_eq!(r.inscrits + r.refuses + r.sans_acteur, evts, "chaque événement est compté une fois");
-        assert_eq!(c.pont.as_ref().unwrap().terre.evts.len(), avant + r.inscrits, "les inscrits entrent au grand registre");
+        assert_eq!(c.incarnation.as_ref().unwrap().terre.evts.len(), avant + r.inscrits, "les inscrits entrent au grand registre");
         assert_eq!(c.pont.as_ref().unwrap().depuis, evts);
         // Le passage suivant ne refait rien : le curseur a avancé.
         assert_eq!(c.remonter(&b).unwrap(), chronique::retour::Remontee::default());
         // Ce que la remontée n'a pas inscrit est refusé ou sans acteur, jamais inventé.
         assert_eq!(c.pont.as_ref().unwrap().total, r);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn le_grand_monde_avance_au_temps_reel_de_la_boucle() {
+        let d = std::env::temp_dir().join(format!("chronique-grand-temps-reel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let doss = d.join("parties");
+        let o = Options { grand: true, graine: Some(4), annees: Some(30), parties: Some(doss.clone()), maximum: Some(60), ..Default::default() };
+        let (mut b, mut c) = ouvrir(&o).unwrap();
+        assert!(c.incarnation.is_some(), "--grand, l'incarnation porte le grand monde");
+        assert_eq!(c.incarnation.as_ref().unwrap().terre.rythme, chronique::grand::RYTHME_DEFAUT, "le monde vit à son rythme choisi");
+        let date = c.incarnation.as_ref().unwrap().terre.date;
+        // La boucle du jeu frappe à vingt tics par seconde : un tic fait 50 ms de temps réel.
+        let pas = 1.0 / chronique::bulle::TICS_PAR_SECONDE as f32;
+        for i in 0..19 { assert!(c.grand_temps_reel(pas).is_none(), "tic {i} : rien avant l'année"); }
+        assert_eq!(c.incarnation.as_ref().unwrap().terre.date, date, "rien ne change avant l'année entière");
+        let mot = c.grand_temps_reel(pas).expect("le vingtième tic achève l'an à un an par seconde réelle");
+        assert!(mot.contains("s'achève"), "le mot dit l'année écoulée : {mot}");
+        assert_eq!(c.incarnation.as_ref().unwrap().terre.date, date + 12);
+        // L'année vécue en temps réel s'inscrit dans les ordres, comme un attendre du terminal.
+        let inc = c.incarnation.as_ref().unwrap();
+        assert!(inc.ordres.iter().any(|o| matches!(o, chronique::incarnation::OrdreGrand::Attendre)));
+        // Et le pont continue de remonter ce qui arrive dans la bulle.
+        b.ordonner(Ordre::Attendre);
+        for _ in 0..2000 { b.tic(); }
+        let r = c.remonter(&b).unwrap();
+        assert!(r.inscrits + r.refuses + r.sans_acteur > 0, "la bulle produit des événements à remonter");
         let _ = std::fs::remove_dir_all(&d);
     }
 
