@@ -53,6 +53,8 @@ pub struct Coffre {
     vies: Vec<(String, String)>,
     /// La touche qui ferme le menu ne doit rien faire d'autre.
     pub vient_de_fermer: bool,
+    /// Le pont vers le grand monde, pour `--grand` : ce qui arrive dans la bulle y remonte.
+    pub pont: Option<chronique::retour::Pont>,
 }
 
 /// Le dossier habituel des données, selon le système.
@@ -174,7 +176,7 @@ fn garder_version(dossier: &Path) {
 pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
     let dossier = dossier_des_parties(o);
     let auto = !o.sans_auto && !dossier.join("sans-auto").exists();
-    let coffre = |sauvegarde| Coffre { dossier: dossier.clone(), sauvegarde, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vies: vec![], vient_de_fermer: false };
+    let coffre = |sauvegarde| Coffre { dossier: dossier.clone(), sauvegarde, auto, attente: RYTHME, avis: None, menu: None, choix: vec![], vies: vec![], vient_de_fermer: false, pont: None };
     // Sans précision, le monde 1 après cinquante ans.
     let depart = || -> Result<Depart, String> {
         let (graine, annees) = (o.graine.unwrap_or(1), o.annees.unwrap_or(50));
@@ -206,13 +208,16 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
             return Err("--qui attend #Aid (ex: --qui #12) pour « --grand ».".into());
         }
         eprintln!("Le grand monde, graine {}, taille {}, {} ans…", graine, taille.nom(), annees);
-        let init = chronique::incarnation::ouvrir_le_lieu(graine, taille, annees, qui_aid, maximum, o.mois, o.heure)
+        let (init, pont) = chronique::incarnation::ouvrir_le_lieu(graine, taille, annees, qui_aid, maximum, o.mois, o.heure)
             .map_err(|e| format!("Impossible d'ouvrir le grand monde : {e}"))?;
         eprintln!("{}", init.resume);
         if let Some(c) = &init.choisi {
             eprintln!("Vous êtes {} (#{}), {} ans. Fenêtre éphémère : le monde n'est pas gardé.", c.nom, c.aid, c.age);
         }
-        return Ok((init.bulle, coffre(None)));
+        // Le grand monde reste ouvert à côté de la bulle : ce qu'on y fait remonte à son registre.
+        let mut c = coffre(None);
+        c.pont = Some(pont);
+        return Ok((init.bulle, c));
     }
     // Un instantané est relu et traduit à chaque ouverture ; avec --session, ses octets sont embarqués dans un fichier durable.
     if let Some(f) = &o.instantane {
@@ -289,6 +294,12 @@ pub fn ouvrir(o: &Options) -> Result<(Bulle, Coffre), String> {
 
 impl Coffre {
     pub fn dire(&mut self, t: String) { self.avis = Some((t, 5.0)); }
+
+    /// Fait remonter au grand registre ce qui est arrivé dans la bulle depuis le dernier passage.
+    /// Sans pont (`--grand` seulement), il n'y a rien à remonter.
+    pub fn remonter(&mut self, b: &Bulle) -> Option<chronique::retour::Remontee> {
+        self.pont.as_mut().map(|p| p.remonter(&b.w.evts))
+    }
 
     fn sauver(&mut self, b: &Bulle) -> bool {
         let Some(s) = &mut self.sauvegarde else { return true };
@@ -412,8 +423,15 @@ pub fn tenir_a_jour(mut c: ResMut<Coffre>, p: Res<Jeu>, temps: Res<Time>, mut fi
     let quitte = fin.read().next().is_some();
     c.attente -= temps.delta_secs();
     if c.auto && (quitte || c.attente <= 0.0) { c.attente = RYTHME; c.sauver(&p.b); }
+    // La remontée suit le grand monde pas à pas : le pont ne fait rien quand rien n'est nouveau.
+    if c.pont.is_some() { c.remonter(&p.b); }
     // Le verrou se lève avec le fichier : la sauvegarde suivante peut être la même.
-    if quitte { if let Some((a, _)) = &c.avis { eprintln!("{a}"); } c.sauvegarde = None; }
+    if quitte {
+        if let Some((a, _)) = &c.avis { eprintln!("{a}"); }
+        let pont = c.pont.take();
+        if let Some(pont) = &pont { eprintln!("{}", pont.total); }
+        c.sauvegarde = None;
+    }
 }
 
 /// Ce qu'on ouvrira une fois la fenêtre fermée.
@@ -513,6 +531,31 @@ mod tests {
         assert!(b.w.lois(0).is_empty(), "{}", b.w.lois(0).join("\n"));
         assert!(c.sauvegarde.is_none() && c.sauver(&b), "une fenêtre éphémère ne devient pas une partie");
         assert!(!doss.exists(), "ni la partie ni son dossier ne doivent etre crees");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn le_grand_monde_remonte_les_actes_joues_au_registre() {
+        let d = std::env::temp_dir().join(format!("chronique-grand-remontee-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let doss = d.join("parties");
+        let o = Options { grand: true, graine: Some(4), annees: Some(30), parties: Some(doss.clone()), maximum: Some(60), ..Default::default() };
+        let (mut b, mut c) = ouvrir(&o).unwrap();
+        assert!(c.pont.is_some(), "--grand doit garder le grand monde ouvert à côté de la bulle");
+        // On vit une année dans la bulle : son petit monde produit ses événements.
+        b.ordonner(Ordre::Attendre);
+        for _ in 0..2000 { b.tic(); }
+        let evts = b.w.evts.len();
+        assert!(evts > 0, "une année de vie doit produire des événements");
+        let avant = c.pont.as_ref().unwrap().terre.evts.len();
+        let r = c.remonter(&b).unwrap();
+        assert_eq!(r.inscrits + r.refuses + r.sans_acteur, evts, "chaque événement est compté une fois");
+        assert_eq!(c.pont.as_ref().unwrap().terre.evts.len(), avant + r.inscrits, "les inscrits entrent au grand registre");
+        assert_eq!(c.pont.as_ref().unwrap().depuis, evts);
+        // Le passage suivant ne refait rien : le curseur a avancé.
+        assert_eq!(c.remonter(&b).unwrap(), chronique::retour::Remontee::default());
+        // Ce que la remontée n'a pas inscrit est refusé ou sans acteur, jamais inventé.
+        assert_eq!(c.pont.as_ref().unwrap().total, r);
         let _ = std::fs::remove_dir_all(&d);
     }
 

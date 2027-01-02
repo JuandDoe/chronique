@@ -16,6 +16,7 @@
 
 use super::partie::{self, Ligne};
 use super::*;
+use crate::correspondance::Correspondance;
 use crate::grand::ames::Aid;
 use crate::grand::descendre::Instantane;
 use crate::traduire::{traduire, traduire_pour_jouer};
@@ -75,6 +76,8 @@ pub struct Initiale {
     /// Le nom du lieu exporté, et la graine du grand monde : de quoi nommer le fichier.
     pub lieu: String,
     pub graine: u64,
+    /// La table qui relie chaque personne traduite à son `Aid` du grand monde : de quoi remonter ses actes.
+    pub correspondance: Correspondance,
 }
 
 /// Combien de fois l'attente jusqu'à cette heure franchit 3 h, où une bulle simule un mois.
@@ -127,7 +130,7 @@ pub fn bulle_initiale(source: &Source) -> Result<Initiale, String> {
     }
     let fautes = b.w.lois(0);
     if !fautes.is_empty() { return Err(format!("Le monde traduit n'est plus valide après l'attente : {}", fautes.join(" | "))); }
-    Ok(Initiale { bulle: b, choisi, resume, lieu: t.nom_lieu.clone(), graine: t.graine_source })
+    Ok(Initiale { bulle: b, choisi, resume, lieu: t.nom_lieu.clone(), graine: t.graine_source, correspondance: t.correspondance })
 }
 
 /// Un résumé des octets, pour détecter un blob abîmé dès la lecture de l'en-tête.

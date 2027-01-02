@@ -130,6 +130,77 @@ impl<'a> Retour<'a> {
     }
 }
 
+/// Ce que la remontée a fait d'une série d'événements du petit monde.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Remontee {
+    /// Ceux qui sont entrés dans le grand registre.
+    pub inscrits: usize,
+    /// Ceux dont le grand monde n'a pas encore l'équivalent : le genre n'a pas de correspondance.
+    pub refuses: usize,
+    /// Ceux qu'on n'a pas pu situer : aucun acteur n'a de correspondance dans le grand monde.
+    pub sans_acteur: usize,
+}
+
+impl std::fmt::Display for Remontee {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Remontée : {} inscrits, {} refusés, {} sans acteur.", self.inscrits, self.refuses, self.sans_acteur)
+    }
+}
+
+/// Le pont vivant : un grand monde tenu ouvert, la correspondance des âmes, et la mémoire des
+/// événements déjà remontés. C'est lui qu'on garde pendant qu'on joue un de ses lieux en bulle.
+///
+/// Repères : [`Pont::nouveau()`] l'ouvre, [`Pont::remonter()`] y fait entrer ce qui arrive dans le
+/// petit monde depuis le dernier passage — le curseur `depuis` avance à chaque appel.
+pub struct Pont {
+    /// Le grand monde, tenu ouvert pendant la partie.
+    pub terre: Terre,
+    /// La table qui relie chaque personne du petit monde à son `Aid` du grand.
+    pub correspondance: Correspondance,
+    evenements: BTreeMap<usize, EidGrand>,
+    /// Le premier événement du petit monde qui n'a pas encore été remonté.
+    pub depuis: usize,
+    /// Ce que le pont a fait de tout ce qu'il a vu depuis son ouverture.
+    pub total: Remontee,
+}
+
+impl Pont {
+    /// Un pont neuf : rien n'a encore remonté.
+    pub fn nouveau(terre: Terre, correspondance: Correspondance) -> Self {
+        Pont { terre, correspondance, evenements: BTreeMap::new(), depuis: 0, total: Remontee::default() }
+    }
+
+    /// Inscrit dans le grand registre tout ce qui est arrivé dans le petit monde depuis le
+    /// dernier passage, puis avance le curseur jusqu'à la fin de `evts`.
+    ///
+    /// Les genres sans équivalent et les événements sans acteur connu sont comptés, jamais
+    /// devinés ; le curseur avance quand même, pour ne pas les revoir sans fin.
+    pub fn remonter(&mut self, evts: &[Evenement]) -> Remontee {
+        let mut compte = Remontee::default();
+        if self.depuis >= evts.len() {
+            return compte;
+        }
+        let mut memoire = std::mem::take(&mut self.evenements);
+        {
+            let mut retour = Retour { terre: &mut self.terre, correspondance: &self.correspondance, evenements: memoire };
+            for (i, evt) in evts.iter().enumerate().skip(self.depuis) {
+                if traduire_genre(evt.genre).is_err() { compte.refuses += 1; continue; }
+                match retour.inscrire(evt, i) {
+                    Ok(_) => compte.inscrits += 1,
+                    Err(_) => compte.sans_acteur += 1,
+                }
+            }
+            memoire = retour.evenements;
+        }
+        self.evenements = memoire;
+        self.depuis = evts.len();
+        self.total.inscrits += compte.inscrits;
+        self.total.refuses += compte.refuses;
+        self.total.sans_acteur += compte.sans_acteur;
+        compte
+    }
+}
+
 /// Traduit un genre du petit monde vers le grand monde.
 ///
 /// Seuls les genres qui ont un équivalent clair sont acceptés. Les autres sont
@@ -399,5 +470,53 @@ mod essais {
         assert!(traduire_genre(GenrePetit::Naissance).is_err());
         assert!(traduire_genre(GenrePetit::Mort).is_err());
         assert!(traduire_genre(GenrePetit::Amitie).is_err());
+    }
+
+    #[test]
+    fn le_pont_remonte_seulement_ce_qui_est_nouveau() {
+        let t = terre_de_test();
+        let c = correspondance_de_test();
+        let avant = t.evts.len();
+        let mut p = Pont::nouveau(t, c);
+        let evts = vec![
+            evenement(GenrePetit::Meurtre, vec![(Role::Acteur, 100), (Role::Victime, 200)]),
+            evenement(GenrePetit::Naissance, vec![(Role::Acteur, 100)]),
+            evenement(GenrePetit::Meurtre, vec![(Role::Acteur, 999)]),
+        ];
+        let r = p.remonter(&evts);
+        assert_eq!(r, Remontee { inscrits: 1, refuses: 1, sans_acteur: 1 });
+        assert_eq!(p.terre.evts.len(), avant + 1);
+        assert_eq!(p.depuis, 3);
+        // Le second passage ne refait rien : le curseur a avancé.
+        assert_eq!(p.remonter(&evts), Remontee::default());
+        assert_eq!(p.terre.evts.len(), avant + 1);
+        assert_eq!(p.total, Remontee { inscrits: 1, refuses: 1, sans_acteur: 1 });
+        // Un événement de plus : seul le nouveau remonte.
+        let mut evts = evts;
+        evts.push(evenement(GenrePetit::Feu, vec![(Role::Acteur, 200), (Role::Victime, 300)]));
+        assert_eq!(p.remonter(&evts), Remontee { inscrits: 1, refuses: 0, sans_acteur: 0 });
+        assert_eq!(p.terre.evts.len(), avant + 2);
+    }
+
+    #[test]
+    fn les_causes_suivent_d_une_remontee_a_l_autre() {
+        let t = terre_de_test();
+        let c = correspondance_de_test();
+        let avant = t.evts.len();
+        let mut p = Pont::nouveau(t, c);
+        let mut evts = vec![evenement(GenrePetit::Affront, vec![(Role::Acteur, 100), (Role::Victime, 200)])];
+        assert_eq!(p.remonter(&evts).inscrits, 1);
+        let cause = avant as EidGrand;
+        assert_eq!(p.terre.evts[cause as usize].genre, GenreGrand::Querelle);
+        // Au passage suivant, le petit monde a grandi : le meurtre cite un affront remonté la fois d'avant.
+        evts.push(evenement_avec_causes(
+            GenrePetit::Meurtre,
+            vec![(Role::Acteur, 200), (Role::Victime, 100)],
+            vec![0],
+        ));
+        assert_eq!(p.remonter(&evts).inscrits, 1);
+        let meurtre = p.terre.evts.last().unwrap();
+        assert_eq!(meurtre.genre, GenreGrand::ChefTue);
+        assert!(meurtre.pourquoi().any(|c| c == cause), "la cause remontee d'une fois sur l'autre doit suivre");
     }
 }

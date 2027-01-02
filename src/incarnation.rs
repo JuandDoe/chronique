@@ -27,6 +27,7 @@ use crate::grand::noms;
 use crate::grand::registre::Fin;
 use crate::grand::traces::Traces;
 use crate::grand::{Ou, Taille, Terre};
+use crate::retour::Pont;
 use std::path::Path;
 
 /// Un ordre que le joueur donne à son âme dans le grand monde.
@@ -855,13 +856,14 @@ impl Incarnation {
 /// Crée le grand monde depuis la graine, le vieilli de `annees`, y possède une âme (celle demandée
 /// par `qui`, ou la première adulte d'un lieu peuplé), exporte son lieu courant par
 /// [`Loupe::instantane`] et le traduit en une [`crate::bulle::Bulle`] que `jeu/` sait rendre — en
-/// pixel comme en simple. C'est une fenêtre éphémère, comme `--instantane` : le monde n'est pas
-/// gardé, et la remontée des actes vers le registre est le chantier suivant. `mois` et `heure`
-/// règlent l'instant d'ouverture, comme pour un instantané.
+/// pixel comme en simple. Le grand monde reste ouvert à côté de la bulle, dans un [`Pont`] : c'est
+/// par lui que ce que l'on fait dans la bulle remonte au registre (voir `retour.rs`). Le monde
+/// n'est pas gardé sur disque pour autant : la fenêtre reste éphémère. `mois` et `heure` règlent
+/// l'instant d'ouverture, comme pour un instantané.
 ///
-/// Renvoie ce que [`bulle_initiale`] dit de l'ouverture : la bulle prête à jouer, la personne
-/// choisie, et le résumé pour le terminal.
-pub fn ouvrir_le_lieu(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, maximum: usize, mois: Option<u64>, heure: Option<u64>) -> Result<Initiale, String> {
+/// Renvoie ce que [`bulle_initiale`] dit de l'ouverture (la bulle prête à jouer, la personne
+/// choisie, et le résumé pour le terminal), avec le pont qui tient le grand monde ouvert.
+pub fn ouvrir_le_lieu(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>, maximum: usize, mois: Option<u64>, heure: Option<u64>) -> Result<(Initiale, Pont), String> {
     let mut terre = Terre::creer(graine, taille, None)
         .map_err(|e| format!("Impossible de créer le monde : {}", e))?;
     for _ in 0..annees {
@@ -892,7 +894,9 @@ pub fn ouvrir_le_lieu(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>
         .instantane(&traces, l, d)
         .ok_or_else(|| "Impossible d'exporter ce lieu.".to_string())?;
     let source = Source { chr: x.octets(), maximum, qui: Some(format!("#{}", aid)), mois, heure };
-    bulle_initiale(&source)
+    let init = bulle_initiale(&source)?;
+    let pont = Pont::nouveau(w.t, init.correspondance.clone());
+    Ok((init, pont))
 }
 
 /// Joue une partie interactive dans le terminal.
@@ -1134,13 +1138,17 @@ mod essais {
 
     #[test]
     fn ouvrir_le_lieu_donne_une_bulle_jouable() {
-        let init = ouvrir_le_lieu(4, Taille::Royaume, 30, None, crate::traduire::MAXIMUM_DEFAUT, None, None).unwrap();
+        let (init, pont) = ouvrir_le_lieu(4, Taille::Royaume, 30, None, crate::traduire::MAXIMUM_DEFAUT, None, None).unwrap();
         assert!(!init.resume.is_empty(), "le résumé dit ce qui a été ouvert");
         let choisi = init.choisi.expect("une âme est possédée par défaut");
         assert!(choisi.age >= 18, "on possède une adulte : {}", choisi.age);
         assert!(!choisi.nom.is_empty());
         // La bulle est un monde valide, prêt à jouer.
         assert!(init.bulle.w.lois(0).is_empty(), "le monde traduit tient ses lois");
+        // Le pont tient le grand monde ouvert, avec la table des âmes et rien encore de remonté.
+        assert_eq!(pont.depuis, 0);
+        assert!(pont.terre.date >= 30 * 12, "le grand monde a bien été vieilli");
+        assert_eq!(pont.correspondance, init.correspondance);
     }
 
     #[test]

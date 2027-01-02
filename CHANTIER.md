@@ -447,6 +447,18 @@ Essais : `ouvrir_le_lieu` donne une bulle dont les lois tiennent et refuse une �
 
 Limites de ce jalon : la mise en page est celle de `traduire` (re-dérivée par `Plan::new`), pas le plan réel de `rue.rs` ; le monde n'est pas gardé (éphémère) ; rien ne remonte encore au registre. Jalons suivants : projeter le plan réel de `rue.rs`, câbler la remontée (`retour.rs`), resynchroniser la bulle à chaque année écoulée, rendre la session durable.
 
+## Incarner en graphique (chantier G, jalon 2) — la remontée
+
+Ce que l'on vit dans la bulle remonte au grand registre resté ouvert à côté d'elle.
+- `src/retour.rs` : `Pont` tient le `Terre`, la `Correspondance` et la mémoire des événements déjà traduits (`evenements: BTreeMap<usize, Eid>`, gardée d'un appel à l'autre pour que les causes suivent). `Pont::nouveau(terre, correspondance)` l'ouvre ; `Pont::remonter(&[Evenement])` inscrit ce qui est arrivé depuis le dernier passage, avance le curseur `depuis`, et rend une `Remontee { inscrits, refuses, sans_acteur }` (les genres sans équivalent sont refusés, les événements sans acteur connu comptés, jamais devinés). `total` cumule.
+- `src/bulle/session.rs` : `Initiale` porte la `correspondance` de la traduction (`t.correspondance`), de quoi relier chaque personne de la bulle à son `Aid` du grand monde.
+- `src/incarnation.rs` : `ouvrir_le_lieu` rend maintenant `(Initiale, Pont)` — le grand monde reste ouvert à côté de la bulle ; le monde reste éphémère (rien sur disque).
+- `jeu/src/sauvegarde.rs` : `Coffre.pont: Option<Pont>` (posé par la branche `--grand` seulement), `Coffre::remonter(&Bulle)` appelé par `tenir_a_jour` à chaque tour, et le total est écrit à la fermeture.
+
+Essais : `retour::essais::le_pont_remonte_seulement_ce_qui_est_nouveau`, `retour::essais::les_causes_suivent_d_une_remontee_a_l_autre`, `incarnation::essais::ouvrir_le_lieu_donne_une_bulle_jouable` (le pont tient le grand monde vieilli et la correspondance), `jeu` : `le_grand_monde_remonte_les_actes_joues_au_registre`.
+
+Limites : la correspondance des événements n'est pas gardée sur disque (elle vit en mémoire dans le `Pont`), et la bulle n'est pas encore resynchronisée quand le grand monde fait une année de plus.
+
 ## La terre d'avant (idée 6)
 
 `src/grand/avant.rs` dresse un peuple ancien, une chute antérieure au débarquement et des sites sur de vraies cases de terre, avec la règle de dés séparée `"avant"`.
