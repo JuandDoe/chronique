@@ -13,11 +13,12 @@
 //!
 //! Ce prototype est textuel. Le rendu graphique (réutiliser `jeu/`) est le chantier
 //! suivant. Les actions sont volontairement simples : regarder, parler, aller, attendre,
-//! travailler, manger, épouser, fonder, combattre, enfanter. Chacune est un premier pas ;
-//! la liste s'allongera.
+//! travailler, manger, épouser, fonder, combattre, enfanter, gouverner (impôt, nommer,
+//! bâtir). Chacune est un premier pas ; la liste s'allongera.
 
 use crate::bulle::session::{bulle_initiale, Initiale, Source};
 use crate::grand::ames::{durete, glisser, risque, ventre, Ame, Aid, Date, FEMME, VEUF};
+use crate::grand::bourses::Bourse;
 use crate::grand::evts::{Evt, Genre};
 use crate::grand::fiefs::PERSONNE;
 use crate::grand::garder::{Carnet, Garde};
@@ -55,6 +56,12 @@ pub enum OrdreGrand {
     Enfanter,
     /// Se faire chef du lieu où l'on vit : un fief sans maître attend quelqu'un, ou l'on en fonde un sur une terre libre.
     DevenirChef,
+    /// Fixer l'impôt de la terre que l'on tient, en parts de la moisson sur cent (de 4 à 24).
+    Impot(i32),
+    /// Donner un village de sa terre en fief à quelqu'un du même lieu : il jure foi et s'y installe.
+    Nommer(Aid),
+    /// Lever un pan de muraille autour du siège, payé sur l'or du fief.
+    Batir,
 }
 
 // L'ordre se written et se relit pour la sauvegarde de session.
@@ -72,6 +79,9 @@ impl Garde for OrdreGrand {
             OrdreGrand::Combattre(a) => { o.push(8); a.ecrire(o); }
             OrdreGrand::Enfanter => o.push(9),
             OrdreGrand::DevenirChef => o.push(10),
+            OrdreGrand::Impot(n) => { o.push(11); n.ecrire(o); }
+            OrdreGrand::Nommer(a) => { o.push(12); a.ecrire(o); }
+            OrdreGrand::Batir => o.push(13),
         }
     }
     fn lire(r: &mut &[u8]) -> Option<Self> {
@@ -87,6 +97,9 @@ impl Garde for OrdreGrand {
             8 => Some(OrdreGrand::Combattre(Aid::lire(r)?)),
             9 => Some(OrdreGrand::Enfanter),
             10 => Some(OrdreGrand::DevenirChef),
+            11 => Some(OrdreGrand::Impot(i32::lire(r)?)),
+            12 => Some(OrdreGrand::Nommer(Aid::lire(r)?)),
+            13 => Some(OrdreGrand::Batir),
             _ => None,
         }
     }
@@ -216,6 +229,9 @@ impl Incarnation {
             OrdreGrand::Combattre(autre) => self.combattre(*autre),
             OrdreGrand::Enfanter => self.enfanter(),
             OrdreGrand::DevenirChef => self.devenir_chef(),
+            OrdreGrand::Impot(n) => self.impot(*n),
+            OrdreGrand::Nommer(autre) => self.nommer(*autre),
+            OrdreGrand::Batir => self.batir(),
         }?;
         self.ordres.push(ordre);
         Ok(resultat)
@@ -258,6 +274,10 @@ impl Incarnation {
             let siege = &self.terre.lieux[x.siege as usize].nom;
             let femme = lieu.ames.iter().find(|a| a.id == self.moi).is_some_and(|a| a.femme());
             lignes.push(format!("Tu es {} de {} ; {} gens sur ses terres.", x.titre.dire(femme), siege, x.gens));
+            let gens = self.terre.lieux[x.siege as usize].ames.len() as i32;
+            let murs = self.terre.lieux[x.siege as usize].murs;
+            let vise = (4 + x.titre as i32 * 13 + (gens / 700).min(40)).min(96);
+            lignes.push(format!("L'impôt est de {} sur cent ; les murs de {} montent à {} (visés : {}).", x.impot, siege, murs, vise));
         } else {
             lignes.push("Tu ne tiens pas de terre : personne ne dépend de toi.".into());
         }
@@ -631,6 +651,107 @@ impl Incarnation {
         Ok(format!("{} se fait chef de {} ({}). Le titre suivra la fortune du lieu.", self.nom(), nom_lieu, titre.dire(ame.femme())))
     }
 
+    /// Fixe l'impôt de la terre que l'on tient. Au-dessus de douze, les villages doutent et gardent leur grain ;
+    /// le monde continue ensuite de son côté : chaque an, l'impôt dérive vers ce que vaut le maître (`fixer_l_impot`).
+    fn impot(&mut self, niveau: i32) -> Result<String, String> {
+        let f = self.terre.regne(self.moi).ok_or_else(|| "Il faut tenir une terre pour fixer l'impôt.".to_string())?;
+        let pays = self.terre.nom_du_pays(f);
+        let fixe = niveau.clamp(4, 24);
+        self.terre.fiefs[f].impot = fixe;
+        let borne = if fixe != niveau { format!(" (demandé : {} ; on ne lève qu'entre 4 et 24)", niveau) } else { String::new() };
+        Ok(format!("L'impôt de {} est fixé à {} parts sur cent.{}", pays, fixe, borne))
+    }
+
+    /// Donne un village de sa terre en fief à quelqu'un du même lieu : le plus gros village hors du siège.
+    /// L'élu jure foi (`Hommage`), s'y installe avec les siens, et tient sa terre sous la sienne.
+    fn nommer(&mut self, autre: Aid) -> Result<String, String> {
+        let f = self.terre.regne(self.moi).ok_or_else(|| "Il faut tenir une terre pour nommer quelqu'un.".to_string())?;
+        let Ou::Lieu(l) = self.ou else {
+            return Err("On ne nomme que depuis un lieu.".into());
+        };
+        if autre == self.moi {
+            return Err("On ne se nomme pas soi-même.".into());
+        }
+        let Some((ou_autre, ame)) = self.terre.trouver(autre) else {
+            return Err(format!("L'âme #{} n'existe pas ou est déjà morte.", autre));
+        };
+        if ou_autre != Ou::Lieu(l) {
+            return Err(format!("{} n'est pas ici : on ne nomme que quelqu'un du même lieu.", nom_complet(&ame)));
+        }
+        if ame.age(self.terre.date) < 18 {
+            return Err(format!("{} n'est pas adulte : on ne nomme pas un enfant.", nom_complet(&ame)));
+        }
+        if let Some(g) = self.terre.regne(autre) {
+            let pays = self.terre.nom_du_pays(g);
+            return Err(format!("{} tient déjà {} : on ne tient qu'une terre.", nom_complet(&ame), pays));
+        }
+        let siege = self.terre.fiefs[f].siege;
+        let Some(&v) = self.terre.fiefs[f]
+            .lieux
+            .iter()
+            .filter(|&&x| x != siege && self.terre.lieux[x as usize].vivant())
+            .max_by_key(|&&x| (self.terre.lieux[x as usize].ames.len(), x))
+        else {
+            return Err(format!("{} n'a qu'un village : il n'y a rien à donner.", self.terre.nom_du_pays(f)));
+        };
+        let nom_moi = self.nom();
+        let nom_autre = nom_complet(&ame);
+        let nom_v = self.terre.lieux[v as usize].nom.clone();
+        let gens = self.terre.lieux[v as usize].ames.len() as i32;
+        let evt_fief = self.terre.fiefs[f].evt;
+        let titre = self.terre.fiefs[f].titre;
+        let maison = self.terre
+            .figures
+            .get(&self.moi)
+            .map(|x| x.maison)
+            .filter(|&m| m != 0)
+            .unwrap_or_else(|| self.terre.fonder_une_maison(&ame, v as usize, evt_fief));
+        // On l'installe d'abord, pour que `investir` le trouve chez lui et marque les siens.
+        self.terre.deplacer(l, v as usize, autre, true);
+        let Some(k) = self.terre.lieux[v as usize].trouver(autre) else {
+            return Err(format!("{} ne s'est pas rendu à {} : le fief reste à donner.", nom_autre, nom_v));
+        };
+        let ame_v = self.terre.lieux[v as usize].ames[k];
+        let nouveau = self.terre.fiefs.len();
+        self.terre.fiefs[f].lieux.retain(|&x| x != v);
+        let e = self.terre
+            .arrive(Evt::new(Genre::Hommage).a(v as usize).vers(siege as usize).qui(autre).qui(self.moi).trone(nouveau).trone(f).n(gens, 0).car(evt_fief).pese(10 + titre as i32 * 4));
+        let nf = self.terre.fonder_un_fief(v as usize, ame_v, maison, Some(f), e);
+        debug_assert_eq!(nf, nouveau);
+        Ok(format!("{} jure foi à {} pour {} : {} gens passent sous sa main.", nom_autre, nom_moi, nom_v, gens))
+    }
+
+    /// Lève un pan de muraille autour du siège, payé sur l'or du fief.
+    /// Même règle que le monde : la hauteur visée suit le titre et les gens, et l'on ne bâtit qu'avec 500 âmes.
+    fn batir(&mut self) -> Result<String, String> {
+        let f = self.terre.regne(self.moi).ok_or_else(|| "Il faut tenir une terre pour bâtir.".to_string())?;
+        let siege = self.terre.fiefs[f].siege as usize;
+        let nom_lieu = self.terre.lieux[siege].nom.clone();
+        let gens = self.terre.lieux[siege].ames.len() as i32;
+        let titre = self.terre.fiefs[f].titre as i32;
+        let vise = (4 + titre * 13 + (gens / 700).min(40)).min(96);
+        let murs = self.terre.lieux[siege].murs;
+        if murs >= vise {
+            return Err(format!("Les murs de {} sont déjà aussi hauts que cette terre en a besoin ({} sur {}).", nom_lieu, murs, vise));
+        }
+        if gens < 500 {
+            return Err(format!("{} n'a pas assez de bras pour bâtir ses murs : {} âmes, il en faut 500.", nom_lieu, gens));
+        }
+        let cout = 12 + murs as i64 / 2;
+        if self.terre.fiefs[f].or < cout {
+            return Err(format!("La bourse de {} n'a pas de quoi payer les maçons : il faut {} pièces, il y en a {}.", self.terre.nom_du_pays(f), cout, self.terre.fiefs[f].or));
+        }
+        let nom_moi = self.nom();
+        self.terre.payer(Bourse::Fief(f as u16), Bourse::Lieu(siege as u16), cout);
+        self.terre.lieux[siege].murs += 1 + (vise - murs) / 14;
+        let apres = self.terre.lieux[siege].murs;
+        if murs < 40 && apres >= 40 {
+            let evt_fief = self.terre.fiefs[f].evt;
+            self.terre.arrive(Evt::new(Genre::Rempart).a(siege).qui(self.moi).trone(f).n(apres, gens).car(evt_fief));
+        }
+        Ok(format!("{} lève un pan de muraille à {} : les murs montent à {} sur {}. {} pièces d'or y passent.", nom_moi, nom_lieu, apres, vise, cout))
+    }
+
     /// Combat quelqu'un dans le même lieu. Issue incertaine : blessé, ou pire.
     fn combattre(&mut self, autre: Aid) -> Result<String, String> {
         let Ou::Lieu(l) = self.ou else {
@@ -914,6 +1035,9 @@ pub fn ouvrir_le_lieu(graine: u64, taille: Taille, annees: i32, qui: Option<Aid>
 /// epouser #Aid        prendre pour conjoint
 /// fonder              quitter avec des siens et bâtir un hameau, dont on devient chef
 /// devenir             se faire chef du lieu où l'on vit (fief vacant ou sans seigneur)
+/// impot N             fixer l'impôt de sa terre (4 à 24 parts sur cent)
+/// nommer #Aid         donner un village de sa terre en fief à quelqu'un du lieu
+/// batir               lever un pan de muraille autour du siège (payé sur l'or du fief)
 /// combattre #Aid      en venir aux mains
 /// enfanter            mettre au monde un enfant (il faut être marié)
 /// sauvegarde F        garder la session dans F
@@ -1022,6 +1146,27 @@ fn boucle(mut inc: Incarnation, sauvegarde: Option<&Path>) -> Result<(), String>
             }
             "fonder" | "f" => inc.ordonner(OrdreGrand::Fonder),
             "devenir" | "chef" => inc.ordonner(OrdreGrand::DevenirChef),
+            "impot" => {
+                let Some(arg) = argument else {
+                    println!("Usage : impot N (N entre 4 et 24)");
+                    continue;
+                };
+                match arg.parse::<i32>() {
+                    Ok(n) => inc.ordonner(OrdreGrand::Impot(n)),
+                    Err(_) => { println!("Usage : impot N (ex: impot 12)"); continue; }
+                }
+            }
+            "nommer" => {
+                let Some(arg) = argument else {
+                    println!("Usage : nommer #Aid");
+                    continue;
+                };
+                match arg.strip_prefix('#').and_then(|n| n.parse::<Aid>().ok()) {
+                    Some(a) => inc.ordonner(OrdreGrand::Nommer(a)),
+                    None => { println!("Usage : nommer #Aid (ex: nommer #12)"); continue; }
+                }
+            }
+            "batir" | "b" => inc.ordonner(OrdreGrand::Batir),
             "enfanter" | "n" => inc.ordonner(OrdreGrand::Enfanter),
             "combattre" | "c" => {
                 let Some(arg) = argument else {
@@ -1065,6 +1210,9 @@ fn boucle(mut inc: Incarnation, sauvegarde: Option<&Path>) -> Result<(), String>
                 println!("  epouser #Aid        prendre pour conjoint");
                 println!("  fonder              bâtir un hameau, dont on devient chef");
                 println!("  devenir             se faire chef du lieu où l'on vit (fief vacant ou libre)");
+                println!("  impot N             fixer l'impôt de sa terre (4 à 24 sur cent)");
+                println!("  nommer #Aid         donner un village de sa terre en fief à quelqu'un du lieu");
+                println!("  batir               lever un pan de muraille autour du siège (or du fief)");
                 println!("  enfanter            mettre au monde un enfant (marié)");
                 println!("  combattre #Aid      en venir aux mains");
                 println!("  sauvegarde F        garder la session");
@@ -1448,6 +1596,10 @@ mod essais {
                 OrdreGrand::Epouser(89),
                 OrdreGrand::Combattre(100),
                 OrdreGrand::Enfanter,
+                OrdreGrand::DevenirChef,
+                OrdreGrand::Impot(15),
+                OrdreGrand::Nommer(77),
+                OrdreGrand::Batir,
             ],
             date: 1500,
         };
@@ -1690,6 +1842,132 @@ mod essais {
         // Le titre suit les gens : l'année passe et le fief reste au joueur.
         inc.ordonner(OrdreGrand::Attendre).unwrap();
         assert_eq!(inc.terre.regne(inc.moi()), Some(f));
+    }
+
+    #[test]
+    fn impot_se_fixe_et_se_borne() {
+        let t = Terre::creer(4, Taille::Royaume, None).unwrap();
+        let aid = premiere_ame_adulte(&t).expect("un adulte");
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        assert!(inc.ordonner(OrdreGrand::Impot(8)).unwrap_err().contains("tenir une terre"));
+        inc.ordonner(OrdreGrand::DevenirChef).expect("chef de son lieu");
+        let f = inc.terre.regne(inc.moi()).expect("un fief");
+        let dit = inc.ordonner(OrdreGrand::Impot(8)).expect("fixer l'impôt");
+        assert_eq!(inc.terre.fiefs[f].impot, 8);
+        assert!(dit.contains("8 parts"), "{dit}");
+        let vu = inc.ordonner(OrdreGrand::Regarder).unwrap();
+        assert!(vu.contains("L'impôt est de 8 sur cent"), "{vu}");
+        // L'impôt se borne : on ne lève qu'entre 4 et 24 parts sur cent.
+        let haut = inc.ordonner(OrdreGrand::Impot(99)).expect("borné en haut");
+        assert_eq!(inc.terre.fiefs[f].impot, 24);
+        assert!(haut.contains("demandé : 99"), "{haut}");
+        let bas = inc.ordonner(OrdreGrand::Impot(-5)).expect("borné en bas");
+        assert_eq!(inc.terre.fiefs[f].impot, 4);
+        assert!(bas.contains("demandé : -5"), "{bas}");
+    }
+
+    #[test]
+    fn nommer_donne_un_village_en_fief() {
+        let mut t = Terre::creer(4, Taille::Royaume, None).unwrap();
+        // Quelques années : les siens ont fondé d'autres villages autour de Clairefontaine.
+        for _ in 0..12 { t.passer_un_an(); }
+        let aid = premiere_ame_adulte(&t).expect("un adulte");
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        let Ou::Lieu(l) = inc.ou else { panic!("on possède quelqu'un chez lui") };
+        assert!(inc.ordonner(OrdreGrand::Nommer(aid)).unwrap_err().contains("tenir une terre"));
+        inc.ordonner(OrdreGrand::DevenirChef).expect("chef de son lieu");
+        let f = inc.terre.regne(inc.moi()).expect("un fief");
+        assert!(inc.ordonner(OrdreGrand::Nommer(inc.moi())).unwrap_err().contains("soi-même"));
+        let autre = inc.terre.lieux[l].ames.iter().find(|a| a.id != inc.moi() && a.age(inc.terre.date) >= 18).map(|a| a.id).expect("un autre adulte au lieu");
+        // Un seul village : il n'y a rien à donner.
+        let err = inc.ordonner(OrdreGrand::Nommer(autre)).unwrap_err();
+        assert!(err.contains("qu'un village"), "{err}");
+        // Un autre village libre rejoint la terre : on le donne en fief.
+        let siege = inc.terre.fiefs[f].siege as usize;
+        let v = (0..inc.terre.lieux.len()).find(|&x| x != siege && inc.terre.lieux[x].fief == PERSONNE && inc.terre.lieux[x].vivant()).expect("un village libre");
+        let gens = inc.terre.lieux[v].ames.len() as i32;
+        let nom_v = inc.terre.lieux[v].nom.clone();
+        inc.terre.donner_un_lieu(v, f);
+        let avant = inc.terre.fiefs.len();
+        let dit = inc.ordonner(OrdreGrand::Nommer(autre)).expect("nommer");
+        assert!(dit.contains("jure foi"), "{dit}");
+        assert!(dit.contains(&nom_v), "{dit}");
+        let nf = inc.terre.regne(autre).expect("l'élu tient sa terre");
+        assert_eq!(nf, avant);
+        assert_eq!(inc.terre.fiefs.len(), avant + 1);
+        assert_eq!(inc.terre.fiefs[nf].suzerain as usize, f);
+        assert_eq!(inc.terre.fiefs[nf].siege as usize, v);
+        assert_eq!(inc.terre.lieux[v].fief as usize, nf);
+        assert!(!inc.terre.fiefs[f].lieux.contains(&(v as u16)), "le village quitte la main du suzerain");
+        assert!(inc.terre.lieux[v].trouver(autre).is_some(), "l'élu s'installe à son village");
+        let evt = inc.terre.evts.iter().rev().find(|e| e.genre == Genre::Hommage).expect("un hommage au registre");
+        assert_eq!(evt.n[0], gens);
+        // L'élu n'est plus au même lieu : on ne le nomme plus.
+        assert!(inc.ordonner(OrdreGrand::Nommer(autre)).is_err());
+    }
+
+    #[test]
+    fn batir_leve_les_murs_du_siege() {
+        use crate::grand::fiefs::Titre;
+        let mut t = Terre::creer(4, Taille::Royaume, None).unwrap();
+        for _ in 0..20 { t.passer_un_an(); }
+        // Le plus gros lieu a de quoi bâtir : plus de 500 âmes.
+        let l = (0..t.lieux.len()).max_by_key(|&k| (t.lieux[k].ames.len(), k)).unwrap();
+        let aid = t.lieux[l].ames.iter().find(|a| a.age(t.date) >= 18).map(|a| a.id).expect("un adulte au gros lieu");
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        assert!(inc.ordonner(OrdreGrand::Batir).unwrap_err().contains("tenir une terre"));
+        inc.ordonner(OrdreGrand::DevenirChef).expect("chef");
+        let f = inc.terre.regne(inc.moi()).expect("un fief");
+        let siege = inc.terre.fiefs[f].siege as usize;
+        assert_eq!(siege, l, "le siège est le lieu où l'on s'est fait chef");
+        let gens = inc.terre.lieux[siege].ames.len() as i32;
+        assert!(gens >= 500, "{gens} âmes au siège");
+        assert_eq!(inc.terre.lieux[siege].murs, 0);
+        // Sans or dans la bourse, les maçons ne viennent pas.
+        let err = inc.ordonner(OrdreGrand::Batir).unwrap_err();
+        assert!(err.contains("pas de quoi payer"), "{err}");
+        inc.terre.fiefs[f].or = 100;
+        let avant = inc.terre.lieux[siege].or;
+        let dit = inc.ordonner(OrdreGrand::Batir).expect("un pan de muraille");
+        let vise = (4 + inc.terre.fiefs[f].titre as i32 * 13 + (gens / 700).min(40)).min(96);
+        let apres = inc.terre.lieux[siege].murs;
+        assert_eq!(apres, 1 + vise / 14, "un pan, plus vite quand les murs sont bas");
+        assert_eq!(inc.terre.fiefs[f].or, 100 - 12, "douze pièces y passent");
+        assert_eq!(inc.terre.lieux[siege].or, avant + 12);
+        assert!(dit.contains(&format!("montent à {apres} sur {vise}")), "{dit}");
+        // Les murs montent jusqu'à la hauteur visée, puis plus rien : on ne bâtit pas pour rien.
+        while inc.terre.lieux[siege].murs < vise {
+            inc.terre.fiefs[f].or = 1000;
+            inc.ordonner(OrdreGrand::Batir).expect("les murs montent encore");
+        }
+        assert_eq!(inc.terre.lieux[siege].murs, vise);
+        let err = inc.ordonner(OrdreGrand::Batir).unwrap_err();
+        assert!(err.contains("aussi hauts"), "{err}");
+        // Un roi fait monter ses murs plus haut, et le premier rempart s'inscrit.
+        inc.terre.fiefs[f].titre = Titre::Roi;
+        inc.terre.lieux[siege].murs = 39;
+        inc.terre.fiefs[f].or = 1000;
+        inc.ordonner(OrdreGrand::Batir).expect("un rempart");
+        assert!(inc.terre.lieux[siege].murs >= 40);
+        assert!(inc.terre.evts.iter().rev().take(3).any(|e| e.genre == Genre::Rempart), "le premier rempart est au registre");
+    }
+
+    #[test]
+    fn une_session_avec_impot_se_rejoue_pareille() {
+        let t = Terre::creer(4, Taille::Royaume, None).unwrap();
+        let aid = premiere_ame_adulte(&t).expect("un adulte");
+        let mut inc = Incarnation::posseder(t, aid).unwrap();
+        inc.ordonner(OrdreGrand::DevenirChef).unwrap();
+        inc.ordonner(OrdreGrand::Impot(8)).unwrap();
+        let chemin = std::env::temp_dir().join(format!("chronique-incarnation-impot-{}.sav", std::process::id()));
+        let _ = std::fs::remove_file(&chemin);
+        inc.sauvegarder(&chemin).unwrap();
+        let f = inc.terre.regne(inc.moi()).expect("un fief");
+        let reprise = Incarnation::reprendre(&chemin).unwrap();
+        assert_eq!(reprise.ordres, inc.ordres);
+        assert_eq!(reprise.terre.date, inc.terre.date);
+        assert_eq!(reprise.terre.fiefs[f].impot, 8, "l'impôt rejoué est celui qu'on avait fixé");
+        let _ = std::fs::remove_file(&chemin);
     }
 
     #[test]

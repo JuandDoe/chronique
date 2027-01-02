@@ -101,6 +101,9 @@ Le terminal vous demande qui vous êtes. Vous possédez une âme adulte du monde
 | `epouser #Aid` | Prendre pour conjoint | `Noces` |
 | `fonder` | Quitter avec des siens et bâtir un hameau, dont on devient chef | `Fondation` |
 | `devenir` | Se faire chef du lieu où l'on vit (fief vacant ou terre libre) | `Titre` |
+| `impot N` | Fixer l'impôt de sa terre (4 à 24 parts sur cent) | — (le monde l'ajuste ensuite chaque an) |
+| `nommer #Aid` | Donner un village de sa terre en fief à quelqu'un du lieu | `Hommage` |
+| `batir` | Lever un pan de muraille autour du siège, payé sur l'or du fief | `Rempart` (au premier mur de 40) |
 | `combattre #Aid` | En venir aux mains | `Querelle` |
 | `enfanter` | Mettre au monde un enfant avec son conjoint | — (une vie au registre) |
 | `sauvegarde F` | Garder la session dans le fichier F | — |
@@ -115,8 +118,16 @@ La mère est l'âme possédée si c'est une femme, sinon sa conjointe, et le con
 grand monde, une naissance ne fait pas d'événement : elle inscrit une vie au registre, et les parents comptent l'enfant.
 
 `devenir` installe chef sur le lieu où l'on vit : un fief vacant attend quelqu'un, ou la terre est libre et le fief naît avec vous.
-`regarder` dit ensuite ce que vous tenez (titre et gens sur ses terres). Le titre suit la fortune du lieu (`couronnes`) ; à votre
+`regarder` dit ensuite ce que vous tenez (titre, gens sur ses terres, impôt et murs du siège). Le titre suit la fortune du lieu (`couronnes`) ; à votre
 mort, le message nomme qui vous succède à sa tête (`heriter`).
+
+Gouverner depuis l'incarnation : `impot N` fixe l'impôt de votre terre entre 4 et 24 parts sur cent (la demande est bornée, le message
+dit ce qui a été demandé) ; au-dessus de douze, les villages doutent et gardent leur grain. Le monde continue ensuite chaque année :
+l'impôt dérive vers ce que vaut le maître (`fixer_l_impot`) et les murs du siège montent (`batir_les_murs`). `nommer #Aid` donne le
+plus gros village de votre terre hors du siège à quelqu'un du même lieu, adulte et sans terre : il vous jure foi (`Hommage`), s'installe
+au village avec les siens et le tient sous votre main. `batir` lève un pan de muraille autour de votre siège, payé sur l'or de la bourse
+du fief (douze pièces, plus cher à mesure que le mur monte) : il faut cinq cents âmes au siège, et que les murs n'aient pas déjà atteint
+la hauteur que le titre et les gens demandent.
 
 `image F` écrit le lieu où vous vivez, au dernier jour complet, dans l'instantané `.chr` que `jeu --instantane F --rendu pixel`
 ouvre (et où `--qui '#Aid'` vous fait jouer) : mêmes maisons, rues, foyers, âges et morts de l'année que `chronique descendre`.
@@ -140,7 +151,7 @@ avec `--reprendre` : c'est la session qui les porte.
 ## Ce qui est fait, et ce qui reste
 
 - **Rendu graphique** : `image F` écrit le lieu où l'on vit dans un instantané que `jeu --instantane F --rendu pixel` ouvre déjà ; essayé par `image_ecrit_un_instantane_que_le_jeu_sait_relire`. Et `jeu --grand --graine 4 --annees 30` possède une âme du grand monde et ouvre son lieu dans les deux rendus, sans fichier intermédiaire (essai `ouvrir_le_lieu_donne_une_bulle_jouable`). Ce qui reste : jouer les ordres du terminal dans le jeu lui-même, et dessiner la carte continue du grand monde (le rendu attend encore un `Monde` à grille 120×120).
-- **Direction** : `devenir` s'installe chef d'un fief vacant ou d'une terre libre, `fonder` crée un hameau dont on est chef ; le titre suit les gens (`couronnes`), `regarder` dit ce que l'on tient, et à la mort succède `heriter`. Essai `devenir_chef_donne_un_fief_et_un_titre`. Ce qui reste : gouverner depuis l'incarnation (lever l'impôt, nommer, bâtir) plutôt que de laisser le monde le faire seul.
+- **Direction** : `devenir` s'installe chef d'un fief vacant ou d'une terre libre, `fonder` crée un hameau dont on est chef ; le titre suit les gens (`couronnes`), `regarder` dit ce que l'on tient (titre, gens, impôt, murs), et à la mort succède `heriter`. Gouverner depuis l'incarnation : `impot N` fixe l'impôt entre 4 et 24 parts sur cent, `nommer #Aid` donne le plus gros village hors du siège en fief à quelqu'un du lieu (`Hommage`, souveraineté du suzerain), `batir` lève un pan de muraille du siège sur l'or du fief (`Rempart` au premier mur de 40). Essais `devenir_chef_donne_un_fief_et_un_titre`, `impot_se_fixe_et_se_borne`, `nommer_donne_un_village_en_fief`, `batir_leve_les_murs_du_siege`, `une_session_avec_impot_se_rejoue_pareille`. Ce qui reste : que le jeu propose aussi ces ordres (le terminal les connaît, la boucle du jeu pas encore).
 - **Temps réel** : `Incarnation::temps_reel(secondes)` traduit le temps réel en mois du monde selon `Terre.rythme`, garde le reste (`reste_mois`) et fait passer l'année quand le compte y est — vingt tics de 50 ms font un an à un an par seconde réelle. Essai `temps_reel_avance_par_sous_pas`. Ce qui reste : que la boucle du jeu appelle `temps_reel` au lieu de son propre pas.
 - **La remontée** : `jeu --grand` garde le grand monde ouvert à côté de la bulle dans un [`Pont`](crate::retour::Pont) ; ce qui arrive dans la bulle remonte au registre (`Pont::remonter`) entre deux passages, cause comprise, et le curseur `depuis` évite de compter deux fois. Chaque événement est inscrit, refusé (genre sans équivalent) ou dit sans acteur — jamais deviné. Essais `le_pont_remonte_seulement_ce_qui_est_nouveau`, `les_causes_suivent_d_une_remontee_a_l_autre` et, dans `jeu/`, `le_grand_monde_remonte_les_actes_joues_au_registre`. Ce qui reste : resynchroniser la bulle à chaque année écoulée du grand monde.
 
